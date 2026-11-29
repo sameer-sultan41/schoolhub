@@ -68,6 +68,10 @@ WEBSITE_URL_PORT = ""
 # client can rotate the header to reset its per-IP throttles.
 _num_proxies = env("NUM_PROXIES", default="")
 NUM_PROXIES: int | None = int(_num_proxies) if _num_proxies else None
+# Keys the dashboard signs the browser's IP with on relayed auth calls (core.api.client_ip):
+# comma-separated, newest first, so a key rotates with overlap. Empty ignores the headers.
+DASHBOARD_CLIENT_IP_SECRET_MIN_LENGTH = 32
+DASHBOARD_CLIENT_IP_SECRETS: list[str] = env.list("DASHBOARD_CLIENT_IP_SECRETS", default=[])
 
 # Encrypts each school's payment-gateway credentials (core.integrations.crypto): Fernet
 # keys, newest first. No default here, so production must set it (prod.py reads it from the

@@ -45,13 +45,14 @@ class AuthEndpointThrottle(SimpleRateThrottle):
     """Strict bucket for credential endpoints (login, refresh, password reset).
 
     Keyed on IP so credential stuffing across many accounts is caught; per-account
-    lockout is handled separately in the auth service.
+    lockout is handled separately in the auth service. `client_ip`, not `get_ident`: calls
+    the dashboard relays carry the browser's signed IP, not the dashboard task's own.
     """
 
     scope = "auth"
 
     def get_cache_key(self, request, view):
-        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+        return self.cache_format % {"scope": self.scope, "ident": client_ip(request) or "unknown"}
 
 
 class PublicFormThrottle(SimpleRateThrottle):

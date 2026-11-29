@@ -15,7 +15,7 @@ describe("clientIpFromForwardedFor", () => {
 });
 
 describe("signClientIp", () => {
-  // The same vector as apps/api/core/api/tests/test_client_ip.py, so the two sides cannot drift.
+  // The same vector as apps/api/tests/test_client_ip.py, so the two sides cannot drift.
   it("matches the shared HMAC vector", () => {
     expect(
       signClientIp("203.0.113.7", "schoolhub-client-ip-test-vector-key-01", 1_700_000_000),

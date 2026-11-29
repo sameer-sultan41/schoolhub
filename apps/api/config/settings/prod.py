@@ -6,7 +6,12 @@ Everything here is a hardening decision; see docs/06-security/security.md.
 from django.core.exceptions import ImproperlyConfigured
 
 from config.settings.base import *
-from config.settings.base import WEBSITE_DNS_VERIFIER, env, redis_settings
+from config.settings.base import (
+    DASHBOARD_CLIENT_IP_SECRET_MIN_LENGTH,
+    WEBSITE_DNS_VERIFIER,
+    env,
+    redis_settings,
+)
 
 DEBUG = False
 
@@ -28,6 +33,16 @@ NUM_PROXIES = env.int("NUM_PROXIES")
 if NUM_PROXIES < 0:
     raise ImproperlyConfigured("NUM_PROXIES must be 0 (direct) or the proxy count, not negative.")
 REST_FRAMEWORK = {**REST_FRAMEWORK, "NUM_PROXIES": NUM_PROXIES}
+
+# Required: without it every login relayed by the dashboard shares one throttle bucket.
+DASHBOARD_CLIENT_IP_SECRETS = env.list("DASHBOARD_CLIENT_IP_SECRETS", default=[])
+if not DASHBOARD_CLIENT_IP_SECRETS or any(
+    len(key) < DASHBOARD_CLIENT_IP_SECRET_MIN_LENGTH for key in DASHBOARD_CLIENT_IP_SECRETS
+):
+    raise ImproperlyConfigured(
+        "DASHBOARD_CLIENT_IP_SECRETS must list one or more keys of at least "
+        f"{DASHBOARD_CLIENT_IP_SECRET_MIN_LENGTH} characters."
+    )
 
 # Required: ElastiCache with TLS and an auth token. The token is injected as a secret and
 # never part of a URL in the task definition. New objects, so base.py's stay untouched.
