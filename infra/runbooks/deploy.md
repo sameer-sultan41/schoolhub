@@ -40,11 +40,16 @@ the `production` Environment's approval.
       staging never ran unless `allow_unstaged_sha=true`.
 - [ ] On-call knows a deploy is happening, and this is not a high-stakes window (admissions
       open, results publication, the first days of fee collection).
-- [ ] **Production is blocked for the dashboard** until the dashboard runtime-env PR lands:
-      the dashboard image inlines `NEXT_PUBLIC_*` at build time, so staging's image cannot be
-      promoted. `docs/deferred-work.md` carries the marker `launch-blocker:dashboard-runtime-env`,
-      and the skill refuses `promote production` while it is open, unless the user overrides
-      it explicitly.
+- [ ] **New production-required secret (`dashboard/client-ip-secrets`), first deploy only.**
+      The API (`prod.py`) and a deployed dashboard (`NUM_PROXIES > 0`) refuse to boot without
+      `DASHBOARD_CLIENT_IP_SECRETS`. Before the first deploy of a SHA that contains it, in order:
+      (1) `infra/scripts/bootstrap-secrets.sh --env <env> --phase pre-apply`, which creates
+      `schoolhub-<env>/dashboard/client-ip-secrets` and prints its ARN; (2) add
+      `dashboard_client_ip_secrets_arn` to that env's tfvars object in the state bucket ("Env
+      tfvars" below); (3) a human applies Terraform; (4) deploy the SHA. **Recovery** if a deploy
+      went out first and the API or dashboard fails boot on the missing secret: run step (1),
+      set the tfvars ARN and apply, then redeploy the same SHA. Rotation:
+      [`rotate-dashboard-client-ip-secrets.md`](rotate-dashboard-client-ip-secrets.md).
 
 The skill's [`preconditions.md`](../../.claude/skills/schoolhub-deploy/preconditions.md) has
 the command and pass rule for each production check.
