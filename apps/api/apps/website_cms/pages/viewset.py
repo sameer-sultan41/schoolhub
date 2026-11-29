@@ -7,7 +7,6 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.website_cms.models import PageSection, WebsitePage
 from apps.website_cms.pages import services
@@ -34,7 +33,6 @@ from core.audit.services import record_audit
 class WebsitePageViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     """`website-pages`: pages with their ordered sections, publish workflow and preview."""
 
-    authentication_classes = [JWTAuthentication]
     permission_classes = STAFF_PERMISSIONS
     queryset = WebsitePage.objects
     filterset_class = WebsitePageFilterSet

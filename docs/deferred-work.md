@@ -39,6 +39,8 @@ either this file or `project-status.md`.
     - SEO text-length limits answer 400 (serializer) while other rules answer 422 (service). Accepted: a length is input shape.
     - Issuing a `:preview` token is not audited. A preview exposes a draft to whoever holds the link for 600 s; record it once the audit catalogue has a `preview` action.
 
+- **The attendance period-mode switch reads `module.timetable` through the feature cache.** `assert_mode_switch_allowed` (`apps/attendance/services.py`) calls `is_feature_enabled`, whose result is cached for the TTL. A timetable disable committed moments earlier (override, plan change or console default) bumps the cache generation, but a stale entry written by a request racing that commit can let a switch to period mode pass for up to the TTL. The settings-row lock closes the guard's own race, not this one. `core/tenancy/features.py` has no public uncached resolver (`_resolve_feature` is private, `resolve_without_override` ignores overrides). Fix: expose a public uncached resolver and use it in the switch check.
+- **Terraform staging and production name settings modules that do not exist.** `infra/terraform/envs/staging/main.tf:71` sets `DJANGO_SETTINGS_MODULE` to `config.settings.staging` and `envs/production/main.tf:71` to `config.settings.production`; `apps/api/config/settings/` has only `base`, `dev`, `prod` and `test`, so those environments would fail to boot. Found in PR A's final review and left alone because it is infra, outside that PR. The follow-up points production at `config.settings.prod` and either adds a `staging` module or points staging at `prod` with its own env. `E2E_SEED_ALLOWED` now defaults to off in `base.py`, so a staging module that inherits `base` cannot seed.
 - **Online fee payments, what PR 1 leaves out** ([ADR-0034](decisions/0034-online-fee-payments.md), plan `docs/superpowers/plans/2026-11-07-fee-online-payments.md`). PR 1 runs end to end against the fake provider only.
   - **PR 2 (blocked):** the real aggregator's adapter (PayFast or Safepay, picked after the user tests both sandboxes; enable it in `PAYMENT_PROVIDERS_ENABLED` for production and set `PAYMENT_PENDING_TTL_MINUTES` from its session lifetime), the portal Pay button and result page on `PortalInvoiceDetail` (waits for the portal stack, #156 → #158 → #160), and the staff gateway-settings and reconciliation-issues screens with `:resolve`. Until then a school can be configured only through the API.
   - **Partial online payments.** A guardian pays the full available balance only (user decision, 2026-11-07).
@@ -55,6 +57,279 @@ either this file or `project-status.md`.
   limit). Set `REST_FRAMEWORK["NUM_PROXIES"]` to the number of proxies in front of the API in
   each environment (the load balancer, plus any CDN), and test that a spoofed header does not
   change the throttle key.
+
+- **TOTP MFA, what platform-admin PR A leaves out** (Task 2, `apps/api/core/rbac/mfa.py`,
+  auth-and-rbac §1). v1 builds the shared TOTP machinery and enforces it for platform users only.
+  - **MFA for tenant owners and admins, and per-tenant enforcement** (SEC-06 asks for both at
+    launch). The login challenge and `:verify` already work for any user with `mfa_enabled`, but
+    `/auth/mfa:enroll`, `:confirm` and `:disable` answer 404 to a tenant principal. Turning it on
+    means: opening enrolment to tenant roles, a `:disable` that re-checks a current code, a
+    per-tenant policy setting and its check at login, and dashboard screens.
+  - **Enrolment trusts the password.** A new operator's first sign-in is password-only, and
+    `:enroll` accepts that token, so whoever holds the password first can enrol. Accounts exist
+    only through `create_platform_admin`, run by an operator who enrols at once; a one-time
+    enrolment link from the command would close the gap.
+  - **Password attempts have no per-account lockout.** The second factor does
+    (an exponential lockout counted on the `users` row, held for an operator at 100 failures),
+    but the password step has only the per-IP `AuthEndpointThrottle`, which a spoofed
+    `X-Forwarded-For` escapes while `NUM_PROXIES` is unset (entry above). auth-and-rbac §1 asks
+    for per-account lockout with exponential backoff on login. The MFA lockout lets anyone who
+    holds the password lock the operator out of the console, up to the operator-only lock at
+    100 failures (NIST SP 800-63B §5.2.2 accepts this trade-off).
+  - **The MFA challenge is not bound to the password state.** A challenge minted before a
+    password change or reset stays redeemable for its `MFA_CHALLENGE_TTL_SECONDS` (300). Binding
+    it means signing a fingerprint of the password hash (as Django's reset tokens do) into the
+    challenge and checking it at `:verify`.
+  - **No alert on `auth.mfa.locked`.** A lockout is an audited security event, but nothing pages
+    anyone: an operator locked out by someone holding their password learns of it only when
+    they try to sign in. It needs a log-based monitor once the observability stack's alerting
+    lands.
+
+- **The platform console (PR D, `apps/dashboard/src/features/platform/`) leaves out:**
+  - **Negotiated limits and the billing reference have no form.** `PATCH
+    /platform/tenants/{id}/subscription` (`limits_override`, `billing_provider`,
+    `billing_provider_ref`, with its `acknowledge_over_usage` 409) is in the API; the Subscription
+    tab shows the values but cannot edit them. The acknowledgement dialog is ready to reuse.
+  - **`quota_exceeded` on a school's own screens names no metric.** It shows the generic
+    `errors.quota_exceeded`; `meta` carries `{metric, limit, usage}`, which `resolveErrorMessage`
+    does not interpolate. A school screen that creates students or staff could say which limit.
+  - **An operator sees the vendor demo menu entries** (Dashboards, Public Profile, My Account)
+    beside the Platform entry, as every signed-in user does today; following Dashboards lands on
+    the staff shell, which sends them back to `/platform`. The console wants its own menu once
+    the demo content goes.
+  - **A signed-in operator at `/login` or `/` takes one extra hop.** The proxy can't tell who is
+    signed in (an opaque cookie), so it sends them to `/dashboard`, and `AudienceGate` then
+    sends them to `/platform`.
+  - **Recovery codes can be copied, not downloaded or printed.**
+  - **`toggle_refused` in Urdu names the flag but not the reason.** The server's reason is an
+    English sentence from the guard, so Urdu leaves it out rather than mix languages; a reason
+    code on the refusal would let both locales translate it.
+
+- **Platform scope (RBAC), what platform-admin PR A leaves out** (Task 1, `core/rbac/sync.py`,
+  ADR-0036).
+  - **The sync does not reconcile flags on existing default-role rows.** `sync_default_roles`
+    sets `is_platform` and `is_restricted_principal` only when it creates a role
+    (`get_or_create` defaults), so a flag changed in code never reaches an existing row. It
+    needs an update of the flags on each run, guarded by the user_roles trigger.
+  - **No tests for the platform-role exclusions in staff `:invite` (`_grantable_roles`) and the
+    guardian-thread fallback.** The `user_roles` trigger backs both at the database, so a
+    regression fails loudly rather than leaking, but each exclusion deserves its own test.
+  - **`school_owner` logic is duplicated, and `sync.py` imports `seeding.py`.**
+    `sync_default_roles` and `ensure_school_owner_role` both grant "every tenant-scope key", and
+    the production sync imports the dev-seed module for `role_permission_scope`. One function in
+    `core.rbac` (not in a seed module) should own both: a refactor with no behaviour change.
+  - **`sync_permissions` silently re-scopes a key whose scope changes.** It writes each key's
+    scope from the registry, so a key moved from `tenant` to `platform` keeps its existing
+    `RolePermission` rows on tenant roles until someone notices. It should refuse (or report)
+    a scope change that leaves cross-scope grants behind.
+  - **The `post_migrate` RBAC cache eviction needs `REDIS_URL` in the migrate job.** Without
+    it the cache falls back to `redis://localhost:6379/0`, so the eviction cannot reach the cache
+    the API reads: it errors, or the running tasks keep a changed default role's old grants
+    until the entries expire. Noted in `infra/runbooks/deploy.md`; the migrate task definition
+    must pass it, and nothing checks that yet.
+
+- **The tenant lifecycle, what platform-admin PR A leaves out** (Task 3,
+  `apps/api/apps/platform_admin/tenants/`, platform-admin §7.4).
+  - **The owner's read-only billing login while suspended** (multi-tenancy §7, platform-admin
+    §7.2). A suspended school refuses every login today, owner included
+    (`core.tenancy.access.operational_tenant`), so the owner cannot see the billing state that
+    explains the suspension. It needs a scoped exception at sign-in and refresh for
+    `school_owner`, limited to the tenant-facing subscription route PR B adds, and a test that
+    no other route answers that session.
+  - **The public website's suspension notice** (platform-admin §6, §18). A suspended school's
+    website should show a neutral notice. `apps/website` resolves tenants by host, but the API
+    has no `/public/tenants/by-host` route yet (the website-cms module), so there is nowhere to
+    read the status from; it lands with that route.
+  - **The create audit has no tenant.** `POST /platform/tenants` records its audit row with
+    `tenant=None`, because the view audits before the school is bound, so the school's own audit
+    trail starts at `:provision`. Recording it against the new tenant needs the view to bind the
+    created school before auditing (platform-admin §7.4 documents the current behaviour).
+  - **Platform-ops copies of the lifecycle notices.** `notify()` is per tenant, so
+    `platform.tenant-suspended`/`-reinstated` reach the school's owners only; §12's copy to
+    platform ops waits for the platform-ops channel (still open after PR B; see below).
+  - **The owner's billing view now exists** (`GET /api/v1/subscription`, PR B), but the
+    suspended-owner login exception above is still to build.
+
+- **Plans and subscriptions, what platform-admin PR B leaves out** (Task 4,
+  `apps/api/apps/platform_admin/{plans,subscriptions}/`, platform-admin §7.5).
+  - **A real billing provider.** Schools are billed manually from the console (`:activate`,
+    `:record-payment`, `:mark-payment-failed`). The webhook
+    (`POST /platform/billing-events/{provider}`) is built against the `BillingAdapter`
+    protocol (`apps/platform_admin/billing/base.py`), with only the fake adapter able to
+    receive events. The launch market is Pakistan, where Stripe does not onboard merchants,
+    and §19 leaves the provider open; a real adapter needs that commercial decision. A
+    payment event for a `trialing` subscription is recorded `ignored`: converting a trial
+    from a webhook waits for a provider whose events say which period was bought, and until
+    then a school that pays during its trial is still suspended by `expire_trials` unless an
+    operator activates it. The real adapter must also carry the invoice period or the time
+    the event occurred: a `payment_failed` carries neither today, so a delayed failure for an
+    earlier period, delivered after a later payment, still moves an `active` school to
+    `past_due`. It must ignore a failure for a period already paid
+    (`apps/platform_admin/billing/services.py`).
+  - **A school suspended by dunning that then pays by webhook stays suspended, and nobody is
+    told.** `record_payment` recovers the subscription but leaves a suspended school
+    suspended (`:reinstate` follows the subscription); the platform-ops channel below would
+    carry the "paid while suspended" alert.
+  - **The platform-ops notification channel.** `notify()` is per tenant, so
+    `platform.payment-failed` and `platform.trial-expiring` reach the school's owners only;
+    §12's copy to `platform_super_admin` and the lifecycle notices' copy to platform ops wait
+    for a platform-scope channel (an ops inbox, or an email list in settings).
+  - **No guard on a flag's platform default.** `PATCH /platform/feature-flags/{id}` changes
+    every school at once and asks no disable guard: a guard answers for one school, and asking
+    it for every school is a sweep the console has no shape for yet. Switching
+    `module.timetable`'s default off still leaves period-mode schools refused at the register
+    (attendance's `assert_register_period`), as before.
+  - **No guard on the other platform-wide disables.** Two more writes switch a `module.*`
+    key off for many schools at once and ask no guard, for the same reason:
+    `plans/services.update_plan` dropping a key from a plan's `enabled_modules` (every school
+    on the plan), and `PATCH /platform/feature-flags/{id}` with `is_kill_switch: true` on a
+    flag that defaults off (every school, overrides and plans included). The per-school plan
+    writes (`:change-plan`, `:activate`, a trial at `:provision`) do ask the guards.
+  - **Smaller items from PR B's reviews.**
+    - Two subscription tests assert `assertRaises(Exception)` where a named exception would
+      pin the failure (`test_a_payment_must_reach_past_the_paid_period`,
+      `test_a_move_the_subscription_cannot_make_is_invalid_transition`).
+    - `:provision`'s trial subscription is audited only through the tenant's provision row,
+      with no subscription row of its own for the person who provisioned.
+    - `subscriptions.services.live_subscription` binds the school for the rest of the
+      surrounding transaction (its `tenant_atomic`'s `SET LOCAL`); a caller that serves
+      several schools in one transaction (usage, PR C) must not rely on the earlier binding.
+    - `subscribable_plan` takes the plan row `FOR UPDATE`, so subscription writes onto one
+      plan run one at a time; `FOR SHARE` would let them run together while still blocking a
+      retire. Console-paced, so not changed.
+    - The billing webhook has no concurrency test for a duplicate delivery; the receipt's
+      unique index serialises it (a `TransactionTestCase` with two threads would pin it).
+    - `update_flag` reads the audit `before` without a row lock: two concurrent `PATCH`es
+      are last-writer-wins with a possibly stale `before`.
+    - The `trial_reminders` beat comment calls 06:00 UTC "the school day"; it is 11:00 in
+      Pakistan.
+    - `?search=` on a console list with no `search_fields` is silently ignored (drop
+      `SearchFilter` there, or add the field).
+    - `BillingEventReceipt.tenant` is `PROTECT`, which a future hard purge of a school must
+      delete first.
+  - **Proration.** `:change-plan` moves the live subscription to the new plan at once and
+    leaves its period and price untouched; nothing credits or charges the difference (§5,
+    §19 recommendation).
+  - **Plan versioning and grandfathering.** A plan edit reaches every school on it at once
+    (its modules on the next request, its limits and price too); §6 recommends versioned
+    plans that never change existing subscriptions retroactively. That needs a plan-version
+    row the subscription points at, not the plan itself.
+  - **No cancel route, and a deprovisioned school keeps its live subscription.** Nothing sets
+    `canceled` yet, so `plan_in_use` keeps counting a deleted school until a cancel path
+    (with `:delete`, or a console action) blanks its `current_plan`.
+  - **A reinstated trial does not move the trialing subscription's period.** `:reinstate` with
+    a new `trial_ends_at` updates the school's trial end only. `tenants.trial_ends_at` is the
+    trial end of record (the trial-expiry sweep is to read it), so the subscription's
+    `current_period_end` is informational until the two are reconciled.
+
+- **Usage snapshots, what platform-admin PR C's Task 6 leaves out** (`apps/api/apps/platform_admin/usage/`,
+  platform-admin §7.7).
+  - **Snapshot retention.** `tenant_usage_snapshots` grows by one row per school per night,
+    plus each `:refresh-usage`, and nothing prunes it. The table is append-only (DELETE is
+    revoked from the app role), so pruning needs a migrator-role job, like the hard purge;
+    a rollup (keep dailies for a quarter, then one per month) is the likely shape.
+  - **The plan check ignores overrides.** Lowering a plan's limit reads every school on the
+    plan, not each school's `limits_override`, so a school whose override shields it can still
+    make the edit ask for the acknowledgement.
+  - **`sms_credits` and `ai_tokens` have no counter,** so neither is snapshotted nor checked.
+  - **Stale snapshots.** The over-usage check and the reports are as fresh as the last
+    snapshot (nightly, or `:refresh-usage`); a school that grew today is not yet seen.
+  - **`modules_enabled` costs a query per module per school** on a cold feature cache: each
+    snapshot asks `is_feature_enabled` for every registered `module.*` key. Fine nightly; a
+    bulk resolver is the fix if the school count makes the run slow.
+  - **Pending uploads ratchet storage.** The counter sums every non-deleted file, `pending`
+    included, so an upload that is never confirmed keeps counting toward `storage_gb` (and
+    its quota) until something removes the row; nothing sweeps abandoned pending files yet.
+
+- **Quotas, what platform-admin PR C's Task 7 leaves out** (`apps/api/core/tenancy/quotas.py`,
+  platform-admin §7.8).
+  - **SMS-credit, AI-token and API-rate quotas.** Only `students`, `staff` and `storage_gb` are
+    enforced; the others have no counter (the AI gateway keeps its own per-school budget).
+  - **Platform-ops copies of `platform.quota-threshold`.** Owners only; `it_admin` and the
+    platform-ops channel of §12 wait for that channel.
+  - **Two `meta.warnings` entry shapes.** `quota_warning` is `{code, message, details}`;
+    academics' older `teacher_over_norm` puts its fields beside `code`. `ApiMeta.warnings`
+    stays untyped until `teacher_over_norm` moves to the shared shape (or the type becomes a
+    union on `code`); clients read each entry by `code` meanwhile.
+  - **A notice for a school already over its limit.** The notice fires on a crossing made by a
+    create; a school pushed over by a lowered, acknowledged limit is told nothing until it next
+    crosses a band in a new period.
+  - **Server-generated files.** `create_ready_file` (exports, receipts, ID cards) is not
+    checked: refusing a receipt would break a payment. A restore or re-activation path for a
+    student or staff member, when one is built, must call `check_quota` too.
+
+- **Reports and `:export`, what platform-admin PR C's Task 8 leaves out**
+  (`apps/api/apps/platform_admin/reports/`, `export/`, platform-admin §7.9, §13).
+  - **Hard purge and the certificate of deletion.** A deprovisioned school past
+    `deprovision_after` keeps every row and file. Append-only tables (the ledgers, the audit
+    log, `tenant_usage_snapshots`) revoke `DELETE` from the app role, so a purge needs a
+    migrator-role job and its own ADR; the certificate of deletion (§6) is issued by that job.
+  - **Legacy-data migration imports** (§5 item 7, `POST /platform/tenants/{id}/imports`,
+    `platform.migration.import`). Schools have the student and staff importers already;
+    guardians, fee balances and marks history get their own plan.
+  - **No school-side export request.** Only an operator starts `:export`; multi-tenancy §7 also
+    lets a school's own admins request one (a tenant route and key).
+  - **Export size bounds.** The whole archive is written to the worker's temporary disk, so
+    that disk must hold the largest school's export. `create_ready_file` does not enforce the
+    purpose's 50 GiB `max_size_bytes`, so nothing stops a larger archive.
+  - **SEC-16's per-user export throttle.** `:export` has none; the in-flight dedupe (one export
+    per school at a time) keeps the risk low.
+  - **Export archives are never pruned.**
+  - **Report gaps against §13.** Time-to-active, dunning recovery rate, SMS and AI-token
+    consumption, and the "support & health" report (impersonation counts, job-failure rates,
+    onboarding funnel) are not built: they need data no snapshot holds yet. Quota pressure
+    reads plan limits only, not a school's `limits_override` (under its RLS boundary). Churn
+    is dated from `deprovision_after - PLATFORM_RETENTION_DAYS`, so a changed retention
+    setting shifts past months. Scheduled report delivery (§13) is not built. The revenue report's `paying_tenants`
+    counts past-due schools too (documented in platform-admin §7.9 rather than renamed, so the
+    console's column keeps its name); a `billed_tenants` rename is open if it misleads.
+  - **Impersonation, what PR E's API leaves out** (platform-admin §7.3,
+    [ADR-0037](decisions/0037-impersonation-grants.md)):
+    - **No tenant-visible impersonation log** (§7.3 and §19, a recommendation). Owners get the
+      in-app `platform.impersonation` notice when a grant starts and ends; a screen listing a
+      school's grants, readable by its owner, needs a tenant route and key.
+    - **No platform-ops copy** of the notice: `notify()` is per tenant (the platform-ops
+      channel above).
+    - **Expiry is recorded within five minutes, not to the second.** The authenticator refuses
+      an expired grant's token at once; the sweep only writes the `expired` end, its event and
+      the owners' notice.
+    - **No limit on how many grants an operator holds at once** across different users, and no
+      alert on `platform.impersonation.*` events (SEC-19 lists impersonation grants).
+    - **Dashboard (Task 11):** the console has no list of an operator's open grants and no
+      Release button (`DELETE /platform/impersonation-grants/{id}` is unused); the operator ends
+      a session from its banner, or it expires. The duration choices (15, 30, 60 minutes) are
+      fixed in `platform-constant.ts`: if `PLATFORM_IMPERSONATION_MAX_MINUTES` is set below 60,
+      the longest is refused 422 rather than hidden, since the API does not publish its maximum.
+      The proxy's session marker is one cookie per host, so ending an impersonated tab also
+      clears it for a normal session open in another tab of the same school's host; that tab
+      then goes to sign-in on its next in-app navigation (client navigations included).
+
+- **`notify()` does not check that a recipient belongs to the tenant it writes for.**
+  `core.notifications.services.notify` persists a `Notification` with the caller's `tenant_id`
+  for every recipient it is handed, and `Notification.user_id`'s help text says "tenant-checked
+  at write time", which no code does. PR #190 fixed the producers that handed it other schools'
+  approvers (`core.rbac.permissions.holders_of_permission`); a guard in `notify()` that drops or
+  refuses a recipient whose `users.tenant_id` differs would be defence in depth behind them, and
+  the help text should then describe it. The same gap is in `resolve_addresses`
+  (`core/notifications/services.py`), which reads emails with `User.objects.filter(pk__in=...)`
+  and no tenant filter, at persist and at send time; the guard belongs in both places.
+
+- **The onboarding wizard, what platform-admin PR H leaves out** (`apps/platform_admin/onboarding/`,
+  `apps/dashboard/src/features/onboarding/`, platform-admin §5.6, §20).
+  - **`AI-PLA-03`, the onboarding assistant** (platform-admin §14, a *recommendation*): a
+    conversational helper that turns a school's description into a draft structure for review.
+    It needs the AI gateway's draft-and-approve flow (invariant 5) wired to the School module's
+    writes, and its own plan.
+  - **The school's contact details and address on the profile step** (school-organization §5.1,
+    §6: "multiple contact points", address). Nothing stores them yet: the `tenants.contact_*`
+    columns are the platform's commercial contact, edited in the console, not the school's public
+    ones. Going live does not need them, so the profile step confirms the name, logo, colour,
+    timezone, locale and currency only. They land with their own columns or table, an entity-spec
+    entry and a part of the School module's profile form.
+  - **The uploaded logo on the public website.** Still the School module entry below: the
+    website reads `branding.logo_url`, and the API has no `/public/tenants/by-host` route to serve
+    a public logo from. The wizard's profile step uploads the logo, so a school that finishes
+    setup still shows no logo publicly until that route lands.
 
 - **AI gateway and AI-FEE-02 follow-ups** (`feat/ai-gateway`, plan
   `docs/superpowers/plans/2026-11-07-ai-gateway.md`, [ADR-0035](decisions/0035-ai-gateway-shape.md)).
@@ -228,14 +503,54 @@ either this file or `project-status.md`.
     (`ALL_STAFF`), so only a custom role meets it. If one does, either grant the key or answer
     403 with a reason.
 
-- **`tenant`/`files`/`jobs`/`school-organization`/`dashboard` still have only the
-  original three service-module files** (`<domain>-service.ts`/`index.ts`, no
-  `-type`/`-constant`/`-helper`/`.schema`), not yet retrofitted to the five-file shape
-  [ADR-0019](decisions/0019-every-module-uses-the-five-file-shape.md) now requires for
-  every domain. `students`/`staff`/`auth` already have it. Bringing each of the five
-  remaining domains up to it is its own small PR, not bundled into ADR-0019's own PR —
-  pick it up the next time one of them is touched for an unrelated reason, or as a
-  standalone pass.
+- **`files`, `jobs` and `dashboard` still lack the full five-file service shape**
+  [ADR-0019](decisions/0019-every-module-uses-the-five-file-shape.md) requires.
+  `school-organization` has had all five files since before the School module PR (PR F), and
+  that PR deleted the dead `tenant` domain outright. Of the three left, `files` has
+  `-service`/`-constant`/`index.ts`, and `jobs` and `dashboard` only `-service`/`index.ts`.
+  Bringing each up is its own small PR: pick it up the next time one is touched for another
+  reason. Moving `fetchCampuses`/`fetchDepartments` out of `Services.dashboard` into
+  `Services.schoolOrganization` belongs with the `dashboard` one; the School module's own lists
+  already read through `Services.schoolOrganization`.
+- **The School module (PR F) leaves four things out.**
+  - The public website does not show the uploaded logo yet: it still reads
+    `branding.logo_url`, and `/school-settings`' `logo_url` is a short-lived signed link, so the
+    renderer needs its own logo resolution (a public file or a website-side signer).
+  - A duplicate campus or department code, or a duplicate house name, reaches the API's
+    `IntegrityError` handler as a generic 409, which the dialog shows as "That change conflicts
+    with the current data." The serializers need a validator naming the field.
+  - The campus head, department head and house master pickers (`head_staff_id`,
+    `house_master_staff_id`) and a campus's address are not on the forms; an edit leaves them as
+    stored.
+  - Two admins editing the holidays at once: each `PUT` sends the list the sender loaded, so the
+    later save drops the earlier one's change. The calendar is one document with no version to
+    check.
+- **The School module's PR G sections (Sessions & terms, Classes & sections, Subjects) leave
+  these things out.**
+  - A duplicate name is still a generic 409, shown as "That change conflicts with the current
+    data. Reload and try again." — the same gap as the campus code above: a second session with a
+    name the school already uses, a term repeating a name or order within its session, a class
+    name or code, a subject name or code, and a section name repeated within its class at one
+    campus. `AcademicSessionSerializer`, `TermSerializer`, `ClassSerializer`, `SubjectSerializer`
+    and `SectionSerializer` each need a validator naming the field, as `ClassSerializer` now has
+    for `level`, the one the class form's brief required.
+  - A section's class teacher and default room (`class_teacher_staff_id`, `room_id`) are not on
+    the section form; an edit leaves them as stored, the same as the campus head above. They need
+    a staff picker and a room picker the form does not have yet.
+  - A class's sections panel reads one page of the largest size (100) from `/sections?class_id=`;
+    a class with more sections than that across every campus would show only the first 100.
+  - The dashboard hides Edit on a closed or archived session, but
+    `AcademicSessionSerializer.validate` still accepts a closed session's dates, so a direct API
+    call can shrink its window and leave its terms outside it. It needs to refuse any edit to a
+    session in `LOCKED_SESSION_STATUSES`, as the term endpoints already do. The gap is wider than
+    closed sessions: the serializer lets a session of any status shrink past its terms, and
+    `term_coverage_errors` checks only the two ends, so terms running past a shrunk window still
+    count as covering. The server rule should refuse a window that excludes any live term.
+  - `SectionSerializer.validate` reads `campus` and `school_class` from the instance when the body
+    omits them, so the server refuses any edit, including `PATCH {is_active: false}`, to a section
+    whose campus or class is inactive. The recovery today is to reactivate the campus or class, or
+    to move the section to an active one. Relaxing the rule (for example, letting a deactivation
+    through) is a backend product decision, not a dashboard fix.
 
 - **Staff's wire types are hand-written structs, not generated `ApiSchemas["Staff"]`
   aliases.** `services/modules/staff/staff-type.ts`'s `StaffDirectoryRecord`,
@@ -254,9 +569,9 @@ either this file or `project-status.md`.
 *-types.ts`, `features/dashboard/dashboard-{constants,types}.ts`) that PR #65's shell
   reset deliberately deleted (commit `9548054`), so the files fail to typecheck and their
   own tests fail to even collect. `Services.dashboard`/`dashboard-service.ts` (the one
-  piece that depended on them) was dropped too; `Services.tenant`/`tenant-service.ts` has
-  no such dependency and is the only part of that recovered work that's kept, merged
-  cleanly alongside `Services.auth`.
+  piece that depended on them) was dropped too. `Services.tenant`/`tenant-service.ts`, the
+  one part of that recovered work kept at the time, was later deleted by PR F (the School
+  module), which reads and writes the school through `Services.schoolSettings` instead.
 - **PR #42's review found ten issues and one was a privilege-escalation path.**
   `StudentAttendanceViewSet` drops `DenyRestrictedPrincipals` so students and
   guardians can read their own attendance (§4 grants them an `own`-scoped view) —
@@ -341,13 +656,6 @@ either this file or `project-status.md`.
     nearest thing to "the covered period ran" the system records. It is not wired: a
     register says who marked the period, not that the lesson was taught, and deciding
     what evidence counts is a module-doc decision (`attendance.md` §20).
-  - **Turning `module.timetable` off while a tenant is in period mode is not refused.**
-    The flag is toggled in platform admin, outside this module, so the toggle does not
-    check the mode first. What happens next is enforced: `assert_register_period`
-    refuses every period register, on the read and at `:bulk-mark` (422 on
-    `period_id`), until the timetable is back on or the school switches to daily; the
-    Settings tab's help text says so. Still open: refusing, or warning on, the toggle
-    itself.
   - **Two simultaneous period submissions can both alert.** The per-(student, date,
     event) dedupe reads committed rows, so P1 and P2 marked absent in the same instant
     each send an absence alert. The cost is a duplicate alert, never a missing one;
@@ -1266,7 +1574,8 @@ period_id)` — a cell in a weekly grid whose times come from the period it
 - **Communication PR C left these out** (`docs/03-modules/communication.md` §20, "Built (PR C)"):
   - **A per-broadcast live delivery board** (§7). The delivery dashboard can filter by
     `notification_id` and date, not by broadcast; the job's result carries only the counts.
-  - **MFA step-up on `:emergency`** (§4's "MFA-recommended"). There is no MFA yet. The digest
+  - **MFA step-up on `:emergency`** (§4's "MFA-recommended"). TOTP exists for platform users
+    only; tenant MFA is deferred (the TOTP MFA entry near the top of this file). The digest
     proves the audience, not that a person read the confirmation (ADR-0029).
   - **Quiet hours.** No quiet-hours setting exists, so there is nothing for the emergency
     category to bypass yet.
@@ -1627,23 +1936,6 @@ first_name, id) > (<previous chunk's last row>) ORDER BY last_name, first_name, 
   shared `BulkImportDialog`). The fix is the same
   guard students' own version now has: add `populatedStaffId !== staffDetailQuery.data.id`
   to the `if`, and add `populatedStaffId` to the effect's dependency array.
-
-- **No production mechanism provisions a tenant's default roles.** `principal`'s new
-  `students.document.view` grant (`apps/api/apps/student_management/permissions.py`,
-  students Phase 2) reaches a `principal` role only when one is created via
-  `seed_all_roles`/`seed_e2e_data` (dev/e2e tooling) — both derive the role's permission
-  set from the registry's `default_roles` on every run. Reading `core/rbac/seeding.py`
-  and `apps/staff_management/staff/services/invite.py` in full confirms there is no
-  production code anywhere that creates a platform-default (`tenant=None`) `Role` row for
-  any role except `school_owner` (`ensure_school_owner_role`) — not `principal`, not
-  `teacher`, not `school_admin`. The staff invite flow is written to let an admin assign a
-  `tenant=None` default role, but nothing ever creates one for a real tenant. A migration
-  "backfilling existing tenants' `principal` role" was considered during this phase's plan
-  review and rejected for exactly this reason — it would only ever touch dev/e2e seed
-  fixtures, giving false confidence that production tenants are covered when none are.
-  This is a pre-existing, platform-wide gap in `core.rbac`/`core.tenancy` — building a
-  real tenant-provisioning system for default roles is its own spec and plan, not a
-  one-permission backfill inside a dashboard-tabs PR.
 
 - **`core/files`' generic `GET /files` and `POST /files/{id}:download` remain open to
   any `platform.file.view` holder, including for student documents.** `platform.file.view`

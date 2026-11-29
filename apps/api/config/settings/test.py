@@ -8,6 +8,9 @@ from config.settings.base import *
 
 DEBUG = False
 
+# `seed_e2e_data` is exercised by the tests.
+E2E_SEED_ALLOWED = True
+
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]  # speed only, tests
 
 CELERY_TASK_ALWAYS_EAGER = True
@@ -20,4 +23,5 @@ EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 AI_PROVIDER = "fake"
 INTEGRATIONS_ENCRYPTION_KEYS = ["dGVzdC1vbmx5LWludGVncmF0aW9ucy1rZXktMDAwMDA="]
 PAYMENT_PROVIDERS_ENABLED = ["fake"]
+PLATFORM_BILLING_PROVIDERS_ENABLED = ["fake"]
 API_PUBLIC_URL = "https://api.schoolhub.test"

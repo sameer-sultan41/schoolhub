@@ -1,10 +1,4 @@
-import type {
-  AuthenticatedUser,
-  LoginResponse,
-  PermissionKey,
-  Role,
-  Tenant,
-} from "@schoolhub/types";
+import type { AuthenticatedUser, LoginResponse, PermissionKey, Role } from "@schoolhub/types";
 
 /**
  * Deterministic builders for API-shaped test data.
@@ -57,25 +51,8 @@ export function buildRole(overrides: Partial<Role> = {}): Role {
   };
 }
 
-/** Shared by `buildTenant` and `buildUser` so a user always belongs to the tenant on screen. */
+/** The tenant every built user belongs to. */
 export const DEFAULT_TENANT_ID = "tenant-e2e";
-
-export function buildTenant(overrides: Partial<Tenant> = {}): Tenant {
-  return {
-    id: DEFAULT_TENANT_ID,
-    slug: "cityschool",
-    name: "City School",
-    status: "active",
-    branding: { primary_color: "oklch(0.55 0.18 264)", radius: "0.5rem" },
-    locale: {
-      default_locale: "en",
-      enabled_locales: ["en", "ur"],
-      timezone: "Asia/Karachi",
-      direction: "ltr",
-    },
-    ...overrides,
-  };
-}
 
 /**
  * Permissions a school admin holds.
@@ -144,6 +121,47 @@ export const TIMETABLE_SETUP_PERMISSIONS: PermissionKey[] = [
   "timetable.room.create",
   "timetable.room.update",
   "timetable.room.delete",
+];
+
+/**
+ * The `school.*` keys `school_admin` holds for every School module section
+ * (`apps/school_organization/permissions.py`: `CONFIG_MANAGERS`, `OWNER_ADMIN`,
+ * `ACADEMIC_MANAGERS` and the session keys, which `school_admin` holds all of), kept apart from
+ * `SCHOOL_ADMIN_PERMISSIONS` so the default admin has no School sidebar group unless a spec
+ * opts in.
+ */
+export const SCHOOL_SETUP_PERMISSIONS: PermissionKey[] = [
+  "school.settings.view",
+  "school.settings.update",
+  "school.campus.view",
+  "school.campus.create",
+  "school.campus.update",
+  "school.campus.delete",
+  "school.academic-session.view",
+  "school.academic-session.create",
+  "school.academic-session.update",
+  "school.academic-session.activate",
+  "school.academic-session.close",
+  "school.class.view",
+  "school.class.create",
+  "school.class.update",
+  "school.class.delete",
+  "school.section.view",
+  "school.section.create",
+  "school.section.update",
+  "school.section.delete",
+  "school.subject.view",
+  "school.subject.create",
+  "school.subject.update",
+  "school.subject.delete",
+  "school.department.view",
+  "school.department.create",
+  "school.department.update",
+  "school.department.delete",
+  "school.house.view",
+  "school.house.create",
+  "school.house.update",
+  "school.house.delete",
 ];
 
 /**
@@ -444,6 +462,7 @@ export function buildUser(overrides: Partial<AuthenticatedUser> = {}): Authentic
     avatar_url: null,
     locale: "en",
     tenant_id: DEFAULT_TENANT_ID,
+    tenant_summary: { name: "City School", slug: "cityschool" },
     roles: [buildRole()],
     permissions: SCHOOL_ADMIN_PERMISSIONS,
     ...overrides,

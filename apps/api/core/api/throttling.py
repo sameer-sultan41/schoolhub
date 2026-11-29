@@ -39,8 +39,9 @@ class UserRateThrottle(SimpleRateThrottle):
 class AuthEndpointThrottle(SimpleRateThrottle):
     """Strict bucket for credential endpoints (login, refresh, password reset).
 
-    Keyed on IP so credential stuffing across many accounts is caught; per-account
-    lockout is handled separately in the auth service.
+    Keyed on IP so credential stuffing across many accounts is caught. The only per-account
+    limit is on the second factor (``core.rbac.mfa``: ``MFA_MAX_FAILED_ATTEMPTS`` consecutive
+    wrong codes lock it); password attempts have no per-account lockout yet.
     """
 
     scope = "auth"
@@ -120,6 +121,30 @@ class PaymentCallbackFailureThrottle(SimpleRateThrottle):
         if not history:
             return 0.0
         return max((self.duration or 0) - (now - history[-1]), 0.0)
+
+
+class BillingEventThrottle(SimpleRateThrottle):
+    """Verified billing-webhook events, per provider (`/platform/billing-events/{provider}`).
+
+    One provider sends every school's events from a handful of addresses, so the bucket is
+    the provider. Its key is public, unlike `PaymentCallbackThrottle`'s token, so the view
+    counts an event only after its signature is verified (`allow_request` by hand, not a
+    ``throttle_classes`` entry): unsigned posts cannot use up the provider's budget.
+    """
+
+    scope = "billing_event"
+
+    def get_cache_key(self, request, view):
+        kwargs = getattr(view, "kwargs", None) or {}
+        ident = str(kwargs.get("provider", ""))[:30]
+        return self.cache_format % {"scope": self.scope, "ident": ident}
+
+
+class BillingEventFailureThrottle(PaymentCallbackFailureThrottle):
+    """Failed billing-webhook signatures, per client IP; `PaymentCallbackFailureThrottle`'s
+    mechanics in a bucket of its own."""
+
+    scope = "billing_event_failure"
 
 
 class PasswordResetIPThrottle(SimpleRateThrottle):

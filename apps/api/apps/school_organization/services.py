@@ -17,6 +17,14 @@ that app), several functions here are imported directly by other apps:
 - `SECTION_SCOPE` — `SectionViewSet`'s record-scope settings, read by
   `apps/student_management/views.py` for a check on a section row (ADR-0013
   keeps another app out of `sections/viewset.py`)
+- `lock_settings_row` — re-exported (the `as` alias marks it explicit) from `tenant_settings.py` for
+  `apps/attendance/services.py`, which merges its keys into the same
+  `tenant_settings.academic` under the same row lock, and for
+  `apps/platform_admin/onboarding/services.py`, which merges `tenant_settings.onboarding`
+- `term_coverage_errors` — re-exported from `academic_sessions/services/validate.py`, where it
+  sits beside the activation check that calls it, for
+  `apps/platform_admin/onboarding/services.py`: the wizard's session step uses the activation
+  check's term rule on its own, through this entry point (ADR-0013) rather than the package
 
 Moving them into a resource package would mean editing import lines in
 other apps for a purely internal reorganization — a bigger, riskier blast
@@ -52,6 +60,10 @@ from collections.abc import Iterable
 
 from django.db.models import QuerySet
 
+# A redundant alias marks the re-export as deliberate (see the docstring above).
+from apps.school_organization.academic_sessions.services.validate import (
+    term_coverage_errors as term_coverage_errors,
+)
 from apps.school_organization.models import (
     AcademicSession,
     Campus,
@@ -61,6 +73,7 @@ from apps.school_organization.models import (
     SessionStatus,
     Subject,
 )
+from apps.school_organization.tenant_settings import lock_settings_row as lock_settings_row
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.rbac.permissions import ScopeKwargs
 from core.tenancy.context import tenant_atomic

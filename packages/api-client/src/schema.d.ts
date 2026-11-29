@@ -473,9 +473,8 @@ export interface paths {
          *
          *     A projection of three keys in ``tenant_settings.academic``, the same shape
          *     `holiday_calendar/view.py` gives its slice, under the settings keys §4
-         *     already describes as covering academic configuration. Not `/school-settings`:
-         *     its PATCH replaces the whole `academic` JSON, so a client read-modify-write
-         *     would lose a concurrent change. This writes only its own keys, under a row
+         *     already describes as covering academic configuration. Not `/school-settings`,
+         *     which does not write `academic`: this writes only its own keys, under a row
          *     lock, and merges the nested `student_leave_approval` dict rather than
          *     replacing it.
          *
@@ -494,9 +493,8 @@ export interface paths {
          *
          *     A projection of three keys in ``tenant_settings.academic``, the same shape
          *     `holiday_calendar/view.py` gives its slice, under the settings keys §4
-         *     already describes as covering academic configuration. Not `/school-settings`:
-         *     its PATCH replaces the whole `academic` JSON, so a client read-modify-write
-         *     would lose a concurrent change. This writes only its own keys, under a row
+         *     already describes as covering academic configuration. Not `/school-settings`,
+         *     which does not write `academic`: this writes only its own keys, under a row
          *     lock, and merges the nested `student_leave_approval` dict rather than
          *     replacing it.
          *
@@ -515,7 +513,47 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Refused 403 ``impersonation_forbidden`` under impersonation (ADR-0037). */
         post: operations["auth_change_password_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/impersonation:end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description End the impersonated session's own grant; 404 when the session is not impersonated. */
+        post: operations["auth_impersonation:end_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/impersonation:exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Spend a handoff code (single use, ``PLATFORM_HANDOFF_CODE_TTL_SECONDS``) for
+         *     ``{access, expires_in}``: an access token of the user, with no refresh token or cookie,
+         *     that expires with the grant. An unknown, spent or expired code, or a grant that is no longer
+         *     live, is a 400 ``invalid_link``.
+         */
+        post: operations["auth_impersonation:exchange_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -575,6 +613,13 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * @description Password sign-in: the first step of the login state machine (auth-and-rbac §1).
+         *
+         *     A user with ``mfa_enabled`` gets a challenge (``mfa_required``, ``mfa_token``) and no token
+         *     or cookie; ``MfaVerifyView`` completes the sign-in. Everyone else gets the token pair with
+         *     ``amr=["pwd"]``.
+         */
         post: operations["auth_login_create"];
         delete?: never;
         options?: never;
@@ -591,6 +636,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * @description Ends the session: blacklists the refresh cookie's token, or, under impersonation,
+         *     releases the grant and leaves the cookie alone (the operator's tab holds none of its own).
+         */
         post: operations["auth_logout_create"];
         delete?: never;
         options?: never;
@@ -605,10 +654,111 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The authenticated principal, with effective permissions for UI gating. */
+        /**
+         * @description The authenticated principal, with effective permissions for UI gating, and the
+         *     impersonation the session runs under (`impersonation`, null for a normal session).
+         */
         get: operations["auth_me_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa:confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description ``POST /auth/mfa:confirm``: a first code turns MFA on.
+         *
+         *     Returns ten single-use recovery codes, shown this once, and a fresh token pair whose
+         *     ``amr`` carries ``"otp"``, so the console opens without signing in again.
+         */
+        post: operations["auth_mfa:confirm_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa:disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description ``POST /auth/mfa:disable``: refused for every platform user (SEC-06).
+         *
+         *     The console requires a second factor, so a platform account never turns it off; an operator
+         *     who lost their authenticator and recovery codes is reset out of band with
+         *     ``create_platform_admin --reset-mfa``. Tenant principals get 404 until tenant MFA ships
+         *     (docs/deferred-work.md), which is when this route gains a path that succeeds.
+         */
+        post: operations["auth_mfa:disable_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa:enroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description ``POST /auth/mfa:enroll``: a new TOTP secret, stored encrypted and not yet enabled.
+         *
+         *     Platform users only in v1 (a tenant principal gets 404). Refused 409
+         *     ``mfa_already_enabled`` once MFA is on, so a password-only token can never replace an
+         *     enrolled factor (ruling A2); an operator who lost theirs is reset with
+         *     ``create_platform_admin --reset-mfa``. Refused 403 ``impersonation_forbidden`` under
+         *     impersonation (ADR-0037).
+         */
+        post: operations["auth_mfa:enroll_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/mfa:verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description ``POST /auth/mfa:verify``: the ``second_factor`` step, completing a challenged login.
+         *
+         *     Trades login's ``mfa_token`` and either a TOTP ``code`` or a ``recovery_code`` for the token
+         *     pair with ``amr=["pwd","otp"]``. A wrong code is a 400 ``invalid_mfa_code``. Every attempt
+         *     counts against the challenge (``MFA_CHALLENGE_MAX_ATTEMPTS``; past it, or once used, a 400
+         *     ``mfa_challenge_invalid`` and the client signs in again) and against the account
+         *     (``MFA_MAX_FAILED_ATTEMPTS`` consecutive failures lock it: 429 ``mfa_locked``, for twice as
+         *     long each time; ``MFA_PERMANENT_LOCKOUT_ATTEMPTS`` failures lock it until an operator runs
+         *     ``create_platform_admin --unlock-mfa``).
+         */
+        post: operations["auth_mfa:verify_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3992,6 +4142,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description The school's setup checklist, computed from its own rows (§5.6).
+         *
+         *     Gated on the school-settings keys and `module.school`, the module whose structure it
+         *     walks. `TenantScopedViewSetMixin` is mixed in for its tenant binding only, as on
+         *     `SchoolSettingsView`.
+         */
+        get: operations["onboarding_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * @description The school's setup checklist, computed from its own rows (§5.6).
+         *
+         *     Gated on the school-settings keys and `module.school`, the module whose structure it
+         *     walks. `TenantScopedViewSetMixin` is mixed in for its tenant binding only, as on
+         *     `SchoolSettingsView`.
+         */
+        patch: operations["onboarding_partial_update"];
+        trace?: never;
+    };
     "/api/v1/parent-portal/dashboard": {
         parameters: {
             query?: never;
@@ -4148,6 +4328,631 @@ export interface paths {
         head?: never;
         /** @description `periods` — the bell schedule (§5.1). */
         patch: operations["periods_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/platform/billing-events/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A billing provider's event: a school's payment succeeded or failed */
+        post: operations["platform_billing_events_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/feature-flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET /platform/feature-flags`, `GET/PATCH /platform/feature-flags/{id}`. */
+        get: operations["platform_feature_flags_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/feature-flags/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET /platform/feature-flags`, `GET/PATCH /platform/feature-flags/{id}`. */
+        get: operations["platform_feature_flags_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set a flag's platform default or kill switch, for every school at once
+         * @description `GET /platform/feature-flags`, `GET/PATCH /platform/feature-flags/{id}`.
+         */
+        patch: operations["platform_feature_flags_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/platform/impersonation-grants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Release or revoke an impersonation grant
+         * @description `DELETE /platform/impersonation-grants/{id}`: the holder releases, a super admin revokes.
+         *
+         *     Anyone else gets a 404, as for a grant that does not exist. Ending an ended grant is a 204.
+         */
+        delete: operations["platform_impersonation_grants_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET/POST /platform/plans` and `GET/PATCH/DELETE /platform/plans/{id}`. */
+        get: operations["platform_plans_list"];
+        put?: never;
+        /**
+         * Add a plan to the catalog
+         * @description `GET/POST /platform/plans` and `GET/PATCH/DELETE /platform/plans/{id}`.
+         */
+        post: operations["platform_plans_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET/POST /platform/plans` and `GET/PATCH/DELETE /platform/plans/{id}`. */
+        get: operations["platform_plans_retrieve"];
+        put?: never;
+        post?: never;
+        /**
+         * Retire a plan (soft delete)
+         * @description `GET/POST /platform/plans` and `GET/PATCH/DELETE /platform/plans/{id}`.
+         */
+        delete: operations["platform_plans_destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a plan (its code is fixed); module access follows at once
+         * @description `GET/POST /platform/plans` and `GET/PATCH/DELETE /platform/plans/{id}`.
+         */
+        patch: operations["platform_plans_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/platform/reports/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A platform report: tenant-overview, revenue or usage
+         * @description A platform console viewset. Declare ``required_permission`` and ``required_permission_map``.
+         *
+         *     Gates, in order:
+         *     - ``IsAuthenticated``: anonymous callers get a 401.
+         *     - ``IsPlatformPrincipal``: a tenant principal gets a 404, and a platform token without
+         *       ``"otp"`` in its ``amr`` gets a 403 ``mfa_required``.
+         *     - ``HasPermissionKey``: a platform user without the route's key gets a 403.
+         *
+         *     No tenant is bound, so a route here reads platform tables only (``tenants``, ``plans``).
+         *     One that reads or writes a school's own rows is nested under its tenant through
+         *     `PlatformTenantNestedMixin`, which binds that one school.
+         */
+        get: operations["platform_reports_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET/POST /platform/tenants`. */
+        get: operations["platform_tenants_list"];
+        put?: never;
+        /**
+         * Create a school, in provisioning
+         * @description `GET/POST /platform/tenants`.
+         */
+        post: operations["platform_tenants_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions. */
+        get: operations["platform_tenants_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a school's name and contact; its slug only while provisioning
+         * @description `GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.
+         */
+        patch: operations["platform_tenants_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}/feature-overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET/POST .../tenants/{tenant_pk}/feature-overrides`, `DELETE .../{id}`. */
+        get: operations["platform_tenants_feature_overrides_list"];
+        put?: never;
+        /**
+         * Override a flag for this school, replacing any override it has
+         * @description `GET/POST .../tenants/{tenant_pk}/feature-overrides`, `DELETE .../{id}`.
+         */
+        post: operations["platform_tenants_feature_overrides_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}/feature-overrides/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove this school's override; the plan or the default decides again
+         * @description `GET/POST .../tenants/{tenant_pk}/feature-overrides`, `DELETE .../{id}`.
+         */
+        delete: operations["platform_tenants_feature_overrides_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Poll one of the school's platform jobs
+         * @description Binds the target school of a ``.../tenants/<tenant_pk>/...`` route for the whole request.
+         *
+         *     **One target tenant per platform request.** ``initial()`` loads the tenant named by the
+         *     ``tenant_pk`` URL kwarg (404 if there is none), binds it the way
+         *     `core.api.viewsets.TenantScopedViewSetMixin` binds the caller's own, and sets
+         *     ``request.tenant``, so `record_audit` attributes each row to it. Under
+         *     ``ATOMIC_REQUESTS`` the binding's ``SET LOCAL`` lasts the whole request: reads and writes
+         *     alike see that school's rows and no other's.
+         *
+         *     The tenant is loaded only after authentication and the permission checks have passed, so
+         *     an unknown id answers 401, 404 or 403 exactly as a known one does, and is no oracle.
+         *
+         *     List it before `PlatformViewSet`: ``class X(PlatformTenantNestedMixin, PlatformViewSet)``.
+         */
+        get: operations["platform_tenants_jobs_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}/jobs/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A signed link to a finished export's archive (audited)
+         * @description Binds the target school of a ``.../tenants/<tenant_pk>/...`` route for the whole request.
+         *
+         *     **One target tenant per platform request.** ``initial()`` loads the tenant named by the
+         *     ``tenant_pk`` URL kwarg (404 if there is none), binds it the way
+         *     `core.api.viewsets.TenantScopedViewSetMixin` binds the caller's own, and sets
+         *     ``request.tenant``, so `record_audit` attributes each row to it. Under
+         *     ``ATOMIC_REQUESTS`` the binding's ``SET LOCAL`` lasts the whole request: reads and writes
+         *     alike see that school's rows and no other's.
+         *
+         *     The tenant is loaded only after authentication and the permission checks have passed, so
+         *     an unknown id answers 401, 404 or 403 exactly as a known one does, and is no oracle.
+         *
+         *     List it before `PlatformViewSet`: ``class X(PlatformTenantNestedMixin, PlatformViewSet)``.
+         */
+        post: operations["platform_tenants_jobs_:download_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A school's billing state: its live subscription and its limits
+         * @description `GET/PATCH .../subscription` and `:activate`, `:record-payment`,
+         *     `:mark-payment-failed`, `:change-plan`.
+         */
+        get: operations["platform_tenants_subscription_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set the billing provider, its reference or negotiated limits
+         * @description `GET/PATCH .../subscription` and `:activate`, `:record-payment`,
+         *     `:mark-payment-failed`, `:change-plan`.
+         */
+        patch: operations["platform_tenants_subscription_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}/subscription:activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate: a trial converts, or a school with none starts paying for a plan
+         * @description `GET/PATCH .../subscription` and `:activate`, `:record-payment`,
+         *     `:mark-payment-failed`, `:change-plan`.
+         */
+        post: operations["platform_tenants_subscription:activate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}/subscription:change-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move the live subscription to another plan; module access follows at once
+         * @description `GET/PATCH .../subscription` and `:activate`, `:record-payment`,
+         *     `:mark-payment-failed`, `:change-plan`.
+         */
+        post: operations["platform_tenants_subscription:change_plan_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}/subscription:mark-payment-failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a payment failed: the subscription and the school become past due
+         * @description `GET/PATCH .../subscription` and `:activate`, `:record-payment`,
+         *     `:mark-payment-failed`, `:change-plan`.
+         */
+        post: operations["platform_tenants_subscription:mark_payment_failed_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}/subscription:record-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a payment: the paid period runs on, and a past-due school recovers
+         * @description `GET/PATCH .../subscription` and `:activate`, `:record-payment`,
+         *     `:mark-payment-failed`, `:change-plan`.
+         */
+        post: operations["platform_tenants_subscription:record_payment_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A school's latest usage snapshot and its effective limits
+         * @description `GET .../tenants/{tenant_pk}/usage` and `POST .../tenants/{tenant_pk}:refresh-usage`.
+         */
+        get: operations["platform_tenants_usage_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The school's users the console may impersonate
+         * @description `GET /platform/tenants/{tenant_pk}/users?q=&role=`: whom the console may impersonate.
+         *
+         *     The school's active, non-platform logins, with their live roles' slugs. ``q`` matches the
+         *     name, email or username; ``role`` a role slug.
+         */
+        get: operations["platform_tenants_users_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}:delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start deprovisioning (reason, and an export or a waiver, required)
+         * @description `GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.
+         */
+        post: operations["platform_tenants_:delete_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the school's data and files (a job; poll .../jobs/{job_id})
+         * @description Binds the target school of a ``.../tenants/<tenant_pk>/...`` route for the whole request.
+         *
+         *     **One target tenant per platform request.** ``initial()`` loads the tenant named by the
+         *     ``tenant_pk`` URL kwarg (404 if there is none), binds it the way
+         *     `core.api.viewsets.TenantScopedViewSetMixin` binds the caller's own, and sets
+         *     ``request.tenant``, so `record_audit` attributes each row to it. Under
+         *     ``ATOMIC_REQUESTS`` the binding's ``SET LOCAL`` lasts the whole request: reads and writes
+         *     alike see that school's rows and no other's.
+         *
+         *     The tenant is loaded only after authentication and the permission checks have passed, so
+         *     an unknown id answers 401, 404 or 403 exactly as a known one does, and is no oracle.
+         *
+         *     List it before `PlatformViewSet`: ``class X(PlatformTenantNestedMixin, PlatformViewSet)``.
+         */
+        post: operations["platform_tenants_:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}:impersonate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Impersonate a school user: a time-boxed grant and its one-time handoff link
+         * @description `POST /platform/tenants/{tenant_pk}:impersonate`.
+         */
+        post: operations["platform_tenants_:impersonate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}:provision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Provision: seed settings, invite the owner and start the trial
+         * @description `GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.
+         */
+        post: operations["platform_tenants_:provision_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}:refresh-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a usage snapshot of the school now
+         * @description `GET .../tenants/{tenant_pk}/usage` and `POST .../tenants/{tenant_pk}:refresh-usage`.
+         */
+        post: operations["platform_tenants_:refresh_usage_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}:reinstate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reinstate a suspended school to the status its subscription implies
+         * @description `GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.
+         */
+        post: operations["platform_tenants_:reinstate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}:restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a deprovisioned school inside its retention window (as suspended)
+         * @description `GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.
+         */
+        post: operations["platform_tenants_:restore_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenant_pk}:suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend a school (reason required)
+         * @description `GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.
+         */
+        post: operations["platform_tenants_:suspend_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/public/payment-callbacks/{tenant_slug}/{callback_token}": {
@@ -4962,10 +5767,13 @@ export interface paths {
         /**
          * @description Singleton school profile and academic configuration (module doc §16).
          *
-         *     A singleton rather than a collection because a tenant is one school; the
-         *     branding/academic payloads live in ``tenant_settings`` JSONB while timezone,
-         *     locale and currency stay on the tenant row, which is where the request
-         *     middleware and every other module already read them from.
+         *     A singleton rather than a collection because a tenant is one school. `name`,
+         *     timezone, locale and currency stay on the tenant row, which is where the request
+         *     middleware and every other module already read them from; the logo, branding and
+         *     academic payloads live on ``tenant_settings``.
+         *
+         *     `Tenant.name` has a second writer, the platform console's tenant PATCH: the last write
+         *     wins and both are audited (school-organization §20).
          *
          *     Mixes in ``TenantScopedViewSetMixin`` purely for its ``initial()``/
          *     ``finalize_response()`` tenant binding — this is a plain ``APIView``, not a
@@ -4983,10 +5791,13 @@ export interface paths {
         /**
          * @description Singleton school profile and academic configuration (module doc §16).
          *
-         *     A singleton rather than a collection because a tenant is one school; the
-         *     branding/academic payloads live in ``tenant_settings`` JSONB while timezone,
-         *     locale and currency stay on the tenant row, which is where the request
-         *     middleware and every other module already read them from.
+         *     A singleton rather than a collection because a tenant is one school. `name`,
+         *     timezone, locale and currency stay on the tenant row, which is where the request
+         *     middleware and every other module already read them from; the logo, branding and
+         *     academic payloads live on ``tenant_settings``.
+         *
+         *     `Tenant.name` has a second writer, the platform console's tenant PATCH: the last write
+         *     wins and both are audited (school-organization §20).
          *
          *     Mixes in ``TenantScopedViewSetMixin`` purely for its ``initial()``/
          *     ``finalize_response()`` tenant binding — this is a plain ``APIView``, not a
@@ -6496,6 +7307,29 @@ export interface paths {
         patch: operations["subjects_partial_update"];
         trace?: never;
     };
+    "/api/v1/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * This school's own subscription and limits
+         * @description The school's plan, subscription status, trial end and limits.
+         *
+         *     Mixes in ``TenantScopedViewSetMixin`` for its tenant binding only, as
+         *     `SchoolSettingsView` does: it sets ``request.tenant`` from the caller's token.
+         */
+        get: operations["subscription_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/teacher-subject-allocations": {
         parameters: {
             query?: never;
@@ -7586,6 +8420,24 @@ export interface components {
          * @enum {string}
          */
         BackgroundJobStatusEnum: "queued" | "running" | "succeeded" | "failed";
+        BillingEventReceived: {
+            received: boolean;
+            outcome: components["schemas"]["BillingOutcomeEnum"];
+        };
+        /**
+         * @description * `applied` - Applied
+         *     * `ignored` - Ignored
+         *     * `unknown_ref` - Unknown reference
+         *     * `no_subscription` - No live subscription
+         * @enum {string}
+         */
+        BillingOutcomeEnum: "applied" | "ignored" | "unknown_ref" | "no_subscription";
+        /**
+         * @description * `monthly` - Monthly
+         *     * `annual` - Annual
+         * @enum {string}
+         */
+        BillingPeriodEnum: "monthly" | "annual";
         /** @description The `audience_filter` keys `audience.resolve_audience` reads. */
         BroadcastAudienceFilter: {
             class_ids?: string[];
@@ -7991,6 +8843,15 @@ export interface components {
          * @enum {string}
          */
         DefaultersReportRowKindEnum: "defaulters";
+        /** @description `:suspend` and `:restore`: a reason is required (§11), and audited. */
+        Delete: {
+            reason: string;
+            /**
+             * @description Delete a school that went live without a succeeded export of its data.
+             * @default false
+             */
+            waive_export: boolean;
+        };
         /** @description Read-only. `DeliveryLog` rows are written only by `core.notifications`. */
         DeliveryLog: {
             /** Format: uuid */
@@ -8554,6 +9415,34 @@ export interface components {
          * @enum {string}
          */
         ExpenseStatusEnum: "draft" | "submitted" | "approved" | "paid" | "rejected" | "reversed";
+        ExportAccepted: {
+            /**
+             * Format: uuid
+             * @description Poll .../tenants/{tenant_pk}/jobs/{job_id}.
+             */
+            job_id: string;
+            /** @description queued, or the status of the export in flight. */
+            status: string;
+        };
+        ExportDownload: {
+            /** @description A signed link to the archive. */
+            download_url: string;
+            /** @description Seconds the link stays valid. */
+            expires_in: number;
+        };
+        FeatureFlag: {
+            /** Format: uuid */
+            readonly id: string;
+            /** @description e.g. 'module.students'. */
+            readonly key: string;
+            readonly description: string;
+            /** @description Resolved value when no tenant override applies. */
+            readonly default_enabled: boolean;
+            /** @description When true, a tenant override can never turn this ON — only the platform default can enable it. Overrides may still force it off. */
+            readonly is_kill_switch: boolean;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
         /**
          * @description * `active` - Active
          *     * `expired` - Expired
@@ -9261,6 +10150,37 @@ export interface components {
         IdCardGenerateRequest: {
             student_ids: string[];
         };
+        ImpersonateRequest: {
+            /** Format: uuid */
+            user_id: string;
+            /** @description Why. Kept in the audit log, and shown to the school's owners in their notice. */
+            reason: string;
+            /** @description 1 to PLATFORM_IMPERSONATION_MAX_MINUTES; outside it, a 422. */
+            duration_minutes: number;
+        };
+        ImpersonationExchange: {
+            code: string;
+        };
+        /** @description Schema only: an access token with no refresh token, valid until the grant expires. */
+        ImpersonationExchangeResponse: {
+            access: string;
+            expires_in: number;
+        };
+        /** @description Schema only: the grant, and the link that opens the school's dashboard as the user. */
+        ImpersonationGrantStarted: {
+            /** Format: uuid */
+            grant_id: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** @description Single use, within PLATFORM_HANDOFF_CODE_TTL_SECONDS; the code is its fragment. */
+            handoff_url: string;
+        };
+        /** @description Who is acting as this user, and until when; the dashboard's banner shows it. */
+        ImpersonationSummary: {
+            by_name: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
         /** @description `reports.income_vs_expense`: an income or expense account's net over the period. */
         IncomeVsExpenseReportRow: {
             /** Format: uuid */
@@ -9586,6 +10506,7 @@ export interface components {
             /** @description Tenant slug. Required only when the identifier exists at more than one school. */
             school?: string;
         };
+        LoginResponse: components["schemas"]["SignedInResponse"] | components["schemas"]["MfaChallengeResponse"];
         /** @description `POST /ledger-entries:post-journal` — §8's hand-written journal entry. */
         ManualJournal: {
             /** Format: date */
@@ -9749,6 +10670,35 @@ export interface components {
             unlocked_rows: number;
             already_unlocked: boolean;
         };
+        /**
+         * @description `/auth/me`: the user, plus the impersonation the session runs under (ADR-0037).
+         *
+         *     ``impersonation`` is null for a normal session. It is read from the request, which the
+         *     authenticator annotated after checking the grant, so it is never stale.
+         */
+        Me: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: email */
+            readonly email: string;
+            /** @description School-issued login for students without email. */
+            readonly username: string | null;
+            readonly first_name: string;
+            readonly last_name: string;
+            readonly full_name: string;
+            readonly phone: string;
+            /** Format: uuid */
+            readonly tenant: string | null;
+            readonly tenant_summary: components["schemas"]["TenantSummary"] | null;
+            /** @description Platform-scope principal (no tenant). */
+            readonly is_platform: boolean;
+            readonly mfa_enabled: boolean;
+            readonly permissions: string[];
+            readonly roles: string[];
+            /** @description A student or guardian, so a client routes them to the portal rather than guessing. */
+            readonly is_restricted_principal: boolean;
+            readonly impersonation: components["schemas"]["ImpersonationSummary"] | null;
+        };
         /** @description One message in a thread, as its participants read it. */
         Message: {
             /** Format: uuid */
@@ -9828,6 +10778,32 @@ export interface components {
          * @enum {string}
          */
         MessageThreadStatusEnum: "open" | "closed";
+        /** @description Login's answer for a user with MFA on: no token yet, a challenge to verify; schema only. */
+        MfaChallengeResponse: {
+            mfa_required: boolean;
+            /** @description Signed and short-lived; send it to /auth/mfa:verify with a code. */
+            mfa_token: string;
+        };
+        MfaConfirm: {
+            code: string;
+        };
+        /** @description Schema only: MFA is on; the recovery codes are shown this once. */
+        MfaConfirmResponse: {
+            access_token: string;
+            expires_in: number;
+            user: components["schemas"]["User"];
+            recovery_codes: string[];
+        };
+        /** @description Schema only: the new secret, shown once, and the URI an authenticator app scans. */
+        MfaEnrollResponse: {
+            secret: string;
+            otpauth_uri: string;
+        };
+        MfaVerify: {
+            mfa_token: string;
+            code?: string;
+            recovery_code?: string;
+        };
         /** @description One register the caller marks on a date. The period fields are null in daily mode. */
         MyRegister: {
             /** Format: uuid */
@@ -10017,6 +10993,39 @@ export interface components {
             subject: string | null;
             body: string;
         };
+        /** @description The checklist: the school's steps (omitting any whose module is off) and completion. */
+        Onboarding: {
+            readonly steps: components["schemas"]["OnboardingStep"][];
+            readonly completed: boolean;
+            /** Format: date-time */
+            readonly completed_at: string | null;
+        };
+        /**
+         * @description One step. Response only.
+         *
+         *     `count` is not read-only so that the schema marks it optional: it is the number of rows
+         *     meeting the step's rule, and the `profile` and `go_live` steps, which count nothing, omit it.
+         */
+        OnboardingStep: {
+            readonly key: components["schemas"]["OnboardingStepKeyEnum"];
+            readonly done: boolean;
+            readonly skipped: boolean;
+            readonly skippable: boolean;
+            count?: number;
+        };
+        /**
+         * @description * `profile` - School profile
+         *     * `campuses` - Campuses
+         *     * `academic_session` - Academic session and terms
+         *     * `classes` - Classes and sections
+         *     * `subjects` - Subjects
+         *     * `fee_structures` - Fee structures
+         *     * `staff_invites` - Staff invitations
+         *     * `students` - Students
+         *     * `go_live` - Go live
+         * @enum {string}
+         */
+        OnboardingStepKeyEnum: "profile" | "campuses" | "academic_session" | "classes" | "subjects" | "fee_structures" | "staff_invites" | "students" | "go_live";
         /** @description `reports.outstanding_and_aging`: one student's balance, bucketed by days past due. */
         OutstandingAgingReportRow: {
             /**
@@ -10243,6 +11252,17 @@ export interface components {
                     next_cursor?: string | null;
                     previous_cursor?: string | null;
                     page_size?: number;
+                };
+            };
+        };
+        PaginatedFeatureFlagList: {
+            data?: components["schemas"]["FeatureFlag"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
                 };
             };
         };
@@ -10490,6 +11510,28 @@ export interface components {
                 };
             };
         };
+        PaginatedPlanList: {
+            data?: components["schemas"]["Plan"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedPlatformTenantUserList: {
+            data?: components["schemas"]["PlatformTenantUser"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedPromotionBatchList: {
             data?: components["schemas"]["PromotionBatch"][];
             meta?: {
@@ -10710,6 +11752,17 @@ export interface components {
         };
         PaginatedTeacherSubstitutionList: {
             data?: components["schemas"]["TeacherSubstitution"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedTenantList: {
+            data?: components["schemas"]["Tenant"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -11258,6 +12311,11 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
+        /** @description `PATCH`: the platform default and the kill switch only; the key and text are code. */
+        PatchedFeatureFlagUpdate: {
+            default_enabled?: boolean;
+            is_kill_switch?: boolean;
+        };
         PatchedFeeHead: {
             /** Format: uuid */
             readonly id?: string;
@@ -11585,6 +12643,17 @@ export interface components {
             readonly updated_at?: string;
         };
         /**
+         * @description `PATCH /onboarding`: exactly one of `confirm`, `skip` or `unskip`.
+         *
+         *     A known step the action does not apply to (confirming anything but `profile`, skipping a
+         *     step that is not skippable) is a 422 from the service, not a 400 here.
+         */
+        PatchedOnboardingUpdate: {
+            confirm?: components["schemas"]["OnboardingStepKeyEnum"];
+            skip?: components["schemas"]["OnboardingStepKeyEnum"];
+            unskip?: components["schemas"]["OnboardingStepKeyEnum"];
+        };
+        /**
          * @description `periods` — one slot of the bell schedule (§5.1).
          *
          *     `campus_id` is optional and null means "every campus" (models.py), which is
@@ -11616,6 +12685,32 @@ export interface components {
             readonly created_at?: string;
             /** Format: date-time */
             readonly updated_at?: string;
+        };
+        /**
+         * @description `POST` (every field but the optional ones) and `PATCH` (any subset; ``code`` fixed).
+         *
+         *     ``enabled_modules`` is required on create, with no empty default: a plan with no modules
+         *     switches every `module.*` key off for its schools, so it must be asked for (``[]``).
+         */
+        PatchedPlanWrite: {
+            name?: string;
+            /** @description Stable key; immutable. */
+            code?: string;
+            description?: string;
+            /** Format: decimal */
+            price_amount?: string;
+            /** @description ISO 4217; per plan, none assumed. */
+            currency?: string;
+            billing_period?: components["schemas"]["BillingPeriodEnum"];
+            trial_days?: number;
+            enabled_modules?: string[];
+            limits?: {
+                [key: string]: number | null;
+            };
+            /** @description Inactive plans take no new subscriber. */
+            is_active?: boolean;
+            /** @description Lower a limit below a school's latest usage snapshot anyway; without it that is a 409 limit_below_usage. */
+            acknowledge_over_usage?: boolean;
         };
         /**
          * @description A single student's row inside a batch.
@@ -11826,15 +12921,19 @@ export interface components {
             readonly updated_at?: string;
         };
         /**
-         * @description School profile and academic configuration (module doc §16, singleton resource).
-         *
-         *     Backed by ``tenant_settings`` JSONB rather than its own table: the shape is
-         *     tenant-configurable (accreditation fields, holiday calendar, weekend definition)
-         *     and columns would force a migration per school that wants one more field.
+         * @description `PATCH /school-settings`: every field optional. `slug`, `status` and `academic` are not
+         *     fields, so a body that sends them is ignored rather than written. `academic` is written only
+         *     by `/holiday-calendar` and `/attendance-settings`, each of which validates its own keys.
          */
-        PatchedSchoolSettings: {
+        PatchedSchoolSettingsUpdate: {
+            name?: string;
+            /**
+             * Format: uuid
+             * @description A ready `school.logo` upload of this school; null removes the logo.
+             */
+            logo_file_id?: string | null;
+            /** @description Merged into the stored branding, key by key. */
             branding?: unknown;
-            academic?: unknown;
             timezone?: string;
             locale?: string;
             currency?: string;
@@ -12040,6 +13139,19 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
+        /** @description `PATCH`: any subset. The billing reference is mirrored on the tenant, unique when set. */
+        PatchedSubscriptionUpdate: {
+            billing_provider?: string;
+            billing_provider_ref?: string;
+            limits_override?: {
+                [key: string]: number | null;
+            } | null;
+            /**
+             * @description Lower a limit below the school's latest usage snapshot anyway; without it that is a 409 limit_below_usage.
+             * @default false
+             */
+            acknowledge_over_usage: boolean;
+        };
         PatchedTeacherAllocation: {
             /** Format: uuid */
             readonly id?: string;
@@ -12072,6 +13184,15 @@ export interface components {
             readonly created_at?: string;
             /** Format: date-time */
             readonly updated_at?: string;
+        };
+        /** @description `PATCH`: any subset. The service refuses a slug change after `:provision`. */
+        PatchedTenantUpdate: {
+            name?: string;
+            slug?: string;
+            contact_name?: string;
+            /** Format: email */
+            contact_email?: string;
+            contact_phone?: string;
         };
         PatchedTerm: {
             /** Format: uuid */
@@ -12267,6 +13388,98 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        /** @description A plan as the catalog shows it. */
+        Plan: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            /** @description Stable key; immutable. */
+            readonly code: string;
+            readonly description: string;
+            /**
+             * Format: decimal
+             * @description Per billing period.
+             */
+            readonly price_amount: string;
+            /** @description ISO 4217; per plan, none assumed. */
+            readonly currency: string;
+            readonly billing_period: components["schemas"]["BillingPeriodEnum"];
+            readonly trial_days: number;
+            readonly enabled_modules: string[];
+            readonly limits: {
+                [key: string]: number | null;
+            };
+            /** @description Inactive plans take no new subscriber. */
+            readonly is_active: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description The plan a subscription is on: what it costs and which modules it enables. */
+        PlanSummary: {
+            /** Format: uuid */
+            readonly id: string;
+            /** @description Stable key; immutable. */
+            readonly code: string;
+            readonly name: string;
+            /**
+             * Format: decimal
+             * @description Per billing period.
+             */
+            readonly price_amount: string;
+            /** @description ISO 4217; per plan, none assumed. */
+            readonly currency: string;
+            readonly billing_period: components["schemas"]["BillingPeriodEnum"];
+            readonly enabled_modules: string[];
+        };
+        /**
+         * @description `POST` (every field but the optional ones) and `PATCH` (any subset; ``code`` fixed).
+         *
+         *     ``enabled_modules`` is required on create, with no empty default: a plan with no modules
+         *     switches every `module.*` key off for its schools, so it must be asked for (``[]``).
+         */
+        PlanWrite: {
+            name: string;
+            /** @description Stable key; immutable. */
+            code: string;
+            description?: string;
+            /** Format: decimal */
+            price_amount: string;
+            /** @description ISO 4217; per plan, none assumed. */
+            currency: string;
+            billing_period?: components["schemas"]["BillingPeriodEnum"];
+            trial_days?: number;
+            enabled_modules: string[];
+            limits?: {
+                [key: string]: number | null;
+            };
+            /** @description Inactive plans take no new subscriber. */
+            is_active?: boolean;
+            /** @description Lower a limit below a school's latest usage snapshot anyway; without it that is a 409 limit_below_usage. */
+            acknowledge_over_usage?: boolean;
+        };
+        PlatformReport: {
+            key: string;
+            title: string;
+            /** Format: date-time */
+            generated_at: string;
+            /** @description Named tables; every row of a section has the same keys (platform-admin §7.9). */
+            sections: {
+                [key: string]: {
+                    [key: string]: unknown;
+                }[];
+            };
+        };
+        /** @description A school user the console may impersonate: who, and their roles' slugs. */
+        PlatformTenantUser: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            /** Format: email */
+            readonly email: string;
+            readonly roles: string[];
         };
         PortalChild: {
             student: components["schemas"]["PortalStudent"];
@@ -12476,6 +13689,10 @@ export interface components {
         PromotionTransitionResult: {
             updated: number;
         };
+        Provision: {
+            /** @description An active plan's code: the school trials on it, for the plan's trial length. Without one it trials with no plan. Unknown or inactive: 422. */
+            plan_code?: string | null;
+        };
         /**
          * @description * `degree` - Degree
          *     * `diploma` - Diploma
@@ -12602,6 +13819,10 @@ export interface components {
          * @enum {string}
          */
         QuestionTypeEnum: "mcq" | "true_false" | "short_answer" | "long_answer" | "fill_blank" | "numerical";
+        /** @description `:suspend` and `:restore`: a reason is required (§11), and audited. */
+        Reason: {
+            reason: string;
+        };
         Receipt: {
             /** Format: uuid */
             readonly id: string;
@@ -12684,6 +13905,15 @@ export interface components {
             readonly record: components["schemas"]["StudentAttendance"] | null;
             /** @description The student has a daily `on_leave` row for this date. */
             readonly on_leave: boolean;
+        };
+        Reinstate: {
+            /**
+             * Format: date-time
+             * @description Required to reinstate on a trial: when there is no live subscription, or it is trialing. Must be in the future.
+             */
+            trial_ends_at?: string | null;
+            /** @default  */
+            reason: string;
         };
         /**
          * @description * `father` - Father
@@ -12988,18 +14218,23 @@ export interface components {
          */
         ScholarshipTypeEnum: "merit" | "need" | "sports" | "staff_ward" | "other";
         /**
-         * @description School profile and academic configuration (module doc §16, singleton resource).
+         * @description School profile and academic configuration, as `GET` and `PATCH` return it.
          *
-         *     Backed by ``tenant_settings`` JSONB rather than its own table: the shape is
-         *     tenant-configurable (accreditation fields, holiday calendar, weekend definition)
-         *     and columns would force a migration per school that wants one more field.
+         *     `name` is the tenant's own name and `logo_file_id` a real column; `branding` and
+         *     `academic` live in `tenant_settings` JSONB, because their shape is tenant-configurable and
+         *     columns would force a migration per school that wants one more field.
          */
         SchoolSettings: {
-            branding?: unknown;
-            academic?: unknown;
-            timezone?: string;
-            locale?: string;
-            currency?: string;
+            readonly name: string;
+            /** Format: uuid */
+            readonly logo_file_id: string | null;
+            /** @description A short-lived signed link to the logo. */
+            readonly logo_url: string | null;
+            readonly branding: unknown;
+            readonly academic: unknown;
+            readonly timezone: string;
+            readonly locale: string;
+            readonly currency: string;
         };
         Section: {
             /** Format: uuid */
@@ -13119,6 +14354,12 @@ export interface components {
          * @enum {string}
          */
         SettlementImportStatusEnum: "processing" | "completed" | "failed";
+        /** @description A completed sign-in (login without MFA, or ``/auth/mfa:verify``); schema only. */
+        SignedInResponse: {
+            access_token: string;
+            expires_in: number;
+            user: components["schemas"]["User"];
+        };
         /**
          * @description The substitution overlay on one cell of `GET /timetables/my`.
          *
@@ -13806,6 +15047,80 @@ export interface components {
          * @enum {string}
          */
         SubjectSubjectTypeEnum: "core" | "elective" | "co_curricular";
+        Subscription: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly plan: components["schemas"]["PlanSummary"];
+            readonly status: components["schemas"]["SubscriptionStatusEnum"];
+            /** Format: date-time */
+            readonly current_period_start: string;
+            /** Format: date-time */
+            readonly current_period_end: string;
+            /** Format: date-time */
+            readonly canceled_at: string | null;
+            /** @description The billing adapter's key. */
+            readonly billing_provider: string;
+            /** @description The provider's subscription or customer id; mirrored on the tenant. */
+            readonly billing_provider_ref: string;
+            readonly limits_override: {
+                [key: string]: number | null;
+            } | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        SubscriptionActivate: {
+            /** @description Required when the school has no live subscription (a paid sign-up); refused when it has one (use `:change-plan`). */
+            plan_code?: string | null;
+            /** Format: date-time */
+            current_period_start: string;
+            /**
+             * Format: date-time
+             * @description After the start.
+             */
+            current_period_end: string;
+            /**
+             * @description A paid sign-up onto a plan whose limits are below the school's latest usage snapshot goes ahead anyway; without it that is a 409 limit_below_usage.
+             * @default false
+             */
+            acknowledge_over_usage: boolean;
+        };
+        SubscriptionChangePlan: {
+            plan_code: string;
+            /**
+             * @description Move to a plan whose limits sit below the school's latest usage snapshot anyway; without it that is a 409 limit_below_usage.
+             * @default false
+             */
+            acknowledge_over_usage: boolean;
+        };
+        SubscriptionPayment: {
+            /**
+             * Format: date-time
+             * @description The end of the period this payment covers; after now and the current end.
+             */
+            paid_through: string;
+        };
+        /** @description A school's billing state: its lifecycle, its live subscription and its limits. */
+        SubscriptionState: {
+            readonly tenant_status: components["schemas"]["TenantStatusEnum"];
+            /** Format: date-time */
+            readonly trial_ends_at: string | null;
+            /** @description The live subscription; null without one. */
+            readonly subscription: components["schemas"]["Subscription"] | null;
+            /** @description Every quota metric: the plan's limit, or the negotiated override; null is unlimited. */
+            readonly limits: {
+                [key: string]: number | null;
+            };
+        };
+        /**
+         * @description * `trialing` - Trialing
+         *     * `active` - Active
+         *     * `past_due` - Past due
+         *     * `canceled` - Canceled
+         * @enum {string}
+         */
+        SubscriptionStatusEnum: "trialing" | "active" | "past_due" | "canceled";
         /** @description A teacher free to cover the slot that day (`services.free_substitutes`). */
         SubstituteCandidate: {
             /** Format: uuid */
@@ -13917,6 +15232,133 @@ export interface components {
          * @enum {string}
          */
         TeacherSubstitutionStatusEnum: "proposed" | "confirmed" | "declined" | "completed" | "cancelled";
+        /** @description A school as the console shows it: identity, contact and lifecycle columns. */
+        Tenant: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            /** @description Wildcard subdomain label. */
+            readonly slug: string;
+            readonly status: components["schemas"]["TenantStatusEnum"];
+            /** @description Primary commercial contact. */
+            readonly contact_name: string;
+            /**
+             * Format: email
+             * @description The owner invite's target.
+             */
+            readonly contact_email: string;
+            readonly contact_phone: string;
+            readonly timezone: string;
+            readonly locale: string;
+            readonly currency: string;
+            /** Format: date-time */
+            readonly trial_ends_at: string | null;
+            /**
+             * Format: date-time
+             * @description When `:provision`'s seed transaction committed.
+             */
+            readonly provisioned_at: string | null;
+            /** Format: date-time */
+            readonly suspended_at: string | null;
+            /**
+             * Format: date-time
+             * @description End of the retention window a deprovision starts.
+             */
+            readonly deprovision_after: string | null;
+            /** @description The live plan's code. */
+            readonly current_plan: string;
+            readonly subscription_status: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description The slug's rules (format, reserved, unique) are the service's, `services.slug_errors`. */
+        TenantCreate: {
+            name: string;
+            /** @description The subdomain label. Fixed once the school is provisioned. */
+            slug: string;
+            contact_name: string;
+            /**
+             * Format: email
+             * @description Where `:provision` invites the school's owner.
+             */
+            contact_email: string;
+            contact_phone?: string;
+        };
+        TenantFeatureOverride: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly flag: string;
+            readonly enabled: boolean;
+            readonly reason: string;
+            /**
+             * Format: date-time
+             * @description Null means the override never expires.
+             */
+            readonly expires_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: uuid */
+            readonly created_by: string | null;
+        };
+        TenantFeatureOverrideCreate: {
+            /** @description e.g. 'module.students'. */
+            flag: string;
+            enabled: boolean;
+            /** @description Why the school gets it: pilot, support, commercial. */
+            reason: string;
+            /**
+             * Format: date-time
+             * @description Null or absent: the override never lapses.
+             */
+            expires_at?: string | null;
+        };
+        /**
+         * @description * `provisioning` - Provisioning
+         *     * `trial` - Trial
+         *     * `active` - Active
+         *     * `past_due` - Past due
+         *     * `suspended` - Suspended
+         *     * `deprovisioned` - Deprovisioned
+         * @enum {string}
+         */
+        TenantStatusEnum: "provisioning" | "trial" | "active" | "past_due" | "suspended" | "deprovisioned";
+        /** @description The caller's school, as a client shows it: its name and subdomain label. */
+        TenantSummary: {
+            readonly name: string;
+            /** @description Wildcard subdomain label. */
+            readonly slug: string;
+        };
+        /** @description The school's latest snapshot (null before its first) and its effective limits. */
+        TenantUsage: {
+            readonly snapshot: components["schemas"]["TenantUsageSnapshot"] | null;
+            /** @description Every quota metric's effective limit; null is unlimited. `storage_gb` is GiB. */
+            readonly limits: {
+                [key: string]: number | null;
+            };
+        };
+        TenantUsageSnapshot: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            readonly taken_at: string;
+            readonly status: components["schemas"]["TenantStatusEnum"];
+            /** @description The live plan's code; blank for none. */
+            readonly plan_code: string;
+            /**
+             * Format: decimal
+             * @description The plan's price per month while paying (active or past due); 0 otherwise.
+             */
+            readonly mrr_amount: string;
+            readonly currency: string;
+            readonly students: number;
+            readonly staff: number;
+            readonly storage_bytes: number;
+            /** @description Impersonation grants in the last 30 days (PR E). */
+            readonly impersonations_30d: number | null;
+            readonly modules_enabled: string[];
+        };
         Term: {
             /** Format: uuid */
             readonly id: string;
@@ -14195,6 +15637,7 @@ export interface components {
             readonly phone: string;
             /** Format: uuid */
             readonly tenant: string | null;
+            readonly tenant_summary: components["schemas"]["TenantSummary"] | null;
             /** @description Platform-scope principal (no tenant). */
             readonly is_platform: boolean;
             readonly mfa_enabled: boolean;
@@ -15104,6 +16547,63 @@ export interface operations {
             };
         };
     };
+    "auth_impersonation:end_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "auth_impersonation:exchange_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImpersonationExchange"];
+                "application/x-www-form-urlencoded": components["schemas"]["ImpersonationExchange"];
+                "multipart/form-data": components["schemas"]["ImpersonationExchange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpersonationExchangeResponse"];
+                };
+            };
+            /** @description invalid_link */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "auth_invitations:accept_create": {
         parameters: {
             query?: never;
@@ -15173,7 +16673,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["User"];
+                    "application/json": components["schemas"]["LoginResponse"];
                 };
             };
         };
@@ -15210,7 +16710,94 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["User"];
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
+    "auth_mfa:confirm_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MfaConfirm"];
+                "application/x-www-form-urlencoded": components["schemas"]["MfaConfirm"];
+                "multipart/form-data": components["schemas"]["MfaConfirm"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaConfirmResponse"];
+                };
+            };
+        };
+    };
+    "auth_mfa:disable_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "auth_mfa:enroll_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaEnrollResponse"];
+                };
+            };
+        };
+    };
+    "auth_mfa:verify_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MfaVerify"];
+                "application/x-www-form-urlencoded": components["schemas"]["MfaVerify"];
+                "multipart/form-data": components["schemas"]["MfaVerify"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedInResponse"];
                 };
             };
         };
@@ -18203,6 +19790,13 @@ export interface operations {
                     "application/json": components["schemas"]["File"];
                 };
             };
+            /** @description quota_exceeded: the school's plan limit would be passed (`meta` {metric, limit, usage, adding}). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description A portal user asked for a staff-only purpose */
             422: {
                 headers: {
@@ -20725,6 +22319,50 @@ export interface operations {
             };
         };
     };
+    onboarding_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+        };
+    };
+    onboarding_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedOnboardingUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedOnboardingUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedOnboardingUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+        };
+    };
     parent_portal_dashboard_retrieve: {
         parameters: {
             query?: never;
@@ -20995,6 +22633,1079 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Period"];
                 };
+            };
+        };
+    };
+    platform_billing_events_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingEventReceived"];
+                };
+            };
+            /** @description invalid_signature */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown or disabled provider. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description billing_unavailable: no webhook secret. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    platform_feature_flags_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedFeatureFlagList"];
+                };
+            };
+        };
+    };
+    platform_feature_flags_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
+            };
+        };
+    };
+    platform_feature_flags_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedFeatureFlagUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedFeatureFlagUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedFeatureFlagUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeatureFlag"];
+                };
+            };
+        };
+    };
+    platform_impersonation_grants_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    platform_plans_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `monthly` - Monthly
+                 *     * `annual` - Annual
+                 */
+                billing_period?: "annual" | "monthly";
+                currency?: string;
+                is_active?: boolean;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPlanList"];
+                };
+            };
+        };
+    };
+    platform_plans_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanWrite"];
+                "application/x-www-form-urlencoded": components["schemas"]["PlanWrite"];
+                "multipart/form-data": components["schemas"]["PlanWrite"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+        };
+    };
+    platform_plans_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+        };
+    };
+    platform_plans_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description plan_in_use: a school is on this plan. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    platform_plans_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPlanWrite"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPlanWrite"];
+                "multipart/form-data": components["schemas"]["PatchedPlanWrite"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description limit_below_usage: a limit would drop below a school's latest usage; `meta.over_usage` lists each school and metric. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    platform_reports_retrieve: {
+        parameters: {
+            query?: {
+                format?: "csv" | "json" | "xlsx";
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JSON (the default); CSV or XLSX answer the sections as one table with a leading `section` column, as an attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformReport"];
+                };
+            };
+            /** @description An unknown report key. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    platform_tenants_list: {
+        parameters: {
+            query?: {
+                current_plan?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `provisioning` - Provisioning
+                 *     * `trial` - Trial
+                 *     * `active` - Active
+                 *     * `past_due` - Past due
+                 *     * `suspended` - Suspended
+                 *     * `deprovisioned` - Deprovisioned
+                 */
+                status?: "active" | "deprovisioned" | "past_due" | "provisioning" | "suspended" | "trial";
+                subscription_status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedTenantList"];
+                };
+            };
+        };
+    };
+    platform_tenants_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["TenantCreate"];
+                "multipart/form-data": components["schemas"]["TenantCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tenant"];
+                };
+            };
+        };
+    };
+    platform_tenants_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tenant"];
+                };
+            };
+        };
+    };
+    platform_tenants_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedTenantUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedTenantUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedTenantUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tenant"];
+                };
+            };
+        };
+    };
+    platform_tenants_feature_overrides_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantFeatureOverride"][];
+                };
+            };
+        };
+    };
+    platform_tenants_feature_overrides_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantFeatureOverrideCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["TenantFeatureOverrideCreate"];
+                "multipart/form-data": components["schemas"]["TenantFeatureOverrideCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantFeatureOverride"];
+                };
+            };
+            /** @description toggle_refused: the school still needs this flag, or the override would switch a kill switch on. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    platform_tenants_feature_overrides_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description toggle_refused: the school still needs this flag, or the override would switch a kill switch on. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    platform_tenants_jobs_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundJob"];
+                };
+            };
+        };
+    };
+    "platform_tenants_jobs_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    platform_tenants_subscription_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionState"];
+                };
+            };
+        };
+    };
+    platform_tenants_subscription_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedSubscriptionUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedSubscriptionUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedSubscriptionUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionState"];
+                };
+            };
+            /** @description invalid_transition: the subscription's status does not allow this move; no_live_subscription: the school has none; limit_below_usage: a limit would drop below the school's latest usage (`meta.over_usage`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "platform_tenants_subscription:activate_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionActivate"];
+                "application/x-www-form-urlencoded": components["schemas"]["SubscriptionActivate"];
+                "multipart/form-data": components["schemas"]["SubscriptionActivate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionState"];
+                };
+            };
+            /** @description invalid_transition: the subscription's status does not allow this move; subscription_exists: the school already has a live subscription; toggle_refused: the plan would switch off a module the school still needs; limit_below_usage: a paid sign-up onto a plan whose limits are below the school's usage, without acknowledge_over_usage. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No active plan has this code. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "platform_tenants_subscription:change_plan_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionChangePlan"];
+                "application/x-www-form-urlencoded": components["schemas"]["SubscriptionChangePlan"];
+                "multipart/form-data": components["schemas"]["SubscriptionChangePlan"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionState"];
+                };
+            };
+            /** @description invalid_transition: the subscription's status does not allow this move; no_live_subscription: the school has none; toggle_refused: the plan would switch off a module the school still needs; limit_below_usage: a limit would drop below the school's latest usage (`meta.over_usage`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No active plan has this code, or it is the same. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "platform_tenants_subscription:mark_payment_failed_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionState"];
+                };
+            };
+            /** @description invalid_transition: the subscription's status does not allow this move; no_live_subscription: the school has none. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "platform_tenants_subscription:record_payment_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionPayment"];
+                "application/x-www-form-urlencoded": components["schemas"]["SubscriptionPayment"];
+                "multipart/form-data": components["schemas"]["SubscriptionPayment"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionState"];
+                };
+            };
+            /** @description invalid_transition: the subscription's status does not allow this move; no_live_subscription: the school has none. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    platform_tenants_usage_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantUsage"];
+                };
+            };
+        };
+    };
+    platform_tenants_users_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description Part of a name, email or username. */
+                q?: string;
+                /** @description A role slug the user holds. */
+                role?: string;
+            };
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPlatformTenantUserList"];
+                };
+            };
+        };
+    };
+    "platform_tenants_:delete_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Delete"];
+                "application/x-www-form-urlencoded": components["schemas"]["Delete"];
+                "multipart/form-data": components["schemas"]["Delete"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tenant"];
+                };
+            };
+            /** @description invalid_transition, or export_required */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "platform_tenants_:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An export already queued or running is answered instead of a new one; one in flight past PLATFORM_EXPORT_TIME_LIMIT_SECONDS is failed and replaced. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportAccepted"];
+                };
+            };
+        };
+    };
+    "platform_tenants_:impersonate_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImpersonateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ImpersonateRequest"];
+                "multipart/form-data": components["schemas"]["ImpersonateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpersonationGrantStarted"];
+                };
+            };
+            /** @description conflict: the school is not operational. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description domain_rule_violation: a duration out of range, or a user who is not an active, non-platform user of this school. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "platform_tenants_:provision_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Provision"];
+                "application/x-www-form-urlencoded": components["schemas"]["Provision"];
+                "multipart/form-data": components["schemas"]["Provision"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tenant"];
+                };
+            };
+            /** @description invalid_transition: the tenant's status does not allow this action. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An unknown or inactive plan_code, or no contact */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "platform_tenants_:refresh_usage_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantUsage"];
+                };
+            };
+        };
+    };
+    "platform_tenants_:reinstate_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Reinstate"];
+                "application/x-www-form-urlencoded": components["schemas"]["Reinstate"];
+                "multipart/form-data": components["schemas"]["Reinstate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tenant"];
+                };
+            };
+            /** @description invalid_transition, no_live_subscription, or grace_expired */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "platform_tenants_:restore_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+                "application/x-www-form-urlencoded": components["schemas"]["Reason"];
+                "multipart/form-data": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tenant"];
+                };
+            };
+            /** @description invalid_transition, or retention_expired */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "platform_tenants_:suspend_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reason"];
+                "application/x-www-form-urlencoded": components["schemas"]["Reason"];
+                "multipart/form-data": components["schemas"]["Reason"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tenant"];
+                };
+            };
+            /** @description invalid_transition: the tenant's status does not allow this action. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -22314,9 +25025,9 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PatchedSchoolSettings"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedSchoolSettings"];
-                "multipart/form-data": components["schemas"]["PatchedSchoolSettings"];
+                "application/json": components["schemas"]["PatchedSchoolSettingsUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedSchoolSettingsUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedSchoolSettingsUpdate"];
             };
         };
         responses: {
@@ -22603,6 +25314,13 @@ export interface operations {
                     "application/json": components["schemas"]["Staff"];
                 };
             };
+            /** @description quota_exceeded: the school's plan limit would be passed (`meta` {metric, limit, usage, adding}). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     staff_attendance_list: {
@@ -22860,6 +25578,13 @@ export interface operations {
         responses: {
             /** @description {'data': {'job_id': str, 'status': 'queued'}} */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description quota_exceeded: the school's plan limit would be passed (`meta` {metric, limit, usage, adding}). */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23588,6 +26313,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description quota_exceeded: the school's plan limit would be passed (`meta` {metric, limit, usage, adding}). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     student_promotions_list: {
@@ -24045,6 +26777,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Student"];
                 };
+            };
+            /** @description quota_exceeded: the school's plan limit would be passed (`meta` {metric, limit, usage, adding}). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -24604,6 +27343,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Subject"];
+                };
+            };
+        };
+    };
+    subscription_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionState"];
                 };
             };
         };
