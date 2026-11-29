@@ -88,6 +88,7 @@ db_role_password_arns = {
 # infra/runbooks/rotate-website-secrets.md. The revalidate secret is one value under two names
 # (the API's WEBSITE_REVALIDATE_SECRET, the renderer's REVALIDATE_WEBHOOK_SECRET).
 website_machine_tokens_arn    = "arn:aws:secretsmanager:us-east-1:123456789012:secret:schoolhub-staging/website/machine-tokens-AbCdEf"
+dashboard_client_ip_secrets_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:schoolhub-staging/dashboard/client-ip-secrets-AbCdEf"
 website_machine_token_arn     = "arn:aws:secretsmanager:us-east-1:123456789012:secret:schoolhub-staging/website/machine-token-AbCdEf"
 website_revalidate_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:schoolhub-staging/website/revalidate-secret-AbCdEf"
 

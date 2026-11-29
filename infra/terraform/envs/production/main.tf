@@ -105,6 +105,7 @@ locals {
       REDIS_AUTH_TOKEN             = module.cache.auth_token_secret_arn
       WEBSITE_MACHINE_TOKENS       = var.website_machine_tokens_arn
       WEBSITE_REVALIDATE_SECRET    = var.website_revalidate_secret_arn
+      DASHBOARD_CLIENT_IP_SECRETS  = var.dashboard_client_ip_secrets_arn
       SENTRY_DSN                   = var.sentry_dsn_arn
     },
     var.payment_gateway_secret_arn != "" ? { PAYMENT_GATEWAY_SECRET = var.payment_gateway_secret_arn } : {},
@@ -115,6 +116,21 @@ locals {
   frontend_secrets = {
     SENTRY_DSN = var.sentry_dsn_arn
   }
+
+  # Server env, read per process (no NEXT_PUBLIC_*), so one image serves every environment.
+  # NUM_PROXIES matches the API's: both sit behind the same CloudFront and ALB.
+  dashboard_environment = {
+    NODE_ENV                = "production"
+    API_BASE_URL            = "https://api.${var.platform_domain}/api/v1"
+    PLATFORM_DOMAIN         = var.platform_domain
+    NUM_PROXIES             = tostring(var.num_proxies)
+    NEXT_TELEMETRY_DISABLED = "1"
+  }
+
+  # Signs the browser's IP on relayed auth calls, so the API throttles login per browser.
+  dashboard_secrets = merge(local.frontend_secrets, {
+    DASHBOARD_CLIENT_IP_SECRETS = var.dashboard_client_ip_secrets_arn
+  })
 
   # The renderer adds its own token and the webhook secret; neither reaches the dashboard.
   website_secrets = merge(local.frontend_secrets, {
@@ -457,14 +473,9 @@ module "dashboard" {
   host_headers      = ["*.app.${var.platform_domain}", "app.${var.platform_domain}"]
   health_check_path = "/api/health"
 
-  environment_variables = {
-    NODE_ENV                    = "production"
-    NEXT_PUBLIC_API_BASE_URL    = "https://api.${var.platform_domain}/api/v1"
-    NEXT_PUBLIC_PLATFORM_DOMAIN = var.platform_domain
-    NEXT_TELEMETRY_DISABLED     = "1"
-  }
+  environment_variables = local.dashboard_environment
 
-  secret_arns = local.frontend_secrets
+  secret_arns = local.dashboard_secrets
 
   desired_count = 2
   min_capacity  = 2
