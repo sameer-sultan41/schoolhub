@@ -56,8 +56,7 @@ const eslintConfig = warningsAsErrors(
       ["src/**/*.{ts,tsx}"],
       [PROCESS_ENV, INLINE_QUERY_KEY, ...PHYSICAL_DIRECTION],
       {
-        // instrumentation.ts reads NEXT_RUNTIME, Next's own switch, to decide whether to load env.ts.
-        ignores: [...TEST_FILES, "src/lib/env.ts", "src/instrumentation.ts"],
+        ignores: [...TEST_FILES, "src/lib/env.ts"],
       },
     ),
     {
