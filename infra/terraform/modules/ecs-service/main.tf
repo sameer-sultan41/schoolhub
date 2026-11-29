@@ -32,6 +32,10 @@ terraform {
 locals {
   name = "${var.name_prefix}-${var.service_name}"
 
+  # An ALB rule takes at most three values per condition and five per rule, so the
+  # hosts go three to a rule, leaving room for two origin-header values.
+  host_header_chunks = chunklist(var.host_headers, 3)
+
   tags = merge(var.tags, {
     Environment = var.environment
     Module      = "ecs-service"
@@ -317,11 +321,14 @@ resource "aws_lb_target_group" "this" {
   tags = local.tags
 }
 
+# One rule per chunk of hosts, at consecutive priorities. Each forwards only when the
+# request carries CloudFront's secret origin header; the listener's default 403
+# answers everything else.
 resource "aws_lb_listener_rule" "this" {
-  count = var.create_service && var.expose_via_alb && length(var.host_headers) > 0 ? 1 : 0
+  count = var.create_service && var.expose_via_alb ? length(local.host_header_chunks) : 0
 
   listener_arn = var.listener_arn
-  priority     = var.listener_rule_priority
+  priority     = var.listener_rule_priority + count.index
 
   action {
     type             = "forward"
@@ -330,7 +337,21 @@ resource "aws_lb_listener_rule" "this" {
 
   condition {
     host_header {
-      values = var.host_headers
+      values = local.host_header_chunks[count.index]
+    }
+  }
+
+  condition {
+    http_header {
+      http_header_name = var.origin_verify_header_name
+      values           = var.origin_verify_header_values
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.origin_verify_header_name != ""
+      error_message = "A service exposed via the ALB needs origin_verify_header_name (module.cdn's output)."
     }
   }
 

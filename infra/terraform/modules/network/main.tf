@@ -229,8 +229,10 @@ resource "aws_security_group" "alb" {
   tags = merge(local.tags, { Name = "${var.name_prefix}-alb" })
 }
 
-# CloudFront only, so nobody bypasses its WAF and X-Forwarded-For has exactly the two
-# hops NUM_PROXIES = 2 trusts. No port 80: CloudFront reaches the origin over HTTPS only.
+# CloudFront only, so X-Forwarded-For has exactly the two hops NUM_PROXIES = 2 trusts.
+# The list covers every customer's distribution; the listener's origin-header rules
+# (modules/cdn) are what keep out a distribution that is not ours. No port 80:
+# CloudFront reaches the origin over HTTPS only.
 resource "aws_vpc_security_group_ingress_rule" "alb_https" {
   security_group_id = aws_security_group.alb.id
   description       = "HTTPS from CloudFront origin-facing addresses"
