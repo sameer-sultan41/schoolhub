@@ -591,6 +591,11 @@
 - **Recurred.** The first `safeNextPath` checked the origin of the parsed input, then returned the normalised path. Dot segments (`/..//evil.example`, `/%2e%2e//evil.example`, `/x/../\evil.example`) keep the sentinel origin yet normalise to `//evil.example`, a 307 off-site from the proxy (final review, Critical).
 - **Check.** Pass every redirect target through `safeNextPath` (`apps/dashboard/src/lib/safe-next-path.ts`) and never hand-write a `startsWith("/")` check. When writing such a check, validate the value you return, not the value you parsed: here, the returned path must not start with `//`, and the tests carry each dot-segment form.
 
+### L84. A lookup of who holds a key on the RBAC tables filters by tenant itself
+
+- **Mistake.** `notify_leave_submitted` (`apps/attendance/notifications.py`) resolved approvers with `RolePermission`/`UserRole` and no tenant filter, and `notify_results_pending_approval` (`apps/examinations/tasks.py`) iterated `User.objects.filter(is_active=True)`. `users`, `roles` and `user_roles` have no RLS and default roles are shared, so a leave request or a pending result in one school emailed the approvers of every school, with the first school's student details (PR #190).
+- **Check.** Resolve "who in this school holds key X" with `core.rbac.permissions.holders_of_permission(key, tenant_id=...)`, never a hand-built `UserRole`/`RolePermission`/`User` query. Any other query on those tables that returns users filters `tenant_id` explicitly, and its test puts a holder of the same key in a second tenant and asserts they are left out.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
