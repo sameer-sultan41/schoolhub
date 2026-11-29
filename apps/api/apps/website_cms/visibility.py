@@ -1,7 +1,7 @@
 """What published website content still references a file (decision 4's reference providers).
 
 One small function per content type; `core.files.visibility` unions their answers. Each takes
-the candidate ids and loads only rows that can mention them (lesson L71), never every published row.
+the candidate ids and loads only rows that can mention them (lesson L87), never every published row.
 """
 
 from __future__ import annotations

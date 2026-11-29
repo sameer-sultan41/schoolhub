@@ -65,6 +65,15 @@ class EmploymentStatus(models.TextChoices):
     TERMINATED = "terminated", "Terminated"
 
 
+#: The statuses of staff who have left (the spec's "exited"): one list, shared by the exit flow,
+#: invitation eligibility and the platform console's staff counter.
+EXITED_EMPLOYMENT_STATUSES = (
+    EmploymentStatus.RESIGNED,
+    EmploymentStatus.RETIRED,
+    EmploymentStatus.TERMINATED,
+)
+
+
 class QualificationType(models.TextChoices):
     DEGREE = "degree", "Degree"
     DIPLOMA = "diploma", "Diploma"
@@ -169,7 +178,9 @@ class Staff(TenantOwnedModel):
         null=True, blank=True, help_text="Opt-in website-published bio (§10)."
     )
     show_on_website = models.BooleanField(
-        default=False, help_text="Opt-in: list this person, with photo and bio, on the website."
+        default=False,
+        db_default=False,
+        help_text="Opt-in: list this person, with photo and bio, on the website.",
     )
     address = models.JSONField(null=True, blank=True)
     custom_fields = models.JSONField(default=dict, blank=True)

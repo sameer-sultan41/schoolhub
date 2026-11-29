@@ -11,7 +11,6 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.website_cms.gallery import item_services as services
 from apps.website_cms.gallery.serializers import (
@@ -32,7 +31,6 @@ _UPDATE_KEY = "website.gallery-album.update"
 class GalleryItemViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     """`gallery-items`: the ordered media of one album."""
 
-    authentication_classes = [JWTAuthentication]
     permission_classes = STAFF_PERMISSIONS
     queryset = GalleryItem.objects
     lookup_url_kwarg = "item_id"
