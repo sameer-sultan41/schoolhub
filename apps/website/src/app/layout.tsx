@@ -1,6 +1,7 @@
 import { Fraunces, Inter, Noto_Nastaliq_Urdu } from "next/font/google";
 import { permanentRedirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { getPreviewToken } from "@/lib/preview";
 import { customDomainRedirectTarget, resolveTenant } from "@/lib/tenant";
 import { themeStyle } from "@/themes/default";
 import "./globals.css";
@@ -31,11 +32,12 @@ const notoNastaliqUrdu = Noto_Nastaliq_Urdu({
  * A platform-subdomain request for a school with a primary custom domain is permanently
  * redirected there (website-builder.md §4). It happens here, after the cached
  * `resolveTenant()`, because the proxy stays I/O-free and cannot know the domain.
+ * A preview render is not redirected: its host-only cookie would not reach the custom domain.
  */
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const resolution = await resolveTenant();
   const redirectTarget = await customDomainRedirectTarget(resolution);
-  if (redirectTarget) permanentRedirect(redirectTarget);
+  if (redirectTarget && !(await getPreviewToken())) permanentRedirect(redirectTarget);
   const tenant = resolution.status === "unknown" ? null : resolution.tenant;
   const locale = tenant?.locale.default_locale ?? "en";
   const dir = tenant?.locale.direction ?? "ltr";

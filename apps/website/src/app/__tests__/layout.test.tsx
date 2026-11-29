@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { permanentRedirect } from "next/navigation";
+import { getPreviewToken } from "@/lib/preview";
 import { customDomainRedirectTarget, resolveTenant } from "@/lib/tenant";
 import { makeTenant } from "@/test-utils";
 import RootLayout from "../layout";
@@ -8,6 +9,7 @@ jest.mock("@/lib/tenant", () => ({
   resolveTenant: jest.fn(),
   customDomainRedirectTarget: jest.fn(),
 }));
+jest.mock("@/lib/preview", () => ({ getPreviewToken: jest.fn() }));
 // The real permanentRedirect() never returns (type "never"); the mock throws the same way.
 jest.mock("next/navigation", () => ({
   permanentRedirect: jest.fn(() => {
@@ -19,6 +21,7 @@ const mockResolveTenant = resolveTenant as jest.MockedFunction<typeof resolveTen
 const mockRedirectTarget = customDomainRedirectTarget as jest.MockedFunction<
   typeof customDomainRedirectTarget
 >;
+const mockPreviewToken = getPreviewToken as jest.MockedFunction<typeof getPreviewToken>;
 const mockPermanentRedirect = permanentRedirect as jest.MockedFunction<typeof permanentRedirect>;
 
 const HOST = "cityschool.schoolhub.pk";
@@ -31,6 +34,7 @@ describe("RootLayout", () => {
   beforeEach(() => {
     mockResolveTenant.mockReset();
     mockRedirectTarget.mockReset().mockResolvedValue(null);
+    mockPreviewToken.mockReset().mockResolvedValue(null);
     mockPermanentRedirect.mockClear();
   });
 
@@ -80,5 +84,21 @@ describe("RootLayout", () => {
     // Decided after the cached tenant lookup, from that same resolution.
     expect(mockRedirectTarget).toHaveBeenCalledWith(resolution);
     expect(mockPermanentRedirect).toHaveBeenCalledWith("https://www.cityschool.edu.pk/about");
+  });
+
+  it("does not redirect a preview render, whose host-only cookie the custom domain would not get", async () => {
+    mockResolveTenant.mockResolvedValue({
+      status: "active",
+      host: HOST,
+      tenant: makeTenant({ custom_domain: "www.cityschool.edu.pk" }),
+    });
+    mockRedirectTarget.mockResolvedValue("https://www.cityschool.edu.pk/about");
+    mockPreviewToken.mockResolvedValue("signed-preview-token");
+
+    const ui = await RootLayout({ children: <span>draft</span> });
+    render(ui);
+
+    expect(mockPermanentRedirect).not.toHaveBeenCalled();
+    expect(screen.getByText("draft")).toBeInTheDocument();
   });
 });
