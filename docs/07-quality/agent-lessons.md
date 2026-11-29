@@ -519,6 +519,11 @@
 - **Mistake.** The school profile mapped a stored locale with no picker option (`ar`, `en-GB`) to `en` and sent `locale` on every save, so a rename silently rewrote the tenant's locale (PR #183 final review).
 - **Check.** When a `…ToFormValues` helper substitutes a default for a value the form can't show, the body builder compares against that same mapping and leaves the field out when it is unchanged, as `buildSchoolProfileBody` does for `locale` and `logo_file_id`. Test it with a stored value the form can't represent.
 
+### L84. A lookup of who holds a key on the RBAC tables filters by tenant itself
+
+- **Mistake.** `notify_leave_submitted` (`apps/attendance/notifications.py`) resolved approvers with `RolePermission`/`UserRole` and no tenant filter, and `notify_results_pending_approval` (`apps/examinations/tasks.py`) iterated `User.objects.filter(is_active=True)`. `users`, `roles` and `user_roles` have no RLS and default roles are shared, so a leave request or a pending result in one school emailed the approvers of every school, with the first school's student details (PR #190).
+- **Check.** Resolve "who in this school holds key X" with `core.rbac.permissions.holders_of_permission(key, tenant_id=...)`, never a hand-built `UserRole`/`RolePermission`/`User` query. Any other query on those tables that returns users filters `tenant_id` explicitly, and its test puts a holder of the same key in a second tenant and asserts they are left out.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
