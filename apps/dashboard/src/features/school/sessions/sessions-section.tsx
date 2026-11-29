@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { useTranslations } from "next-intl";
 
 import { SESSION_KEYS } from "@/features/school/school-permissions";
-import { StructureToolbar } from "@/features/school/shared/structure-toolbar";
+import { SectionToolbar } from "@/components/section-toolbar";
 import { SessionFormDialog } from "./session-form-dialog";
 import { SessionsTable } from "./sessions-table";
 
@@ -14,7 +14,7 @@ export function SessionsSection() {
   const t = useTranslations("school");
   return (
     <div className="space-y-5">
-      <StructureToolbar
+      <SectionToolbar
         title={t("sessions.title")}
         description={t("sessions.summary")}
         addLabel={t("sessions.actions.create")}

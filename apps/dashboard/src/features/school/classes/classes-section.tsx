@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { useTranslations } from "next-intl";
 
 import { CLASS_KEYS } from "@/features/school/school-permissions";
-import { StructureToolbar } from "@/features/school/shared/structure-toolbar";
+import { SectionToolbar } from "@/components/section-toolbar";
 import { ClassFormDialog } from "./class-form-dialog";
 import { ClassesTable } from "./classes-table";
 
@@ -14,7 +14,7 @@ export function ClassesSection() {
   const t = useTranslations("school");
   return (
     <div className="space-y-5">
-      <StructureToolbar
+      <SectionToolbar
         title={t("classes.title")}
         description={t("classes.summary")}
         addLabel={t("classes.actions.create")}

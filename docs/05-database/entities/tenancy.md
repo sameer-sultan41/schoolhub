@@ -86,6 +86,8 @@ stamps `completed_at` once with a conditional `UPDATE … WHERE onboarding->>'co
 Indexes: unique(code); (is_active).
 Relationships: 1:N `subscriptions`.
 
+As built (`apps/platform_admin/models.py`): `description` is stored blank, not null. Deleting a plan soft-deletes it (`deleted_at`, `is_active=false`) and keeps its `code` reserved, since `tenants.current_plan` may name it; it is refused while any school is on the plan. `code` cannot change once created. `trial_days` defaults to `PLATFORM_DEFAULT_TRIAL_DAYS`. `enabled_modules` holds registered `module.*` flag keys; `limits` keys come from `QUOTA_METRICS` (`students`, `staff`, `storage_gb`, `sms_credits`, `ai_tokens`), each a non-negative integer or null (unlimited).
+
 ### subscriptions
 A tenant's subscription to a plan; billing state drives the tenant lifecycle.
 
@@ -103,6 +105,8 @@ A tenant's subscription to a plan; billing state drives the tenant lifecycle.
 Indexes: (tenant_id, status); unique(tenant_id) where status in (`trialing`,`active`,`past_due`) — one live subscription per tenant.
 Relationships: N:1 `tenants`, `plans`.
 
+As built: `billing_provider` and `billing_provider_ref` are stored blank, not null; the reference is mirrored onto `tenants.billing_provider_ref`, which is unique when set. The one-live index also requires `deleted_at IS NULL` (`subscriptions_one_live_per_tenant`). `plan_id` is `ON DELETE PROTECT`; plans are only ever soft-deleted.
+
 ### feature_flags
 **Platform scope — no `tenant_id`.** Registry of feature flags with per-plan defaults; kill-switch capable.
 
@@ -116,6 +120,8 @@ Relationships: N:1 `tenants`, `plans`.
 Indexes: unique(key).
 Relationships: 1:N `tenant_feature_overrides`; referenced by plan `enabled_modules` resolution.
 
+*As built:* rows come from code (`core.tenancy.features`'s registry, synced on `post_migrate`). A new key takes the code's `default_enabled` and `is_kill_switch`; after that the platform console owns both (`PATCH /platform/feature-flags/{id}`), and the sync updates only `description`.
+
 ### tenant_feature_overrides
 Per-tenant flag override on top of plan defaults.
 
@@ -128,6 +134,62 @@ Per-tenant flag override on top of plan defaults.
 
 Indexes: unique(tenant_id, feature_flag_id).
 Relationships: N:1 `tenants`, `feature_flags`.
+
+*As built:* the unique index is partial (`deleted_at IS NULL`): replacing or removing an override soft-deletes the old row, and the hourly `lapse_overrides` sweep soft-deletes expired ones.
+
+### billing_event_receipts
+**Platform scope — no RLS.** One row per billing-provider event received: the webhook's idempotency record (platform-admin §7.6). It is claimed before the school is known, so it cannot be tenant-owned.
+
+| Column | Type | Null | Default | Notes |
+| ------ | ---- | ---- | ------- | ----- |
+| provider | varchar(30) | no | — | The adapter's key, e.g. `fake` |
+| event_id | varchar(200) | no | — | The provider's event id |
+| kind | varchar(40) | no | — | `payment_succeeded` / `payment_failed` |
+| provider_ref | varchar(120) | no | — | The reference the event named |
+| tenant_id | uuid | yes | — | FK → tenants; null when no school carries the reference |
+| outcome | varchar(20) | no | — | Enum: `applied` `ignored` `unknown_ref` `no_subscription` |
+
+Indexes: unique(provider, event_id).
+
+### tenant_usage_snapshots
+**Platform scope — no RLS, append-only.** One school's aggregate usage and plan state at one moment (platform-admin §7.7): counts and metrics, never a row of school data. Written with that one school bound (the nightly `snapshot_all` visit or `:refresh-usage`); read with nothing bound by the console, the platform reports and the over-usage check (multi-tenancy §8). The app role has UPDATE and DELETE revoked.
+
+| Column | Type | Null | Default | Notes |
+| ------ | ---- | ---- | ------- | ----- |
+| id | uuid | no | — | PK |
+| tenant_id | uuid | no | — | FK → tenants (`PROTECT`) |
+| taken_at | timestamptz | no | now | |
+| status | varchar(20) | no | — | The school's lifecycle status then |
+| plan_code | varchar(50) | no | '' | The live plan's code; blank for none |
+| mrr_amount | decimal(12,2) | no | 0 | The plan's price per month while `active` or `past_due`; 0 otherwise |
+| currency | char(3) | no | '' | The plan's currency |
+| students | integer | no | — | Students not withdrawn, graduated, transferred or soft-deleted |
+| staff | integer | no | — | Staff not resigned, retired, terminated or soft-deleted |
+| storage_bytes | bigint | no | — | Sum of the school's non-deleted `files.size_bytes` |
+| impersonations_30d | integer | yes | — | Impersonation grants taken for the school in the 30 days before the snapshot, not counting a grant superseded by the same operator's retry for the same person; null on rows taken before PR E |
+| modules_enabled | jsonb | no | [] | The `module.*` keys on for the school |
+
+Indexes: (tenant_id, taken_at DESC). Retention is not built yet (deferred-work.md).
+
+### impersonation_grants
+**Platform scope — no RLS.** One operator's time-boxed permission to act as one school user (platform-admin §7.3, [ADR-0037](../../decisions/0037-impersonation-grants.md)). Read on every impersonated request, before any school is bound. Mutable: it is released, and its handoff code spent.
+
+| Column | Type | Null | Default | Notes |
+| ------ | ---- | ---- | ------- | ----- |
+| id | uuid | no | — | PK; the token's `grant_id` claim |
+| tenant_id | uuid | no | — | FK → tenants (`PROTECT`) |
+| target_user_id | uuid | no | — | FK → users: the school user acted as |
+| granted_to_id | uuid | no | — | FK → users: the platform operator holding it |
+| reason | text | no | — | Required |
+| expires_at | timestamptz | no | — | 1 to `PLATFORM_IMPERSONATION_MAX_MINUTES` after creation |
+| released_at | timestamptz | yes | — | Set when it ends; `expires_at` for an expiry |
+| end_reason | varchar(20) | no | '' | Enum: `released` `revoked` `superseded` `expired` |
+| handoff_code_hash | char(64) | no | — | SHA-256 of the one-time handoff code; unique |
+| handoff_expires_at | timestamptz | no | — | `PLATFORM_HANDOFF_CODE_TTL_SECONDS` after creation, never after `expires_at` |
+| handoff_used_at | timestamptz | yes | — | Set by the one exchange that spends the code |
+| created_at, updated_at, created_by, updated_by, deleted_at | | | | The standard audit columns |
+
+Indexes: (tenant_id, created_at DESC); (expires_at) where `released_at IS NULL`; unique(granted_to_id, target_user_id) where `released_at IS NULL` (one open grant per holder and person).
 
 ### custom_domains
 A tenant's custom domain(s) for its public website (multi-tenancy §4; bound via website-cms).
@@ -360,4 +422,4 @@ Relationships: N:1 `saved_reports`; executions recorded as `background_jobs`.
 
 - `tenants` 1:1 `tenant_settings`; 1:N `subscriptions` (one live), `custom_domains`, `tenant_feature_overrides`, `users` (nullable for platform staff).
 - Identity: `users` N:M `roles` via `user_roles` (with record scope); `roles` N:M `permissions` via `role_permissions`.
-- Platform-scope tables (`tenants`, `plans`, `feature_flags`, `permissions`, plus `themes` in [`website-cms.md`](website-cms.md)) carry no `tenant_id` and are exempt from RLS; every other table here participates in the RLS policy from [`multi-tenancy.md`](../../02-architecture/multi-tenancy.md) §3.
+- Platform-scope tables (`tenants`, `plans`, `feature_flags`, `billing_event_receipts`, `tenant_usage_snapshots`, `permissions`, plus `themes` in [`website-cms.md`](website-cms.md)) are exempt from RLS. None carries a `tenant_id` scoping column except `tenant_usage_snapshots`, whose `tenant_id` names the school a row describes and is not an RLS key; every other table here participates in the RLS policy from [`multi-tenancy.md`](../../02-architecture/multi-tenancy.md) §3.
