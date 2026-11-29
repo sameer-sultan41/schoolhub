@@ -9,9 +9,31 @@ mock_provider "aws" {
   override_during = plan
 }
 
-# Plan-time values for the origin header secret, so the assertions can compare them.
 mock_provider "random" {
   override_during = plan
+}
+
+# The origin header secret, known at plan so the assertions can compare it.
+override_resource {
+  target          = random_password.origin_verify
+  override_during = plan
+  values = {
+    result = "origin-secret-test"
+  }
+}
+
+# The Route 53 records are keyed on the validation options, which must be known at plan.
+override_resource {
+  target          = aws_acm_certificate.this
+  override_during = plan
+  values = {
+    arn = "arn:aws:acm:us-east-1:111111111111:certificate/cdn"
+    domain_validation_options = [
+      { domain_name = "schoolhub.example.org", resource_record_name = "_a.schoolhub.example.org.", resource_record_type = "CNAME", resource_record_value = "_v.acm-validations.aws." },
+      { domain_name = "*.schoolhub.example.org", resource_record_name = "_a.schoolhub.example.org.", resource_record_type = "CNAME", resource_record_value = "_v.acm-validations.aws." },
+      { domain_name = "school-a.example.net", resource_record_name = "_b.school-a.example.net.", resource_record_type = "CNAME", resource_record_value = "_w.acm-validations.aws." },
+    ]
+  }
 }
 
 variables {

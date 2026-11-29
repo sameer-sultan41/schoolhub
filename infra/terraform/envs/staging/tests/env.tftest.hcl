@@ -43,9 +43,15 @@ mock_provider "aws" {
   override_during = plan
 }
 
-# Plan-time values, so the origin header secret is known to the listener assertions.
-mock_provider "random" {
+mock_provider "random" {}
+
+# The origin header secret, known at plan so the listener assertions can compare it.
+override_resource {
+  target          = module.cdn.random_password.origin_verify
   override_during = plan
+  values = {
+    result = "origin-secret-test"
+  }
 }
 
 # modules/cdn keys its Route 53 records on the certificate's validation options,
@@ -223,9 +229,17 @@ run "alb_forwards_only_through_our_cloudfront" {
   assert {
     condition = alltrue([
       for r in concat(module.api.listener_rules, module.dashboard.listener_rules, module.website.listener_rules) :
-      r.origin_header_names == [module.cdn.origin_verify_header_name] && toset(r.origin_header_values) == toset(module.cdn.origin_verify_header_values)
+      r.origin_header_names == [module.cdn.origin_verify_header_name]
     ])
-    error_message = "Every forward rule must require the CDN's origin header with every accepted value."
+    error_message = "Every forward rule must require the CDN's origin header."
+  }
+
+  assert {
+    condition = alltrue([
+      for r in concat(module.api.listener_rules, module.dashboard.listener_rules, module.website.listener_rules) :
+      toset(r.origin_header_values) == toset(module.cdn.origin_verify_header_values)
+    ])
+    error_message = "Every forward rule must accept every value the CDN may send."
   }
 
   assert {
