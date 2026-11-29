@@ -1,10 +1,16 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { Paths } from "@/config/paths";
 import { matchesPath } from "@/lib/active-path";
+import { authProxyHeaders, authProxyTarget } from "@/lib/auth-proxy";
 import { Cookies } from "@/lib/cookies";
+import { env } from "@/lib/env";
 
 /**
- * Auth guard. (Next 16 renamed the `middleware` convention to `proxy`.)
+ * Auth proxy, then auth guard. (Next 16 renamed the `middleware` convention to `proxy`.)
+ *
+ * `/api/auth/*` is relayed to the API first, before the guard: login must work with no
+ * session cookie (see lib/auth-proxy.ts).
+ *
  *
  * This is a **routing** decision, not an authorization one: it checks only that a session
  * cookie exists so we can send an anonymous visitor to /login instead of flashing an empty
@@ -30,6 +36,13 @@ function isPublicPath(pathname: string): boolean {
 }
 
 export function proxy(request: NextRequest): NextResponse {
+  const authTarget = authProxyTarget(request.nextUrl, env.API_BASE_URL);
+  if (authTarget) {
+    return NextResponse.rewrite(authTarget, {
+      request: { headers: authProxyHeaders(request.headers, env) },
+    });
+  }
+
   const { pathname, search } = request.nextUrl;
   const hasSession = request.cookies.has(Cookies.SESSION);
 
@@ -56,11 +69,12 @@ export function proxy(request: NextRequest): NextResponse {
 
 export const config = {
   /**
-   * Everything except Next internals, API routes, and static assets. `/api/health` must
-   * stay reachable for the platform's uptime checks, and `/api/auth/*` (rewritten to the
-   * real API — see next.config.ts) carries the login/refresh/logout calls that establish
-   * the session cookie this guard itself checks; gating it on that same cookie would make
-   * login impossible.
+   * `/api/auth/*`, which `proxy()` relays to the API before any guard runs, then everything
+   * except Next internals, other API routes, and static assets. `/api/health` must stay
+   * reachable without a session for the platform's uptime checks.
    */
-  matcher: ["/((?!_next/static|_next/image|api/|favicon.ico|.*\\.(?:svg|png|jpg|webp)$).*)"],
+  matcher: [
+    "/api/auth/:path*",
+    "/((?!_next/static|_next/image|api/|favicon.ico|.*\\.(?:svg|png|jpg|webp)$).*)",
+  ],
 };
