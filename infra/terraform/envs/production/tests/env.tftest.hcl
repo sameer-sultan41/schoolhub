@@ -45,6 +45,15 @@ mock_provider "aws" {
 
 mock_provider "random" {}
 
+# The origin header secret, known at plan so the listener assertions can compare it.
+override_resource {
+  target          = module.cdn.random_password.origin_verify
+  override_during = plan
+  values = {
+    result = "origin-secret-test"
+  }
+}
+
 # modules/cdn keys its Route 53 records on the certificate's validation options,
 # so they must be known at plan; a mock would leave them unknown.
 override_resource {
@@ -238,5 +247,40 @@ run "dashboard_reads_runtime_env" {
   assert {
     condition     = local.dashboard_secrets["DASHBOARD_CLIENT_IP_SECRETS"] == var.dashboard_client_ip_secrets_arn && local.api_secrets["DASHBOARD_CLIENT_IP_SECRETS"] == var.dashboard_client_ip_secrets_arn
     error_message = "The API and the dashboard must read the same client-IP key list, by ARN."
+  }
+}
+
+run "alb_forwards_only_through_our_cloudfront" {
+  command = plan
+
+  assert {
+    condition     = one(aws_lb_listener.https.default_action).type == "fixed-response" && one(one(aws_lb_listener.https.default_action).fixed_response).status_code == "403"
+    error_message = "The listener's default action must be a fixed 403: nothing without the origin header reaches a target."
+  }
+
+  assert {
+    condition = alltrue([
+      for r in concat(module.api.listener_rules, module.dashboard.listener_rules, module.website.listener_rules) :
+      r.origin_header_names == [module.cdn.origin_verify_header_name]
+    ])
+    error_message = "Every forward rule must require the CDN's origin header."
+  }
+
+  assert {
+    condition = alltrue([
+      for r in concat(module.api.listener_rules, module.dashboard.listener_rules, module.website.listener_rules) :
+      toset(r.origin_header_values) == toset(module.cdn.origin_verify_header_values)
+    ])
+    error_message = "Every forward rule must accept every value the CDN may send."
+  }
+
+  assert {
+    condition     = length(module.website.listener_rules) > 0 && toset(flatten([for r in module.website.listener_rules : r.hosts])) == toset(concat(["*.${var.platform_domain}", var.platform_domain], var.custom_domain_aliases))
+    error_message = "The website rules must still route every tenant host and custom domain."
+  }
+
+  assert {
+    condition     = alltrue([for r in concat(module.api.listener_rules, module.dashboard.listener_rules, module.website.listener_rules) : length(r.hosts) <= 3])
+    error_message = "An ALB host condition takes at most three values."
   }
 }

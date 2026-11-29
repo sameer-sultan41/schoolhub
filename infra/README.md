@@ -173,6 +173,7 @@ the Environment → first deploy → smoke tenant. Full steps:
 | [`dr-drill.md`](runbooks/dr-drill.md) | The quarterly restore/DR exercise |
 | [`incident.md`](runbooks/incident.md) | A production incident is in progress |
 | [`custom-domain-onboarding.md`](runbooks/custom-domain-onboarding.md) | A tenant is attaching their own domain |
+| [`rotate-origin-verify-header.md`](runbooks/rotate-origin-verify-header.md) | Rotating the CloudFront-to-ALB origin header secret |
 
 ## 7. Layout
 

@@ -32,6 +32,10 @@ terraform {
       version               = "~> 6.0"
       configuration_aliases = [aws.us_east_1]
     }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
+    }
   }
 }
 
@@ -41,8 +45,9 @@ locals {
     Module      = "cdn"
   })
 
-  alb_origin_id   = "alb-${var.name_prefix}"
-  media_origin_id = "s3-${var.uploads_bucket_id}"
+  alb_origin_id             = "alb-${var.name_prefix}"
+  origin_verify_header_name = "X-Origin-Verify"
+  media_origin_id           = "s3-${var.uploads_bucket_id}"
 
   wildcard_domain = "*.${var.platform_domain}"
 
@@ -103,6 +108,23 @@ resource "aws_acm_certificate_validation" "this" {
   ])
 
   depends_on = [aws_route53_record.cert_validation]
+}
+
+# -----------------------------------------------------------------------------
+# Origin header secret — proves a request to the ALB came through this distribution.
+# -----------------------------------------------------------------------------
+# The ALB's prefix list admits every CloudFront distribution, anyone's. CloudFront
+# sends this secret on every ALB origin request and the listener forwards only
+# requests carrying it (AWS "Restrict access to Application Load Balancers").
+# One value per generation; two exist only during a rotation
+# (infra/runbooks/rotate-origin-verify-header.md).
+resource "random_password" "origin_verify" {
+  for_each = toset(var.origin_verify_versions)
+
+  length  = 64
+  special = false
+  # The ALB compares header values case-insensitively, so upper case adds nothing.
+  upper = false
 }
 
 # -----------------------------------------------------------------------------
@@ -258,6 +280,12 @@ resource "aws_cloudfront_distribution" "this" {
   origin {
     origin_id   = local.alb_origin_id
     domain_name = var.alb_domain_name
+
+    # The active generation only; the ALB accepts every generation in origin_verify_versions.
+    custom_header {
+      name  = local.origin_verify_header_name
+      value = random_password.origin_verify[var.origin_verify_active_version].result
+    }
 
     custom_origin_config {
       http_port                = 80

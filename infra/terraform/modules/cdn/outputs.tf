@@ -47,3 +47,14 @@ output "tenant_html_cache_policy_id" {
   description = "Cache policy whose key includes the Host header. Exported so a reviewer can assert it is the one actually attached."
   value       = aws_cloudfront_cache_policy.tenant_html.id
 }
+
+output "origin_verify_header_name" {
+  description = "Name of the secret origin header CloudFront sends to the ALB. Every ALB forward rule must require it."
+  value       = local.origin_verify_header_name
+}
+
+output "origin_verify_header_values" {
+  description = "Every accepted generation of the origin header secret, for the ALB forward rules. Sensitive: it is the only thing telling our CloudFront apart from anyone else's."
+  value       = [for v in var.origin_verify_versions : random_password.origin_verify[v].result]
+  sensitive   = true
+}

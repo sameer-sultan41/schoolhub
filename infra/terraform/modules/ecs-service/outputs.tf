@@ -47,3 +47,14 @@ output "desired_count" {
   description = "Effective baseline task count after the celery-beat singleton guard."
   value       = local.effective_desired_count
 }
+
+output "listener_rules" {
+  description = "Each forward rule's priority, hosts and required origin header, so the env roots can test the routing. Sensitive: it carries the header values."
+  value = [for r in aws_lb_listener_rule.this : {
+    priority             = r.priority
+    hosts                = flatten([for c in r.condition : [for h in c.host_header : tolist(h.values)]])
+    origin_header_names  = flatten([for c in r.condition : [for h in c.http_header : h.http_header_name]])
+    origin_header_values = flatten([for c in r.condition : [for h in c.http_header : tolist(h.values)]])
+  }]
+  sensitive = true
+}
