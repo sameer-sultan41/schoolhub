@@ -409,7 +409,8 @@
 ### L53. A clean merge of two stacks can still break a call whose signature one side changed
 
 - **Mistake.** Merging `feat/exams-schedule` into the portal stack (PR C) raised no conflict in `scoped_exam()`, but the other side had made `scope_queryset(permission=)` required (#148), so five exam actions would 500. Only the pre-push mypy caught it. The first fix also added `exams.exam.view` on top of the route key, which 404'd a schedule-keyed teacher (`ExamLookupScopeTests`).
-- **Check.** After merging two branches, list the shared helpers either side changed (`git diff <base>...<other> -- core/`) and grep every new caller from the other side. When fixing such a caller, keep the behaviour that side's tests pin (here, the route key's own scope).
+- **Mistake (again, platform-admin stack, PR A).** `git merge-tree` showed every merge in the stack clean, and the stack was reported ready before CI ran on the merge commits. #190's new `test_no_tenant_returns_nobody_not_platform_users` gave a platform user a tenant role through `grant()`, which PR A's `rbac/0003` trigger rejects, so the API job failed on six PRs.
+- **Check.** After merging two branches, list the shared helpers either side changed (`git diff <base>...<other> -- core/`) and grep every new caller from the other side. When fixing such a caller, keep the behaviour that side's tests pin (here, the route key's own scope). A clean merge is not a ready PR: report it only once CI is green on the merge commit, and check the other side's new tests against your side's new constraints and triggers.
 
 ### L54. A query parameter named `format` belongs to DRF unless the override is off
 
