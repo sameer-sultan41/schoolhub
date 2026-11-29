@@ -10,6 +10,8 @@ import {
 import { NextIntlClientProvider } from "next-intl";
 import { useMemo, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import messages from "../messages/en.json";
+import type { RuntimeConfig } from "@/lib/runtime-config";
+import { RuntimeConfigProvider } from "@/providers/runtime-config-provider";
 
 const URL_CHANGE_EVENT = "schoolhub:test-url-change";
 
@@ -84,13 +86,21 @@ export function setUrl(url: string) {
   });
 }
 
+/** What the root layout would render from server env; a test needing others nests its own provider. */
+export const TEST_RUNTIME_CONFIG: RuntimeConfig = {
+  apiBaseUrl: "https://api.test.invalid/api/v1",
+  platformDomain: "schoolhub.test",
+};
+
 /** Shared render wrapper: a retry-disabled QueryClient plus English messages for next-intl. */
 export function renderWithProviders(ui: ReactElement, options?: RenderOptions) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <NextIntlClientProvider locale="en" messages={messages}>
-      <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
-    </NextIntlClientProvider>,
+    <RuntimeConfigProvider config={TEST_RUNTIME_CONFIG}>
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+      </NextIntlClientProvider>
+    </RuntimeConfigProvider>,
     options,
   );
 }
@@ -100,9 +110,11 @@ function createClientWrapper() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function Wrapper({ children }: { children: ReactNode }) {
     return (
-      <NextIntlClientProvider locale="en" messages={messages}>
-        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-      </NextIntlClientProvider>
+      <RuntimeConfigProvider config={TEST_RUNTIME_CONFIG}>
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+        </NextIntlClientProvider>
+      </RuntimeConfigProvider>
     );
   }
   return { queryClient, Wrapper };

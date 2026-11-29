@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { CLIENT_IP_SECRET_MIN_LENGTH } from "./client-ip-signature";
 import { SUPPORTED_LOCALES } from "./locale";
+import type { RuntimeConfig } from "./runtime-config";
 
 /**
  * Dashboard server configuration, validated once at module load.
@@ -63,13 +64,7 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 
-/** The non-secret values client components need, given to `RuntimeConfigProvider`. */
-export interface RuntimeConfig {
-  apiBaseUrl: string;
-  platformDomain: string;
-}
-
-/** The only path from server env to the browser: name each key, never spread `env`. */
+/** The only path from server env to the browser (via `RuntimeConfigProvider`): name each key, never spread `env`. */
 export function publicRuntimeConfig(): RuntimeConfig {
   return {
     apiBaseUrl: env.API_PUBLIC_BASE_URL ?? env.API_BASE_URL,

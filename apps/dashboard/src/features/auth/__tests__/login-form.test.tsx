@@ -6,19 +6,23 @@ import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactElement } from "react";
 import messages from "../../../../messages/en.json";
+import { parseTenantSlug } from "@/lib/host";
 import { queryKeys } from "@/lib/query-client";
+import { RuntimeConfigProvider } from "@/providers/runtime-config-provider";
 import { Services } from "@/services";
-import { buildUser } from "@/test-utils";
+import { buildUser, TEST_RUNTIME_CONFIG } from "@/test-utils";
 import { LoginForm } from "../login-form";
 
-function renderLoginForm(ui: ReactElement = <LoginForm />) {
+function renderLoginForm(ui: ReactElement = <LoginForm />, runtimeConfig = TEST_RUNTIME_CONFIG) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return {
     queryClient,
     ...render(
-      <NextIntlClientProvider locale="en" messages={messages}>
-        <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
-      </NextIntlClientProvider>,
+      <RuntimeConfigProvider config={runtimeConfig}>
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+        </NextIntlClientProvider>
+      </RuntimeConfigProvider>,
     ),
   };
 }
@@ -50,6 +54,12 @@ jest.mock("next/navigation", () => ({
   useSearchParams: () => ({ get: mockGet }),
 }));
 
+// The real parser by default; one case swaps in a stub to read the domain it was given.
+jest.mock("@/lib/host", () => {
+  const actual = jest.requireActual<{ parseTenantSlug: typeof parseTenantSlug }>("@/lib/host");
+  return { parseTenantSlug: jest.fn(actual.parseTenantSlug) };
+});
+
 jest.mock("@/services", () => ({
   // The real class: components `instanceof`-check it, and tests build `new ApiError(...)`.
   ApiError: jest.requireActual<{ ApiError: unknown }>("@schoolhub/api-client").ApiError,
@@ -57,6 +67,7 @@ jest.mock("@/services", () => ({
 }));
 
 const mockLogin = Services.auth.login as jest.MockedFunction<typeof Services.auth.login>;
+const mockParseTenantSlug = parseTenantSlug as jest.MockedFunction<typeof parseTenantSlug>;
 
 async function fillAndSubmit(identifier: string, password: string) {
   const user = userEvent.setup();
@@ -227,5 +238,21 @@ describe("LoginForm", () => {
         screen.getByText("Something went wrong on our side. The team has been notified."),
       ).toBeInTheDocument();
     });
+  });
+
+  it("sends the school parsed against the runtime platform domain", async () => {
+    mockLogin.mockResolvedValue(makeLoginResponse());
+    mockParseTenantSlug.mockImplementationOnce((_host, domain) =>
+      domain === "runtime.example" ? "demo" : null,
+    );
+
+    renderLoginForm(<LoginForm />, { ...TEST_RUNTIME_CONFIG, platformDomain: "runtime.example" });
+    await fillAndSubmit("admin@cityschool.test", "secret123");
+
+    await waitFor(() => {
+      expect(mockLogin).toHaveBeenCalled();
+    });
+    expect(mockParseTenantSlug).toHaveBeenCalledWith(window.location.hostname, "runtime.example");
+    expect(mockLogin.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ school: "demo" }));
   });
 });

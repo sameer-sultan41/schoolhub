@@ -7,7 +7,7 @@ import {
 } from "@schoolhub/api-client";
 import { endpoints } from "@/services/endpoints";
 import { Cookies } from "./cookies";
-import { env } from "./env";
+import { getRuntimeConfig } from "./runtime-config";
 
 /**
  * Dashboard auth wiring (auth-and-rbac.md §1).
@@ -67,16 +67,16 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler): void {
 }
 
 /**
- * Same-origin path this app's own `next.config.ts` rewrites to the real API's
- * `/auth/*`. Login, refresh, and logout all read or write the refresh cookie, and must
- * go through this proxy rather than a direct cross-origin call to `env.NEXT_PUBLIC_API_BASE_URL`
- * — see next.config.ts's rewrites() comment for why a direct call would silently drop the
- * cookie on a tenant subdomain.
+ * Same-origin path this app's `proxy.ts` relays to the real API's `/auth/*`. Login, refresh,
+ * and logout all read or write the refresh cookie, and must go through this proxy rather
+ * than a direct cross-origin call to the API — see lib/auth-proxy.ts's header for why a
+ * direct call would silently drop the cookie on a tenant subdomain.
  */
 const AUTH_PROXY_BASE_URL = "/api/auth";
 
 export const apiClient: ApiClient = createApiClient({
-  baseUrl: env.NEXT_PUBLIC_API_BASE_URL,
+  // Resolved per request: the API root is server env, known only once the layout has rendered.
+  baseUrl: () => getRuntimeConfig().apiBaseUrl,
   getAccessToken: () => accessTokenStore.get(),
   /**
    * No `.catch(() => null)` here, deliberately. `refreshAccessToken` returns `null` only

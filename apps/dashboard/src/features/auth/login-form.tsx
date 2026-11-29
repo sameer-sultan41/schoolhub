@@ -20,9 +20,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { Paths } from "@/config/paths";
-import { env } from "@/lib/env";
 import { homePathFor } from "@/lib/home-path";
 import { parseTenantSlug } from "@/lib/host";
+import { useRuntimeConfig } from "@/providers/runtime-config-provider";
 import { ApiError, Services } from "@/services";
 import { loginSchema, type LoginValues } from "@/services/modules/auth/auth.schema";
 import { AuthPageHeader } from "./auth-page-header";
@@ -30,6 +30,7 @@ import { PasswordField } from "./password-field";
 
 export function LoginForm() {
   const t = useTranslations("auth.login");
+  const { platformDomain } = useRuntimeConfig();
   const tErrors = useTranslations("errors");
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -103,10 +104,7 @@ export function LoginForm() {
               // Tenant comes from the subdomain (<slug>.<platform-domain>:3000), not a
               // form field — `window` is safe here since this handler only ever runs
               // client-side, in response to a real submit event.
-              const school = parseTenantSlug(
-                window.location.hostname,
-                env.NEXT_PUBLIC_PLATFORM_DOMAIN,
-              );
+              const school = parseTenantSlug(window.location.hostname, platformDomain);
               mutation.mutate(school ? { ...values, school } : values);
             })(event).catch((error: unknown) => {
               console.error("Unexpected error while submitting the sign-in form:", error);
