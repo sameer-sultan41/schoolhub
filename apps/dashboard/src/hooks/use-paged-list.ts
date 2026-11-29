@@ -44,6 +44,8 @@ export interface PagedListOptions<
   /** The actions column's id, and whether to show it (false: the viewer may take no action). */
   actionsColumnId: string;
   showActions: boolean;
+  /** True lets every row open onto its first column's `expandedContent`. */
+  expandableRows?: boolean;
   /** The URL's filter values as the page query's own filters. */
   toFilterQuery: (filters: Record<F, string>) => Omit<TQuery, keyof PagedListQuery>;
   fetchPage: (query: PageQueryOf<TQuery>) => Promise<Page<TRow>>;
@@ -69,6 +71,7 @@ export function usePagedList<
   defaultSorting,
   actionsColumnId,
   showActions,
+  expandableRows = false,
   toFilterQuery,
   fetchPage,
 }: PagedListOptions<TRow, F, TQuery>) {
@@ -122,6 +125,7 @@ export function usePagedList<
     onColumnVisibilityChange: urlState.onColumnVisibilityChange,
     manualPagination: true,
     manualSorting: true,
+    getRowCanExpand: () => expandableRows,
     getRowId: (record) => record.id,
     getCoreRowModel: getCoreRowModel(),
   });
