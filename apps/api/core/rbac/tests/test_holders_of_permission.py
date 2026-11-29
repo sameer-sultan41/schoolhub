@@ -21,17 +21,20 @@ KEY = "attendance.leave-request.approve"
 OTHER_KEY = "attendance.leave-request.view"
 
 
-def shared_default_role(key: str) -> Role:
-    """A platform `tenant=None` role holding ``key``, as seeded defaults are."""
-    role = Role.objects.create(
-        tenant=None, slug=f"shared-{uuid.uuid4().hex[:8]}", name="Shared", is_default=True
-    )
+def role_holding(key: str, **fields) -> Role:
+    """A `tenant=None` role holding ``key``."""
+    role = Role.objects.create(tenant=None, slug=f"role-{uuid.uuid4().hex[:8]}", **fields)
     module, resource, action = key.split(".")
     permission, _ = Permission.objects.get_or_create(
         key=key, defaults={"module": module, "resource": resource, "action": action}
     )
     RolePermission.objects.create(role=role, permission=permission)
     return role
+
+
+def shared_default_role(key: str) -> Role:
+    """A shared default role holding ``key``, as seeded defaults are."""
+    return role_holding(key, name="Shared", is_default=True)
 
 
 class HoldersOfPermissionTests(TestCase):
@@ -65,8 +68,11 @@ class HoldersOfPermissionTests(TestCase):
         self.assertEqual(self.holders(self.other), {theirs.pk})
 
     def test_no_tenant_returns_nobody_not_platform_users(self) -> None:
+        # A platform user may hold only a platform role (rbac/0003 trigger).
         platform_user = UserFactory(tenant=None, is_platform=True)
-        grant(platform_user, KEY)
+        role = role_holding(KEY, name="Platform", is_platform=True)
+        UserRole.objects.create(user=platform_user, role=role, tenant=None)
+        evict_rbac_caches([platform_user.pk])
 
         self.assertFalse(holders_of_permission(KEY, tenant_id=None).exists())
 
