@@ -36,7 +36,7 @@ if NUM_PROXIES < 0:
 REST_FRAMEWORK = {**REST_FRAMEWORK, "NUM_PROXIES": NUM_PROXIES}
 
 # Required: without it every login relayed by the dashboard shares one throttle bucket.
-DASHBOARD_CLIENT_IP_SECRETS = key_list("DASHBOARD_CLIENT_IP_SECRETS")
+DASHBOARD_CLIENT_IP_SECRETS = key_list(env.list("DASHBOARD_CLIENT_IP_SECRETS", default=[]))
 if not DASHBOARD_CLIENT_IP_SECRETS or any(
     len(key) < DASHBOARD_CLIENT_IP_SECRET_MIN_LENGTH for key in DASHBOARD_CLIENT_IP_SECRETS
 ):

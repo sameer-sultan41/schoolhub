@@ -133,7 +133,8 @@ class KeyListTests(SimpleTestCase):
         # A secret pasted with a trailing newline, or written "new, old", must still verify.
         environ = {"DASHBOARD_CLIENT_IP_SECRETS": f" {NEW_KEY}\n, {OLD_KEY} ,,"}
         with mock.patch.object(base.env, "ENVIRON", environ):
-            self.assertEqual(base.key_list("DASHBOARD_CLIENT_IP_SECRETS"), [NEW_KEY, OLD_KEY])
+            raw = base.env.list("DASHBOARD_CLIENT_IP_SECRETS", default=[])
+            self.assertEqual(base.key_list(raw), [NEW_KEY, OLD_KEY])
 
 
 @override_settings(DASHBOARD_CLIENT_IP_SECRETS=[NEW_KEY])
