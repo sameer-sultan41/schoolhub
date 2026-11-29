@@ -14,6 +14,7 @@ import { LedgerEntriesService } from "./modules/ledger-entries";
 import { NoticesService } from "./modules/notices";
 import { NotificationPreferencesService } from "./modules/notification-preferences";
 import { NotificationsService } from "./modules/notifications";
+import { OnboardingService } from "./modules/onboarding";
 import { ParentPortalService } from "./modules/parent-portal";
 import { PaymentsService } from "./modules/payments";
 import { ReceiptsService } from "./modules/receipts";
@@ -45,7 +46,9 @@ import { QuestionBanksService } from "./modules/question-banks";
 import { ReportCardsService } from "./modules/report-cards";
 import { RoomsService } from "./modules/rooms";
 import { ScholarshipsService } from "./modules/scholarships";
+import { PlatformService } from "./modules/platform";
 import { SchoolOrganizationService } from "./modules/school-organization";
+import { SchoolSettingsService } from "./modules/school-settings";
 import { StaffService } from "./modules/staff";
 import { MessageThreadsService } from "./modules/message-threads";
 import { StaffAttendanceService } from "./modules/staff-attendance";
@@ -55,7 +58,6 @@ import { StudentsService } from "./modules/students";
 import { StudentTransfersService } from "./modules/student-transfers";
 import { TeacherAllocationsService } from "./modules/teacher-allocations";
 import { TeacherSubstitutionsService } from "./modules/teacher-substitutions";
-import { TenantService } from "./modules/tenant";
 import { TimetableSlotsService } from "./modules/timetable-slots";
 import { ContactSubmissionsService } from "./modules/website/contact-submissions";
 import { GalleryAlbumsService } from "./modules/website/gallery-albums";
@@ -91,11 +93,13 @@ export * from "./types";
  */
 export const Services = {
   auth: AuthService,
-  tenant: TenantService,
   dashboard: DashboardService,
   files: FilesService,
   jobs: JobsService,
+  platform: PlatformService,
   schoolOrganization: SchoolOrganizationService,
+  schoolSettings: SchoolSettingsService,
+  onboarding: OnboardingService,
   curriculum: CurriculumService,
   teacherAllocations: TeacherAllocationsService,
   promotions: PromotionsService,

@@ -23,4 +23,9 @@ export const Regex = {
   /** A website page's address: lowercase segments of letters, digits and single hyphens, joined
    * by `/` (mirrors `PAGE_SLUG_PATTERN`, `apps/api/apps/website_cms/constants.py`). */
   WEBSITE_PAGE_SLUG: /^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/,
+  /** A colour as data stores it, `#RGB` or `#RRGGBB` — mirrors the API's `HEX_COLOR`
+   * (`school_settings/serializers.py`). */
+  HEX_COLOR: /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/,
+  /** Letters only, e.g. an ISO 4217 currency code. */
+  LETTERS: /^[A-Za-z]+$/,
 } as const;
