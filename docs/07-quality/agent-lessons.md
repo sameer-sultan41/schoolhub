@@ -548,6 +548,11 @@
 - **Mistake.** The billing webhook's provider-wide throttle was a `throttle_classes` entry keyed on the public `{provider}` path segment, so unsigned posts from many addresses could use it up and get the real provider's events refused (platform-admin PR B Task 5). The precedent it copied is safe only because its key holds a secret token.
 - **Check.** On an unauthenticated endpoint, a bucket whose key an attacker can name is consumed after verification (`allow_request` by hand), and failures count in a separate per-IP bucket checked first.
 
+### L84. A lookup of who holds a key on the RBAC tables filters by tenant itself
+
+- **Mistake.** `notify_leave_submitted` (`apps/attendance/notifications.py`) resolved approvers with `RolePermission`/`UserRole` and no tenant filter, and `notify_results_pending_approval` (`apps/examinations/tasks.py`) iterated `User.objects.filter(is_active=True)`. `users`, `roles` and `user_roles` have no RLS and default roles are shared, so a leave request or a pending result in one school emailed the approvers of every school, with the first school's student details (PR #190).
+- **Check.** Resolve "who in this school holds key X" with `core.rbac.permissions.holders_of_permission(key, tenant_id=...)`, never a hand-built `UserRole`/`RolePermission`/`User` query. Any other query on those tables that returns users filters `tenant_id` explicitly, and its test puts a holder of the same key in a second tenant and asserts they are left out.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
