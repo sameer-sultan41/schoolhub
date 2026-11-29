@@ -52,7 +52,7 @@ COPY --from=deps /app/apps/dashboard/node_modules ./apps/dashboard/node_modules
 COPY --from=deps /app/packages ./packages
 COPY . .
 RUN pnpm --filter @schoolhub/dashboard build
-RUN ! grep -rIl 'build.invalid' apps/dashboard/.next
+RUN test -d apps/dashboard/.next && ! grep -rIl 'build.invalid' apps/dashboard/.next
 
 FROM ${NODE_IMAGE} AS runner
 WORKDIR /app

@@ -5,7 +5,9 @@ describe("clientIpFromForwardedFor", () => {
   it.each<[string | null, number, string | null]>([
     ["198.51.100.1, 203.0.113.7, 10.0.0.2", 2, "203.0.113.7"],
     ["198.51.100.1", 2, "198.51.100.1"],
+    // Without the depth-0 guard, `.at(-0)` would return the first (client-written) entry.
     ["198.51.100.1, 10.0.0.2", 0, null],
+    ["198.51.100.1, 10.0.0.2", -1, null],
     [null, 2, null],
     ["not-an-ip, 10.0.0.2", 2, null],
     ["2001:db8::1, 10.0.0.2", 2, "2001:db8::1"],

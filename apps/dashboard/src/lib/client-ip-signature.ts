@@ -19,7 +19,8 @@ export const CLIENT_IP_SIGNATURE_HEADER = `${CLIENT_IP_HEADER_PREFIX}-sig`;
 export function clientIpFromForwardedFor(header: string | null, numProxies: number): string | null {
   if (numProxies <= 0 || !header) return null;
   const addresses = header.split(",").map((address) => address.trim());
-  const candidate = addresses[addresses.length - Math.min(numProxies, addresses.length)] ?? "";
+  // `addresses[-min(n, len)]` in client_ip.py; like Python's [-0], `.at(-0)` is the first entry.
+  const candidate = addresses.at(-Math.min(numProxies, addresses.length)) ?? "";
   return isIP(candidate) ? candidate : null;
 }
 

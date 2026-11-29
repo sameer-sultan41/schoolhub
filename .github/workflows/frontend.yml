@@ -161,6 +161,7 @@ jobs:
       - name: Dashboard output carries no build-time environment value
         if: matrix.app == 'dashboard'
         run: |
+          test -d apps/dashboard/.next
           if grep -rIl 'example.invalid' apps/dashboard/.next; then
             echo "::error::A build-time environment value was inlined into the files above."
             exit 1
