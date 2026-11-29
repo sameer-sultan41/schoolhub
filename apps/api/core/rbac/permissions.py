@@ -11,11 +11,12 @@ from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
 from django.db import models
 from django.db.models import Exists, OuterRef, Q, QuerySet
-from rest_framework import exceptions, permissions
+from rest_framework import exceptions, permissions, status
 from rest_framework.request import Request
 
+from core.api.exceptions import CodedAPIException
 from core.rbac.cache import scope_grants_cache_key
-from core.rbac.models import RecordScope, UserRole
+from core.rbac.models import RecordScope, User, UserRole
 
 _CACHE_TTL = 300
 
@@ -73,6 +74,31 @@ def scope_grants(user: RbacUser) -> ScopeGrants:
     }
     cache.set(cache_key, grants, _CACHE_TTL)
     return grants
+
+
+def holders_of_permission(key: str, *, tenant_id: uuid.UUID | None) -> QuerySet[User]:
+    """Active users of ``tenant_id`` who hold ``key`` through a live role assignment.
+
+    The one way to ask "who in this school can do X" (approver notices). `users`,
+    `roles` and `user_roles` carry no RLS and default roles are shared across
+    tenants, so the tenant filter here is the only thing keeping the answer inside
+    one school. It filters on `User.tenant_id` rather than the nullable
+    `UserRole.tenant_id`, and reads the same live rows `scope_grants` does, so the
+    holders are exactly the users the permission class lets through.
+
+    Fails closed on a missing tenant: `tenant_id=None` would compile to `IS NULL`
+    and return platform users.
+    """
+    if tenant_id is None:
+        return User.objects.none()
+    holding = UserRole.objects.filter(
+        deleted_at__isnull=True,
+        role__deleted_at__isnull=True,
+        role__permissions__key=key,
+    ).values("user_id")
+    return User.objects.filter(
+        tenant_id=tenant_id, is_active=True, deleted_at__isnull=True, pk__in=holding
+    )
 
 
 def effective_permission_keys(user: RbacUser) -> frozenset[str]:
@@ -202,12 +228,59 @@ def route_permission(request: Request, view: object) -> str | AnyOf:
     return declared
 
 
-class IsPlatformPrincipal(permissions.BasePermission):
-    """Platform-scope endpoints (`/api/v1/platform/...`) only."""
+class MfaRequired(CodedAPIException):
+    """A platform user whose token was issued without a second factor (ADR-0036)."""
+
+    status_code = status.HTTP_403_FORBIDDEN
+    default_detail = "Sign in with your authenticator code to use the platform console."
+    default_code = "mfa_required"
+
+
+# The `amr` values (RFC 8176) a token carries: every token is issued after a password, and
+# `/auth/mfa:verify` or `:confirm` adds the one-time password.
+FIRST_FACTOR_AMR = "pwd"
+OTP_AMR = "otp"
+
+
+class IsPlatformUser(permissions.BasePermission):
+    """A platform user, whatever factors the token carries: the MFA enrolment routes.
+
+    Listed after ``IsAuthenticated``. A tenant principal gets a 404, as on the console: TOTP
+    enrolment is platform-only in v1 (tenant MFA is deferred, docs/deferred-work.md).
+    """
 
     def has_permission(self, request, view) -> bool:
         user = request.user
-        return bool(user and user.is_authenticated and user.is_platform)
+        if not (user and user.is_authenticated):
+            return False
+        if not user.is_platform:
+            raise exceptions.NotFound()
+        return True
+
+
+class IsPlatformPrincipal(permissions.BasePermission):
+    """Platform-scope endpoints (`/api/v1/platform/...`) only (ADR-0036).
+
+    Listed after ``IsAuthenticated``, which turns an anonymous caller away with a 401 first.
+    A signed-in tenant principal, an impersonation token included, gets a 404 rather than a
+    403: the console's routes do not exist for a school's users (invariant 2's reasoning). A
+    platform user's token must also carry ``"otp"`` in its ``amr`` claim, or the request is a
+    403 ``mfa_required``; a token without the claim fails closed. So must the user's row
+    (``mfa_enabled``): ``create_platform_admin --reset-mfa`` turns it off, and the tokens issued
+    before then, whose ``amr`` still says ``otp``, stop opening the console at once.
+    """
+
+    def has_permission(self, request, view) -> bool:
+        user = request.user
+        if not (user and user.is_authenticated):
+            return False
+        if not user.is_platform:
+            raise exceptions.NotFound()
+        token = request.auth
+        amr = token.get("amr") if token is not None and hasattr(token, "get") else None
+        if not isinstance(amr, list | tuple) or OTP_AMR not in amr or not user.mfa_enabled:
+            raise MfaRequired()
+        return True
 
 
 def live_restricted_role_assignments() -> QuerySet[UserRole]:

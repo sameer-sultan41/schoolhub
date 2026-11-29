@@ -88,6 +88,8 @@ flowchart TD
 
 Steps: the onboarding wizard (platform-admin module) drives this module's APIs in order; activation runs a completeness check (≥1 campus, ≥1 class with ≥1 section, term dates covering the session) before flipping `is_current`.
 
+*Built (platform-admin PR H):* the wizard at `/setup` embeds this module's own Profile, Campuses, Sessions & terms, Classes & sections and Subjects sections, then links to fee structures, staff and the student import, and ends by activating a session through this module's activation dialog. Its checklist (`GET /onboarding`, platform-admin §16) is computed from this module's rows: the session step is done once a planned or active session's terms cover it, read through `services.term_coverage_errors` (the activation check's term rule on its own), so it can be done before any campus or class exists. The school runs its own setup; the platform console has no setup screens. The calendar (step D above) and departments are not wizard steps: neither is needed to go live, and both stay on `/school`.
+
 ### 7.2 Session rollover
 
 ```mermaid
@@ -178,11 +180,11 @@ Full column-level specs live in [`../05-database/entities/academics.md`](../05-d
 
 Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) (pagination, filtering, envelope, errors).
 
-- `GET/PATCH /api/v1/school-settings` — profile + academic configuration (singleton resource).
+- `GET/PATCH /api/v1/school-settings` — profile + academic configuration (singleton resource). `name` writes the tenant's name; `slug` and `status` are not fields, so a body that sends them is ignored. `logo_file_id` takes a ready `school.logo` upload of the caller's own school, and any other id (unknown, another school's, another purpose, still pending) gets the same 422; `GET` returns a signed `logo_url`. `branding` is merged key by key, never replaced, and its `primary_color` is a hex string. `academic` is returned but not writable here: a body that sends it is ignored, because `/holiday-calendar` and `/attendance-settings` are its writers and each validates its own keys (a whole document through this PATCH would skip `attendance_mode`'s switch guard, for one).
 - `GET/POST /api/v1/campuses` · `GET/PATCH/DELETE /api/v1/campuses/{id}` — filters: `is_active`.
-- `GET/POST /api/v1/departments`, `/api/v1/classes`, `/api/v1/sections`, `/api/v1/subjects`, `/api/v1/houses` + `{id}` detail routes — filters: `campus_id`, `class_id`, `is_active`, `search`.
-- `GET/POST /api/v1/academic-sessions` · `PATCH /api/v1/academic-sessions/{id}` · `POST /api/v1/academic-sessions/{id}:activate` · `POST /api/v1/academic-sessions/{id}:close` · `POST /api/v1/academic-sessions/{id}:clone` (colon-actions, audited).
-- `GET/POST /api/v1/terms` — filter: `academic_session_id`.
+- `GET/POST /api/v1/departments`, `/api/v1/classes`, `/api/v1/sections`, `/api/v1/subjects`, `/api/v1/houses` + `{id}` detail routes — filters: `is_active` and `search` on each; `campus_id` and `department_type` on departments; `class_id` and `campus_id` on sections; `department_id` and `subject_type` on subjects. Classes are ordered by `level`; a `level` another live class already holds is a 400 on the `level` field naming that class.
+- `GET/POST /api/v1/academic-sessions` (cursor paged; filters `status`, `search`) · `PATCH /api/v1/academic-sessions/{id}` · `POST /api/v1/academic-sessions/{id}:activate` · `POST /api/v1/academic-sessions/{id}:close` · `POST /api/v1/academic-sessions/{id}:clone` (colon-actions, audited). A refused `:activate` is a 422 whose `structure` details list every gap at once.
+- `GET/POST /api/v1/terms` — filter: `academic_session_id` · `PATCH /api/v1/terms/{id}`.
 - `GET/PUT /api/v1/holiday-calendar` — calendar entries. **Built.** PUT replaces each list it names wholesale (merging entry by entry would leave no way to remove a holiday, which is what a cancelled closure needs); it takes the `school.settings.view`/`.update` keys, which §4 already describes as covering academic configuration. The `campus_id`/`from`/`to` *filters* are not built: the resource is a small singleton document, not a paginated list, so a client filters it client-side.
 - `POST /api/v1/structure-imports` → `202` + job resource (bulk import).
 
@@ -245,3 +247,100 @@ one disclosed docstring-only `description` field (a stale cross-reference
 from `HolidayCalendarView`'s docstring to a class that had moved out of its
 file), fixed in the same commit that caused it. No endpoint, permission, or
 response shape changed anywhere in the module.
+
+### Settings fixes and the School module (PR F, `feat/school-setup`; PR G, `feat/school-setup-structure`)
+
+**Backend.**
+
+- `TenantSettings.logo_file_id` is a real nullable foreign key to `files`, as
+  [`tenancy.md`](../05-database/entities/tenancy.md) defines it, not a `branding` JSON key: the
+  foreign key clears itself when the file goes, where a JSON id would dangle. The upload purpose
+  is `school.logo` (PNG, JPEG or WebP, at most 2 MB), declared in
+  `apps/school_organization/uploads.py`. It is not module-gated: a logo is public to everyone who
+  sees the school.
+- `PATCH /school-settings` lives in `school_settings/services.py`. The audited `before`/`after`
+  (`services.represent`) carry `name` and `logo_file_id` and never the signed `logo_url`, which
+  would change on every read. It reads the settings row under `SELECT ... FOR UPDATE`
+  (`tenant_settings.lock_settings_row`, which the `/holiday-calendar` PUT and the attendance
+  settings take too) and saves only the columns it changed, so an overlapping write to
+  `academic` or `ai` is neither lost nor reverted.
+- `Tenant.name` has two writers: this `PATCH`, and the platform console's tenant `PATCH`. The last
+  write wins, and both are audited. A billing legal name, if one is ever needed, is a separate
+  field.
+- `/auth/me` keeps `tenant` (the UUID clients already read) and adds a read-only
+  `tenant_summary: {name, slug}`, null for a platform user.
+- **PR G (`feat/school-setup-structure`).** `term_coverage_errors(session)` is split out of
+  `session_completeness_errors` (same sentences, same order) and re-exported from the module's
+  `services.py`, so the onboarding wizard can tell whether a session's terms are done before any
+  class exists. `ClassSerializer.validate_level` refuses a level another live class holds, as
+  that field's own 400 ("Level 1 is already used by class 'Grade 1'."), where it had been the
+  constraint's generic 409; a soft-deleted class frees its level, and the partial unique
+  constraint still stops two writers racing for one.
+
+**Built (dashboard).** A **School** module at `/school`: a sidebar group, a tab bar and a landing
+that sends the viewer to their first permitted section, all from `features/school/school-sections.ts`
+(permission prefix `school`). Its sections are setup screens, so each is gated on its resource's
+**write** keys (`school.settings.update` for Profile & settings and Calendar; any of a resource's
+create/update/delete keys for Campuses, Subjects, Departments and Houses; any session key
+(create, update, activate, close) for Sessions & terms; any class or section write key for
+Classes & sections). Every staff role holds the
+`.view` keys, which would otherwise put a read-only School module in front of every teacher. The
+API enforces either way.
+
+- **Profile & settings** (`features/school/profile/`): name, logo (the shared `PhotoUploadField`,
+  now taking the field name, label, accepted types and fallback text), brand colour (hex, with a
+  swatch), timezone, language and currency. The logo is sent only when it changed, and a cleared
+  logo is sent as `null`. The colour's server error, which the API nests under
+  `branding.primary_color`, lands under the colour input. A rename stales `/auth/me`, which names
+  the school. Without `school.settings.update` every control is disabled (the logo picker
+  included, so a viewer can't upload) and Save and Remove logo are hidden.
+- **Campuses, Departments, Houses** (`features/school/{campuses,departments,houses}/`): each a
+  server-paged list with search, status (and for departments campus and type) filters in the URL,
+  an add/edit dialog on `FormDialogLayout` + `useFormDialogSubmit`, and `RowEditRemoveActions`. The
+  shared `features/school/shared/` holds the list read (`use-structure-list.ts`, over
+  `useDataGridUrlState` and `usePageClamp`), its grid card, the status badge and filter, the
+  toolbar, and the remove dialog, which shows `assert_deletable`'s 422 ("Cannot delete while
+  dependent records exist (…). Deactivate it instead.") inline and stays open. A department's
+  campus is shown by name from the campus list; a department or holiday with no campus spans every
+  campus.
+- **Sessions & terms** (`features/school/sessions/`, PR G): sessions newest first, cursor paged,
+  searched and filtered by status in the URL. Each row opens onto its terms (Add, Edit; terms have
+  no delete), read only for a closed or archived session. Edit, Activate (a planned session),
+  Close (the active one) and Clone each follow their own key. A refused activation lists the
+  server's `structure` gaps as a checklist; the clone dialog posts the new session's name and
+  dates and says terms are not copied; a term's overlap sentence is the form's message.
+- **Classes & sections** (`features/school/classes/`, PR G): classes by `level`, server paged,
+  searched and filtered by status. Each class row opens onto its sections, read in full from
+  `/sections?class_id=` (`fetchClassSections`, its own cache entry beside the pickers' options):
+  campus by name, capacity ("Unlimited" when blank), status, with Add, Edit and Remove on the
+  section keys. The section form's class and campus pickers ask the API for the active ones only,
+  since the server refuses an inactive class or campus; an inactive class's sections are listed
+  and removable but not added to or edited. Editing a section whose campus was since deactivated
+  still shows that campus, marked inactive, rather than a blank picker; Save then gets the
+  server's "Campus 'X' is inactive." under the field until an active one is picked. A taken level
+  shows under the level input.
+- **Subjects** (`features/school/subjects/`, PR G): a server-paged list with search and the
+  department, type and status filters in the URL; a subject's department is shown by name
+  (`useDepartments`, the cache entry the staff form reads), "No department" when it has none.
+- **Calendar** (`features/school/calendar/`): the working week as day toggles (Save holds until
+  one day is picked) and the holidays in date order. Each holiday add, edit or remove `PUT`s the
+  whole list with the one change, since the calendar is one document. DRF keys a list entry's
+  error by index (`holidays.2.end_date`), so the dialog maps its own entry's errors onto its
+  inputs. Removing a holiday says its days become school days again, not the structure
+  records' "deactivate it instead".
+- Each section is one exported unit (`CampusesSection`, `SessionsSection`, `ClassesSection`,
+  `SubjectsSection`, `DepartmentsSection`, `HousesSection`, `ProfileSection`, `CalendarSection`):
+  toolbar, list and dialogs, each dialog mounted only while open. The `/school/*` pages wrap
+  them in the shell's `Container`, and the onboarding wizard (PR H) embeds the same units rather
+  than forms of its own.
+- Every structure write invalidates the `school-organization` query module, which the reference
+  pickers other screens use (`useCampuses` and the rest) live under too.
+- Tests: Jest per section (`features/school/**/__tests__/`), including each dialog's server field
+  errors, and the mocked e2e specs `e2e/tests/dashboard/school-setup.spec.ts` and
+  `school-structure.spec.ts` (a new school adds a session and its terms, a class with a section
+  and a subject, and activates the session, after an early activation lists what is missing) over
+  `schoolOrganizationModule`. Its campus, department and house writes, `/school-settings` and
+  `/holiday-calendar` live in `e2e/src/mocks/domains/school-setup.ts`; the session, term, class,
+  section and subject writes and `:activate`, with the server's refusal sentences, in
+  `school-structure.ts`.
+
