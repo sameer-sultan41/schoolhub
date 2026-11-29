@@ -32,4 +32,9 @@ export const Regex = {
   NON_SLUG_CHARACTERS: /[^a-z0-9]+/g,
   /** A hyphen at either end. Global: use with `replace`. */
   EDGE_HYPHENS: /^-+|-+$/g,
+  /** A colour as data stores it, `#RGB` or `#RRGGBB` — mirrors the API's `HEX_COLOR`
+   * (`school_settings/serializers.py`). */
+  HEX_COLOR: /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/,
+  /** Letters only, e.g. an ISO 4217 currency code. */
+  LETTERS: /^[A-Za-z]+$/,
 } as const;

@@ -374,7 +374,7 @@ class SyncVisibilityTests(TestCase):
 
 
 class ProviderNarrowingTests(TestCase):
-    """The news, event and gallery providers load only what can mention a candidate (L71)."""
+    """The news, event and gallery providers load only what can mention a candidate (L87)."""
 
     def setUp(self) -> None:
         self.tenant = TenantFactory()

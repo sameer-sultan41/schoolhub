@@ -1,3 +1,5 @@
+import { safeNextPath } from "@/lib/safe-next-path";
+
 /**
  * Every dashboard page path, in one place — grouped the same way `lib/regex.ts` groups
  * this app's regex patterns, so the two "one named object, not scattered literals"
@@ -24,6 +26,17 @@ export const Paths = {
   DASHBOARD: "/dashboard",
   STUDENTS: "/students",
   STAFF: "/staff",
+  SCHOOL: "/school",
+  /** The onboarding wizard (`?step=` picks the step). */
+  SETUP: "/setup",
+  SCHOOL_PROFILE: "/school/profile",
+  SCHOOL_CAMPUSES: "/school/campuses",
+  SCHOOL_SESSIONS: "/school/sessions",
+  SCHOOL_CLASSES: "/school/classes",
+  SCHOOL_SUBJECTS: "/school/subjects",
+  SCHOOL_DEPARTMENTS: "/school/departments",
+  SCHOOL_HOUSES: "/school/houses",
+  SCHOOL_CALENDAR: "/school/calendar",
   ACADEMICS: "/academics",
   ACADEMICS_CURRICULUM: "/academics/curriculum",
   ACADEMICS_ALLOCATIONS: "/academics/allocations",
@@ -79,11 +92,40 @@ export const Paths = {
   WEBSITE_NEWS: "/website/news",
   WEBSITE_EVENTS: "/website/events",
   WEBSITE_GALLERY: "/website/gallery",
+  /** The platform console (`app/(platform)/platform`), served on the bare app host only
+   * (`proxy.ts`). A platform operator's home. */
+  PLATFORM: "/platform",
+  PLATFORM_TENANTS: "/platform/tenants",
+  PLATFORM_PLANS: "/platform/plans",
+  PLATFORM_FEATURE_FLAGS: "/platform/feature-flags",
+  PLATFORM_REPORTS: "/platform/reports",
+  /** The second factor (`app/(auth)/mfa`): a challenged sign-in's code, and a platform
+   * operator's first enrolment. Public to the proxy, never redirected. */
+  MFA: "/mfa",
+  MFA_VERIFY: "/mfa/verify",
+  MFA_ENROLL: "/mfa/enroll",
   LOGIN: "/login",
   FORGOT_PASSWORD: "/forgot-password",
   RESET_PASSWORD: "/reset-password",
   ACCEPT_INVITE: "/accept-invite",
+  /** The impersonation handoff (ADR-0037): the console's link opens it on the school's host with
+   * a single-use code in the fragment. Public to the proxy, never redirected. */
+  IMPERSONATE: "/impersonate",
 } as const;
+
+/** Where an impersonated tab lands once its session is over: ended, released or expired. */
+export const impersonationEndedPath = () => `${Paths.IMPERSONATE}?ended=1`;
+
+/** The second-factor page, carrying a safe `next` through (`safeNextPath`), else none. */
+export const mfaVerifyPath = (next?: string | null) => {
+  const safe = safeNextPath(next);
+  return safe
+    ? `${Paths.MFA_VERIFY}?${new URLSearchParams({ next: safe }).toString()}`
+    : Paths.MFA_VERIFY;
+};
+
+/** One school's page in the platform console. */
+export const platformTenantPath = (tenantId: string) => `${Paths.PLATFORM_TENANTS}/${tenantId}`;
 
 /** One promotion batch's review page, under the promotions list. */
 export const promotionBatchPath = (batchId: string) => `${Paths.ACADEMICS_PROMOTIONS}/${batchId}`;

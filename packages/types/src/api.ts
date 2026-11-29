@@ -152,6 +152,46 @@ export const API_ERROR_CODES = [
   // `tenant` or `user`) and AI being unavailable (503).
   "ai_quota_exceeded",
   "ai_unavailable",
+  // A platform console token issued without a second factor (403; apps/api/core/rbac/permissions.py
+  // `MfaRequired`, ADR-0036).
+  "mfa_required",
+  // TOTP sign-in and enrolment (apps/api/core/rbac/mfa.py): a wrong or reused code (400), a
+  // sign-in challenge that expired or was used up, so sign in again (400), and an enrolment
+  // attempt while MFA is already on (409), and a second factor locked after too many wrong codes
+  // in a row (429).
+  "invalid_mfa_code",
+  "mfa_challenge_invalid",
+  "mfa_already_enabled",
+  "mfa_locked",
+  // The platform console's tenant lifecycle (apps/api/apps/platform_admin/tenants): a move the
+  // state machine does not allow, a restore after the retention window, a reinstatement with no
+  // live subscription to return to, and a delete with neither an export nor a waiver (all 409).
+  "invalid_transition",
+  "retention_expired",
+  "no_live_subscription",
+  "export_required",
+  // Plans and subscriptions (apps/api/apps/platform_admin): retiring a plan a school is still on,
+  // starting a second live subscription for a school, and reinstating a past-due school whose
+  // payment grace has run out (all 409).
+  "plan_in_use",
+  "subscription_exists",
+  "grace_expired",
+  // The feature-flag console (apps/api/apps/platform_admin/flags): a disable the school still
+  // needs (a registered guard objects), or an override switching a kill switch on (409).
+  "toggle_refused",
+  // Lowering a plan's limit, a school's negotiated limit (subscription override), a `:change-plan` or
+  // a paid sign-up (`:activate` on a school with no plan) below a school's latest usage snapshot
+  // without `acknowledge_over_usage` (409; apps/api/apps/platform_admin/usage/limits.py, each
+  // breach in `meta.over_usage`).
+  "limit_below_usage",
+  // A create that would take a school past its plan's students, staff or storage limit (409;
+  // apps/api/core/tenancy/quotas.py, `meta` is `{metric, limit, usage, adding}`).
+  "quota_exceeded",
+  // Impersonation (apps/api/core/rbac/impersonation.py, ADR-0037): the session's grant was
+  // released, expired or revoked, or its holder lost the right to it (401, never refreshed); and
+  // a password or second-factor change refused under impersonation (403).
+  "impersonation_ended",
+  "impersonation_forbidden",
   // Synthesised by this client when the request never produced an envelope.
   "network_error",
   "server_error",

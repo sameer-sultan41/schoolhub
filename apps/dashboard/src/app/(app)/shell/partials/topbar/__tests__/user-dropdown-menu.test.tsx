@@ -26,6 +26,8 @@ jest.mock("next-themes", () => ({
 }));
 
 jest.mock("@/lib/auth", () => ({ logout: jest.fn() }));
+// `useSignOut` asks whether the session is an impersonation; this test's sessions never are.
+jest.mock("@/hooks/use-is-impersonating", () => ({ useIsImpersonating: () => false }));
 
 jest.mock("@/services", () => ({
   Services: { auth: { fetchCurrentUser: jest.fn(), logout: jest.fn() } },
@@ -68,6 +70,7 @@ describe("UserDropdownMenu", () => {
       avatar_url: null,
       locale: "en",
       tenant_id: "t1",
+      tenant_summary: { name: "City School", slug: "city-school" },
       roles: [],
       permissions: [],
     };
@@ -82,6 +85,7 @@ describe("UserDropdownMenu", () => {
       avatar_url: null,
       locale: "en",
       tenant_id: "t1",
+      tenant_summary: { name: "City School", slug: "city-school" },
       roles: [{ id: "r1", slug: "school_admin", name: "School Admin", is_custom: false }],
       permissions: [],
     });
@@ -105,6 +109,7 @@ describe("UserDropdownMenu", () => {
       avatar_url: null,
       locale: "en",
       tenant_id: "t1",
+      tenant_summary: { name: "City School", slug: "city-school" },
       roles: [],
       permissions: [],
     });
@@ -125,6 +130,7 @@ describe("UserDropdownMenu", () => {
       avatar_url: null,
       locale: "en",
       tenant_id: "t1",
+      tenant_summary: { name: "City School", slug: "city-school" },
       roles: [],
       permissions: [],
     });
@@ -144,6 +150,7 @@ describe("UserDropdownMenu", () => {
       avatar_url: null,
       locale: "en",
       tenant_id: "t1",
+      tenant_summary: { name: "City School", slug: "city-school" },
       roles: [],
       permissions: [],
     });
