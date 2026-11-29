@@ -46,6 +46,22 @@ describe("ApiClient", () => {
     expect(result.requestId).toBe("req-1");
   });
 
+  it("resolves a function baseUrl per request", async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockImplementation(() => Promise.resolve(jsonResponse({ data: [] })));
+    let current = "https://a.test/api/v1";
+    const client = new ApiClient({ baseUrl: () => current, fetchImpl });
+
+    await client.get("/x");
+    current = "https://b.test/api/v1";
+    await client.get("/x");
+
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe("https://a.test/api/v1/x");
+    expect(fetchImpl.mock.calls[1]?.[0]).toBe("https://b.test/api/v1/x");
+    expect(client.baseUrl).toBe("https://b.test/api/v1");
+  });
+
   it("sends the access token as a bearer header", async () => {
     const fetchImpl = jest.fn().mockResolvedValue(jsonResponse({ data: [] }));
     const client = new ApiClient({

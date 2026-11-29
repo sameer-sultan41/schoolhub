@@ -38,8 +38,11 @@ export interface ApiResult<TData> {
 }
 
 export interface ApiClientConfig {
-  /** API root including the version segment, e.g. `https://api.example.com/api/v1`. */
-  baseUrl: string;
+  /**
+   * API root including the version segment, e.g. `https://api.example.com/api/v1`.
+   * A function is resolved on every request, for a root only known at runtime.
+   */
+  baseUrl: string | (() => string);
   /** Returns the current access token, or null when unauthenticated. */
   getAccessToken?: () => string | null | Promise<string | null>;
   /**
@@ -108,7 +111,12 @@ export class ApiClient {
   }
 
   get baseUrl(): string {
-    return this.config.baseUrl;
+    return this.resolveBaseUrl();
+  }
+
+  private resolveBaseUrl(): string {
+    const { baseUrl } = this.config;
+    return typeof baseUrl === "function" ? baseUrl() : baseUrl;
   }
 
   async request<TData>(path: string, options: RequestOptions = {}): Promise<ApiResult<TData>> {
@@ -183,7 +191,7 @@ export class ApiClient {
     options: RequestOptions,
     accessToken: string | null,
   ): Promise<Response> {
-    const url = joinUrl(this.config.baseUrl, path) + buildQueryString(options.query);
+    const url = joinUrl(this.resolveBaseUrl(), path) + buildQueryString(options.query);
     const headers = new Headers({
       Accept: "application/json",
       ...this.config.defaultHeaders,
@@ -281,7 +289,7 @@ export class ApiClient {
         code: "server_error",
         message: "The API returned a response without a `data` envelope.",
         status: response.status,
-        url: joinUrl(this.config.baseUrl, path),
+        url: joinUrl(this.resolveBaseUrl(), path),
         requestId,
       });
     }
@@ -291,7 +299,7 @@ export class ApiClient {
   }
 
   private async toApiError(response: Response, path: string): Promise<ApiError> {
-    const url = joinUrl(this.config.baseUrl, path);
+    const url = joinUrl(this.resolveBaseUrl(), path);
     const requestId = response.headers.get("X-Request-ID");
     let payload: unknown = null;
     try {
@@ -331,7 +339,7 @@ export class ApiClient {
         code: "server_error",
         message: "The API returned a malformed JSON response.",
         status: response.status,
-        url: joinUrl(this.config.baseUrl, path),
+        url: joinUrl(this.resolveBaseUrl(), path),
         requestId: response.headers.get("X-Request-ID"),
         cause,
       });
