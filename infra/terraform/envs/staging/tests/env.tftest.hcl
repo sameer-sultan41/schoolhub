@@ -43,7 +43,10 @@ mock_provider "aws" {
   override_during = plan
 }
 
-mock_provider "random" {}
+# Plan-time values, so the origin header secret is known to the listener assertions.
+mock_provider "random" {
+  override_during = plan
+}
 
 # modules/cdn keys its Route 53 records on the certificate's validation options,
 # so they must be known at plan; a mock would leave them unknown.
@@ -206,5 +209,32 @@ run "connections_alarm_threshold_set" {
   assert {
     condition     = module.database.connections_alarm_threshold == 360
     error_message = "The DatabaseConnections alarm must sit at about 80% of max_connections."
+  }
+}
+
+run "alb_forwards_only_through_our_cloudfront" {
+  command = plan
+
+  assert {
+    condition     = one(aws_lb_listener.https.default_action).type == "fixed-response" && one(one(aws_lb_listener.https.default_action).fixed_response).status_code == "403"
+    error_message = "The listener's default action must be a fixed 403: nothing without the origin header reaches a target."
+  }
+
+  assert {
+    condition = alltrue([
+      for r in concat(module.api.listener_rules, module.dashboard.listener_rules, module.website.listener_rules) :
+      r.origin_header_names == [module.cdn.origin_verify_header_name] && toset(r.origin_header_values) == toset(module.cdn.origin_verify_header_values)
+    ])
+    error_message = "Every forward rule must require the CDN's origin header with every accepted value."
+  }
+
+  assert {
+    condition     = length(module.website.listener_rules) > 0 && toset(flatten([for r in module.website.listener_rules : r.hosts])) == toset(["*.${var.platform_domain}", var.platform_domain])
+    error_message = "The website rules must still route every tenant host."
+  }
+
+  assert {
+    condition     = alltrue([for r in concat(module.api.listener_rules, module.dashboard.listener_rules, module.website.listener_rules) : length(r.hosts) <= 3])
+    error_message = "An ALB host condition takes at most three values."
   }
 }

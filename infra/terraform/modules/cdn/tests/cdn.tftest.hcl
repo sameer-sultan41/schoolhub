@@ -9,6 +9,11 @@ mock_provider "aws" {
   override_during = plan
 }
 
+# Plan-time values for the origin header secret, so the assertions can compare them.
+mock_provider "random" {
+  override_during = plan
+}
+
 variables {
   name_prefix                         = "schoolhub-production"
   environment                         = "production"
@@ -26,6 +31,7 @@ run "cdn_validation_lists_every_name" {
   providers = {
     aws           = aws
     aws.us_east_1 = aws.us_east_1
+    random        = random
   }
 
   # ACM gives the apex and its wildcard the same record; the tenant's custom
@@ -47,4 +53,76 @@ run "cdn_validation_lists_every_name" {
     condition     = toset(aws_acm_certificate_validation.this.validation_record_fqdns) == toset(["_a.schoolhub.example.org", "_b.school-a.example.net"])
     error_message = "Validation must list every record name on the certificate, including the tenant's custom domain."
   }
+}
+
+run "alb_origin_sends_origin_header" {
+  command = plan
+
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+    random        = random
+  }
+
+  assert {
+    condition = length([
+      for o in aws_cloudfront_distribution.this.origin : o
+      if o.origin_id == "alb-schoolhub-production" && length([for h in o.custom_header : h if h.name == "X-Origin-Verify" && h.value == random_password.origin_verify["1"].result]) == 1
+    ]) == 1
+    error_message = "The ALB origin must send X-Origin-Verify with the active secret."
+  }
+
+  assert {
+    condition     = alltrue([for o in aws_cloudfront_distribution.this.origin : length(o.custom_header) == 0 if o.origin_id != "alb-schoolhub-production"])
+    error_message = "The secret must not be sent to any origin but the ALB."
+  }
+
+  assert {
+    condition     = output.origin_verify_header_name == "X-Origin-Verify" && length(output.origin_verify_header_values) == 1
+    error_message = "Outside a rotation the ALB accepts exactly one value."
+  }
+}
+
+run "rotation_sends_new_and_accepts_both" {
+  command = plan
+
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+    random        = random
+  }
+
+  variables {
+    origin_verify_versions       = ["1", "2"]
+    origin_verify_active_version = "2"
+  }
+
+  assert {
+    condition = length([
+      for o in aws_cloudfront_distribution.this.origin : o
+      if o.origin_id == "alb-schoolhub-production" && length([for h in o.custom_header : h if h.name == "X-Origin-Verify" && h.value == random_password.origin_verify["2"].result]) == 1
+    ]) == 1
+    error_message = "CloudFront must send the active generation."
+  }
+
+  assert {
+    condition     = output.origin_verify_header_values == [random_password.origin_verify["1"].result, random_password.origin_verify["2"].result]
+    error_message = "Mid-rotation the ALB must accept both generations."
+  }
+}
+
+run "at_most_two_generations" {
+  command = plan
+
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+    random        = random
+  }
+
+  variables {
+    origin_verify_versions = ["1", "2", "3"]
+  }
+
+  expect_failures = [var.origin_verify_versions]
 }
