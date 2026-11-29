@@ -113,6 +113,18 @@ variable "alarm_sns_topic_arns" {
   default     = []
 }
 
+variable "origin_verify_versions" {
+  description = "Generations of the CloudFront-to-ALB origin header secret the ALB accepts. [\"1\"] normally; two only mid-rotation (infra/runbooks/rotate-origin-verify-header.md)."
+  type        = list(string)
+  default     = ["1"]
+}
+
+variable "origin_verify_active_version" {
+  description = "The origin header generation CloudFront sends; one of origin_verify_versions."
+  type        = string
+  default     = "1"
+}
+
 variable "tags" {
   description = "Extra tags merged onto everything in this environment."
   type        = map(string)

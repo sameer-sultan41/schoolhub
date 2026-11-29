@@ -228,9 +228,11 @@ resource "aws_ecs_cluster" "this" {
   tags = local.common_tags
 }
 
-# The load balancer is internet-facing because CloudFront must reach it, but its
-# security group admits only CloudFront's origin-facing addresses (modules/network).
-# So every request comes through CloudFront, and NUM_PROXIES = 2 holds. Behind
+# The load balancer is internet-facing because CloudFront must reach it. Its security
+# group admits only CloudFront's origin-facing addresses (modules/network), and its
+# listener forwards only requests carrying this distribution's secret origin header,
+# so another CloudFront distribution cannot reach it around our WAF. Every request
+# comes through our CloudFront, and NUM_PROXIES = 2 holds. Behind
 # it: TLS, authentication on every API route, and an application tier that accepts
 # traffic from this security group only.
 #trivy:ignore:AVD-AWS-0053
@@ -261,13 +263,16 @@ resource "aws_lb_listener" "https" {
   ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
   certificate_arn   = module.cdn.certificate_arn
 
+  # Forwarding happens only in the service rules, each of which requires the origin
+  # header. Anything else (no header, wrong header, or a host we do not serve) gets
+  # 403, never a default backend.
   default_action {
     type = "fixed-response"
 
     fixed_response {
       content_type = "text/plain"
-      message_body = "Unknown host"
-      status_code  = "404"
+      message_body = "Access denied"
+      status_code  = "403"
     }
   }
 
@@ -291,11 +296,13 @@ module "api" {
   memory         = 2048
   container_port = 8000
 
-  expose_via_alb         = true
-  listener_arn           = aws_lb_listener.https.arn
-  listener_rule_priority = 10
-  host_headers           = ["api.${var.platform_domain}"]
-  health_check_path      = "/healthz"
+  expose_via_alb              = true
+  listener_arn                = aws_lb_listener.https.arn
+  origin_verify_header_name   = module.cdn.origin_verify_header_name
+  origin_verify_header_values = module.cdn.origin_verify_header_values
+  listener_rule_priority      = 10
+  host_headers                = ["api.${var.platform_domain}"]
+  health_check_path           = "/healthz"
 
   environment_variables = local.api_environment
   secret_arns           = local.api_secrets
@@ -396,9 +403,11 @@ module "dashboard" {
   memory         = 2048
   container_port = 3000
 
-  expose_via_alb         = true
-  listener_arn           = aws_lb_listener.https.arn
-  listener_rule_priority = 20
+  expose_via_alb              = true
+  listener_arn                = aws_lb_listener.https.arn
+  origin_verify_header_name   = module.cdn.origin_verify_header_name
+  origin_verify_header_values = module.cdn.origin_verify_header_values
+  listener_rule_priority      = 20
   # *.app.<platform_domain> is the tenant's own dashboard (their school name in the URL,
   # e.g. cityschool.app.schoolhub.example); bare app.<platform_domain> is the generic
   # entry point (platform staff, or a school that hasn't been given a slug link yet).
@@ -444,8 +453,10 @@ module "website" {
   memory         = 2048
   container_port = 3001 # the Dockerfile's PORT
 
-  expose_via_alb = true
-  listener_arn   = aws_lb_listener.https.arn
+  expose_via_alb              = true
+  listener_arn                = aws_lb_listener.https.arn
+  origin_verify_header_name   = module.cdn.origin_verify_header_name
+  origin_verify_header_values = module.cdn.origin_verify_header_values
 
   # 900, after api (10) and app (20). ALB rules are evaluated in priority order
   # and the first match wins, so a wildcard placed before the specific hosts
@@ -500,6 +511,8 @@ module "cdn" {
   hosted_zone_id  = var.hosted_zone_id
 
   alb_domain_name                     = aws_lb.this.dns_name
+  origin_verify_versions              = var.origin_verify_versions
+  origin_verify_active_version        = var.origin_verify_active_version
   uploads_bucket_regional_domain_name = local.uploads_bucket_regional_domain_name
   uploads_bucket_id                   = var.uploads_bucket_name
 

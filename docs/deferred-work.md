@@ -114,6 +114,9 @@ either this file or `project-status.md`.
   `com.amazonaws.global.cloudfront.origin-facing` managed prefix list only, and the port-80
   listener is gone. Operators check the `L-0EA8095F` quota (≥ 55) before the first apply
   (`infra/terraform/README.md`). ([ADR-0039](decisions/0039-public-content-api.md) Consequences.)
+  The prefix list admits every customer's CloudFront distribution, so the listener also
+  forwards only requests carrying our distribution's secret `X-Origin-Verify` header and
+  answers everything else with 403 (`docs/06-security/security.md` SEC-16).
 
 - ~~**Terraform wiring for the public website is incomplete**~~ **Closed by the website
   launch-infra PR.** Three required ARNs per environment (`website_machine_tokens_arn`,
@@ -138,9 +141,6 @@ either this file or `project-status.md`.
     CSRF-checked POST need them.
   - **The ALB reuses the CloudFront certificate**, issued in us-east-1. That works only while
     `aws_region = "us-east-1"`; any other region needs a regional ACM certificate for the ALB.
-  - **A CloudFront custom origin header** as defence in depth beside the prefix list: it would
-    stop another CloudFront distribution reaching the ALB around this one's WAF, at the cost of a
-    shared secret in state and a condition on every listener rule.
   - **Tenant slugs are not validated against reserved subdomain labels.** `sites` (the
     custom-domain CNAME target), `www`, `api` and the rest are refused only by host resolution
     (`website_cms.hosts`, the renderer's `RESERVED_LABELS`), so a school created with such a slug

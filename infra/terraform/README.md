@@ -33,7 +33,10 @@ create anything.
    It is git-ignored. Real secret values never appear in it — only ARNs and names.
    **Check the quota `L-0EA8095F` (inbound rules per security group) is at least 55**
    in the environment's region: the ALB admits CloudFront's origin-facing prefix list,
-   which counts as 55 rules (the default quota is 60).
+   which counts as 55 rules (the default quota is 60). That list admits every
+   customer's CloudFront, so the listener also requires the `X-Origin-Verify` secret
+   Terraform generates in `modules/cdn`; nothing to fill in, and rotation is
+   `../runbooks/rotate-origin-verify-header.md`.
 5. `terraform init` then **`terraform plan` and read every line of it.** The first
    plan for an environment is 150+ resources; that is the plan to review most
    carefully, not least.
@@ -59,7 +62,7 @@ terraform/
 │   ├── cache/         ElastiCache Redis 8, TLS + AUTH, no backups by design
 │   ├── storage/       S3 uploads + backups, versioning, lifecycle, Object Lock
 │   ├── ecs-service/   One Fargate service: task def, roles, target group, scaling
-│   └── cdn/           CloudFront, wildcard ACM cert, Route 53, WAF
+│   └── cdn/           CloudFront, wildcard ACM cert, Route 53, WAF, origin-header secret
 └── envs/
     ├── staging/       Scaled-down copy of the production topology
     └── production/    Multi-AZ, WAF, Object Lock, no auto-apply

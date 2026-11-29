@@ -84,6 +84,29 @@ variable "waf_rate_limit_exempt_cidrs" {
   }
 }
 
+variable "origin_verify_versions" {
+  description = "Generations of the X-Origin-Verify secret the ALB accepts. One normally; two only mid-rotation (infra/runbooks/rotate-origin-verify-header.md). Adding a generation creates a new random value; removing one destroys it."
+  type        = list(string)
+  default     = ["1"]
+
+  validation {
+    # Two is also the most the ALB rule can hold beside three host values (five per rule).
+    condition     = length(var.origin_verify_versions) >= 1 && length(var.origin_verify_versions) <= 2 && length(distinct(var.origin_verify_versions)) == length(var.origin_verify_versions)
+    error_message = "origin_verify_versions must hold one or two distinct generations."
+  }
+}
+
+variable "origin_verify_active_version" {
+  description = "The generation CloudFront sends. Must be in origin_verify_versions."
+  type        = string
+  default     = "1"
+
+  validation {
+    condition     = contains(var.origin_verify_versions, var.origin_verify_active_version)
+    error_message = "origin_verify_active_version must be one of origin_verify_versions."
+  }
+}
+
 variable "log_bucket_domain_name" {
   description = "S3 bucket domain for CloudFront access logs. Empty disables access logging."
   type        = string

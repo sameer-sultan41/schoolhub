@@ -91,7 +91,7 @@ variable "listener_arn" {
 }
 
 variable "listener_rule_priority" {
-  description = "Rule priority on the listener. Must be unique per listener; lower wins. The wildcard tenant-website rule must sort AFTER the specific app/api hosts."
+  description = "Rule priority on the listener. The service's rules take this and the next ceil(len(host_headers) / 3) - 1 priorities, which must not collide with another service's; lower wins. The wildcard tenant-website rule must sort AFTER the specific app/api hosts."
   type        = number
   default     = 100
 }
@@ -100,6 +100,19 @@ variable "host_headers" {
   description = "Host header patterns routed to this service, e.g. [\"app.example.com\"] or [\"*.example.com\"] for the tenant website renderer."
   type        = list(string)
   default     = []
+}
+
+variable "origin_verify_header_name" {
+  description = "Header every forward rule requires: module.cdn's origin_verify_header_name. Required when expose_via_alb is true."
+  type        = string
+  default     = ""
+}
+
+variable "origin_verify_header_values" {
+  description = "Accepted values of that header: module.cdn's origin_verify_header_values (one, or two mid-rotation)."
+  type        = list(string)
+  default     = []
+  sensitive   = true
 }
 
 variable "vpc_id" {
