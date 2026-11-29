@@ -4,7 +4,7 @@ import { getLocale, getMessages } from "next-intl/server";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@schoolhub/ui/toaster";
 import { AppProviders } from "@/providers/providers";
-import { directionFor } from "@/lib/env";
+import { directionFor } from "@/lib/locale";
 import { preferenceDataAttributes } from "@/config/preferences-config";
 import { readPreferencesFromCookies } from "@/lib/preferences/preferences-cookies.server";
 import { PreferencesProvider } from "@/providers/preferences-provider";

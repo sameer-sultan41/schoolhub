@@ -1,47 +1,78 @@
+// Holds the client-IP signing keys: a client-component import must fail the build.
+import "server-only";
 import { z } from "zod";
 
-/**
- * Build/runtime configuration, validated once at module load.
- *
- * Only `NEXT_PUBLIC_*` values may appear here — everything sensitive stays server-side
- * (repo-structure.md §4). `process.env.X` must be referenced literally so Next can inline
- * the value at build time; a dynamic lookup would resolve to `undefined` in the browser.
- */
-const publicEnvSchema = z.object({
-  NEXT_PUBLIC_API_BASE_URL: z.url({
-    error: "NEXT_PUBLIC_API_BASE_URL must be an absolute URL, e.g. https://api.example.com/api/v1",
-  }),
-  NEXT_PUBLIC_APP_URL: z.url().default("http://localhost:3000"),
-  NEXT_PUBLIC_DEFAULT_LOCALE: z.string().min(2).default("en"),
-  NEXT_PUBLIC_SENTRY_DSN: z.string().optional(),
-  /** Apex domain for tenant wildcard subdomains: `<slug>.<platform-domain>:3000`. */
-  NEXT_PUBLIC_PLATFORM_DOMAIN: z.string().min(1),
-});
+import { CLIENT_IP_SECRET_MIN_LENGTH } from "./client-ip-signature";
+import { SUPPORTED_LOCALES } from "./locale";
 
-const parsed = publicEnvSchema.safeParse({
-  NEXT_PUBLIC_API_BASE_URL: process.env.NEXT_PUBLIC_API_BASE_URL,
-  NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
-  NEXT_PUBLIC_DEFAULT_LOCALE: process.env.NEXT_PUBLIC_DEFAULT_LOCALE,
-  NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
-  NEXT_PUBLIC_PLATFORM_DOMAIN: process.env.NEXT_PUBLIC_PLATFORM_DOMAIN,
+/**
+ * Dashboard server configuration, validated once at module load.
+ *
+ * Every value is **server-only** and read at runtime, never given the `NEXT_PUBLIC` prefix:
+ * Next inlines a prefixed value set at `next build` into server bundles too, freezing one
+ * environment's value into the image promoted to the next. The browser gets the two values
+ * it needs through `publicRuntimeConfig()` and `RuntimeConfigProvider`, nothing else.
+ */
+const envSchema = z
+  .object({
+    /** API root the server relays `/api/auth/*` to, e.g. `https://api.example.com/api/v1`. */
+    API_BASE_URL: z.url(),
+    /** API root the browser calls; defaults to `API_BASE_URL` when both see the same host. */
+    API_PUBLIC_BASE_URL: z.url().optional(),
+    /** Apex domain for tenant wildcard subdomains: `<slug>.<platform-domain>`. */
+    PLATFORM_DOMAIN: z.string().min(1),
+    DEFAULT_LOCALE: z.enum(SUPPORTED_LOCALES).default("en"),
+    /** Trusted proxies in front of this server (CloudFront + ALB); same count as the API's. */
+    NUM_PROXIES: z.coerce.number().int().min(0).default(0),
+    /** Newest-first comma list; the first key signs the forwarded client IP. */
+    DASHBOARD_CLIENT_IP_SECRETS: z
+      .string()
+      .optional()
+      .transform((value) =>
+        (value ?? "")
+          .split(",")
+          .map((key) => key.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.string().min(CLIENT_IP_SECRET_MIN_LENGTH))),
+  })
+  .superRefine((value, ctx) => {
+    // Behind proxies the API sees this server's address unless the client IP is signed.
+    if (value.NUM_PROXIES > 0 && value.DASHBOARD_CLIENT_IP_SECRETS.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["DASHBOARD_CLIENT_IP_SECRETS"],
+        message: "required when NUM_PROXIES is greater than 0",
+      });
+    }
+  });
+
+const parsed = envSchema.safeParse({
+  API_BASE_URL: process.env.API_BASE_URL,
+  API_PUBLIC_BASE_URL: process.env.API_PUBLIC_BASE_URL || undefined,
+  PLATFORM_DOMAIN: process.env.PLATFORM_DOMAIN,
+  DEFAULT_LOCALE: process.env.DEFAULT_LOCALE || undefined,
+  NUM_PROXIES: process.env.NUM_PROXIES || undefined,
+  DASHBOARD_CLIENT_IP_SECRETS: process.env.DASHBOARD_CLIENT_IP_SECRETS,
 });
 
 if (!parsed.success) {
-  // Fail loudly at boot rather than with a confusing 404 on the first API call.
+  // Fail at boot (instrumentation.ts) rather than with a confusing error on the first request.
   throw new Error(`Invalid dashboard environment configuration:\n${z.prettifyError(parsed.error)}`);
 }
 
 export const env = parsed.data;
 
-/** Locales shipped at launch; a tenant may enable a subset (tech-stack.md §3). */
-export const SUPPORTED_LOCALES = ["en", "ur"] as const;
-export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
-
-export function isSupportedLocale(value: string): value is SupportedLocale {
-  return (SUPPORTED_LOCALES as readonly string[]).includes(value);
+/** The non-secret values client components need, given to `RuntimeConfigProvider`. */
+export interface RuntimeConfig {
+  apiBaseUrl: string;
+  platformDomain: string;
 }
 
-/** Urdu is RTL; layouts must use logical properties so this is the only switch needed. */
-export function directionFor(locale: string): "ltr" | "rtl" {
-  return locale === "ur" ? "rtl" : "ltr";
+/** The only path from server env to the browser: name each key, never spread `env`. */
+export function publicRuntimeConfig(): RuntimeConfig {
+  return {
+    apiBaseUrl: env.API_PUBLIC_BASE_URL ?? env.API_BASE_URL,
+    platformDomain: env.PLATFORM_DOMAIN,
+  };
 }
