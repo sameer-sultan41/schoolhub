@@ -16,6 +16,7 @@ from rest_framework.response import Response
 from rest_framework.test import APIRequestFactory
 from rest_framework.views import APIView
 
+from config.settings import base
 from core.api.client_ip import client_ip, signed_client_ip
 from core.api.throttling import AuthEndpointThrottle
 
@@ -26,7 +27,7 @@ REMOTE = "10.0.0.9"
 FORWARDED = "203.0.113.7"
 
 
-def sign(ip: str, key: str = NEW_KEY, t: int = NOW) -> str:
+def sign(ip: str, key: str = NEW_KEY, t: int | str = NOW) -> str:
     v1 = hmac.new(key.encode(), f"{t}.{ip}".encode(), hashlib.sha256).hexdigest()
     return f"t={t},v1={v1}"
 
@@ -74,18 +75,34 @@ class SignedClientIpTests(SimpleTestCase):
             "v1 65 hex": signed_headers(signature=f"t={NOW},v1={'a' * 65}"),
             "t non-numeric": signed_headers(signature=f"t=abc,v1={'a' * 64}"),
             "t 13 digits": signed_headers(signature=f"t={'1' * 13},v1={'a' * 64}"),
+            # The right time and a valid HMAC: only the 12-digit bound refuses it.
+            "t 0-padded, 13 digits": signed_headers(signature=sign(FORWARDED, t=f"{NOW:013d}")),
             "t non-ascii digits": signed_headers(signature=f"t=\u0661\u0662\u0663,v1={'a' * 64}"),
         }
         for label, headers in cases.items():
             with self.subTest(label):
                 self.assertEqual(self.through_view(headers), (200, REMOTE))
 
-    @override_settings(DASHBOARD_CLIENT_IP_SECRETS=[])
-    def test_ignores_the_headers_when_no_key_is_configured(self, _time: mock.Mock) -> None:
+    # override_settings bypasses key_list() (which already drops empties), so the empty key
+    # reaches signed_client_ip; only its own filter keeps a keyless signature out.
+    @override_settings(DASHBOARD_CLIENT_IP_SECRETS=[""])
+    def test_ignores_the_headers_when_only_an_empty_key_is_configured(
+        self, _time: mock.Mock
+    ) -> None:
         headers = signed_headers(signature=sign(FORWARDED, key=""))
         request = RequestFactory().get("/", REMOTE_ADDR=REMOTE, **headers)
         self.assertIsNone(signed_client_ip(request))
         self.assertEqual(client_ip(request), REMOTE)
+
+    def test_logs_a_rejected_signature_without_key_or_ip(self, _time: mock.Mock) -> None:
+        headers = signed_headers(signature=sign(FORWARDED, key="x" * 32))
+        request = RequestFactory().get("/", REMOTE_ADDR=REMOTE, **headers)
+        with self.assertLogs("core.api.client_ip", "WARNING") as logs:
+            self.assertIsNone(signed_client_ip(request))
+        output = "\n".join(logs.output)
+        self.assertIn("mismatch", output)
+        self.assertNotIn(FORWARDED, output)
+        self.assertNotIn(NEW_KEY, output)
 
     def test_accepts_a_signature_under_the_second_old_key(self, _time: mock.Mock) -> None:
         headers = signed_headers(signature=sign(FORWARDED, key=OLD_KEY))
@@ -98,12 +115,25 @@ class SignedClientIpTests(SimpleTestCase):
         request = RequestFactory().get("/", REMOTE_ADDR=REMOTE, **headers)
         self.assertEqual(client_ip(request), REMOTE)
 
+    @override_settings(DASHBOARD_CLIENT_IP_SECRETS=["schoolhub-client-ip-test-vector-key-01"])
     def test_the_shared_hmac_vector(self, _time: mock.Mock) -> None:
-        # The same vector as apps/dashboard/src/lib/__tests__/client-ip-signature.test.ts.
-        self.assertEqual(
-            sign("203.0.113.7", key="schoolhub-client-ip-test-vector-key-01", t=1_700_000_000),
-            "t=1700000000,v1=2d116cf9bf1c28f3c9c5915d7bc52f9155b649d66c636bc525185d5ef90b72ee",
+        # The same vector as apps/dashboard/src/lib/__tests__/client-ip-signature.test.ts,
+        # verified by the production code at the vector's own time (NOW is 1_700_000_000).
+        signature = (
+            "t=1700000000,v1=2d116cf9bf1c28f3c9c5915d7bc52f9155b649d66c636bc525185d5ef90b72ee"
         )
+        request = RequestFactory().get(
+            "/", REMOTE_ADDR=REMOTE, **signed_headers("203.0.113.7", signature)
+        )
+        self.assertEqual(signed_client_ip(request), "203.0.113.7")
+
+
+class KeyListTests(SimpleTestCase):
+    def test_strips_padded_keys_and_drops_empties(self) -> None:
+        # A secret pasted with a trailing newline, or written "new, old", must still verify.
+        environ = {"DASHBOARD_CLIENT_IP_SECRETS": f" {NEW_KEY}\n, {OLD_KEY} ,,"}
+        with mock.patch.object(base.env, "ENVIRON", environ):
+            self.assertEqual(base.key_list("DASHBOARD_CLIENT_IP_SECRETS"), [NEW_KEY, OLD_KEY])
 
 
 @override_settings(DASHBOARD_CLIENT_IP_SECRETS=[NEW_KEY])

@@ -10,6 +10,7 @@ from config.settings.base import (
     DASHBOARD_CLIENT_IP_SECRET_MIN_LENGTH,
     WEBSITE_DNS_VERIFIER,
     env,
+    key_list,
     redis_settings,
 )
 
@@ -35,7 +36,7 @@ if NUM_PROXIES < 0:
 REST_FRAMEWORK = {**REST_FRAMEWORK, "NUM_PROXIES": NUM_PROXIES}
 
 # Required: without it every login relayed by the dashboard shares one throttle bucket.
-DASHBOARD_CLIENT_IP_SECRETS = env.list("DASHBOARD_CLIENT_IP_SECRETS", default=[])
+DASHBOARD_CLIENT_IP_SECRETS = key_list("DASHBOARD_CLIENT_IP_SECRETS")
 if not DASHBOARD_CLIENT_IP_SECRETS or any(
     len(key) < DASHBOARD_CLIENT_IP_SECRET_MIN_LENGTH for key in DASHBOARD_CLIENT_IP_SECRETS
 ):

@@ -71,7 +71,14 @@ NUM_PROXIES: int | None = int(_num_proxies) if _num_proxies else None
 # Keys the dashboard signs the browser's IP with on relayed auth calls (core.api.client_ip):
 # comma-separated, newest first, so a key rotates with overlap. Empty ignores the headers.
 DASHBOARD_CLIENT_IP_SECRET_MIN_LENGTH = 32
-DASHBOARD_CLIENT_IP_SECRETS: list[str] = env.list("DASHBOARD_CLIENT_IP_SECRETS", default=[])
+
+
+def key_list(name: str) -> list[str]:
+    """A newest-first comma list of keys, each stripped, empties dropped (as the dashboard does)."""
+    return [key.strip() for key in env.list(name, default=[]) if key.strip()]
+
+
+DASHBOARD_CLIENT_IP_SECRETS = key_list("DASHBOARD_CLIENT_IP_SECRETS")
 
 # Encrypts each school's payment-gateway credentials (core.integrations.crypto): Fernet
 # keys, newest first. No default here, so production must set it (prod.py reads it from the

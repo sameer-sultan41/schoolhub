@@ -37,3 +37,9 @@ class ProductionRequiredSettingsTests(SimpleTestCase):
         minimum = settings.DASHBOARD_CLIENT_IP_SECRET_MIN_LENGTH
         prod = load_prod_settings(DASHBOARD_CLIENT_IP_SECRETS="k" * minimum)
         self.assertEqual(prod.DASHBOARD_CLIENT_IP_SECRETS, ["k" * minimum])
+
+    def test_padded_keys_are_stripped(self) -> None:
+        minimum = settings.DASHBOARD_CLIENT_IP_SECRET_MIN_LENGTH
+        new, old = "n" * minimum, "o" * minimum
+        prod = load_prod_settings(DASHBOARD_CLIENT_IP_SECRETS=f"{new}\n, {old} ")
+        self.assertEqual(prod.DASHBOARD_CLIENT_IP_SECRETS, [new, old])

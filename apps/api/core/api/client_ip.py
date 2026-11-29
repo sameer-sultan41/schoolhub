@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import ipaddress
+import logging
 import re
 import time
 
@@ -12,6 +13,8 @@ from django.conf import settings
 from django.http import HttpRequest
 from rest_framework.request import Request
 from rest_framework.settings import api_settings
+
+logger = logging.getLogger(__name__)
 
 # The dashboard's auth proxy relays login/refresh/logout from its own address, so it forwards
 # the browser's IP signed with DASHBOARD_CLIENT_IP_SECRETS (apps/dashboard/src/lib/auth-proxy.ts).
@@ -29,7 +32,8 @@ def signed_client_ip(request: HttpRequest | Request) -> str | None:
     Never raises: a missing key list, a missing or malformed header, a stale timestamp, a bad
     signature or a non-IP value all return `None`, and the caller falls back.
     """
-    keys: list[str] = settings.DASHBOARD_CLIENT_IP_SECRETS
+    # An empty key would accept a signature anyone can compute.
+    keys = [key for key in settings.DASHBOARD_CLIENT_IP_SECRETS if key]
     ip = request.META.get(CLIENT_IP_HEADER)
     signature = request.META.get(CLIENT_IP_SIGNATURE_HEADER)
     if not keys or not ip or not signature:
@@ -37,20 +41,29 @@ def signed_client_ip(request: HttpRequest | Request) -> str | None:
     # Format first: non-ASCII or odd input never reaches compare_digest (which raises on it).
     match = _SIGNATURE_RE.fullmatch(signature)
     if match is None:
+        _log_rejected("malformed")
         return None
     timestamp, digest = match.group(1), bytes.fromhex(match.group(2))
     if abs(time.time() - int(timestamp)) > CLIENT_IP_SIGNATURE_MAX_AGE_SECONDS:
+        _log_rejected("stale")
         return None
     message = f"{timestamp}.{ip}".encode()
     if not any(
         hmac.compare_digest(hmac.new(key.encode(), message, hashlib.sha256).digest(), digest)
         for key in keys
     ):
+        _log_rejected("mismatch")
         return None
     try:
         return str(ipaddress.ip_address(ip))
     except ValueError:
+        _log_rejected("not an IP address")
         return None
+
+
+def _log_rejected(reason: str) -> None:
+    """Why a present signature was refused; no key or IP material, only the reason."""
+    logger.warning("dashboard client IP signature rejected: %s", reason)
 
 
 def client_ip(request: HttpRequest | Request) -> str | None:
