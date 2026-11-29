@@ -27,10 +27,23 @@ export const endpoints = {
     invitationAccept: "/auth/invitations:accept",
     passwordReset: "/auth/password-reset",
     passwordResetConfirm: "/auth/password-reset:confirm",
+    /** The second factor. `:verify` and `:confirm` set the refresh cookie, so they go through
+     * the auth proxy like login (`/api/auth/mfa:verify`); `:enroll` sets none and goes direct. */
+    mfaVerify: "/mfa:verify",
+    mfaConfirm: "/mfa:confirm",
+    mfaEnroll: "/auth/mfa:enroll",
+    /** The impersonation handoff (ADR-0037), straight to the API: no refresh cookie is involved.
+     * `:exchange` is anonymous; `:end` releases the impersonated session's own grant. */
+    impersonationExchange: "/auth/impersonation:exchange",
+    impersonationEnd: "/auth/impersonation:end",
   },
-  tenant: {
-    /** The authenticated user's own tenant — name, branding, locale, contact. */
-    current: "/tenant",
+  /** The school's profile and configuration: a singleton (`GET`/`PATCH`). */
+  schoolSettings: {
+    detail: "/school-settings",
+  },
+  /** The school's setup checklist: a singleton (`GET`/`PATCH`). */
+  onboarding: {
+    detail: "/onboarding",
   },
   dashboard: {
     students: "/students",
@@ -83,6 +96,13 @@ export const endpoints = {
   },
   schoolOrganization: {
     houses: "/houses",
+    house: (id: string) => `/houses/${id}`,
+    campuses: "/campuses",
+    campus: (id: string) => `/campuses/${id}`,
+    departments: "/departments",
+    department: (id: string) => `/departments/${id}`,
+    /** A singleton document: `PUT` replaces each list it names. */
+    holidayCalendar: "/holiday-calendar",
     /**
      * Separate from `dashboard.classes`/`.sections`/`.academicSessions` above: those are
      * read only for `fetchDashboardOverview`'s counts, these are read for option-list
@@ -90,11 +110,19 @@ export const endpoints = {
      * not a duplication to clean up.
      */
     classes: "/classes",
+    class: (id: string) => `/classes/${id}`,
     sections: "/sections",
+    section: (id: string) => `/sections/${id}`,
     subjects: "/subjects",
+    subject: (id: string) => `/subjects/${id}`,
     academicSessions: "/academic-sessions",
+    academicSession: (id: string) => `/academic-sessions/${id}`,
+    /** The lifecycle colon-actions (`apps/school_organization/academic_sessions/urls.py`). */
+    academicSessionAction: (id: string, action: "activate" | "close" | "clone") =>
+      `/academic-sessions/${id}:${action}`,
     /** Filtered by `academic_session_id`; governed by the academic-session permission keys. */
     terms: "/terms",
+    term: (id: string) => `/terms/${id}`,
   },
   /** Curriculum mapping (`class_subjects` in the database) is served at `/class-subjects`
    * (`apps/api/apps/academics/curriculum/urls.py`). */
@@ -510,5 +538,29 @@ export const endpoints = {
   feeSchedules: {
     list: "/fee-schedules",
     detail: (id: string) => `/fee-schedules/${id}`,
+  },
+  /** The platform console (`/platform/*`, platform-admin.md §16): a platform token with a second
+   * factor only; a school's token gets 404. Colon-actions, not nested paths. */
+  platform: {
+    tenants: "/platform/tenants",
+    tenant: (id: string) => `/platform/tenants/${id}`,
+    tenantAction: (id: string, action: string) => `/platform/tenants/${id}:${action}`,
+    tenantJob: (id: string, jobId: string) => `/platform/tenants/${id}/jobs/${jobId}`,
+    tenantJobDownload: (id: string, jobId: string) =>
+      `/platform/tenants/${id}/jobs/${jobId}:download`,
+    tenantUsage: (id: string) => `/platform/tenants/${id}/usage`,
+    /** The school's users the console may impersonate (`?q=&role=`). */
+    tenantUsers: (id: string) => `/platform/tenants/${id}/users`,
+    subscription: (id: string) => `/platform/tenants/${id}/subscription`,
+    subscriptionAction: (id: string, action: string) =>
+      `/platform/tenants/${id}/subscription:${action}`,
+    overrides: (id: string) => `/platform/tenants/${id}/feature-overrides`,
+    override: (id: string, overrideId: string) =>
+      `/platform/tenants/${id}/feature-overrides/${overrideId}`,
+    plans: "/platform/plans",
+    plan: (id: string) => `/platform/plans/${id}`,
+    featureFlags: "/platform/feature-flags",
+    featureFlag: (id: string) => `/platform/feature-flags/${id}`,
+    report: (key: string) => `/platform/reports/${key}`,
   },
 } as const;

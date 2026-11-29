@@ -43,6 +43,7 @@ bookmarkable
 Brien
 bursty
 BYPASSRLS
+bytea
 chainguard
 Chandni
 chartable
@@ -130,6 +131,7 @@ libpango
 libpangoft
 libpq
 linkedunion
+locktype
 Mahnoor
 Mailpit
 manylinux
@@ -366,3 +368,8 @@ pseudonymizer
 Safepay
 unflagged
 unexpired
+allauth
+otpauth
+timecode
+unskip
+unskipped

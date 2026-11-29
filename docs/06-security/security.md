@@ -20,7 +20,7 @@
 - JWT access (15 min) + rotating refresh (30 days); refresh reuse revokes the whole token family (theft detection).
 - Login rate limiting per account and per IP; lockout with exponential backoff; secure one-time-token reset.
 - Machine access (website renderer → API) uses scoped, read-only tokens ([`api-architecture.md`](../02-architecture/api-architecture.md) §2.2) — never shared human credentials.
-- Impersonation by platform support only via audited, time-boxed elevation grants with visible banner.
+- Impersonation by platform support only via audited, time-boxed elevation grants with visible banner. *As built ([ADR-0037](../decisions/0037-impersonation-grants.md)):* a hashed, single-use, two-minute handoff code becomes an access-only token (`act`, `grant_id`, `amr=["impersonation"]`, no refresh); the grant and its holder are re-checked on every request (401 `impersonation_ended`); password and MFA changes are refused under it; every grant, exchange, release, revocation and expiry is a security event.
 
 ## SEC-02 Role-Based Access Control
 
@@ -51,6 +51,7 @@
 
 **Requirement:** TOTP MFA available at launch for platform roles and tenant owners/admins; per-tenant policy can enforce MFA for all staff; architecture supports adding SMS-OTP/WebAuthn without contract changes.
 **Implementation:** `second_factor` step in the login state machine (auth-and-rbac.md §1); recovery codes generated at enrollment; MFA changes are security-audited events.
+**As built (platform users):** TOTP via `pyotp` in `apps/api/core/rbac/mfa.py`; the secret encrypted with `INTEGRATIONS_ENCRYPTION_KEYS`; replay prevented by the stored last time step; a per-account lockout that doubles every `MFA_MAX_FAILED_ATTEMPTS` consecutive wrong codes and holds until an operator lifts it (`create_platform_admin --unlock-mfa`) at 100, so no more than 100 consecutive failures are possible (NIST SP 800-63B §5.2.2); ten SHA-256-hashed single-use recovery codes; tokens carry `amr` and the platform console requires `"otp"`; no self-service disable for a platform user (`create_platform_admin --reset-mfa`). Tenant owners/admins and per-tenant enforcement are deferred (`docs/deferred-work.md`).
 
 ## SEC-07 API Security
 

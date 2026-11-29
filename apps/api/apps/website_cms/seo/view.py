@@ -7,7 +7,6 @@ from uuid import UUID
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.website_cms.permissions import PAGE_VIEW_KEY
 from apps.website_cms.seo import services
@@ -23,7 +22,6 @@ _PARAMS = [
 
 
 class SeoSettingView(TenantScopedViewSetMixin, APIView):
-    authentication_classes = [JWTAuthentication]
     permission_classes = STAFF_PERMISSIONS
     required_feature = FEATURE
     required_permission = PAGE_VIEW_KEY

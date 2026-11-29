@@ -13,6 +13,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='staff',
             name='show_on_website',
-            field=models.BooleanField(default=False, help_text='Opt-in: list this person, with photo and bio, on the website.'),
+            field=models.BooleanField(db_default=False, default=False, help_text='Opt-in: list this person, with photo and bio, on the website.'),
         ),
     ]

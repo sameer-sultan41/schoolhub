@@ -29,6 +29,7 @@ dependencies = [
     # Validates website section content against the theme's JSON Schemas (website_cms),
     # and live responses against the OpenAPI components in tests.
     "jsonschema>=4.26",
+    "pyotp>=2.12.0",
 ]
 
 [dependency-groups]
