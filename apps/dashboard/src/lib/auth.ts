@@ -74,9 +74,20 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler): void {
  */
 const AUTH_PROXY_BASE_URL = "/api/auth";
 
+/**
+ * The browser's API root, resolved per request: it is server env, known only once the layout
+ * has rendered. Throws on the server, where the public root is the wrong one and the
+ * in-memory access token does not exist; importing this module there stays harmless.
+ */
+function browserApiBaseUrl(): string {
+  if (typeof window === "undefined") {
+    throw new Error("apiClient is browser-only; server code calls the API with env.API_BASE_URL");
+  }
+  return getRuntimeConfig().apiBaseUrl;
+}
+
 export const apiClient: ApiClient = createApiClient({
-  // Resolved per request: the API root is server env, known only once the layout has rendered.
-  baseUrl: () => getRuntimeConfig().apiBaseUrl,
+  baseUrl: browserApiBaseUrl,
   getAccessToken: () => accessTokenStore.get(),
   /**
    * No `.catch(() => null)` here, deliberately. `refreshAccessToken` returns `null` only
