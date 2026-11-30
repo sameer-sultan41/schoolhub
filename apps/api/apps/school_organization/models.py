@@ -111,7 +111,9 @@ class Department(TenantOwnedModel):
     description = models.CharField(max_length=300, null=True, blank=True)
     is_active = models.BooleanField(default=True)
     show_on_website = models.BooleanField(
-        default=False, help_text="Opt-in: list this department on the website."
+        default=False,
+        db_default=False,
+        help_text="Opt-in: list this department on the website.",
     )
 
     class Meta:
@@ -225,7 +227,9 @@ class Class(TenantOwnedModel):
     )
     is_active = models.BooleanField(default=True)
     show_on_website = models.BooleanField(
-        default=False, help_text="Opt-in: list this class on the website."
+        default=False,
+        db_default=False,
+        help_text="Opt-in: list this class on the website.",
     )
 
     class Meta:

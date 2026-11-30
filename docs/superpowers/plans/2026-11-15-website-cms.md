@@ -288,7 +288,7 @@ Ships the app skeleton, themes, site settings, pages with sections, navigation, 
 - `replace_sections` validates every section against the active theme and the referenced files. It writes positions in two passes, first `position + 10_000` and then `0..n-1`, so `unique(website_page_id, position)` never collides.
 - Publish refuses zero visible sections with 422 `no_visible_sections`, sets `published_at`, audits, and queues revalidation.
 - Publish, unpublish, archive, delete and `replace_sections` on a published page each call `sync_file_visibility` on the union of old and new references.
-- The singleton views (`/website-settings`, `/navigation-menus`, `/seo-settings`) are `APIView`s, so each declares `authentication_classes` explicitly as JWT only (L63).
+- The singleton views (`/website-settings`, `/navigation-menus`, `/seo-settings`) are `APIView`s, so each mixes in `TenantScopedViewSetMixin` for the tenant binding under a bearer token (L63). Staff views keep the default `authentication_classes`; pinning `JWTAuthentication` skips the impersonation grant check (L88).
 - There is only one `home` page. `PATCH website-settings.homepage_page_id` must point at the `home` page.
 - `DELETE` of a published page gives 422 `unpublish_first`. `DELETE` of the homepage or of a navigation target gives 422 `page_in_use`.
 - `PATCH website-settings` validates `theme_config` against `config_schema`, and `theme_id` against active themes. Toggling `is_published` or `maintenance_mode` queues revalidation.

@@ -7,6 +7,9 @@ from config.settings.base import PLATFORM_DOMAIN, THROTTLE_RATES, env
 
 DEBUG = True
 
+# The local and live-lane stacks seed their e2e fixtures with `seed_e2e_data`.
+E2E_SEED_ALLOWED = True
+
 # A fixed, public, dev-only Fernet key so the api and celery-worker (separate processes)
 # agree without configuration, used when the variable is unset or empty. It protects nothing;
 # never use it outside local development.
@@ -14,6 +17,7 @@ INTEGRATIONS_ENCRYPTION_KEYS = env.list("INTEGRATIONS_ENCRYPTION_KEYS", default=
     "ZGV2LW9ubHktaW50ZWdyYXRpb25zLWtleS0wMDAwMDA="
 ]
 PAYMENT_PROVIDERS_ENABLED = ["fake"]
+PLATFORM_BILLING_PROVIDERS_ENABLED = ["fake"]
 # The live E2E lane signs a callback for a checkout it started; the fake provider has
 # to "know" that payment for the callback's re-fetch to confirm it.
 PAYMENT_FAKE_SETTLES_ON_INITIATE = True
