@@ -33,6 +33,7 @@ dependencies = [
     "dnspython>=2.8",
     # UTS #46 / IDNA 2008 mapping of a custom domain as entered, the form browsers send.
     "idna>=3.10",
+    "pyotp>=2.12.0",
 ]
 
 [dependency-groups]

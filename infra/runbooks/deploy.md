@@ -137,8 +137,11 @@ The first copy is made by `/schoolhub-deploy bootstrap` from `terraform.tfvars.e
 3. `build` pushes the three images for that SHA (skipped if the tag exists).
 4. The rollout job runs **migrate** as a one-off task on the new API image, as
    `schoolhub_migrator`, **connecting directly to PostgreSQL on 5432** — DDL and
-   `CREATE INDEX CONCURRENTLY` are session-scoped. It must exit 0; if it fails, nothing has
-   been deployed and the old code still serves. The log shows only the exit code and
+   `CREATE INDEX CONCURRENTLY` are session-scoped. It also reaches Redis (the API's
+   `REDIS_HOST`/`REDIS_PORT`/`REDIS_AUTH_TOKEN`, and the migrate security group's rule to the
+   cache): the `post_migrate` RBAC sync evicts cached permission sets after it changes a default
+   role's grants. It must exit 0; if it fails, nothing has been deployed and the old code still
+   serves. The log shows only the exit code and
    `ERROR`/`Traceback` lines (run logs are public); the full log is in CloudWatch.
 5. Rollout in order, each waiting for service stability: `api` → `celery-worker` →
    `dashboard` → `website` → `celery-beat` (one task, stop-then-start). A failed service

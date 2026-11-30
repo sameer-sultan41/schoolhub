@@ -66,9 +66,11 @@ describe("Services", () => {
       "notices",
       "notificationPreferences",
       "notifications",
+      "onboarding",
       "parentPortal",
       "payments",
       "periods",
+      "platform",
       "promotions",
       "questionBanks",
       "receipts",
@@ -78,6 +80,7 @@ describe("Services", () => {
       "rooms",
       "scholarships",
       "schoolOrganization",
+      "schoolSettings",
       "settlementImports",
       "staff",
       "staffAttendance",
@@ -86,7 +89,6 @@ describe("Services", () => {
       "students",
       "teacherAllocations",
       "teacherSubstitutions",
-      "tenant",
       "threadOversight",
       "timetableSlots",
       "vouchers",
@@ -97,6 +99,12 @@ describe("Services", () => {
     expect(typeof Services.auth.fetchCurrentUser).toBe("function");
     expect(typeof Services.auth.restoreSession).toBe("function");
     expect(typeof Services.auth.changePassword).toBe("function");
+    expect(typeof Services.auth.verifyMfa).toBe("function");
+    expect(typeof Services.auth.enrollMfa).toBe("function");
+    expect(typeof Services.auth.confirmMfa).toBe("function");
+    expect(typeof Services.platform.fetchTenantPage).toBe("function");
+    expect(typeof Services.platform.suspendTenant).toBe("function");
+    expect(typeof Services.platform.updatePlan).toBe("function");
 
     expect(typeof Services.vouchers.listVouchers).toBe("function");
     expect(typeof Services.vouchers.downloadVoucher).toBe("function");
@@ -127,8 +135,6 @@ describe("Services", () => {
     expect(typeof Services.settlementImports.uploadSettlementImport).toBe("function");
     expect(typeof Services.leaveRequests.createLeave).toBe("function");
     expect(typeof Services.leaveRequests.cancelLeave).toBe("function");
-
-    expect(typeof Services.tenant.fetchCurrentTenant).toBe("function");
 
     expect(typeof Services.dashboard.fetchDashboardOverview).toBe("function");
 
@@ -175,6 +181,44 @@ describe("Services", () => {
     expect(typeof Services.examReports.runReport).toBe("function");
     expect(typeof Services.examReports.exportReport).toBe("function");
     expect(typeof Services.schoolOrganization.fetchTerms).toBe("function");
+    expect(typeof Services.schoolOrganization.fetchCampusPage).toBe("function");
+    expect(typeof Services.schoolOrganization.createCampus).toBe("function");
+    expect(typeof Services.schoolOrganization.updateCampus).toBe("function");
+    expect(typeof Services.schoolOrganization.deleteCampus).toBe("function");
+    expect(typeof Services.schoolOrganization.fetchDepartmentPage).toBe("function");
+    expect(typeof Services.schoolOrganization.createDepartment).toBe("function");
+    expect(typeof Services.schoolOrganization.updateDepartment).toBe("function");
+    expect(typeof Services.schoolOrganization.deleteDepartment).toBe("function");
+    expect(typeof Services.schoolOrganization.fetchHousePage).toBe("function");
+    expect(typeof Services.schoolOrganization.createHouse).toBe("function");
+    expect(typeof Services.schoolOrganization.updateHouse).toBe("function");
+    expect(typeof Services.schoolOrganization.deleteHouse).toBe("function");
+    expect(typeof Services.schoolOrganization.fetchHolidayCalendar).toBe("function");
+    expect(typeof Services.schoolOrganization.updateHolidayCalendar).toBe("function");
+    expect(typeof Services.schoolOrganization.fetchSessionPage).toBe("function");
+    expect(typeof Services.schoolOrganization.createSession).toBe("function");
+    expect(typeof Services.schoolOrganization.updateSession).toBe("function");
+    expect(typeof Services.schoolOrganization.activateSession).toBe("function");
+    expect(typeof Services.schoolOrganization.closeSession).toBe("function");
+    expect(typeof Services.schoolOrganization.cloneSession).toBe("function");
+    expect(typeof Services.schoolOrganization.createTerm).toBe("function");
+    expect(typeof Services.schoolOrganization.updateTerm).toBe("function");
+    expect(typeof Services.schoolOrganization.fetchClassPage).toBe("function");
+    expect(typeof Services.schoolOrganization.createClass).toBe("function");
+    expect(typeof Services.schoolOrganization.updateClass).toBe("function");
+    expect(typeof Services.schoolOrganization.deleteClass).toBe("function");
+    expect(typeof Services.schoolOrganization.fetchClassSections).toBe("function");
+    expect(typeof Services.schoolOrganization.createSection).toBe("function");
+    expect(typeof Services.schoolOrganization.updateSection).toBe("function");
+    expect(typeof Services.schoolOrganization.deleteSection).toBe("function");
+    expect(typeof Services.schoolOrganization.fetchSubjectPage).toBe("function");
+    expect(typeof Services.schoolOrganization.createSubject).toBe("function");
+    expect(typeof Services.schoolOrganization.updateSubject).toBe("function");
+    expect(typeof Services.schoolOrganization.deleteSubject).toBe("function");
+    expect(typeof Services.schoolSettings.fetchSchoolSettings).toBe("function");
+    expect(typeof Services.schoolSettings.updateSchoolSettings).toBe("function");
+    expect(typeof Services.onboarding.fetchOnboarding).toBe("function");
+    expect(typeof Services.onboarding.updateOnboarding).toBe("function");
     expect(typeof Services.questionBanks.fetchBanksPage).toBe("function");
     expect(typeof Services.questionBanks.fetchBank).toBe("function");
     expect(typeof Services.questionBanks.createBank).toBe("function");

@@ -44,6 +44,7 @@ bookmarkable
 Brien
 bursty
 BYPASSRLS
+bytea
 cacheonly
 chainguard
 Chandni
@@ -133,6 +134,7 @@ libpangoft
 libpq
 linkedunion
 lpignore
+locktype
 Mahnoor
 Mailpit
 manylinux
@@ -411,3 +413,8 @@ amannn
 getsentry
 httpxy
 unstruck
+allauth
+otpauth
+timecode
+unskip
+unskipped

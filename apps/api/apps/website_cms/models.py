@@ -466,7 +466,7 @@ class CustomDomain(TenantOwnedModel):
     is_primary = models.BooleanField(default=False)
     last_error = models.CharField(max_length=DOMAIN_ERROR_MAX_LENGTH, blank=True, default="")
     last_error_code = models.CharField(
-        max_length=30, choices=DomainErrorCode.choices, blank=True, default=""
+        max_length=30, choices=DomainErrorCode.choices, blank=True, default="", db_default=""
     )
     failure_notified_at = models.DateTimeField(null=True, blank=True)
     consecutive_failures = models.PositiveSmallIntegerField(default=0)

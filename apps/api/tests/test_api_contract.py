@@ -40,6 +40,23 @@ CLIENT_KNOWN_SERVER_CODES = {
     "marks_outstanding",
     "ai_quota_exceeded",
     "ai_unavailable",
+    "mfa_required",
+    "invalid_mfa_code",
+    "mfa_challenge_invalid",
+    "mfa_already_enabled",
+    "mfa_locked",
+    "invalid_transition",
+    "retention_expired",
+    "no_live_subscription",
+    "export_required",
+    "grace_expired",
+    "plan_in_use",
+    "subscription_exists",
+    "toggle_refused",
+    "limit_below_usage",
+    "quota_exceeded",
+    "impersonation_ended",
+    "impersonation_forbidden",
 }
 
 
@@ -144,6 +161,16 @@ class OffsetEnvelopeTests(APITestCase):
 class ErrorCodeContractTests(APITestCase):
     def test_the_client_knows_every_code_the_server_can_emit(self):
         from apps.examinations.processing import MarksOutstanding
+        from apps.platform_admin.flags.services import ToggleRefused
+        from apps.platform_admin.plans.services import PlanInUse
+        from apps.platform_admin.subscriptions.services import SubscriptionExists
+        from apps.platform_admin.tenants.lifecycle import InvalidTransition, RetentionExpired
+        from apps.platform_admin.tenants.services import (
+            ExportRequired,
+            GraceExpired,
+            NoLiveSubscription,
+        )
+        from apps.platform_admin.usage.limits import LimitBelowUsage
         from core.ai.exceptions import AIQuotaExceeded, AIUnavailable
         from core.api.exceptions import (
             Conflict,
@@ -153,6 +180,15 @@ class ErrorCodeContractTests(APITestCase):
             TenantNotFound,
             TenantSuspended,
         )
+        from core.rbac.impersonation import ImpersonationEnded, ImpersonationForbidden
+        from core.rbac.mfa import (
+            InvalidMfaCode,
+            MfaAlreadyEnabled,
+            MfaChallengeInvalid,
+            MfaLockedOut,
+        )
+        from core.rbac.permissions import MfaRequired
+        from core.tenancy.quotas import QuotaExceeded
 
         emitted = set(_CODE_BY_STATUS.values()) | {
             DomainRuleViolation.default_code,
@@ -166,6 +202,32 @@ class ErrorCodeContractTests(APITestCase):
             # The AI gateway's `CodedAPIException`s.
             AIQuotaExceeded.default_code,
             AIUnavailable.default_code,
+            # The platform console's second-factor gate.
+            MfaRequired.default_code,
+            # TOTP sign-in and enrolment.
+            InvalidMfaCode.default_code,
+            MfaChallengeInvalid.default_code,
+            MfaAlreadyEnabled.default_code,
+            MfaLockedOut.default_code,
+            # The tenant lifecycle (platform console).
+            InvalidTransition.default_code,
+            RetentionExpired.default_code,
+            NoLiveSubscription.default_code,
+            ExportRequired.default_code,
+            GraceExpired.default_code,
+            # Plans and subscriptions (platform console).
+            PlanInUse.default_code,
+            SubscriptionExists.default_code,
+            # The feature-flag console: a refused disable or kill-switch override.
+            ToggleRefused.default_code,
+            # A limit lowered below a school's usage snapshot, unacknowledged.
+            LimitBelowUsage.default_code,
+            # A create past a plan's students, staff or storage limit.
+            QuotaExceeded.default_code,
+            # Impersonation (ADR-0037): a session whose grant ended, and an account change
+            # refused under impersonation.
+            ImpersonationEnded.default_code,
+            ImpersonationForbidden.default_code,
         }
         self.assertEqual(
             emitted - CLIENT_KNOWN_SERVER_CODES,
