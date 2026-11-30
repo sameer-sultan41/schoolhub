@@ -62,6 +62,8 @@ EXPORT_DENIED_FIELDS = frozenset(
         "code_hash",
         "credentials_ciphertext",
         "callback_token",
+        # website_cms's custom-domain DNS claim token: re-issued on every claim.
+        "verification_token",
     }
 )
 
