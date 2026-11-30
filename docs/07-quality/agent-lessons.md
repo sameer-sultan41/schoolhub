@@ -43,6 +43,7 @@
 - **Mistake (again, attendance dashboard PR C).** Import was put on the Records toolbar, and Records was gated on `attendance.student-attendance.view`. §4 grants the import key to `it_admin` alone, and `it_admin` does not hold `.view`, so the only role meant to import could not reach the button. The premise "an importer can open Records" was never checked against `permissions.py`.
 - **Mistake (again, per-role record scope PR B).** The marks import was deferred because "the job carries no user". The payload already held `requested_by` and the task received `actor_id`, so the export-job fix applied as-is; the re-review reversed the deferral (plan, ruling 14).
 - **Mistake (again, communication dashboard PR D).** `7e7c74a0` cut a conversation back to its first page after every write, on the premise that TanStack Query replays stored cursors on refetch. The installed `infiniteQueryBehavior.js` recomputes each later cursor from the fresh pages, so the trim only threw away history the user had loaded.
+- **Recurred in platform-admin PR A (Task 2).** The TOTP brute-force gap was deferred because "`AuthEndpointThrottle` and the five-minute challenge lifetime still bound guessing". Neither does: the throttle is per IP and spoofable while `NUM_PROXIES` is unset, and a password holder mints a fresh challenge per login. The review reversed the deferral and the per-account lockout was built.
 - **Check.** For each ruling or decision, write down the premise it rests on, and verify that premise on the real path before ruling a related defect minor. When an action lives on a screen, check that every role §4 grants the action can open that screen. A premise about a library's behaviour is checked in its installed source under `node_modules`, not from memory.
 
 ### L4. Trace what the user can do after a failure
@@ -92,6 +93,18 @@
 - **Mistake (again, account-invitations PR A, Task A2 fix round 3).** While clearing hook
   rejections a subagent ran `ruff check`/`ruff format` by hand instead of letting the commit
   hooks report and fixing the named files, which is the local lint run ADR-0007 forbids.
+- **Recurred (platform-admin PR B, Task 4).** `uv run` (from `makemigrations` and
+  `generate-openapi.sh`) created `apps/api/.venv`, which switched on the pre-push mypy check;
+  its output is discarded, so the push failed with no detail. A guessed fix (literal
+  `TextChoices` values) did not clear it. CI's `typecheck` log named the real error at once:
+  an unannotated `extra_kwargs = {"code": {"validators": []}}` (`[var-annotated]`). Read the
+  error from CI (`gh run view <id> --log-failed`) rather than guessing.
+- **Mistake (again, platform-admin PR C).** CI's mypy rejected two typed shapes the code took
+  for granted: Task 6 compared `int | None` limits without narrowing them, and Task 8's
+  `PlatformJobSerializer.Meta` extended its base `Meta.fields`, a fixed-length tuple type, with
+  one more name (`[assignment]`). Both were fixed from the `typecheck` log (`8d8c3df4`,
+  `8958de51`): narrow before comparing, and declare a subclass's `Meta` on its own with
+  `fields: tuple[str, ...]`.
 - **Check.** Apply the fix the hook prints, on exactly the files it lists. The hooks run ruff,
   eslint and prettier; never run them yourself. The pre-commit checks only report, so edit the
   named files by hand, re-stage them and commit again. Delete an unused `noqa` rather than re-adding it, reword a flagged word rather than growing `.cspell/project-words.txt`, and never use `--no-verify`. Keep the reason a removed `noqa` carried as a plain comment. When a hook prints no detail (the pre-push mypy check), run the command it names once and read the error before editing; two guessed fixes in a row failed before the real cause (a class variable overridden by an annotated attribute) was read.
@@ -105,7 +118,8 @@
 
 - **Mistake.** A docstring still said examinations and attendance do not exist after they shipped, and a comment said a row "can be fixed later" when it could not.
   The timetable setup screens shipped delete copy ("a period in use cannot be removed") for a refusal the server never made: a soft delete never meets `on_delete=PROTECT` (#119, caught in change review).
-- **Check.** After a change, grep the nearby comments, docstrings and docs for the claim it makes false, and fix them in the same commit.
+- **Recurred in platform-admin PR A (Task 2).** `core/api/throttling.py`'s docstring said "per-account lockout is handled separately in the auth service"; no such code existed. Then the first lockout's docs (`base.py`, `mfa.py`, auth-and-rbac §1, SEC-06) cited NIST SP 800-63B §5.2.2 while the count reset at each lock, so failures were uncapped; the docs were true only after the final wave capped them at 100.
+- **Check.** After a change, grep the nearby comments, docstrings and docs for the claim it makes false, and fix them in the same commit. A doc that cites a standard or names a mechanism ("handled in X", "§5.2.2") names the code that does it; grep for that code before writing the claim.
 
 ### L13. Check the machine before heavy work
 
@@ -395,7 +409,8 @@
 ### L53. A clean merge of two stacks can still break a call whose signature one side changed
 
 - **Mistake.** Merging `feat/exams-schedule` into the portal stack (PR C) raised no conflict in `scoped_exam()`, but the other side had made `scope_queryset(permission=)` required (#148), so five exam actions would 500. Only the pre-push mypy caught it. The first fix also added `exams.exam.view` on top of the route key, which 404'd a schedule-keyed teacher (`ExamLookupScopeTests`).
-- **Check.** After merging two branches, list the shared helpers either side changed (`git diff <base>...<other> -- core/`) and grep every new caller from the other side. When fixing such a caller, keep the behaviour that side's tests pin (here, the route key's own scope).
+- **Mistake (again, platform-admin stack, PR A).** `git merge-tree` showed every merge in the stack clean, and the stack was reported ready before CI ran on the merge commits. #190's new `test_no_tenant_returns_nobody_not_platform_users` gave a platform user a tenant role through `grant()`, which PR A's `rbac/0003` trigger rejects, so the API job failed on six PRs.
+- **Check.** After merging two branches, list the shared helpers either side changed (`git diff <base>...<other> -- core/`) and grep every new caller from the other side. When fixing such a caller, keep the behaviour that side's tests pin (here, the route key's own scope). A clean merge is not a ready PR: report it only once CI is green on the merge commit, and check the other side's new tests against your side's new constraints and triggers.
 
 ### L54. A query parameter named `format` belongs to DRF unless the override is off
 
@@ -495,6 +510,12 @@
   calls `rollback_as_in_production(self)` from `core/api/tests/rollback.py` in `setUp` (it skips
   `TestCase`'s own blocks, as `atomic(durable=True)` does), or uses `TransactionTestCase`. Read a
   `TransactionManagementError`'s chained cause as possibly stale: `rollback_exc` is never reset.
+- **Recurred (platform-admin PR B, Task 5).** The billing webhook
+  (`POST /platform/billing-events/{provider}`) is `non_atomic_requests`, and its 503 test read the
+  subscription after the error response; CI failed with `TransactionManagementError`. Its tests
+  now call `rollback_as_in_production(self)` in `setUp`. The same run showed a second trap: a
+  plain `APIException` with a 401 status renders as `unauthenticated`, because the envelope keeps
+  a custom code only for a `CodedAPIException` (or `DomainRuleViolation`) subclass.
 
 ### L68. A `non_atomic_requests` route binds its tenant per transaction
 
@@ -508,57 +529,144 @@
 - **Mistake.** `_ledger_report_queryset` passed `LedgerEntry.objects` to `scope_queryset`, which returns its input unchanged for an `all` scope. The finance summary ANDs two of these, so every `all`-scoped caller of the `income-vs-expense` and `trial-balance` summaries got a `TypeError` (500): `&` is not defined on a Manager (PR #167 CI, the cross-tenant test).
 - **Check.** Pass `Model.objects.all()` (or a filtered queryset) to `scope_queryset`, and test every combinator (`&`, `|`, `.union`) applied to its result with an `all`-scoped caller, not only a narrowed one.
 
-### L70. Canonicalise an id when it is written, if anything later compares or text-matches it
+### L70. Restore a global stub only after the component that uses it has unmounted
+
+- **Mistake.** The profile logo test restored the `URL.createObjectURL`/`revokeObjectURL` stubs at its end, while the form was still mounted. RTL's cleanup unmounts after the test, the logo field revoked its preview URL as it unmounted, and jsdom had no `revokeObjectURL` left to call. It passed locally and failed in CI (PR #183, fixed in `01c2fd11`).
+- **Check.** Use `stubObjectUrls` from `src/test-utils.tsx`, whose restore now unmounts every rendered tree first. For any other global a component touches on unmount (timers, `matchMedia`, `ResizeObserver`), call RTL's `cleanup()` (or the render's `unmount()`) before you restore it. A `describe`-level `afterEach` is no fix: it runs before RTL's root-level cleanup.
+
+### L71. Local state that outranks a form value resets when that value moves
+
+- **Mistake.** `PhotoUploadField` showed its picked-file preview ahead of the form's `logo_file_id`, and only a new pick or an unmount cleared it. The staff and student dialogs remount on every open; the school profile form never does, so Remove logo left the removed logo on screen (PR #183 final review).
+- **Check.** For a component's own state that shadows a form value, record which value it was made for and drop it once the form's value differs (adjust state during render, not an effect). Test it on a host that stays mounted: change the value from outside the component, then assert the shadow is gone.
+
+### L72. A form sends a value it coerced on load only when the user changed it
+
+- **Mistake.** The school profile mapped a stored locale with no picker option (`ar`, `en-GB`) to `en` and sent `locale` on every save, so a rename silently rewrote the tenant's locale (PR #183 final review).
+- **Check.** When a `…ToFormValues` helper substitutes a default for a value the form can't show, the body builder compares against that same mapping and leaves the field out when it is unchanged, as `buildSchoolProfileBody` does for `locale` and `logo_file_id`. Test it with a stored value the form can't represent.
+
+### L73. Compare a replayed response by its body, not its envelope
+
+- **Mistake.** `test_provision_replays_under_same_key` compared the whole JSON of the first and the replayed `:provision` response. The renderer stamps each response's own `meta.request_id`, so the two never match and CI failed (`6f639fb8`, platform-admin PR A).
+- **Check.** An idempotent-replay test compares `response.json()["data"]` (and any `meta` field the replay stores, such as `meta.message`), never the whole envelope; `request_id` is per request by design.
+
+### L74. A guard on one write covers every write that makes the same change
+
+- **Mistake.** Platform-admin PR B Task 5 registered attendance's `module.timetable` disable guard on the flag-override writes only, and closed the deferred-work item. A plan change, a paid sign-up and a trial onto a plan without the module switched it off for the same school, unguarded (`e6061eb8`).
+- **Mistake (again).** PR C Task 6 asked `limit_below_usage` on a plan's limits and a school's `limits_override`, but not on `:change-plan` (fixed in `342dba65`), nor on a paid sign-up (`subscribe`, through `:activate`), which gives a school with no plan its first limits. That made four writes that lower a school's effective limits, not three; the fourth was caught in PR C's final review.
+- **Check.** Before closing a rule, list every write that reaches the same end state (here: anything that changes how a flag resolves for a school: overrides, plans, defaults) and either guard each or name the unguarded ones in `docs/deferred-work.md`.
+
+### L75. A throttle keyed on a public value counts only verified requests
+
+- **Mistake.** The billing webhook's provider-wide throttle was a `throttle_classes` entry keyed on the public `{provider}` path segment, so unsigned posts from many addresses could use it up and get the real provider's events refused (platform-admin PR B Task 5). The precedent it copied is safe only because its key holds a secret token.
+- **Check.** On an unauthenticated endpoint, a bucket whose key an attacker can name is consumed after verification (`allow_request` by hand), and failures count in a separate per-IP bucket checked first.
+
+### L76. A new envelope key may already exist: grep before you define it
+
+- **Mistake.** Platform-admin PR C Task 7 added `meta.warnings` to the renderer and typed it in `ApiMeta` as if new. Academics' teacher allocations already sent `meta.warnings` with another entry shape: the narrowed type failed the dashboard typecheck at pre-push, and the renderer would have overwritten that view's list.
+- **Check.** Before adding a key to the envelope, `meta`, or a shared type, `grep -rn "<key>" apps/api apps/dashboard/src packages/*/src`. Merge with what a view already sets, never replace it, and keep the shared type no narrower than every producer.
+
+### L77. Wait for the RED run before pushing the implementation
+
+- **Mistake.** Platform-admin PR C Task 8 pushed its implementation (`58ff793c`) while the RED commit's api run was still testing. Each workflow's `concurrency` group is `ci-${{ github.ref }}` with `cancel-in-progress: true`, so the RED `test` job was cancelled and left no failure to cite (run 45171828463).
+- **Check.** After pushing failing tests, `gh run watch <id>` on the `api` (or `frontend`) run until its `test` job has a conclusion, and record that run id, before the next push to the branch.
+
+### L78. A new error code goes in three places in one commit
+
+- **Mistake.** Platform-admin PR C added error codes the server emits (`limit_below_usage`, then `quota_exceeded`) and missed a place each time: `quota_exceeded` was emitted for a task before `packages/types/src/api.ts` listed it (`3e07f908`), and the contract test's mirror must be kept in step by hand.
+- **Check.** When a `CodedAPIException` gets a new `default_code`, add it in the same commit to `API_ERROR_CODES` in `packages/types/src/api.ts` (with a comment naming the status and `meta`), to the mirror list in `apps/api/tests/test_api_contract.py`, and to the emitted-exception imports in that same test (beside `LimitBelowUsage`), so the test sees the code the server raises.
+
+### L79. A RED across packages proves only the packages Turbo reached
+
+- **Mistake.** Platform-admin PR D's RED commit (`0d4c23be`) failed tests in two packages. Turbo stops the task graph at the first failing task, so frontend run 45329263477 reported only `@schoolhub/api-client`'s failure; the dashboard suite started and never reported, and its five RED tests had no evidence until a second push made api-client green (run 45330441484).
+- **Check.** In the RED run's `Test (coverage)` log, find a `Tests:` summary for every package the commit touches. If one is missing, the RED is unproven there: push the earlier package's fix alone, wait for the run, and cite the run that shows each package's failures.
+
+### L80. A pipeline hides a hook's rejection, and `git commit` takes every staged path
+
+- **Mistake.** Platform-admin PR D ran `git commit --amend ... | tail`; cspell rejected the amend, but the pipeline's status was `tail`'s, so the push went ahead with the unfixed commit. Later a plain `git commit` swept two renames `git mv` had staged into an unrelated commit, without their importers (caught by `git show --stat` before the push).
+- **Check.** Commit with `git commit -- <paths>` and test the exit status on its own (no pipe, or `${pipestatus[1]}` in zsh). Before every push, `git show --stat` each new commit and confirm it holds only the files it names.
+
+### L81. An Idempotency-Key covers one attempt: a failed attempt needs a new key
+
+- **Mistake.** Platform-admin PR D's export panel (`tenant-export-panel.tsx`) kept one key for the dialog's life. `:export` runs under `run_idempotent`, which replays a key's first 202, so after the job failed, "Export first" got the failed job back and the operator was stuck until they reopened Delete (review, Important 1).
+- **Check.** For any `Idempotency-Key` held across clicks, ask what the server replays for it. Mint a new key once the attempt it covered has ended, in success or in a failed job, and pin it with a test that the retry's key differs.
+
+### L82. A redirect target is safe only if the value you return resolves to your own origin
+
+- **Mistake.** PR D carried the login's `next?.startsWith("/")` check into the MFA step. `//evil.example` and `/\evil.example` both pass it, and a browser reads them as another host, so a phishing `next` survived password and TOTP (review, Important 2).
+- **Recurred.** The first `safeNextPath` checked the origin of the parsed input, then returned the normalised path. Dot segments (`/..//evil.example`, `/%2e%2e//evil.example`, `/x/../\evil.example`) keep the sentinel origin yet normalise to `//evil.example`, a 307 off-site from the proxy (final review, Critical).
+- **Check.** Pass every redirect target through `safeNextPath` (`apps/dashboard/src/lib/safe-next-path.ts`) and never hand-write a `startsWith("/")` check. When writing such a check, validate the value you return, not the value you parsed: here, the returned path must not start with `//`, and the tests carry each dot-segment form.
+
+### L83. A guard that the first failure clears does not cover the failures after it
+
+- **Mistake.** Platform-admin PR E (Task 11): the "never refresh an impersonated tab" flag was cleared by the first 401's handler. `ApiClient` shares one refresh only among 401s inside one microtask, so a later 401 found no flag and no token and called the real refresh (change review of `232eb61a`; fixed in `a23fb2b3`).
+- **Check.** For a guard on a failure path, ask what the second, third and still-in-flight failure see after the first one's cleanup. Clear the guard only on the event that makes it untrue (here a normal sign-in), and test a second call after the first handler ran.
+
+### L84. A lookup of who holds a key on the RBAC tables filters by tenant itself
+
+- **Mistake.** `notify_leave_submitted` (`apps/attendance/notifications.py`) resolved approvers with `RolePermission`/`UserRole` and no tenant filter, and `notify_results_pending_approval` (`apps/examinations/tasks.py`) iterated `User.objects.filter(is_active=True)`. `users`, `roles` and `user_roles` have no RLS and default roles are shared, so a leave request or a pending result in one school emailed the approvers of every school, with the first school's student details (PR #190).
+- **Check.** Resolve "who in this school holds key X" with `core.rbac.permissions.holders_of_permission(key, tenant_id=...)`, never a hand-built `UserRole`/`RolePermission`/`User` query. Any other query on those tables that returns users filters `tenant_id` explicitly, and its test puts a holder of the same key in a second tenant and asserts they are left out.
+
+### L85. A finished import dialog has two buttons named "Close"
+
+- **Mistake.** The live onboarding journey closed `BulkImportDialog` with `getByRole("button", { name: "Close" })` after the job finished. The footer button and the corner X are both named "Close" then, so Playwright's strict mode failed the run that only the live lane exercises (e2e-live run 45129296839, fixed in `23ad56cd`, PR H #194).
+- **Check.** To close a dialog that may show both a footer "Close" and the corner X, press Escape and assert the dialog is hidden. Do not name a "Close" button inside it.
+
+### L86. Canonicalise an id when it is written, if anything later compares or text-matches it
 
 - **Mistake.** Website navigation stored a page target as sent, so an uppercase id never equalled `str(page.id)` and the page-in-use guard let a linked page be archived (A4 review). PR A then stored section image ids as sent: the visibility pre-filter text-matches canonical ids, so an uppercase or `urn:` spelling left a published image private, and the public-file route's `<uuid:>` converter rejects uppercase (PR A change review).
 - **Check.** For every id kept inside a JSON or text column, find each reader that compares it (`==`, `in`, a SQL text match, a URL converter) and rewrite the value as `str(UUID(value))` in the one validation path every write passes through. Test it with an uppercase and an unhyphenated spelling, and assert the stored value and the reader's outcome (the guard refuses, the file goes public).
 
-### L71. A reference provider narrows to the candidate ids; it never scans every published row
+### L87. A reference provider narrows to the candidate ids; it never scans every published row
 
 - **Mistake.** The first `page_section_files` provider loaded and schema-walked every visible section of every published page on each `sync_file_visibility` call, whichever file was asked about, so one image change cost a walk of the whole site (website CMS A2 review, `6b65e241`).
 - **Check.** A provider for `core.files.visibility` (or any "who still references X" lookup) filters its query on the ids it was handed (`id__in`, or a text pre-filter that is a superset, then an exact confirm) and returns early on an empty set. Test that a row not mentioning a candidate is neither loaded nor walked (`website_cms/tests/test_validation.py`, `SyncVisibilityTests`).
 
-### L72. Overriding a `TenantScopedViewSetMixin` hook must call `super()`, and be tested for what the mixin writes
+### L88. A view that pins `authentication_classes` misses what the default later checks
+
+- **Mistake.** Website CMS PR A's staff views set `authentication_classes = [JWTAuthentication]`, equal to the default at the time. Main then made the default `ImpersonationAwareJWTAuthentication` (ADR-0037), so on those views an ended impersonation token still authenticated; only drf-spectacular's duplicate `jwtAuth` warning showed it, at the merge.
+- **Check.** A staff view keeps the default `authentication_classes`. Set it only to replace authentication (`[]` for a signed webhook, `MachineTokenAuthentication` for a machine client), and `grep -rn "authentication_classes" apps/api/apps` after merging main.
+
+### L89. Overriding a `TenantScopedViewSetMixin` hook must call `super()`, and be tested for what the mixin writes
 
 - **Mistake.** The staff `perform_update` override handled the website photo sync and skipped the mixin's own `perform_update`, so a `PATCH` stopped stamping `updated_by` and writing its audit row (website CMS PR B change review, fixed in `c2b3b954`). Nothing failed: the response was a normal 200.
 - **Check.** An override of `perform_create`, `perform_update` or `perform_destroy` calls `super()` (or reproduces the stamp and audit call on purpose, with a comment). Its test asserts `updated_by` equals the caller and that an `AuditLog` row exists for the record (`staff/tests/test_website.py`, `StaffWriteTests`).
 
-### L73. A user-supplied value bound for a bounded column, a parser that can raise or a header is validated in the service, as a 422
+### L90. A user-supplied value bound for a bounded column, a parser that can raise or a header is validated in the service, as a 422
 
 - **Mistake.** Three times in website CMS PR B a value reached something that could not take it: a gallery embed URL over the `varchar(500)` column and one that made `urlsplit` raise (B1, a 500), page rules held only in a serializer so a second caller skipped them (B2), and a contact subject of 200 characters that overflowed `Notification.title` once the notice prefix was added, so the notify task died and nobody was told (change review).
 - **Check.** For every field a caller supplies, name where it ends up (a `max_length` column, `urlsplit`/`UUID`/`json` parsing, an email subject or other header, a title with a prefix) and enforce that limit in the service as a field-keyed `DomainRuleViolation`, so no caller can bypass it. Where text is derived (prefix, truncation), compute the budget from one constant and test the maximum-length input end to end.
 
-### L74. A test that stubs object URLs unmounts before it restores them
+### L120. A test that stubs object URLs unmounts before it restores them
 
 - **Mistake.** The SEO share-image test called `restoreUrls()` while the form was still mounted, so `ImageFileField`'s unmount cleanup called a `URL.revokeObjectURL` jsdom does not have, and the suite failed after its last assertion (website CMS PR H, fixed in `f73081a6`).
 - **Check.** In a test that calls `stubObjectUrls`, unmount first (`cleanup()` or the render's `unmount()`), then restore; or restore in an `afterEach` that runs after RTL's own cleanup.
 
-### L75. A dashboard test that renders the shell toolbar mocks `next/navigation`
+### L121. A dashboard test that renders the shell toolbar mocks `next/navigation`
 
 - **Mistake.** The settings, navigation, domains and read-gate suites rendered screens whose heading is `ToolbarHeading`, which reads `usePathname()`. Without a mock it is null outside the app router, and `use-menu`'s `pathname.startsWith` threw in every test (website CMS PR H, fixed in `26d6a9c5`).
 - **Check.** A suite rendering a screen with `Toolbar`/`ToolbarHeading` has `jest.mock("next/navigation", … createNavigationMock())` and `setUrl(<the screen's path>)` in `beforeEach`, as the news and students suites do.
 
-### L76. A new `Services` domain is added to the services index test's key list
+### L122. A new `Services` domain is added to the services index test's key list
 
 - **Mistake.** Registering `Services.customDomains` failed `services/__tests__/index.test.ts`, whose sorted list of domains is exact (website CMS PR H, fixed in `e88a0f8b`).
 - **Check.** In the commit that registers a domain in `services/index.ts`, add its key to that list and a `typeof … === "function"` line for one of its actions.
 
-### L77. A theme-schema fixture mirrors a shipped theme: a required text has `minLength: 1`
+### L123. A theme-schema fixture mirrors a shipped theme: a required text has `minLength: 1`
 
 - **Mistake.** A settings test's second theme marked `motto` required with no `minLength`. JSON Schema `required` only demands the key, so `""` is valid on the server and, by design, in `schema-zod.ts`; the test expected "This field is required." that the form could never show (website CMS PR H, fixed in `00cf82b6`).
 - **Check.** A fixture schema copies the keywords of the shipped `themes/default.json` property it stands for; a required text gets `minLength: 1`. Before asserting a client refusal, find the server rule that makes the value invalid.
 
-### L78. `get_throttles` that replaces a bucket returns a new list
+### L124. `get_throttles` that replaces a bucket returns a new list
 
 - **Mistake.** The preview reads were meant to spend their own `public_preview` bucket instead of the per-host machine quota, but appending to `super().get_throttles()` still spent the machine quota too: DRF calls `allow_request` on every throttle in the list (website CMS PR E review, fixed in `22539083`).
 - **Check.** To replace a bucket, return a list without it (`[PreviewThrottle()]`); to add one, append. Test that a request in the replacing branch leaves the other bucket's cache count unchanged.
 
-### L79. A multi-tenant renderer never uses Next Draft Mode for preview
+### L125. A multi-tenant renderer never uses Next Draft Mode for preview
 
 - **Mistake.** `/api/preview` enabled Draft Mode, whose `__prerender_bypass` cookie is one value for the whole build. Copied to any school's host, it switched every read to uncached renders there and drained that host's machine quota; it cannot be scoped to a tenant (website CMS PR E, fixed in `c2b2835a`). Security-relevant.
 - **Check.** Preview state in the renderer is an app-owned, host-only, httpOnly cookie carrying a token the API verifies for one school, sent only on the reads that need it. Grep `draftMode(` in `apps/website`: it must not appear.
 
-### L80. A throttle keys on `client_ip`, never DRF's `get_ident`
+### L126. A throttle keys on `client_ip`, never DRF's `get_ident`
 
 - **Mistake.** The public form throttle used DRF's `get_ident`, which trusts `X-Forwarded-For` unless `NUM_PROXIES` is set, so a client could rotate the header to escape its limit (website CMS PR C, fixed in `07446368`).
 - **Check.** Every throttle and stored IP reads `core.api.client_ip.client_ip`. A throttle test sends two requests with different `X-Forwarded-For` values from one address and expects the second refused, with `NUM_PROXIES` unset and set.

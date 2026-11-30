@@ -43,6 +43,7 @@ bookmarkable
 Brien
 bursty
 BYPASSRLS
+bytea
 chainguard
 Chandni
 chartable
@@ -130,6 +131,7 @@ libpango
 libpangoft
 libpq
 linkedunion
+locktype
 Mahnoor
 Mailpit
 manylinux
@@ -380,3 +382,8 @@ strae
 straße
 myschoolhub
 yourschool
+allauth
+otpauth
+timecode
+unskip
+unskipped

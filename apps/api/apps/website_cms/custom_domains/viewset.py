@@ -7,7 +7,6 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.website_cms.custom_domains import services
 from apps.website_cms.custom_domains.serializers import (
@@ -29,9 +28,8 @@ DOMAIN_READ = AnyOf("website.custom-domain.create", "website.custom-domain.updat
 
 
 class CustomDomainViewSet(TenantScopedViewSetMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
-    """`custom-domains`: claim, verify, choose the primary, remove. JWT only."""
+    """`custom-domains`: claim, verify, choose the primary, remove."""
 
-    authentication_classes = [JWTAuthentication]
     permission_classes = STAFF_PERMISSIONS
     queryset = CustomDomain.objects
     serializer_class = CustomDomainSerializer

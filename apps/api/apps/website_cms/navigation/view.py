@@ -6,7 +6,6 @@ from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.website_cms.models import MenuLocation
 from apps.website_cms.navigation import services
@@ -21,7 +20,6 @@ from core.audit.services import record_audit
 
 
 class _MenuView(TenantScopedViewSetMixin, APIView):
-    authentication_classes = [JWTAuthentication]
     permission_classes = STAFF_PERMISSIONS
     required_feature = FEATURE
     required_permission = PAGE_VIEW_KEY
