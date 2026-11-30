@@ -11,17 +11,23 @@ export interface ConfirmActionOptions<TResult> {
   onSuccess: (result: TResult) => void;
   /** Shown when the failure is not an API error. */
   fallbackMessage: string;
+  /** The caller's own wording for a refusal whose meaning rides in `meta` (a flag, a list of
+   * breaches); `undefined` falls back to the usual message. */
+  describeError?: (error: unknown) => string | undefined;
 }
 
 /**
  * The action behind a confirm dialog that has no form: the server's refusal comes back as one
  * message to show inline (the dialog stays open), cleared when the action is tried again. A
  * refusal can name any field, and such a dialog has none, so every field detail folds into it.
+ * `failure` is that refusal as it came, for a dialog that shows a structured one its own way
+ * (a session's activation gaps as a checklist); `null` again once the action is retried.
  */
 export function useConfirmAction<TResult>({
   mutationFn,
   onSuccess,
   fallbackMessage,
+  describeError,
 }: ConfirmActionOptions<TResult>) {
   const tErrors = useTranslations("errors");
   const [error, setError] = useState<string | null>(null);
@@ -33,12 +39,13 @@ export function useConfirmAction<TResult>({
     },
     onError: (mutationError) => {
       setError(
-        resolveErrorMessage(
-          foldUnknownFieldErrors(mutationError),
-          tErrors,
-          fallbackMessage,
-          NON_FIELD,
-        ),
+        describeError?.(mutationError) ??
+          resolveErrorMessage(
+            foldUnknownFieldErrors(mutationError),
+            tErrors,
+            fallbackMessage,
+            NON_FIELD,
+          ),
       );
     },
   });
@@ -48,5 +55,5 @@ export function useConfirmAction<TResult>({
     mutation.mutate();
   }
 
-  return { error, isPending: mutation.isPending, confirm };
+  return { error, failure: mutation.error, isPending: mutation.isPending, confirm };
 }
