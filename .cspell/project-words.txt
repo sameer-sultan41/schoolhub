@@ -382,6 +382,7 @@ reverify
 strae
 straße
 myschoolhub
+yourschool
 allauth
 otpauth
 timecode

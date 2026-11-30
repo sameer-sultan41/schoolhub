@@ -2256,6 +2256,11 @@ paths:
           type: string
           format: date-time
       - in: query
+        name: created_at__lt
+        schema:
+          type: string
+          format: date-time
+      - in: query
         name: created_at__lte
         schema:
           type: string
@@ -20707,6 +20712,7 @@ components:
           type: string
           format: uuid
           readOnly: true
+          nullable: true
         status:
           allOf:
           - $ref: '#/components/schemas/ContactSubmissionStatusEnum'
@@ -20715,6 +20721,7 @@ components:
           type: string
           format: uuid
           readOnly: true
+          nullable: true
         created_at:
           type: string
           format: date-time

@@ -92,6 +92,11 @@ export const Paths = {
   WEBSITE_NEWS: "/website/news",
   WEBSITE_EVENTS: "/website/events",
   WEBSITE_GALLERY: "/website/gallery",
+  WEBSITE_NAVIGATION: "/website/navigation",
+  WEBSITE_SETTINGS: "/website/settings",
+  WEBSITE_SEO: "/website/seo",
+  WEBSITE_DOMAINS: "/website/domains",
+  WEBSITE_INBOX: "/website/inbox",
   /** The platform console (`app/(platform)/platform`), served on the bare app host only
    * (`proxy.ts`). A platform operator's home. */
   PLATFORM: "/platform",
