@@ -12,7 +12,7 @@ SLUG_PATTERN = r"^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$"
 # Labels the website keeps for the platform's own hosts, so no school may take them. The
 # website's copy is `RESERVED_LABELS` in apps/website/src/lib/host.ts; a test pins the two.
 RESERVED_SLUGS = frozenset(
-    {"www", "api", "app", "admin", "dashboard", "static", "cdn", "mail", "status"}
+    {"www", "api", "app", "admin", "dashboard", "static", "cdn", "mail", "status", "sites"}
 )
 
 # The metrics a plan's `limits` (and a subscription's `limits_override`) may cap: each a
