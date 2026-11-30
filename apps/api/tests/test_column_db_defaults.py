@@ -23,6 +23,7 @@ COLUMNS = (
     ("classes", "show_on_website"),
     ("departments", "show_on_website"),
     ("staff", "show_on_website"),
+    ("custom_domains", "last_error_code"),
 )
 
 

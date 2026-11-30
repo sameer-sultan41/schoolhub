@@ -149,3 +149,90 @@ class PlanResolutionTests(TestCase):
             features.register_plan_resolver(first)
             with self.assertRaises(ValueError):
                 features.register_plan_resolver(second)
+
+
+class EnabledFeatureKeysTests(TestCase):
+    """`enabled_feature_keys` resolves every flag by `is_feature_enabled`'s rules, in bulk."""
+
+    def setUp(self) -> None:
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        cache.clear()
+        self.tenant = Tenant.objects.create(name="Bulk School", slug="bulk-school")
+        specs = {
+            "module.zz-default-on": (True, False, None),
+            "module.zz-forced-on": (False, False, True),
+            "module.zz-forced-off": (True, False, False),
+            "module.zz-kill-switch": (False, True, True),
+            "module.zz-expired-on": (False, False, "expired"),
+            "other.zz-default-on": (True, False, None),
+        }
+        self.keys = set(specs)
+        self.specs = [features.FeatureSpec(key=key) for key in sorted(specs)]
+        for key, (default, kill_switch, override) in specs.items():
+            flag = FeatureFlag.objects.create(
+                key=key, default_enabled=default, is_kill_switch=kill_switch
+            )
+            if override is None:
+                continue
+            with tenant_context(self.tenant.id):
+                TenantFeatureOverride.objects.create(
+                    tenant=self.tenant,
+                    feature_flag=flag,
+                    enabled=override is not False,
+                    reason="test",
+                    expires_at=(
+                        timezone.now() - timedelta(days=1) if override == "expired" else None
+                    ),
+                )
+
+    def tearDown(self) -> None:
+        cache.clear()
+        super().tearDown()
+
+    def _enabled(self, prefix: str) -> list[str]:
+        with (
+            mock.patch.object(features.registry, "all", return_value=self.specs),
+            tenant_context(self.tenant.id),
+        ):
+            return features.enabled_feature_keys(tenant_id=self.tenant.id, prefix=prefix)
+
+    def _single(self, prefix: str) -> list[str]:
+        cache.clear()
+        with tenant_context(self.tenant.id):
+            return sorted(
+                key
+                for key in self.keys
+                if key.startswith(prefix)
+                and features.is_feature_enabled(key, tenant_id=self.tenant.id)
+            )
+
+    def test_matches_the_single_key_resolver(self) -> None:
+        with resolving_plan(None):
+            self.assertEqual(
+                self._enabled("module."), ["module.zz-default-on", "module.zz-forced-on"]
+            )
+            self.assertEqual(self._enabled("module."), self._single("module."))
+
+    def test_applies_the_live_plan_like_the_single_key_resolver(self) -> None:
+        # The plan lacks `zz-default-on` and lists the kill switch: the default-on module
+        # goes off, the kill switch stays off, and the overrides still decide their own keys.
+        with resolving_plan(frozenset({"module.zz-expired-on", "module.zz-kill-switch"})):
+            self.assertEqual(
+                self._enabled("module."), ["module.zz-expired-on", "module.zz-forced-on"]
+            )
+            self.assertEqual(self._enabled("module."), self._single("module."))
+
+    def test_prefix_limits_the_keys(self) -> None:
+        self.assertEqual(self._enabled("other."), ["other.zz-default-on"])
+
+    def test_runs_in_two_queries_besides_the_plan(self) -> None:
+        with (
+            resolving_plan(None),
+            mock.patch.object(features.registry, "all", return_value=self.specs),
+            tenant_context(self.tenant.id),
+            self.assertNumQueries(2),
+        ):
+            features.enabled_feature_keys(tenant_id=self.tenant.id, prefix="module.")

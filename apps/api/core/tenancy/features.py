@@ -17,10 +17,15 @@ import logging
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
+from typing import TYPE_CHECKING
 
 from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
+
+if TYPE_CHECKING:
+    from core.tenancy.models import FeatureFlag, TenantFeatureOverride
 
 logger = logging.getLogger(__name__)
 
@@ -84,15 +89,24 @@ def register_plan_resolver(fn: PlanResolver) -> None:
     _plan_hooks[_PLAN_HOOK] = fn
 
 
-def _plan_enables(key: str, *, tenant_id: uuid.UUID) -> bool | None:
-    """Whether the school's live plan enables ``key``; None when the plan has no say."""
+def _live_plan_modules(tenant_id: uuid.UUID) -> frozenset[str] | None:
+    """The school's live plan's modules; None without a live subscription or a resolver."""
     resolver = _plan_hooks.get(_PLAN_HOOK)
-    if resolver is None or not key.startswith(_PLAN_KEY_PREFIX):
-        return None
-    modules = resolver(tenant_id)
-    if modules is None:
+    return None if resolver is None else resolver(tenant_id)
+
+
+def _planned(key: str, modules: frozenset[str] | None) -> bool | None:
+    """Whether a plan of ``modules`` enables ``key``; None when the plan has no say."""
+    if modules is None or not key.startswith(_PLAN_KEY_PREFIX):
         return None
     return key in modules
+
+
+def _plan_enables(key: str, *, tenant_id: uuid.UUID) -> bool | None:
+    """Whether the school's live plan enables ``key``; None when the plan has no say."""
+    if not key.startswith(_PLAN_KEY_PREFIX):
+        return None
+    return _planned(key, _live_plan_modules(tenant_id))
 
 
 # Guards on switching a flag off for one school. A module that cannot run without another
@@ -331,6 +345,26 @@ def _resolve_feature(
         .order_by("-created_at")
         .first()
     )
+    return _effective(
+        flag,
+        override,
+        lambda: (
+            _plan_enables(key, tenant_id=tenant_id)
+            if plan_modules is None
+            else _planned(key, plan_modules)
+        ),
+    )
+
+
+def _effective(
+    flag: FeatureFlag,
+    override: TenantFeatureOverride | None,
+    planned: Callable[[], bool | None],
+) -> bool:
+    """Steps 2 to 4 of `is_feature_enabled`'s order, for a loaded flag and its override.
+
+    ``planned`` answers step 3 and runs only when no live override decides.
+    """
     if override is not None and (
         override.expires_at is None or override.expires_at > timezone.now()
     ):
@@ -342,15 +376,38 @@ def _resolve_feature(
             return flag.default_enabled
         return override.enabled
 
-    planned = (
-        _plan_enables(key, tenant_id=tenant_id)
-        if plan_modules is None
-        else (key in plan_modules if key.startswith(_PLAN_KEY_PREFIX) else None)
-    )
-    if planned is not None:
+    plan_answer = planned()
+    if plan_answer is not None:
         # The same rule as an override: a plan can switch a kill switch off, never on.
-        if flag.is_kill_switch and planned:
+        if flag.is_kill_switch and plan_answer:
             return flag.default_enabled
-        return planned
+        return plan_answer
 
     return flag.default_enabled
+
+
+def enabled_feature_keys(*, tenant_id: uuid.UUID, prefix: str = "") -> list[str]:
+    """Every registered flag under ``prefix`` that resolves on for the tenant, sorted.
+
+    The same rules as `is_feature_enabled`, in two queries plus the plan resolver's rather
+    than two per key. Call it with the tenant bound: overrides are tenant rows under RLS.
+    """
+    from core.tenancy.models import FeatureFlag, TenantFeatureOverride
+
+    keys = sorted(spec.key for spec in registry.all() if spec.key.startswith(prefix))
+    flags = list(FeatureFlag.objects.filter(key__in=keys).order_by("key"))
+    latest: dict[uuid.UUID, TenantFeatureOverride] = {}
+    # `all_tenants`, as `_resolve_feature` reads it, filtered to this one tenant explicitly.
+    overrides = TenantFeatureOverride.all_tenants.filter(
+        tenant_id=tenant_id, feature_flag__in=flags, deleted_at__isnull=True
+    ).order_by("feature_flag_id", "-created_at")
+    for override in overrides:
+        latest.setdefault(override.feature_flag_id, override)
+    # The plan is read once for every key, not once per key.
+    has_plan_keys = any(key.startswith(_PLAN_KEY_PREFIX) for key in keys)
+    modules = _live_plan_modules(tenant_id) if has_plan_keys else None
+    return [
+        flag.key
+        for flag in flags
+        if _effective(flag, latest.get(flag.id), partial(_planned, flag.key, modules))
+    ]
