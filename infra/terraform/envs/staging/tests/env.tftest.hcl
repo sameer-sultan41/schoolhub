@@ -113,6 +113,7 @@ variables {
   django_secret_key_arn            = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-staging/django/secret-key-AbCdEf"
   integrations_encryption_keys_arn = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-staging/integrations/encryption-keys-AbCdEf"
   website_machine_tokens_arn       = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-staging/website/machine-tokens-AbCdEf"
+  dashboard_client_ip_secrets_arn  = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-staging/dashboard/client-ip-secrets-AbCdEf"
   website_machine_token_arn        = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-staging/website/machine-token-AbCdEf"
   website_revalidate_secret_arn    = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-staging/website/revalidate-secret-AbCdEf"
   app_database_url_arn             = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-staging/db/app-url-AbCdEf"
@@ -215,6 +216,30 @@ run "connections_alarm_threshold_set" {
   assert {
     condition     = module.database.connections_alarm_threshold == 360
     error_message = "The DatabaseConnections alarm must sit at about 80% of max_connections."
+  }
+}
+
+run "dashboard_reads_runtime_env" {
+  command = plan
+
+  assert {
+    condition     = local.dashboard_environment["API_BASE_URL"] == "https://api.staging.schoolhub.example.org/api/v1" && local.dashboard_environment["PLATFORM_DOMAIN"] == "staging.schoolhub.example.org"
+    error_message = "The dashboard must get API_BASE_URL and PLATFORM_DOMAIN as server env."
+  }
+
+  assert {
+    condition     = local.dashboard_environment["NUM_PROXIES"] == local.api_environment["NUM_PROXIES"]
+    error_message = "The dashboard must count the same proxies as the API, or it signs the wrong client IP."
+  }
+
+  assert {
+    condition     = alltrue([for name in keys(local.dashboard_environment) : !startswith(name, "NEXT_PUBLIC_")])
+    error_message = "No NEXT_PUBLIC_ name: Next inlines those at build, which breaks image promotion."
+  }
+
+  assert {
+    condition     = local.dashboard_secrets["DASHBOARD_CLIENT_IP_SECRETS"] == var.dashboard_client_ip_secrets_arn && local.api_secrets["DASHBOARD_CLIENT_IP_SECRETS"] == var.dashboard_client_ip_secrets_arn
+    error_message = "The API and the dashboard must read the same client-IP key list, by ARN."
   }
 }
 

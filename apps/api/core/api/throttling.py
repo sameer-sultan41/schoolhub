@@ -46,13 +46,15 @@ class AuthEndpointThrottle(SimpleRateThrottle):
 
     Keyed on IP so credential stuffing across many accounts is caught. The only per-account
     limit is on the second factor (``core.rbac.mfa``: ``MFA_MAX_FAILED_ATTEMPTS`` consecutive
-    wrong codes lock it); password attempts have no per-account lockout yet.
+    wrong codes lock it); password attempts have no per-account lockout yet. `client_ip`,
+    not `get_ident`: calls the dashboard relays carry the browser's signed IP, not the dashboard
+    task's own.
     """
 
     scope = "auth"
 
     def get_cache_key(self, request, view):
-        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
+        return self.cache_format % {"scope": self.scope, "ident": client_ip(request) or "unknown"}
 
 
 class PublicFormThrottle(SimpleRateThrottle):

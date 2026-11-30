@@ -275,12 +275,12 @@ services:
       - api
     environment:
       NODE_ENV: development
-      # Browser-visible: must be a host the browser can resolve, not "api".
-      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://api.localhost:8000/api/v1}
-      # Server-side calls stay on the compose network.
+      # Server env, read at runtime and handed to the browser (RuntimeConfigProvider): must be a
+      # host the browser can resolve, not "api".
+      API_PUBLIC_BASE_URL: ${API_PUBLIC_BASE_URL:-http://api.localhost:8000/api/v1}
+      # The auth proxy's server-side calls stay on the compose network.
       API_BASE_URL: http://api:8000/api/v1
-      NEXT_PUBLIC_PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:-localhost}
-      NEXT_PUBLIC_APP_URL: http://localhost:${DASHBOARD_PORT:-3000}
+      PLATFORM_DOMAIN: ${PLATFORM_DOMAIN:-localhost}
       NEXT_TELEMETRY_DISABLED: "1"
     volumes:
       - ${FRONTEND_REPO_PATH:-../..}:/app

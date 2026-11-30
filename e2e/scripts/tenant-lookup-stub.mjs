@@ -15,9 +15,15 @@
 // Scope: every host in the mocked project resolves to "unknown" (404 → readJson returns
 // null). No mocked website spec asserts on a known tenant's rendered content — that needs
 // the live lane, where a real API answers with real data.
+//
+// It also answers two paths for tests/dashboard/auth-proxy-runtime.spec.ts, which checks
+// what the dashboard's server-side auth proxy relays: `<prefix>/auth/e2e-echo` echoes the
+// request it received, and `<prefix>/auth/e2e-redirect` answers a 302 the proxy must pass on.
 import { createServer } from "node:http";
 
-const port = Number(new URL(process.env.API_BASE_URL ?? "http://127.0.0.1:4010").port || 80);
+const apiBaseUrl = new URL(process.env.API_BASE_URL ?? "http://127.0.0.1:4010");
+const port = Number(apiBaseUrl.port || 80);
+const authPrefix = `${apiBaseUrl.pathname.replace(/\/$/, "")}/auth`;
 
 const notFound = JSON.stringify({
   error: { code: "not_found", message: "Not found.", request_id: "e2e-tenant-stub" },
@@ -26,6 +32,28 @@ const notFound = JSON.stringify({
 createServer((req, res) => {
   if (req.url === "/healthz") {
     res.writeHead(200, { "content-type": "text/plain" }).end("ok");
+    return;
+  }
+  const url = new URL(req.url ?? "/", "http://stub.invalid");
+  if (url.pathname === `${authPrefix}/e2e-echo`) {
+    req.resume();
+    const body = JSON.stringify({
+      method: req.method,
+      path: url.pathname,
+      query: url.search,
+      cookie: req.headers.cookie ?? null,
+      clientIpHeader: req.headers["x-schoolhub-client-ip"] ?? null,
+    });
+    res
+      .writeHead(200, {
+        "content-type": "application/json",
+        "set-cookie": "e2e_echo=1; Path=/; HttpOnly",
+      })
+      .end(body);
+    return;
+  }
+  if (url.pathname === `${authPrefix}/e2e-redirect`) {
+    res.writeHead(302, { location: `${authPrefix}/e2e-echo` }).end();
     return;
   }
   res.writeHead(404, { "content-type": "application/json" }).end(notFound);

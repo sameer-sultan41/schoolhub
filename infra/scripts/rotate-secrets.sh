@@ -19,6 +19,10 @@
 #   provider keys      Depends on the provider supporting overlapping keys.
 #   website/*          The renderer's token list is edited by hand (--rotate
 #                      refuses it); see infra/runbooks/rotate-website-secrets.md.
+#   dashboard/client-ip-secrets
+#                      A newest-first key list shared by the API and the dashboard;
+#                      edited by hand (--rotate refuses it); see
+#                      infra/runbooks/rotate-dashboard-client-ip-secrets.md.
 #
 # This script writes the NEW value as AWSPENDING and does NOT promote it. A
 # human promotes it after confirming the application picked it up. That two-step
@@ -86,6 +90,7 @@ classify() {
     */sentry/*)           echo "SAFE|Worst case is a gap in error reporting." ;;
     */website/machine-tokens) echo "MANUAL|The API's list of live renderer tokens. A random value would drop every live token; edit the list by hand (infra/runbooks/rotate-website-secrets.md)." ;;
     */website/machine-token) echo "COORDINATED|The new token must already be in the API's machine-tokens list, or every renderer read gets 401 (infra/runbooks/rotate-website-secrets.md)." ;;
+    */dashboard/client-ip-secrets) echo "MANUAL|Newest-first key list shared by the API and the dashboard; edit by hand, in the runbook's order (infra/runbooks/rotate-dashboard-client-ip-secrets.md)." ;;
     */website/revalidate-secret) echo "COORDINATED|Shared by the API and the renderer: redeploy both together. Webhooks fail closed meanwhile; the 300 s cache TTL bounds the staleness." ;;
     *)                    echo "UNKNOWN|Classification not recorded. Work out the blast radius before rotating." ;;
   esac
@@ -130,6 +135,10 @@ if [ "${ACTION}" = "plan" ]; then
   case "${SECRET_NAME}" in
     */website/*)
       printf '  Follow infra/runbooks/rotate-website-secrets.md; the order is what keeps the site up.\n\n'
+      exit 0
+      ;;
+    */dashboard/client-ip-secrets)
+      printf '  Follow infra/runbooks/rotate-dashboard-client-ip-secrets.md; the order keeps login throttled per browser.\n\n'
       exit 0
       ;;
   esac

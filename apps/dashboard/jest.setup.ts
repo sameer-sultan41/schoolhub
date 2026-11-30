@@ -2,12 +2,10 @@ import "@testing-library/jest-dom";
 
 import { matchesForWidth } from "./src/test-utils";
 
-// next-intl reads these in components under test; the real values come from the tenant.
-process.env.NEXT_PUBLIC_API_BASE_URL ??= "https://api.test.invalid/api/v1";
-process.env.NEXT_PUBLIC_APP_URL ??= "http://localhost:3000";
 // Required by lib/env.ts's schema; only set in .env.local (gitignored, and Next skips
 // .env.local under NODE_ENV=test anyway), so every test run needs its own default.
-process.env.NEXT_PUBLIC_PLATFORM_DOMAIN ??= "schoolhub.test";
+process.env.API_BASE_URL ??= "https://api.test.invalid/api/v1";
+process.env.PLATFORM_DOMAIN ??= "schoolhub.test";
 
 // jsdom has no `fetch`, and `@/lib/auth` builds its API clients at import, binding
 // `globalThis.fetch` then. A test that imports the real module (for `accessTokenStore`) and

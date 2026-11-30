@@ -3,8 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
 import { parseTenantSlug } from "@/lib/host";
+import { RuntimeConfigProvider } from "@/providers/runtime-config-provider";
 import { Services } from "@/services";
-import { renderWithProviders } from "@/test-utils";
+import { renderWithProviders, TEST_RUNTIME_CONFIG } from "@/test-utils";
 
 import { ForgotPasswordForm } from "../forgot-password-form";
 import { apiError } from "./link-test-support";
@@ -88,5 +89,25 @@ describe("ForgotPasswordForm", () => {
       await screen.findByText("Too many requests. Wait a moment and try again."),
     ).toBeInTheDocument();
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it("sends the school parsed against the runtime platform domain", async () => {
+    mockRequest.mockResolvedValue(undefined);
+    mockParseTenantSlug.mockImplementation((_host, domain) =>
+      domain === "runtime.example" ? "demo" : null,
+    );
+    renderWithProviders(
+      <RuntimeConfigProvider config={{ ...TEST_RUNTIME_CONFIG, platformDomain: "runtime.example" }}>
+        <ForgotPasswordForm />
+      </RuntimeConfigProvider>,
+    );
+
+    await submitEmail("staff@example.com");
+
+    await waitFor(() => {
+      expect(mockRequest).toHaveBeenCalled();
+    });
+    expect(mockParseTenantSlug).toHaveBeenCalledWith(window.location.hostname, "runtime.example");
+    expect(mockRequest.mock.calls[0]?.[0]).toEqual({ school: "demo", email: "staff@example.com" });
   });
 });

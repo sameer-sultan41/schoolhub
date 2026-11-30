@@ -22,6 +22,7 @@ PROD_REQUIRED_ENV: dict[str, str] = {
     "API_PUBLIC_URL": "https://api.example.com",
     "WEBSITE_CNAME_TARGET": "sites.example.com",
     "NUM_PROXIES": "0",
+    "DASHBOARD_CLIENT_IP_SECRETS": "placeholder-dashboard-client-ip-key-not-a-secret",
     "REDIS_HOST": "redis.example.com",
     "REDIS_PORT": "6379",
     "REDIS_AUTH_TOKEN": "placeholder-not-a-secret",

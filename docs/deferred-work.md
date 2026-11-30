@@ -136,14 +136,6 @@ either this file or `project-status.md`.
     (300 s) stale after a publish. The fix is the singular `cacheHandler` (with
     `cacheMaxMemorySize: 0`) backed by shared storage, implementing `refreshTags`/`updateTags`,
     which means giving the renderer Redis access. It is a renderer design change.
-  - **LAUNCH BLOCKER (production): the dashboard image is per-environment.**
-    `launch-blocker:dashboard-runtime-env` `NEXT_PUBLIC_API_BASE_URL` and
-    `NEXT_PUBLIC_PLATFORM_DOMAIN` are inlined at its build (the client `login-form.tsx` and
-    `forgot-password-form.tsx` read them, as do `next.config.ts`'s rewrites), so it cannot yet be
-    promoted unchanged the way the renderer now is. The fix is the separate dashboard runtime-env
-    plan and PR (deploy-pipeline plan, Task 5b). Until it lands the image carries build-only
-    placeholders, so staging's dashboard browser calls fail, and the `schoolhub-deploy` skill
-    refuses `promote production` while this marker is open ([ADR-0040](decisions/0040-deploy-pipeline-github-actions-oidc.md)).
   - ~~**Terraform sets neither `CORS_ALLOWED_ORIGINS` nor `CSRF_TRUSTED_ORIGINS`.**~~ **Closed
     by the deploy-pipeline PR** for `app.<domain>`: both environments set them
     ([ADR-0040](decisions/0040-deploy-pipeline-github-actions-oidc.md)). The tenant dashboards on
@@ -172,6 +164,13 @@ either this file or `project-status.md`.
     PR. The fix needs `*.app.<domain>` on both certificates (one more name against the ACM
     10-name limit, so the custom-domain alias limit drops to 7) and an origin regex
     (`CORS_ALLOWED_ORIGIN_REGEXES`) rather than a list.
+  - **Sentry in the dashboard needs a runtime client DSN.** `@sentry/nextjs` is not installed
+    yet. Whoever adds it: `instrumentation-client.ts` runs before React, and Sentry's browser SDK
+    has no environment fallback for `dsn`, so the client DSN must be one value for every
+    environment (one Sentry project, with `environment` set at runtime from `RuntimeConfig`) or
+    be read from the server at init. Never a `NEXT_PUBLIC_SENTRY_DSN`: it would be frozen at
+    build and break image promotion. The server SDK reads `SENTRY_DSN` at runtime, which
+    Terraform already passes.
   - **An apply workflow.** Infra is applied by a human from the CI plan; an apply job (with its
     own role and Environment gate) can follow once the plan step has run cleanly for a while.
   - **A separate production AWS account.** One account holds both environments, separated by
@@ -1171,13 +1170,6 @@ either this file or `project-status.md`.
   as is, since removing it changes the gate's timing, a decision of its own. Either resolve
   the version with `pnpm --filter @schoolhub/e2e exec node -p …` or drop the cache, as
   Playwright's CI docs advise.
-- **LAUNCH BLOCKER (production): the dashboard image's auth-proxy target is fixed at build
-  time.** `launch-blocker:dashboard-runtime-env` The `/api/auth/*`
-  rewrite reads `API_BASE_URL` (then `NEXT_PUBLIC_API_BASE_URL`) in `next.config.ts`, which a
-  standalone build serializes at `next build`. One image can't be pointed at a different API
-  per environment without a rebuild, which `infra/AGENTS.md` rule 5 (one image promoted
-  staging → production) needs. The fix is the separate dashboard runtime-env plan and PR
-  (deploy-pipeline plan, Task 5b); until then staging's dashboard browser calls fail.
 - **`timetable`'s gaps are named, not hidden.** `POST
 /timetables/{section_id}:generate-draft` is **not built**: it is AI-TTB-01,
   Phase 3 work that has to go through the `core/ai` gateway (AGENTS.md hard

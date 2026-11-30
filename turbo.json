@@ -7,10 +7,6 @@
     "build": {
       "dependsOn": ["^build"],
       "env": [
-        "NEXT_PUBLIC_API_BASE_URL",
-        "NEXT_PUBLIC_APP_URL",
-        "NEXT_PUBLIC_SENTRY_DSN",
-        "NEXT_PUBLIC_PLATFORM_DOMAIN",
         "PLATFORM_DOMAIN",
         "API_PUBLIC_ORIGIN",
         "API_BASE_URL",

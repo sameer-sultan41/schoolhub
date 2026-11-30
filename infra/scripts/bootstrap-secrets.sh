@@ -100,6 +100,7 @@ OWNED=(
   "website/machine-tokens|website_machine_tokens_arn"
   "website/machine-token|website_machine_token_arn"
   "website/revalidate-secret|website_revalidate_secret_arn"
+  "dashboard/client-ip-secrets|dashboard_client_ip_secrets_arn"
   "db/app-password|db_role_password_arns.app"
   "db/migrator-password|db_role_password_arns.migrator"
   "db/readonly-password|db_role_password_arns.readonly"
@@ -255,7 +256,8 @@ if [ "${PHASE}" = "pre-apply" ]; then
     esac
     # Assigned first, so a failed generator stops the script (set -e).
     case "${short}" in
-      django/secret-key|website/revalidate-secret)
+      # dashboard/client-ip-secrets is a newest-first key list; it starts as a list of one.
+      django/secret-key|website/revalidate-secret|dashboard/client-ip-secrets)
         value="$(random_alnum 64)"
         create_secret "${short}" "${value}"
         ;;

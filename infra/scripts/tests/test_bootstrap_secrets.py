@@ -27,6 +27,7 @@ OWNED = [
     "website/machine-tokens",
     "website/machine-token",
     "website/revalidate-secret",
+    "dashboard/client-ip-secrets",
     "db/app-password",
     "db/migrator-password",
     "db/readonly-password",
@@ -222,6 +223,13 @@ class BootstrapSecretsTests(unittest.TestCase):
         self.assert_ok(self.pre_apply())
         tokens = self.value("website/machine-tokens").split(",")
         self.assertIn(self.value("website/machine-token"), tokens)
+
+    def test_dashboard_client_ip_secrets_starts_as_one_long_key(self) -> None:
+        self.assert_ok(self.pre_apply())
+        keys = self.value("dashboard/client-ip-secrets").split(",")
+        self.assertEqual(len(keys), 1)
+        # DASHBOARD_CLIENT_IP_SECRET_MIN_LENGTH in apps/api/config/settings/base.py.
+        self.assertGreaterEqual(len(keys[0]), 32)
 
     def test_half_existing_website_pair_refused(self) -> None:
         self.seed("website/machine-tokens", "only-the-list")

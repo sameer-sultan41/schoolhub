@@ -62,6 +62,8 @@ be designed from scratch for a **public** repository, with one human operator, a
 11. **Dashboard promotion to production is a launch blocker** until the dashboard reads its
     `NEXT_PUBLIC_*` values at runtime (`launch-blocker:dashboard-runtime-env` in
     `docs/deferred-work.md`); the skill refuses `promote production` while it is open.
+    Closed by the dashboard runtime-env PR (2026-11-28): every dashboard value is server env
+    read at runtime, so the marker is gone and the check passes.
 12. **Run logs are public.** No step prints a secret, a full migrate log (only exit status and
     error lines) or AWS output beyond IDs and statuses.
 

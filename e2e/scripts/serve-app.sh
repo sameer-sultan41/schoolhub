@@ -16,7 +16,13 @@ port="${2:?usage: serve-app.sh <app> <port>}"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
 
-pnpm turbo run build --filter="@schoolhub/${app}"
+# Build with placeholders, serve with the real values: the inherited runtime env differs from
+# the build's, so a spec passes only if the app reads each value at runtime. That split is
+# what proves one image can be promoted between environments, for both apps.
+env -u API_PUBLIC_BASE_URL \
+  API_BASE_URL=https://api.build.invalid/api/v1 \
+  PLATFORM_DOMAIN=build.invalid \
+  pnpm turbo run build --filter="@schoolhub/${app}"
 
 # `outputFileTracingRoot` is the workspace root, so standalone preserves the apps/<name>
 # path inside itself — same reason the Dockerfile runs `node apps/<name>/server.js`.

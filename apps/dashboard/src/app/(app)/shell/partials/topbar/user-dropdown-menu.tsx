@@ -40,7 +40,7 @@ import {
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { LOCALE_COOKIE_MAX_AGE_SECONDS } from "@/lib/constants";
 import { Cookies } from "@/lib/cookies";
-import { SUPPORTED_LOCALES, type SupportedLocale } from "@/lib/env";
+import { SUPPORTED_LOCALES, type SupportedLocale } from "@/lib/locale";
 import { getInitials, stableSignedUrl } from "@/lib/helpers";
 import { useSignOut } from "@/hooks/use-sign-out";
 

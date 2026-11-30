@@ -95,6 +95,11 @@ variable "website_machine_tokens_arn" {
   type        = string
 }
 
+variable "dashboard_client_ip_secrets_arn" {
+  description = "Secrets Manager ARN holding DASHBOARD_CLIENT_IP_SECRETS, read by the API and the dashboard: comma-separated keys, newest first. The dashboard signs the browser's IP with the first; the API accepts any. Rotated by hand (rotate-secrets.sh refuses it); see infra/runbooks/rotate-dashboard-client-ip-secrets.md."
+  type        = string
+}
+
 variable "website_machine_token_arn" {
   description = "Secrets Manager ARN holding the renderer's current WEBSITE_MACHINE_TOKEN, which must be one of the tokens in website_machine_tokens_arn. See infra/runbooks/rotate-website-secrets.md."
   type        = string

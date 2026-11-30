@@ -200,11 +200,12 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-api-env
       # prod.py requires every variable it reads with no default (it fails closed at boot),
-      # so each one is supplied here: a throwaway Fernet key generated per run, never a
-      # committed one, and a placeholder public URL (agent-lessons L65).
+      # so each one is supplied here: a throwaway Fernet key and client-IP signing key
+      # generated per run, never committed ones, and a placeholder public URL (agent-lessons L65).
       - name: Django deployment checks
         run: |
           INTEGRATIONS_ENCRYPTION_KEYS="$(uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')" \
+          DASHBOARD_CLIENT_IP_SECRETS="$(uv run python -c 'import secrets; print(secrets.token_hex(32))')" \
             uv run manage.py check --deploy --fail-level WARNING
         env:
           DJANGO_SETTINGS_MODULE: config.settings.prod
