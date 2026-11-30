@@ -131,6 +131,7 @@ libpango
 libpangoft
 libpq
 linkedunion
+lpignore
 locktype
 Mahnoor
 Mailpit
