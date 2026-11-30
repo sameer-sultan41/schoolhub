@@ -1,20 +1,31 @@
 import { ApiError } from "@schoolhub/api-client";
+import { isMfaChallenge } from "@schoolhub/types";
 import {
   accessTokenStore,
   apiClient,
   authProxyClient,
   clearSessionCookie,
+  endImpersonatedSession,
+  forgetImpersonatedTab,
+  isImpersonating,
+  mfaChallengeStore,
   setSessionCookie,
+  startImpersonatedSession,
 } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import type {
   AuthenticatedUser,
   ChangePasswordInput,
+  ImpersonationExchange,
   InvitationAccept,
   InvitationLink,
   InvitationPreview,
   LoginCredentials,
   LoginResponse,
+  LoginResult,
+  MfaConfirmResponse,
+  MfaEnrollResponse,
+  MfaFactor,
   PasswordResetConfirm,
   PasswordResetRequest,
 } from "./auth-type";
@@ -33,22 +44,129 @@ export type {
   InvitationPreview,
   LoginCredentials,
   LoginResponse,
+  LoginResult,
+  MfaConfirmResponse,
+  MfaEnrollResponse,
+  MfaFactor,
   PasswordResetConfirm,
   PasswordResetRequest,
 } from "./auth-type";
 
-export async function login(credentials: LoginCredentials): Promise<LoginResponse> {
-  const { data } = await authProxyClient.post<LoginResponse>(endpoints.auth.login, credentials, {
+/** A completed sign-in's token and the proxy's session marker. */
+function startSession(data: { access_token: string; expires_in: number }): void {
+  forgetImpersonatedTab();
+  accessTokenStore.set(data.access_token, data.expires_in);
+  setSessionCookie();
+}
+
+/**
+ * Password sign-in. An account with TOTP on gets a challenge instead of a session: no token, no
+ * cookie, only the `mfa_token` kept for `verifyMfa`.
+ */
+export async function login(credentials: LoginCredentials): Promise<LoginResult> {
+  const { data } = await authProxyClient.post<LoginResult>(endpoints.auth.login, credentials, {
     // Lets the API set the HttpOnly refresh cookie on this same-origin response.
     credentials: "include",
     skipAuthRefresh: true,
   });
-  accessTokenStore.set(data.access_token, data.expires_in);
-  setSessionCookie();
+  if (isMfaChallenge(data)) {
+    mfaChallengeStore.set(data.mfa_token);
+    return data;
+  }
+  mfaChallengeStore.set(null);
+  startSession(data);
   return data;
 }
 
+/** Whether a password sign-in is waiting for its second factor in this tab. */
+export function hasPendingMfaChallenge(): boolean {
+  return mfaChallengeStore.get() !== null;
+}
+
+/** Notifies `listener` whenever the pending challenge is set or spent (`useSyncExternalStore`). */
+export function subscribeMfaChallenge(listener: () => void): () => void {
+  return mfaChallengeStore.subscribe(listener);
+}
+
+/**
+ * Completes a challenged sign-in with a TOTP or recovery code. Every refusal is a 400 or 429 and
+ * never a 401, so no refresh is tried and no sign-out happens: a wrong code keeps the challenge
+ * for another try; a dead one (`mfa_challenge_invalid`) is dropped, and the user signs in again.
+ */
+export async function verifyMfa(factor: MfaFactor): Promise<LoginResponse> {
+  const mfaToken = mfaChallengeStore.get();
+  try {
+    const { data } = await authProxyClient.post<LoginResponse>(
+      endpoints.auth.mfaVerify,
+      { mfa_token: mfaToken ?? "", ...factor },
+      { credentials: "include", skipAuthRefresh: true },
+    );
+    mfaChallengeStore.set(null);
+    startSession(data);
+    return data;
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "mfa_challenge_invalid") {
+      mfaChallengeStore.set(null);
+    }
+    throw error;
+  }
+}
+
+/** A new, not-yet-enabled TOTP secret for the signed-in platform user (a password-only session). */
+export async function enrollMfa(): Promise<MfaEnrollResponse> {
+  const { data } = await apiClient.post<MfaEnrollResponse>(endpoints.auth.mfaEnroll);
+  return data;
+}
+
+/** A session that can't continue: drop the token and the proxy's marker, so a link to /login
+ * reaches it instead of being sent back into the shell. */
+function endSession(): void {
+  accessTokenStore.clear();
+  clearSessionCookie();
+}
+
+/**
+ * Turns TOTP on with a first code. The answer is a fresh session carrying the second factor and
+ * the ten recovery codes, shown once; through the auth proxy, since it sets the refresh cookie.
+ *
+ * The auth proxy never refreshes, and the QR step can outlast the 15-minute access token, so an
+ * expired token is refreshed first through `apiClient`'s single-flight refresh. A session that
+ * can't be refreshed, or a 401 here, ends the session.
+ */
+export async function confirmMfa(code: string): Promise<MfaConfirmResponse> {
+  if (!accessTokenStore.isValid()) {
+    const token = await apiClient.refresh();
+    if (!token) {
+      endSession();
+      throw new ApiError({
+        code: "unauthenticated",
+        message: "Your session has ended. Sign in again.",
+        status: 401,
+        url: endpoints.auth.mfaConfirm,
+      });
+    }
+  }
+  try {
+    const { data } = await authProxyClient.post<MfaConfirmResponse>(
+      endpoints.auth.mfaConfirm,
+      { code },
+      { credentials: "include" },
+    );
+    startSession(data);
+    return data;
+  } catch (error) {
+    if (error instanceof ApiError && error.isUnauthenticated) endSession();
+    throw error;
+  }
+}
+
 export async function logout(): Promise<void> {
+  // An impersonated session releases its grant and never touches this browser's refresh cookie,
+  // which is not its own (ADR-0037).
+  if (isImpersonating()) {
+    await endImpersonation();
+    return;
+  }
   try {
     await authProxyClient.post(endpoints.auth.logout, undefined, {
       credentials: "include",
@@ -143,4 +261,40 @@ export async function requestPasswordReset(body: PasswordResetRequest): Promise<
 /** Sets the new password from a reset link and signs out every device; `204`. */
 export async function confirmPasswordReset(body: PasswordResetConfirm): Promise<void> {
   await apiClient.post(endpoints.auth.passwordResetConfirm, body, LINK_REQUEST);
+}
+
+/**
+ * The impersonation handoff (ADR-0037): spends the console's single-use code for an access token of
+ * the user, with no refresh token, and makes it this tab's session. The tab's in-memory token is
+ * dropped first, so the exchange is anonymous and a refused code leaves no token behind; the host's
+ * own cookie session is not touched. Straight to the API, never a refresh: a 400 `invalid_link` is
+ * an unusable code.
+ */
+export async function exchangeImpersonationCode(code: string): Promise<void> {
+  accessTokenStore.clear();
+  const { data } = await apiClient.post<ImpersonationExchange>(
+    endpoints.auth.impersonationExchange,
+    { code },
+    LINK_REQUEST,
+  );
+  startImpersonatedSession(data.access, data.expires_in);
+}
+
+/**
+ * Ends this tab's impersonated session: releases its grant (`:end`), then forgets it here. A grant
+ * that already ended answers 401 or 404, which ends the same way; only a non-API failure rethrows.
+ */
+export async function endImpersonation(): Promise<void> {
+  try {
+    await apiClient.post(endpoints.auth.impersonationEnd, undefined, { skipAuthRefresh: true });
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+  } finally {
+    endImpersonatedSession();
+  }
+}
+
+/** Forgets this tab's impersonated session without a request: the API already said it ended. */
+export function forgetImpersonation(): void {
+  endImpersonatedSession();
 }
