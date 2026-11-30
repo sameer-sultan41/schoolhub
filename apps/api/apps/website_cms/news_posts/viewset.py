@@ -6,7 +6,6 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.website_cms.models import NewsPost
 from apps.website_cms.news_posts import services
@@ -26,7 +25,6 @@ from core.audit.services import record_audit
 class NewsPostViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     """`news-posts`: articles with a rich-text body and a publish workflow."""
 
-    authentication_classes = [JWTAuthentication]
     permission_classes = STAFF_PERMISSIONS
     queryset = NewsPost.objects
     filterset_class = NewsPostFilterSet

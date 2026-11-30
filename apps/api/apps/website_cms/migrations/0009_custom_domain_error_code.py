@@ -13,6 +13,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='customdomain',
             name='last_error_code',
-            field=models.CharField(blank=True, choices=[('txt_missing', 'TXT record missing'), ('txt_mismatch', 'TXT record holds another token'), ('cname_missing', 'CNAME record missing'), ('cname_mismatch', 'CNAME points elsewhere'), ('lookup_timeout', 'DNS lookup timed out'), ('lookup_failed', 'DNS lookup failed'), ('domain_taken', 'Another school uses the domain'), ('target_unconfigured', 'Platform CNAME target not configured')], default='', max_length=30),
+            field=models.CharField(blank=True, choices=[('txt_missing', 'TXT record missing'), ('txt_mismatch', 'TXT record holds another token'), ('cname_missing', 'CNAME record missing'), ('cname_mismatch', 'CNAME points elsewhere'), ('lookup_timeout', 'DNS lookup timed out'), ('lookup_failed', 'DNS lookup failed'), ('domain_taken', 'Another school uses the domain'), ('target_unconfigured', 'Platform CNAME target not configured')], db_default='', default='', max_length=30),
         ),
     ]

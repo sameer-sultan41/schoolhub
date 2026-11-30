@@ -6,7 +6,6 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.website_cms.contact_submissions import services
 from apps.website_cms.contact_submissions.filters import ContactSubmissionFilterSet
@@ -35,7 +34,6 @@ class ContactSubmissionViewSet(
 ):
     """`contact-submissions`: the inbox. Rows arrive from the public form, never from staff."""
 
-    authentication_classes = [JWTAuthentication]
     permission_classes = STAFF_PERMISSIONS
     queryset = ContactSubmission.objects
     serializer_class = ContactSubmissionSerializer

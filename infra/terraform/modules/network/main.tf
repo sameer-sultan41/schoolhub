@@ -331,8 +331,18 @@ resource "aws_vpc_security_group_ingress_rule" "cache_from_app" {
   ip_protocol                  = "tcp"
 }
 
+# The migrate task's post_migrate RBAC sync evicts cached permission sets.
+resource "aws_vpc_security_group_ingress_rule" "cache_from_migrate" {
+  security_group_id            = aws_security_group.cache.id
+  description                  = "Redis (TLS) from the one-off migrate task"
+  referenced_security_group_id = aws_security_group.migrate.id
+  from_port                    = 6379
+  to_port                      = 6379
+  ip_protocol                  = "tcp"
+}
+
 # One-off tasks run with this group (passed at run-task), not the app group:
-# they talk only to PostgreSQL and to AWS APIs.
+# they talk only to PostgreSQL, Redis and AWS APIs.
 resource "aws_security_group" "migrate" {
   name        = "${var.name_prefix}-migrate"
   description = "One-off migrate and db-bootstrap tasks: direct PostgreSQL, HTTPS out"
@@ -347,6 +357,15 @@ resource "aws_vpc_security_group_egress_rule" "migrate_to_database" {
   referenced_security_group_id = aws_security_group.database.id
   from_port                    = 5432
   to_port                      = 5432
+  ip_protocol                  = "tcp"
+}
+
+resource "aws_vpc_security_group_egress_rule" "migrate_to_cache" {
+  security_group_id            = aws_security_group.migrate.id
+  description                  = "Redis (TLS), for the RBAC cache eviction after migrate"
+  referenced_security_group_id = aws_security_group.cache.id
+  from_port                    = 6379
+  to_port                      = 6379
   ip_protocol                  = "tcp"
 }
 

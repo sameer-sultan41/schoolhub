@@ -2,15 +2,25 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from django.contrib.auth import authenticate
 from django.utils.translation import gettext_lazy as _
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.tokens import RefreshToken
 
+from core.rbac import mfa
 from core.rbac.backends import AmbiguousPrincipal
 from core.rbac.models import User
-from core.rbac.permissions import effective_permission_keys, is_restricted_principal
+from core.rbac.permissions import (
+    FIRST_FACTOR_AMR,
+    effective_permission_keys,
+    is_restricted_principal,
+)
 from core.tenancy.access import operational_tenant
+from core.tenancy.models import Tenant
 
 
 class LoginSerializer(TokenObtainPairSerializer):
@@ -66,7 +76,11 @@ class LoginSerializer(TokenObtainPairSerializer):
             if refusal is not None:
                 self.fail("inactive")
 
-        refresh = self.get_token(user)
+        if user.mfa_enabled:
+            # The `second_factor` step (auth-and-rbac §1): no token until /auth/mfa:verify.
+            return {"mfa_required": True, "mfa_token": mfa.issue_challenge(user)}
+
+        refresh = issue_token_pair(user, amr=[FIRST_FACTOR_AMR])
         return {
             "access": str(refresh.access_token),
             "refresh": str(refresh),
@@ -82,11 +96,36 @@ class LoginSerializer(TokenObtainPairSerializer):
         return token
 
 
+def issue_token_pair(user: User, *, amr: Sequence[str]) -> RefreshToken:
+    """The refresh token of a new sign-in; ``.access_token`` derives the access token.
+
+    ``amr`` (RFC 8176) names the factors the user passed: ``["pwd"]`` after the password,
+    ``["pwd", "otp"]`` after the second factor. SimpleJWT copies every claim of the refresh
+    token into each access token it derives, on refresh and rotation too, so the claim lasts
+    the whole session. The platform console requires ``"otp"`` (``IsPlatformPrincipal``).
+    """
+    refresh = LoginSerializer.get_token(user)
+    refresh["amr"] = list(amr)
+    return refresh
+
+
+class TenantSummarySerializer(serializers.ModelSerializer):
+    """The caller's school, as a client shows it: its name and subdomain label."""
+
+    class Meta:
+        model = Tenant
+        fields = ("name", "slug")
+        read_only_fields = fields
+
+
 class UserSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(source="get_full_name", read_only=True)
     permissions = serializers.SerializerMethodField()
     roles = serializers.SerializerMethodField()
     is_restricted_principal = serializers.SerializerMethodField()
+    # Beside `tenant` (the UUID), never in place of it: clients already read that field.
+    # Null for a platform user, who belongs to no school.
+    tenant_summary = TenantSummarySerializer(source="tenant", read_only=True, allow_null=True)
 
     class Meta:
         model = User
@@ -99,6 +138,7 @@ class UserSerializer(serializers.ModelSerializer):
             "full_name",
             "phone",
             "tenant",
+            "tenant_summary",
             "is_platform",
             "mfa_enabled",
             "permissions",
@@ -120,6 +160,36 @@ class UserSerializer(serializers.ModelSerializer):
         )
 
 
+class ImpersonationSummarySerializer(serializers.Serializer):
+    """Who is acting as this user, and until when; the dashboard's banner shows it."""
+
+    by_name = serializers.CharField(source="operator_name")
+    expires_at = serializers.DateTimeField()
+
+
+class MeSerializer(UserSerializer):
+    """`/auth/me`: the user, plus the impersonation the session runs under (ADR-0037).
+
+    ``impersonation`` is null for a normal session. It is read from the request, which the
+    authenticator annotated after checking the grant, so it is never stale.
+    """
+
+    impersonation = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields: tuple[str, ...] = (*UserSerializer.Meta.fields, "impersonation")
+        read_only_fields = fields
+
+    @extend_schema_field(ImpersonationSummarySerializer(allow_null=True))
+    def get_impersonation(self, obj) -> dict | None:
+        request = self.context.get("request")
+        live = getattr(request, "impersonation", None)
+        if live is None:
+            return None
+        return dict(ImpersonationSummarySerializer(live).data)
+
+
 class RefreshResponseSerializer(serializers.Serializer):
     """Documents ``RefreshView``'s actual response body for the OpenAPI schema.
 
@@ -130,6 +200,53 @@ class RefreshResponseSerializer(serializers.Serializer):
 
     access_token = serializers.CharField()
     expires_in = serializers.IntegerField()
+
+
+class SignedInResponseSerializer(RefreshResponseSerializer):
+    """A completed sign-in (login without MFA, or ``/auth/mfa:verify``); schema only."""
+
+    user = UserSerializer()
+
+
+class MfaChallengeResponseSerializer(serializers.Serializer):
+    """Login's answer for a user with MFA on: no token yet, a challenge to verify; schema only."""
+
+    mfa_required = serializers.BooleanField()
+    mfa_token = serializers.CharField(
+        help_text="Signed and short-lived; send it to /auth/mfa:verify with a code."
+    )
+
+
+# A six-digit TOTP code (RFC 6238 with pyotp's defaults).
+_TOTP_CODE = r"^\d{6}$"
+
+
+class MfaVerifySerializer(serializers.Serializer):
+    mfa_token = serializers.CharField()
+    code = serializers.RegexField(_TOTP_CODE, required=False)
+    recovery_code = serializers.CharField(required=False, max_length=64)
+
+    def validate(self, attrs: dict) -> dict:
+        if ("code" in attrs) == ("recovery_code" in attrs):
+            raise serializers.ValidationError("Send either code or recovery_code.")
+        return attrs
+
+
+class MfaEnrollResponseSerializer(serializers.Serializer):
+    """Schema only: the new secret, shown once, and the URI an authenticator app scans."""
+
+    secret = serializers.CharField()
+    otpauth_uri = serializers.CharField()
+
+
+class MfaConfirmSerializer(serializers.Serializer):
+    code = serializers.RegexField(_TOTP_CODE)
+
+
+class MfaConfirmResponseSerializer(SignedInResponseSerializer):
+    """Schema only: MFA is on; the recovery codes are shown this once."""
+
+    recovery_codes = serializers.ListField(child=serializers.CharField())
 
 
 class ChangePasswordSerializer(serializers.Serializer):
