@@ -50,6 +50,7 @@ import {
   PromotionsPage,
   PublicSitePage,
   QuestionBanksPage,
+  WebsitePagesPage,
   ResetPasswordPage,
   SchoolSetupPage,
   SetupWizardPage,
@@ -162,6 +163,7 @@ export interface E2EFixtures {
   feeStructuresPage: FeeStructuresPage;
   ledgerPage: LedgerPage;
   questionBanksPage: QuestionBanksPage;
+  websitePagesPage: WebsitePagesPage;
   /**
    * Signs a **second** identity in, on its own browser context, and hands back that
    * context's page objects.
@@ -435,6 +437,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   questionBanksPage: async ({ page }, use) => {
     await use(new QuestionBanksPage(page));
+  },
+
+  websitePagesPage: async ({ page }, use) => {
+    await use(new WebsitePagesPage(page));
   },
 
   feeGrantsPage: async ({ page }, use) => {
