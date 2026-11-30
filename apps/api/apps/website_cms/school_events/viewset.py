@@ -6,7 +6,6 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.website_cms.models import SchoolEvent
 from apps.website_cms.permissions import PAGE_VIEW_KEY
@@ -26,7 +25,6 @@ from core.audit.services import record_audit
 class SchoolEventViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     """`school-events`: public website events with a publish workflow."""
 
-    authentication_classes = [JWTAuthentication]
     permission_classes = STAFF_PERMISSIONS
     queryset = SchoolEvent.objects
     filterset_class = SchoolEventFilterSet

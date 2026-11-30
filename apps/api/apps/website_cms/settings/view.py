@@ -1,8 +1,7 @@
 """`WebsiteSettingsView` (`/website-settings`) and `ThemeViewSet` (`/themes`).
 
-`/website-settings` is a singleton `APIView`, so it declares JWT-only authentication itself
-(agent-lessons L63) and mixes in `TenantScopedViewSetMixin` for the tenant binding, as
-`school_settings` does.
+`/website-settings` is a singleton `APIView`, so it mixes in `TenantScopedViewSetMixin` for the
+tenant binding under a bearer token (agent-lessons L63), as `school_settings` does.
 """
 
 from __future__ import annotations
@@ -11,7 +10,6 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.website_cms.models import Theme, WebsiteSettings
 from apps.website_cms.permissions import PAGE_VIEW_KEY
@@ -27,7 +25,6 @@ from core.audit.services import record_audit
 class WebsiteSettingsView(TenantScopedViewSetMixin, APIView):
     """Singleton site settings. `GET` never writes; the first `PATCH` creates the site."""
 
-    authentication_classes = [JWTAuthentication]
     permission_classes = STAFF_PERMISSIONS
     required_feature = FEATURE
     required_permission = PAGE_VIEW_KEY
@@ -70,7 +67,6 @@ def _model_fields(validated: dict) -> dict:
 class ThemeViewSet(TenantScopedViewSetMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
     """`GET /themes`: the platform theme catalogue (no tenant data, active themes only)."""
 
-    authentication_classes = [JWTAuthentication]
     permission_classes = STAFF_PERMISSIONS
     queryset = Theme.objects
     serializer_class = ThemeSerializer
