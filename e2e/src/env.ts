@@ -70,7 +70,7 @@ export const API_PATH_PREFIX = new URL(env.API_BASE_URL).pathname.replace(/\/$/,
 
 /**
  * The dashboard's login/refresh/logout never call the API directly — they go through
- * this app's own same-origin proxy (apps/dashboard/next.config.ts's rewrites()), which
+ * this app's own same-origin proxy (apps/dashboard/src/proxy.ts, lib/auth-proxy.ts), which
  * exists so the refresh cookie is never cross-site. That means those three calls land on
  * the *dashboard's* origin, not the API's, so they need their own `page.route` glob and
  * their own prefix strip — `/api/auth/login` normalizes to `/auth/login`, the same key

@@ -2,7 +2,8 @@ import { getRequestConfig } from "next-intl/server";
 import { cookies } from "next/headers";
 import type * as EnMessages from "../../messages/en.json";
 import { Cookies } from "@/lib/cookies";
-import { env, isSupportedLocale } from "@/lib/env";
+import { env } from "@/lib/env";
+import { isSupportedLocale } from "@/lib/locale";
 
 /** The shape every locale file under `messages/` is expected to match. */
 type Messages = typeof EnMessages;
@@ -19,8 +20,7 @@ type Messages = typeof EnMessages;
 export default getRequestConfig(async () => {
   const cookieStore = await cookies();
   const requested = cookieStore.get(Cookies.LOCALE)?.value;
-  const locale =
-    requested && isSupportedLocale(requested) ? requested : env.NEXT_PUBLIC_DEFAULT_LOCALE;
+  const locale = requested && isSupportedLocale(requested) ? requested : env.DEFAULT_LOCALE;
 
   // A dynamic import with a computed specifier can't be resolved statically, so TS gives
   // it type `any` — asserted against en.json's shape. This assertion only describes *this*
