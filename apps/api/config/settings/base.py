@@ -149,6 +149,7 @@ MODULE_APPS = [
     "apps.communication",
     "apps.parent_portal",
     "apps.website_cms",
+    "apps.platform_admin",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + CORE_APPS + MODULE_APPS
@@ -164,6 +165,11 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # Assigns X-Request-ID and binds it to logs.
     "core.api.middleware.RequestIDMiddleware",
+    # Inside the request id's scope: logs each impersonated request, and scopes the
+    # impersonation the authenticator binds for the log formatter (ADR-0037).
+    "core.rbac.middleware.ImpersonationLogMiddleware",
+    # Collects the request's `meta.warnings` (core.api.warnings).
+    "core.api.warnings.ResponseWarningsMiddleware",
     # Resolves the tenant from the authenticated principal and sets app.tenant_id
     # for the transaction, which is what the RLS policies read.
     "core.tenancy.middleware.TenantMiddleware",
@@ -261,6 +267,9 @@ THROTTLE_RATES: dict[str, str] = {
     # The public payment callback: per (school, callback token), and failed signatures per IP.
     "payment_callback": "600/min",
     "payment_callback_failure": "30/min",
+    # The platform's billing webhook: per provider, and failed signatures per IP.
+    "billing_event": "600/min",
+    "billing_event_failure": "30/min",
     # Emailed-link endpoints (ADR-0033): reset per account and per IP, and a roomier
     # per-IP bucket for invitations so onboarding behind one NAT is not starved.
     "password_reset_email": "5/hour",
@@ -277,8 +286,9 @@ THROTTLE_RATES: dict[str, str] = {
 }
 
 REST_FRAMEWORK = {
+    # SimpleJWT's class plus the impersonation-grant check on every request (ADR-0037).
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "core.rbac.authentication.ImpersonationAwareJWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_RENDERER_CLASSES": ("core.api.renderers.EnvelopeJSONRenderer",),
@@ -337,7 +347,13 @@ SPECTACULAR_SETTINGS = {
     # everything a TypeScript consumer needs.
     "ENUM_ADD_EXPLICIT_BLANK_NULL_CHOICE": False,
     "ENUM_NAME_OVERRIDES": {
+        # The onboarding checklist's step keys, shared by the step's `key` and the PATCH body's
+        # `confirm`/`skip`/`unskip`; named so it never takes a bare `KeyEnum`.
+        "OnboardingStepKeyEnum": "apps.platform_admin.onboarding.services.OnboardingStepKey",
         "PromotionDecisionEnum": "apps.academics.models.PromotionDecision",
+        # A job's `status`, in `GET /jobs/{id}` and the console's job poll alike: pinned to
+        # the name the first component gave it, so a second one does not rename it.
+        "BackgroundJobStatusEnum": "core.jobs.models.JobStatus",
         # One name for the batch summary's `status` and the decision rows' `status`.
         "PromotionStatusEnum": "apps.academics.models.PromotionStatus",
         # A plain list of tuples, per drf-spectacular's own FAQ: the two document
@@ -386,6 +402,8 @@ SPECTACULAR_SETTINGS = {
         "MarksStatusEnum": "apps.examinations.models.MarksStatus",
         "ResultStatusEnum": "apps.examinations.models.ResultStatus",
         "ResultOutcomeEnum": "apps.examinations.models.ResultOutcome",
+        # The billing webhook's `outcome`, distinct from a result's.
+        "BillingOutcomeEnum": "apps.platform_admin.models.BillingOutcome",
         "ReportCardStatusEnum": "apps.examinations.models.ReportCardStatus",
         "QuestionBankStatusEnum": "apps.examinations.models.QuestionBankStatus",
         "QuestionTypeEnum": "apps.examinations.models.QuestionType",
@@ -462,8 +480,11 @@ SPECTACULAR_SETTINGS = {
         "CustomDomainStatusEnum": "apps.website_cms.models.CustomDomainStatus",
         "CustomDomainTlsStatusEnum": "apps.website_cms.models.TlsStatus",
         "CustomDomainErrorCodeEnum": "apps.website_cms.models.DomainErrorCode",
-        # The public content API: `status` is a tenant's lifecycle there, beside pages' `status`.
+        # The platform console: a school's `status` (the tenant row) and `tenant_status` (its
+        # billing state) are one choice set, and a subscription's `status` is another. The public
+        # content API's tenant `status` is the same set, beside pages' `status`.
         "TenantStatusEnum": "core.tenancy.models.TenantStatus",
+        "SubscriptionStatusEnum": "apps.platform_admin.models.SubscriptionStatus",
         "WebsiteStatusEnum": "apps.website_cms.constants.WebsiteStatus",
         "TextDirectionEnum": "apps.website_cms.constants.TextDirection",
     },
@@ -559,6 +580,19 @@ CELERY_TASK_ROUTES = {
     # notifications.md §5's always-warm lane: a school-closure broadcast must not
     # queue behind a term's invoice run or a morning of absence alerts.
     "apps.communication.tasks.send_emergency_broadcast_task": {"queue": EMERGENCY_QUEUE},
+    # The platform console's sweeps: nobody waits on them. Their two notices are what a
+    # school owner acts on (a trial ending, a failed payment), so they are transactional.
+    "apps.platform_admin.tasks.trial_reminders": {"queue": "bulk"},
+    "apps.platform_admin.tasks.expire_trials": {"queue": "bulk"},
+    "apps.platform_admin.tasks.dunning_sweep": {"queue": "bulk"},
+    "apps.platform_admin.tasks.lapse_overrides": {"queue": "bulk"},
+    "apps.platform_admin.tasks.snapshot_all": {"queue": "bulk"},
+    "apps.platform_admin.tasks.close_expired_impersonations": {"queue": "bulk"},
+    # A whole school zipped to storage: the heaviest platform job, and nobody watches it.
+    "apps.platform_admin.tasks.export_tenant": {"queue": "bulk"},
+    "apps.platform_admin.tasks.send_trial_expiring_notice": {"queue": "transactional"},
+    "apps.platform_admin.tasks.send_payment_failed_notice": {"queue": "transactional"},
+    "apps.platform_admin.tasks.send_quota_threshold_notice": {"queue": "transactional"},
 }
 # An unrouted task goes to a queue the workers consume. Celery's own default, "celery",
 # is consumed by nothing here, so an unrouted task would wait on it forever.
@@ -656,6 +690,38 @@ CELERY_BEAT_SCHEDULE = {
         "task": "website_cms.recheck_active_custom_domains",
         "schedule": crontab(hour="2", minute="50"),
     },
+    # The platform console (platform-admin.md §7.2). Expiry and dunning first, so a school
+    # suspended tonight is not also reminded; reminders before a school day starts.
+    "platform-expire-trials": {
+        "task": "apps.platform_admin.tasks.expire_trials",
+        "schedule": crontab(hour="2", minute="10"),
+    },
+    "platform-dunning-sweep": {
+        "task": "apps.platform_admin.tasks.dunning_sweep",
+        "schedule": crontab(hour="2", minute="30"),
+    },
+    "platform-trial-reminders": {
+        "task": "apps.platform_admin.tasks.trial_reminders",
+        "schedule": crontab(hour="6", minute="0"),
+    },
+    # Hourly: an override's expiry is a time of day, and resolution already ignores it, so
+    # this only tidies the console's list and records the lapse.
+    "platform-lapse-overrides": {
+        "task": "apps.platform_admin.tasks.lapse_overrides",
+        "schedule": crontab(minute="23"),
+    },
+    # After expiry and dunning, so tonight's snapshot records tonight's suspensions; the
+    # platform reports and the quota check read it.
+    "platform-usage-snapshot": {
+        "task": "apps.platform_admin.tasks.snapshot_all",
+        "schedule": crontab(hour="2", minute="50"),
+    },
+    # Every five minutes: the authenticator refuses an expired grant's token by itself; this
+    # records the expiry and tells the school's owners (ADR-0037).
+    "platform-close-expired-impersonations": {
+        "task": "apps.platform_admin.tasks.close_expired_impersonations",
+        "schedule": crontab(minute="*/5"),
+    },
 }
 
 # The AI gateway (core/ai). The API key is server-side only and never leaves the backend
@@ -674,6 +740,54 @@ AI_MODEL_FAST = env("AI_MODEL_FAST", default="claude-haiku-5-5")
 AI_MODEL_STANDARD = env("AI_MODEL_STANDARD", default="claude-sonnet-5-5")
 # The whole provider call, its one retry included, finishes inside this (ai-architecture.md §3).
 AI_REQUEST_DEADLINE_SECONDS = env.int("AI_REQUEST_DEADLINE_SECONDS", default=30)
+
+# The platform console (docs/03-modules/platform-admin.md, ADR-0036).
+# Days before a trial ends on which the school owner is reminded (§12).
+PLATFORM_TRIAL_REMINDER_DAYS = tuple(
+    env.list("PLATFORM_TRIAL_REMINDER_DAYS", cast=int, default=[7, 3, 1])
+)
+# Trial length when the plan names none.
+PLATFORM_DEFAULT_TRIAL_DAYS = env.int("PLATFORM_DEFAULT_TRIAL_DAYS", default=14)
+# Days a past-due school keeps access before the grace sweep suspends it.
+PLATFORM_DUNNING_GRACE_DAYS = env.int("PLATFORM_DUNNING_GRACE_DAYS", default=14)
+# Days a deprovisioned school's data is kept, restorable, before purge.
+PLATFORM_RETENTION_DAYS = env.int("PLATFORM_RETENTION_DAYS", default=90)
+# Usage share of a plan limit from which responses carry a quota warning.
+PLATFORM_QUOTA_WARN_RATIO = env.float("PLATFORM_QUOTA_WARN_RATIO", default=0.8)
+# Longest impersonation grant an operator may request.
+PLATFORM_IMPERSONATION_MAX_MINUTES = env.int("PLATFORM_IMPERSONATION_MAX_MINUTES", default=60)
+# Lifetime of the single-use code that hands an impersonation session to the dashboard.
+PLATFORM_HANDOFF_CODE_TTL_SECONDS = env.int("PLATFORM_HANDOFF_CODE_TTL_SECONDS", default=120)
+# Hard time limit of a tenant export (`export_tenant`); its soft limit is a minute earlier. A
+# job in flight longer than this is treated as lost, failed, and replaced by the next `:export`.
+PLATFORM_EXPORT_TIME_LIMIT_SECONDS = env.int("PLATFORM_EXPORT_TIME_LIMIT_SECONDS", default=14400)
+# Shared secret of the billing provider's webhook. Empty = the webhook answers 503.
+PLATFORM_BILLING_WEBHOOK_SECRET = env("PLATFORM_BILLING_WEBHOOK_SECRET", default="")
+# Billing providers whose webhook is accepted (apps/platform_admin/billing). Empty by default,
+# so the fake provider is never live unless a deployment names it.
+PLATFORM_BILLING_PROVIDERS_ENABLED: list[str] = env.list(
+    "PLATFORM_BILLING_PROVIDERS_ENABLED", default=[]
+)
+
+# TOTP MFA (core/rbac/mfa.py, auth-and-rbac §1). Seconds a sign-in's MFA challenge stays valid.
+MFA_CHALLENGE_TTL_SECONDS = env.int("MFA_CHALLENGE_TTL_SECONDS", default=300)
+# The issuer an authenticator app shows beside the account.
+MFA_ISSUER_NAME = env("MFA_ISSUER_NAME", default="SchoolHub")
+# Codes one sign-in challenge accepts before the user must sign in again with the password.
+MFA_CHALLENGE_MAX_ATTEMPTS = env.int("MFA_CHALLENGE_MAX_ATTEMPTS", default=5)
+# Every this many consecutive wrong second-factor codes, across challenges, lock the second
+# factor: for MFA_LOCKOUT_SECONDS the first time, twice as long each time after. Only a
+# success resets the count.
+MFA_MAX_FAILED_ATTEMPTS = env.int("MFA_MAX_FAILED_ATTEMPTS", default=10)
+MFA_LOCKOUT_SECONDS = env.int("MFA_LOCKOUT_SECONDS", default=900)
+# Consecutive failures from which the factor stays locked until an operator runs
+# `create_platform_admin --unlock-mfa`. NIST SP 800-63B §5.2.2 allows at most 100.
+MFA_PERMANENT_LOCKOUT_ATTEMPTS = env.int("MFA_PERMANENT_LOCKOUT_ATTEMPTS", default=100)
+
+# Whether `seed_e2e_data` may run. It creates accounts with public credentials (a console
+# operator whose TOTP key is in the repo), so it is off unless a settings module (`dev.py`,
+# `test.py`) or the environment turns it on; `prod.py` forces it off.
+E2E_SEED_ALLOWED = env.bool("E2E_SEED_ALLOWED", default=False)
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"

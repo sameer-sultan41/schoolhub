@@ -23,8 +23,10 @@ class AdvisoryLockNamespace(IntEnum):
 
     # Every exam sitting write and `:publish-schedule` in one school (examinations).
     EXAM_SCHEDULE = 1
+    # A school's usage of one quota metric, counted then written (core.tenancy.quotas).
+    QUOTA = 2
     # Every custom-domain write in one school: the limit, the primary flag, activation (website).
-    CUSTOM_DOMAINS = 2
+    CUSTOM_DOMAINS = 3
 
 
 def advisory_lock_key(key: uuid.UUID) -> int:

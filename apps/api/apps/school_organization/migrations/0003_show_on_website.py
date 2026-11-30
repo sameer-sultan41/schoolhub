@@ -13,11 +13,11 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='class',
             name='show_on_website',
-            field=models.BooleanField(default=False, help_text='Opt-in: list this class on the website.'),
+            field=models.BooleanField(db_default=False, default=False, help_text='Opt-in: list this class on the website.'),
         ),
         migrations.AddField(
             model_name='department',
             name='show_on_website',
-            field=models.BooleanField(default=False, help_text='Opt-in: list this department on the website.'),
+            field=models.BooleanField(db_default=False, default=False, help_text='Opt-in: list this department on the website.'),
         ),
     ]

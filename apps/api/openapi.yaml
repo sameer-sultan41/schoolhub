@@ -967,9 +967,8 @@ paths:
 
         A projection of three keys in ``tenant_settings.academic``, the same shape
         `holiday_calendar/view.py` gives its slice, under the settings keys §4
-        already describes as covering academic configuration. Not `/school-settings`:
-        its PATCH replaces the whole `academic` JSON, so a client read-modify-write
-        would lose a concurrent change. This writes only its own keys, under a row
+        already describes as covering academic configuration. Not `/school-settings`,
+        which does not write `academic`: this writes only its own keys, under a row
         lock, and merges the nested `student_leave_approval` dict rather than
         replacing it.
 
@@ -994,9 +993,8 @@ paths:
 
         A projection of three keys in ``tenant_settings.academic``, the same shape
         `holiday_calendar/view.py` gives its slice, under the settings keys §4
-        already describes as covering academic configuration. Not `/school-settings`:
-        its PATCH replaces the whole `academic` JSON, so a client read-modify-write
-        would lose a concurrent change. This writes only its own keys, under a row
+        already describes as covering academic configuration. Not `/school-settings`,
+        which does not write `academic`: this writes only its own keys, under a row
         lock, and merges the nested `student_leave_approval` dict rather than
         replacing it.
 
@@ -1028,6 +1026,7 @@ paths:
   /api/v1/auth/change-password:
     post:
       operationId: auth_change_password_create
+      description: Refused 403 ``impersonation_forbidden`` under impersonation (ADR-0037).
       tags:
       - auth
       requestBody:
@@ -1047,6 +1046,51 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/auth/impersonation:end:
+    post:
+      operationId: auth_impersonation:end_create
+      description: End the impersonated session's own grant; 404 when the session
+        is not impersonated.
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '404':
+          description: not_found
+  /api/v1/auth/impersonation:exchange:
+    post:
+      operationId: auth_impersonation:exchange_create
+      description: |-
+        Spend a handoff code (single use, ``PLATFORM_HANDOFF_CODE_TTL_SECONDS``) for
+        ``{access, expires_in}``: an access token of the user, with no refresh token or cookie,
+        that expires with the grant. An unknown, spent or expired code, or a grant that is no longer
+        live, is a 400 ``invalid_link``.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImpersonationExchange'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ImpersonationExchange'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImpersonationExchange'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImpersonationExchangeResponse'
+          description: ''
+        '400':
+          description: invalid_link
   /api/v1/auth/invitations:accept:
     post:
       operationId: auth_invitations:accept_create
@@ -1110,6 +1154,12 @@ paths:
   /api/v1/auth/login:
     post:
       operationId: auth_login_create
+      description: |-
+        Password sign-in: the first step of the login state machine (auth-and-rbac §1).
+
+        A user with ``mfa_enabled`` gets a challenge (``mfa_required``, ``mfa_token``) and no token
+        or cookie; ``MfaVerifyView`` completes the sign-in. Everyone else gets the token pair with
+        ``amr=["pwd"]``.
       tags:
       - auth
       requestBody:
@@ -1132,11 +1182,14 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
+                $ref: '#/components/schemas/LoginResponse'
           description: ''
   /api/v1/auth/logout:
     post:
       operationId: auth_logout_create
+      description: |-
+        Ends the session: blacklists the refresh cookie's token, or, under impersonation,
+        releases the grant and leaves the cookie alone (the operator's tab holds none of its own).
       tags:
       - auth
       security:
@@ -1147,8 +1200,9 @@ paths:
   /api/v1/auth/me:
     get:
       operationId: auth_me_retrieve
-      description: The authenticated principal, with effective permissions for UI
-        gating.
+      description: |-
+        The authenticated principal, with effective permissions for UI gating, and the
+        impersonation the session runs under (`impersonation`, null for a normal session).
       tags:
       - auth
       security:
@@ -1158,7 +1212,114 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
+                $ref: '#/components/schemas/Me'
+          description: ''
+  /api/v1/auth/mfa:confirm:
+    post:
+      operationId: auth_mfa:confirm_create
+      description: |-
+        ``POST /auth/mfa:confirm``: a first code turns MFA on.
+
+        Returns ten single-use recovery codes, shown this once, and a fresh token pair whose
+        ``amr`` carries ``"otp"``, so the console opens without signing in again.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaConfirm'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MfaConfirm'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MfaConfirm'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfaConfirmResponse'
+          description: ''
+  /api/v1/auth/mfa:disable:
+    post:
+      operationId: auth_mfa:disable_create
+      description: |-
+        ``POST /auth/mfa:disable``: refused for every platform user (SEC-06).
+
+        The console requires a second factor, so a platform account never turns it off; an operator
+        who lost their authenticator and recovery codes is reset out of band with
+        ``create_platform_admin --reset-mfa``. Tenant principals get 404 until tenant MFA ships
+        (docs/deferred-work.md), which is when this route gains a path that succeeds.
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '403':
+          description: No response body
+  /api/v1/auth/mfa:enroll:
+    post:
+      operationId: auth_mfa:enroll_create
+      description: |-
+        ``POST /auth/mfa:enroll``: a new TOTP secret, stored encrypted and not yet enabled.
+
+        Platform users only in v1 (a tenant principal gets 404). Refused 409
+        ``mfa_already_enabled`` once MFA is on, so a password-only token can never replace an
+        enrolled factor (ruling A2); an operator who lost theirs is reset with
+        ``create_platform_admin --reset-mfa``. Refused 403 ``impersonation_forbidden`` under
+        impersonation (ADR-0037).
+      tags:
+      - auth
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MfaEnrollResponse'
+          description: ''
+  /api/v1/auth/mfa:verify:
+    post:
+      operationId: auth_mfa:verify_create
+      description: |-
+        ``POST /auth/mfa:verify``: the ``second_factor`` step, completing a challenged login.
+
+        Trades login's ``mfa_token`` and either a TOTP ``code`` or a ``recovery_code`` for the token
+        pair with ``amr=["pwd","otp"]``. A wrong code is a 400 ``invalid_mfa_code``. Every attempt
+        counts against the challenge (``MFA_CHALLENGE_MAX_ATTEMPTS``; past it, or once used, a 400
+        ``mfa_challenge_invalid`` and the client signs in again) and against the account
+        (``MFA_MAX_FAILED_ATTEMPTS`` consecutive failures lock it: 429 ``mfa_locked``, for twice as
+        long each time; ``MFA_PERMANENT_LOCKOUT_ATTEMPTS`` failures lock it until an operator runs
+        ``create_platform_admin --unlock-mfa``).
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaVerify'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MfaVerify'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MfaVerify'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignedInResponse'
           description: ''
   /api/v1/auth/password-reset:
     post:
@@ -2207,8 +2368,7 @@ paths:
   /api/v1/custom-domains:
     get:
       operationId: custom_domains_list
-      description: '`custom-domains`: claim, verify, choose the primary, remove. JWT
-        only.'
+      description: '`custom-domains`: claim, verify, choose the primary, remove.'
       parameters:
       - name: ordering
         required: false
@@ -2247,8 +2407,7 @@ paths:
           description: ''
     post:
       operationId: custom_domains_create
-      description: '`custom-domains`: claim, verify, choose the primary, remove. JWT
-        only.'
+      description: '`custom-domains`: claim, verify, choose the primary, remove.'
       tags:
       - custom-domains
       requestBody:
@@ -2275,8 +2434,7 @@ paths:
   /api/v1/custom-domains/{id}:
     patch:
       operationId: custom_domains_partial_update
-      description: '`custom-domains`: claim, verify, choose the primary, remove. JWT
-        only.'
+      description: '`custom-domains`: claim, verify, choose the primary, remove.'
       parameters:
       - in: path
         name: id
@@ -2308,8 +2466,7 @@ paths:
           description: ''
     delete:
       operationId: custom_domains_destroy
-      description: '`custom-domains`: claim, verify, choose the primary, remove. JWT
-        only.'
+      description: '`custom-domains`: claim, verify, choose the primary, remove.'
       parameters:
       - in: path
         name: id
@@ -5398,6 +5555,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/File'
           description: ''
+        '409':
+          description: 'quota_exceeded: the school''s plan limit would be passed (`meta`
+            {metric, limit, usage, adding}).'
         '422':
           description: A portal user asked for a staff-only purpose
   /api/v1/files/{id}:
@@ -9623,6 +9783,56 @@ paths:
               schema:
                 $ref: '#/components/schemas/UnreadCount'
           description: ''
+  /api/v1/onboarding:
+    get:
+      operationId: onboarding_retrieve
+      description: |-
+        The school's setup checklist, computed from its own rows (§5.6).
+
+        Gated on the school-settings keys and `module.school`, the module whose structure it
+        walks. `TenantScopedViewSetMixin` is mixed in for its tenant binding only, as on
+        `SchoolSettingsView`.
+      tags:
+      - onboarding
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Onboarding'
+          description: ''
+    patch:
+      operationId: onboarding_partial_update
+      description: |-
+        The school's setup checklist, computed from its own rows (§5.6).
+
+        Gated on the school-settings keys and `module.school`, the module whose structure it
+        walks. `TenantScopedViewSetMixin` is mixed in for its tenant binding only, as on
+        `SchoolSettingsView`.
+      tags:
+      - onboarding
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedOnboardingUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedOnboardingUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedOnboardingUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Onboarding'
+          description: ''
   /api/v1/parent-portal/dashboard:
     get:
       operationId: parent_portal_dashboard_retrieve
@@ -9994,6 +10204,1278 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/platform/billing-events/{provider}:
+    post:
+      operationId: platform_billing_events_create
+      summary: 'A billing provider''s event: a school''s payment succeeded or failed'
+      parameters:
+      - in: path
+        name: provider
+        schema:
+          type: string
+        required: true
+      tags:
+      - platform
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingEventReceived'
+          description: ''
+        '401':
+          description: invalid_signature
+        '404':
+          description: Unknown or disabled provider.
+        '503':
+          description: 'billing_unavailable: no webhook secret.'
+  /api/v1/platform/feature-flags:
+    get:
+      operationId: platform_feature_flags_list
+      description: '`GET /platform/feature-flags`, `GET/PATCH /platform/feature-flags/{id}`.'
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFeatureFlagList'
+          description: ''
+  /api/v1/platform/feature-flags/{id}:
+    get:
+      operationId: platform_feature_flags_retrieve
+      description: '`GET /platform/feature-flags`, `GET/PATCH /platform/feature-flags/{id}`.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeatureFlag'
+          description: ''
+    patch:
+      operationId: platform_feature_flags_partial_update
+      description: '`GET /platform/feature-flags`, `GET/PATCH /platform/feature-flags/{id}`.'
+      summary: Set a flag's platform default or kill switch, for every school at once
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedFeatureFlagUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedFeatureFlagUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedFeatureFlagUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeatureFlag'
+          description: ''
+  /api/v1/platform/impersonation-grants/{id}:
+    delete:
+      operationId: platform_impersonation_grants_destroy
+      description: |-
+        `DELETE /platform/impersonation-grants/{id}`: the holder releases, a super admin revokes.
+
+        Anyone else gets a 404, as for a grant that does not exist. Ending an ended grant is a 204.
+      summary: Release or revoke an impersonation grant
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/platform/plans:
+    get:
+      operationId: platform_plans_list
+      description: '`GET/POST /platform/plans` and `GET/PATCH/DELETE /platform/plans/{id}`.'
+      parameters:
+      - in: query
+        name: billing_period
+        schema:
+          type: string
+          enum:
+          - annual
+          - monthly
+        description: |-
+          * `monthly` - Monthly
+          * `annual` - Annual
+      - in: query
+        name: currency
+        schema:
+          type: string
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPlanList'
+          description: ''
+    post:
+      operationId: platform_plans_create
+      description: '`GET/POST /platform/plans` and `GET/PATCH/DELETE /platform/plans/{id}`.'
+      summary: Add a plan to the catalog
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PlanWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PlanWrite'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+          description: ''
+  /api/v1/platform/plans/{id}:
+    get:
+      operationId: platform_plans_retrieve
+      description: '`GET/POST /platform/plans` and `GET/PATCH/DELETE /platform/plans/{id}`.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+          description: ''
+    patch:
+      operationId: platform_plans_partial_update
+      description: '`GET/POST /platform/plans` and `GET/PATCH/DELETE /platform/plans/{id}`.'
+      summary: Edit a plan (its code is fixed); module access follows at once
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPlanWrite'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPlanWrite'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPlanWrite'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+          description: ''
+        '409':
+          description: 'limit_below_usage: a limit would drop below a school''s latest
+            usage; `meta.over_usage` lists each school and metric.'
+    delete:
+      operationId: platform_plans_destroy
+      description: '`GET/POST /platform/plans` and `GET/PATCH/DELETE /platform/plans/{id}`.'
+      summary: Retire a plan (soft delete)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '409':
+          description: 'plan_in_use: a school is on this plan.'
+  /api/v1/platform/reports/{key}:
+    get:
+      operationId: platform_reports_retrieve
+      description: |-
+        A platform console viewset. Declare ``required_permission`` and ``required_permission_map``.
+
+        Gates, in order:
+        - ``IsAuthenticated``: anonymous callers get a 401.
+        - ``IsPlatformPrincipal``: a tenant principal gets a 404, and a platform token without
+          ``"otp"`` in its ``amr`` gets a 403 ``mfa_required``.
+        - ``HasPermissionKey``: a platform user without the route's key gets a 403.
+
+        No tenant is bound, so a route here reads platform tables only (``tenants``, ``plans``).
+        One that reads or writes a school's own rows is nested under its tenant through
+        `PlatformTenantNestedMixin`, which binds that one school.
+      summary: 'A platform report: tenant-overview, revenue or usage'
+      parameters:
+      - in: query
+        name: format
+        schema:
+          type: string
+          enum:
+          - csv
+          - json
+          - xlsx
+      - in: path
+        name: key
+        schema:
+          type: string
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformReport'
+          description: JSON (the default); CSV or XLSX answer the sections as one
+            table with a leading `section` column, as an attachment.
+        '404':
+          description: An unknown report key.
+  /api/v1/platform/tenants:
+    get:
+      operationId: platform_tenants_list
+      description: '`GET/POST /platform/tenants`.'
+      parameters:
+      - in: query
+        name: current_plan
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - deprovisioned
+          - past_due
+          - provisioning
+          - suspended
+          - trial
+        description: |-
+          * `provisioning` - Provisioning
+          * `trial` - Trial
+          * `active` - Active
+          * `past_due` - Past due
+          * `suspended` - Suspended
+          * `deprovisioned` - Deprovisioned
+      - in: query
+        name: subscription_status
+        schema:
+          type: string
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTenantList'
+          description: ''
+    post:
+      operationId: platform_tenants_create
+      description: '`GET/POST /platform/tenants`.'
+      summary: Create a school, in provisioning
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TenantCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TenantCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+          description: ''
+  /api/v1/platform/tenants/{tenant_pk}:
+    get:
+      operationId: platform_tenants_retrieve
+      description: '`GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.'
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+          description: ''
+    patch:
+      operationId: platform_tenants_partial_update
+      description: '`GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.'
+      summary: Edit a school's name and contact; its slug only while provisioning
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTenantUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTenantUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTenantUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+          description: ''
+  /api/v1/platform/tenants/{tenant_pk}/feature-overrides:
+    get:
+      operationId: platform_tenants_feature_overrides_list
+      description: '`GET/POST .../tenants/{tenant_pk}/feature-overrides`, `DELETE
+        .../{id}`.'
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TenantFeatureOverride'
+          description: ''
+    post:
+      operationId: platform_tenants_feature_overrides_create
+      description: '`GET/POST .../tenants/{tenant_pk}/feature-overrides`, `DELETE
+        .../{id}`.'
+      summary: Override a flag for this school, replacing any override it has
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TenantFeatureOverrideCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TenantFeatureOverrideCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TenantFeatureOverrideCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantFeatureOverride'
+          description: ''
+        '409':
+          description: 'toggle_refused: the school still needs this flag, or the override
+            would switch a kill switch on.'
+  /api/v1/platform/tenants/{tenant_pk}/feature-overrides/{id}:
+    delete:
+      operationId: platform_tenants_feature_overrides_destroy
+      description: '`GET/POST .../tenants/{tenant_pk}/feature-overrides`, `DELETE
+        .../{id}`.'
+      summary: Remove this school's override; the plan or the default decides again
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+        '409':
+          description: 'toggle_refused: the school still needs this flag, or the override
+            would switch a kill switch on.'
+  /api/v1/platform/tenants/{tenant_pk}/jobs/{job_id}:
+    get:
+      operationId: platform_tenants_jobs_retrieve
+      description: |-
+        Binds the target school of a ``.../tenants/<tenant_pk>/...`` route for the whole request.
+
+        **One target tenant per platform request.** ``initial()`` loads the tenant named by the
+        ``tenant_pk`` URL kwarg (404 if there is none), binds it the way
+        `core.api.viewsets.TenantScopedViewSetMixin` binds the caller's own, and sets
+        ``request.tenant``, so `record_audit` attributes each row to it. Under
+        ``ATOMIC_REQUESTS`` the binding's ``SET LOCAL`` lasts the whole request: reads and writes
+        alike see that school's rows and no other's.
+
+        The tenant is loaded only after authentication and the permission checks have passed, so
+        an unknown id answers 401, 404 or 403 exactly as a known one does, and is no oracle.
+
+        List it before `PlatformViewSet`: ``class X(PlatformTenantNestedMixin, PlatformViewSet)``.
+      summary: Poll one of the school's platform jobs
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackgroundJob'
+          description: ''
+  /api/v1/platform/tenants/{tenant_pk}/jobs/{job_id}:download:
+    post:
+      operationId: platform_tenants_jobs_:download_create
+      description: |-
+        Binds the target school of a ``.../tenants/<tenant_pk>/...`` route for the whole request.
+
+        **One target tenant per platform request.** ``initial()`` loads the tenant named by the
+        ``tenant_pk`` URL kwarg (404 if there is none), binds it the way
+        `core.api.viewsets.TenantScopedViewSetMixin` binds the caller's own, and sets
+        ``request.tenant``, so `record_audit` attributes each row to it. Under
+        ``ATOMIC_REQUESTS`` the binding's ``SET LOCAL`` lasts the whole request: reads and writes
+        alike see that school's rows and no other's.
+
+        The tenant is loaded only after authentication and the permission checks have passed, so
+        an unknown id answers 401, 404 or 403 exactly as a known one does, and is no oracle.
+
+        List it before `PlatformViewSet`: ``class X(PlatformTenantNestedMixin, PlatformViewSet)``.
+      summary: A signed link to a finished export's archive (audited)
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportDownload'
+          description: ''
+        '409':
+          description: 'conflict: the job has not succeeded.'
+  /api/v1/platform/tenants/{tenant_pk}/subscription:
+    get:
+      operationId: platform_tenants_subscription_retrieve
+      description: |-
+        `GET/PATCH .../subscription` and `:activate`, `:record-payment`,
+        `:mark-payment-failed`, `:change-plan`.
+      summary: 'A school''s billing state: its live subscription and its limits'
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionState'
+          description: ''
+    patch:
+      operationId: platform_tenants_subscription_partial_update
+      description: |-
+        `GET/PATCH .../subscription` and `:activate`, `:record-payment`,
+        `:mark-payment-failed`, `:change-plan`.
+      summary: Set the billing provider, its reference or negotiated limits
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSubscriptionUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSubscriptionUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSubscriptionUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionState'
+          description: ''
+        '409':
+          description: 'invalid_transition: the subscription''s status does not allow
+            this move; no_live_subscription: the school has none; limit_below_usage:
+            a limit would drop below the school''s latest usage (`meta.over_usage`).'
+  /api/v1/platform/tenants/{tenant_pk}/subscription:activate:
+    post:
+      operationId: platform_tenants_subscription:activate_create
+      description: |-
+        `GET/PATCH .../subscription` and `:activate`, `:record-payment`,
+        `:mark-payment-failed`, `:change-plan`.
+      summary: 'Activate: a trial converts, or a school with none starts paying for
+        a plan'
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubscriptionActivate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SubscriptionActivate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubscriptionActivate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionState'
+          description: ''
+        '409':
+          description: 'invalid_transition: the subscription''s status does not allow
+            this move; subscription_exists: the school already has a live subscription;
+            toggle_refused: the plan would switch off a module the school still needs;
+            limit_below_usage: a paid sign-up onto a plan whose limits are below the
+            school''s usage, without acknowledge_over_usage.'
+        '422':
+          description: No active plan has this code.
+  /api/v1/platform/tenants/{tenant_pk}/subscription:change-plan:
+    post:
+      operationId: platform_tenants_subscription:change_plan_create
+      description: |-
+        `GET/PATCH .../subscription` and `:activate`, `:record-payment`,
+        `:mark-payment-failed`, `:change-plan`.
+      summary: Move the live subscription to another plan; module access follows at
+        once
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubscriptionChangePlan'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SubscriptionChangePlan'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubscriptionChangePlan'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionState'
+          description: ''
+        '409':
+          description: 'invalid_transition: the subscription''s status does not allow
+            this move; no_live_subscription: the school has none; toggle_refused:
+            the plan would switch off a module the school still needs; limit_below_usage:
+            a limit would drop below the school''s latest usage (`meta.over_usage`).'
+        '422':
+          description: No active plan has this code, or it is the same.
+  /api/v1/platform/tenants/{tenant_pk}/subscription:mark-payment-failed:
+    post:
+      operationId: platform_tenants_subscription:mark_payment_failed_create
+      description: |-
+        `GET/PATCH .../subscription` and `:activate`, `:record-payment`,
+        `:mark-payment-failed`, `:change-plan`.
+      summary: 'Mark a payment failed: the subscription and the school become past
+        due'
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionState'
+          description: ''
+        '409':
+          description: 'invalid_transition: the subscription''s status does not allow
+            this move; no_live_subscription: the school has none.'
+  /api/v1/platform/tenants/{tenant_pk}/subscription:record-payment:
+    post:
+      operationId: platform_tenants_subscription:record_payment_create
+      description: |-
+        `GET/PATCH .../subscription` and `:activate`, `:record-payment`,
+        `:mark-payment-failed`, `:change-plan`.
+      summary: 'Record a payment: the paid period runs on, and a past-due school recovers'
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubscriptionPayment'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SubscriptionPayment'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubscriptionPayment'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionState'
+          description: ''
+        '409':
+          description: 'invalid_transition: the subscription''s status does not allow
+            this move; no_live_subscription: the school has none.'
+  /api/v1/platform/tenants/{tenant_pk}/usage:
+    get:
+      operationId: platform_tenants_usage_retrieve
+      description: '`GET .../tenants/{tenant_pk}/usage` and `POST .../tenants/{tenant_pk}:refresh-usage`.'
+      summary: A school's latest usage snapshot and its effective limits
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantUsage'
+          description: ''
+  /api/v1/platform/tenants/{tenant_pk}/users:
+    get:
+      operationId: platform_tenants_users_list
+      description: |-
+        `GET /platform/tenants/{tenant_pk}/users?q=&role=`: whom the console may impersonate.
+
+        The school's active, non-platform logins, with their live roles' slugs. ``q`` matches the
+        name, email or username; ``role`` a role slug.
+      summary: The school's users the console may impersonate
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Part of a name, email or username.
+      - in: query
+        name: role
+        schema:
+          type: string
+        description: A role slug the user holds.
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPlatformTenantUserList'
+          description: ''
+  /api/v1/platform/tenants/{tenant_pk}:delete:
+    post:
+      operationId: platform_tenants_:delete_create
+      description: '`GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.'
+      summary: Start deprovisioning (reason, and an export or a waiver, required)
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Delete'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Delete'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Delete'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+          description: ''
+        '409':
+          description: invalid_transition, or export_required
+  /api/v1/platform/tenants/{tenant_pk}:export:
+    post:
+      operationId: platform_tenants_:export_create
+      description: |-
+        Binds the target school of a ``.../tenants/<tenant_pk>/...`` route for the whole request.
+
+        **One target tenant per platform request.** ``initial()`` loads the tenant named by the
+        ``tenant_pk`` URL kwarg (404 if there is none), binds it the way
+        `core.api.viewsets.TenantScopedViewSetMixin` binds the caller's own, and sets
+        ``request.tenant``, so `record_audit` attributes each row to it. Under
+        ``ATOMIC_REQUESTS`` the binding's ``SET LOCAL`` lasts the whole request: reads and writes
+        alike see that school's rows and no other's.
+
+        The tenant is loaded only after authentication and the permission checks have passed, so
+        an unknown id answers 401, 404 or 403 exactly as a known one does, and is no oracle.
+
+        List it before `PlatformViewSet`: ``class X(PlatformTenantNestedMixin, PlatformViewSet)``.
+      summary: Export the school's data and files (a job; poll .../jobs/{job_id})
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportAccepted'
+          description: An export already queued or running is answered instead of
+            a new one; one in flight past PLATFORM_EXPORT_TIME_LIMIT_SECONDS is failed
+            and replaced.
+  /api/v1/platform/tenants/{tenant_pk}:impersonate:
+    post:
+      operationId: platform_tenants_:impersonate_create
+      description: '`POST /platform/tenants/{tenant_pk}:impersonate`.'
+      summary: 'Impersonate a school user: a time-boxed grant and its one-time handoff
+        link'
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImpersonateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ImpersonateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImpersonateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImpersonationGrantStarted'
+          description: ''
+        '409':
+          description: 'conflict: the school is not operational.'
+        '422':
+          description: 'domain_rule_violation: a duration out of range, or a user
+            who is not an active, non-platform user of this school.'
+  /api/v1/platform/tenants/{tenant_pk}:provision:
+    post:
+      operationId: platform_tenants_:provision_create
+      description: '`GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.'
+      summary: 'Provision: seed settings, invite the owner and start the trial'
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Provision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Provision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Provision'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+          description: ''
+        '409':
+          description: 'invalid_transition: the tenant''s status does not allow this
+            action.'
+        '422':
+          description: An unknown or inactive plan_code, or no contact
+  /api/v1/platform/tenants/{tenant_pk}:refresh-usage:
+    post:
+      operationId: platform_tenants_:refresh_usage_create
+      description: '`GET .../tenants/{tenant_pk}/usage` and `POST .../tenants/{tenant_pk}:refresh-usage`.'
+      summary: Take a usage snapshot of the school now
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantUsage'
+          description: ''
+  /api/v1/platform/tenants/{tenant_pk}:reinstate:
+    post:
+      operationId: platform_tenants_:reinstate_create
+      description: '`GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.'
+      summary: Reinstate a suspended school to the status its subscription implies
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reinstate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Reinstate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Reinstate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+          description: ''
+        '409':
+          description: invalid_transition, no_live_subscription, or grace_expired
+  /api/v1/platform/tenants/{tenant_pk}:restore:
+    post:
+      operationId: platform_tenants_:restore_create
+      description: '`GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.'
+      summary: Restore a deprovisioned school inside its retention window (as suspended)
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Reason'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Reason'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+          description: ''
+        '409':
+          description: invalid_transition, or retention_expired
+  /api/v1/platform/tenants/{tenant_pk}:suspend:
+    post:
+      operationId: platform_tenants_:suspend_create
+      description: '`GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.'
+      summary: Suspend a school (reason required)
+      parameters:
+      - in: path
+        name: tenant_pk
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - platform
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Reason'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Reason'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+          description: ''
+        '409':
+          description: 'invalid_transition: the tenant''s status does not allow this
+            action.'
   /api/v1/public/classes:
     get:
       operationId: public_classes
@@ -12757,10 +14239,13 @@ paths:
       description: |-
         Singleton school profile and academic configuration (module doc §16).
 
-        A singleton rather than a collection because a tenant is one school; the
-        branding/academic payloads live in ``tenant_settings`` JSONB while timezone,
-        locale and currency stay on the tenant row, which is where the request
-        middleware and every other module already read them from.
+        A singleton rather than a collection because a tenant is one school. `name`,
+        timezone, locale and currency stay on the tenant row, which is where the request
+        middleware and every other module already read them from; the logo, branding and
+        academic payloads live on ``tenant_settings``.
+
+        `Tenant.name` has a second writer, the platform console's tenant PATCH: the last write
+        wins and both are audited (school-organization §20).
 
         Mixes in ``TenantScopedViewSetMixin`` purely for its ``initial()``/
         ``finalize_response()`` tenant binding — this is a plain ``APIView``, not a
@@ -12784,10 +14269,13 @@ paths:
       description: |-
         Singleton school profile and academic configuration (module doc §16).
 
-        A singleton rather than a collection because a tenant is one school; the
-        branding/academic payloads live in ``tenant_settings`` JSONB while timezone,
-        locale and currency stay on the tenant row, which is where the request
-        middleware and every other module already read them from.
+        A singleton rather than a collection because a tenant is one school. `name`,
+        timezone, locale and currency stay on the tenant row, which is where the request
+        middleware and every other module already read them from; the logo, branding and
+        academic payloads live on ``tenant_settings``.
+
+        `Tenant.name` has a second writer, the platform console's tenant PATCH: the last write
+        wins and both are audited (school-organization §20).
 
         Mixes in ``TenantScopedViewSetMixin`` purely for its ``initial()``/
         ``finalize_response()`` tenant binding — this is a plain ``APIView``, not a
@@ -12801,13 +14289,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedSchoolSettings'
+              $ref: '#/components/schemas/PatchedSchoolSettingsUpdate'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedSchoolSettings'
+              $ref: '#/components/schemas/PatchedSchoolSettingsUpdate'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedSchoolSettings'
+              $ref: '#/components/schemas/PatchedSchoolSettingsUpdate'
       security:
       - jwtAuth: []
       responses:
@@ -13242,6 +14730,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/Staff'
           description: ''
+        '409':
+          description: 'quota_exceeded: the school''s plan limit would be passed (`meta`
+            {metric, limit, usage, adding}).'
   /api/v1/staff-attendance:
     get:
       operationId: staff_attendance_list
@@ -13627,6 +15118,9 @@ paths:
       responses:
         '202':
           description: '{''data'': {''job_id'': str, ''status'': ''queued''}}'
+        '409':
+          description: 'quota_exceeded: the school''s plan limit would be passed (`meta`
+            {metric, limit, usage, adding}).'
   /api/v1/staff-qualifications/{id}:
     get:
       operationId: staff_qualifications_retrieve
@@ -14598,6 +16092,9 @@ paths:
       responses:
         '202':
           description: '{''data'': {''job_id'': str, ''status'': ''queued''}}'
+        '409':
+          description: 'quota_exceeded: the school''s plan limit would be passed (`meta`
+            {metric, limit, usage, adding}).'
   /api/v1/student-promotions:
     get:
       operationId: student_promotions_list
@@ -15323,6 +16820,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/Student'
           description: ''
+        '409':
+          description: 'quota_exceeded: the school''s plan limit would be passed (`meta`
+            {metric, limit, usage, adding}).'
   /api/v1/students/{id}:
     get:
       operationId: students_retrieve
@@ -16047,6 +17547,26 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/subscription:
+    get:
+      operationId: subscription_retrieve
+      description: |-
+        The school's plan, subscription status, trial end and limits.
+
+        Mixes in ``TenantScopedViewSetMixin`` for its tenant binding only, as
+        `SchoolSettingsView` does: it sets ``request.tenant`` from the caller's token.
+      summary: This school's own subscription and limits
+      tags:
+      - subscription
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionState'
+          description: ''
   /api/v1/teacher-subject-allocations:
     get:
       operationId: teacher_subject_allocations_list
@@ -18507,6 +20027,36 @@ components:
         * `running` - Running
         * `succeeded` - Succeeded
         * `failed` - Failed
+    BillingEventReceived:
+      type: object
+      properties:
+        received:
+          type: boolean
+        outcome:
+          $ref: '#/components/schemas/BillingOutcomeEnum'
+      required:
+      - outcome
+      - received
+    BillingOutcomeEnum:
+      enum:
+      - applied
+      - ignored
+      - unknown_ref
+      - no_subscription
+      type: string
+      description: |-
+        * `applied` - Applied
+        * `ignored` - Ignored
+        * `unknown_ref` - Unknown reference
+        * `no_subscription` - No live subscription
+    BillingPeriodEnum:
+      enum:
+      - monthly
+      - annual
+      type: string
+      description: |-
+        * `monthly` - Monthly
+        * `annual` - Annual
     BroadcastAudienceFilter:
       type: object
       description: The `audience_filter` keys `audience.resolve_audience` reads.
@@ -19564,6 +21114,20 @@ components:
       - defaulters
       type: string
       description: '* `defaulters` - defaulters'
+    Delete:
+      type: object
+      description: '`:suspend` and `:restore`: a reason is required (§11), and audited.'
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+        waive_export:
+          type: boolean
+          default: false
+          description: Delete a school that went live without a succeeded export of
+            its data.
+      required:
+      - reason
     DeliveryLog:
       type: object
       description: Read-only. `DeliveryLog` rows are written only by `core.notifications`.
@@ -20816,6 +22380,65 @@ components:
         * `paid` - Paid
         * `rejected` - Rejected
         * `reversed` - Reversed
+    ExportAccepted:
+      type: object
+      properties:
+        job_id:
+          type: string
+          format: uuid
+          description: Poll .../tenants/{tenant_pk}/jobs/{job_id}.
+        status:
+          type: string
+          description: queued, or the status of the export in flight.
+      required:
+      - job_id
+      - status
+    ExportDownload:
+      type: object
+      properties:
+        download_url:
+          type: string
+          description: A signed link to the archive.
+        expires_in:
+          type: integer
+          description: Seconds the link stays valid.
+      required:
+      - download_url
+      - expires_in
+    FeatureFlag:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        key:
+          type: string
+          readOnly: true
+          description: e.g. 'module.students'.
+        description:
+          type: string
+          readOnly: true
+        default_enabled:
+          type: boolean
+          readOnly: true
+          description: Resolved value when no tenant override applies.
+        is_kill_switch:
+          type: boolean
+          readOnly: true
+          description: When true, a tenant override can never turn this ON — only
+            the platform default can enable it. Overrides may still force it off.
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - default_enabled
+      - description
+      - id
+      - is_kill_switch
+      - key
+      - updated_at
     FeeDiscountStatusEnum:
       enum:
       - active
@@ -22408,6 +24031,76 @@ components:
           minItems: 1
       required:
       - student_ids
+    ImpersonateRequest:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          description: Why. Kept in the audit log, and shown to the school's owners
+            in their notice.
+          maxLength: 1000
+        duration_minutes:
+          type: integer
+          description: 1 to PLATFORM_IMPERSONATION_MAX_MINUTES; outside it, a 422.
+      required:
+      - duration_minutes
+      - reason
+      - user_id
+    ImpersonationExchange:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 200
+      required:
+      - code
+    ImpersonationExchangeResponse:
+      type: object
+      description: 'Schema only: an access token with no refresh token, valid until
+        the grant expires.'
+      properties:
+        access:
+          type: string
+        expires_in:
+          type: integer
+      required:
+      - access
+      - expires_in
+    ImpersonationGrantStarted:
+      type: object
+      description: 'Schema only: the grant, and the link that opens the school''s
+        dashboard as the user.'
+      properties:
+        grant_id:
+          type: string
+          format: uuid
+        expires_at:
+          type: string
+          format: date-time
+        handoff_url:
+          type: string
+          description: Single use, within PLATFORM_HANDOFF_CODE_TTL_SECONDS; the code
+            is its fragment.
+      required:
+      - expires_at
+      - grant_id
+      - handoff_url
+    ImpersonationSummary:
+      type: object
+      description: Who is acting as this user, and until when; the dashboard's banner
+        shows it.
+      properties:
+        by_name:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - by_name
+      - expires_at
     IncomeVsExpenseReportRow:
       type: object
       description: '`reports.income_vs_expense`: an income or expense account''s net
@@ -23092,6 +24785,10 @@ components:
       required:
       - identifier
       - password
+    LoginResponse:
+      oneOf:
+      - $ref: '#/components/schemas/SignedInResponse'
+      - $ref: '#/components/schemas/MfaChallengeResponse'
     ManualJournal:
       type: object
       description: '`POST /ledger-entries:post-journal` — §8''s hand-written journal
@@ -23423,6 +25120,92 @@ components:
       required:
       - already_unlocked
       - unlocked_rows
+    Me:
+      type: object
+      description: |-
+        `/auth/me`: the user, plus the impersonation the session runs under (ADR-0037).
+
+        ``impersonation`` is null for a normal session. It is read from the request, which the
+        authenticator annotated after checking the grant, so it is never stale.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+          nullable: true
+          description: School-issued login for students without email.
+        first_name:
+          type: string
+          readOnly: true
+        last_name:
+          type: string
+          readOnly: true
+        full_name:
+          type: string
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+        tenant:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        tenant_summary:
+          allOf:
+          - $ref: '#/components/schemas/TenantSummary'
+          readOnly: true
+          nullable: true
+        is_platform:
+          type: boolean
+          readOnly: true
+          description: Platform-scope principal (no tenant).
+        mfa_enabled:
+          type: boolean
+          readOnly: true
+        permissions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        roles:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        is_restricted_principal:
+          type: boolean
+          description: A student or guardian, so a client routes them to the portal
+            rather than guessing.
+          readOnly: true
+        impersonation:
+          allOf:
+          - $ref: '#/components/schemas/ImpersonationSummary'
+          nullable: true
+          readOnly: true
+      required:
+      - email
+      - first_name
+      - full_name
+      - id
+      - impersonation
+      - is_platform
+      - is_restricted_principal
+      - last_name
+      - mfa_enabled
+      - permissions
+      - phone
+      - roles
+      - tenant
+      - tenant_summary
+      - username
     Message:
       type: object
       description: One message in a thread, as its participants read it.
@@ -23608,6 +25391,72 @@ components:
       description: |-
         * `open` - Open
         * `closed` - Closed
+    MfaChallengeResponse:
+      type: object
+      description: 'Login''s answer for a user with MFA on: no token yet, a challenge
+        to verify; schema only.'
+      properties:
+        mfa_required:
+          type: boolean
+        mfa_token:
+          type: string
+          description: Signed and short-lived; send it to /auth/mfa:verify with a
+            code.
+      required:
+      - mfa_required
+      - mfa_token
+    MfaConfirm:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^\d{6}$
+      required:
+      - code
+    MfaConfirmResponse:
+      type: object
+      description: 'Schema only: MFA is on; the recovery codes are shown this once.'
+      properties:
+        access_token:
+          type: string
+        expires_in:
+          type: integer
+        user:
+          $ref: '#/components/schemas/User'
+        recovery_codes:
+          type: array
+          items:
+            type: string
+      required:
+      - access_token
+      - expires_in
+      - recovery_codes
+      - user
+    MfaEnrollResponse:
+      type: object
+      description: 'Schema only: the new secret, shown once, and the URI an authenticator
+        app scans.'
+      properties:
+        secret:
+          type: string
+        otpauth_uri:
+          type: string
+      required:
+      - otpauth_uri
+      - secret
+    MfaVerify:
+      type: object
+      properties:
+        mfa_token:
+          type: string
+        code:
+          type: string
+          pattern: ^\d{6}$
+        recovery_code:
+          type: string
+          maxLength: 64
+      required:
+      - mfa_token
     MyRegister:
       type: object
       description: One register the caller marks on a date. The period fields are
@@ -24170,6 +26019,79 @@ components:
       required:
       - body
       - subject
+    Onboarding:
+      type: object
+      description: 'The checklist: the school''s steps (omitting any whose module
+        is off) and completion.'
+      properties:
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/OnboardingStep'
+          readOnly: true
+        completed:
+          type: boolean
+          readOnly: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - completed
+      - completed_at
+      - steps
+    OnboardingStep:
+      type: object
+      description: |-
+        One step. Response only.
+
+        `count` is not read-only so that the schema marks it optional: it is the number of rows
+        meeting the step's rule, and the `profile` and `go_live` steps, which count nothing, omit it.
+      properties:
+        key:
+          allOf:
+          - $ref: '#/components/schemas/OnboardingStepKeyEnum'
+          readOnly: true
+        done:
+          type: boolean
+          readOnly: true
+        skipped:
+          type: boolean
+          readOnly: true
+        skippable:
+          type: boolean
+          readOnly: true
+        count:
+          type: integer
+          minimum: 0
+      required:
+      - done
+      - key
+      - skippable
+      - skipped
+    OnboardingStepKeyEnum:
+      enum:
+      - profile
+      - campuses
+      - academic_session
+      - classes
+      - subjects
+      - fee_structures
+      - staff_invites
+      - students
+      - go_live
+      type: string
+      description: |-
+        * `profile` - School profile
+        * `campuses` - Campuses
+        * `academic_session` - Academic session and terms
+        * `classes` - Classes and sections
+        * `subjects` - Subjects
+        * `fee_structures` - Fee structures
+        * `staff_invites` - Staff invitations
+        * `students` - Students
+        * `go_live` - Go live
     OutstandingAgingReportRow:
       type: object
       description: '`reports.outstanding_and_aging`: one student''s balance, bucketed
@@ -24697,6 +26619,27 @@ components:
                   type: string
                   nullable: true
                 page_size:
+                  type: integer
+    PaginatedFeatureFlagList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeatureFlag'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
                   type: integer
     PaginatedFeeHeadList:
       type: object
@@ -25244,6 +27187,48 @@ components:
                   type: integer
                 total_pages:
                   type: integer
+    PaginatedPlanList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Plan'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedPlatformTenantUserList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformTenantUser'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedPromotionBatchList:
       type: object
       properties:
@@ -25713,6 +27698,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TeacherSubstitution'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedTenantList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tenant'
         meta:
           type: object
           properties:
@@ -26814,6 +28820,15 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedFeatureFlagUpdate:
+      type: object
+      description: '`PATCH`: the platform default and the kill switch only; the key
+        and text are code.'
+      properties:
+        default_enabled:
+          type: boolean
+        is_kill_switch:
+          type: boolean
     PatchedFeeHead:
       type: object
       properties:
@@ -27496,6 +29511,20 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedOnboardingUpdate:
+      type: object
+      description: |-
+        `PATCH /onboarding`: exactly one of `confirm`, `skip` or `unskip`.
+
+        A known step the action does not apply to (confirming anything but `profile`, skipping a
+        step that is not skippable) is a 422 from the service, not a 400 here.
+      properties:
+        confirm:
+          $ref: '#/components/schemas/OnboardingStepKeyEnum'
+        skip:
+          $ref: '#/components/schemas/OnboardingStepKeyEnum'
+        unskip:
+          $ref: '#/components/schemas/OnboardingStepKeyEnum'
     PatchedPeriod:
       type: object
       description: |-
@@ -27552,6 +29581,56 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedPlanWrite:
+      type: object
+      description: |-
+        `POST` (every field but the optional ones) and `PATCH` (any subset; ``code`` fixed).
+
+        ``enabled_modules`` is required on create, with no empty default: a plan with no modules
+        switches every `module.*` key off for its schools, so it must be asked for (``[]``).
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        code:
+          type: string
+          description: Stable key; immutable.
+          maxLength: 50
+        description:
+          type: string
+        price_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        currency:
+          type: string
+          description: ISO 4217; per plan, none assumed.
+          maxLength: 3
+        billing_period:
+          $ref: '#/components/schemas/BillingPeriodEnum'
+        trial_days:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        enabled_modules:
+          type: array
+          items:
+            type: string
+            maxLength: 100
+        limits:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+            nullable: true
+        is_active:
+          type: boolean
+          description: Inactive plans take no new subscriber.
+        acknowledge_over_usage:
+          type: boolean
+          writeOnly: true
+          description: Lower a limit below a school's latest usage snapshot anyway;
+            without it that is a 409 limit_below_usage.
     PatchedPromotionDecision:
       type: object
       description: |-
@@ -27989,17 +30068,24 @@ components:
           type: string
           format: uuid
           nullable: true
-    PatchedSchoolSettings:
+    PatchedSchoolSettingsUpdate:
       type: object
       description: |-
-        School profile and academic configuration (module doc §16, singleton resource).
-
-        Backed by ``tenant_settings`` JSONB rather than its own table: the shape is
-        tenant-configurable (accreditation fields, holiday calendar, weekend definition)
-        and columns would force a migration per school that wants one more field.
+        `PATCH /school-settings`: every field optional. `slug`, `status` and `academic` are not
+        fields, so a body that sends them is ignored rather than written. `academic` is written only
+        by `/holiday-calendar` and `/attendance-settings`, each of which validates its own keys.
       properties:
-        branding: {}
-        academic: {}
+        name:
+          type: string
+          maxLength: 200
+        logo_file_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: A ready `school.logo` upload of this school; null removes the
+            logo.
+        branding:
+          description: Merged into the stored branding, key by key.
         timezone:
           type: string
           maxLength: 64
@@ -28442,6 +30528,29 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedSubscriptionUpdate:
+      type: object
+      description: '`PATCH`: any subset. The billing reference is mirrored on the
+        tenant, unique when set.'
+      properties:
+        billing_provider:
+          type: string
+          maxLength: 30
+        billing_provider_ref:
+          type: string
+          maxLength: 120
+        limits_override:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+            nullable: true
+          nullable: true
+        acknowledge_over_usage:
+          type: boolean
+          default: false
+          description: Lower a limit below the school's latest usage snapshot anyway;
+            without it that is a 409 limit_below_usage.
     PatchedTeacherAllocation:
       type: object
       properties:
@@ -28504,6 +30613,26 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedTenantUpdate:
+      type: object
+      description: '`PATCH`: any subset. The service refuses a slug change after `:provision`.'
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        slug:
+          type: string
+          maxLength: 63
+        contact_name:
+          type: string
+          maxLength: 200
+        contact_email:
+          type: string
+          format: email
+          maxLength: 254
+        contact_phone:
+          type: string
+          maxLength: 30
     PatchedTerm:
       type: object
       properties:
@@ -28898,6 +31027,227 @@ components:
       - sequence
       - start_time
       - updated_at
+    Plan:
+      type: object
+      description: A plan as the catalog shows it.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+          description: Stable key; immutable.
+        description:
+          type: string
+          readOnly: true
+        price_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          description: Per billing period.
+        currency:
+          type: string
+          readOnly: true
+          description: ISO 4217; per plan, none assumed.
+        billing_period:
+          allOf:
+          - $ref: '#/components/schemas/BillingPeriodEnum'
+          readOnly: true
+        trial_days:
+          type: integer
+          readOnly: true
+        enabled_modules:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        limits:
+          type: object
+          additionalProperties:
+            type: integer
+            nullable: true
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+          description: Inactive plans take no new subscriber.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - billing_period
+      - code
+      - created_at
+      - currency
+      - description
+      - enabled_modules
+      - id
+      - is_active
+      - limits
+      - name
+      - price_amount
+      - trial_days
+      - updated_at
+    PlanSummary:
+      type: object
+      description: 'The plan a subscription is on: what it costs and which modules
+        it enables.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+          description: Stable key; immutable.
+        name:
+          type: string
+          readOnly: true
+        price_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          description: Per billing period.
+        currency:
+          type: string
+          readOnly: true
+          description: ISO 4217; per plan, none assumed.
+        billing_period:
+          allOf:
+          - $ref: '#/components/schemas/BillingPeriodEnum'
+          readOnly: true
+        enabled_modules:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - billing_period
+      - code
+      - currency
+      - enabled_modules
+      - id
+      - name
+      - price_amount
+    PlanWrite:
+      type: object
+      description: |-
+        `POST` (every field but the optional ones) and `PATCH` (any subset; ``code`` fixed).
+
+        ``enabled_modules`` is required on create, with no empty default: a plan with no modules
+        switches every `module.*` key off for its schools, so it must be asked for (``[]``).
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        code:
+          type: string
+          description: Stable key; immutable.
+          maxLength: 50
+        description:
+          type: string
+        price_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        currency:
+          type: string
+          description: ISO 4217; per plan, none assumed.
+          maxLength: 3
+        billing_period:
+          $ref: '#/components/schemas/BillingPeriodEnum'
+        trial_days:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        enabled_modules:
+          type: array
+          items:
+            type: string
+            maxLength: 100
+        limits:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+            nullable: true
+        is_active:
+          type: boolean
+          description: Inactive plans take no new subscriber.
+        acknowledge_over_usage:
+          type: boolean
+          writeOnly: true
+          description: Lower a limit below a school's latest usage snapshot anyway;
+            without it that is a 409 limit_below_usage.
+      required:
+      - code
+      - currency
+      - enabled_modules
+      - name
+      - price_amount
+    PlatformReport:
+      type: object
+      properties:
+        key:
+          type: string
+        title:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+        sections:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: object
+              additionalProperties: {}
+          description: Named tables; every row of a section has the same keys (platform-admin
+            §7.9).
+      required:
+      - generated_at
+      - key
+      - sections
+      - title
+    PlatformTenantUser:
+      type: object
+      description: 'A school user the console may impersonate: who, and their roles''
+        slugs.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        roles:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - email
+      - id
+      - name
+      - roles
     PortalChild:
       type: object
       properties:
@@ -29359,6 +31709,15 @@ components:
           type: integer
       required:
       - updated
+    Provision:
+      type: object
+      properties:
+        plan_code:
+          type: string
+          nullable: true
+          description: 'An active plan''s code: the school trials on it, for the plan''s
+            trial length. Without one it trials with no plan. Unknown or inactive:
+            422.'
     PublicBranding:
       type: object
       description: The renderer's `TenantBranding` keys; a value failing its pattern
@@ -30289,6 +32648,15 @@ components:
         * `long_answer` - Long answer
         * `fill_blank` - Fill in the blank
         * `numerical` - Numerical
+    Reason:
+      type: object
+      description: '`:suspend` and `:restore`: a reason is required (§11), and audited.'
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - reason
     Receipt:
       type: object
       properties:
@@ -30500,6 +32868,19 @@ components:
       - roll_number
       - student_id
       - student_name
+    Reinstate:
+      type: object
+      properties:
+        trial_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'Required to reinstate on a trial: when there is no live subscription,
+            or it is trialing. Must be in the future.'
+        reason:
+          type: string
+          default: ''
+          maxLength: 500
     RelationshipEnum:
       enum:
       - father
@@ -31368,24 +33749,47 @@ components:
     SchoolSettings:
       type: object
       description: |-
-        School profile and academic configuration (module doc §16, singleton resource).
+        School profile and academic configuration, as `GET` and `PATCH` return it.
 
-        Backed by ``tenant_settings`` JSONB rather than its own table: the shape is
-        tenant-configurable (accreditation fields, holiday calendar, weekend definition)
-        and columns would force a migration per school that wants one more field.
+        `name` is the tenant's own name and `logo_file_id` a real column; `branding` and
+        `academic` live in `tenant_settings` JSONB, because their shape is tenant-configurable and
+        columns would force a migration per school that wants one more field.
       properties:
-        branding: {}
-        academic: {}
+        name:
+          type: string
+          readOnly: true
+        logo_file_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        logo_url:
+          type: string
+          readOnly: true
+          nullable: true
+          description: A short-lived signed link to the logo.
+        branding:
+          readOnly: true
+        academic:
+          readOnly: true
         timezone:
           type: string
-          maxLength: 64
+          readOnly: true
         locale:
           type: string
-          maxLength: 10
+          readOnly: true
         currency:
           type: string
-          maxLength: 3
-          minLength: 3
+          readOnly: true
+      required:
+      - academic
+      - branding
+      - currency
+      - locale
+      - logo_file_id
+      - logo_url
+      - name
+      - timezone
     Section:
       type: object
       properties:
@@ -31604,6 +34008,21 @@ components:
         * `processing` - Processing
         * `completed` - Completed
         * `failed` - Failed
+    SignedInResponse:
+      type: object
+      description: A completed sign-in (login without MFA, or ``/auth/mfa:verify``);
+        schema only.
+      properties:
+        access_token:
+          type: string
+        expires_in:
+          type: integer
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+      - access_token
+      - expires_in
+      - user
     SlotSubstitution:
       type: object
       description: |-
@@ -33130,6 +35549,162 @@ components:
         * `core` - Core
         * `elective` - Elective
         * `co_curricular` - Co-curricular
+    Subscription:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        plan:
+          allOf:
+          - $ref: '#/components/schemas/PlanSummary'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SubscriptionStatusEnum'
+          readOnly: true
+        current_period_start:
+          type: string
+          format: date-time
+          readOnly: true
+        current_period_end:
+          type: string
+          format: date-time
+          readOnly: true
+        canceled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        billing_provider:
+          type: string
+          readOnly: true
+          description: The billing adapter's key.
+        billing_provider_ref:
+          type: string
+          readOnly: true
+          description: The provider's subscription or customer id; mirrored on the
+            tenant.
+        limits_override:
+          type: object
+          additionalProperties:
+            type: integer
+            nullable: true
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - billing_provider
+      - billing_provider_ref
+      - canceled_at
+      - created_at
+      - current_period_end
+      - current_period_start
+      - id
+      - limits_override
+      - plan
+      - status
+      - updated_at
+    SubscriptionActivate:
+      type: object
+      properties:
+        plan_code:
+          type: string
+          nullable: true
+          description: Required when the school has no live subscription (a paid sign-up);
+            refused when it has one (use `:change-plan`).
+          maxLength: 50
+        current_period_start:
+          type: string
+          format: date-time
+        current_period_end:
+          type: string
+          format: date-time
+          description: After the start.
+        acknowledge_over_usage:
+          type: boolean
+          default: false
+          description: A paid sign-up onto a plan whose limits are below the school's
+            latest usage snapshot goes ahead anyway; without it that is a 409 limit_below_usage.
+      required:
+      - current_period_end
+      - current_period_start
+    SubscriptionChangePlan:
+      type: object
+      properties:
+        plan_code:
+          type: string
+          maxLength: 50
+        acknowledge_over_usage:
+          type: boolean
+          default: false
+          description: Move to a plan whose limits sit below the school's latest usage
+            snapshot anyway; without it that is a 409 limit_below_usage.
+      required:
+      - plan_code
+    SubscriptionPayment:
+      type: object
+      properties:
+        paid_through:
+          type: string
+          format: date-time
+          description: The end of the period this payment covers; after now and the
+            current end.
+      required:
+      - paid_through
+    SubscriptionState:
+      type: object
+      description: 'A school''s billing state: its lifecycle, its live subscription
+        and its limits.'
+      properties:
+        tenant_status:
+          allOf:
+          - $ref: '#/components/schemas/TenantStatusEnum'
+          readOnly: true
+        trial_ends_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        subscription:
+          allOf:
+          - $ref: '#/components/schemas/Subscription'
+          readOnly: true
+          nullable: true
+          description: The live subscription; null without one.
+        limits:
+          type: object
+          additionalProperties:
+            type: integer
+            nullable: true
+          readOnly: true
+          description: 'Every quota metric: the plan''s limit, or the negotiated override;
+            null is unlimited.'
+      required:
+      - limits
+      - subscription
+      - tenant_status
+      - trial_ends_at
+    SubscriptionStatusEnum:
+      enum:
+      - trialing
+      - active
+      - past_due
+      - canceled
+      type: string
+      description: |-
+        * `trialing` - Trialing
+        * `active` - Active
+        * `past_due` - Past due
+        * `canceled` - Canceled
     SubstituteCandidate:
       type: object
       description: A teacher free to cover the slot that day (`services.free_substitutes`).
@@ -33368,6 +35943,191 @@ components:
         * `declined` - Declined
         * `completed` - Completed
         * `cancelled` - Cancelled
+    Tenant:
+      type: object
+      description: 'A school as the console shows it: identity, contact and lifecycle
+        columns.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        slug:
+          type: string
+          readOnly: true
+          description: Wildcard subdomain label.
+          pattern: ^[-a-zA-Z0-9_]+$
+        status:
+          allOf:
+          - $ref: '#/components/schemas/TenantStatusEnum'
+          readOnly: true
+        contact_name:
+          type: string
+          readOnly: true
+          description: Primary commercial contact.
+        contact_email:
+          type: string
+          format: email
+          readOnly: true
+          description: The owner invite's target.
+        contact_phone:
+          type: string
+          readOnly: true
+        timezone:
+          type: string
+          readOnly: true
+        locale:
+          type: string
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        trial_ends_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        provisioned_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: When `:provision`'s seed transaction committed.
+        suspended_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        deprovision_after:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: End of the retention window a deprovision starts.
+        current_plan:
+          type: string
+          readOnly: true
+          description: The live plan's code.
+        subscription_status:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - contact_email
+      - contact_name
+      - contact_phone
+      - created_at
+      - currency
+      - current_plan
+      - deprovision_after
+      - id
+      - locale
+      - name
+      - provisioned_at
+      - slug
+      - status
+      - subscription_status
+      - suspended_at
+      - timezone
+      - trial_ends_at
+      - updated_at
+    TenantCreate:
+      type: object
+      description: The slug's rules (format, reserved, unique) are the service's,
+        `services.slug_errors`.
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        slug:
+          type: string
+          description: The subdomain label. Fixed once the school is provisioned.
+          maxLength: 63
+        contact_name:
+          type: string
+          maxLength: 200
+        contact_email:
+          type: string
+          format: email
+          description: Where `:provision` invites the school's owner.
+          maxLength: 254
+        contact_phone:
+          type: string
+          maxLength: 30
+      required:
+      - contact_email
+      - contact_name
+      - name
+      - slug
+    TenantFeatureOverride:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        flag:
+          type: string
+          readOnly: true
+        enabled:
+          type: boolean
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: Null means the override never expires.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+      required:
+      - created_at
+      - created_by
+      - enabled
+      - expires_at
+      - flag
+      - id
+      - reason
+    TenantFeatureOverrideCreate:
+      type: object
+      properties:
+        flag:
+          type: string
+          description: e.g. 'module.students'.
+        enabled:
+          type: boolean
+        reason:
+          type: string
+          description: 'Why the school gets it: pilot, support, commercial.'
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'Null or absent: the override never lapses.'
+      required:
+      - enabled
+      - flag
+      - reason
     TenantStatusEnum:
       enum:
       - provisioning
@@ -33384,6 +36144,103 @@ components:
         * `past_due` - Past due
         * `suspended` - Suspended
         * `deprovisioned` - Deprovisioned
+    TenantSummary:
+      type: object
+      description: 'The caller''s school, as a client shows it: its name and subdomain
+        label.'
+      properties:
+        name:
+          type: string
+          readOnly: true
+        slug:
+          type: string
+          readOnly: true
+          description: Wildcard subdomain label.
+          pattern: ^[-a-zA-Z0-9_]+$
+      required:
+      - name
+      - slug
+    TenantUsage:
+      type: object
+      description: The school's latest snapshot (null before its first) and its effective
+        limits.
+      properties:
+        snapshot:
+          allOf:
+          - $ref: '#/components/schemas/TenantUsageSnapshot'
+          readOnly: true
+          nullable: true
+        limits:
+          type: object
+          additionalProperties:
+            type: integer
+            nullable: true
+          readOnly: true
+          description: Every quota metric's effective limit; null is unlimited. `storage_gb`
+            is GiB.
+      required:
+      - limits
+      - snapshot
+    TenantUsageSnapshot:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        taken_at:
+          type: string
+          format: date-time
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/TenantStatusEnum'
+          readOnly: true
+        plan_code:
+          type: string
+          readOnly: true
+          description: The live plan's code; blank for none.
+        mrr_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          description: The plan's price per month while paying (active or past due);
+            0 otherwise.
+        currency:
+          type: string
+          readOnly: true
+        students:
+          type: integer
+          readOnly: true
+        staff:
+          type: integer
+          readOnly: true
+        storage_bytes:
+          type: integer
+          readOnly: true
+        impersonations_30d:
+          type: integer
+          readOnly: true
+          nullable: true
+          description: Impersonation grants in the last 30 days (PR E).
+        modules_enabled:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - currency
+      - id
+      - impersonations_30d
+      - modules_enabled
+      - mrr_amount
+      - plan_code
+      - staff
+      - status
+      - storage_bytes
+      - students
+      - taken_at
     Term:
       type: object
       properties:
@@ -33958,6 +36815,11 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        tenant_summary:
+          allOf:
+          - $ref: '#/components/schemas/TenantSummary'
+          readOnly: true
+          nullable: true
         is_platform:
           type: boolean
           readOnly: true
@@ -33993,6 +36855,7 @@ components:
       - phone
       - roles
       - tenant
+      - tenant_summary
       - username
     VerificationStatusEnum:
       enum:
