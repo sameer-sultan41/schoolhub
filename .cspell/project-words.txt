@@ -33,6 +33,7 @@ axllent
 barcoded
 baselined
 bcher
+Buildx
 bücher
 Bibi
 Bilal
@@ -44,6 +45,7 @@ Brien
 bursty
 BYPASSRLS
 bytea
+cacheonly
 chainguard
 Chandni
 chartable
@@ -256,6 +258,7 @@ tablename
 tableowner
 Talha
 telematics
+tflint
 tfvars
 timestamptz
 toggleable

@@ -73,6 +73,40 @@ variable "waf_rate_limit_per_5min" {
   default     = 10000
 }
 
+variable "waf_rate_limit_exempt_cidrs" {
+  description = "IPv4 CIDRs the WAF rate rule skips: the platform's own egress (NAT EIPs as /32s), which carries every renderer read and revalidation webhook. The managed rule groups still apply to them. Empty exempts nothing."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for cidr in var.waf_rate_limit_exempt_cidrs : can(cidrnetmask(cidr))])
+    error_message = "waf_rate_limit_exempt_cidrs must be IPv4 CIDRs, e.g. 203.0.113.10/32."
+  }
+}
+
+variable "origin_verify_versions" {
+  description = "Generations of the X-Origin-Verify secret the ALB accepts. One normally; two only mid-rotation (infra/runbooks/rotate-origin-verify-header.md). Adding a generation creates a new random value; removing one destroys it."
+  type        = list(string)
+  default     = ["1"]
+
+  validation {
+    # Two is also the most the ALB rule can hold beside three host values (five per rule).
+    condition     = length(var.origin_verify_versions) >= 1 && length(var.origin_verify_versions) <= 2 && length(distinct(var.origin_verify_versions)) == length(var.origin_verify_versions)
+    error_message = "origin_verify_versions must hold one or two distinct generations."
+  }
+}
+
+variable "origin_verify_active_version" {
+  description = "The generation CloudFront sends. Must be in origin_verify_versions."
+  type        = string
+  default     = "1"
+
+  validation {
+    condition     = contains(var.origin_verify_versions, var.origin_verify_active_version)
+    error_message = "origin_verify_active_version must be one of origin_verify_versions."
+  }
+}
+
 variable "log_bucket_domain_name" {
   description = "S3 bucket domain for CloudFront access logs. Empty disables access logging."
   type        = string

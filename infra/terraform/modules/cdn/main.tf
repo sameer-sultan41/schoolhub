@@ -32,6 +32,10 @@ terraform {
       version               = "~> 6.0"
       configuration_aliases = [aws.us_east_1]
     }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
+    }
   }
 }
 
@@ -41,8 +45,9 @@ locals {
     Module      = "cdn"
   })
 
-  alb_origin_id   = "alb-${var.name_prefix}"
-  media_origin_id = "s3-${var.uploads_bucket_id}"
+  alb_origin_id             = "alb-${var.name_prefix}"
+  origin_verify_header_name = "X-Origin-Verify"
+  media_origin_id           = "s3-${var.uploads_bucket_id}"
 
   wildcard_domain = "*.${var.platform_domain}"
 
@@ -95,6 +100,23 @@ resource "aws_acm_certificate_validation" "this" {
 
   certificate_arn         = aws_acm_certificate.this.arn
   validation_record_fqdns = [for r in aws_route53_record.cert_validation : r.fqdn]
+}
+
+# -----------------------------------------------------------------------------
+# Origin header secret — proves a request to the ALB came through this distribution.
+# -----------------------------------------------------------------------------
+# The ALB's prefix list admits every CloudFront distribution, anyone's. CloudFront
+# sends this secret on every ALB origin request and the listener forwards only
+# requests carrying it (AWS "Restrict access to Application Load Balancers").
+# One value per generation; two exist only during a rotation
+# (infra/runbooks/rotate-origin-verify-header.md).
+resource "random_password" "origin_verify" {
+  for_each = toset(var.origin_verify_versions)
+
+  length  = 64
+  special = false
+  # The ALB compares header values case-insensitively, so upper case adds nothing.
+  upper = false
 }
 
 # -----------------------------------------------------------------------------
@@ -251,6 +273,12 @@ resource "aws_cloudfront_distribution" "this" {
     origin_id   = local.alb_origin_id
     domain_name = var.alb_domain_name
 
+    # The active generation only; the ALB accepts every generation in origin_verify_versions.
+    custom_header {
+      name  = local.origin_verify_header_name
+      value = random_password.origin_verify[var.origin_verify_active_version].result
+    }
+
     custom_origin_config {
       http_port                = 80
       https_port               = 443
@@ -390,6 +418,22 @@ resource "aws_route53_record" "wildcard_ipv6" {
 # -----------------------------------------------------------------------------
 # WAF
 # -----------------------------------------------------------------------------
+# The platform's own egress. Renderer reads and revalidation webhooks reach the API and
+# the renderer through CloudFront from the NAT addresses, so without this the rate rule
+# would count every school's traffic against one IP.
+resource "aws_wafv2_ip_set" "rate_limit_exempt" {
+  count    = var.enable_waf && length(var.waf_rate_limit_exempt_cidrs) > 0 ? 1 : 0
+  provider = aws.us_east_1
+
+  name               = "${var.name_prefix}-rate-limit-exempt"
+  description        = "Platform egress (NAT) addresses the rate rule skips."
+  scope              = "CLOUDFRONT"
+  ip_address_version = "IPV4"
+  addresses          = var.waf_rate_limit_exempt_cidrs
+
+  tags = local.tags
+}
+
 resource "aws_wafv2_web_acl" "this" {
   count    = var.enable_waf ? 1 : 0
   provider = aws.us_east_1
@@ -413,6 +457,20 @@ resource "aws_wafv2_web_acl" "this" {
       rate_based_statement {
         limit              = var.waf_rate_limit_per_5min
         aggregate_key_type = "IP"
+
+        # Rate-limit everything except the platform's egress; the managed rules still apply.
+        dynamic "scope_down_statement" {
+          for_each = aws_wafv2_ip_set.rate_limit_exempt
+          content {
+            not_statement {
+              statement {
+                ip_set_reference_statement {
+                  arn = scope_down_statement.value.arn
+                }
+              }
+            }
+          }
+        }
       }
     }
 
