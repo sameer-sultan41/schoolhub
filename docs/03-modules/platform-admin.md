@@ -3,7 +3,7 @@
 > **Agent Context** — Load this block first.
 > **Summary:** The platform (SaaS-operator) scope above all tenants: tenant lifecycle (provisioning → trial → active → suspension → deletion), plans/subscriptions and billing of schools, feature flags, usage tracking and quotas, the school onboarding wizard, legacy-data migration/import, platform-level aggregate reporting, and audited impersonation. Used only by platform roles — never by tenant users. Implements scope §10 and the platform items of §22.
 > **Co-load with:** `../02-architecture/multi-tenancy.md` · `../02-architecture/auth-and-rbac.md` · `../05-database/entities/tenancy.md`
-> **Owns entities:** `tenants`, `tenant_settings`, `plans`, `subscriptions`, `feature_flags`, `tenant_feature_overrides`, `custom_domains`
+> **Owns entities:** `tenants`, `tenant_settings`, `plans`, `subscriptions`, `feature_flags`, `tenant_feature_overrides` (`custom_domains` moved to website-cms; see §15)
 > **Depends on modules:** all tenant modules (flag/quota enforcement targets), reporting-analytics (boundary), website-cms (domain/suspension effects)
 
 ## 1. Purpose
@@ -70,6 +70,7 @@ Every operator signs in with password **and** TOTP ([auth-and-rbac §1](../02-ar
 - **Flags:** override expiry dates; flag audit trail; percentage rollouts for gradual feature releases *(recommendation)*.
 - **Quotas:** per-quota grace thresholds (AI tokens warn at 80%, ai-governance.md §5); AI token budgets enforced at the AI gateway; storage measured nightly.
 - **Migration:** reusable mapping templates per source system; AI-assisted column mapping (`AI-PLA-01`); imports run as background jobs with per-row error files.
+- **Custom domains:** not a platform-admin sub-feature. Binding, verification, TLS status and the domain lifecycle belong to [website-cms](website-cms.md) (§15 says why); this module keeps only the plan-gating of custom domains, which waits on the plan resolver.
 
 ## 7. Workflows
 
@@ -212,7 +213,7 @@ Support agent requests elevation (tenant, target user, reason) → grant issued 
   - `usage`: `distribution` (per counted metric: schools, min, median, nearest-rank p90, max; `storage_gb` in GiB), `quota_pressure` (each school and metric at or above `PLATFORM_QUOTA_WARN_RATIO` of its plan's limit, highest first; a limit of 0 counts as soon as anything is in use, with no ratio; per-school overrides are not read) and `adoption` (schools with each `module.*` key on, per plan, beside the plan's school count). Trial, active, past-due and suspended schools count.
 - **`:export`** (`apps/platform_admin/export/`). `POST /platform/tenants/{id}:export` binds the school, and creates a `BackgroundJob` the school owns (`job_type = "tenant_export"`, the type `:delete` looks for) or answers the one already queued or running. The school's row is locked first, so two concurrent calls never both create a job; a job in flight longer than `PLATFORM_EXPORT_TIME_LIMIT_SECONDS` (default 4 h) is marked failed (its worker was lost) and replaced. The task (`apps.platform_admin.tasks.export_tenant`, `bulk` queue, hard time limit `PLATFORM_EXPORT_TIME_LIMIT_SECONDS` and a soft limit a minute earlier) builds a zip on the worker's temporary disk:
   - `data/<table>.csv` for every tenant-owned table (`tenant_owned_tables()`), plus `tenant_settings`, `users` and `user_roles`, the school's rows only, each table streamed from a server-side cursor in its own bound transaction;
-  - every column except credentials and secrets (`EXPORT_DENIED_FIELDS`: `password`, `token`, `refresh`, `access`, `secret`, `api_key`, `otp`, `cvv`, `token_hash`, `mfa_secret`, `code_hash`, `credentials_ciphertext`, `callback_token`) and any binary column. The school's personal records (`national_id`, `medical_notes`, bank fields) are kept: the school owns them, and the archive is protected by the export key and the audited download. Cells are neutralised against spreadsheet formulas;
+  - every column except credentials and secrets (`EXPORT_DENIED_FIELDS`: `password`, `token`, `refresh`, `access`, `secret`, `api_key`, `otp`, `cvv`, `token_hash`, `mfa_secret`, `code_hash`, `credentials_ciphertext`, `callback_token`, `verification_token`) and any binary column. The school's personal records (`national_id`, `medical_notes`, bank fields) are kept: the school owns them, and the archive is protected by the export key and the audited download. Cells are neutralised against spreadsheet formulas;
   - `files/<file id>-<name>`, the bytes of each of the school's ready files, earlier export archives aside; a file whose stored object is missing is listed in the result's `missing_files` instead of failing the export.
 
   The archive is streamed to storage under `tenants/{id}/` and registered as the school's file with purpose `platform.tenant-export` (module-gated, so the school's own `/files` routes never list or sign it). The job's `result` is `{result_file_id, tables, rows, files, missing_files}`, and a success writes a system audit row `export_succeeded` carrying `{tables, rows, files, missing_files}` (SEC-17.5's row count). A failure, the soft time limit included, marks the job `failed` with the error.
@@ -289,7 +290,8 @@ Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md). Platform AI fea
 Full column specs in [`../05-database/entities/tenancy.md`](../05-database/entities/tenancy.md).
 
 - **Platform-scope (no `tenant_id`):** `tenants`, `plans`, `feature_flags`, `billing_event_receipts` (the webhook's idempotency record), `tenant_usage_snapshots` (aggregate usage per school, append-only; it has a `tenant_id` foreign key but no RLS), `impersonation_grants` (§7.3; a `tenant_id` foreign key, no RLS).
-- **Tenant-scoped:** `tenant_settings` (1:1 with tenant), `subscriptions`, `tenant_feature_overrides`, `custom_domains` (bound via website-cms UI, owned here for lifecycle/TLS).
+- **Tenant-scoped:** `tenant_settings` (1:1 with tenant), `subscriptions`, `tenant_feature_overrides`.
+- **Moved to website-cms:** `custom_domains` and the platform-scope `custom_domain_routes`, with their lifecycle and TLS status. The `website.custom-domain.*` keys and the public website are their only users, and adding them to the tenancy app would collide with this module's own in-flight `core.tenancy` migrations (website-cms plan, decision 7). The columns stay documented in [`tenancy.md`](../05-database/entities/tenancy.md).
 - **Shared platform primitives referenced, not owned by this module:** `users`, `roles`, `permissions`, `role_permissions`, `user_roles`, `audit_logs`, `files`, `webhooks`, `webhook_deliveries`, `background_jobs` (defined in the same entity file; owned by the auth/platform core).
 
 ## 16. API Requirements
@@ -354,7 +356,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 | Module | Direction | What is shared |
 | ------ | --------- | -------------- |
 | all tenant modules | outbound | Feature-flag and quota enforcement; module enablement per plan |
-| website-cms | outbound | Suspension notice on public sites; custom-domain lifecycle |
+| website-cms | outbound | Suspension notice on public sites; plan-gating of custom domains (the domain lifecycle itself is website-cms's, §15) |
 | reporting-analytics | boundary | Tenant reporting stays tenant-side; platform aggregates stay here |
 | fees-finance | none (namesake only) | School-side fee billing is unrelated to platform subscription billing |
 | student-management / staff-management / examinations / fees-finance | outbound | Import pipelines write into these modules' entities under their validations |

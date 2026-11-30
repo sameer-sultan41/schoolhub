@@ -519,6 +519,8 @@
 
 - **Mistake.** The AI gateway plan made `FinanceReportSummaryView` `non_atomic_requests` so the provider call holds no transaction, but the tenant binding is a `SET LOCAL`: with no transaction around `initial()`, the role and flag reads ran unbound (caught in Task 1's report, before Task 2 built the view). `TestCase` hid it: its test-wide transaction keeps the binding alive, and `force_login` gives the middleware a session production lacks.
 - **Check.** On a `non_atomic_requests` view, wrap `initial()` in `transaction.atomic()` and every database read in `tenant_atomic`, then call the long external step with nothing open (`FinanceReportSummaryView` is the pattern). Prove it with a `TransactionTestCase` that authenticates by token only (`test_report_summary_commit.py`). Its error-path `TestCase` tests need production's rollback: L67.
+- **Mistake (again, website CMS A3).** The `ensure_default_site` race test ran each thread's call under `tenant_context` with `transaction.atomic()` opened inside it. In a `TransactionTestCase` thread nothing is open, so the `SET LOCAL` ran in autocommit and unwound at once; the call then ran unbound. `TestCase` would have hidden it again.
+- **Check (tests).** In a `TransactionTestCase`, and in every thread a test starts, bind with `tenant_atomic(tenant.id)`, never a bare `tenant_context`: it opens the transaction first and binds inside it (`website_cms/tests/test_default_site.py`, `core/rbac/tests/test_concurrency.py`).
 
 ### L69. Hand `scope_queryset` a QuerySet, never a Manager
 
@@ -606,6 +608,31 @@
 
 - **Mistake.** The live onboarding journey closed `BulkImportDialog` with `getByRole("button", { name: "Close" })` after the job finished. The footer button and the corner X are both named "Close" then, so Playwright's strict mode failed the run that only the live lane exercises (e2e-live run 45129296839, fixed in `23ad56cd`, PR H #194).
 - **Check.** To close a dialog that may show both a footer "Close" and the corner X, press Escape and assert the dialog is hidden. Do not name a "Close" button inside it.
+
+### L86. Canonicalise an id when it is written, if anything later compares or text-matches it
+
+- **Mistake.** Website navigation stored a page target as sent, so an uppercase id never equalled `str(page.id)` and the page-in-use guard let a linked page be archived (A4 review). PR A then stored section image ids as sent: the visibility pre-filter text-matches canonical ids, so an uppercase or `urn:` spelling left a published image private, and the public-file route's `<uuid:>` converter rejects uppercase (PR A change review).
+- **Check.** For every id kept inside a JSON or text column, find each reader that compares it (`==`, `in`, a SQL text match, a URL converter) and rewrite the value as `str(UUID(value))` in the one validation path every write passes through. Test it with an uppercase and an unhyphenated spelling, and assert the stored value and the reader's outcome (the guard refuses, the file goes public).
+
+### L87. A reference provider narrows to the candidate ids; it never scans every published row
+
+- **Mistake.** The first `page_section_files` provider loaded and schema-walked every visible section of every published page on each `sync_file_visibility` call, whichever file was asked about, so one image change cost a walk of the whole site (website CMS A2 review, `6b65e241`).
+- **Check.** A provider for `core.files.visibility` (or any "who still references X" lookup) filters its query on the ids it was handed (`id__in`, or a text pre-filter that is a superset, then an exact confirm) and returns early on an empty set. Test that a row not mentioning a candidate is neither loaded nor walked (`website_cms/tests/test_validation.py`, `SyncVisibilityTests`).
+
+### L88. A view that pins `authentication_classes` misses what the default later checks
+
+- **Mistake.** Website CMS PR A's staff views set `authentication_classes = [JWTAuthentication]`, equal to the default at the time. Main then made the default `ImpersonationAwareJWTAuthentication` (ADR-0037), so on those views an ended impersonation token still authenticated; only drf-spectacular's duplicate `jwtAuth` warning showed it, at the merge.
+- **Check.** A staff view keeps the default `authentication_classes`. Set it only to replace authentication (`[]` for a signed webhook, `MachineTokenAuthentication` for a machine client), and `grep -rn "authentication_classes" apps/api/apps` after merging main.
+
+### L89. Overriding a `TenantScopedViewSetMixin` hook must call `super()`, and be tested for what the mixin writes
+
+- **Mistake.** The staff `perform_update` override handled the website photo sync and skipped the mixin's own `perform_update`, so a `PATCH` stopped stamping `updated_by` and writing its audit row (website CMS PR B change review, fixed in `c2b3b954`). Nothing failed: the response was a normal 200.
+- **Check.** An override of `perform_create`, `perform_update` or `perform_destroy` calls `super()` (or reproduces the stamp and audit call on purpose, with a comment). Its test asserts `updated_by` equals the caller and that an `AuditLog` row exists for the record (`staff/tests/test_website.py`, `StaffWriteTests`).
+
+### L90. A user-supplied value bound for a bounded column, a parser that can raise or a header is validated in the service, as a 422
+
+- **Mistake.** Three times in website CMS PR B a value reached something that could not take it: a gallery embed URL over the `varchar(500)` column and one that made `urlsplit` raise (B1, a 500), page rules held only in a serializer so a second caller skipped them (B2), and a contact subject of 200 characters that overflowed `Notification.title` once the notice prefix was added, so the notify task died and nobody was told (change review).
+- **Check.** For every field a caller supplies, name where it ends up (a `max_length` column, `urlsplit`/`UUID`/`json` parsing, an email subject or other header, a title with a prefix) and enforce that limit in the service as a field-keyed `DomainRuleViolation`, so no caller can bypass it. Where text is derived (prefix, truncation), compute the budget from one constant and test the maximum-length input end to end.
 
 ## 4. Adding a lesson
 

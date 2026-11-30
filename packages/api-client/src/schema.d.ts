@@ -1095,6 +1095,99 @@ export interface paths {
         patch: operations["classes_partial_update"];
         trace?: never;
     };
+    "/api/v1/contact-submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `contact-submissions`: the inbox. Rows arrive from the public form, never from staff. */
+        get: operations["contact_submissions_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contact-submissions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `contact-submissions`: the inbox. Rows arrive from the public form, never from staff. */
+        get: operations["contact_submissions_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description `contact-submissions`: the inbox. Rows arrive from the public form, never from staff. */
+        patch: operations["contact_submissions_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/custom-domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `custom-domains`: claim, verify, choose the primary, remove. */
+        get: operations["custom_domains_list"];
+        put?: never;
+        /** @description `custom-domains`: claim, verify, choose the primary, remove. */
+        post: operations["custom_domains_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/custom-domains/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description `custom-domains`: claim, verify, choose the primary, remove. */
+        delete: operations["custom_domains_destroy"];
+        options?: never;
+        head?: never;
+        /** @description `custom-domains`: claim, verify, choose the primary, remove. */
+        patch: operations["custom_domains_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/custom-domains/{id}:verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description `POST /custom-domains/{id}:verify`: check DNS now and activate on success.
+         *
+         *     Not wrapped in ATOMIC_REQUESTS: each database step opens its own `tenant_atomic`
+         *     and the DNS lookup runs between them (ADR-0034).
+         */
+        post: operations["custom_domains_:verify_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/delivery-logs": {
         parameters: {
             query?: never;
@@ -2459,6 +2552,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gallery-albums": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `gallery-albums`: albums of images and video embeds with a publish workflow. */
+        get: operations["gallery_albums_list"];
+        put?: never;
+        /** @description `gallery-albums`: albums of images and video embeds with a publish workflow. */
+        post: operations["gallery_albums_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gallery-albums/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `gallery-albums`: albums of images and video embeds with a publish workflow. */
+        get: operations["gallery_albums_retrieve"];
+        put?: never;
+        post?: never;
+        /** @description `gallery-albums`: albums of images and video embeds with a publish workflow. */
+        delete: operations["gallery_albums_destroy"];
+        options?: never;
+        head?: never;
+        /** @description `gallery-albums`: albums of images and video embeds with a publish workflow. */
+        patch: operations["gallery_albums_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/gallery-albums/{id}/gallery-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `gallery-items`: the ordered media of one album. */
+        get: operations["gallery_albums_gallery_items_list"];
+        put?: never;
+        /** @description `gallery-items`: the ordered media of one album. */
+        post: operations["gallery_albums_gallery_items_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gallery-albums/{id}/gallery-items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description `gallery-items`: the ordered media of one album. */
+        delete: operations["gallery_albums_gallery_items_destroy"];
+        options?: never;
+        head?: never;
+        /** @description `gallery-items`: the ordered media of one album. */
+        patch: operations["gallery_albums_gallery_items_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/gallery-albums/{id}/gallery-items:reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description `gallery-items`: the ordered media of one album. */
+        patch: operations["gallery_albums_gallery_items:reorder_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/gallery-albums/{id}:publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `gallery-albums`: albums of images and video embeds with a publish workflow. */
+        post: operations["gallery_albums_:publish_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gallery-albums/{id}:unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `gallery-albums`: albums of images and video embeds with a publish workflow. */
+        post: operations["gallery_albums_:unpublish_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gateway-reconciliation-issues": {
         parameters: {
             query?: never;
@@ -3694,6 +3911,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/navigation-menus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["navigation_menus_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/navigation-menus/{location}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        patch: operations["navigation_menus_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/news-posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `news-posts`: articles with a rich-text body and a publish workflow. */
+        get: operations["news_posts_list"];
+        put?: never;
+        /** @description `news-posts`: articles with a rich-text body and a publish workflow. */
+        post: operations["news_posts_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news-posts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `news-posts`: articles with a rich-text body and a publish workflow. */
+        get: operations["news_posts_retrieve"];
+        put?: never;
+        post?: never;
+        /** @description `news-posts`: articles with a rich-text body and a publish workflow. */
+        delete: operations["news_posts_destroy"];
+        options?: never;
+        head?: never;
+        /** @description `news-posts`: articles with a rich-text body and a publish workflow. */
+        patch: operations["news_posts_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/news-posts/{id}:archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `news-posts`: articles with a rich-text body and a publish workflow. */
+        post: operations["news_posts_:archive_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news-posts/{id}:publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `news-posts`: articles with a rich-text body and a publish workflow. */
+        post: operations["news_posts_:publish_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news-posts/{id}:unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `news-posts`: articles with a rich-text body and a publish workflow. */
+        post: operations["news_posts_:unpublish_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notices": {
         parameters: {
             query?: never;
@@ -4851,6 +5260,204 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/classes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Classes that opted in to the website. */
+        get: operations["public_classes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/contact-submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Store a contact message for a live site and notify its staff; 404 for any refusal. */
+        post: operations["public_contact_submissions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Departments that opted in to the website. */
+        get: operations["public_departments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/files/{tenant_id}/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Redirect to a `ready`, `public`, live file of an operational school; 404 otherwise.
+         *
+         *     Every miss (unknown or suspended school, other school's file, private, pending, deleted)
+         *     answers the same 404, so a caller learns nothing about which check failed.
+         */
+        get: operations["public_files_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/gallery-albums": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Published gallery albums with their item counts. */
+        get: operations["public_gallery_albums"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/gallery-albums/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One published album by slug, with its items (at most 200). */
+        get: operations["public_gallery_album"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/gallery-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The latest images across published albums. */
+        get: operations["public_gallery_items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/news-posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Published news posts, newest first. */
+        get: operations["public_news_posts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/news-posts/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One published news post by slug. */
+        get: operations["public_news_post"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Published school notices, newest first. */
+        get: operations["public_notices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description `GET /public/pages?host=&slug=`: a published page with its visible sections, in order.
+         *
+         *     An empty slug is the homepage, which answers at `/` only. A draft is read only under a
+         *     preview token in the `X-Preview-Token` header naming this tenant and this page (decision 9);
+         *     then `slug` is optional, the site need not be live, and the response is never cached.
+         */
+        get: operations["public_page"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/payment-callbacks/{tenant_slug}/{callback_token}": {
         parameters: {
             query?: never;
@@ -4887,6 +5494,119 @@ export interface paths {
          *     genuine provider.
          */
         post: operations["public_payment_callbacks_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/school-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Published events by `scope`: upcoming (soonest first, the default) or past. */
+        get: operations["public_school_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/school-events/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One published event by slug. */
+        get: operations["public_school_event"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description `GET /public/site?host=`: theme, navigation, header/footer, social links and site SEO.
+         *
+         *     A valid preview token for this school reads it before the site is live (decision 9).
+         */
+        get: operations["public_site"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/sitemap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET /public/sitemap?host=`: every published, indexable path of the site. */
+        get: operations["public_sitemap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/teachers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Staff who opted in to the website, as public teacher cards. */
+        get: operations["public_teachers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/tenants/by-host": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description `GET /public/tenants/by-host?host=`: who the host belongs to and the state of its site.
+         *
+         *     The exception to "404 unless live": a suspended school answers 200 with its `status`, so
+         *     the renderer shows a neutral notice, and a site that is off, unpublished or in maintenance
+         *     answers with its `website_status`; either way only identity, branding and state are sent.
+         *     A provisioning, deprovisioned or deleted school, or an unknown host, is 404.
+         */
+        get: operations["public_tenants_by_host"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5653,6 +6373,93 @@ export interface paths {
         patch: operations["scholarships_partial_update"];
         trace?: never;
     };
+    "/api/v1/school-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `school-events`: public website events with a publish workflow. */
+        get: operations["school_events_list"];
+        put?: never;
+        /** @description `school-events`: public website events with a publish workflow. */
+        post: operations["school_events_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/school-events/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `school-events`: public website events with a publish workflow. */
+        get: operations["school_events_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description `school-events`: public website events with a publish workflow. */
+        patch: operations["school_events_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/school-events/{id}:archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `school-events`: public website events with a publish workflow. */
+        post: operations["school_events_:archive_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/school-events/{id}:publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `school-events`: public website events with a publish workflow. */
+        post: operations["school_events_:publish_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/school-events/{id}:unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `school-events`: public website events with a publish workflow. */
+        post: operations["school_events_:unpublish_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/school-settings": {
         parameters: {
             query?: never;
@@ -5741,6 +6548,94 @@ export interface paths {
         head?: never;
         /** @description Divisions of a class at a campus, with capacity (module doc §5.5). */
         patch: operations["sections_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/seo-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["seo_settings_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        patch: operations["seo_settings_partial_update"];
         trace?: never;
     };
     "/api/v1/staff": {
@@ -7378,6 +8273,23 @@ export interface paths {
         patch: operations["terms_partial_update"];
         trace?: never;
     };
+    "/api/v1/themes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET /themes`: the platform theme catalogue (no tenant data, active themes only). */
+        get: operations["themes_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/timetable-slots": {
         parameters: {
             query?: never;
@@ -7690,6 +8602,146 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/website-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `website-pages`: pages with their ordered sections, publish workflow and preview. */
+        get: operations["website_pages_list"];
+        put?: never;
+        /** @description `website-pages`: pages with their ordered sections, publish workflow and preview. */
+        post: operations["website_pages_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/website-pages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `website-pages`: pages with their ordered sections, publish workflow and preview. */
+        get: operations["website_pages_retrieve"];
+        put?: never;
+        post?: never;
+        /** @description `website-pages`: pages with their ordered sections, publish workflow and preview. */
+        delete: operations["website_pages_destroy"];
+        options?: never;
+        head?: never;
+        /** @description `website-pages`: pages with their ordered sections, publish workflow and preview. */
+        patch: operations["website_pages_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/website-pages/{id}/page-sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description `website-pages`: pages with their ordered sections, publish workflow and preview. */
+        patch: operations["website_pages_page_sections_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/website-pages/{id}:archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `website-pages`: pages with their ordered sections, publish workflow and preview. */
+        post: operations["website_pages_:archive_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/website-pages/{id}:preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `website-pages`: pages with their ordered sections, publish workflow and preview. */
+        post: operations["website_pages_:preview_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/website-pages/{id}:publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `website-pages`: pages with their ordered sections, publish workflow and preview. */
+        post: operations["website_pages_:publish_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/website-pages/{id}:unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `website-pages`: pages with their ordered sections, publish workflow and preview. */
+        post: operations["website_pages_:unpublish_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/website-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Singleton site settings. `GET` never writes; the first `PATCH` creates the site. */
+        get: operations["website_settings_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Singleton site settings. `GET` never writes; the first `PATCH` creates the site. */
+        patch: operations["website_settings_partial_update"];
         trace?: never;
     };
 }
@@ -8315,6 +9367,8 @@ export interface components {
             /** @description Promotion ordering; the next level up is the promotion target. */
             level: number;
             is_active?: boolean;
+            /** @description Opt-in: list this class on the website. */
+            show_on_website?: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -8373,6 +9427,40 @@ export interface components {
          * @enum {string}
          */
         ConflictSeverityEnum: "hard" | "soft";
+        ContactReceived: {
+            status: components["schemas"]["ContactReceivedStatusEnum"];
+        };
+        /**
+         * @description * `received` - received
+         * @enum {string}
+         */
+        ContactReceivedStatusEnum: "received";
+        ContactSubmission: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            readonly email: string;
+            readonly phone: string;
+            readonly subject: string;
+            readonly message: string;
+            /** Format: uuid */
+            readonly source_page_id: string;
+            readonly status: components["schemas"]["ContactSubmissionStatusEnum"];
+            /** Format: uuid */
+            readonly handled_by_id: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `new` - New
+         *     * `read` - Read
+         *     * `responded` - Responded
+         *     * `spam` - Spam
+         * @enum {string}
+         */
+        ContactSubmissionStatusEnum: "new" | "read" | "responded" | "spam";
         /**
          * @description Body for `:approve` / `:reject` — an optional note, nothing else.
          *
@@ -8430,6 +9518,55 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        CustomDomain: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly domain: string;
+            readonly status: components["schemas"]["CustomDomainStatusEnum"];
+            readonly tls_status: components["schemas"]["CustomDomainTlsStatusEnum"];
+            readonly is_primary: boolean;
+            /** Format: date-time */
+            readonly verified_at: string | null;
+            readonly last_error: string;
+            readonly last_error_code: components["schemas"]["CustomDomainErrorCodeEnum"] | null;
+            readonly dns_records: components["schemas"]["DnsRecord"][];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description POST input. Shape only; the service normalises and validates the name (422). */
+        CustomDomainCreate: {
+            domain: string;
+        };
+        /**
+         * @description * `txt_missing` - TXT record missing
+         *     * `txt_mismatch` - TXT record holds another token
+         *     * `cname_missing` - CNAME record missing
+         *     * `cname_mismatch` - CNAME points elsewhere
+         *     * `lookup_timeout` - DNS lookup timed out
+         *     * `lookup_failed` - DNS lookup failed
+         *     * `domain_taken` - Another school uses the domain
+         *     * `target_unconfigured` - Platform CNAME target not configured
+         * @enum {string}
+         */
+        CustomDomainErrorCodeEnum: "txt_missing" | "txt_mismatch" | "cname_missing" | "cname_mismatch" | "lookup_timeout" | "lookup_failed" | "domain_taken" | "target_unconfigured";
+        /**
+         * @description * `pending_dns` - Pending DNS
+         *     * `verifying` - Verifying
+         *     * `active` - Active
+         *     * `failed` - Failed
+         *     * `disabled` - Disabled
+         * @enum {string}
+         */
+        CustomDomainStatusEnum: "pending_dns" | "verifying" | "active" | "failed" | "disabled";
+        /**
+         * @description * `pending` - Pending
+         *     * `issued` - Issued
+         *     * `failed` - Failed
+         * @enum {string}
+         */
+        CustomDomainTlsStatusEnum: "pending" | "issued" | "failed";
         /**
          * @description `reports.daily_register`: a daily row as marked, a derived day, or one period's row.
          *
@@ -8565,6 +9702,8 @@ export interface components {
             head_staff_id?: string | null;
             description?: string | null;
             is_active?: boolean;
+            /** @description Opt-in: list this department on the website. */
+            show_on_website?: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -8623,6 +9762,20 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        /**
+         * @description One DNS record the school must create: `TXT` (the token) or `CNAME` (the target).
+         *
+         *     The CNAME must point directly at the target (chains are not followed) and stay: the
+         *     daily re-check reads it. The TXT record proves ownership at verification and may then be
+         *     removed (`keep_after_verification: false`); if it is kept, it must keep this token, or
+         *     the daily re-check counts a failure (a new owner of the domain evicts a stale holder).
+         */
+        DnsRecord: {
+            type: string;
+            name: string;
+            value: string;
+            keep_after_verification: boolean;
         };
         /**
          * @description * `verified` - verified
@@ -9497,6 +10650,64 @@ export interface components {
          * @enum {string}
          */
         FormatEnum: "csv" | "xlsx" | "pdf";
+        GalleryAlbum: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly title: string;
+            readonly slug: string;
+            readonly description: string;
+            /** Format: uuid */
+            readonly cover_image_file_id: string | null;
+            /** Format: uuid */
+            readonly school_event_id: string | null;
+            readonly status: components["schemas"]["WebsiteContentStatusEnum"];
+            /** Format: date-time */
+            readonly published_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description Input for create and PATCH; slug and event-link rules live in the service (422s). */
+        GalleryAlbumWrite: {
+            title: string;
+            slug: string;
+            description?: string;
+            /** Format: uuid */
+            cover_image_file_id?: string | null;
+            /** Format: uuid */
+            school_event_id?: string | null;
+        };
+        GalleryItem: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly media_type: components["schemas"]["GalleryMediaTypeEnum"];
+            /** Format: uuid */
+            readonly file_id: string | null;
+            readonly embed_url: string;
+            readonly caption: string;
+            readonly alt_text: string;
+            readonly position: number;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description Input for create and PATCH; the media rules live in the service (422s). */
+        GalleryItemWrite: {
+            media_type?: components["schemas"]["GalleryMediaTypeEnum"];
+            /** Format: uuid */
+            file_id?: string | null;
+            embed_url?: string;
+            caption?: string;
+            alt_text?: string;
+        };
+        /**
+         * @description * `image` - Image
+         *     * `video_embed` - Video embed
+         * @enum {string}
+         */
+        GalleryMediaTypeEnum: "image" | "video_embed";
         /**
          * @description * `book_at_gateway_amount` - book_at_gateway_amount
          *     * `dismiss` - dismiss
@@ -10473,6 +11684,87 @@ export interface components {
             readonly marked_count: number;
             readonly roster_count: number;
         };
+        NavChild: {
+            label: string;
+            target_type: components["schemas"]["NavigationTargetTypeEnum"];
+            target?: string | null;
+            children?: {
+                [key: string]: unknown;
+            }[];
+        };
+        NavItem: {
+            label: string;
+            target_type: components["schemas"]["NavigationTargetTypeEnum"];
+            target?: string | null;
+            children?: components["schemas"]["NavChild"][];
+        };
+        NavigationMenu: {
+            readonly location: components["schemas"]["NavigationMenuLocationEnum"];
+            readonly items: components["schemas"]["NavItem"][];
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `header` - Header
+         *     * `footer_primary` - Footer (primary)
+         *     * `footer_secondary` - Footer (secondary)
+         * @enum {string}
+         */
+        NavigationMenuLocationEnum: "header" | "footer_primary" | "footer_secondary";
+        /**
+         * @description * `page` - Page
+         *     * `url` - External or relative URL
+         *     * `news_index` - News listing
+         *     * `events_index` - Events listing
+         *     * `gallery_index` - Gallery listing
+         * @enum {string}
+         */
+        NavigationTargetTypeEnum: "page" | "url" | "news_index" | "events_index" | "gallery_index";
+        NewsPostDetail: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly title: string;
+            readonly slug: string;
+            readonly excerpt: string;
+            /** Format: uuid */
+            readonly cover_image_file_id: string | null;
+            readonly status: components["schemas"]["WebsiteContentStatusEnum"];
+            /** Format: date-time */
+            readonly published_at: string | null;
+            readonly locale: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            readonly body: unknown;
+        };
+        NewsPostList: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly title: string;
+            readonly slug: string;
+            readonly excerpt: string;
+            /** Format: uuid */
+            readonly cover_image_file_id: string | null;
+            readonly status: components["schemas"]["WebsiteContentStatusEnum"];
+            /** Format: date-time */
+            readonly published_at: string | null;
+            readonly locale: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description Input for create and PATCH; slug and body rules live in the service (422s). */
+        NewsPostWrite: {
+            title: string;
+            slug: string;
+            excerpt?: string;
+            body?: unknown;
+            /** Format: uuid */
+            cover_image_file_id?: string | null;
+            locale?: string;
+        };
         Notice: {
             /** Format: uuid */
             readonly id: string;
@@ -10672,6 +11964,18 @@ export interface components {
          * @enum {string}
          */
         OutstandingAgingReportRowKindEnum: "outstanding-aging";
+        PagePreview: {
+            url: string;
+            expires_in: number;
+        };
+        PageSection: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly section_type: components["schemas"]["SectionTypeEnum"];
+            readonly position: number;
+            readonly content: unknown;
+            readonly is_visible: boolean;
+        };
         PaginatedAcademicSessionList: {
             data?: components["schemas"]["AcademicSession"][];
             meta?: {
@@ -10744,8 +12048,30 @@ export interface components {
                 };
             };
         };
+        PaginatedContactSubmissionList: {
+            data?: components["schemas"]["ContactSubmission"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedCurriculumList: {
             data?: components["schemas"]["Curriculum"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedCustomDomainList: {
+            data?: components["schemas"]["CustomDomain"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -10939,6 +12265,28 @@ export interface components {
                 };
             };
         };
+        PaginatedGalleryAlbumList: {
+            data?: components["schemas"]["GalleryAlbum"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedGalleryItemList: {
+            data?: components["schemas"]["GalleryItem"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedGatewayReconciliationIssueList: {
             data?: components["schemas"]["GatewayReconciliationIssue"][];
             meta?: {
@@ -11048,6 +12396,17 @@ export interface components {
                     next_cursor?: string | null;
                     previous_cursor?: string | null;
                     page_size?: number;
+                };
+            };
+        };
+        PaginatedNewsPostListList: {
+            data?: components["schemas"]["NewsPostList"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
                 };
             };
         };
@@ -11217,6 +12576,17 @@ export interface components {
                 };
             };
         };
+        PaginatedSchoolEventListList: {
+            data?: components["schemas"]["SchoolEventList"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedSectionList: {
             data?: components["schemas"]["Section"][];
             meta?: {
@@ -11374,6 +12744,17 @@ export interface components {
                 };
             };
         };
+        PaginatedThemeList: {
+            data?: components["schemas"]["Theme"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedThreadOversightList: {
             data?: components["schemas"]["ThreadOversight"][];
             meta?: {
@@ -11401,6 +12782,17 @@ export interface components {
                     next_cursor?: string | null;
                     previous_cursor?: string | null;
                     page_size?: number;
+                };
+            };
+        };
+        PaginatedWebsitePageListList: {
+            data?: components["schemas"]["WebsitePageList"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
                 };
             };
         };
@@ -11594,10 +12986,16 @@ export interface components {
             /** @description Promotion ordering; the next level up is the promotion target. */
             level?: number;
             is_active?: boolean;
+            /** @description Opt-in: list this class on the website. */
+            show_on_website?: boolean;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
             readonly updated_at?: string;
+        };
+        /** @description PATCH input: `status` is the only writable field. */
+        PatchedContactSubmissionTriage: {
+            status?: components["schemas"]["ContactSubmissionStatusEnum"];
         };
         /**
          * @description `class_subjects` through the academics contract (§16).
@@ -11638,6 +13036,10 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
+        /** @description PATCH input: `is_primary` is the only writable field. */
+        PatchedCustomDomainUpdate: {
+            is_primary?: boolean;
+        };
         PatchedDepartment: {
             /** Format: uuid */
             readonly id?: string;
@@ -11653,6 +13055,8 @@ export interface components {
             head_staff_id?: string | null;
             description?: string | null;
             is_active?: boolean;
+            /** @description Opt-in: list this department on the website. */
+            show_on_website?: boolean;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -12023,6 +13427,25 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
+        /** @description Input for create and PATCH; slug and event-link rules live in the service (422s). */
+        PatchedGalleryAlbumWrite: {
+            title?: string;
+            slug?: string;
+            description?: string;
+            /** Format: uuid */
+            cover_image_file_id?: string | null;
+            /** Format: uuid */
+            school_event_id?: string | null;
+        };
+        /** @description Input for create and PATCH; the media rules live in the service (422s). */
+        PatchedGalleryItemWrite: {
+            media_type?: components["schemas"]["GalleryMediaTypeEnum"];
+            /** Format: uuid */
+            file_id?: string | null;
+            embed_url?: string;
+            caption?: string;
+            alt_text?: string;
+        };
         /**
          * @description `grade_bands` — one band of a grading scale (§5.5).
          *
@@ -12156,6 +13579,19 @@ export interface components {
             readonly created_at?: string;
             /** Format: date-time */
             readonly updated_at?: string;
+        };
+        PatchedNavigationMenuUpdate: {
+            items?: components["schemas"]["NavItem"][];
+        };
+        /** @description Input for create and PATCH; slug and body rules live in the service (422s). */
+        PatchedNewsPostWrite: {
+            title?: string;
+            slug?: string;
+            excerpt?: string;
+            body?: unknown;
+            /** Format: uuid */
+            cover_image_file_id?: string | null;
+            locale?: string;
         };
         PatchedNotice: {
             /** Format: uuid */
@@ -12484,6 +13920,20 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
+        /** @description Input for create and PATCH; slug, description and date-range rules live in the service. */
+        PatchedSchoolEventWrite: {
+            title?: string;
+            slug?: string;
+            description?: unknown;
+            /** Format: date-time */
+            starts_at?: string;
+            /** Format: date-time */
+            ends_at?: string | null;
+            is_all_day?: boolean;
+            location?: string;
+            /** Format: uuid */
+            cover_image_file_id?: string | null;
+        };
         /**
          * @description `PATCH /school-settings`: every field optional. `slug`, `status` and `academic` are not
          *     fields, so a body that sends them is ignored rather than written. `academic` is written only
@@ -12529,6 +13979,22 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
+        PatchedSeoSetting: {
+            /** @description False for the unsaved default `GET` shows before the row exists. */
+            readonly exists?: boolean;
+            readonly target_type?: components["schemas"]["SeoTargetTypeEnum"];
+            /** Format: uuid */
+            readonly target_id?: string | null;
+            meta_title?: string;
+            meta_description?: string;
+            /** Format: uuid */
+            og_image_file_id?: string | null;
+            canonical_url?: string;
+            robots?: string;
+            readonly structured_data?: unknown;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
         PatchedStaff: {
             /** Format: uuid */
             readonly id?: string;
@@ -12571,6 +14037,8 @@ export interface components {
             national_id?: string | null;
             /** @description Opt-in website-published bio (§10). */
             public_bio?: string | null;
+            /** @description Opt-in: list this person, with photo and bio, on the website. */
+            show_on_website?: boolean;
             address?: unknown;
             custom_fields?: unknown;
             /** Format: date-time */
@@ -12810,6 +14278,33 @@ export interface components {
             notes?: string | null;
             /** Format: date-time */
             readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        /** @description PATCH cannot change `page_type`: a page's type fixes its role on the site. */
+        PatchedWebsitePageUpdate: {
+            title?: string;
+            slug?: string;
+            locale?: string;
+            show_in_search?: boolean;
+        };
+        PatchedWebsiteSettings: {
+            /** @description False for the unsaved default `GET` shows before the site exists. */
+            readonly exists?: boolean;
+            /** Format: uuid */
+            theme_id?: string;
+            readonly theme_code?: string;
+            readonly theme_version?: string;
+            theme_config?: unknown;
+            /** Format: uuid */
+            homepage_page_id?: string | null;
+            is_published?: boolean;
+            maintenance_mode?: boolean;
+            header_config?: unknown;
+            footer_config?: unknown;
+            social_links?: components["schemas"]["SocialLink"][];
+            analytics_id?: string;
+            default_locale?: string;
             /** Format: date-time */
             readonly updated_at?: string;
         };
@@ -13214,6 +14709,280 @@ export interface components {
             /** @description An active plan's code: the school trials on it, for the plan's trial length. Without one it trials with no plan. Unknown or inactive: 422. */
             plan_code?: string | null;
         };
+        /** @description The renderer's `TenantBranding` keys; a value failing its pattern is null. */
+        PublicBranding: {
+            primary_color: string | null;
+            secondary_color: string | null;
+            accent_color: string | null;
+            background_color: string | null;
+            foreground_color: string | null;
+            heading_font: string | null;
+            body_font: string | null;
+            logo_url: string | null;
+            logo_dark_url: string | null;
+            favicon_url: string | null;
+            radius: string | null;
+        };
+        PublicClass: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            level: number;
+        };
+        /** @description Shape only; `create_contact_submission` owns every field rule (field-keyed 422s). */
+        PublicContactSubmission: {
+            name?: string | null;
+            email?: string | null;
+            phone?: string | null;
+            subject?: string | null;
+            message?: string | null;
+            /** Format: uuid */
+            source_page_id?: string | null;
+            company_website?: string | null;
+        };
+        PublicDepartment: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+        };
+        PublicGalleryAlbum: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            description: string;
+            cover_image_url: string | null;
+            /** Format: date-time */
+            published_at: string | null;
+            item_count: number;
+        };
+        PublicGalleryAlbumDetail: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            description: string;
+            cover_image_url: string | null;
+            /** Format: date-time */
+            published_at: string | null;
+            /** @description All live items; `items` is capped. */
+            item_count: number;
+            items: components["schemas"]["PublicGalleryItem"][];
+        };
+        PublicGalleryImage: {
+            /** Format: uuid */
+            id: string;
+            image_url: string;
+            caption: string;
+            alt_text: string;
+            album_slug: string;
+            album_title: string;
+        };
+        PublicGalleryItem: {
+            /** Format: uuid */
+            id: string;
+            media_type: components["schemas"]["GalleryMediaTypeEnum"];
+            /** @description Null for a video embed. */
+            image_url: string | null;
+            /** @description Null for an image. */
+            embed_url: string | null;
+            caption: string;
+            alt_text: string;
+            position: number;
+        };
+        PublicNavItem: {
+            label: string;
+            /** @description A site path (`/about`) or an https URL. */
+            href: string;
+            children: components["schemas"]["PublicNavLink"][];
+        };
+        PublicNavLink: {
+            label: string;
+            /** @description A site path (`/about`) or an https URL. */
+            href: string;
+        };
+        PublicNavigation: {
+            header: components["schemas"]["PublicNavItem"][];
+            footer_primary: components["schemas"]["PublicNavItem"][];
+            footer_secondary: components["schemas"]["PublicNavItem"][];
+        };
+        PublicNewsPost: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            excerpt: string;
+            cover_image_url: string | null;
+            /** Format: date-time */
+            published_at: string | null;
+        };
+        PublicNewsPostDetail: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            excerpt: string;
+            cover_image_url: string | null;
+            /** Format: date-time */
+            published_at: string | null;
+            /** @description A rich-text block document; image ids become `*_url`. */
+            body: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PublicNotice: {
+            /** Format: uuid */
+            id: string;
+            /** @description `announcement` or `notice`. */
+            kind: string;
+            title: string;
+            /** @description Plain text. */
+            body: string;
+            /** Format: date-time */
+            published_at: string;
+        };
+        PublicPage: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            /** @description `/` for the homepage, else `/<slug>`. */
+            path: string;
+            title: string;
+            page_type: components["schemas"]["WebsitePageTypeEnum"];
+            /**
+             * @description `published`, unless read under a preview token.
+             *
+             *     * `draft` - Draft
+             *     * `published` - Published
+             *     * `archived` - Archived
+             */
+            status: components["schemas"]["WebsiteContentStatusEnum"];
+            is_homepage: boolean;
+            /** Format: date-time */
+            published_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            sections: components["schemas"]["PublicSection"][];
+            seo: components["schemas"]["PublicSeo"];
+        };
+        PublicSchoolEvent: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string | null;
+            is_all_day: boolean;
+            location: string;
+            cover_image_url: string | null;
+        };
+        PublicSchoolEventDetail: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            title: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string | null;
+            is_all_day: boolean;
+            location: string;
+            cover_image_url: string | null;
+            /** @description A rich-text block document; image ids become `*_url`. */
+            description: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PublicSection: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["SectionTypeEnum"];
+            position: number;
+            /** @description The section's content; image ids become `*_url`. */
+            props: {
+                [key: string]: unknown;
+            };
+        };
+        PublicSeo: {
+            title: string | null;
+            description: string | null;
+            canonical_url: string | null;
+            og_image_url: string | null;
+            robots: string | null;
+            noindex: boolean;
+        };
+        PublicSite: {
+            theme: components["schemas"]["PublicSiteTheme"];
+            navigation: components["schemas"]["PublicNavigation"];
+            header_config: {
+                [key: string]: unknown;
+            };
+            footer_config: {
+                [key: string]: unknown;
+            };
+            social_links: components["schemas"]["PublicSocialLink"][];
+            seo: components["schemas"]["PublicSeo"];
+        };
+        PublicSiteTheme: {
+            code: string;
+            version: string;
+            config: {
+                [key: string]: unknown;
+            };
+        };
+        PublicSitemapEntry: {
+            path: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PublicSocialLink: {
+            platform: string;
+            url: string;
+        };
+        PublicTeacher: {
+            /** Format: uuid */
+            id: string;
+            full_name: string;
+            designation: string;
+            /** @description Null unless the photo is public. */
+            photo_url: string | null;
+            bio: string;
+        };
+        PublicTenant: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+            status: components["schemas"]["TenantStatusEnum"];
+            website_status: components["schemas"]["WebsiteStatusEnum"];
+            branding: components["schemas"]["PublicBranding"];
+            locale: components["schemas"]["PublicTenantLocale"];
+            /** @description The primary campus; null unless the site is live. */
+            contact: components["schemas"]["PublicTenantContact"] | null;
+            /** @description The primary active custom domain; null without one or unless the site is live. */
+            custom_domain: string | null;
+            /** @description Empty unless the site is live. */
+            enabled_modules: string[];
+        };
+        PublicTenantContact: {
+            campus_name: string;
+            address: string;
+            phone: string;
+            email: string;
+        };
+        PublicTenantLocale: {
+            default_locale: string;
+            enabled_locales: string[];
+            timezone: string;
+            direction: components["schemas"]["TextDirectionEnum"];
+        };
         /**
          * @description * `degree` - Degree
          *     * `diploma` - Diploma
@@ -13446,6 +15215,12 @@ export interface components {
          * @enum {string}
          */
         RelationshipEnum: "father" | "mother" | "grandparent" | "sibling" | "legal_guardian" | "other";
+        ReorderItems: {
+            ids: string[];
+        };
+        ReplaceSections: {
+            sections: components["schemas"]["SectionInput"][];
+        };
         /**
          * @description `report_cards` — read, plus the two remark fields (§5.7).
          *
@@ -13738,6 +15513,59 @@ export interface components {
          * @enum {string}
          */
         ScholarshipTypeEnum: "merit" | "need" | "sports" | "staff_ward" | "other";
+        SchoolEventDetail: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly title: string;
+            readonly slug: string;
+            /** Format: date-time */
+            readonly starts_at: string;
+            /** Format: date-time */
+            readonly ends_at: string | null;
+            readonly is_all_day: boolean;
+            readonly location: string;
+            /** Format: uuid */
+            readonly cover_image_file_id: string | null;
+            readonly status: components["schemas"]["WebsiteContentStatusEnum"];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            readonly description: unknown;
+        };
+        SchoolEventList: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly title: string;
+            readonly slug: string;
+            /** Format: date-time */
+            readonly starts_at: string;
+            /** Format: date-time */
+            readonly ends_at: string | null;
+            readonly is_all_day: boolean;
+            readonly location: string;
+            /** Format: uuid */
+            readonly cover_image_file_id: string | null;
+            readonly status: components["schemas"]["WebsiteContentStatusEnum"];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description Input for create and PATCH; slug, description and date-range rules live in the service. */
+        SchoolEventWrite: {
+            title: string;
+            slug: string;
+            description?: unknown;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at?: string | null;
+            is_all_day?: boolean;
+            location?: string;
+            /** Format: uuid */
+            cover_image_file_id?: string | null;
+        };
         /**
          * @description School profile and academic configuration, as `GET` and `PATCH` return it.
          *
@@ -13784,6 +15612,34 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        SectionInput: {
+            /** Format: uuid */
+            id?: string;
+            section_type: components["schemas"]["SectionTypeEnum"];
+            content: {
+                [key: string]: unknown;
+            };
+            /** @default true */
+            is_visible: boolean;
+        };
+        /**
+         * @description * `hero` - Hero
+         *     * `about_school` - About the school
+         *     * `principal_message` - Principal's message
+         *     * `departments_grid` - Departments
+         *     * `teachers_grid` - Teachers
+         *     * `classes_list` - Classes
+         *     * `admissions_cta` - Admissions call to action
+         *     * `events_list` - Events
+         *     * `news_list` - News
+         *     * `notice_board` - Notice board
+         *     * `gallery` - Gallery
+         *     * `contact_form` - Contact form
+         *     * `rich_text` - Rich text
+         *     * `faq` - FAQ
+         * @enum {string}
+         */
+        SectionTypeEnum: "hero" | "about_school" | "principal_message" | "departments_grid" | "teachers_grid" | "classes_list" | "admissions_cta" | "events_list" | "news_list" | "notice_board" | "gallery" | "contact_form" | "rich_text" | "faq";
         /**
          * @description The body of `POST /exams/{id}:send-results-back` (§7.1).
          *
@@ -13796,6 +15652,31 @@ export interface components {
         SendResultsBack: {
             reason: string;
         };
+        SeoSetting: {
+            /** @description False for the unsaved default `GET` shows before the row exists. */
+            readonly exists: boolean;
+            readonly target_type: components["schemas"]["SeoTargetTypeEnum"];
+            /** Format: uuid */
+            readonly target_id: string | null;
+            meta_title?: string;
+            meta_description?: string;
+            /** Format: uuid */
+            og_image_file_id?: string | null;
+            canonical_url?: string;
+            robots?: string;
+            readonly structured_data: unknown;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `site` - Site
+         *     * `page` - Page
+         *     * `news_post` - News post
+         *     * `school_event` - School event
+         *     * `gallery_album` - Gallery album
+         * @enum {string}
+         */
+        SeoTargetTypeEnum: "site" | "page" | "news_post" | "school_event" | "gallery_album";
         /** @description Input for ``POST /academic-sessions/{id}:clone`` — the new session's identity. */
         SessionClone: {
             name: string;
@@ -13849,6 +15730,10 @@ export interface components {
             readonly room_name: string | null;
             readonly reason: string | null;
         };
+        SocialLink: {
+            platform: string;
+            url: string;
+        };
         Staff: {
             /** Format: uuid */
             readonly id: string;
@@ -13891,6 +15776,8 @@ export interface components {
             national_id?: string | null;
             /** @description Opt-in website-published bio (§10). */
             public_bio?: string | null;
+            /** @description Opt-in: list this person, with photo and bio, on the website. */
+            show_on_website?: boolean;
             address?: unknown;
             custom_fields?: unknown;
             /** Format: date-time */
@@ -14841,6 +16728,23 @@ export interface components {
             readonly updated_at: string;
         };
         /**
+         * @description * `ltr` - Left to right
+         *     * `rtl` - Right to left
+         * @enum {string}
+         */
+        TextDirectionEnum: "ltr" | "rtl";
+        Theme: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly code: string;
+            readonly name: string;
+            readonly version: string;
+            readonly description: string;
+            readonly config_schema: unknown;
+            /** @description Section catalogue keyed by type: {label, schema} per type. */
+            readonly section_types: unknown;
+        };
+        /**
          * @description A thread as an overseer reads it: the inbox row minus `unread_count`.
          *
          *     An overseer is never a participant, so there is no per-caller unread state.
@@ -15158,6 +17062,94 @@ export interface components {
         Waive: {
             reason: string;
         };
+        /**
+         * @description * `draft` - Draft
+         *     * `published` - Published
+         *     * `archived` - Archived
+         * @enum {string}
+         */
+        WebsiteContentStatusEnum: "draft" | "published" | "archived";
+        WebsitePageDetail: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly title: string;
+            readonly slug: string;
+            readonly page_type: components["schemas"]["WebsitePageTypeEnum"];
+            readonly status: components["schemas"]["WebsiteContentStatusEnum"];
+            /** Format: date-time */
+            readonly published_at: string | null;
+            readonly locale: string;
+            readonly show_in_search: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            readonly sections: components["schemas"]["PageSection"][];
+        };
+        WebsitePageList: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly title: string;
+            readonly slug: string;
+            readonly page_type: components["schemas"]["WebsitePageTypeEnum"];
+            readonly status: components["schemas"]["WebsiteContentStatusEnum"];
+            /** Format: date-time */
+            readonly published_at: string | null;
+            readonly locale: string;
+            readonly show_in_search: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `home` - Home
+         *     * `about` - About
+         *     * `principal_message` - Principal message
+         *     * `departments` - Departments
+         *     * `teachers` - Teachers
+         *     * `classes` - Classes
+         *     * `admissions` - Admissions
+         *     * `contact` - Contact
+         *     * `standard` - Standard
+         * @enum {string}
+         */
+        WebsitePageTypeEnum: "home" | "about" | "principal_message" | "departments" | "teachers" | "classes" | "admissions" | "contact" | "standard";
+        /** @description Input for create and PATCH; slug rules live in the service (422s). */
+        WebsitePageWrite: {
+            title: string;
+            slug: string;
+            page_type?: components["schemas"]["WebsitePageTypeEnum"];
+            locale?: string;
+            show_in_search?: boolean;
+        };
+        WebsiteSettings: {
+            /** @description False for the unsaved default `GET` shows before the site exists. */
+            readonly exists: boolean;
+            /** Format: uuid */
+            theme_id?: string;
+            readonly theme_code: string;
+            readonly theme_version: string;
+            theme_config?: unknown;
+            /** Format: uuid */
+            homepage_page_id?: string | null;
+            is_published?: boolean;
+            maintenance_mode?: boolean;
+            header_config?: unknown;
+            footer_config?: unknown;
+            social_links?: components["schemas"]["SocialLink"][];
+            analytics_id?: string;
+            default_locale?: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `live` - Live
+         *     * `maintenance` - Maintenance
+         *     * `unpublished` - Unpublished
+         * @enum {string}
+         */
+        WebsiteStatusEnum: "live" | "maintenance" | "unpublished";
         WithdrawRequest: {
             reason: string;
             /** Format: date */
@@ -16934,6 +18926,212 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Class"];
+                };
+            };
+        };
+    };
+    contact_submissions_list: {
+        parameters: {
+            query?: {
+                created_at__gte?: string;
+                created_at__lte?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `new` - New
+                 *     * `read` - Read
+                 *     * `responded` - Responded
+                 *     * `spam` - Spam
+                 */
+                status?: "new" | "read" | "responded" | "spam";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedContactSubmissionList"];
+                };
+            };
+        };
+    };
+    contact_submissions_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactSubmission"];
+                };
+            };
+        };
+    };
+    contact_submissions_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedContactSubmissionTriage"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedContactSubmissionTriage"];
+                "multipart/form-data": components["schemas"]["PatchedContactSubmissionTriage"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactSubmission"];
+                };
+            };
+        };
+    };
+    custom_domains_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedCustomDomainList"];
+                };
+            };
+        };
+    };
+    custom_domains_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomDomainCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["CustomDomainCreate"];
+                "multipart/form-data": components["schemas"]["CustomDomainCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomDomain"];
+                };
+            };
+        };
+    };
+    custom_domains_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    custom_domains_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedCustomDomainUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedCustomDomainUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedCustomDomainUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomDomain"];
+                };
+            };
+        };
+    };
+    "custom_domains_:verify_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomDomain"];
                 };
             };
         };
@@ -19391,6 +21589,309 @@ export interface operations {
             };
         };
     };
+    gallery_albums_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                school_event_id?: string;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `draft` - Draft
+                 *     * `published` - Published
+                 *     * `archived` - Archived
+                 */
+                status?: "archived" | "draft" | "published";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedGalleryAlbumList"];
+                };
+            };
+        };
+    };
+    gallery_albums_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GalleryAlbumWrite"];
+                "application/x-www-form-urlencoded": components["schemas"]["GalleryAlbumWrite"];
+                "multipart/form-data": components["schemas"]["GalleryAlbumWrite"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalleryAlbum"];
+                };
+            };
+        };
+    };
+    gallery_albums_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalleryAlbum"];
+                };
+            };
+        };
+    };
+    gallery_albums_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    gallery_albums_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedGalleryAlbumWrite"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedGalleryAlbumWrite"];
+                "multipart/form-data": components["schemas"]["PatchedGalleryAlbumWrite"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalleryAlbum"];
+                };
+            };
+        };
+    };
+    gallery_albums_gallery_items_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedGalleryItemList"];
+                };
+            };
+        };
+    };
+    gallery_albums_gallery_items_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GalleryItemWrite"];
+                "application/x-www-form-urlencoded": components["schemas"]["GalleryItemWrite"];
+                "multipart/form-data": components["schemas"]["GalleryItemWrite"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalleryItem"];
+                };
+            };
+        };
+    };
+    gallery_albums_gallery_items_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    gallery_albums_gallery_items_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedGalleryItemWrite"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedGalleryItemWrite"];
+                "multipart/form-data": components["schemas"]["PatchedGalleryItemWrite"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalleryItem"];
+                };
+            };
+        };
+    };
+    "gallery_albums_gallery_items:reorder_partial_update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderItems"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReorderItems"];
+                "multipart/form-data": components["schemas"]["ReorderItems"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalleryItem"][];
+                };
+            };
+        };
+    };
+    "gallery_albums_:publish_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalleryAlbum"];
+                };
+            };
+        };
+    };
+    "gallery_albums_:unpublish_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalleryAlbum"];
+                };
+            };
+        };
+    };
     gateway_reconciliation_issues_list: {
         parameters: {
             query?: {
@@ -21114,6 +23615,242 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ThreadRecipientListResponse"];
+                };
+            };
+        };
+    };
+    navigation_menus_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NavigationMenu"][];
+                };
+            };
+        };
+    };
+    navigation_menus_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedNavigationMenuUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedNavigationMenuUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedNavigationMenuUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NavigationMenu"];
+                };
+            };
+        };
+    };
+    news_posts_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `draft` - Draft
+                 *     * `published` - Published
+                 *     * `archived` - Archived
+                 */
+                status?: "archived" | "draft" | "published";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedNewsPostListList"];
+                };
+            };
+        };
+    };
+    news_posts_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsPostWrite"];
+                "application/x-www-form-urlencoded": components["schemas"]["NewsPostWrite"];
+                "multipart/form-data": components["schemas"]["NewsPostWrite"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsPostDetail"];
+                };
+            };
+        };
+    };
+    news_posts_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsPostDetail"];
+                };
+            };
+        };
+    };
+    news_posts_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    news_posts_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedNewsPostWrite"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedNewsPostWrite"];
+                "multipart/form-data": components["schemas"]["PatchedNewsPostWrite"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsPostDetail"];
+                };
+            };
+        };
+    };
+    "news_posts_:archive_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsPostDetail"];
+                };
+            };
+        };
+    };
+    "news_posts_:publish_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsPostDetail"];
+                };
+            };
+        };
+    };
+    "news_posts_:unpublish_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsPostDetail"];
                 };
             };
         };
@@ -23035,6 +25772,383 @@ export interface operations {
             };
         };
     };
+    public_classes: {
+        parameters: {
+            query: {
+                /** @description The site's host, as the visitor's browser sent it. */
+                host: string;
+                /** @description Rows to return, 1 to 50 (the default and the cap). */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicClass"][];
+                };
+            };
+            /** @description No live site, page or tenant answers on this host. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_contact_submissions_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A retry with the same key replays the first response. */
+                "Idempotency-Key"?: string;
+                /** @description The school's slug. */
+                "X-Tenant-Slug": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PublicContactSubmission"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactReceived"];
+                };
+            };
+            /** @description No live site for this school (the same for every refusal). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is over 32 KB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is not JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A field broke a rule; keyed by field. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many submissions. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_departments: {
+        parameters: {
+            query: {
+                /** @description The site's host, as the visitor's browser sent it. */
+                host: string;
+                /** @description Rows to return, 1 to 50 (the default and the cap). */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicDepartment"][];
+                };
+            };
+            /** @description No live site, page or tenant answers on this host. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_files_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file_id: string;
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such public file (the same for every miss). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_gallery_albums: {
+        parameters: {
+            query: {
+                /** @description The site's host, as the visitor's browser sent it. */
+                host: string;
+                /** @description Rows to return, 1 to 50 (the default and the cap). */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicGalleryAlbum"][];
+                };
+            };
+            /** @description No live site, page or tenant answers on this host. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_gallery_album: {
+        parameters: {
+            query: {
+                /** @description The site's host, as the visitor's browser sent it. */
+                host: string;
+            };
+            header?: never;
+            path: {
+                /** @description The item's slug. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicGalleryAlbumDetail"];
+                };
+            };
+            /** @description No live site, page or tenant answers on this host. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_gallery_items: {
+        parameters: {
+            query: {
+                /** @description The site's host, as the visitor's browser sent it. */
+                host: string;
+                /** @description Rows to return, 1 to 50 (the default and the cap). */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicGalleryImage"][];
+                };
+            };
+            /** @description No live site, page or tenant answers on this host. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_news_posts: {
+        parameters: {
+            query: {
+                /** @description The site's host, as the visitor's browser sent it. */
+                host: string;
+                /** @description Rows to return, 1 to 50 (the default and the cap). */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicNewsPost"][];
+                };
+            };
+            /** @description No live site, page or tenant answers on this host. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_news_post: {
+        parameters: {
+            query: {
+                /** @description The site's host, as the visitor's browser sent it. */
+                host: string;
+            };
+            header?: never;
+            path: {
+                /** @description The item's slug. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicNewsPostDetail"];
+                };
+            };
+            /** @description No live site, page or tenant answers on this host. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_notices: {
+        parameters: {
+            query: {
+                /** @description The site's host, as the visitor's browser sent it. */
+                host: string;
+                /** @description Rows to return, 1 to 50 (the default and the cap). */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicNotice"][];
+                };
+            };
+            /** @description No live site, page or tenant answers on this host. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_page: {
+        parameters: {
+            query: {
+                /** @description The site's host, as the visitor's browser sent it. */
+                host: string;
+                /** @description Empty for the homepage. Under a preview token, omit it to read the token's page. */
+                slug?: string;
+            };
+            header?: {
+                /** @description A page preview token for this host's school: reads before the site is live. */
+                "X-Preview-Token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    /** @description Sent only when a valid preview token was presented: whole seconds it still works (0 or more). The renderer sets its preview cookie's life to this. */
+                    "X-Preview-Expires-In"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicPage"];
+                };
+            };
+            /** @description No live site, page or tenant answers on this host. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     public_payment_callbacks_create: {
         parameters: {
             query?: never;
@@ -23049,6 +26163,194 @@ export interface operations {
         responses: {
             /** @description No response body */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_school_events: {
+        parameters: {
+            query: {
+                /** @description The site's host, as the visitor's browser sent it. */
+                host: string;
+                /** @description Rows to return, 1 to 50 (the default and the cap). */
+                page_size?: number;
+                /** @description `upcoming` (default): not over yet. `past`: over. */
+                scope?: "past" | "upcoming";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSchoolEvent"][];
+                };
+            };
+            /** @description No live site, page or tenant answers on this host. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_school_event: {
+        parameters: {
+            query: {
+                /** @description The site's host, as the visitor's browser sent it. */
+                host: string;
+            };
+            header?: never;
+            path: {
+                /** @description The item's slug. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSchoolEventDetail"];
+                };
+            };
+            /** @description No live site, page or tenant answers on this host. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_site: {
+        parameters: {
+            query: {
+                /** @description The site's host, as the visitor's browser sent it. */
+                host: string;
+            };
+            header?: {
+                /** @description A page preview token for this host's school: reads before the site is live. */
+                "X-Preview-Token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    /** @description Sent only when a valid preview token was presented: whole seconds it still works (0 or more). The renderer sets its preview cookie's life to this. */
+                    "X-Preview-Expires-In"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSite"];
+                };
+            };
+            /** @description No live site, page or tenant answers on this host. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_sitemap: {
+        parameters: {
+            query: {
+                /** @description The site's host, as the visitor's browser sent it. */
+                host: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSitemapEntry"][];
+                };
+            };
+            /** @description No live site, page or tenant answers on this host. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_teachers: {
+        parameters: {
+            query: {
+                /** @description The site's host, as the visitor's browser sent it. */
+                host: string;
+                /** @description Rows to return, 1 to 50 (the default and the cap). */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicTeacher"][];
+                };
+            };
+            /** @description No live site, page or tenant answers on this host. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_tenants_by_host: {
+        parameters: {
+            query: {
+                /** @description The site's host, as the visitor's browser sent it. */
+                host: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicTenant"];
+                };
+            };
+            /** @description No live site, page or tenant answers on this host. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -24323,6 +27625,178 @@ export interface operations {
             };
         };
     };
+    school_events_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                starts_after?: string;
+                starts_before?: string;
+                /**
+                 * @description * `draft` - Draft
+                 *     * `published` - Published
+                 *     * `archived` - Archived
+                 */
+                status?: "archived" | "draft" | "published";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedSchoolEventListList"];
+                };
+            };
+        };
+    };
+    school_events_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchoolEventWrite"];
+                "application/x-www-form-urlencoded": components["schemas"]["SchoolEventWrite"];
+                "multipart/form-data": components["schemas"]["SchoolEventWrite"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolEventDetail"];
+                };
+            };
+        };
+    };
+    school_events_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolEventDetail"];
+                };
+            };
+        };
+    };
+    school_events_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedSchoolEventWrite"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedSchoolEventWrite"];
+                "multipart/form-data": components["schemas"]["PatchedSchoolEventWrite"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolEventDetail"];
+                };
+            };
+        };
+    };
+    "school_events_:archive_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolEventDetail"];
+                };
+            };
+        };
+    };
+    "school_events_:publish_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolEventDetail"];
+                };
+            };
+        };
+    };
+    "school_events_:unpublish_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolEventDetail"];
+                };
+            };
+        };
+    };
     school_settings_retrieve: {
         parameters: {
             query?: never;
@@ -24518,6 +27992,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Section"];
+                };
+            };
+        };
+    };
+    seo_settings_retrieve: {
+        parameters: {
+            query: {
+                target_id?: string;
+                target_type: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeoSetting"];
+                };
+            };
+        };
+    };
+    seo_settings_partial_update: {
+        parameters: {
+            query: {
+                target_id?: string;
+                target_type: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedSeoSetting"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedSeoSetting"];
+                "multipart/form-data": components["schemas"]["PatchedSeoSetting"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeoSetting"];
                 };
             };
         };
@@ -27142,6 +30666,34 @@ export interface operations {
             };
         };
     };
+    themes_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedThemeList"];
+                };
+            };
+        };
+    };
     timetable_slots_list: {
         parameters: {
             query?: {
@@ -27544,6 +31096,300 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeeVoucher"];
+                };
+            };
+        };
+    };
+    website_pages_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /**
+                 * @description * `home` - Home
+                 *     * `about` - About
+                 *     * `principal_message` - Principal message
+                 *     * `departments` - Departments
+                 *     * `teachers` - Teachers
+                 *     * `classes` - Classes
+                 *     * `admissions` - Admissions
+                 *     * `contact` - Contact
+                 *     * `standard` - Standard
+                 */
+                page_type?: "about" | "admissions" | "classes" | "contact" | "departments" | "home" | "principal_message" | "standard" | "teachers";
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `draft` - Draft
+                 *     * `published` - Published
+                 *     * `archived` - Archived
+                 */
+                status?: "archived" | "draft" | "published";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedWebsitePageListList"];
+                };
+            };
+        };
+    };
+    website_pages_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebsitePageWrite"];
+                "application/x-www-form-urlencoded": components["schemas"]["WebsitePageWrite"];
+                "multipart/form-data": components["schemas"]["WebsitePageWrite"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebsitePageDetail"];
+                };
+            };
+        };
+    };
+    website_pages_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebsitePageDetail"];
+                };
+            };
+        };
+    };
+    website_pages_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    website_pages_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedWebsitePageUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedWebsitePageUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedWebsitePageUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebsitePageDetail"];
+                };
+            };
+        };
+    };
+    website_pages_page_sections_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceSections"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReplaceSections"];
+                "multipart/form-data": components["schemas"]["ReplaceSections"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageSection"][];
+                };
+            };
+        };
+    };
+    "website_pages_:archive_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebsitePageDetail"];
+                };
+            };
+        };
+    };
+    "website_pages_:preview_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagePreview"];
+                };
+            };
+        };
+    };
+    "website_pages_:publish_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebsitePageDetail"];
+                };
+            };
+        };
+    };
+    "website_pages_:unpublish_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebsitePageDetail"];
+                };
+            };
+        };
+    };
+    website_settings_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebsiteSettings"];
+                };
+            };
+        };
+    };
+    website_settings_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedWebsiteSettings"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedWebsiteSettings"];
+                "multipart/form-data": components["schemas"]["PatchedWebsiteSettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebsiteSettings"];
                 };
             };
         };
