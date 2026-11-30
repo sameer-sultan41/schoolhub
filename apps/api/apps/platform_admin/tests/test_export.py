@@ -69,6 +69,7 @@ CREDENTIAL_FIELDS = {
     "code_hash",
     "credentials_ciphertext",
     "callback_token",
+    "verification_token",
 }
 
 
