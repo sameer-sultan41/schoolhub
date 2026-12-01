@@ -645,6 +645,11 @@
 - **Mistake.** The announcement and notice forms prefilled a saved class audience and sent `audience_filter` on every `PATCH`. A class deactivated since then is not in the picker's active list, and the server answers an id it cannot find with `404` (G5), so a title fix failed with an error the author could not clear (PR #210 review).
 - **Check.** When an edit form prefills ids that point at other records (classes, sections, campuses), compare them with the list the picker loads: show how many no longer resolve, drop them on any change, and send the field only when the user changed it (L72). Test it with a saved id missing from the mocked list: an unrelated edit's body omits the field, and a changed one carries only live ids.
 
+### L93. A page test mocks the shell's `Container`
+
+- **Mistake.** The My notifications page test rendered `app/(app)/communication/preferences/page.tsx` through `renderWithProviders`, assuming the shell `Container`'s `usePreference` worked without a provider. It throws outside `<PreferencesProvider>`, which only the app shell mounts; CI's Jest job caught it (PR #211).
+- **Check.** A Jest test that renders a route's `page.tsx` mocks `@/app/(app)/shell/partials/common/container` to a plain wrapper, as `exams/[examId]/__tests__/page.test.tsx` does, or renders the feature component instead of the page.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

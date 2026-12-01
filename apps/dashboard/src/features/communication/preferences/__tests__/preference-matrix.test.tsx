@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -9,6 +10,11 @@ import { renderWithProviders } from "@/test-utils";
 import CommunicationPreferencesPage from "@/app/(app)/communication/preferences/page";
 
 import { PreferenceMatrix } from "../preference-matrix";
+
+// The shell's container reads the layout preference store, which the app shell provides.
+jest.mock("@/app/(app)/shell/partials/common/container", () => ({
+  Container: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
 
 jest.mock("@/services", () =>
   jest
