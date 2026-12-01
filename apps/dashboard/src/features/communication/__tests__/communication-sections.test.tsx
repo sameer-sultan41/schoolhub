@@ -28,17 +28,19 @@ const mockFetchCurrentUser = Services.auth.fetchCurrentUser as jest.MockedFuncti
 const VIEW: PermissionKey = "communication.thread.view";
 const OVERSEE: PermissionKey = "communication.thread.oversee";
 const SEND: PermissionKey = "communication.broadcast.send";
+const ANNOUNCEMENTS: PermissionKey = "communication.announcement.view";
 
 describe("communication sections", () => {
   beforeEach(() => {
     mockReplace.mockReset();
   });
 
-  it("lists the three sections in tab order, each on its own key", () => {
+  it("lists the sections in tab order, each on its own key", () => {
     expect(COMMUNICATION_SECTIONS.map((section) => [section.href, section.permission])).toEqual([
       ["/communication/messages", VIEW],
-      ["/communication/oversight", OVERSEE],
+      ["/communication/announcements", ANNOUNCEMENTS],
       ["/communication/broadcast", SEND],
+      ["/communication/oversight", OVERSEE],
     ]);
   });
 
@@ -70,7 +72,7 @@ describe("communication sections", () => {
   });
 
   it("gives the sidebar the same children, gated the same way", () => {
-    expect(sectionMenuTitles()).toEqual(["Messages", "Oversight", "Broadcast"]);
+    expect(sectionMenuTitles()).toEqual(["Messages", "Announcements", "Broadcast", "Oversight"]);
 
     const communication = filterMenuByAccess(MENU_SIDEBAR, buildUser([OVERSEE])).find(
       (item) => item.title === "Communication",

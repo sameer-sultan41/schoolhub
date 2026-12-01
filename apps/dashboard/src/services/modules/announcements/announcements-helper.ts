@@ -7,6 +7,7 @@ import {
   ANNOUNCEMENT_STATUSES,
   ANNOUNCEMENT_UNPUBLISHABLE_STATUSES,
   ANNOUNCEMENTS_QUERY_FIELDS,
+  AUDIENCE_FILTER_EVERYONE,
   COMMUNICATION_AUDIENCE_TYPES,
 } from "./announcements-constant";
 import type {
@@ -37,11 +38,10 @@ export function announcementStatusFilter(value: string): AnnouncementStatus | un
     : ANNOUNCEMENT_STATUSES.find((status) => status === value);
 }
 
-/** The audience URL value -> the API's filter (`undefined` for "all"). */
+/** The audience URL value -> the API's filter: `""` is any audience, `everyone` is `all`. */
 export function audienceTypeFilter(value: string): CommunicationAudienceType | undefined {
-  return value === FILTER_ALL
-    ? undefined
-    : COMMUNICATION_AUDIENCE_TYPES.find((type) => type === value);
+  if (value === AUDIENCE_FILTER_EVERYONE) return "all";
+  return COMMUNICATION_AUDIENCE_TYPES.find((type) => type !== "all" && type === value);
 }
 
 export function canEditAnnouncement(record: Pick<AnnouncementRecord, "status">): boolean {

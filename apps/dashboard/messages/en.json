@@ -1899,7 +1899,8 @@
       "label": "Communication sections",
       "messages": "Messages",
       "oversight": "Oversight",
-      "broadcast": "Broadcast"
+      "broadcast": "Broadcast",
+      "announcements": "Announcements"
     },
     "messages": {
       "title": "Messages",
@@ -2100,6 +2101,103 @@
         "classNames": "Guardians of {names}",
         "classCount": "Guardians of {count, plural, one {# class} other {# classes}}",
         "sectionCount": "Guardians of {count, plural, one {# section} other {# sections}}"
+      },
+      "filter": {
+        "all": "Everyone",
+        "staff": "All staff",
+        "students": "All students",
+        "guardians": "All guardians",
+        "class": "Guardians of classes",
+        "section": "Guardians of sections",
+        "custom": "Selected people"
+      },
+      "notFound": "A class, section or campus you chose isn't in your school, or this record no longer exists. Reload the page and choose again."
+    },
+    "status": {
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "pending_approval": "Waiting for approval",
+      "published": "Published",
+      "archived": "Archived"
+    },
+    "announcements": {
+      "title": "Announcements",
+      "summary": "Posts for staff, students and guardians. Write a draft, then publish it to notify its audience.",
+      "new": "New announcement",
+      "emergency": "Emergency",
+      "allCampuses": "All campuses",
+      "saved": "Announcement saved.",
+      "list": {
+        "caption": "Announcements",
+        "pagination": "Announcement pages",
+        "loadError": "The announcements couldn't be loaded.",
+        "emptyTitle": "No announcements yet",
+        "emptyDescription": "Announcements you write appear here as drafts until they are published.",
+        "noMatches": "No announcements match",
+        "noMatchesDescription": "Try a different search or filter."
+      },
+      "filters": {
+        "search": "Search announcements",
+        "searchPlaceholder": "Search title or text",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "audience": "Audience",
+        "campus": "Campus",
+        "all": "All"
+      },
+      "columns": {
+        "title": "Title",
+        "audience": "Audience",
+        "campus": "Campus",
+        "status": "Status",
+        "publishedAt": "Published",
+        "createdAt": "Created"
+      },
+      "actions": {
+        "edit": "Edit",
+        "editRow": "Edit {title}",
+        "publish": "Publish",
+        "publishRow": "Publish {title}",
+        "delete": "Delete",
+        "deleteRow": "Delete {title}"
+      },
+      "form": {
+        "createTitle": "New announcement",
+        "editTitle": "Edit announcement",
+        "intro": "It is saved as a draft. Publish it when it is ready, and its audience is notified then.",
+        "title": "Title",
+        "body": "Text",
+        "campus": "Campus",
+        "allCampuses": "All campuses",
+        "campusHint": "Only people at this campus are reached.",
+        "expiresAt": "Hide after",
+        "expiresAtHint": "Leave empty to keep it in feeds.",
+        "showOnWebsite": "Show on the school website",
+        "isEmergency": "Emergency",
+        "isEmergencyHint": "Reaches everyone in the audience, whatever their notification settings.",
+        "titleTooLong": "The title can be at most {max} characters.",
+        "expiresInPast": "Choose a time in the future."
+      },
+      "publish": {
+        "title": "Publish this announcement?",
+        "description": "“{title}” is published now and its audience is notified.",
+        "reaches": "To: {audience} · {campus}",
+        "confirm": "Publish",
+        "done": "Announcement published."
+      },
+      "delete": {
+        "title": "Delete this draft?",
+        "description": "“{title}” is removed. This can't be undone.",
+        "confirm": "Delete",
+        "done": "Draft deleted."
+      },
+      "detail": {
+        "title": "Announcement",
+        "loadError": "The announcement couldn't be loaded.",
+        "expiresAt": "Hidden after",
+        "onWebsite": "On the website",
+        "yes": "Yes",
+        "no": "No"
       }
     }
   },

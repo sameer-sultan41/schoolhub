@@ -72,13 +72,22 @@ export const COMMUNICATION_AUDIENCE_TYPES = Object.keys(
 ) as CommunicationAudienceType[];
 
 const STATUS_FILTER_VALUES: readonly string[] = [FILTER_ALL, ...ANNOUNCEMENT_STATUSES];
-const AUDIENCE_FILTER_VALUES: readonly string[] = [FILTER_ALL, ...COMMUNICATION_AUDIENCE_TYPES];
+/**
+ * The audience filter's URL value for the `all` audience (Everyone): `all` itself is the list
+ * filters' "no filter" sentinel (`FILTER_ALL`), so the Everyone audience needs a name of its own.
+ */
+export const AUDIENCE_FILTER_EVERYONE = "everyone";
+/** The audience filter's values, in the enum's order; `""` is any audience. */
+export const AUDIENCE_FILTER_OPTIONS: readonly string[] = COMMUNICATION_AUDIENCE_TYPES.map(
+  (type) => (type === "all" ? AUDIENCE_FILTER_EVERYONE : type),
+);
+const AUDIENCE_FILTER_VALUES: readonly string[] = ["", ...AUDIENCE_FILTER_OPTIONS];
 
 /** The directory's URL filters (`useDataGridUrlState`); `id` opens one announcement's sheet. */
 export const ANNOUNCEMENTS_URL_FILTERS = {
   status: { default: FILTER_ALL, isValid: (value: string) => STATUS_FILTER_VALUES.includes(value) },
   audience_type: {
-    default: FILTER_ALL,
+    default: "",
     isValid: (value: string) => AUDIENCE_FILTER_VALUES.includes(value),
   },
   campus_id: { default: "", isValid: (value: string) => value === "" || isUuid(value) },
