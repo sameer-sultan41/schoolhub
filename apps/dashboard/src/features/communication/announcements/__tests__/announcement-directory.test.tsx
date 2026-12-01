@@ -6,6 +6,8 @@ import { setUrl } from "@/test-utils";
 
 import {
   asUser,
+  asUserWithOnly,
+  fetchClasses,
   DRAFT_ID,
   listAnnouncements,
   PUBLISHED_ID,
@@ -48,6 +50,14 @@ describe("AnnouncementDirectoryTable", () => {
     expect(listAnnouncements).toHaveBeenCalledWith(
       expect.objectContaining({ ordering: "-created_at", status: undefined }),
     );
+  });
+
+  it("counts a class audience's classes and reads no class list without school.class.view", async () => {
+    asUserWithOnly("communication.announcement.view");
+    await renderAnnouncements();
+
+    expect(await screen.findByText("Guardians of 2 classes")).toBeInTheDocument();
+    expect(fetchClasses).not.toHaveBeenCalled();
   });
 
   it("hides Edit and Delete on a published announcement", async () => {

@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   AUDIENCE_DEFAULTS,
   AUDIENCE_TYPES,
+  audienceChanged,
   audienceToFormValues,
   buildAudience,
   hasAudienceType,
@@ -77,20 +78,34 @@ export function recordToNoticeFormValues(record: NoticeRecord): NoticeFormValues
   };
 }
 
+export interface NoticeBuildOptions {
+  /** The draft being edited; its audience is sent only when the author changed it. */
+  record?: NoticeRecord;
+  /** The active classes' ids, once loaded: a class no longer active is left out. */
+  activeClassIds?: ReadonlySet<string>;
+}
+
 /** The request body. On create an empty optional is left out; on edit it is `null`, which clears
- * it (no end date, no stored filter after a switch to a whole-school audience). */
-export function buildNoticeInput(values: NoticeFormValues, mode: "create" | "edit"): NoticeInput {
+ * it (no end date, no stored filter after a switch to a whole-school audience). On edit the
+ * audience goes only when it changed (L72). */
+export function buildNoticeInput(
+  values: NoticeFormValues,
+  { record, activeClassIds }: NoticeBuildOptions = {},
+): NoticeInput {
   if (!hasAudienceType(values)) throw new Error("The audience rules must pass first.");
-  const clear = mode === "edit" ? null : undefined;
-  const audience = buildAudience(values);
-  return {
+  const clear = record ? null : undefined;
+  const input: NoticeInput = {
     title: values.title.trim(),
     body: values.body.trim(),
     notice_type: values.notice_type,
-    audience_type: audience.audience_type,
-    audience_filter: audience.audience_filter ?? clear,
     requires_acknowledgment: values.requires_acknowledgment,
     valid_until: values.valid_until || clear,
     show_on_website: values.show_on_website,
   };
+  if (!record || audienceChanged(values, audienceToFormValues(record))) {
+    const audience = buildAudience(values, activeClassIds);
+    input.audience_type = audience.audience_type;
+    input.audience_filter = audience.audience_filter ?? clear;
+  }
+  return input;
 }

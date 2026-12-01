@@ -2112,7 +2112,8 @@
         "section": "Guardians of sections",
         "custom": "Selected people"
       },
-      "notFound": "A class, section or campus you chose isn't in your school, or this record no longer exists. Reload the page and choose again."
+      "notFound": "A class, section or campus you chose isn't in your school, or this record no longer exists. Reload the page and choose again.",
+      "classesDropped": "{count, plural, one {# saved class is} other {# saved classes are}} no longer active, so a change to this audience leaves {count, plural, one {it} other {them}} out."
     },
     "status": {
       "draft": "Draft",

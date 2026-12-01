@@ -27,9 +27,10 @@ export const PUBLISHED_ID = "a2222222-2222-4222-8222-222222222222";
 export const CLASS_SIX = { id: "c6666666-6666-4666-8666-666666666666", name: "Class 6" };
 export const CLASS_SEVEN = { id: "c7777777-7777-4777-8777-777777777777", name: "Class 7" };
 export const SEVEN_A = {
-  id: "s7777777-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  id: "e7777777-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   name: "7-A",
   campus_id: "d1111111-1111-4111-8111-111111111111",
+  class_id: CLASS_SEVEN.id,
 };
 export const MAIN_CAMPUS = { id: "d1111111-1111-4111-8111-111111111111", name: "Main campus" };
 
@@ -69,11 +70,17 @@ export const published = announcementRecord({
 
 const VIEW: PermissionKey = "communication.announcement.view";
 
-/** Signs in with `communication.announcement.view` and `school.campus.view`, plus `keys`. */
+/** Signs in with `communication.announcement.view`, `school.campus.view` and
+ * `school.class.view`, plus `keys`. */
 export function asUser(...keys: PermissionKey[]) {
   mocked(Services.auth.fetchCurrentUser).mockResolvedValue(
-    buildUser([VIEW, "school.campus.view", ...keys]),
+    buildUser([VIEW, "school.campus.view", "school.class.view", ...keys]),
   );
+}
+
+/** Signs in with exactly `keys`: no school-structure key unless given. */
+export function asUserWithOnly(...keys: PermissionKey[]) {
+  mocked(Services.auth.fetchCurrentUser).mockResolvedValue(buildUser(keys));
 }
 
 /** The `beforeEach` of every Announcements test: a reader, the draft and the published one. */
@@ -89,6 +96,7 @@ export function stubAnnouncements() {
   fetchSections.mockImplementation(({ classId }) =>
     Promise.resolve(classId === CLASS_SEVEN.id ? [SEVEN_A] : []),
   );
+  mocked(Services.schoolOrganization.fetchActiveSections).mockResolvedValue([SEVEN_A]);
   fetchCampuses.mockResolvedValue([MAIN_CAMPUS] as Awaited<
     ReturnType<typeof Services.dashboard.fetchCampuses>
   >);

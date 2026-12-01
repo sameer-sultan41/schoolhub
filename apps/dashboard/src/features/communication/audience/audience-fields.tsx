@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { Alert, Checkbox, Label, RadioGroup, RadioGroupItem } from "@schoolhub/ui";
 
 import { FilterSelect } from "@/components/filter-select";
-import { useActiveSectionsOfClasses, useClasses, useSections } from "@/hooks/use-reference-data";
+import { useActiveSections, useClasses, useSections } from "@/hooks/use-reference-data";
 
 import {
   AUDIENCE_TYPES,
@@ -22,6 +22,8 @@ export interface AudienceFieldsProps {
   idPrefix: string;
   /** A type's label; defaults to the shared wording, which names who is reached. */
   typeLabel?: (type: AudienceType) => string;
+  /** `school.class.view`: the class and section lists are read only with it (L55). */
+  canReadClasses?: boolean;
 }
 
 interface ChecklistProps {
@@ -57,20 +59,15 @@ function Checklist({ legend, idPrefix, options, selected, onChange }: ChecklistP
 }
 
 /**
- * The class a saved section audience was picked from: the first active class whose sections
- * hold one of `sectionIds`. Asked only while that class is unknown (an edit's prefill).
+ * The class a saved section audience was picked from: the class of the first active section it
+ * names, from one read of every active section. Asked only while that class is unknown (an
+ * edit's prefill).
  */
-function useRecoveredSectionClass(
-  classIds: readonly string[],
-  sectionIds: readonly string[],
-  enabled: boolean,
-): string {
-  const results = useActiveSectionsOfClasses(classIds, enabled);
+function useRecoveredSectionClass(sectionIds: readonly string[], enabled: boolean): string {
+  const sections = useActiveSections({ enabled });
   if (!enabled) return "";
-  const index = results.findIndex((result) =>
-    (result.data ?? []).some((section) => sectionIds.includes(section.id)),
-  );
-  return index === -1 ? "" : (classIds[index] ?? "");
+  const found = (sections.data ?? []).find((section) => sectionIds.includes(section.id));
+  return found?.class_id ?? "";
 }
 
 /**
@@ -84,14 +81,20 @@ export function AudienceFields({
   errors,
   idPrefix,
   typeLabel,
+  canReadClasses = true,
 }: AudienceFieldsProps) {
   const t = useTranslations("communication.audience");
-  const classes = useClasses({ isActive: true });
-  const classIds = (classes.data ?? []).map((schoolClass) => schoolClass.id);
+  const classes = useClasses({ isActive: true, enabled: canReadClasses });
   const isClass = values.audience_type === "class";
   const isSection = values.audience_type === "section";
-  const recovering = isSection && values.section_class_id === "" && values.section_ids.length > 0;
-  const recoveredClassId = useRecoveredSectionClass(classIds, values.section_ids, recovering);
+  const recovering =
+    canReadClasses && isSection && values.section_class_id === "" && values.section_ids.length > 0;
+  const recoveredClassId = useRecoveredSectionClass(values.section_ids, recovering);
+  // A saved class that is no longer active has no checkbox; a change leaves it out.
+  const activeIds = classes.data
+    ? new Set(classes.data.map((schoolClass) => schoolClass.id))
+    : undefined;
+  const droppedClasses = activeIds ? values.class_ids.filter((id) => !activeIds.has(id)).length : 0;
   const sectionClassId = values.section_class_id || recoveredClassId;
   const sections = useSections(sectionClassId, { isActive: true });
   const label = typeLabel ?? ((type: AudienceType) => t(`types.${type}`));
@@ -122,9 +125,14 @@ export function AudienceFields({
           options={classes.data ?? []}
           selected={values.class_ids}
           onChange={(ids) => {
-            onChange({ class_ids: ids });
+            onChange({ class_ids: activeIds ? ids.filter((id) => activeIds.has(id)) : ids });
           }}
         />
+      )}
+      {isClass && droppedClasses > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {t("classesDropped", { count: droppedClasses })}
+        </p>
       )}
       {isClass && errors.class_ids && <Alert variant="destructive">{errors.class_ids}</Alert>}
 

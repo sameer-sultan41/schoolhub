@@ -13,6 +13,6 @@ export function announcementsServicesMock() {
       "publishAnnouncement",
     ],
     dashboard: ["fetchCampuses"],
-    schoolOrganization: ["fetchClasses", "fetchSections"],
+    schoolOrganization: ["fetchClasses", "fetchSections", "fetchActiveSections"],
   });
 }

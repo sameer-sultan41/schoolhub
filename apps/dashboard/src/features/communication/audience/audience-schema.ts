@@ -1,13 +1,8 @@
 import type { AudienceFilter, CommunicationAudienceType } from "@/services";
-import { BROADCAST_AUDIENCE_TYPES } from "@/services/modules/broadcasts/broadcasts-constant";
 
-/**
- * The audience every Communication form offers: the six types `audience.py` resolves without a
- * user picker (`custom` has none, D7), the broadcast's list. `class` and `section` reach the
- * guardians of those students.
- */
-export const AUDIENCE_TYPES = BROADCAST_AUDIENCE_TYPES;
-export type AudienceType = (typeof AUDIENCE_TYPES)[number];
+import { AUDIENCE_TYPES, type AudienceType } from "./audience-types";
+
+export { AUDIENCE_TYPES, type AudienceType };
 
 /** The audience part of a form. `section_class_id` only narrows the section picker; the API
  * never sees it. `audience_type` is `""` for a saved audience the form cannot offer (`custom`),
@@ -66,11 +61,28 @@ export interface BuiltAudience {
   audience_filter?: AudienceFilter;
 }
 
-/** The request's audience: the type, and only the filter key that type reads (a class audience
- * never carries stale `section_ids`, nor the reverse). Call it on values that passed the rules. */
-export function buildAudience(values: AudienceFormValues & { audience_type: AudienceType }) {
+/** The ids of `classIds` that are in `activeClassIds`; all of them while the classes are unknown. */
+export function liveClassIds(
+  classIds: readonly string[],
+  activeClassIds: ReadonlySet<string> | undefined,
+): string[] {
+  return activeClassIds ? classIds.filter((id) => activeClassIds.has(id)) : [...classIds];
+}
+
+/**
+ * The request's audience: the type, and only the filter key that type reads (a class audience
+ * never carries stale `section_ids`, nor the reverse). With `activeClassIds`, a class no longer
+ * active is left out, since the server answers a gone id with a 404. Call it on values that
+ * passed the rules.
+ */
+export function buildAudience(
+  values: AudienceFormValues & { audience_type: AudienceType },
+  activeClassIds?: ReadonlySet<string>,
+) {
   const built: BuiltAudience = { audience_type: values.audience_type };
-  if (values.audience_type === "class") built.audience_filter = { class_ids: values.class_ids };
+  if (values.audience_type === "class") {
+    built.audience_filter = { class_ids: liveClassIds(values.class_ids, activeClassIds) };
+  }
   if (values.audience_type === "section") {
     built.audience_filter = { section_ids: values.section_ids };
   }
@@ -97,4 +109,18 @@ export function audienceToFormValues(record: {
     section_class_id: "",
     section_ids: saved === "section" ? [...(record.audience_filter?.section_ids ?? [])] : [],
   };
+}
+
+const sameIds = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id) => b.includes(id));
+
+/** Whether the author changed the audience from the saved one (`audienceToFormValues`): an edit
+ * sends the audience only then (L72), so a saved class that is no longer active cannot fail a
+ * save that never touched it. */
+export function audienceChanged(values: AudienceFormValues, saved: AudienceFormValues): boolean {
+  return (
+    values.audience_type !== saved.audience_type ||
+    !sameIds(values.class_ids, saved.class_ids) ||
+    !sameIds(values.section_ids, saved.section_ids)
+  );
 }

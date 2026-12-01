@@ -3,7 +3,9 @@
 import { useCallback, useMemo } from "react";
 import { useTranslations } from "next-intl";
 
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useClasses } from "@/hooks/use-reference-data";
+import { hasPermission } from "@/lib/permissions";
 import type { AudienceFilter, CommunicationAudienceType } from "@/services";
 
 export interface AudienceRecord {
@@ -40,10 +42,11 @@ export function describeAudience(
 }
 
 /** `describeAudience` bound to the school's classes (every class, so an inactive one still has
- * its name). */
+ * its name), read only with `school.class.view` (L55); without it, classes are counted. */
 export function useDescribeAudience(): (record: AudienceRecord) => string {
   const t = useTranslations("communication.audience");
-  const classes = useClasses();
+  const { data: user } = useCurrentUser();
+  const classes = useClasses({ enabled: hasPermission(user, "school.class.view") });
   const classNames = useMemo(
     () => new Map((classes.data ?? []).map((schoolClass) => [schoolClass.id, schoolClass.name])),
     [classes.data],

@@ -17,7 +17,13 @@ import type { NoticeFormValues } from "./notice-form-schema";
  * The notice form's inputs. Each renders its own `FormMessage` (the audience pickers show theirs
  * as alerts), so a server error mapped onto a field shows under it. A notice has no campus.
  */
-export function NoticeFormFields({ form }: { form: UseFormReturn<NoticeFormValues> }) {
+export interface NoticeFormFieldsProps {
+  form: UseFormReturn<NoticeFormValues>;
+  /** `school.class.view`: the class pickers' lists are read only with it (L55). */
+  canReadClasses: boolean;
+}
+
+export function NoticeFormFields({ form, canReadClasses }: NoticeFormFieldsProps) {
   const t = useTranslations("communication");
   const audience = form.watch(["audience_type", "class_ids", "section_class_id", "section_ids"]);
   const { errors } = form.formState;
@@ -73,6 +79,7 @@ export function NoticeFormFields({ form }: { form: UseFormReturn<NoticeFormValue
           section_ids: errors.section_ids?.message,
         }}
         idPrefix="notice"
+        canReadClasses={canReadClasses}
       />
       <FormTextField
         form={form}

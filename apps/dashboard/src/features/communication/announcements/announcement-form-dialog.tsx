@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
+import { useActiveClasses } from "@/features/communication/audience/use-active-classes";
 import { useAudienceNotFound } from "@/features/communication/audience/use-audience-not-found";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
@@ -56,6 +57,7 @@ export function AnnouncementFormDialog({
   const canReadCampuses = hasPermission(user, "school.campus.view");
   const canSetEmergency = hasPermission(user, "communication.announcement.publish");
   const describeNotFound = useAudienceNotFound();
+  const { canReadClasses, activeClassIds } = useActiveClasses();
 
   const schema = useMemo(
     () =>
@@ -82,10 +84,10 @@ export function AnnouncementFormDialog({
       record
         ? Services.announcements.updateAnnouncement(
             record.id,
-            buildAnnouncementInput(values, "edit", canSetEmergency),
+            buildAnnouncementInput(values, { canSetEmergency, record, activeClassIds }),
           )
         : Services.announcements.createAnnouncement(
-            buildAnnouncementInput(values, "create", canSetEmergency),
+            buildAnnouncementInput(values, { canSetEmergency, activeClassIds }),
           ),
     knownFields: ANNOUNCEMENT_ERROR_FIELDS,
     onSuccess: () => {
@@ -113,6 +115,7 @@ export function AnnouncementFormDialog({
         form={form}
         canReadCampuses={canReadCampuses}
         canSetEmergency={canSetEmergency}
+        canReadClasses={canReadClasses}
       />
     </FormDialogLayout>
   );

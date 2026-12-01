@@ -11,6 +11,7 @@ import { AnnouncementToolbar } from "../announcement-toolbar";
 import {
   asUser,
   CLASS_SEVEN,
+  CLASS_SIX,
   createAnnouncement,
   draft,
   SEVEN_A,
@@ -30,6 +31,9 @@ jest.mock("@/services", () =>
     .requireActual<{ announcementsServicesMock: () => unknown }>("./announcements-services-mock")
     .announcementsServicesMock(),
 );
+
+/** A class the saved audience names that the school no longer has active. */
+const GONE_CLASS_ID = "f0000000-0000-4000-8000-000000000000";
 
 async function renderForm(record?: typeof draft) {
   const user = userEvent.setup();
@@ -83,6 +87,7 @@ describe("AnnouncementFormDialog", () => {
   it("on edit, clears an emptied campus and a switch to a whole-school audience with null", async () => {
     const user = await renderForm(draft);
 
+    await screen.findByRole("combobox", { name: "Campus" });
     await pick(user, "Campus", "All campuses");
     await user.click(screen.getByRole("radio", { name: "All staff" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -98,6 +103,43 @@ describe("AnnouncementFormDialog", () => {
         }),
       );
     });
+  });
+
+  it("on edit, leaves an untouched audience out, and a changed one keeps only active classes", async () => {
+    const stale = {
+      ...draft,
+      audience_filter: { class_ids: [GONE_CLASS_ID, CLASS_SEVEN.id] },
+    };
+    const user = await renderForm(stale);
+
+    const title = screen.getByLabelText("Title");
+    await user.clear(title);
+    await user.type(title, "Sports day, moved");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(updateAnnouncement).toHaveBeenCalledTimes(1);
+    });
+    const firstBody = updateAnnouncement.mock.calls[0]?.[1];
+    expect(firstBody).toEqual(expect.objectContaining({ title: "Sports day, moved" }));
+    expect(firstBody).not.toHaveProperty("audience_type");
+    expect(firstBody).not.toHaveProperty("audience_filter");
+
+    expect(
+      await screen.findByText(
+        "1 saved class is no longer active, so a change to this audience leaves it out.",
+      ),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Class 6" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(updateAnnouncement).toHaveBeenCalledTimes(2);
+    });
+    expect(updateAnnouncement.mock.calls[1]?.[1]).toEqual(
+      expect.objectContaining({
+        audience_type: "class",
+        audience_filter: { class_ids: [CLASS_SEVEN.id, CLASS_SIX.id] },
+      }),
+    );
   });
 
   it("maps a server field error under the field", async () => {
@@ -166,6 +208,9 @@ describe("AnnouncementToolbar", () => {
       </>,
     );
 
-    expect(await screen.findByRole("button", { name: "New announcement" })).toBeEnabled();
+    const button = await screen.findByRole("button", { name: "New announcement" });
+    await waitFor(() => {
+      expect(button).toBeEnabled();
+    });
   });
 });

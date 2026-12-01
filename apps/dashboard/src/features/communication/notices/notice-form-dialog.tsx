@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
+import { useActiveClasses } from "@/features/communication/audience/use-active-classes";
 import { useAudienceNotFound } from "@/features/communication/audience/use-audience-not-found";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
@@ -46,6 +47,7 @@ export function NoticeFormDialog({ open, onOpenChange, record }: NoticeFormDialo
   const tCommon = useTranslations("common");
   const invalidate = useInvalidateModule(NOTICES_QUERY_MODULE);
   const describeNotFound = useAudienceNotFound();
+  const { canReadClasses, activeClassIds } = useActiveClasses();
 
   const schema = useMemo(
     () =>
@@ -68,8 +70,11 @@ export function NoticeFormDialog({ open, onOpenChange, record }: NoticeFormDialo
     form,
     mutationFn: (values: NoticeFormValues) =>
       record
-        ? Services.notices.updateNotice(record.id, buildNoticeInput(values, "edit"))
-        : Services.notices.createNotice(buildNoticeInput(values, "create")),
+        ? Services.notices.updateNotice(
+            record.id,
+            buildNoticeInput(values, { record, activeClassIds }),
+          )
+        : Services.notices.createNotice(buildNoticeInput(values, { activeClassIds })),
     knownFields: NOTICE_ERROR_FIELDS,
     onSuccess: () => {
       invalidate();
@@ -92,7 +97,7 @@ export function NoticeFormDialog({ open, onOpenChange, record }: NoticeFormDialo
       isPending={isPending}
       submittingLabel={tCommon("saving")}
     >
-      <NoticeFormFields form={form} />
+      <NoticeFormFields form={form} canReadClasses={canReadClasses} />
     </FormDialogLayout>
   );
 }

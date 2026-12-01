@@ -23,6 +23,8 @@ export interface AnnouncementFormFieldsProps {
   canReadCampuses: boolean;
   /** `communication.announcement.publish`: only a publisher sees the emergency switch. */
   canSetEmergency: boolean;
+  /** `school.class.view`: the class pickers' lists are read only with it (L55). */
+  canReadClasses: boolean;
 }
 
 /**
@@ -34,6 +36,7 @@ export function AnnouncementFormFields({
   form,
   canReadCampuses,
   canSetEmergency,
+  canReadClasses,
 }: AnnouncementFormFieldsProps) {
   const t = useTranslations("communication.announcements.form");
   const campuses = useCampuses({ enabled: canReadCampuses });
@@ -84,6 +87,7 @@ export function AnnouncementFormFields({
           section_ids: errors.section_ids?.message,
         }}
         idPrefix="announcement"
+        canReadClasses={canReadClasses}
       />
       {canReadCampuses && !campuses.isLoading && (
         <FormSelectField

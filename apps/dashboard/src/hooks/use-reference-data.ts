@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 
 import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
@@ -92,21 +92,13 @@ export function useSections(classId: string, { isActive }: { isActive?: boolean 
   });
 }
 
-/**
- * Several classes' active sections at once, each under `useSections`' own key (one cache entry
- * per class): for finding which class a saved section audience belongs to. Not requested while
- * `enabled` is false.
- */
-export function useActiveSectionsOfClasses(classIds: readonly string[], enabled: boolean) {
-  return useQueries({
-    queries: classIds.map((classId) => {
-      const params = { classId, isActive: true };
-      return {
-        queryKey: queryKeys.list(SCHOOL_ORGANIZATION_QUERY_MODULE, "sections", params),
-        queryFn: () => Services.schoolOrganization.fetchSections(params),
-        enabled,
-      };
-    }),
+/** Every active section of the school, with its class: one request, not one per class. Not
+ * requested while `enabled` is false. */
+export function useActiveSections({ enabled = true }: ReferenceDataOptions = {}) {
+  return useQuery({
+    queryKey: queryKeys.list(SCHOOL_ORGANIZATION_QUERY_MODULE, "sections", { isActive: true }),
+    queryFn: () => Services.schoolOrganization.fetchActiveSections(),
+    enabled,
   });
 }
 

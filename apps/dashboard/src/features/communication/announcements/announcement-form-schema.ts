@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   AUDIENCE_DEFAULTS,
   AUDIENCE_TYPES,
+  audienceChanged,
   audienceToFormValues,
   buildAudience,
   hasAudienceType,
@@ -77,28 +78,39 @@ export function recordToAnnouncementFormValues(record: AnnouncementRecord): Anno
   };
 }
 
+export interface AnnouncementBuildOptions {
+  /** `communication.announcement.publish`: only a publisher sees the emergency switch. */
+  canSetEmergency: boolean;
+  /** The record being edited; its audience is sent only when the author changed it. */
+  record?: AnnouncementRecord;
+  /** The active classes' ids, once loaded: a class no longer active is left out. */
+  activeClassIds?: ReadonlySet<string>;
+}
+
 /**
  * The request body. On create an empty optional is left out; on edit it is `null`, which clears
  * it (a campus back to every campus, no expiry, no stored filter after a switch to a whole-school
- * audience). `is_emergency` is sent only by a holder of `.publish`, who alone sees the switch.
+ * audience). On edit the audience goes only when it changed (L72). `is_emergency` is sent only by
+ * a holder of `.publish`, who alone sees the switch.
  */
 export function buildAnnouncementInput(
   values: AnnouncementFormValues,
-  mode: "create" | "edit",
-  canSetEmergency: boolean,
+  { canSetEmergency, record, activeClassIds }: AnnouncementBuildOptions,
 ): AnnouncementInput {
   if (!hasAudienceType(values)) throw new Error("The audience rules must pass first.");
-  const clear = mode === "edit" ? null : undefined;
-  const audience = buildAudience(values);
+  const clear = record ? null : undefined;
   const input: AnnouncementInput = {
     title: values.title.trim(),
     body: values.body.trim(),
-    audience_type: audience.audience_type,
-    audience_filter: audience.audience_filter ?? clear,
     campus_id: values.campus_id || clear,
     expires_at: localInputToIso(values.expires_at) ?? clear,
     show_on_website: values.show_on_website,
   };
+  if (!record || audienceChanged(values, audienceToFormValues(record))) {
+    const audience = buildAudience(values, activeClassIds);
+    input.audience_type = audience.audience_type;
+    input.audience_filter = audience.audience_filter ?? clear;
+  }
   if (canSetEmergency) input.is_emergency = values.is_emergency;
   return input;
 }

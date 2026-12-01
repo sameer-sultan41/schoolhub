@@ -38,7 +38,7 @@ export function stubRecordsServices() {
     { id: CLASS_ID, name: "Grade 5" },
   ]);
   mocked(Services.schoolOrganization.fetchSections).mockResolvedValue([
-    { id: SECTION_ID, name: "A", campus_id: CAMPUS_ID },
+    { id: SECTION_ID, name: "A", campus_id: CAMPUS_ID, class_id: CLASS_ID },
   ]);
 }
 

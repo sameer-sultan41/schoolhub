@@ -93,6 +93,24 @@ describe("school-organization-service", () => {
     });
   });
 
+  describe("fetchActiveSections", () => {
+    it("reads every active section in one request, with no class filter", async () => {
+      const { fetchActiveSections } = await import("../school-organization-service");
+      mockGet.mockResolvedValue({
+        data: [{ id: "sec1", name: "A", class_id: "class-1" }],
+        meta: {},
+      });
+
+      const result = await fetchActiveSections();
+
+      const [call] = mockGet.mock.calls as [string, { query: Record<string, unknown> }][];
+      expect(call?.[0]).toBe("/sections");
+      expect(call?.[1].query.is_active).toBe(true);
+      expect(call?.[1].query).not.toHaveProperty("class_id");
+      expect(result).toEqual([{ id: "sec1", name: "A", class_id: "class-1" }]);
+    });
+  });
+
   describe("fetchSections", () => {
     it("scopes by classId and campusId, sending is_active when requested", async () => {
       const { fetchSections } = await import("../school-organization-service");

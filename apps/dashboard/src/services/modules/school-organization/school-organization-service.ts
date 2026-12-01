@@ -99,6 +99,17 @@ export async function fetchSections(params: {
   return items;
 }
 
+/** Every active section of the school, each with its `class_id`: for finding which class a saved
+ * section audience was picked from, in one request rather than one per class. */
+export async function fetchActiveSections(): Promise<SectionOption[]> {
+  const { items } = await fetchPage<SectionOption>(
+    apiClient,
+    endpoints.schoolOrganization.sections,
+    { query: { page_size: MAX_PAGE_SIZE, is_active: true } },
+  );
+  return items;
+}
+
 /** Every academic session — moved here from `Services.dashboard` (its reference-data
  * fetchers belong in this domain, not the dashboard-home screen's own service file; see
  * Phase 1's Roadmap, which already queues moving `fetchCampuses` out of there for the same
