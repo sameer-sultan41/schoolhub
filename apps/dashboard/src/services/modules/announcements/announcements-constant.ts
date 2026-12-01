@@ -50,7 +50,6 @@ export const ANNOUNCEMENTS_QUERY_FIELDS: ReadonlyArray<
 /** Column id -> the `?ordering=` field `/announcements` accepts. */
 export const ANNOUNCEMENTS_SORT_FIELD: Record<string, string> = {
   created_at: "created_at",
-  publish_at: "publish_at",
 };
 export const ANNOUNCEMENTS_DEFAULT_SORTING: { id: string; desc: boolean }[] = [
   { id: "created_at", desc: true },

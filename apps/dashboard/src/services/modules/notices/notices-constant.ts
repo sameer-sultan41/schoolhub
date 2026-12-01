@@ -10,7 +10,7 @@ export const NOTICES_PAGE_SIZE = 25;
 /** The model's `title` length (`Notice.title`, `max_length=200`). */
 export const NOTICE_TITLE_MAX = 200;
 
-/** Every status, keyed so the compiler checks the set against the generated enum (L32). */
+/** Every status and type, keyed so the compiler checks them against the generated enums (L32). */
 const NOTICE_STATUSES_SET: Record<NoticeStatus, true> = {
   draft: true,
   pending_approval: true,
@@ -19,13 +19,13 @@ const NOTICE_STATUSES_SET: Record<NoticeStatus, true> = {
 };
 export const NOTICE_STATUSES = Object.keys(NOTICE_STATUSES_SET) as NoticeStatus[];
 
-/** A tuple, since the form's `z.enum` needs one; `NOTICE_TYPE_LABEL_KEY` is the exhaustive check. */
-export const NOTICE_TYPES = [
-  "general",
-  "circular",
-  "event",
-  "urgent",
-] as const satisfies readonly NoticeType[];
+const NOTICE_TYPES_SET: Record<NoticeType, true> = {
+  general: true,
+  circular: true,
+  event: true,
+  urgent: true,
+};
+export const NOTICE_TYPES = Object.keys(NOTICE_TYPES_SET) as NoticeType[];
 
 /** The statuses each lifecycle action works from (`notices/services/*.py`). */
 export const NOTICE_STATUS_EDITABLE: NoticeStatus = "draft";
