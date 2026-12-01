@@ -17,7 +17,7 @@ import { formatDateTime } from "@/lib/helpers";
 import type { DeliveryLogRow } from "@/services";
 
 /**
- * The delivery log's columns; `created_at` and `last_attempt_at` sort. The recipient is the
+ * The delivery log's columns; only `created_at` sorts. The recipient is the
  * address as stored, masked when written; the list carries no message text.
  */
 export function useDeliveryColumns(): ColumnDef<DeliveryLogRow>[] {
@@ -88,10 +88,9 @@ export function useDeliveryColumns(): ColumnDef<DeliveryLogRow>[] {
       },
       {
         id: "last_attempt_at",
-        accessorKey: "last_attempt_at",
-        header: ({ column }) => (
-          <DataGridColumnHeader column={column} title={t("columns.lastAttempt")} />
-        ),
+        // Not sortable: the column is nullable and the cursor cannot page past a null.
+        enableSorting: false,
+        header: () => t("columns.lastAttempt"),
         cell: ({ row }) =>
           row.original.last_attempt_at
             ? formatDateTime(row.original.last_attempt_at, locale)

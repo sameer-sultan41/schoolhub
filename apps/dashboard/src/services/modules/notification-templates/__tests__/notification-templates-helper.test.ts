@@ -30,6 +30,19 @@ describe("smsSegments", () => {
     expect(smsSegments("ا".repeat(71))).toEqual({ encoding: "unicode", length: 71, segments: 2 });
   });
 
+  it("counts an emoji as two UTF-16 units, so 35 of them fill one Unicode part", () => {
+    expect(smsSegments("\u{1F600}".repeat(35))).toEqual({
+      encoding: "unicode",
+      length: 70,
+      segments: 1,
+    });
+    expect(smsSegments(`${"\u{1F600}".repeat(35)}a`)).toEqual({
+      encoding: "unicode",
+      length: 71,
+      segments: 2,
+    });
+  });
+
   it("is zero parts when empty", () => {
     expect(smsSegments("").segments).toBe(0);
   });

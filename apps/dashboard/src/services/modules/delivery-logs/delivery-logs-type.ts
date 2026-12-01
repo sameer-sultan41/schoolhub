@@ -10,7 +10,8 @@ export type DeliveryChannel = ApiSchemas["NotificationChannelEnum"];
 /** What `:summary` may group by (`delivery/services/report.py`'s `GROUP_BY_FIELDS`). */
 export type DeliveryGroupBy = "channel" | "status" | "provider";
 
-/** The list's and the summary's filters. `createdFrom`/`createdTo` are ISO datetimes. */
+/** The list's and the summary's filters. `createdFrom` is an inclusive ISO instant,
+ * `createdBefore` an exclusive one. */
 export interface DeliveryLogsFilters {
   channel?: DeliveryChannel;
   status?: DeliveryStatus;
@@ -18,7 +19,7 @@ export interface DeliveryLogsFilters {
   templateCode?: string;
   notificationId?: string;
   createdFrom?: string;
-  createdTo?: string;
+  createdBefore?: string;
 }
 
 export interface DeliveryLogsQuery extends DeliveryLogsFilters {

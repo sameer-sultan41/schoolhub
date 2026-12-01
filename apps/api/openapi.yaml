@@ -2527,6 +2527,11 @@ paths:
           type: string
           format: date-time
       - in: query
+        name: created_at__lt
+        schema:
+          type: string
+          format: date-time
+      - in: query
         name: created_at__lte
         schema:
           type: string
@@ -21244,10 +21249,11 @@ components:
     DeliveryLogRow:
       type: object
       description: |-
-        The list row: no rendered `subject` or `body` (SEC-17.3).
+        The list row: no rendered `subject`, `body` or `error_message` (SEC-17.3).
 
-        A list page would otherwise ship every recipient's message text in bulk;
-        `retrieve` returns one full row for triage, to the same key.
+        A list page would otherwise ship every recipient's message text, and the
+        provider's error text, in bulk; `retrieve` returns one full row for triage,
+        to the same key.
         `recipient_address` is already masked when written (`core.notifications.services.mask_address`).
       properties:
         id:
@@ -21288,10 +21294,6 @@ components:
         attempts:
           type: integer
           readOnly: true
-        error_message:
-          type: string
-          readOnly: true
-          nullable: true
         last_attempt_at:
           type: string
           format: date-time
@@ -21311,7 +21313,6 @@ components:
       - channel
       - created_at
       - delivered_at
-      - error_message
       - id
       - last_attempt_at
       - notification

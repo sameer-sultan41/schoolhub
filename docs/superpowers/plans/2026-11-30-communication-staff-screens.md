@@ -678,16 +678,21 @@ Deviations found while building PR A (stop rule 3), each recorded in the PR body
 
 Deviations found while building PR B (stop rule 3), each recorded in the PR body and the report:
 
-1. **G11's premise was half wrong: `recipient_address` is already masked when written.**
-   `core.notifications.services.notify` stores `mask_address(address)` (`pa****@example.test`,
-   `*********4567`), and `core/notifications/tests/test_notify.py` covers it. A second
-   `delivery/masking.py` would have masked a masked value with a different rule, so it was not
-   added, nor its table test. The list's real exposure was the rendered message: the list
-   serializer (`DeliveryLogRowSerializer`, contract `DeliveryLogRow`, named so the paginated
-   schema is not `PaginatedDeliveryLogListList`) drops `subject` as well as `body`, and
-   `retrieve` returns both. "Full address" in D12, D13 and B6 is therefore the stored, masked
-   address; the detail sheet shows that, and the E2E journey reads the message instead. The `fix`
-   commit's `Root cause:` line names the message, not the address.
+1. **G11's address is masked at write, not at read.** `core.notifications.services.notify` already
+   stores `mask_address(address)`, so no second helper (`delivery/masking.py`) was added: a read-time
+   mask would mask a masked value. `mask_address` itself now follows D13's rule (review round 1):
+   an email keeps the first character of the local part and the whole domain (`p*****@example.test`),
+   a phone keeps a leading `+`, the first two digits and the last two (`+92********67`), and anything
+   shorter than five characters, or of neither shape (an in-app user id), is masked whole. Its
+   existing tests moved to that rule, with a table test. The list serializer
+   (`DeliveryLogRowSerializer`, contract `DeliveryLogRow`, named so the paginated schema is not
+   `PaginatedDeliveryLogListList`) drops `subject`, `body` and `error_message`; `retrieve` returns
+   them. Provider errors quote the recipient, so `deliver_notifications` stores the error as
+   `<ExceptionClass>: <text>` with every occurrence of the real address replaced by its mask (a
+   separate `fix`). "Full address" in D12, D13 and B6 is therefore the stored, masked address; the
+   detail sheet shows that, and the E2E journey reads the message instead. Because a user id is now
+   masked whole, the live threads spec checks who received a notification through the recipient's
+   own `GET /notifications/{id}`.
 2. **`PlatformTemplate.channel` is the channel enum** (`ChoiceField`), so the client types it.
 3. **Branch and base.** `feat/communication-templates-delivery`, on
    `feat/communication-announcements-notices` (PR A's branch; B7's base name was wrong).
@@ -708,6 +713,15 @@ Deviations found while building PR B (stop rule 3), each recorded in the PR body
    `notificationPreferencesModule`.
 10. **The live threads spec (L7)** filters push rows by `template_code` and re-reads each by id for
     its body, since the list no longer carries it.
+11. **D12 changed: only `created_at` sorts (review round 1).** `last_attempt_at` is nullable, and the
+    cursor paginator returned a 500 for page 2 of a sort over nulls; it left `ordering_fields` and the
+    column is not sortable.
+12. **The day range's upper bound is exclusive (L60, review round 1).** `DeliveryLogFilterSet` gained
+    `created_at__lt`; the dashboard sends the next day's local midnight through `localMidnight`,
+    moved from `payments-helper.ts` to `lib/helpers.ts`, so a row late on the last day is included.
+13. **The template-code filter shows only with `communication.template.view`**, since its options
+    come from `:defaults`; without the key it is hidden and `:defaults` is not called (L55).
+14. **An SMS's Unicode length counts UTF-16 units**, as UCS-2 does: an emoji takes two.
 
 ## Independent review
 

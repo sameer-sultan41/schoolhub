@@ -15,6 +15,8 @@ class DeliveryLogFilterSet(django_filters.FilterSet):
     template_code = django_filters.CharFilter(field_name="template_code", lookup_expr="exact")
     created_at__gte = django_filters.DateTimeFilter(field_name="created_at", lookup_expr="gte")
     created_at__lte = django_filters.DateTimeFilter(field_name="created_at", lookup_expr="lte")
+    # An exclusive upper bound, so "until the end of a day" is the next day's start (L60).
+    created_at__lt = django_filters.DateTimeFilter(field_name="created_at", lookup_expr="lt")
 
     class Meta:
         model = DeliveryLog

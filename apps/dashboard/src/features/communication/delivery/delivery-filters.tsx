@@ -26,8 +26,9 @@ export interface DeliveryFilterValues {
 export interface DeliveryFiltersProps {
   values: DeliveryFilterValues;
   onChange: (updates: Partial<DeliveryFilterValues>) => void;
-  /** Every registered template code (`:defaults`). */
-  templateCodes: readonly string[];
+  /** Every registered template code (`:defaults`), or `undefined` for a viewer without
+   * `communication.template.view`, who gets no template filter. */
+  templateCodes: readonly string[] | undefined;
   /** The providers deliveries have gone through (`:summary?group_by=provider`). */
   providers: readonly string[];
 }
@@ -80,15 +81,17 @@ export function DeliveryFilters({
           onChange({ provider });
         }}
       />
-      <FilterSelect
-        label={t("template")}
-        allLabel={t("all")}
-        value={values.template_code}
-        options={templateCodes.map((code) => ({ id: code, name: code }))}
-        onChange={(templateCode) => {
-          onChange({ template_code: templateCode });
-        }}
-      />
+      {templateCodes && (
+        <FilterSelect
+          label={t("template")}
+          allLabel={t("all")}
+          value={values.template_code}
+          options={templateCodes.map((code) => ({ id: code, name: code }))}
+          onChange={(templateCode) => {
+            onChange({ template_code: templateCode });
+          }}
+        />
+      )}
       <DateRangeInputs
         from={values.from}
         to={values.to}

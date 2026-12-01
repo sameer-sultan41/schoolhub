@@ -139,6 +139,13 @@ export function formatDate(value: string, locale: string = "en"): string {
     : format(parsed, "PPP", { locale: resolveDateFnsLocale(locale) });
 }
 
+/** The instant a `YYYY-MM-DD` day (plus `addDays`) starts at in the viewer's time zone, as an
+ * offset-aware ISO string. A day's exclusive upper bound is `localMidnight(day, 1)` (L60). */
+export function localMidnight(day: string, addDays = 0): string {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(Number(year), Number(month) - 1, Number(date) + addDays).toISOString();
+}
+
 /** An API timestamp as the viewer's own date and time ("Aug 1, 2026, 9:00 AM"); the raw value
  * when it isn't a date. */
 export function formatDateTime(value: string, locale: string): string {

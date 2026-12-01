@@ -98,22 +98,22 @@ test.describe("communication administration, as a school admin", () => {
     const failed = buildDeliveryLog({
       channel: "email",
       status: "failed",
-      recipient_address: "fa****@example.test",
+      recipient_address: "f*****@example.test",
       body: "Fees for December are due on the 10th.",
       error_message: "Mailbox full.",
       delivered_at: null,
       created_at: "2026-11-30T10:00:00Z",
     });
-    const delivered = buildDeliveryLog({ recipient_address: "de****@example.test" });
+    const delivered = buildDeliveryLog({ recipient_address: "d*****@example.test" });
     const store = new CommunicationAdminStore({ user: admin, deliveries: [failed, delivered] });
     mockApi.use(communicationAdminModule(store));
     await page.goto(`${deliveryLogsPage.path}?status=failed`);
 
-    await expect(deliveryLogsPage.row("fa****@example.test")).toBeVisible();
-    await expect(deliveryLogsPage.row("de****@example.test")).toHaveCount(0);
+    await expect(deliveryLogsPage.row("f*****@example.test")).toBeVisible();
+    await expect(deliveryLogsPage.row("d*****@example.test")).toHaveCount(0);
     await expect(page.getByText("Fees for December are due on the 10th.")).toHaveCount(0);
 
-    await deliveryLogsPage.row("fa****@example.test").click();
+    await deliveryLogsPage.row("f*****@example.test").click();
 
     await expect(
       deliveryLogsPage.sheet.getByText("Fees for December are due on the 10th."),

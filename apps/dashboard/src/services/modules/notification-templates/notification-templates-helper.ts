@@ -34,7 +34,8 @@ export function smsSegments(text: string): SmsSegments {
     if (GSM7_BASIC.includes(char)) septets += 1;
     else if (GSM7_EXTENSION.includes(char)) septets += 2;
     else {
-      const length = Array.from(text).length;
+      // UCS-2 counts UTF-16 code units: an emoji outside the BMP takes two.
+      const length = text.length;
       return {
         encoding: "unicode",
         length,

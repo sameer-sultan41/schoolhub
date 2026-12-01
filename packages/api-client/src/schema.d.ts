@@ -9689,10 +9689,11 @@ export interface components {
             readonly created_at: string;
         };
         /**
-         * @description The list row: no rendered `subject` or `body` (SEC-17.3).
+         * @description The list row: no rendered `subject`, `body` or `error_message` (SEC-17.3).
          *
-         *     A list page would otherwise ship every recipient's message text in bulk;
-         *     `retrieve` returns one full row for triage, to the same key.
+         *     A list page would otherwise ship every recipient's message text, and the
+         *     provider's error text, in bulk; `retrieve` returns one full row for triage,
+         *     to the same key.
          *     `recipient_address` is already masked when written (`core.notifications.services.mask_address`).
          */
         DeliveryLogRow: {
@@ -9710,7 +9711,6 @@ export interface components {
             readonly recipient_address: string;
             readonly status: components["schemas"]["DeliveryStatusEnum"];
             readonly attempts: number;
-            readonly error_message: string | null;
             /** Format: date-time */
             readonly last_attempt_at: string | null;
             /** Format: date-time */
@@ -19209,6 +19209,7 @@ export interface operations {
             query?: {
                 channel?: string;
                 created_at__gte?: string;
+                created_at__lt?: string;
                 created_at__lte?: string;
                 /** @description The pagination cursor value. */
                 cursor?: string;

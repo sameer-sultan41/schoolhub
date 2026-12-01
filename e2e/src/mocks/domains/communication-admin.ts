@@ -46,7 +46,7 @@ export function buildDeliveryLog(overrides: Partial<DeliveryLogMockRow> = {}): D
     provider: "ses",
     provider_message_id: null,
     // `mask_address`'s output: the stored value is already masked.
-    recipient_address: "pa****@example.test",
+    recipient_address: "p*****@example.test",
     status: "delivered",
     attempts: 1,
     error_message: null,
@@ -126,8 +126,13 @@ function invalidOverride(
   return null;
 }
 
-/** The list row: `DeliveryLogRowSerializer` drops the rendered subject and body. */
-function listRow({ subject: _subject, body: _body, ...row }: DeliveryLogMockRow) {
+/** The list row: `DeliveryLogRowSerializer` drops the rendered subject, body and error text. */
+function listRow({
+  subject: _subject,
+  body: _body,
+  error_message: _errorMessage,
+  ...row
+}: DeliveryLogMockRow) {
   return row;
 }
 

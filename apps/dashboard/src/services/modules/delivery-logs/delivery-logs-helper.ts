@@ -1,5 +1,5 @@
 import type { QueryParams } from "@schoolhub/api-client";
-import { copyMappedFields } from "@/lib/helpers";
+import { copyMappedFields, localMidnight } from "@/lib/helpers";
 import { NOTIFICATION_CHANNELS } from "@/services/modules/notification-preferences/notification-preferences-constant";
 import {
   DELIVERY_FILTER_FIELDS,
@@ -32,18 +32,6 @@ export function toDeliveryLogsQueryParams(query: DeliveryLogsQuery): QueryParams
   return params as QueryParams;
 }
 
-/** A `YYYY-MM-DD` day's first instant in the viewer's time zone, as ISO; `undefined` for `""`. */
-export function dayStartIso(day: string): string | undefined {
-  if (day === "") return undefined;
-  return new Date(`${day}T00:00:00`).toISOString();
-}
-
-/** A `YYYY-MM-DD` day's last millisecond in the viewer's time zone, as ISO (inclusive `__lte`). */
-export function dayEndIso(day: string): string | undefined {
-  if (day === "") return undefined;
-  return new Date(`${day}T23:59:59.999`).toISOString();
-}
-
 /** The directory's URL filter values (raw strings, `""` for none) -> the API's filters. */
 export function toDeliveryFilters(values: {
   channel: string;
@@ -66,7 +54,8 @@ export function toDeliveryFilters(values: {
     provider: values.provider || undefined,
     templateCode: values.template_code || undefined,
     notificationId: values.notification_id || undefined,
-    createdFrom: dayStartIso(values.from),
-    createdTo: dayEndIso(values.to),
+    createdFrom: values.from ? localMidnight(values.from) : undefined,
+    // The next day's start, exclusive: a row late on the last day is still in (L60).
+    createdBefore: values.to ? localMidnight(values.to, 1) : undefined,
   };
 }

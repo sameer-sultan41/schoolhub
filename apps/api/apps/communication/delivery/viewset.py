@@ -43,7 +43,8 @@ class DeliveryLogViewSet(
     queryset = DeliveryLog.objects
     serializer_class = DeliveryLogSerializer
     filterset_class = DeliveryLogFilterSet
-    ordering_fields = ["created_at", "last_attempt_at"]
+    # Not `last_attempt_at`: it is nullable, and the cursor paginator cannot page past a null.
+    ordering_fields = ["created_at"]
     scope_campus_field = None
     required_feature = FEATURE
     required_permission = "communication.delivery-log.view"

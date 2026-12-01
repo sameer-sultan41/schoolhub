@@ -29,7 +29,7 @@ export const DELIVERY_FILTER_FIELDS: ReadonlyArray<readonly [keyof DeliveryLogsQ
   ["templateCode", "template_code"],
   ["notificationId", "notification_id"],
   ["createdFrom", "created_at__gte"],
-  ["createdTo", "created_at__lte"],
+  ["createdBefore", "created_at__lt"],
 ];
 
 /** The list's paging and sort params, on top of the filters. */
@@ -42,7 +42,6 @@ export const DELIVERY_PAGING_FIELDS: ReadonlyArray<readonly [keyof DeliveryLogsQ
 /** Column id -> the `?ordering=` field `/delivery-logs` accepts. */
 export const DELIVERY_LOGS_SORT_FIELD: Record<string, string> = {
   created_at: "created_at",
-  last_attempt_at: "last_attempt_at",
 };
 export const DELIVERY_LOGS_DEFAULT_SORTING: { id: string; desc: boolean }[] = [
   { id: "created_at", desc: true },

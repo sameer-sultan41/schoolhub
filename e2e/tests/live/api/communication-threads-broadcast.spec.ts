@@ -27,15 +27,15 @@ import {
  * "The guardian was notified" is read where the server records each channel's delivery:
  * `/delivery-logs`, as the seeded owner. (The recipient's own `GET /notifications` inbox is
  * covered by parent-portal.spec.ts.) Every notification gets one row
- * per channel. A push row carries the rendered subject and body (push has no adapter yet,
- * so it is `skipped`, but it is written), and the in-app row of the same notification
- * carries the recipient's masked user id.
+ * per channel. A push row, read by id, carries the rendered subject and body (push has no
+ * adapter yet, so it is `skipped`, but it is written); who received it is read from the
+ * recipient's own inbox, `GET /notifications/{id}`, since the log masks a user id whole.
  *
  * Endpoints covered: `POST/GET /message-threads`, `GET /message-threads/{id}`,
  * `GET/POST /message-threads/{id}/messages`, `POST /message-threads/{id}:mark-read`,
  * `GET /message-thread-oversight/{id}` and its `/messages`, `POST /broadcasts:preview`,
  * `POST /broadcasts:emergency` (409, 202, and an `Idempotency-Key` replay),
- * `GET /jobs/{id}` and `GET /delivery-logs`.
+ * `GET /jobs/{id}`, `GET /delivery-logs` (and `/{id}`) and `GET /notifications/{id}`.
  *
  * Logins: the comms guardian, the comms class teacher and the principal, each once per
  * worker (`sessionFor`); the owner and the other tenant's owner are the shared fixtures.
@@ -86,11 +86,6 @@ async function commsStudentId(admin: ApiClient): Promise<string> {
   return student.id;
 }
 
-/** `core/notifications/services.py::mask_address` for a user id: all but the last four hidden. */
-function maskedUserId(userId: string): string {
-  return `${"*".repeat(userId.length - 4)}${userId.slice(-4)}`;
-}
-
 /** sha256 hex, as `broadcasts/services/preview.py::audience_digest` computes it. */
 async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -115,14 +110,19 @@ async function pushDeliveries(
   );
 }
 
-/** Who a notification went to: its in-app row's masked user id. */
-async function recipientOf(admin: ApiClient, notificationId: string): Promise<string> {
-  const rows = await admin.get<DeliveryLogRow[]>("/delivery-logs", {
-    query: { notification_id: notificationId, channel: "in_app" },
-  });
-  const [inApp] = rows.data;
-  if (!inApp) throw new Error(`notification ${notificationId} has no in-app delivery row`);
-  return inApp.recipient_address;
+/**
+ * Whether `session`'s own inbox holds the notification. The delivery log cannot say who a
+ * notification went to (`mask_address` masks a user id whole), but `GET /notifications/{id}`
+ * answers only the recipient: anyone else gets a `404`.
+ */
+async function receives(session: ApiClient, notificationId: string): Promise<boolean> {
+  try {
+    await session.get(`/notifications/${notificationId}`);
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return false;
+    throw error;
+  }
 }
 
 test.describe("communication threads (live API)", () => {
@@ -193,10 +193,10 @@ test.describe("communication threads (live API)", () => {
     if (!replyPush || !openingPush) {
       throw new Error(`unexpected push bodies: ${pushes.map((row) => row.body).join(" | ")}`);
     }
-    expect(await recipientOf(liveApiClient, replyPush.notification)).toBe(maskedUserId(guardianId));
-    expect(await recipientOf(liveApiClient, openingPush.notification)).toBe(
-      maskedUserId(teacherId),
-    );
+    expect(await receives(guardian, replyPush.notification)).toBe(true);
+    expect(await receives(teacher, replyPush.notification)).toBe(false);
+    expect(await receives(teacher, openingPush.notification)).toBe(true);
+    expect(await receives(guardian, openingPush.notification)).toBe(false);
 
     // The principal is no participant: the inbox 404s, and oversight shows the whole
     // conversation, internal note included.
@@ -301,6 +301,6 @@ test.describe("emergency broadcast (live API)", () => {
     expect(pushes).toHaveLength(1);
     const [push] = pushes;
     if (!push) throw new Error("expected the broadcast's push row");
-    expect(await recipientOf(liveApiClient, push.notification)).toBe(maskedUserId(guardianId));
+    expect(await receives(guardian, push.notification)).toBe(true);
   });
 });

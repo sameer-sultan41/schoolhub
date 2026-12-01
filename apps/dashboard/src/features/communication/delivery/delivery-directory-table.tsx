@@ -8,8 +8,10 @@ import { Send } from "lucide-react";
 import { Toolbar, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { CursorDataGridCard } from "@/components/cursor-data-grid-card";
 import { useCollectionList } from "@/hooks/use-collection-list";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useUrlParams } from "@/hooks/use-url-params";
 import { isUuid } from "@/lib/helpers";
+import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import {
@@ -42,6 +44,7 @@ const DETAIL_PARAM = "id";
  */
 export function DeliveryDirectoryTable() {
   const t = useTranslations("communication.delivery");
+  const { data: user } = useCurrentUser();
   const { searchParams, setParams } = useUrlParams();
   const rawId = searchParams.get(DETAIL_PARAM) ?? "";
   const openId = isUuid(rawId) ? rawId : "";
@@ -66,9 +69,12 @@ export function DeliveryDirectoryTable() {
   const filters = toDeliveryFilters(state.filters);
 
   // The filter options: every registered template code, and the providers used so far.
+  // The codes come from `:defaults`, which needs `communication.template.view` (L55).
+  const canReadTemplates = hasPermission(user, "communication.template.view");
   const templates = useQuery({
     queryKey: queryKeys.list(NOTIFICATION_TEMPLATES_QUERY_MODULE, PLATFORM_TEMPLATES_RESOURCE, {}),
     queryFn: () => Services.notificationTemplates.listPlatformTemplates(),
+    enabled: canReadTemplates,
   });
   const providers = useQuery({
     queryKey: queryKeys.list(DELIVERY_LOGS_QUERY_MODULE, DELIVERY_SUMMARY_RESOURCE, {
@@ -99,7 +105,7 @@ export function DeliveryDirectoryTable() {
           <DeliveryFilters
             values={state.filters}
             onChange={state.setFilters}
-            templateCodes={templateCodes}
+            templateCodes={canReadTemplates ? templateCodes : undefined}
             providers={providerNames}
           />
         }

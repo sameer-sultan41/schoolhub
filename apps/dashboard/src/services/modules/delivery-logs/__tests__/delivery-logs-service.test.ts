@@ -43,8 +43,8 @@ describe("delivery-logs-service", () => {
       provider: "ses",
       templateCode: "communication.notice-published",
       notificationId: "n1",
-      createdFrom: "2026-11-30T19:00:00.000Z",
-      createdTo: "2026-12-01T18:59:59.999Z",
+      createdFrom: "2026-12-01T05:00:00.000Z",
+      createdBefore: "2026-12-02T05:00:00.000Z",
       ordering: "-created_at",
       pageSize: 25,
     });
@@ -58,8 +58,8 @@ describe("delivery-logs-service", () => {
           provider: "ses",
           template_code: "communication.notice-published",
           notification_id: "n1",
-          created_at__gte: "2026-11-30T19:00:00.000Z",
-          created_at__lte: "2026-12-01T18:59:59.999Z",
+          created_at__gte: "2026-12-01T05:00:00.000Z",
+          created_at__lt: "2026-12-02T05:00:00.000Z",
           ordering: "-created_at",
           page_size: 25,
         },
@@ -102,8 +102,9 @@ describe("delivery-logs-service", () => {
 });
 
 describe("delivery-logs-helper", () => {
+  // Jest runs in America/New_York (`jest.global-setup.ts`): 1 December starts at 05:00 UTC (EST).
   it("toDeliveryFilters maps the URL values and drops unknown or empty ones", async () => {
-    const { toDeliveryFilters, dayStartIso } = await import("../delivery-logs-helper");
+    const { toDeliveryFilters } = await import("../delivery-logs-helper");
 
     expect(
       toDeliveryFilters({
@@ -121,19 +122,25 @@ describe("delivery-logs-helper", () => {
       provider: undefined,
       templateCode: "x.y",
       notificationId: undefined,
-      createdFrom: dayStartIso("2026-12-01"),
-      createdTo: undefined,
+      createdFrom: "2026-12-01T05:00:00.000Z",
+      createdBefore: undefined,
     });
   });
 
-  it("a day's range runs from its local midnight to its last millisecond", async () => {
-    const { dayStartIso, dayEndIso } = await import("../delivery-logs-helper");
-    const start = dayStartIso("2026-12-01");
-    const end = dayEndIso("2026-12-01");
+  it("a day range ends at the next day's local midnight, exclusive", async () => {
+    const { toDeliveryFilters } = await import("../delivery-logs-helper");
 
-    expect(start && end && new Date(end).getTime() - new Date(start).getTime()).toBe(
-      24 * 60 * 60 * 1000 - 1,
-    );
-    expect(start && new Date(start).getHours()).toBe(0);
+    const filters = toDeliveryFilters({
+      channel: "",
+      status: "",
+      provider: "",
+      template_code: "",
+      notification_id: "",
+      from: "2026-12-01",
+      to: "2026-12-01",
+    });
+
+    expect(filters.createdFrom).toBe("2026-12-01T05:00:00.000Z");
+    expect(filters.createdBefore).toBe("2026-12-02T05:00:00.000Z");
   });
 });

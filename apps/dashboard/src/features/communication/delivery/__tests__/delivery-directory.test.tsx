@@ -25,7 +25,7 @@ const fetchDeliverySummary = mocked(Services.deliveryLogs.fetchDeliverySummary);
 const LOG_ID = "b1111111-1111-4111-8111-111111111111";
 const NOTIFICATION_ID = "b2222222-2222-4222-8222-222222222222";
 // `core.notifications.services.mask_address("parent@example.test")`: stored masked.
-const MASKED = "pa****@example.test";
+const MASKED = "p*****@example.test";
 
 const ROW: DeliveryLogRow = {
   id: LOG_ID,
@@ -37,7 +37,6 @@ const ROW: DeliveryLogRow = {
   recipient_address: MASKED,
   status: "failed",
   attempts: 3,
-  error_message: "Mailbox full.",
   last_attempt_at: "2026-11-30T08:05:00Z",
   delivered_at: null,
   created_at: "2026-11-30T08:00:00Z",
@@ -46,6 +45,7 @@ const DETAIL: DeliveryLogRecord = {
   ...ROW,
   subject: "Ayesha was absent",
   body: "Ayesha was absent today.",
+  error_message: "SMTPRecipientsRefused: 550 mailbox full for p*****@example.test",
 };
 
 async function renderDelivery() {
@@ -80,7 +80,9 @@ describe("DeliveryDirectoryTable", () => {
     await renderDelivery();
 
     expect(await screen.findByText("Ayesha was absent today.")).toBeInTheDocument();
-    expect(screen.getByText("Mailbox full.")).toBeInTheDocument();
+    expect(
+      screen.getByText("SMTPRecipientsRefused: 550 mailbox full for p*****@example.test"),
+    ).toBeInTheDocument();
     expect(fetchDeliveryLog).toHaveBeenCalledWith(LOG_ID);
   });
 
@@ -113,6 +115,22 @@ describe("DeliveryDirectoryTable", () => {
     });
     expect(urlParam("notification_id")).toBe(NOTIFICATION_ID);
     expect(urlParam("id")).toBeNull();
+  });
+
+  it("offers the template filter only with communication.template.view", async () => {
+    await renderDelivery();
+
+    expect(screen.queryByRole("combobox", { name: "Template" })).not.toBeInTheDocument();
+    expect(Services.notificationTemplates.listPlatformTemplates).not.toHaveBeenCalled();
+  });
+
+  it("lists the template codes for a template viewer", async () => {
+    mocked(Services.auth.fetchCurrentUser).mockResolvedValue(
+      buildUser(["communication.delivery-log.view", "communication.template.view"]),
+    );
+    await renderDelivery();
+
+    expect(await screen.findByRole("combobox", { name: "Template" })).toBeInTheDocument();
   });
 
   it("no export button", async () => {

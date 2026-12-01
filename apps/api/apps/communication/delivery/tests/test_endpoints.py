@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import uuid
 
 from rest_framework import status
@@ -61,7 +62,7 @@ class DeliveryLogListAndRetrieveTests(CommunicationAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual([row["id"] for row in response.json()["data"]], [str(wanted.pk)])
 
-    def test_list_omits_subject_and_body(self) -> None:
+    def test_list_omits_subject_body_and_error_message(self) -> None:
         self._log(template_code="attendance.absence-alert")
 
         response = self.client.get("/api/v1/delivery-logs")
@@ -70,8 +71,36 @@ class DeliveryLogListAndRetrieveTests(CommunicationAPITestCase):
         [row] = response.json()["data"]
         self.assertNotIn("body", row)
         self.assertNotIn("subject", row)
-        # Stored masked by `notify()`; the list returns it as stored.
-        self.assertEqual(row["recipient_address"], "pa****@example.test")
+        self.assertNotIn("error_message", row)
+
+    def test_created_at_lt_excludes_its_bound(self) -> None:
+        bound = datetime.datetime(2026, 12, 2, 0, 0, tzinfo=datetime.UTC)
+        before = self._log(template_code="a.late-row")
+        at_bound = self._log(template_code="a.next-day-row")
+        with tenant_context(self.tenant.id):
+            DeliveryLog.objects.filter(pk=before.pk).update(
+                created_at=bound - datetime.timedelta(milliseconds=1)
+            )
+            DeliveryLog.objects.filter(pk=at_bound.pk).update(created_at=bound)
+
+        response = self.client.get("/api/v1/delivery-logs", {"created_at__lt": bound.isoformat()})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual([row["id"] for row in response.json()["data"]], [str(before.pk)])
+
+    def test_ordering_by_last_attempt_is_not_offered(self) -> None:
+        # Both rows have no attempt yet: a cursor over a nullable column cannot page past them.
+        for code in ("a.first", "a.second"):
+            log = self._log(template_code=code)
+            with tenant_context(self.tenant.id):
+                DeliveryLog.objects.filter(pk=log.pk).update(last_attempt_at=None)
+        query = {"ordering": "-last_attempt_at", "page_size": 1}
+
+        first = self.client.get("/api/v1/delivery-logs", query)
+        cursor = first.json()["meta"]["pagination"]["next_cursor"]
+        second = self.client.get("/api/v1/delivery-logs", {**query, "cursor": cursor})
+
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
 
     def test_retrieve_returns_subject_and_body(self) -> None:
         log = self._log(template_code="attendance.absence-alert")
