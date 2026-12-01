@@ -2,7 +2,14 @@ import type { Locator } from "@playwright/test";
 import { BasePage } from "../../base.page";
 
 export type CommunicationSection =
-  "Messages" | "Announcements" | "Notices" | "Broadcast" | "Oversight";
+  | "Messages"
+  | "Announcements"
+  | "Notices"
+  | "Broadcast"
+  | "Oversight"
+  | "Delivery logs"
+  | "Templates"
+  | "My notifications";
 
 /**
  * What the Communication screens share: the "Communication sections" tab bar, which lists

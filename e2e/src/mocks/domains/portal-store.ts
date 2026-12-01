@@ -484,11 +484,4 @@ export class PortalStore {
     notice.acknowledged_at ??= new Date().toISOString();
     return true;
   }
-
-  setPreference(category: string, channel: string, isEnabled: boolean): void {
-    const row = this.preferences.find(
-      (candidate) => candidate.event_category === category && candidate.channel === channel,
-    );
-    if (row) row.is_enabled = isEnabled;
-  }
 }

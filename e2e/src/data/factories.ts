@@ -308,6 +308,15 @@ export const COMMUNICATION_NOTICE_AUTHOR_PERMISSIONS: PermissionKey[] = [
   "school.class.view",
 ];
 
+/** The administration tabs' keys (§4: `school_admin`, `it_admin`): templates and delivery
+ * logs, plus the caller's own preferences, which every tenant role holds. */
+export const COMMUNICATION_ADMIN_PERMISSIONS: PermissionKey[] = [
+  "communication.template.view",
+  "communication.template.update",
+  "communication.delivery-log.view",
+  "communication.notification-preference.update",
+];
+
 /** A notice approver (§4: `principal`, `school_owner`): publishes or returns. */
 export const COMMUNICATION_NOTICE_APPROVER_PERMISSIONS: PermissionKey[] = [
   "communication.notice.view",
