@@ -674,6 +674,41 @@ Deviations found while building PR A (stop rule 3), each recorded in the PR body
    would have needed `class_id` in every per-class section fixture. Class lists are read only with `school.class.view` (L55). The broadcast step's campus
    picker now renders after the audience pickers.
 
+## Amendments (PR B)
+
+Deviations found while building PR B (stop rule 3), each recorded in the PR body and the report:
+
+1. **G11's premise was half wrong: `recipient_address` is already masked when written.**
+   `core.notifications.services.notify` stores `mask_address(address)` (`pa****@example.test`,
+   `*********4567`), and `core/notifications/tests/test_notify.py` covers it. A second
+   `delivery/masking.py` would have masked a masked value with a different rule, so it was not
+   added, nor its table test. The list's real exposure was the rendered message: the list
+   serializer (`DeliveryLogRowSerializer`, contract `DeliveryLogRow`, named so the paginated
+   schema is not `PaginatedDeliveryLogListList`) drops `subject` as well as `body`, and
+   `retrieve` returns both. "Full address" in D12, D13 and B6 is therefore the stored, masked
+   address; the detail sheet shows that, and the E2E journey reads the message instead. The `fix`
+   commit's `Root cause:` line names the message, not the address.
+2. **`PlatformTemplate.channel` is the channel enum** (`ChoiceField`), so the client types it.
+3. **Branch and base.** `feat/communication-templates-delivery`, on
+   `feat/communication-announcements-notices` (PR A's branch; B7's base name was wrong).
+4. **One set of channel labels.** The moved matrix reads `communication.channels`, which the
+   broadcast already used; `portal.preferences.channels` is gone, so the portal's "Push" reads
+   "Push notification". Category labels stay in `portal.notifications`, which the portal inbox
+   also reads.
+5. **No "not delivered yet" note on SMS, push and WhatsApp (D11).** No endpoint lists the channels
+   with an adapter outside the broadcast preview, and a client list would go stale when one ships;
+   deferred in `docs/deferred-work.md`.
+6. **Templates for viewers.** Every row has View text (the default and the override, read-only);
+   Preview is offered on any saved override, since `:preview` is keyed on `.view`.
+7. **The day range is the viewer's local day.** No school-time-zone helper exists; the dashboard
+   sends the viewer's local midnight and last millisecond as ISO.
+8. **Provider filter options come from `:summary?group_by=provider`**, the providers used so far.
+9. **Shared code moved rather than copied:** `formatDateTime` from the exam-subjects helper to
+   `lib/helpers.ts`; the portal's `/notification-preferences` stub to a shared
+   `notificationPreferencesModule`.
+10. **The live threads spec (L7)** filters push rows by `template_code` and re-reads each by id for
+    its body, since the list no longer carries it.
+
 ## Independent review
 
 - **Reviewer:** plan-reviewer agent, 2026-11-30
