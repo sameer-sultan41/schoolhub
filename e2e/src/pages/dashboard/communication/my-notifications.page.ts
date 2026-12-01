@@ -9,10 +9,6 @@ import { CommunicationPage } from "./communication.page";
 export class MyNotificationsPage extends CommunicationPage {
   readonly path = "/communication/preferences";
 
-  get heading(): Locator {
-    return this.page.getByRole("heading", { level: 1 });
-  }
-
   preference(category: string, channel: string): Locator {
     return this.page.getByRole("checkbox", { name: `${category} by ${channel}`, exact: true });
   }
