@@ -52,7 +52,7 @@ export function buildAnnouncement(overrides: Partial<AnnouncementRow> = {}): Ann
   };
 }
 
-export function buildNotice(overrides: Partial<NoticeRow> = {}): NoticeRow {
+export function buildStaffNotice(overrides: Partial<NoticeRow> = {}): NoticeRow {
   return {
     id: uuid(),
     notice_no: null,
@@ -236,7 +236,7 @@ export function communicationPublishingModule(store: PublishingStore): MockModul
       const body = request.json() as (DraftBody & Partial<NoticeRow>) | null;
       const missing = missingText(body);
       if (missing) return missing;
-      const row = buildNotice({ ...body, id: uuid(), status: "draft" });
+      const row = buildStaffNotice({ ...body, id: uuid(), status: "draft" });
       store.notices.push(row);
       return ok(row, { status: 201 });
     });

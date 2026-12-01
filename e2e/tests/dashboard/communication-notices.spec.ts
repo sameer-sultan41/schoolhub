@@ -8,7 +8,7 @@ import {
 } from "@/data/factories";
 import {
   PublishingStore,
-  buildNotice,
+  buildStaffNotice,
   communicationPublishingModule,
   type MockApi,
   schoolOrganizationModule,
@@ -94,12 +94,12 @@ test.describe("notices, as an approver", () => {
     const store = new PublishingStore({
       user: principal,
       notices: [
-        buildNotice({
+        buildStaffNotice({
           title: "Winter uniform",
           status: "pending_approval",
           submitted_by: author.id,
         }),
-        buildNotice({ title: "Old draft" }),
+        buildStaffNotice({ title: "Old draft" }),
       ],
     });
     stubNotices(mockApi, store);
@@ -130,7 +130,7 @@ test.describe("notices, as the submitter who also approves", () => {
     const store = new PublishingStore({
       user: dual,
       notices: [
-        buildNotice({
+        buildStaffNotice({
           title: "Sports week",
           status: "pending_approval",
           submitted_by: dual.id,
