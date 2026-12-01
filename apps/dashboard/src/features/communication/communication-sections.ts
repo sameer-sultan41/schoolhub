@@ -20,6 +20,12 @@ export const COMMUNICATION_SECTIONS = [
     permission: "communication.announcement.view",
   },
   {
+    href: Paths.COMMUNICATION_NOTICES,
+    labelKey: "nav.notices",
+    menuTitle: "Notices",
+    permission: "communication.notice.view",
+  },
+  {
     href: Paths.COMMUNICATION_BROADCAST,
     labelKey: "nav.broadcast",
     menuTitle: "Broadcast",

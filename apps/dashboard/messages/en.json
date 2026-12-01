@@ -1900,7 +1900,8 @@
       "messages": "Messages",
       "oversight": "Oversight",
       "broadcast": "Broadcast",
-      "announcements": "Announcements"
+      "announcements": "Announcements",
+      "notices": "Notices"
     },
     "messages": {
       "title": "Messages",
@@ -2198,6 +2199,101 @@
         "onWebsite": "On the website",
         "yes": "Yes",
         "no": "No"
+      }
+    },
+    "notices": {
+      "title": "Notices",
+      "summary": "Formal, numbered notices. An author drafts and submits; a different person approves and publishes.",
+      "new": "New notice",
+      "saved": "Notice saved.",
+      "downloading": "Downloading",
+      "downloadFailed": "The PDF couldn't be downloaded.",
+      "submitterBlocked": "You submitted this notice; another approver must publish it.",
+      "type": {
+        "general": "General",
+        "circular": "Circular",
+        "event": "Event",
+        "urgent": "Urgent"
+      },
+      "ack": {
+        "required": "Required",
+        "notRequired": "Not required"
+      },
+      "list": {
+        "caption": "Notices",
+        "pagination": "Notice pages",
+        "loadError": "The notices couldn't be loaded.",
+        "emptyTitle": "No notices yet",
+        "emptyDescription": "Notices appear here from the moment they are drafted.",
+        "noMatches": "No notices match",
+        "noMatchesDescription": "Try a different search or filter."
+      },
+      "filters": {
+        "search": "Search notices",
+        "searchPlaceholder": "Search title, text or number",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "type": "Type",
+        "acknowledgment": "Acknowledgment",
+        "all": "All"
+      },
+      "columns": {
+        "number": "Number",
+        "title": "Title",
+        "type": "Type",
+        "status": "Status",
+        "acknowledgment": "Acknowledgment",
+        "publishedAt": "Published",
+        "createdAt": "Created"
+      },
+      "actions": {
+        "edit": "Edit",
+        "submit": "Submit for approval",
+        "publish": "Approve and publish",
+        "returnToDraft": "Return to draft",
+        "download": "Download PDF"
+      },
+      "form": {
+        "createTitle": "New notice",
+        "editTitle": "Edit notice",
+        "intro": "It is saved as a draft. Submit it for approval when it is ready; someone else approves and publishes it.",
+        "title": "Title",
+        "body": "Text",
+        "type": "Type",
+        "validUntil": "Valid until",
+        "validUntilHint": "Leave empty if it does not end.",
+        "requiresAcknowledgment": "Ask recipients to acknowledge",
+        "requiresAcknowledgmentHint": "Each recipient confirms they have read it.",
+        "showOnWebsite": "Show on the school website",
+        "titleTooLong": "The title can be at most {max} characters.",
+        "validUntilPast": "Choose today or a later date."
+      },
+      "lifecycle": {
+        "submit": {
+          "title": "Submit this notice for approval?",
+          "description": "“{title}” goes to an approver and can't be edited while it waits.",
+          "confirm": "Submit",
+          "done": "Notice submitted for approval."
+        },
+        "publish": {
+          "title": "Approve and publish this notice?",
+          "description": "“{title}” gets its number, is published now and its audience is notified.",
+          "reaches": "To: {audience}",
+          "confirm": "Approve and publish",
+          "done": "Notice published."
+        },
+        "returnToDraft": {
+          "title": "Return this notice to draft?",
+          "description": "“{title}” goes back to its author, who can edit it and submit it again.",
+          "confirm": "Return to draft",
+          "done": "Notice returned to draft."
+        }
+      },
+      "detail": {
+        "title": "Notice",
+        "loadError": "The notice couldn't be loaded.",
+        "audience": "Audience",
+        "validUntil": "Valid until"
       }
     }
   },

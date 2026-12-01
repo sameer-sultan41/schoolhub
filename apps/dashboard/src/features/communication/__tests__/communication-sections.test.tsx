@@ -29,6 +29,7 @@ const VIEW: PermissionKey = "communication.thread.view";
 const OVERSEE: PermissionKey = "communication.thread.oversee";
 const SEND: PermissionKey = "communication.broadcast.send";
 const ANNOUNCEMENTS: PermissionKey = "communication.announcement.view";
+const NOTICES: PermissionKey = "communication.notice.view";
 
 describe("communication sections", () => {
   beforeEach(() => {
@@ -39,6 +40,7 @@ describe("communication sections", () => {
     expect(COMMUNICATION_SECTIONS.map((section) => [section.href, section.permission])).toEqual([
       ["/communication/messages", VIEW],
       ["/communication/announcements", ANNOUNCEMENTS],
+      ["/communication/notices", NOTICES],
       ["/communication/broadcast", SEND],
       ["/communication/oversight", OVERSEE],
     ]);
@@ -71,8 +73,24 @@ describe("communication sections", () => {
     });
   });
 
+  it("lands a school owner, who holds no thread.view, on Notices: their approval queue", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([NOTICES, OVERSEE]));
+
+    renderWithProviders(<ModuleLanding sections={COMMUNICATION_SECTIONS} />);
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith("/communication/notices");
+    });
+  });
+
   it("gives the sidebar the same children, gated the same way", () => {
-    expect(sectionMenuTitles()).toEqual(["Messages", "Announcements", "Broadcast", "Oversight"]);
+    expect(sectionMenuTitles()).toEqual([
+      "Messages",
+      "Announcements",
+      "Notices",
+      "Broadcast",
+      "Oversight",
+    ]);
 
     const communication = filterMenuByAccess(MENU_SIDEBAR, buildUser([OVERSEE])).find(
       (item) => item.title === "Communication",
