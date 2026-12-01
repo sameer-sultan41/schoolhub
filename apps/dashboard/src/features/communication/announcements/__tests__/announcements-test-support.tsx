@@ -26,7 +26,11 @@ export const DRAFT_ID = "a1111111-1111-4111-8111-111111111111";
 export const PUBLISHED_ID = "a2222222-2222-4222-8222-222222222222";
 export const CLASS_SIX = { id: "c6666666-6666-4666-8666-666666666666", name: "Class 6" };
 export const CLASS_SEVEN = { id: "c7777777-7777-4777-8777-777777777777", name: "Class 7" };
-export const SEVEN_A = { id: "s7777777-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "7-A", campus_id: null };
+export const SEVEN_A = {
+  id: "s7777777-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  name: "7-A",
+  campus_id: "d1111111-1111-4111-8111-111111111111",
+};
 export const MAIN_CAMPUS = { id: "d1111111-1111-4111-8111-111111111111", name: "Main campus" };
 
 export function announcementRecord(

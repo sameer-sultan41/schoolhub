@@ -1,5 +1,3 @@
-import type { z } from "zod";
-
 import type { AudienceFilter, CommunicationAudienceType } from "@/services";
 import { BROADCAST_AUDIENCE_TYPES } from "@/services/modules/broadcasts/broadcasts-constant";
 
@@ -40,11 +38,16 @@ export interface AudienceMessages {
   sectionRequired: string;
 }
 
+/** What `refineAudience` needs of a `superRefine` context: somewhere to put an issue. */
+export interface AudienceIssueSink {
+  addIssue: (issue: { code: "custom"; path: string[]; message: string }) => void;
+}
+
 /** The audience rules, for a form schema's `superRefine`: a type is chosen, a class audience
  * names at least one class and a section audience at least one section. */
 export function refineAudience(
   values: AudienceFormValues,
-  ctx: z.RefinementCtx,
+  ctx: AudienceIssueSink,
   messages: AudienceMessages,
 ): void {
   if (values.audience_type === "") {

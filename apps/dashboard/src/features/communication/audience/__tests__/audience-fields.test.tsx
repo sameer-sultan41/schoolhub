@@ -20,8 +20,16 @@ const fetchSections = mocked(Services.schoolOrganization.fetchSections);
 
 const SIX = { id: "11111111-1111-4111-8111-111111111111", name: "Class 6" };
 const SEVEN = { id: "22222222-2222-4222-8222-222222222222", name: "Class 7" };
-const SEVEN_A = { id: "33333333-3333-4333-8333-333333333333", name: "7-A", campus_id: null };
-const SEVEN_B = { id: "44444444-4444-4444-8444-444444444444", name: "7-B", campus_id: null };
+const SEVEN_A = {
+  id: "33333333-3333-4333-8333-333333333333",
+  name: "7-A",
+  campus_id: "d1111111-1111-4111-8111-111111111111",
+};
+const SEVEN_B = {
+  id: "44444444-4444-4444-8444-444444444444",
+  name: "7-B",
+  campus_id: "d1111111-1111-4111-8111-111111111111",
+};
 
 function Host({ initial }: { initial: AudienceFormValues }) {
   const [values, setValues] = useState(initial);
