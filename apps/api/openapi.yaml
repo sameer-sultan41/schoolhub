@@ -19535,9 +19535,9 @@ components:
         audience_type:
           $ref: '#/components/schemas/CommunicationAudienceTypeEnum'
         audience_filter:
+          allOf:
+          - $ref: '#/components/schemas/AudienceFilter'
           nullable: true
-          description: Role slugs / class, section, house, campus ids / user ids for
-            'custom'.
         campus_id:
           type: string
           format: uuid
@@ -19960,6 +19960,39 @@ components:
         * `half_day` - Half day
         * `excused` - Excused
         * `on_leave` - On leave
+    AudienceFilter:
+      type: object
+      description: The `audience_filter` keys `audience.resolve_audience` reads.
+      properties:
+        class_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        section_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        house_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        campus_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        user_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        role_slugs:
+          type: array
+          items:
+            type: string
     BackgroundJob:
       type: object
       properties:
@@ -20057,39 +20090,6 @@ components:
       description: |-
         * `monthly` - Monthly
         * `annual` - Annual
-    BroadcastAudienceFilter:
-      type: object
-      description: The `audience_filter` keys `audience.resolve_audience` reads.
-      properties:
-        class_ids:
-          type: array
-          items:
-            type: string
-            format: uuid
-        section_ids:
-          type: array
-          items:
-            type: string
-            format: uuid
-        house_ids:
-          type: array
-          items:
-            type: string
-            format: uuid
-        campus_ids:
-          type: array
-          items:
-            type: string
-            format: uuid
-        user_ids:
-          type: array
-          items:
-            type: string
-            format: uuid
-        role_slugs:
-          type: array
-          items:
-            type: string
     BroadcastPreview:
       type: object
       description: What a send would do right now.
@@ -20147,8 +20147,8 @@ components:
         Who the broadcast goes to and what it says.
 
         Every targeting id must be a live row of the caller's tenant, else **404**
-        (§11): plain UUIDs, not related fields, because a related field answers an
-        unknown id with a 400 naming it. Needs `tenant_id` in the context.
+        (§11; `audience_serializers.validate_audience_targets`). Needs `tenant_id`
+        in the context.
 
         `validated_data["audience_filter"]` comes back JSON-ready (ids as strings),
         since it is stored on the job and in the audit row as is.
@@ -20156,7 +20156,7 @@ components:
         audience_type:
           $ref: '#/components/schemas/CommunicationAudienceTypeEnum'
         audience_filter:
-          $ref: '#/components/schemas/BroadcastAudienceFilter'
+          $ref: '#/components/schemas/AudienceFilter'
         campus_id:
           type: string
           format: uuid
@@ -20199,7 +20199,7 @@ components:
         audience_type:
           $ref: '#/components/schemas/CommunicationAudienceTypeEnum'
         audience_filter:
-          $ref: '#/components/schemas/BroadcastAudienceFilter'
+          $ref: '#/components/schemas/AudienceFilter'
         campus_id:
           type: string
           format: uuid
@@ -25744,6 +25744,8 @@ components:
         audience_type:
           $ref: '#/components/schemas/CommunicationAudienceTypeEnum'
         audience_filter:
+          allOf:
+          - $ref: '#/components/schemas/AudienceFilter'
           nullable: true
         status:
           allOf:
@@ -25763,12 +25765,18 @@ components:
           type: boolean
         attachments:
           nullable: true
+        submitted_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id); who last sent it for approval.
         approved_by:
           type: string
           format: uuid
           readOnly: true
           nullable: true
-          description: users(id); must differ from created_by.
+          description: users(id); must differ from submitted_by.
         published_at:
           type: string
           format: date-time
@@ -25790,6 +25798,7 @@ components:
       - notice_no
       - published_at
       - status
+      - submitted_by
       - title
       - updated_at
     NoticeRead:
@@ -28074,9 +28083,9 @@ components:
         audience_type:
           $ref: '#/components/schemas/CommunicationAudienceTypeEnum'
         audience_filter:
+          allOf:
+          - $ref: '#/components/schemas/AudienceFilter'
           nullable: true
-          description: Role slugs / class, section, house, campus ids / user ids for
-            'custom'.
         campus_id:
           type: string
           format: uuid
@@ -29428,6 +29437,8 @@ components:
         audience_type:
           $ref: '#/components/schemas/CommunicationAudienceTypeEnum'
         audience_filter:
+          allOf:
+          - $ref: '#/components/schemas/AudienceFilter'
           nullable: true
         status:
           allOf:
@@ -29447,12 +29458,18 @@ components:
           type: boolean
         attachments:
           nullable: true
+        submitted_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id); who last sent it for approval.
         approved_by:
           type: string
           format: uuid
           readOnly: true
           nullable: true
-          description: users(id); must differ from created_by.
+          description: users(id); must differ from submitted_by.
         published_at:
           type: string
           format: date-time

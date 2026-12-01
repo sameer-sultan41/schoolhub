@@ -1731,13 +1731,21 @@ period_id)` — a cell in a weekly grid whose times come from the period it
     the job's unique index rather than a replay. A length check in `core.idempotency` closes the
     first for every endpoint.
 
+- **Check `fees_finance.Expense`'s approval gate for the notice resubmit hole (L57).**
+  `expenses_approver_is_not_the_submitter` compares `approved_by` with `created_by`, as the
+  notice CHECK did until the communication staff-screens PR 0 (`fix/communication-publish-rules`)
+  moved it to a `submitted_by` stamped on every `:submit`. If an expense can be sent back and
+  resubmitted by someone other than its creator, the same hole exists there: the resubmitter
+  could approve their own submission. Check whether such a path exists; if it does, stamp the
+  submitter on every submit and compare with it in the service and the CHECK, as notices now do.
+
 - **Communication PR D built only the threads, oversight and broadcast screens**
   (`docs/03-modules/communication.md` §20, "Built (PR D)"). The API for the rest of the module
   is built, but the dashboard has no screen for any of it, and `/communication` offers only
   Messages, Oversight and Broadcast:
   - **Announcements**: draft, edit, delete, and publish or schedule (`/announcements`,
     `:publish`).
-  - **Notices**: draft, submit, the publish-approval gate (the approver must not be the drafter),
+  - **Notices**: draft, submit, the publish-approval gate (the approver must not be the submitter),
     return to draft, acknowledgment and the A4 PDF (`/notices` and its actions).
   - **Notification template overrides**, with their preview (`/notification-templates`,
     `:preview`).

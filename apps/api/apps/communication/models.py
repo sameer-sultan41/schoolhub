@@ -237,8 +237,11 @@ class Notice(TenantOwnedModel):
     valid_until = models.DateField(null=True, blank=True)
     show_on_website = models.BooleanField(default=False)
     attachments = models.JSONField(null=True, blank=True)
+    submitted_by = models.UUIDField(
+        null=True, blank=True, help_text="users(id); who last sent it for approval."
+    )
     approved_by = models.UUIDField(
-        null=True, blank=True, help_text="users(id); must differ from created_by."
+        null=True, blank=True, help_text="users(id); must differ from submitted_by."
     )
     published_at = models.DateTimeField(null=True, blank=True)
 
@@ -250,18 +253,15 @@ class Notice(TenantOwnedModel):
                 condition=models.Q(deleted_at__isnull=True, notice_no__isnull=False),
                 name="notices_unique_notice_no_live",
             ),
-            # Segregation of duties, as far as a CHECK carries it — mirrors
-            # `fees_finance.Expense`'s identical `..._approver_is_not_the_submitter`
-            # constraint. `notices.services.publish.publish_notice` already enforces
-            # this; this is
-            # defense in depth against a direct write or a future code path that
-            # forgets the check.
+            # Segregation of duties, as far as a CHECK carries it: defense in depth
+            # behind `publish_notice`. It reads `submitted_by`, which every `:submit`
+            # rewrites, not `created_by`, which a resubmit never does (L57).
             models.CheckConstraint(
                 condition=(
                     models.Q(approved_by__isnull=True)
-                    | ~models.Q(approved_by=models.F("created_by"))
+                    | ~models.Q(approved_by=models.F("submitted_by"))
                 ),
-                name="notices_approver_not_drafter",
+                name="notices_approver_not_submitter",
             ),
         ]
         indexes = [

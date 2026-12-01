@@ -159,6 +159,16 @@ class PortalNoticeTests(CommunicationAPITestCase):
         for leaked in ("audience_filter", "approved_by", "status", "show_on_website"):
             self.assertNotIn(leaked, row)
 
+    def test_portal_notice_omits_submitted_by(self) -> None:
+        received = self.publish_to(self.guardian)
+        authenticate(self.client, self.guardian)
+
+        row = self.client.get(f"/api/v1/notices/{received.pk}").data
+        listed = self.client.get("/api/v1/notices").data["data"][0]
+
+        self.assertNotIn("submitted_by", row)
+        self.assertNotIn("submitted_by", listed)
+
     def test_staff_still_get_the_full_notice_shape(self) -> None:
         notice = self.publish_to(self.guardian)
 

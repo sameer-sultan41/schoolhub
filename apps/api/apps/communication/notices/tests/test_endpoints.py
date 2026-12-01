@@ -206,3 +206,78 @@ class NoticeEndpointTests(CommunicationAPITestCase):
         authenticate(self.client, guardian)
         response = self.client.post(f"/api/v1/notices/{published.pk}:acknowledge")
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class NoticeSubmitterGateTests(CommunicationAPITestCase):
+    """The approver is compared with the latest submitter, not the drafter (L57)."""
+
+    def test_resubmitter_is_refused_and_original_submitter_may_approve(self) -> None:
+        with tenant_context(self.tenant.id):
+            recipient = UserFactory(tenant=self.tenant)
+            principal = UserFactory(tenant=self.tenant)
+            grant(principal, "communication.notice.view", "communication.notice.publish")
+            resubmitter = UserFactory(tenant=self.tenant)
+            grant(
+                resubmitter,
+                "communication.notice.view",
+                "communication.notice.create",
+                "communication.notice.update",
+                "communication.notice.publish",
+            )
+
+        response = self.client.post(
+            "/api/v1/notices",
+            {
+                "title": "Exam schedule",
+                "body": "Final exams begin next month.",
+                "audience_type": AudienceType.CUSTOM,
+                "audience_filter": {"user_ids": [str(recipient.pk)]},
+            },
+            format="json",
+        )
+        notice_id = response.data["id"]
+        response = self.client.post(f"/api/v1/notices/{notice_id}:submit")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+        authenticate(self.client, principal)
+        response = self.client.post(f"/api/v1/notices/{notice_id}:return-to-draft")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+
+        authenticate(self.client, resubmitter)
+        response = self.client.post(f"/api/v1/notices/{notice_id}:submit")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        response = self.client.post(f"/api/v1/notices/{notice_id}:publish")
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(
+            {row["field"] for row in response.json()["error"]["details"]}, {"approved_by"}
+        )
+
+        authenticate(self.client, self.user)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(f"/api/v1/notices/{notice_id}:publish")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertIsNotNone(response.data["data"]["notice_no"])
+
+    def test_staff_notice_exposes_submitted_by(self) -> None:
+        with tenant_context(self.tenant.id):
+            notice = NoticeFactory(tenant=self.tenant, created_by=self.user.pk)
+        self.client.post(f"/api/v1/notices/{notice.pk}:submit")
+
+        row = self.client.get(f"/api/v1/notices/{notice.pk}").data
+
+        self.assertEqual(row["submitted_by"], str(self.user.pk))
+        self.assertNotIn("created_by", row)
+
+    def test_submitted_by_is_read_only(self) -> None:
+        with tenant_context(self.tenant.id):
+            notice = NoticeFactory(tenant=self.tenant, created_by=self.user.pk)
+            other = UserFactory(tenant=self.tenant)
+
+        response = self.client.patch(
+            f"/api/v1/notices/{notice.pk}", {"submitted_by": str(other.pk)}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        with tenant_context(self.tenant.id):
+            notice.refresh_from_db()
+        self.assertIsNone(notice.submitted_by)

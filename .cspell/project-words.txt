@@ -224,6 +224,7 @@ repoint
 resends
 restval
 resubmittable
+resubmitter
 retriable
 RFID
 Rimsha
@@ -259,6 +260,7 @@ tableowner
 Talha
 telematics
 tflint
+tfranzel
 tfvars
 timestamptz
 toggleable

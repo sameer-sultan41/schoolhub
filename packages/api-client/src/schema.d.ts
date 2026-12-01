@@ -8876,8 +8876,7 @@ export interface components {
             /** @description Rich text (sanitized HTML/Markdown). */
             body: string;
             audience_type?: components["schemas"]["CommunicationAudienceTypeEnum"];
-            /** @description Role slugs / class, section, house, campus ids / user ids for 'custom'. */
-            audience_filter?: unknown;
+            audience_filter?: components["schemas"]["AudienceFilter"] | null;
             /**
              * Format: uuid
              * @description campuses(id); NULL means all campuses.
@@ -9096,6 +9095,15 @@ export interface components {
          * @enum {string}
          */
         AttendanceStatusEnum: "present" | "absent" | "late" | "half_day" | "excused" | "on_leave";
+        /** @description The `audience_filter` keys `audience.resolve_audience` reads. */
+        AudienceFilter: {
+            class_ids?: string[];
+            section_ids?: string[];
+            house_ids?: string[];
+            campus_ids?: string[];
+            user_ids?: string[];
+            role_slugs?: string[];
+        };
         BackgroundJob: {
             /** Format: uuid */
             readonly id: string;
@@ -9141,15 +9149,6 @@ export interface components {
          * @enum {string}
          */
         BillingPeriodEnum: "monthly" | "annual";
-        /** @description The `audience_filter` keys `audience.resolve_audience` reads. */
-        BroadcastAudienceFilter: {
-            class_ids?: string[];
-            section_ids?: string[];
-            house_ids?: string[];
-            campus_ids?: string[];
-            user_ids?: string[];
-            role_slugs?: string[];
-        };
         /** @description What a send would do right now. */
         BroadcastPreview: {
             recipient_count: number;
@@ -9175,15 +9174,15 @@ export interface components {
          * @description Who the broadcast goes to and what it says.
          *
          *     Every targeting id must be a live row of the caller's tenant, else **404**
-         *     (§11): plain UUIDs, not related fields, because a related field answers an
-         *     unknown id with a 400 naming it. Needs `tenant_id` in the context.
+         *     (§11; `audience_serializers.validate_audience_targets`). Needs `tenant_id`
+         *     in the context.
          *
          *     `validated_data["audience_filter"]` comes back JSON-ready (ids as strings),
          *     since it is stored on the job and in the audit row as is.
          */
         BroadcastRequest: {
             audience_type: components["schemas"]["CommunicationAudienceTypeEnum"];
-            audience_filter?: components["schemas"]["BroadcastAudienceFilter"];
+            audience_filter?: components["schemas"]["AudienceFilter"];
             /** Format: uuid */
             campus_id?: string | null;
             message: string;
@@ -9199,7 +9198,7 @@ export interface components {
         /** @description The preview's answer, repeated back: a mismatch on either is a 409. */
         BroadcastSend: {
             audience_type: components["schemas"]["CommunicationAudienceTypeEnum"];
-            audience_filter?: components["schemas"]["BroadcastAudienceFilter"];
+            audience_filter?: components["schemas"]["AudienceFilter"];
             /** Format: uuid */
             campus_id?: string | null;
             message: string;
@@ -11774,7 +11773,7 @@ export interface components {
             body: string;
             notice_type?: components["schemas"]["NoticeTypeEnum"];
             audience_type?: components["schemas"]["CommunicationAudienceTypeEnum"];
-            audience_filter?: unknown;
+            audience_filter?: components["schemas"]["AudienceFilter"] | null;
             readonly status: components["schemas"]["NoticeStatusEnum"];
             requires_acknowledgment?: boolean;
             /** Format: date-time */
@@ -11785,7 +11784,12 @@ export interface components {
             attachments?: unknown;
             /**
              * Format: uuid
-             * @description users(id); must differ from created_by.
+             * @description users(id); who last sent it for approval.
+             */
+            readonly submitted_by: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); must differ from submitted_by.
              */
             readonly approved_by: string | null;
             /** Format: date-time */
@@ -12885,8 +12889,7 @@ export interface components {
             /** @description Rich text (sanitized HTML/Markdown). */
             body?: string;
             audience_type?: components["schemas"]["CommunicationAudienceTypeEnum"];
-            /** @description Role slugs / class, section, house, campus ids / user ids for 'custom'. */
-            audience_filter?: unknown;
+            audience_filter?: components["schemas"]["AudienceFilter"] | null;
             /**
              * Format: uuid
              * @description campuses(id); NULL means all campuses.
@@ -13602,7 +13605,7 @@ export interface components {
             body?: string;
             notice_type?: components["schemas"]["NoticeTypeEnum"];
             audience_type?: components["schemas"]["CommunicationAudienceTypeEnum"];
-            audience_filter?: unknown;
+            audience_filter?: components["schemas"]["AudienceFilter"] | null;
             readonly status?: components["schemas"]["NoticeStatusEnum"];
             requires_acknowledgment?: boolean;
             /** Format: date-time */
@@ -13613,7 +13616,12 @@ export interface components {
             attachments?: unknown;
             /**
              * Format: uuid
-             * @description users(id); must differ from created_by.
+             * @description users(id); who last sent it for approval.
+             */
+            readonly submitted_by?: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); must differ from submitted_by.
              */
             readonly approved_by?: string | null;
             /** Format: date-time */
