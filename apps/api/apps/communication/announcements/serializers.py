@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from apps.communication.models import Announcement
+from apps.communication.models import Announcement, AnnouncementStatus
+from core.api.exceptions import DomainRuleViolation
+
+# A published or archived announcement has reached its audience; its text is the record.
+READ_ONLY_STATUSES = (AnnouncementStatus.PUBLISHED, AnnouncementStatus.ARCHIVED)
 
 
 class AnnouncementSerializer(serializers.ModelSerializer):
@@ -36,3 +40,10 @@ class AnnouncementSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    def validate(self, attrs: dict) -> dict:
+        if self.instance is not None and self.instance.status in READ_ONLY_STATUSES:
+            raise DomainRuleViolation(
+                {"status": "Only a draft or scheduled announcement can be edited."}
+            )
+        return attrs
