@@ -16,6 +16,7 @@ import {
   AttendanceRegisterPage,
   AttendanceReportsPage,
   AttendanceSettingsPage,
+  AnnouncementsPage,
   BroadcastPage,
   CurriculumPage,
   DashboardPage,
@@ -40,6 +41,7 @@ import {
   LedgerPage,
   LoginPage,
   MessagesPage,
+  NoticesPage,
   OversightPage,
   PlatformConsolePage,
   PortalChildPage,
@@ -140,6 +142,8 @@ export interface E2EFixtures {
   messagesPage: MessagesPage;
   oversightPage: OversightPage;
   broadcastPage: BroadcastPage;
+  announcementsPage: AnnouncementsPage;
+  noticesPage: NoticesPage;
   portalPage: PortalPage;
   portalChildPage: PortalChildPage;
   portalCommunicationPage: PortalCommunicationPage;
@@ -379,6 +383,12 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   broadcastPage: async ({ page }, use) => {
     await use(new BroadcastPage(page));
+  },
+  announcementsPage: async ({ page }, use) => {
+    await use(new AnnouncementsPage(page));
+  },
+  noticesPage: async ({ page }, use) => {
+    await use(new NoticesPage(page));
   },
 
   portalPage: async ({ page }, use) => {
