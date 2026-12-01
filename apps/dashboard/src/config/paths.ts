@@ -57,6 +57,8 @@ export const Paths = {
   ATTENDANCE_SETTINGS: "/attendance/settings",
   COMMUNICATION: "/communication",
   COMMUNICATION_MESSAGES: "/communication/messages",
+  COMMUNICATION_ANNOUNCEMENTS: "/communication/announcements",
+  COMMUNICATION_NOTICES: "/communication/notices",
   COMMUNICATION_OVERSIGHT: "/communication/oversight",
   COMMUNICATION_BROADCAST: "/communication/broadcast",
   /** The parent/student portal (`app/(portal)/portal`). A child is the `[studentId]` segment. */

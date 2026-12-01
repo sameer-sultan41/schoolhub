@@ -27,7 +27,7 @@ import {
 } from "@/services/modules/vouchers/vouchers-helper";
 import { filterToPick, pickToFilter } from "@/features/fees/shared/filter-values";
 import { ReasonDialog } from "@/features/fees/shared/reason-dialog";
-import { useCollectionList } from "@/features/fees/shared/use-collection-list";
+import { useCollectionList } from "@/hooks/use-collection-list";
 import {
   VOUCHER_PROVIDER_LABEL_KEY,
   VOUCHER_STATUS_LABEL_KEY,

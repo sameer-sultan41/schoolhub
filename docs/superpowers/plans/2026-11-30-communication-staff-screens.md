@@ -645,6 +645,35 @@ Files: new `features/communication/delivery/` — `delivery-row.ts`, `delivery-c
       `gh pr create --base feat/communication-staff-screens` (retarget when A merges),
       ELI5, mutation-proof lines, labels, assignee.
 
+## Amendments (PR A)
+
+Deviations found while building PR A (stop rule 3), each recorded in the PR body and the report:
+
+1. **No stat chips and no "Waiting for approval: N" count (D4, D6).** Announcements and notices use
+   the default `CursorPagination`, which reports no `total_count`. A count needs
+   `CountedCursorPagination`, a backend change; deferred in `docs/deferred-work.md`. The approver's
+   default `status=pending_approval` filter ships without a number.
+2. **`publish_at` is not a sortable column (D4).** Nothing sets it before scheduling (G3); only
+   `created_at` sorts.
+3. **The Everyone audience filters as `audience_type=everyone` in the URL.** `all` is the list
+   filters' "no filter" value (`FILTER_ALL`), so it cannot also name the Everyone audience.
+4. **A `404` on save shows one sentence** naming a class, section or campus from another school, or
+   a record that is gone, instead of the generic "could not find" text.
+5. **The notice lifecycle is in the detail sheet only (D6);** announcements keep row actions and
+   repeat them in their sheet's footer.
+6. **Shared code moved rather than copied:** `useCollectionList` to `src/hooks/`;
+   `isoToLocalInput` / `localInputToIso` (two copies) to `lib/helpers.ts`; the communication
+   endpoints and type re-exports to `endpoints-communication.ts` / `types-communication.ts` (the
+   400-line cap); the offered audience types to `features/communication/audience/audience-types.ts`,
+   which `BROADCAST_AUDIENCE_TYPES` aliases.
+7. **Audience edits (review round 1).** An edit sends `audience_type` / `audience_filter` only when
+   the author changed the audience (L72), and a changed class audience keeps only active classes;
+   the form says how many saved classes are no longer active. A saved section audience's class is
+   found from one `GET /sections?is_active=true`, not one read per class. Its rows are a new
+   `ClassedSectionOption` (`id`, `name`, `class_id`) rather than a wider `SectionOption`, which
+   would have needed `class_id` in every per-class section fixture. Class lists are read only with `school.class.view` (L55). The broadcast step's campus
+   picker now renders after the audience pickers.
+
 ## Independent review
 
 - **Reviewer:** plan-reviewer agent, 2026-11-30

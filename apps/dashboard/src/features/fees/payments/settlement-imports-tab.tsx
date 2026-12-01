@@ -26,7 +26,7 @@ import { VOUCHER_PROVIDERS } from "@/services/modules/vouchers/vouchers-constant
 import { filterToPick, pickToFilter } from "@/features/fees/shared/filter-values";
 import { FeesTabHeader } from "@/features/fees/shared/fees-tab-header";
 import { SETTLEMENT_STATUS_LABEL_KEY } from "@/features/fees/shared/settlement-labels";
-import { useCollectionList } from "@/features/fees/shared/use-collection-list";
+import { useCollectionList } from "@/hooks/use-collection-list";
 import { VOUCHER_PROVIDER_LABEL_KEY } from "@/features/fees/shared/voucher-labels";
 import { PaymentsListCard } from "./payments-list-card";
 import { SettlementImportSheet } from "./settlement-import-sheet";

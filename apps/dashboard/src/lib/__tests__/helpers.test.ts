@@ -8,6 +8,7 @@ import {
   stableSignedUrl,
   todayIsoDate,
   toOrdering,
+  withoutUndefined,
 } from "../helpers";
 
 /** A SigV4-shaped link for `path`, signed at `signedAt` (UTC) and valid for `ttlSeconds`. */
@@ -257,5 +258,15 @@ describe("saveBlob", () => {
     expect(revokeObjectURL).not.toHaveBeenCalled();
     jest.runAllTimers();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:receipt");
+  });
+});
+
+describe("withoutUndefined", () => {
+  it("drops undefined fields and keeps null, false and empty strings", () => {
+    expect(withoutUndefined({ a: undefined, b: null, c: false, d: "" })).toEqual({
+      b: null,
+      c: false,
+      d: "",
+    });
   });
 });

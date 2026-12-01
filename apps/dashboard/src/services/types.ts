@@ -345,17 +345,6 @@ export type {
   PortalStudent,
 } from "./modules/parent-portal";
 export type {
-  NotificationCategory,
-  NotificationPriority,
-  NotificationRecord,
-  NotificationsQuery,
-} from "./modules/notifications";
-export type { NoticeRead, NoticeType, PortalNoticeRecord } from "./modules/notices";
-export type {
-  NotificationChannel,
-  NotificationPreferenceRow,
-} from "./modules/notification-preferences";
-export type {
   FeeInvoiceLineRecord,
   FeeInvoiceRecord,
   FeeInvoicesQuery,

@@ -218,6 +218,12 @@ export function copyMappedFields<T extends object>(
   }
 }
 
+/** A `PATCH` body: `input`'s fields minus the `undefined` ones (`null` stays, to clear a column). */
+export function withoutUndefined(input: object): Record<string, unknown> {
+  const entries: [string, unknown][] = Object.entries(input);
+  return Object.fromEntries(entries.filter(([, value]) => value !== undefined));
+}
+
 /**
  * A grid's sort as the list endpoint's `?ordering=` value: the first sort's API field from
  * `sortFieldMap` (column id -> field), with a `-` prefix when descending. `undefined` (the
@@ -261,4 +267,23 @@ export function saveBlob(blob: Blob, filename: string): void {
   setTimeout(() => {
     URL.revokeObjectURL(url);
   }, 0);
+}
+
+/** The browser's `datetime-local` value is `YYYY-MM-DDTHH:mm`: its first 16 characters. */
+const DATETIME_LOCAL_LENGTH = 16;
+
+/** An API timestamp -> a `datetime-local` input's value, in the viewer's own time zone. */
+export function isoToLocalInput(value: string | null | undefined): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const offsetMs = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offsetMs).toISOString().slice(0, DATETIME_LOCAL_LENGTH);
+}
+
+/** A `datetime-local` value (local wall time) -> an ISO instant, or `null` when blank or invalid. */
+export function localInputToIso(value: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }

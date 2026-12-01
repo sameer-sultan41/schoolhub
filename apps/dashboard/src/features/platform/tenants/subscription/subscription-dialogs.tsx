@@ -15,7 +15,7 @@ import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { Services, type OverUsage, type SubscriptionState, type TenantRecord } from "@/services";
 import { PLATFORM_QUERY_MODULE } from "@/services/modules/platform/platform-constant";
-import { localInputToIso } from "@/services/modules/platform/platform-helper";
+import { localInputToIso } from "@/lib/helpers";
 import { AcknowledgeOverUsageDialog } from "@/features/platform/shared/acknowledge-over-usage-dialog";
 import { useActivePlans } from "@/features/platform/shared/use-platform-options";
 import {

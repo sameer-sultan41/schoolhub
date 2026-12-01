@@ -1899,7 +1899,9 @@
       "label": "Communication sections",
       "messages": "Messages",
       "oversight": "Oversight",
-      "broadcast": "Broadcast"
+      "broadcast": "Broadcast",
+      "announcements": "Announcements",
+      "notices": "Notices"
     },
     "messages": {
       "title": "Messages",
@@ -2016,7 +2018,6 @@
       "back": "Back",
       "next": "Next",
       "audience": {
-        "label": "Audience",
         "types": {
           "all": "Everyone",
           "staff": "All staff",
@@ -2027,10 +2028,6 @@
         },
         "campus": "Campus",
         "allCampuses": "All campuses",
-        "classes": "Classes",
-        "classForSections": "Class",
-        "sections": "Sections",
-        "sectionsFailed": "The sections couldn't be loaded.",
         "noCampus": "Your access doesn't reach any campus, so you can't send an emergency broadcast. Ask an administrator to give your role a campus.",
         "scopeFailed": "The campuses you can broadcast to couldn't be loaded."
       },
@@ -2075,6 +2072,230 @@
       "sms": "SMS",
       "push": "Push notification",
       "whatsapp": "WhatsApp"
+    },
+    "audience": {
+      "label": "Audience",
+      "types": {
+        "all": "Everyone",
+        "staff": "All staff",
+        "students": "All students",
+        "guardians": "All guardians",
+        "class": "Guardians of the selected classes",
+        "section": "Guardians of the selected sections"
+      },
+      "classes": "Classes",
+      "classForSections": "Class",
+      "sections": "Sections",
+      "sectionsFailed": "The sections couldn't be loaded.",
+      "sectionsKept": "{count, plural, one {# section is} other {# sections are}} selected. Choose their class to change them.",
+      "errors": {
+        "typeRequired": "Choose who this goes to.",
+        "classRequired": "Choose at least one class.",
+        "sectionRequired": "Choose at least one section."
+      },
+      "summary": {
+        "all": "Everyone",
+        "staff": "All staff",
+        "students": "All students",
+        "guardians": "All guardians",
+        "custom": "Selected people",
+        "classNames": "Guardians of {names}",
+        "classCount": "Guardians of {count, plural, one {# class} other {# classes}}",
+        "sectionCount": "Guardians of {count, plural, one {# section} other {# sections}}"
+      },
+      "filter": {
+        "all": "Everyone",
+        "staff": "All staff",
+        "students": "All students",
+        "guardians": "All guardians",
+        "class": "Guardians of classes",
+        "section": "Guardians of sections",
+        "custom": "Selected people"
+      },
+      "notFound": "A class, section or campus you chose isn't in your school, or this record no longer exists. Reload the page and choose again.",
+      "classesDropped": "{count, plural, one {# saved class is} other {# saved classes are}} no longer active, so a change to this audience leaves {count, plural, one {it} other {them}} out."
+    },
+    "status": {
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "pending_approval": "Waiting for approval",
+      "published": "Published",
+      "archived": "Archived"
+    },
+    "announcements": {
+      "title": "Announcements",
+      "summary": "Posts for staff, students and guardians. Write a draft, then publish it to notify its audience.",
+      "new": "New announcement",
+      "emergency": "Emergency",
+      "allCampuses": "All campuses",
+      "saved": "Announcement saved.",
+      "list": {
+        "caption": "Announcements",
+        "pagination": "Announcement pages",
+        "loadError": "The announcements couldn't be loaded.",
+        "emptyTitle": "No announcements yet",
+        "emptyDescription": "Announcements you write appear here as drafts until they are published.",
+        "noMatches": "No announcements match",
+        "noMatchesDescription": "Try a different search or filter."
+      },
+      "filters": {
+        "search": "Search announcements",
+        "searchPlaceholder": "Search title or text",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "audience": "Audience",
+        "campus": "Campus",
+        "all": "All"
+      },
+      "columns": {
+        "title": "Title",
+        "audience": "Audience",
+        "campus": "Campus",
+        "status": "Status",
+        "publishedAt": "Published",
+        "createdAt": "Created"
+      },
+      "actions": {
+        "edit": "Edit",
+        "editRow": "Edit {title}",
+        "publish": "Publish",
+        "publishRow": "Publish {title}",
+        "delete": "Delete",
+        "deleteRow": "Delete {title}"
+      },
+      "form": {
+        "createTitle": "New announcement",
+        "editTitle": "Edit announcement",
+        "intro": "It is saved as a draft. Publish it when it is ready, and its audience is notified then.",
+        "title": "Title",
+        "body": "Text",
+        "campus": "Campus",
+        "allCampuses": "All campuses",
+        "campusHint": "Only people at this campus are reached.",
+        "expiresAt": "Hide after",
+        "expiresAtHint": "Leave empty to keep it in feeds.",
+        "showOnWebsite": "Show on the school website",
+        "isEmergency": "Emergency",
+        "isEmergencyHint": "Reaches everyone in the audience, whatever their notification settings.",
+        "titleTooLong": "The title can be at most {max} characters.",
+        "expiresInPast": "Choose a time in the future."
+      },
+      "publish": {
+        "title": "Publish this announcement?",
+        "description": "“{title}” is published now and its audience is notified.",
+        "reaches": "To: {audience} · {campus}",
+        "confirm": "Publish",
+        "done": "Announcement published."
+      },
+      "delete": {
+        "title": "Delete this draft?",
+        "description": "“{title}” is removed. This can't be undone.",
+        "confirm": "Delete",
+        "done": "Draft deleted."
+      },
+      "detail": {
+        "title": "Announcement",
+        "loadError": "The announcement couldn't be loaded.",
+        "expiresAt": "Hidden after",
+        "onWebsite": "On the website",
+        "yes": "Yes",
+        "no": "No"
+      }
+    },
+    "notices": {
+      "title": "Notices",
+      "summary": "Formal, numbered notices. An author drafts and submits; a different person approves and publishes.",
+      "new": "New notice",
+      "saved": "Notice saved.",
+      "downloading": "Downloading",
+      "downloadFailed": "The PDF couldn't be downloaded.",
+      "submitterBlocked": "You submitted this notice; another approver must publish it.",
+      "type": {
+        "general": "General",
+        "circular": "Circular",
+        "event": "Event",
+        "urgent": "Urgent"
+      },
+      "ack": {
+        "required": "Required",
+        "notRequired": "Not required"
+      },
+      "list": {
+        "caption": "Notices",
+        "pagination": "Notice pages",
+        "loadError": "The notices couldn't be loaded.",
+        "emptyTitle": "No notices yet",
+        "emptyDescription": "Notices appear here from the moment they are drafted.",
+        "noMatches": "No notices match",
+        "noMatchesDescription": "Try a different search or filter."
+      },
+      "filters": {
+        "search": "Search notices",
+        "searchPlaceholder": "Search title, text or number",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "type": "Type",
+        "acknowledgment": "Acknowledgment",
+        "all": "All"
+      },
+      "columns": {
+        "number": "Number",
+        "title": "Title",
+        "type": "Type",
+        "status": "Status",
+        "acknowledgment": "Acknowledgment",
+        "publishedAt": "Published",
+        "createdAt": "Created"
+      },
+      "actions": {
+        "edit": "Edit",
+        "submit": "Submit for approval",
+        "publish": "Approve and publish",
+        "returnToDraft": "Return to draft",
+        "download": "Download PDF"
+      },
+      "form": {
+        "createTitle": "New notice",
+        "editTitle": "Edit notice",
+        "intro": "It is saved as a draft. Submit it for approval when it is ready; someone else approves and publishes it.",
+        "title": "Title",
+        "body": "Text",
+        "type": "Type",
+        "validUntil": "Valid until",
+        "validUntilHint": "Leave empty if it does not end.",
+        "requiresAcknowledgment": "Ask recipients to acknowledge",
+        "requiresAcknowledgmentHint": "Each recipient confirms they have read it.",
+        "showOnWebsite": "Show on the school website",
+        "titleTooLong": "The title can be at most {max} characters.",
+        "validUntilPast": "Choose today or a later date."
+      },
+      "lifecycle": {
+        "submit": {
+          "title": "Submit this notice for approval?",
+          "description": "“{title}” goes to an approver and can't be edited while it waits.",
+          "confirm": "Submit",
+          "done": "Notice submitted for approval."
+        },
+        "publish": {
+          "title": "Approve and publish this notice?",
+          "description": "“{title}” gets its number, is published now and its audience is notified.",
+          "reaches": "To: {audience}",
+          "confirm": "Approve and publish",
+          "done": "Notice published."
+        },
+        "returnToDraft": {
+          "title": "Return this notice to draft?",
+          "description": "“{title}” goes back to its author, who can edit it and submit it again.",
+          "confirm": "Return to draft",
+          "done": "Notice returned to draft."
+        }
+      },
+      "detail": {
+        "title": "Notice",
+        "loadError": "The notice couldn't be loaded.",
+        "audience": "Audience",
+        "validUntil": "Valid until"
+      }
     }
   },
   "attendance": {

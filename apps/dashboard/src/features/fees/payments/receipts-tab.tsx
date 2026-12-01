@@ -12,7 +12,7 @@ import {
   RECEIPTS_QUERY_MODULE,
   RECEIPTS_SORT_FIELD,
 } from "@/services/modules/receipts/receipts-constant";
-import { useCollectionList } from "@/features/fees/shared/use-collection-list";
+import { useCollectionList } from "@/hooks/use-collection-list";
 import { PaymentsListCard } from "./payments-list-card";
 import { useReceiptColumns } from "./receipt-columns";
 

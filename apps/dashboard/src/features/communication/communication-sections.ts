@@ -14,15 +14,27 @@ export const COMMUNICATION_SECTIONS = [
     permission: "communication.thread.view",
   },
   {
-    href: Paths.COMMUNICATION_OVERSIGHT,
-    labelKey: "nav.oversight",
-    menuTitle: "Oversight",
-    permission: "communication.thread.oversee",
+    href: Paths.COMMUNICATION_ANNOUNCEMENTS,
+    labelKey: "nav.announcements",
+    menuTitle: "Announcements",
+    permission: "communication.announcement.view",
+  },
+  {
+    href: Paths.COMMUNICATION_NOTICES,
+    labelKey: "nav.notices",
+    menuTitle: "Notices",
+    permission: "communication.notice.view",
   },
   {
     href: Paths.COMMUNICATION_BROADCAST,
     labelKey: "nav.broadcast",
     menuTitle: "Broadcast",
     permission: "communication.broadcast.send",
+  },
+  {
+    href: Paths.COMMUNICATION_OVERSIGHT,
+    labelKey: "nav.oversight",
+    menuTitle: "Oversight",
+    permission: "communication.thread.oversee",
   },
 ] as const satisfies readonly ModuleSection[];
