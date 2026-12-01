@@ -28,7 +28,7 @@ from django.utils import timezone
 
 from core.notifications.adapters import ChannelUnavailable, RenderedMessage, get_adapter
 from core.notifications.models import DeliveryLog, DeliveryStatus, NotificationChannel
-from core.notifications.services import resolve_addresses
+from core.notifications.services import mask_address, resolve_addresses
 from core.tenancy.context import tenant_atomic
 from core.tenancy.tasks import TenantAwareTask
 
@@ -112,7 +112,9 @@ def _attempt(tenant_id: uuid.UUID, delivery: DeliveryLog, addresses: dict[uuid.U
             delivery.channel,
             notification.pk,
         )
-        _record(tenant_id, delivery, status=DeliveryStatus.FAILED, error=str(exc))
+        _record(
+            tenant_id, delivery, status=DeliveryStatus.FAILED, error=_provider_error(exc, address)
+        )
         return "retry"
 
     # In-app goes straight to `delivered`: there is no provider hop between "we
@@ -127,6 +129,19 @@ def _attempt(tenant_id: uuid.UUID, delivery: DeliveryLog, addresses: dict[uuid.U
         provider_message_id=receipt.provider_message_id,
     )
     return "sent"
+
+
+def _provider_error(exc: Exception, address: str) -> str:
+    """The provider's error as stored: its class name and text, the address masked.
+
+    Providers quote the recipient in their errors ("550 mailbox full for a@b.c"), and
+    the row is shown to the delivery dashboard; the stored address is masked, so the
+    error text must be too.
+    """
+    text = str(exc)
+    if address:
+        text = text.replace(address, mask_address(address))
+    return f"{type(exc).__name__}: {text}"
 
 
 def _record(

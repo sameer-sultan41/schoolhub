@@ -650,6 +650,11 @@
 - **Mistake.** The My notifications page test rendered `app/(app)/communication/preferences/page.tsx` through `renderWithProviders`, assuming the shell `Container`'s `usePreference` worked without a provider. It throws outside `<PreferencesProvider>`, which only the app shell mounts; CI's Jest job caught it (PR #211).
 - **Check.** A Jest test that renders a route's `page.tsx` mocks `@/app/(app)/shell/partials/common/container` to a plain wrapper, as `exams/[examId]/__tests__/page.test.tsx` does, or renders the feature component instead of the page.
 
+### L94. A provider's error text carries PII: mask it before storing
+
+- **Mistake.** `deliver_notifications` stored `str(exc)` from the email provider in `delivery_logs.error_message`. Providers quote the recipient ("550 mailbox full for parent@example.test"), so the full address reached the delivery dashboard, beside a `recipient_address` that was masked (PR #211 review).
+- **Check.** Before storing or showing any third-party error text, replace every PII value the call was given (address, phone, name) with its masked form, and keep the exception's class name for triage. Test it with an adapter that raises an error containing the value.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

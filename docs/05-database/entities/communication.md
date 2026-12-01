@@ -156,7 +156,7 @@ Per-channel, per-attempt delivery records for every outbound send; updated by pr
 | template_code | varchar(100) | YES | — | Template used at render time (soft reference) |
 | provider | varchar(50) | YES | — | Adapter name, e.g. `ses`, `twilio`, `fcm` |
 | provider_message_id | varchar(150) | YES | — | Provider correlation key |
-| recipient_address | varchar(255) | NO | — | Email/phone/device token — stored masked per PII policy |
+| recipient_address | varchar(255) | NO | — | Email/phone/device token — stored masked per PII policy (`mask_address`: an email keeps its first character and domain, a phone its `+`, first two and last two digits, anything else is masked whole) |
 | status | varchar(15) | NO | `'queued'` | Enum: `queued`, `sent`, `delivered`, `failed`, `bounced`, `skipped` (`skipped` = disabled by preference/quota) |
 | attempts | smallint | NO | `0` | Retry policy per [`../../02-architecture/notifications.md`](../../02-architecture/notifications.md) |
 | error_message | text | YES | — | Last provider error |
