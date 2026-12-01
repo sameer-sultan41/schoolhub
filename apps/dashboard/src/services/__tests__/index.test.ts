@@ -32,6 +32,7 @@ describe("Services", () => {
   it("aggregates every domain, each action a real function", () => {
     expect(Object.keys(Services).sort()).toEqual([
       "admitCards",
+      "announcements",
       "attendanceCorrections",
       "attendanceReports",
       "attendanceSettings",
@@ -319,6 +320,12 @@ describe("Services", () => {
     expect(typeof Services.notificationPreferences.updateNotificationPreferences).toBe("function");
     expect(typeof Services.notices.listNotices).toBe("function");
     expect(typeof Services.notices.acknowledgeNotice).toBe("function");
+    expect(typeof Services.notices.submitNotice).toBe("function");
+    expect(typeof Services.notices.publishNotice).toBe("function");
+    expect(typeof Services.notices.returnNoticeToDraft).toBe("function");
+    expect(typeof Services.notices.downloadNotice).toBe("function");
+    expect(typeof Services.announcements.listAnnouncements).toBe("function");
+    expect(typeof Services.announcements.publishAnnouncement).toBe("function");
     expect(typeof Services.feeInvoices.listFeeInvoices).toBe("function");
     expect(typeof Services.feeInvoices.generateFeeInvoices).toBe("function");
     expect(typeof Services.feeInvoices.cancelFeeInvoice).toBe("function");

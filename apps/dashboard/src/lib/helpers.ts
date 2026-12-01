@@ -218,6 +218,12 @@ export function copyMappedFields<T extends object>(
   }
 }
 
+/** A `PATCH` body: `input`'s fields minus the `undefined` ones (`null` stays, to clear a column). */
+export function withoutUndefined(input: object): Record<string, unknown> {
+  const entries: [string, unknown][] = Object.entries(input);
+  return Object.fromEntries(entries.filter(([, value]) => value !== undefined));
+}
+
 /**
  * A grid's sort as the list endpoint's `?ordering=` value: the first sort's API field from
  * `sortFieldMap` (column id -> field), with a `-` prefix when descending. `undefined` (the

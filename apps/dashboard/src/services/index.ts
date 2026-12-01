@@ -1,4 +1,5 @@
 import { AdmitCardsService } from "./modules/admit-cards";
+import { AnnouncementsService } from "./modules/announcements";
 import { BudgetsService } from "./modules/budgets";
 import { ExpenseCategoriesService } from "./modules/expense-categories";
 import { ExpensesService } from "./modules/expenses";
@@ -69,8 +70,10 @@ import { TimetableSlotsService } from "./modules/timetable-slots";
  */
 export { ApiError } from "@schoolhub/api-client";
 
-/** Every module's public types live in `./types` (this file stays under the 400-line cap). */
+/** Every module's public types live in `./types` and `./types-communication` (this file stays
+ * under the 400-line cap). */
 export * from "./types";
+export * from "./types-communication";
 
 /**
  * Every domain's API calls, aggregated behind one object. A component imports `Services`
@@ -121,6 +124,7 @@ export const Services = {
   messageThreads: MessageThreadsService,
   threadOversight: ThreadOversightService,
   broadcasts: BroadcastsService,
+  announcements: AnnouncementsService,
   parentPortal: ParentPortalService,
   notifications: NotificationsService,
   notificationPreferences: NotificationPreferencesService,

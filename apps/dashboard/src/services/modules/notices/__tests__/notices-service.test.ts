@@ -50,6 +50,32 @@ describe("notices-service", () => {
     );
   });
 
+  it("listNotices sends the staff filters, search and ordering", async () => {
+    const { listNotices } = await import("../notices-service");
+    mockGet.mockResolvedValue(PAGE);
+
+    await listNotices({
+      status: "pending_approval",
+      requiresAcknowledgment: false,
+      search: "exam",
+      ordering: "-created_at",
+      cursor: "c2",
+    });
+
+    expect(mockGet).toHaveBeenCalledWith(
+      "/notices",
+      expect.objectContaining({
+        query: {
+          status: "pending_approval",
+          requires_acknowledgment: false,
+          search: "exam",
+          ordering: "-created_at",
+          cursor: "c2",
+        },
+      }),
+    );
+  });
+
   it("fetchNotice GETs the detail path", async () => {
     const { fetchNotice } = await import("../notices-service");
     mockGet.mockResolvedValue({ data: { id: "n1" } });
@@ -66,5 +92,46 @@ describe("notices-service", () => {
     await acknowledgeNotice("n1");
 
     expect(mockPost).toHaveBeenCalledWith("/notices/n1:acknowledge");
+  });
+
+  it("createNotice POSTs the body as given", async () => {
+    const { createNotice } = await import("../notices-service");
+    mockPost.mockResolvedValue({ data: { id: "n1" } });
+    const body = { title: "Exams", body: "Week 3", notice_type: "circular" as const };
+
+    await createNotice(body);
+
+    expect(mockPost).toHaveBeenCalledWith("/notices", body);
+  });
+
+  it("updateNotice PATCHes the detail path, keeping null and dropping undefined", async () => {
+    const { updateNotice } = await import("../notices-service");
+    mockPatch.mockResolvedValue({ data: { id: "n1" } });
+
+    await updateNotice("n1", { title: "Exams", valid_until: null, body: undefined });
+
+    expect(mockPatch).toHaveBeenCalledWith("/notices/n1", { title: "Exams", valid_until: null });
+  });
+
+  it.each([
+    ["submitNotice", "/notices/n1:submit"],
+    ["publishNotice", "/notices/n1:publish"],
+    ["returnNoticeToDraft", "/notices/n1:return-to-draft"],
+  ] as const)("%s POSTs %s", async (name, path) => {
+    const service = await import("../notices-service");
+    mockPost.mockResolvedValue({ data: { id: "n1" } });
+
+    await service[name]("n1");
+
+    expect(mockPost).toHaveBeenCalledWith(path);
+  });
+
+  it("downloadNotice streams the nested download path", async () => {
+    const { downloadNotice } = await import("../notices-service");
+    const blob = new Blob(["%PDF"]);
+    mockDownloadBlob.mockResolvedValue(blob);
+
+    await expect(downloadNotice("n1")).resolves.toBe(blob);
+    expect(mockDownloadBlob).toHaveBeenCalledWith("/notices/n1/download");
   });
 });
