@@ -8,11 +8,7 @@ from apps.communication.audience_serializers import (
     AudienceFilterSerializer,
     validate_audience_targets,
 )
-from apps.communication.models import Announcement, AnnouncementStatus
-from core.api.exceptions import DomainRuleViolation
-
-# A published or archived announcement has reached its audience; its text is the record.
-READ_ONLY_STATUSES = (AnnouncementStatus.PUBLISHED, AnnouncementStatus.ARCHIVED)
+from apps.communication.models import Announcement
 
 
 class AnnouncementSerializer(serializers.ModelSerializer):
@@ -48,10 +44,7 @@ class AnnouncementSerializer(serializers.ModelSerializer):
         ]
 
     def validate(self, attrs: dict) -> dict:
-        if self.instance is not None and self.instance.status in READ_ONLY_STATUSES:
-            raise DomainRuleViolation(
-                {"status": "Only a draft or scheduled announcement can be edited."}
-            )
+        # The draft-only edit rule is `services/edit.py`'s, checked under the row lock.
         if "audience_filter" in attrs or "campus_id" in attrs:
             checked = validate_audience_targets(
                 attrs.get("audience_filter"),

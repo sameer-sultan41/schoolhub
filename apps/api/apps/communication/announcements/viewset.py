@@ -14,10 +14,10 @@ from rest_framework.response import Response
 
 from apps.communication.announcements.filters import AnnouncementFilterSet
 from apps.communication.announcements.serializers import AnnouncementSerializer
+from apps.communication.announcements.services.edit import lock_for_delete, lock_for_edit
 from apps.communication.announcements.services.publish import publish_announcement
-from apps.communication.models import Announcement, AnnouncementStatus
+from apps.communication.models import Announcement
 from apps.communication.permission_classes import FEATURE, STAFF_PERMISSIONS
-from core.api.exceptions import DomainRuleViolation
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 
@@ -50,10 +50,12 @@ class AnnouncementViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     }
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
+    def perform_update(self, serializer) -> None:
+        serializer.instance = lock_for_edit(serializer.instance)
+        super().perform_update(serializer)
+
     def perform_destroy(self, instance: Announcement) -> None:
-        if instance.status != AnnouncementStatus.DRAFT:
-            raise DomainRuleViolation({"status": "Only a draft announcement can be deleted."})
-        super().perform_destroy(instance)
+        super().perform_destroy(lock_for_delete(instance))
 
     @extend_schema(request=None, responses={200: AnnouncementSerializer})
     def publish(self, request: Request, pk: str | None = None) -> Response:
