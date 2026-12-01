@@ -640,6 +640,11 @@
 - **Mistake.** The website launch infrastructure named settings modules (`config.settings.production`, `.staging`) that never existed, gave the renderer `NEXT_PUBLIC_API_BASE_URL`, which it never reads, routed port 3001 to an image listening on 3000, and probed `/api/health` routes neither frontend had. The API's `/healthz` could never pass behind the ALB under `prod.py` (the probe's IP Host got `DisallowedHost` or the SSL redirect), and a `NEXT_PUBLIC_` value read by server code would have been frozen into the promoted image at build.
 - **Check.** For every environment variable, port, settings module and health path Terraform passes to an app, open the file that reads or serves it. A health path must pass under the production middleware with an IP `Host` and no `X-Forwarded-Proto`. No per-environment value may be a `NEXT_PUBLIC_*`, which `next build` inlines into server bundles too.
 
+### L92. An edit form keeps only reference ids that still resolve, and resends them only when changed
+
+- **Mistake.** The announcement and notice forms prefilled a saved class audience and sent `audience_filter` on every `PATCH`. A class deactivated since then is not in the picker's active list, and the server answers an id it cannot find with `404` (G5), so a title fix failed with an error the author could not clear (PR #210 review).
+- **Check.** When an edit form prefills ids that point at other records (classes, sections, campuses), compare them with the list the picker loads: show how many no longer resolve, drop them on any change, and send the field only when the user changed it (L72). Test it with a saved id missing from the mocked list: an unrelated edit's body omits the field, and a changed one carries only live ids.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
