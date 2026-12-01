@@ -4,10 +4,16 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from apps.communication.audience_serializers import (
+    AudienceFilterSerializer,
+    validate_audience_targets,
+)
 from apps.communication.models import Notice, NoticeStatus
 
 
 class NoticeSerializer(serializers.ModelSerializer):
+    audience_filter = AudienceFilterSerializer(required=False, allow_null=True)
+
     class Meta:
         model = Notice
         fields = [
@@ -45,6 +51,10 @@ class NoticeSerializer(serializers.ModelSerializer):
         # the segregation-of-duties intent of the approval gate.
         if self.instance is not None and self.instance.status != NoticeStatus.DRAFT:
             raise serializers.ValidationError({"status": "Only a draft notice can be edited."})
+        if attrs.get("audience_filter") is not None:
+            attrs["audience_filter"] = validate_audience_targets(
+                attrs["audience_filter"], tenant_id=self.context["request"].tenant.pk
+            )
         return attrs
 
 
