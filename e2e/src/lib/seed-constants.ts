@@ -81,6 +81,13 @@ export const E2E_PRINCIPAL_PERMISSIONS: PermissionKey[] = [
   "exams.result.publish",
   "exams.report-card.view",
   "exams.report-card.publish",
+  "communication.thread.view",
+  "communication.thread.oversee",
+  "communication.broadcast.send",
+  "platform.job.view",
+  "platform.notification.view",
+  "communication.notice.view",
+  "communication.notice.publish",
 ];
 
 /**
