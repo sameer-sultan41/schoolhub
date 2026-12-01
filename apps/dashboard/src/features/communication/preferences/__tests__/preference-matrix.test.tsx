@@ -6,7 +6,9 @@ import { NOTIFICATION_CHANNELS } from "@/services/modules/notification-preferenc
 import { NOTIFICATION_CATEGORIES } from "@/services/modules/notifications/notifications-constant";
 import { renderWithProviders } from "@/test-utils";
 
-import { PortalPreferences } from "../portal-preferences";
+import CommunicationPreferencesPage from "@/app/(app)/communication/preferences/page";
+
+import { PreferenceMatrix } from "../preference-matrix";
 
 jest.mock("@/services", () =>
   jest
@@ -39,7 +41,7 @@ function fullMatrix(disabled: readonly string[] = []) {
   );
 }
 
-describe("PortalPreferences", () => {
+describe("PreferenceMatrix", () => {
   beforeEach(() => {
     mockFetch.mockReset();
     mockUpdate.mockReset();
@@ -49,7 +51,7 @@ describe("PortalPreferences", () => {
   it("emergency preference cannot be turned off", async () => {
     const user = userEvent.setup();
 
-    renderWithProviders(<PortalPreferences />);
+    renderWithProviders(<PreferenceMatrix />);
     const emergencyEmail = await screen.findByRole("checkbox", { name: "Emergency by Email" });
 
     expect(emergencyEmail).toBeDisabled();
@@ -65,7 +67,7 @@ describe("PortalPreferences", () => {
     ]);
     const user = userEvent.setup();
 
-    renderWithProviders(<PortalPreferences />);
+    renderWithProviders(<PreferenceMatrix />);
     const feesInApp = await screen.findByRole("checkbox", { name: "Fees by In-app" });
     expect(feesInApp).toBeEnabled();
     await user.click(feesInApp);
@@ -79,7 +81,7 @@ describe("PortalPreferences", () => {
     mockUpdate.mockResolvedValue(fullMatrix(["fees:email", "fees:sms"]));
     const user = userEvent.setup();
 
-    renderWithProviders(<PortalPreferences />);
+    renderWithProviders(<PreferenceMatrix />);
     const feesEmail = await screen.findByRole("checkbox", { name: "Fees by Email" });
     expect(feesEmail).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Fees by SMS" })).not.toBeChecked();
@@ -91,5 +93,24 @@ describe("PortalPreferences", () => {
     await waitFor(() => {
       expect(screen.getByRole("checkbox", { name: "Fees by Email" })).not.toBeChecked();
     });
+  });
+
+  it("the emergency row is locked on every channel, other rows are not", async () => {
+    renderWithProviders(<PreferenceMatrix />);
+    await screen.findByRole("checkbox", { name: "Emergency by Email" });
+
+    for (const channel of ["In-app", "Email", "SMS", "Push notification", "WhatsApp"]) {
+      expect(screen.getByRole("checkbox", { name: `Emergency by ${channel}` })).toBeDisabled();
+      expect(screen.getByRole("checkbox", { name: `General by ${channel}` })).toBeEnabled();
+    }
+  });
+
+  it("the staff page renders the matrix", async () => {
+    renderWithProviders(<CommunicationPreferencesPage />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Notification settings" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Fees by SMS" })).not.toBeChecked();
   });
 });

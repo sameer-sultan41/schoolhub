@@ -100,3 +100,40 @@ describe("delivery-logs-service", () => {
     });
   });
 });
+
+describe("delivery-logs-helper", () => {
+  it("toDeliveryFilters maps the URL values and drops unknown or empty ones", async () => {
+    const { toDeliveryFilters, dayStartIso } = await import("../delivery-logs-helper");
+
+    expect(
+      toDeliveryFilters({
+        channel: "sms",
+        status: "nonsense",
+        provider: "",
+        template_code: "x.y",
+        notification_id: "",
+        from: "2026-12-01",
+        to: "",
+      }),
+    ).toEqual({
+      channel: "sms",
+      status: undefined,
+      provider: undefined,
+      templateCode: "x.y",
+      notificationId: undefined,
+      createdFrom: dayStartIso("2026-12-01"),
+      createdTo: undefined,
+    });
+  });
+
+  it("a day's range runs from its local midnight to its last millisecond", async () => {
+    const { dayStartIso, dayEndIso } = await import("../delivery-logs-helper");
+    const start = dayStartIso("2026-12-01");
+    const end = dayEndIso("2026-12-01");
+
+    expect(start && end && new Date(end).getTime() - new Date(start).getTime()).toBe(
+      24 * 60 * 60 * 1000 - 1,
+    );
+    expect(start && new Date(start).getHours()).toBe(0);
+  });
+});

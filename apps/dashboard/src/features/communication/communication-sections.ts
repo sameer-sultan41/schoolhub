@@ -37,4 +37,22 @@ export const COMMUNICATION_SECTIONS = [
     menuTitle: "Oversight",
     permission: "communication.thread.oversee",
   },
+  {
+    href: Paths.COMMUNICATION_DELIVERY,
+    labelKey: "nav.delivery",
+    menuTitle: "Delivery logs",
+    permission: "communication.delivery-log.view",
+  },
+  {
+    href: Paths.COMMUNICATION_TEMPLATES,
+    labelKey: "nav.templates",
+    menuTitle: "Templates",
+    permission: "communication.template.view",
+  },
+  {
+    href: Paths.COMMUNICATION_PREFERENCES,
+    labelKey: "nav.preferences",
+    menuTitle: "My notifications",
+    permission: "communication.notification-preference.update",
+  },
 ] as const satisfies readonly ModuleSection[];

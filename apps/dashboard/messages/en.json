@@ -1901,7 +1901,10 @@
       "oversight": "Oversight",
       "broadcast": "Broadcast",
       "announcements": "Announcements",
-      "notices": "Notices"
+      "notices": "Notices",
+      "delivery": "Delivery logs",
+      "templates": "Templates",
+      "preferences": "My notifications"
     },
     "messages": {
       "title": "Messages",
@@ -2295,6 +2298,133 @@
         "loadError": "The notice couldn't be loaded.",
         "audience": "Audience",
         "validUntil": "Valid until"
+      }
+    },
+    "preferences": {
+      "title": "Notification settings",
+      "caption": "Which notifications reach you on which channel",
+      "category": "Category",
+      "loadError": "We couldn't load your settings. Please try again.",
+      "saveFailed": "We couldn't save that change. Please try again.",
+      "lockedExplanation": "Emergency notifications are always on, so they can't be turned off.",
+      "cellLabel": "{category} by {channel}"
+    },
+    "templates": {
+      "title": "Notification templates",
+      "summary": "The wording of each notification the school sends, per channel. Override a platform template to use your own text, or reset it to go back.",
+      "filters": {
+        "channel": "Channel",
+        "allChannels": "All channels",
+        "overriddenOnly": "Overridden only"
+      },
+      "loadError": "The templates couldn't be loaded.",
+      "emptyTitle": "No templates match",
+      "emptyDescription": "Try another channel, or show every template.",
+      "rowLabel": "{template}, {channel}",
+      "state": {
+        "default": "Default",
+        "overridden": "Overridden",
+        "inactive": "Override off"
+      },
+      "actions": {
+        "view": "View text",
+        "edit": "Edit",
+        "override": "Override",
+        "preview": "Preview",
+        "reset": "Reset to default"
+      },
+      "text": {
+        "default": "Platform default",
+        "override": "Your school's text",
+        "inactiveOverride": "Your school's text (switched off)"
+      },
+      "editor": {
+        "createTitle": "Override template",
+        "editTitle": "Edit template",
+        "intro": "{code} · {channel}",
+        "localeNote": "English text only. Other languages keep the platform default for now.",
+        "name": "Name",
+        "subject": "Subject",
+        "body": "Message",
+        "nameTooLong": "Use at most {max} characters.",
+        "subjectTooLong": "Use at most {max} characters.",
+        "undeclared": "This template has no variable named: {names}.",
+        "noVariables": "This template has no variables.",
+        "variables": "Variables",
+        "variablesHint": "Insert a variable where the cursor is:",
+        "insert": "Insert {token}",
+        "smsCountGsm": "{length} characters, {segments, plural, =0 {no SMS} one {1 SMS} other {# SMS}}",
+        "smsCountUnicode": "{length} characters in Unicode, {segments, plural, =0 {no SMS} one {1 SMS} other {# SMS}}",
+        "smsMultipart": "A longer message is sent and charged as several SMS.",
+        "isActive": "Use this text",
+        "isActiveHint": "Switched off, the text is kept and the platform default is sent.",
+        "saved": "Template saved."
+      },
+      "preview": {
+        "title": "Preview: {name}",
+        "hint": "Each variable shows as [its name]. Nothing is sent.",
+        "loadError": "The preview couldn't be loaded."
+      },
+      "reset": {
+        "title": "Reset to the default?",
+        "description": "“{name}” is deleted and the platform default is sent again.",
+        "confirm": "Reset",
+        "done": "Template reset to the default."
+      }
+    },
+    "delivery": {
+      "title": "Delivery logs",
+      "summaryText": "Every attempt to deliver a notification, by channel. Addresses are masked; open a row to read the message.",
+      "status": {
+        "queued": "Queued",
+        "sent": "Sent",
+        "delivered": "Delivered",
+        "failed": "Failed",
+        "bounced": "Bounced",
+        "skipped": "Skipped"
+      },
+      "summary": {
+        "label": "Deliveries by status",
+        "unavailable": "The counts couldn't be loaded."
+      },
+      "filters": {
+        "all": "All",
+        "channel": "Channel",
+        "status": "Status",
+        "provider": "Provider",
+        "template": "Template",
+        "from": "From",
+        "to": "To",
+        "clearNotification": "Show every notification"
+      },
+      "columns": {
+        "createdAt": "Created",
+        "channel": "Channel",
+        "template": "Template",
+        "recipient": "Recipient",
+        "status": "Status",
+        "attempts": "Attempts",
+        "lastAttempt": "Last attempt"
+      },
+      "list": {
+        "caption": "Delivery logs",
+        "pagination": "Delivery log pages",
+        "loadError": "The delivery logs couldn't be loaded.",
+        "emptyTitle": "No deliveries yet",
+        "emptyDescription": "Each notification the school sends is logged here, once per channel.",
+        "noMatches": "No deliveries match",
+        "noMatchesDescription": "Try a different filter or day range."
+      },
+      "detail": {
+        "title": "Delivery",
+        "loadError": "This delivery couldn't be loaded.",
+        "provider": "Provider",
+        "providerMessageId": "Provider message id",
+        "deliveredAt": "Delivered",
+        "error": "Error",
+        "message": "Message",
+        "inAppBody": "An in-app notification carries the notification's own text.",
+        "showNotification": "Show every delivery of this notification"
       }
     }
   },
@@ -5462,20 +5592,6 @@
       }
     },
     "preferences": {
-      "title": "Notification settings",
-      "caption": "Which notifications reach you on which channel",
-      "category": "Category",
-      "loadError": "We couldn't load your settings. Please try again.",
-      "saveFailed": "We couldn't save that change. Please try again.",
-      "lockedExplanation": "Emergency notifications are always on, so they can't be turned off.",
-      "cellLabel": "{category} by {channel}",
-      "channels": {
-        "in_app": "In-app",
-        "email": "Email",
-        "sms": "SMS",
-        "push": "Push",
-        "whatsapp": "WhatsApp"
-      },
       "password": {
         "title": "Change password",
         "description": "Use at least {min} characters.",

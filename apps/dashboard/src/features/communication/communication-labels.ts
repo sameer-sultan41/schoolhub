@@ -1,6 +1,8 @@
 import type {
   AnnouncementStatus,
   CommunicationAudienceType,
+  DeliveryStatus,
+  NotificationChannel,
   NoticeStatus,
   NoticeType,
 } from "@/services";
@@ -58,4 +60,33 @@ export const AUDIENCE_FILTER_LABEL_KEY: Record<CommunicationAudienceType, string
   class: "audience.filter.class",
   section: "audience.filter.section",
   custom: "audience.filter.custom",
+};
+
+/** Every channel's label (`communication.channels`), shared by the preference matrix and the
+ * delivery logs. */
+export const NOTIFICATION_CHANNEL_LABEL_KEY: Record<NotificationChannel, string> = {
+  in_app: "channels.in_app",
+  email: "channels.email",
+  sms: "channels.sms",
+  push: "channels.push",
+  whatsapp: "channels.whatsapp",
+};
+
+export const DELIVERY_STATUS_LABEL_KEY: Record<DeliveryStatus, string> = {
+  queued: "delivery.status.queued",
+  sent: "delivery.status.sent",
+  delivered: "delivery.status.delivered",
+  failed: "delivery.status.failed",
+  bounced: "delivery.status.bounced",
+  skipped: "delivery.status.skipped",
+};
+
+/** Delivered green, on its way neutral, failed or bounced red-amber, skipped muted. */
+export const DELIVERY_STATUS_BADGE: Record<DeliveryStatus, CommunicationBadgeVariant> = {
+  queued: "secondary",
+  sent: "info",
+  delivered: "success",
+  failed: "warning",
+  bounced: "warning",
+  skipped: "outline",
 };

@@ -1,3 +1,5 @@
+import { isIsoDate, isUuid } from "@/lib/helpers";
+import { NOTIFICATION_CHANNELS } from "@/services/modules/notification-preferences/notification-preferences-constant";
 import type { DeliveryLogsQuery, DeliveryStatus } from "./delivery-logs-type";
 
 /** The delivery logs module's constants. */
@@ -36,3 +38,31 @@ export const DELIVERY_PAGING_FIELDS: ReadonlyArray<readonly [keyof DeliveryLogsQ
   ["cursor", "cursor"],
   ["pageSize", "page_size"],
 ];
+
+/** Column id -> the `?ordering=` field `/delivery-logs` accepts. */
+export const DELIVERY_LOGS_SORT_FIELD: Record<string, string> = {
+  created_at: "created_at",
+  last_attempt_at: "last_attempt_at",
+};
+export const DELIVERY_LOGS_DEFAULT_SORTING: { id: string; desc: boolean }[] = [
+  { id: "created_at", desc: true },
+];
+
+/** A template code or provider name as the server writes them (`attendance.absence-alert`, `ses`). */
+const CODE_PATTERN = /^[a-z0-9_.-]+$/i;
+const CHANNEL_VALUES: readonly string[] = NOTIFICATION_CHANNELS;
+
+/** The directory's URL filters (`useDataGridUrlState`); `""` is no filter. Dates are `YYYY-MM-DD`
+ * days in the viewer's time zone; `id` opens one delivery's sheet. */
+export const DELIVERY_URL_FILTERS = {
+  channel: { default: "", isValid: (value: string) => CHANNEL_VALUES.includes(value) },
+  status: {
+    default: "",
+    isValid: (value: string) => DELIVERY_STATUSES.some((status) => status === value),
+  },
+  provider: { default: "", isValid: (value: string) => CODE_PATTERN.test(value) },
+  template_code: { default: "", isValid: (value: string) => CODE_PATTERN.test(value) },
+  notification_id: { default: "", isValid: (value: string) => isUuid(value) },
+  from: { default: "", isValid: (value: string) => isIsoDate(value) },
+  to: { default: "", isValid: (value: string) => isIsoDate(value) },
+};
