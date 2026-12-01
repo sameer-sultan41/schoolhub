@@ -49,6 +49,17 @@ export function announcementActions(
   return actions;
 }
 
+/** A row's audience in words. Its own component, so the class list loading re-renders the cell
+ * and not the columns (a new `cell` function would remount every row). */
+function AudienceText({ record }: { record: AnnouncementRecord }) {
+  return useDescribeAudience()(record);
+}
+
+/** A row's campus name, a component for the same reason as `AudienceText`. */
+function CampusText({ campusId }: { campusId: string | null | undefined }) {
+  return useCampusName()(campusId);
+}
+
 /**
  * The announcements table's columns; `created_at` is the sortable id. Edit shows on a draft or
  * scheduled row (`.update`), Delete on a draft (`.delete`), Publish on anything not yet published
@@ -60,8 +71,6 @@ export function useAnnouncementColumns(
 ): ColumnDef<AnnouncementRecord>[] {
   const t = useTranslations("communication.announcements");
   const locale = useLocale();
-  const describeAudience = useDescribeAudience();
-  const campusName = useCampusName();
   const { canUpdate, canDelete, canPublish } = permissions;
 
   return useMemo<ColumnDef<AnnouncementRecord>[]>(
@@ -87,14 +96,14 @@ export function useAnnouncementColumns(
         id: "audience",
         enableSorting: false,
         header: () => t("columns.audience"),
-        cell: ({ row }) => describeAudience(row.original),
+        cell: ({ row }) => <AudienceText record={row.original} />,
         meta: { headerTitle: t("columns.audience"), skeleton: <Skeleton className="h-4 w-32" /> },
       },
       {
         id: "campus",
         enableSorting: false,
         header: () => t("columns.campus"),
-        cell: ({ row }) => campusName(row.original.campus_id),
+        cell: ({ row }) => <CampusText campusId={row.original.campus_id} />,
         meta: { headerTitle: t("columns.campus"), skeleton: <Skeleton className="h-4 w-24" /> },
       },
       {
@@ -162,6 +171,6 @@ export function useAnnouncementColumns(
         meta: { skeleton: <Skeleton className="h-7 w-32" /> },
       },
     ],
-    [t, locale, describeAudience, campusName, canUpdate, canDelete, canPublish, onAction],
+    [t, locale, canUpdate, canDelete, canPublish, onAction],
   );
 }

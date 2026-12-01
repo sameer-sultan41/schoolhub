@@ -46,7 +46,8 @@ describe("NoticeDirectoryTable", () => {
   it("lists notices with their number, type, status and acknowledgment", async () => {
     await renderNotices();
 
-    expect(await rowOf("Fee schedule").findByText("NTC-2026-0007")).toBeInTheDocument();
+    await screen.findByText("Fee schedule");
+    expect(rowOf("Fee schedule").getByText("NTC-2026-0007")).toBeInTheDocument();
     expect(rowOf("Fee schedule").getByText("Published")).toBeInTheDocument();
     expect(rowOf("Winter uniform").getByText("Waiting for approval")).toBeInTheDocument();
     expect(rowOf("Exam timetable").getByText("Circular")).toBeInTheDocument();
@@ -152,7 +153,7 @@ describe("NoticeDirectoryTable", () => {
     expect(publishNotice).toHaveBeenCalledWith(PENDING_ID);
   });
 
-  it("return to draft refreshes the notices so the row reads Draft", async () => {
+  it("return to draft invalidates the notices, so the list and the sheet refetch", async () => {
     asUser("communication.notice.publish");
     returnNoticeToDraft.mockResolvedValue({ ...pending, status: "draft" });
     const { user, queryClient } = await openNotice(PENDING_ID);

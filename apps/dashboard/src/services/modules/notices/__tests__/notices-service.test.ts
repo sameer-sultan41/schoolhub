@@ -60,6 +60,7 @@ describe("notices-service", () => {
       search: "exam",
       ordering: "-created_at",
       cursor: "c2",
+      pageSize: 25,
     });
 
     expect(mockGet).toHaveBeenCalledWith(
@@ -71,6 +72,7 @@ describe("notices-service", () => {
           search: "exam",
           ordering: "-created_at",
           cursor: "c2",
+          page_size: 25,
         },
       }),
     );
