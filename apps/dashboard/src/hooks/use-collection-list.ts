@@ -38,10 +38,10 @@ export interface CollectionListConfig<TRecord extends { id: string }, F extends 
 }
 
 /**
- * The cursor-paged list read behind the Payments, Receipts, Vouchers, Refunds and Settlement
- * imports tabs: URL-held search, filters and sort (`useDataGridUrlState`), a cursor read that
- * starts over on any change, and the table over its rows. A tab keeps only its columns, its read
- * and its filter controls. `hasActiveFilter` is whether the search or any URL filter differs from its default.
+ * A cursor-paged list read (the fees list tabs, the Communication announcements and notices):
+ * URL-held search, filters and sort (`useDataGridUrlState`), a cursor read that starts over on
+ * any change, and the table over its rows. A screen keeps only its columns, its read and its
+ * filter controls. `hasActiveFilter` is whether the search or any URL filter differs from its default.
  */
 export function useCollectionList<TRecord extends { id: string }, F extends string>(
   config: CollectionListConfig<TRecord, F>,
