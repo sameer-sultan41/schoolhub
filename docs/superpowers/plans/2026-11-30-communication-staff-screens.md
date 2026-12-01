@@ -669,8 +669,9 @@ Deviations found while building PR A (stop rule 3), each recorded in the PR body
 7. **Audience edits (review round 1).** An edit sends `audience_type` / `audience_filter` only when
    the author changed the audience (L72), and a changed class audience keeps only active classes;
    the form says how many saved classes are no longer active. A saved section audience's class is
-   found from one `GET /sections?is_active=true` (`SectionOption` gains `class_id`), not one read
-   per class. Class lists are read only with `school.class.view` (L55). The broadcast step's campus
+   found from one `GET /sections?is_active=true`, not one read per class. Its rows are a new
+   `ClassedSectionOption` (`id`, `name`, `class_id`) rather than a wider `SectionOption`, which
+   would have needed `class_id` in every per-class section fixture. Class lists are read only with `school.class.view` (L55). The broadcast step's campus
    picker now renders after the audience pickers.
 
 ## Independent review
