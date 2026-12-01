@@ -52,18 +52,8 @@ jest.mock("@/services", () =>
     .examsServicesMock(),
 );
 
-const SECTION_A: SectionOption = {
-  id: SECTION_ID,
-  name: "A",
-  campus_id: CAMPUS_ID,
-  class_id: CLASS_ID,
-};
-const SECTION_SIX: SectionOption = {
-  id: OTHER_SECTION_ID,
-  name: "C",
-  campus_id: CAMPUS_ID,
-  class_id: OTHER_CLASS_ID,
-};
+const SECTION_A: SectionOption = { id: SECTION_ID, name: "A", campus_id: CAMPUS_ID };
+const SECTION_SIX: SectionOption = { id: OTHER_SECTION_ID, name: "C", campus_id: CAMPUS_ID };
 const SCIENCE = subjectRecord({
   id: "68a9b0c1-d2e3-4ef5-8960-ef5667788990",
   class_id: OTHER_CLASS_ID,

@@ -66,7 +66,7 @@ export function stubReportsServices(url = "/attendance/reports") {
     { id: CLASS_ID, name: CLASS_NAME },
   ]);
   mocked(Services.schoolOrganization.fetchSections).mockResolvedValue([
-    { id: SECTION_ID, name: SECTION_NAME, campus_id: CAMPUS_ID, class_id: CLASS_ID },
+    { id: SECTION_ID, name: SECTION_NAME, campus_id: CAMPUS_ID },
   ]);
   fetchCampusPeriods.mockResolvedValue([
     periodRecord({ id: PERIOD_ID, name: "Period 1" }),

@@ -18,6 +18,7 @@ import type {
   HouseRecord,
   SchoolOrganizationOption,
   SectionInput,
+  ClassedSectionOption,
   SectionOption,
   SectionRecord,
   SessionCloneInput,
@@ -101,8 +102,8 @@ export async function fetchSections(params: {
 
 /** Every active section of the school, each with its `class_id`: for finding which class a saved
  * section audience was picked from, in one request rather than one per class. */
-export async function fetchActiveSections(): Promise<SectionOption[]> {
-  const { items } = await fetchPage<SectionOption>(
+export async function fetchActiveSections(): Promise<ClassedSectionOption[]> {
+  const { items } = await fetchPage<ClassedSectionOption>(
     apiClient,
     endpoints.schoolOrganization.sections,
     { query: { page_size: MAX_PAGE_SIZE, is_active: true } },

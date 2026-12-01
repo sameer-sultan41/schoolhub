@@ -99,7 +99,7 @@ describe("TimetableGridScreen", () => {
       { id: CLASS_ID, name: "Grade 1" },
     ]);
     mocked(svc.schoolOrganization.fetchSections).mockResolvedValue([
-      { id: SECTION_ID, name: "A", campus_id: CAMPUS_ID, class_id: CLASS_ID },
+      { id: SECTION_ID, name: "A", campus_id: CAMPUS_ID },
     ]);
     mocked(svc.periods.fetchCampusPeriods).mockResolvedValue([
       periodRecord({ id: PERIOD_1_ID, name: "Period 1", sequence: 1 }),
@@ -363,8 +363,8 @@ describe("TimetableGridScreen", () => {
   it("forgets a section's findings once another section is picked", async () => {
     const otherSectionId = "b8c9d0e1-f2a3-4b4c-9d6e-7f8a9b0c1d2e";
     mocked(svc.schoolOrganization.fetchSections).mockResolvedValue([
-      { id: SECTION_ID, name: "A", campus_id: CAMPUS_ID, class_id: CLASS_ID },
-      { id: otherSectionId, name: "B", campus_id: CAMPUS_ID, class_id: CLASS_ID },
+      { id: SECTION_ID, name: "A", campus_id: CAMPUS_ID },
+      { id: otherSectionId, name: "B", campus_id: CAMPUS_ID },
     ]);
     mocked(svc.timetableSlots.validateSection).mockResolvedValue({
       section_id: SECTION_ID,
