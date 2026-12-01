@@ -114,8 +114,8 @@ test.describe("notices, as an approver", () => {
     await noticesPage.confirm("Approve and publish").click();
 
     await expect(noticesPage.sheet.getByText("NOT-2026-00001")).toBeVisible();
-    // The sheet's "Published" date label shares the word, so the status is read off the row.
-    await expect(noticesPage.row("Winter uniform").getByText("Published")).toBeVisible();
+    // Published, it leaves the approval queue the list is filtered to.
+    await expect(noticesPage.row("Winter uniform")).toHaveCount(0);
     expect(store.notices[0]).toMatchObject({ status: "published", approved_by: principal.id });
   });
 });
