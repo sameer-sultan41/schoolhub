@@ -19,6 +19,8 @@ const SUBJECTLESS: readonly string[] = ["sms", "whatsapp"];
 /** `core/notifications/templates.py`'s `_PLACEHOLDER`. */
 const PLACEHOLDER = /\{\{\s*([a-z0-9_.]+)\s*\}\}/gi;
 const NOW = "2026-11-30T09:00:00Z";
+/** `delivery/services/report.py`'s `GROUP_BY_FIELDS`. */
+const GROUP_BY_FIELDS = ["channel", "status", "provider"] as const;
 
 /** `communication.notice-published` as `apps/communication/notifications.py` registers it. */
 export const NOTICE_PUBLISHED_TEMPLATES: readonly PlatformTemplateRow[] = (
@@ -171,32 +173,29 @@ export function communicationAdminModule(store: CommunicationAdminStore): MockMo
 
     api.post("/notification-templates", (request) => {
       if (!store.holds("communication.template.update")) return forbidden();
-      const body = request.json() as Partial<TemplateOverrideRow> | null;
-      if (!body?.name?.trim() || !body.body?.trim()) {
+      const body = (request.json() ?? {}) as Partial<TemplateOverrideRow>;
+      const name = body.name?.trim() ?? "";
+      const text = body.body ?? "";
+      if (name === "" || text.trim() === "") {
         return fieldErrors([
-          ...(body?.name?.trim() ? [] : [{ field: "name", issue: REQUIRED }]),
-          ...(body?.body?.trim() ? [] : [{ field: "body", issue: REQUIRED }]),
+          ...(name ? [] : [{ field: "name", issue: REQUIRED }]),
+          ...(text.trim() ? [] : [{ field: "body", issue: REQUIRED }]),
         ]);
       }
       const code = body.code ?? "";
       const channel = body.channel ?? "email";
-      const invalid = invalidOverride(
-        platformFor(code, channel),
-        code,
-        channel,
-        body.subject,
-        body.body,
-      );
+      const subject = body.subject ?? null;
+      const invalid = invalidOverride(platformFor(code, channel), code, channel, subject, text);
       if (invalid) return invalid;
       const row: TemplateOverrideRow = {
         id: uuid(),
         code,
-        name: body.name,
+        name,
         channel,
         locale: body.locale ?? "en",
-        subject: body.subject ?? null,
-        body: body.body,
-        variables: [...new Set(placeholders(`${body.subject ?? ""}${body.body}`))].sort(),
+        subject,
+        body: text,
+        variables: [...new Set(placeholders(`${subject ?? ""}${text}`))].sort(),
         is_system: false,
         is_active: body.is_active ?? true,
         created_at: NOW,
@@ -211,13 +210,12 @@ export function communicationAdminModule(store: CommunicationAdminStore): MockMo
       const row = override(request.params["id"]);
       if (!row) return notFound();
       const body = (request.json() ?? {}) as Partial<TemplateOverrideRow>;
-      const next = { ...row, ...body };
       const invalid = invalidOverride(
         platformFor(row.code, row.channel),
         row.code,
         row.channel,
-        next.subject,
-        next.body,
+        body.subject === undefined ? row.subject : body.subject,
+        body.body ?? row.body,
       );
       if (invalid) return invalid;
       Object.assign(row, body);
@@ -255,8 +253,9 @@ export function communicationAdminModule(store: CommunicationAdminStore): MockMo
       const action = (request.params["action"] ?? "").replace(/^:/, "");
       if (action !== "summary") return harnessError(`No mock for delivery logs :${action}`);
       if (!store.holds("communication.delivery-log.view")) return forbidden();
-      const groupBy = request.searchParams.get("group_by") ?? "channel";
-      if (groupBy !== "channel" && groupBy !== "status" && groupBy !== "provider") {
+      const requested = request.searchParams.get("group_by") ?? "channel";
+      const groupBy = GROUP_BY_FIELDS.find((field) => field === requested);
+      if (!groupBy) {
         return fail(422, "group_by must be one of ['channel', 'provider', 'status'].", {
           code: "domain_rule_violation",
         });
