@@ -45,11 +45,13 @@ Formal, per-tenant-numbered notices with publish approval, validity window, and 
 | valid_until | date | YES | — | |
 | show_on_website | boolean | NO | `false` | |
 | attachments | jsonb | YES | — | Array of `files.id` |
-| approved_by | uuid | YES | — | FK → `users.id`; must differ from `created_by` |
+| submitted_by | uuid | YES | — | FK → `users.id`; who last sent it for approval, re-stamped on every `:submit` (a resubmit after a return to draft included) |
+| approved_by | uuid | YES | — | FK → `users.id`; must differ from `submitted_by` |
 | published_at | timestamptz | YES | — | |
 
 Indexes: UNIQUE `(tenant_id, notice_no)`; `(tenant_id, status, publish_at)`.
-Relationships: N:1 `users` (approved_by); fan-out 1:N `notifications`.
+Constraints: CHECK `notices_approver_not_submitter` (`approved_by IS NULL OR approved_by <> submitted_by`). It compares with the latest submitter, not `created_by`, which a resubmit never rewrites (L57).
+Relationships: N:1 `users` (submitted_by, approved_by); fan-out 1:N `notifications`.
 
 ### message_threads
 

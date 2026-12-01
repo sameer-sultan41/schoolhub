@@ -16,19 +16,24 @@ from core.notifications.services import Recipient, notify
 
 
 def publish_notice(notice: Notice, *, actor_id: uuid.UUID) -> Notice:
-    """The approver must differ from the drafter — auth-and-rbac.md §2.4,
+    """The approver must differ from the submitter — auth-and-rbac.md §2.4,
     checked here so the rule holds regardless of which door a caller
-    approves through, the same shape `fees_finance.decide_refund` uses."""
+    approves through. `submitted_by`, not `created_by`: a resubmit after a
+    return to draft rewrites only the former (L57)."""
     locked = locked_notice(notice)
     if locked.status != NoticeStatus.PENDING_APPROVAL:
         raise DomainRuleViolation(
             {"status": "A notice must be pending approval before it can be published."}
         )
-    if locked.created_by == actor_id:
+    # NULL only on a row the previous release submitted mid-deploy; its submitter
+    # is the drafter, as the 0008 backfill assumes.
+    submitter = locked.submitted_by or locked.created_by
+    if submitter == actor_id:
         raise DomainRuleViolation(
             {
                 "approved_by": (
-                    "The person who drafted a notice cannot approve it (auth-and-rbac §2.4)."
+                    "The person who submitted a notice for approval cannot approve it "
+                    "(auth-and-rbac §2.4)."
                 )
             }
         )

@@ -11784,7 +11784,12 @@ export interface components {
             attachments?: unknown;
             /**
              * Format: uuid
-             * @description users(id); must differ from created_by.
+             * @description users(id); who last sent it for approval.
+             */
+            readonly submitted_by: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); must differ from submitted_by.
              */
             readonly approved_by: string | null;
             /** Format: date-time */
@@ -13611,7 +13616,12 @@ export interface components {
             attachments?: unknown;
             /**
              * Format: uuid
-             * @description users(id); must differ from created_by.
+             * @description users(id); who last sent it for approval.
+             */
+            readonly submitted_by?: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); must differ from submitted_by.
              */
             readonly approved_by?: string | null;
             /** Format: date-time */

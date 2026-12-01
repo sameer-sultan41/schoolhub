@@ -25765,12 +25765,18 @@ components:
           type: boolean
         attachments:
           nullable: true
+        submitted_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id); who last sent it for approval.
         approved_by:
           type: string
           format: uuid
           readOnly: true
           nullable: true
-          description: users(id); must differ from created_by.
+          description: users(id); must differ from submitted_by.
         published_at:
           type: string
           format: date-time
@@ -25792,6 +25798,7 @@ components:
       - notice_no
       - published_at
       - status
+      - submitted_by
       - title
       - updated_at
     NoticeRead:
@@ -29451,12 +29458,18 @@ components:
           type: boolean
         attachments:
           nullable: true
+        submitted_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id); who last sent it for approval.
         approved_by:
           type: string
           format: uuid
           readOnly: true
           nullable: true
-          description: users(id); must differ from created_by.
+          description: users(id); must differ from submitted_by.
         published_at:
           type: string
           format: date-time
