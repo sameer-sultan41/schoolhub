@@ -12,6 +12,7 @@ class DeliveryLogFilterSet(django_filters.FilterSet):
     status = django_filters.CharFilter(field_name="status", lookup_expr="exact")
     notification_id = django_filters.UUIDFilter(field_name="notification_id")
     provider = django_filters.CharFilter(field_name="provider", lookup_expr="exact")
+    template_code = django_filters.CharFilter(field_name="template_code", lookup_expr="exact")
     created_at__gte = django_filters.DateTimeFilter(field_name="created_at", lookup_expr="gte")
     created_at__lte = django_filters.DateTimeFilter(field_name="created_at", lookup_expr="lte")
 

@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
+import uuid
+
 from rest_framework import status
 
 from apps.communication.tests.base import CommunicationAPITestCase, PlatformTemplateFixtureMixin
 from core.notifications.catalog import registry as catalog
-from core.notifications.models import NotificationCategory, NotificationChannel
+from core.notifications.models import (
+    DeliveryLog,
+    DeliveryStatus,
+    Notification,
+    NotificationCategory,
+    NotificationChannel,
+)
+from core.notifications.services import mask_address
 from core.notifications.templates import registry as platform_templates
 from core.tenancy.context import tenant_context
 
@@ -19,6 +28,61 @@ class DeliveryLogEndpointTests(CommunicationAPITestCase):
             with self.subTest(method=method):
                 response = getattr(self.client, method)("/api/v1/delivery-logs")
                 self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+
+class DeliveryLogListAndRetrieveTests(CommunicationAPITestCase):
+    def _log(self, *, template_code: str, address: str = "parent@example.test") -> DeliveryLog:
+        with tenant_context(self.tenant.id):
+            notification = Notification.objects.create(
+                tenant_id=self.tenant.pk,
+                user_id=uuid.uuid4(),
+                event_key="test.event",
+                title="Hi",
+                body="Body",
+            )
+            return DeliveryLog.objects.create(
+                tenant_id=self.tenant.pk,
+                notification=notification,
+                channel=NotificationChannel.EMAIL,
+                template_code=template_code,
+                subject="Ayesha was absent",
+                body="Ayesha was absent today.",
+                recipient_address=mask_address(address),
+                status=DeliveryStatus.FAILED,
+                error_message="Mailbox full.",
+            )
+
+    def test_filter_by_template_code(self) -> None:
+        wanted = self._log(template_code="attendance.absence-alert")
+        self._log(template_code="fees.invoice-issued")
+
+        response = self.client.get("/api/v1/delivery-logs?template_code=attendance.absence-alert")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        self.assertEqual([row["id"] for row in response.json()["data"]], [str(wanted.pk)])
+
+    def test_list_omits_subject_and_body(self) -> None:
+        self._log(template_code="attendance.absence-alert")
+
+        response = self.client.get("/api/v1/delivery-logs")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        [row] = response.json()["data"]
+        self.assertNotIn("body", row)
+        self.assertNotIn("subject", row)
+        # Stored masked by `notify()`; the list returns it as stored.
+        self.assertEqual(row["recipient_address"], "pa****@example.test")
+
+    def test_retrieve_returns_subject_and_body(self) -> None:
+        log = self._log(template_code="attendance.absence-alert")
+
+        response = self.client.get(f"/api/v1/delivery-logs/{log.pk}")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+        row = response.json()["data"]
+        self.assertEqual(row["subject"], "Ayesha was absent")
+        self.assertEqual(row["body"], "Ayesha was absent today.")
+        self.assertEqual(row["error_message"], "Mailbox full.")
 
 
 class DeliverySummaryEndpointTests(PlatformTemplateFixtureMixin, CommunicationAPITestCase):

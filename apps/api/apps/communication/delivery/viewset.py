@@ -7,13 +7,14 @@ rather than a further mixin-per-action split.
 
 from __future__ import annotations
 
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import mixins, viewsets
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.communication.delivery.filters import DeliveryLogFilterSet
 from apps.communication.delivery.serializers import (
+    DeliveryLogRowSerializer,
     DeliveryLogSerializer,
     DeliveryReportResponseSerializer,
 )
@@ -24,6 +25,7 @@ from core.api.viewsets import TenantScopedViewSetMixin
 from core.notifications.models import DeliveryLog
 
 
+@extend_schema_view(list=extend_schema(responses={200: DeliveryLogRowSerializer(many=True)}))
 class DeliveryLogViewSet(
     TenantScopedViewSetMixin,
     mixins.ListModelMixin,
@@ -47,6 +49,12 @@ class DeliveryLogViewSet(
     required_permission = "communication.delivery-log.view"
     required_permission_map = {"summary": "communication.delivery-log.view"}
     http_method_names = ["get", "head", "options"]
+
+    def get_serializer_class(self):
+        # The list omits message text; `retrieve` is the single-row read for triage.
+        if self.action == "list":
+            return DeliveryLogRowSerializer
+        return DeliveryLogSerializer
 
     @extend_schema(responses={200: DeliveryReportResponseSerializer})
     def summary(self, request: Request) -> Response:

@@ -47,6 +47,8 @@ type OverseenThread = ApiSchemas["ThreadOversight"];
 type MarkReadResult = ApiSchemas["MarkReadResult"];
 type BroadcastPreview = ApiSchemas["BroadcastPreview"];
 type BroadcastQueued = ApiSchemas["BroadcastQueued"];
+// The list row carries no subject or body; `retrieve` returns the full row.
+type DeliveryLogRow = ApiSchemas["DeliveryLogRow"];
 type DeliveryLog = ApiSchemas["DeliveryLog"];
 type User = ApiSchemas["User"];
 
@@ -95,22 +97,27 @@ async function sha256Hex(text: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** A trigger's push rows written since `since` (server time), as the owner reads them. */
+/**
+ * A trigger's push rows written since `since` (server time), as the owner reads them. Each is
+ * re-read by id: the list omits the rendered subject and body these assertions match on.
+ */
 async function pushDeliveries(
   admin: ApiClient,
   templateCode: string,
   since: string,
 ): Promise<DeliveryLog[]> {
-  const rows = await collectPages<DeliveryLog>(admin, "/delivery-logs", {
-    query: { channel: "push", created_at__gte: since, page_size: 100 },
+  const rows = await collectPages<DeliveryLogRow>(admin, "/delivery-logs", {
+    query: { channel: "push", template_code: templateCode, created_at__gte: since, page_size: 100 },
     maxPages: 10,
   });
-  return rows.filter((row) => row.template_code === templateCode);
+  return Promise.all(
+    rows.map(async (row) => (await admin.get<DeliveryLog>(`/delivery-logs/${row.id}`)).data),
+  );
 }
 
 /** Who a notification went to: its in-app row's masked user id. */
 async function recipientOf(admin: ApiClient, notificationId: string): Promise<string> {
-  const rows = await admin.get<DeliveryLog[]>("/delivery-logs", {
+  const rows = await admin.get<DeliveryLogRow[]>("/delivery-logs", {
     query: { notification_id: notificationId, channel: "in_app" },
   });
   const [inApp] = rows.data;
