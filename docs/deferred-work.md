@@ -1739,18 +1739,45 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   could approve their own submission. Check whether such a path exists; if it does, stamp the
   submitter on every submit and compare with it in the service and the CHECK, as notices now do.
 
-- **Communication PR D built only the threads, oversight and broadcast screens**
-  (`docs/03-modules/communication.md` §20, "Built (PR D)"). The API for the rest of the module
-  is built, but the dashboard has no screen for any of it, and `/communication` offers only
-  Messages, Oversight and Broadcast:
-  - **Announcements**: draft, edit, delete, and publish or schedule (`/announcements`,
-    `:publish`).
-  - **Notices**: draft, submit, the publish-approval gate (the approver must not be the submitter),
-    return to draft, acknowledgment and the A4 PDF (`/notices` and its actions).
+- **Communication staff screens still owed by PR B** (`docs/03-modules/communication.md` §20,
+  "Built (PR D)" and "Built (PR E)"; plan `docs/superpowers/plans/2026-11-30-communication-staff-screens.md`).
+  Announcements and notices are built; the API for the rest is built, but the dashboard has no
+  screen for:
   - **Notification template overrides**, with their preview (`/notification-templates`,
     `:preview`).
-  - **A user's notification preferences** (`/notification-preferences`).
+  - **A user's notification preferences** for staff (`/notification-preferences`; the portal
+    has its own).
   - **The delivery logs and their summary report** (`/delivery-logs`, `:summary`).
+
+- **Announcement scheduling (G3).** `publish_at` is stored but `:publish` publishes at once and
+  nothing moves `draft → scheduled → published`; there is no Beat sweep. The form does not offer
+  `publish_at`. Needs a status transition, an at-most-once sweep and its tests.
+
+- **Archiving announcements and notices (G4).** Both status enums have `archived` and the status
+  filters list it, but nothing writes it. Who may archive, and whether it hides a row from the
+  website feed, is undefined in the spec.
+
+- **A comment on a notice's return to draft (G7).** §7 and the docstring say "with comments";
+  `:return-to-draft` takes no body. Needs a column, a migration and the audit; the dialog then
+  gains a comment field.
+
+- **Rich text for announcement and notice bodies (G15).** The model calls the body sanitized
+  HTML/Markdown, but nothing sanitizes it. The dashboard writes and renders plain text
+  (`whitespace-pre-wrap`, never `dangerouslySetInnerHTML`) until a server sanitizer and an
+  editor exist.
+
+- **More audiences on announcements and notices (U5).** `custom` (no endpoint lists guardians,
+  students and staff together by name), `staff` narrowed by `role_slugs` (no tenant role list
+  endpoint) and `students`/`guardians` narrowed by `house_ids` are not offered. A saved `custom`
+  audience opens in the form with no type chosen.
+
+- **Attachments on announcements and notices.** Both models take `attachments`; the forms do
+  not offer an upload.
+
+- **Counts on the announcements and notices screens.** The plan's stat chips (drafts,
+  published) and "Waiting for approval: N" need a total, and both lists use the default
+  `CursorPagination`, which reports none. Moving them to `CountedCursorPagination` (both are
+  bounded by one school's size) would add `total_count`; until then the toolbars show no counts.
 
 - **Parent portal PR B (guardian uploads, leave, vouchers, change password) left these out**
   (`docs/03-modules/parent-portal.md` §20).
