@@ -14,6 +14,7 @@ import { FinanceReportsService } from "./modules/finance-reports";
 import { LedgerEntriesService } from "./modules/ledger-entries";
 import { NoticesService } from "./modules/notices";
 import { NotificationPreferencesService } from "./modules/notification-preferences";
+import { NotificationTemplatesService } from "./modules/notification-templates";
 import { NotificationsService } from "./modules/notifications";
 import { OnboardingService } from "./modules/onboarding";
 import { ParentPortalService } from "./modules/parent-portal";
@@ -30,6 +31,7 @@ import { AuthService } from "./modules/auth";
 import { BroadcastsService } from "./modules/broadcasts";
 import { CurriculumService } from "./modules/curriculum";
 import { DashboardService } from "./modules/dashboard";
+import { DeliveryLogsService } from "./modules/delivery-logs";
 import { ExamReportsService } from "./modules/exam-reports";
 import { ExamResultsService } from "./modules/exam-results";
 import { ExamSchedulesService } from "./modules/exam-schedules";
@@ -128,6 +130,8 @@ export const Services = {
   parentPortal: ParentPortalService,
   notifications: NotificationsService,
   notificationPreferences: NotificationPreferencesService,
+  notificationTemplates: NotificationTemplatesService,
+  deliveryLogs: DeliveryLogsService,
   notices: NoticesService,
   feeInvoices: FeeInvoicesService,
   discounts: DiscountsService,

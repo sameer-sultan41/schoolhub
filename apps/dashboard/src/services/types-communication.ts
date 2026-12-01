@@ -28,3 +28,22 @@ export type {
   NotificationChannel,
   NotificationPreferenceRow,
 } from "./modules/notification-preferences";
+export type {
+  PlatformTemplate,
+  SmsSegments,
+  TemplateChannel,
+  TemplateOverrideInput,
+  TemplateOverrideRecord,
+  TemplateOverrideUpdate,
+  TemplatePreview,
+} from "./modules/notification-templates";
+export type {
+  DeliveryChannel,
+  DeliveryGroupBy,
+  DeliveryLogRecord,
+  DeliveryLogRow,
+  DeliveryLogsFilters,
+  DeliveryLogsQuery,
+  DeliveryStatus,
+  DeliverySummaryRow,
+} from "./modules/delivery-logs";
