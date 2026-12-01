@@ -2016,7 +2016,6 @@
       "back": "پیچھے",
       "next": "آگے",
       "audience": {
-        "label": "مخاطبین",
         "types": {
           "all": "سب",
           "staff": "تمام عملہ",
@@ -2027,10 +2026,6 @@
         },
         "campus": "کیمپس",
         "allCampuses": "تمام کیمپس",
-        "classes": "جماعتیں",
-        "classForSections": "جماعت",
-        "sections": "سیکشن",
-        "sectionsFailed": "سیکشن لوڈ نہیں ہو سکے۔",
         "noCampus": "آپ کی رسائی کسی کیمپس تک نہیں ہے، اس لیے آپ ہنگامی نشریہ نہیں بھیج سکتے۔ اپنے کردار کو کیمپس دلوانے کے لیے منتظم سے رابطہ کریں۔",
         "scopeFailed": "جن کیمپس کو آپ نشریہ بھیج سکتے ہیں، وہ لوڈ نہیں ہو سکے۔"
       },
@@ -2075,6 +2070,37 @@
       "sms": "ایس ایم ایس",
       "push": "پش نوٹیفکیشن",
       "whatsapp": "واٹس ایپ"
+    },
+    "audience": {
+      "label": "مخاطبین",
+      "types": {
+        "all": "سب",
+        "staff": "تمام عملہ",
+        "students": "تمام طلبہ",
+        "guardians": "تمام سرپرست",
+        "class": "منتخب جماعتوں کے سرپرست",
+        "section": "منتخب سیکشنز کے سرپرست"
+      },
+      "classes": "جماعتیں",
+      "classForSections": "جماعت",
+      "sections": "سیکشن",
+      "sectionsFailed": "سیکشن لوڈ نہیں ہو سکے۔",
+      "sectionsKept": "{count, plural, one {# سیکشن منتخب ہے} other {# سیکشن منتخب ہیں}}۔ انہیں بدلنے کے لیے ان کی جماعت منتخب کریں۔",
+      "errors": {
+        "typeRequired": "منتخب کریں کہ یہ کس کو جائے۔",
+        "classRequired": "کم از کم ایک جماعت منتخب کریں۔",
+        "sectionRequired": "کم از کم ایک سیکشن منتخب کریں۔"
+      },
+      "summary": {
+        "all": "سب",
+        "staff": "تمام عملہ",
+        "students": "تمام طلبہ",
+        "guardians": "تمام سرپرست",
+        "custom": "منتخب افراد",
+        "classNames": "{names} کے سرپرست",
+        "classCount": "{count, plural, one {# جماعت} other {# جماعتوں}} کے سرپرست",
+        "sectionCount": "{count, plural, one {# سیکشن} other {# سیکشنز}} کے سرپرست"
+      }
     }
   },
   "attendance": {

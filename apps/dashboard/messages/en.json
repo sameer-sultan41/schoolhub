@@ -2016,7 +2016,6 @@
       "back": "Back",
       "next": "Next",
       "audience": {
-        "label": "Audience",
         "types": {
           "all": "Everyone",
           "staff": "All staff",
@@ -2027,10 +2026,6 @@
         },
         "campus": "Campus",
         "allCampuses": "All campuses",
-        "classes": "Classes",
-        "classForSections": "Class",
-        "sections": "Sections",
-        "sectionsFailed": "The sections couldn't be loaded.",
         "noCampus": "Your access doesn't reach any campus, so you can't send an emergency broadcast. Ask an administrator to give your role a campus.",
         "scopeFailed": "The campuses you can broadcast to couldn't be loaded."
       },
@@ -2075,6 +2070,37 @@
       "sms": "SMS",
       "push": "Push notification",
       "whatsapp": "WhatsApp"
+    },
+    "audience": {
+      "label": "Audience",
+      "types": {
+        "all": "Everyone",
+        "staff": "All staff",
+        "students": "All students",
+        "guardians": "All guardians",
+        "class": "Guardians of the selected classes",
+        "section": "Guardians of the selected sections"
+      },
+      "classes": "Classes",
+      "classForSections": "Class",
+      "sections": "Sections",
+      "sectionsFailed": "The sections couldn't be loaded.",
+      "sectionsKept": "{count, plural, one {# section is} other {# sections are}} selected. Choose their class to change them.",
+      "errors": {
+        "typeRequired": "Choose who this goes to.",
+        "classRequired": "Choose at least one class.",
+        "sectionRequired": "Choose at least one section."
+      },
+      "summary": {
+        "all": "Everyone",
+        "staff": "All staff",
+        "students": "All students",
+        "guardians": "All guardians",
+        "custom": "Selected people",
+        "classNames": "Guardians of {names}",
+        "classCount": "Guardians of {count, plural, one {# class} other {# classes}}",
+        "sectionCount": "Guardians of {count, plural, one {# section} other {# sections}}"
+      }
     }
   },
   "attendance": {
