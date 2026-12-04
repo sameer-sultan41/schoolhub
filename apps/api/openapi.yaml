@@ -2527,6 +2527,11 @@ paths:
           type: string
           format: date-time
       - in: query
+        name: created_at__lt
+        schema:
+          type: string
+          format: date-time
+      - in: query
         name: created_at__lte
         schema:
           type: string
@@ -2568,6 +2573,10 @@ paths:
         name: status
         schema:
           type: string
+      - in: query
+        name: template_code
+        schema:
+          type: string
       tags:
       - delivery-logs
       security:
@@ -2577,7 +2586,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedDeliveryLogList'
+                $ref: '#/components/schemas/PaginatedDeliveryLogRowList'
           description: ''
   /api/v1/delivery-logs/{id}:
     get:
@@ -9634,6 +9643,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NotificationTemplatePreview'
+          description: ''
+  /api/v1/notification-templates:defaults:
+    get:
+      operationId: notification_templates_defaults
+      description: |-
+        `GET /notification-templates:defaults` — the platform templates an override replaces.
+
+        Unpaginated and unfiltered: the registry is small, static and holds no tenant data.
+      tags:
+      - notification-templates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformTemplate'
           description: ''
   /api/v1/notifications:
     get:
@@ -21217,6 +21246,81 @@ components:
       - status
       - subject
       - template_code
+    DeliveryLogRow:
+      type: object
+      description: |-
+        The list row: no rendered `subject`, `body` or `error_message` (SEC-17.3).
+
+        A list page would otherwise ship every recipient's message text, and the
+        provider's error text, in bulk; `retrieve` returns one full row for triage,
+        to the same key.
+        `recipient_address` is already masked when written (`core.notifications.services.mask_address`).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        notification:
+          type: string
+          format: uuid
+          readOnly: true
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/NotificationChannelEnum'
+          readOnly: true
+        template_code:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Template used at render time — a soft reference by code, so
+            it survives the template being edited or removed.
+        provider:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Adapter name, e.g. 'console', 'ses'.
+        provider_message_id:
+          type: string
+          readOnly: true
+          nullable: true
+        recipient_address:
+          type: string
+          readOnly: true
+          description: Email/phone/device token, stored masked — see services.mask_address.
+        status:
+          allOf:
+          - $ref: '#/components/schemas/DeliveryStatusEnum'
+          readOnly: true
+        attempts:
+          type: integer
+          readOnly: true
+        last_attempt_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        delivered_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - attempts
+      - channel
+      - created_at
+      - delivered_at
+      - id
+      - last_attempt_at
+      - notification
+      - provider
+      - provider_message_id
+      - recipient_address
+      - status
+      - template_code
     DeliveryReportResponse:
       type: object
       description: '`GET /delivery-logs:summary`''s real response shape — see `viewset.py`''s
@@ -26419,13 +26523,13 @@ components:
                   type: integer
                 total_pages:
                   type: integer
-    PaginatedDeliveryLogList:
+    PaginatedDeliveryLogRowList:
       type: object
       properties:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/DeliveryLog'
+            $ref: '#/components/schemas/DeliveryLogRow'
         meta:
           type: object
           properties:
@@ -31239,6 +31343,33 @@ components:
       - key
       - sections
       - title
+    PlatformTemplate:
+      type: object
+      description: One platform default from `GET /notification-templates:defaults`
+        (G1).
+      properties:
+        code:
+          type: string
+        channel:
+          $ref: '#/components/schemas/NotificationChannelEnum'
+        subject:
+          type: string
+          nullable: true
+        body:
+          type: string
+        variables:
+          type: array
+          items:
+            type: string
+        description:
+          type: string
+      required:
+      - body
+      - channel
+      - code
+      - description
+      - subject
+      - variables
     PlatformTenantUser:
       type: object
       description: 'A school user the console may impersonate: who, and their roles''

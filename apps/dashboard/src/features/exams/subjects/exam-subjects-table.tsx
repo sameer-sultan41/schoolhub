@@ -10,12 +10,10 @@ import { RowEditRemoveActions } from "@/components/row-edit-remove-actions";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { resolveErrorMessage } from "@/lib/error-message";
+import { formatDateTime } from "@/lib/helpers";
 import { hasPermission } from "@/lib/permissions";
 import type { ExamRecord, ExamSubjectRecord } from "@/services";
-import {
-  formatDateTime,
-  groupByClass,
-} from "@/services/modules/exam-subjects/exam-subjects-helper";
+import { groupByClass } from "@/services/modules/exam-subjects/exam-subjects-helper";
 import { isExamConfigurable } from "@/services/modules/exams/exams-helper";
 import { GroupTableCard } from "@/features/exams/group-table-card";
 import { useExamSubjects } from "@/features/exams/use-exam-subjects";

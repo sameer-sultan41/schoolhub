@@ -16,6 +16,13 @@ router.register(
 
 urlpatterns = [
     path(
+        "notification-templates:defaults",
+        NotificationTemplateOverrideViewSet.as_view(
+            {"get": "defaults"}, pagination_class=None, filter_backends=[]
+        ),
+        name="notification-templates-defaults",
+    ),
+    path(
         "notification-templates/<uuid:pk>:preview",
         NotificationTemplateOverrideViewSet.as_view({"post": "preview"}),
         name="notification-templates-preview",

@@ -83,12 +83,3 @@ export function groupByClass(rows: readonly ExamSubjectRecord[]): ExamSubjectGro
   }
   return [...groups.values()];
 }
-
-/** An API timestamp as the viewer's own date and time ("Aug 1, 2026, 9:00 AM"); the raw value
- * when it isn't a date. */
-export function formatDateTime(value: string, locale: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date);
-}

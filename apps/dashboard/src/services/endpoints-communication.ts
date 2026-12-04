@@ -59,4 +59,19 @@ export const communicationEndpoints = {
     detail: (id: string) => `/announcements/${id}`,
     publish: (id: string) => `/announcements/${id}:publish`,
   },
+  /** `/notification-templates`: a tenant's overrides; `:defaults` lists the platform templates
+   * (unpaginated), `:preview` renders a saved override with sample values. */
+  notificationTemplates: {
+    list: "/notification-templates",
+    detail: (id: string) => `/notification-templates/${id}`,
+    preview: (id: string) => `/notification-templates/${id}:preview`,
+    defaults: "/notification-templates:defaults",
+  },
+  /** `/delivery-logs`: read-only. The list omits the rendered subject and body; `detail` has
+   * them. `:summary` counts by `group_by`. */
+  deliveryLogs: {
+    list: "/delivery-logs",
+    detail: (id: string) => `/delivery-logs/${id}`,
+    summary: "/delivery-logs:summary",
+  },
 } as const;

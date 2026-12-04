@@ -1739,15 +1739,27 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   could approve their own submission. Check whether such a path exists; if it does, stamp the
   submitter on every submit and compare with it in the service and the CHECK, as notices now do.
 
-- **Communication staff screens still owed by PR B** (`docs/03-modules/communication.md` §20,
-  "Built (PR D)" and "Built (PR E)"; plan `docs/superpowers/plans/2026-11-30-communication-staff-screens.md`).
-  Announcements and notices are built; the API for the rest is built, but the dashboard has no
-  screen for:
-  - **Notification template overrides**, with their preview (`/notification-templates`,
-    `:preview`).
-  - **A user's notification preferences** for staff (`/notification-preferences`; the portal
-    has its own).
-  - **The delivery logs and their summary report** (`/delivery-logs`, `:summary`).
+- **Delivery-log export (G9).** `communication.delivery-log.export` is registered, but no
+  endpoint exports the log, so the Delivery logs tab has no export button. Needs a job and a
+  file, through the shared `useJobFileDownload`.
+
+- **Recipient names in the delivery log (G10).** A row names only the masked address and the
+  `notification` id. Naming the recipient needs a join through `notifications.user_id` to the
+  user's name without an N+1.
+
+- **Template overrides in other languages (G13).** `NotificationTemplateOverride.locale` exists,
+  but the Templates tab edits `en` overrides only and says so; an `ur` row would render nowhere
+  the screen shows.
+
+- **Previewing unsaved template text (G14).** `:preview` renders a saved override only, so the
+  editor offers Preview after saving. A write-free preview of a request body would let an author
+  check text before saving.
+
+- **Which channels can deliver yet.** The My notifications matrix shows every channel; SMS, push
+  and WhatsApp have no adapter, so a switch on them changes nothing today. No endpoint lists the
+  channels with an adapter (`core.notifications.adapters.available_channels`) outside the
+  broadcast preview, and a client copy would go stale when one ships. An endpoint, or a field on
+  `/notification-preferences`, would let the matrix mark them.
 
 - **Announcement scheduling (G3).** `publish_at` is stored but `:publish` publishes at once and
   nothing moves `draft → scheduled → published`; there is no Beat sweep. The form does not offer
