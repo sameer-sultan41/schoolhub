@@ -693,6 +693,8 @@ Deviations found while building PR B (stop rule 3), each recorded in the PR body
    detail sheet shows that, and the E2E journey reads the message instead. Because a user id is now
    masked whole, the live threads spec checks who received a notification through the recipient's
    own `GET /notifications/{id}`.
+   The user approved this U3 change on 2026-12-04 ("Masked only"): `retrieve` returns the stored,
+   masked address with the subject and body, and the full address is never stored.
 2. **`PlatformTemplate.channel` is the channel enum** (`ChoiceField`), so the client types it.
 3. **Branch and base.** `feat/communication-templates-delivery`, on
    `feat/communication-announcements-notices` (PR A's branch; B7's base name was wrong).
