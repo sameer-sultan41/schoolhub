@@ -44,7 +44,7 @@ class ReadTests(LeaveTypeTestCase):
         guardian = UserFactory(tenant=self.tenant)
         grant(
             guardian,
-            "attendance.leave-request.view",
+            "attendance.leave-request.create",
             scope=RecordScope.OWN,
             is_restricted_principal=True,
         )
@@ -56,7 +56,7 @@ class ReadTests(LeaveTypeTestCase):
         self.assertEqual([row["code"] for row in response.json()["data"]], ["CASUAL"])
 
     def test_a_deleted_type_is_not_listed(self) -> None:
-        self.allow("attendance.leave-request.view")
+        self.allow("hr.leave-request.create")
         self.make_type(code="LIVE")
         gone = self.make_type(code="GONE")
         self.allow("hr.leave-type.delete")
@@ -67,7 +67,7 @@ class ReadTests(LeaveTypeTestCase):
         self.assertEqual(codes, ["LIVE"])
 
     def test_reads_need_attendance_on(self) -> None:
-        self.allow("attendance.leave-request.view")
+        self.allow("hr.leave-request.create")
         disable_feature(self.tenant, "module.attendance")
 
         response = self.client.get(URL)
@@ -141,7 +141,7 @@ class WriteGateTests(LeaveTypeTestCase):
 
     def test_teacher_cannot_create_leave_type(self) -> None:
         # A teacher reads the catalogue to file their own leave; they hold no write key.
-        self.allow("hr.leave-request.create", "attendance.leave-request.view")
+        self.allow("hr.leave-request.create")
 
         response = self.client.post(URL, self.body(), format="json")
 

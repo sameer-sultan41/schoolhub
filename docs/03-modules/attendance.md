@@ -337,8 +337,9 @@ depends on:
 
 `/leave-types` is served by `hr_leave` (`apps/hr_leave/leave_types/`), so one module owns the
 route. It keeps the portal-readable reads this module's leave form depends on: `GET` needs
-`module.attendance` and `attendance.leave-request.view` (or `hr.leave-request.create` /
-`hr.leave-type.create`), and answers a guardian with HR switched off. Writes
+`module.attendance` and the key of anyone who works with leave (`attendance.leave-request.create` or
+`.approve`, `hr.leave-request.create`, `hr.leave-type.create`), and answers a guardian with HR
+switched off. Writes
 (`POST`/`PATCH`/`DELETE`) are keyed `hr.leave-type.create/.update/.delete`, and a student-only
 type needs only `module.attendance` where a type staff can use needs `module.hr` too
 ([`hr-leave.md`](hr-leave.md) §16). Leave policies and balances are `hr_leave`'s as well.

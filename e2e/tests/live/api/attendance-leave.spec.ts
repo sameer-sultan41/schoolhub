@@ -223,16 +223,16 @@ test.describe("student leave (live API)", () => {
     expect((error as ApiError).status).toBe(422);
   });
 
-  test("leave types cannot be created through this module", async ({ liveApiClient }) => {
-    /* Writing them is hr.leave-type.* (hr-leave.md §4), a namespace this module
-     * must not register on another's behalf. Pinned so the day hr-leave ships its
-     * own endpoint, this spec fails and is updated deliberately. */
+  test("a staff-usable leave type cannot be created while HR is off", async ({ liveApiClient }) => {
+    /* `/leave-types` writes are hr.leave-type.* behind a per-applies_to module gate: a type
+     * staff can use needs module.hr, which this lane leaves off, so the school owner is
+     * refused with module_disabled rather than a 405. */
     const error = await liveApiClient.post("/leave-types", { name: "Invented", code: "INV" }).then(
       () => null,
       (caught: unknown) => caught,
     );
 
     expect(error).toBeInstanceOf(ApiError);
-    expect((error as ApiError).status).toBe(405);
+    expect((error as ApiError).status).toBe(403);
   });
 });

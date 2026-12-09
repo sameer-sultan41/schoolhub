@@ -39,6 +39,11 @@ class ApplicabilitySerializer(serializers.Serializer):
         allow_empty=False,
     )
 
+    def to_representation(self, instance) -> dict:
+        # A dimension that is null or missing means "all"; it is not echoed as null.
+        data = super().to_representation(instance)
+        return {key: value for key, value in data.items() if value is not None}
+
 
 def _known_ids(model, ids: list) -> set:
     # The scoped manager: another school's id simply does not resolve.

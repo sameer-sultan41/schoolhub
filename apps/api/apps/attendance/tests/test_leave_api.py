@@ -261,9 +261,8 @@ class LeaveRequestEndpointTests(LeaveAPITestCase):
 
 class LeaveTypeEndpointTests(LeaveAPITestCase):
     def test_a_requester_can_read_the_catalogue(self) -> None:
-        """Reading the types takes `attendance.leave-request.view` — §4 keys no
-        leave-type permission at all, and `.view` is the nearest key §4 grants to
-        requesters *and* approvers alike. See views.py for the full reasoning."""
+        """Reading the types takes any key of someone who works with leave: a requester's
+        `.create`, an approver's `.approve`, or an HR key (hr_leave's `/leave-types`)."""
         authenticate(self.client, self.guardian_user)
 
         response = self.client.get(LEAVE_TYPES)
@@ -271,14 +270,13 @@ class LeaveTypeEndpointTests(LeaveAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data["data"]), 1)
 
-    def test_leave_types_cannot_be_created_here(self) -> None:
-        """Writing them is `hr.leave-type.*`, declared by hr-leave.md §4 —
-        a namespace this module must not register on another's behalf."""
+    def test_a_guardian_cannot_create_a_leave_type(self) -> None:
+        """Writes are `hr.leave-type.*` (served by hr_leave); a portal role holds none."""
         authenticate(self.client, self.guardian_user)
 
         response = self.client.post(LEAVE_TYPES, {"name": "Invented", "code": "INV"}, format="json")
 
-        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_a_campus_scoped_caller_still_sees_the_catalogue(self) -> None:
         """`scope_campus_field = None`: a leave type is school-wide, the same
@@ -289,7 +287,7 @@ class LeaveTypeEndpointTests(LeaveAPITestCase):
         authenticate(self.client, campus_admin)
         grant(
             campus_admin,
-            "attendance.leave-request.view",
+            "attendance.leave-request.approve",
             scope=RecordScope.CAMPUS,
             scope_ref=self.campus.pk,
         )

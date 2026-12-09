@@ -4,8 +4,8 @@ The route moved here from attendance so one module owns it (decision 11). It sta
 by the portal roles that submit student leave, so it uses the portal-readable permission
 classes and never `HrModulesEnabled`: a school with HR off still lists types for a guardian.
 
-- **Reads** need `module.attendance` and `attendance.leave-request.view`, or either HR
-  key that lets a caller work with types.
+- **Reads** need `module.attendance` and a key of someone who works with leave: a student
+  leave requester's or approver's, or an HR one.
 - **Writes** need `hr.leave-type.create/.update/.delete`, and a module flag chosen per
   `applies_to` (`permissions.LeaveTypeWriteFeature`).
 """
@@ -46,8 +46,14 @@ class LeaveTypeViewSet(TenantModelViewSet):
     # Reads and writes alike: the leave tables are attendance's, so attendance must be on.
     # The per-action gate adds HR for a type that serves staff.
     required_feature = ATTENDANCE_FEATURE
+    # Never a `.view` key: `AnyOf` is for routes two kinds of caller share, and the contract
+    # test refuses one that lists a read key. These are the keys of everyone who read the
+    # catalogue under `attendance.leave-request.view`: requesters, approvers and school_admin.
     required_permission = AnyOf(
-        "attendance.leave-request.view", "hr.leave-request.create", "hr.leave-type.create"
+        "attendance.leave-request.create",
+        "attendance.leave-request.approve",
+        "hr.leave-request.create",
+        "hr.leave-type.create",
     )
     required_permission_map = {
         "create": "hr.leave-type.create",
