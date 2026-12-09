@@ -12,10 +12,14 @@ import uuid
 
 from rest_framework import status
 
+from apps.attendance.models import LeaveBalance
 from apps.hr_leave.tests.base import HrAPITestCase
 from apps.hr_leave.tests.factories import (
+    CampusFactory,
+    LeaveBalanceFactory,
     LeavePolicyFactory,
     LeaveTypeFactory,
+    StaffFactory,
     TenantFactory,
     configure_hr,
     enable_feature,
@@ -28,6 +32,7 @@ from core.tenancy.models import TenantSettings
 SETTINGS = "/api/v1/hr-settings"
 LEAVE_TYPES = "/api/v1/leave-types"
 LEAVE_POLICIES = "/api/v1/leave-policies"
+LEAVE_BALANCES = "/api/v1/leave-balances"
 
 
 class HrCrossTenantTestCase(HrAPITestCase):
@@ -195,3 +200,40 @@ class LeavePolicyCrossTenantTests(HrCrossTenantTestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+
+
+class LeaveBalanceCrossTenantTests(HrCrossTenantTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        with tenant_context(self.other.id):
+            campus = CampusFactory(tenant=self.other)
+            self.other_staff = StaffFactory(tenant=self.other, campus=campus)
+            self.other_balance = LeaveBalanceFactory(
+                tenant=self.other,
+                staff=self.other_staff,
+                leave_type=self.other_type,
+                leave_policy=self.other_policy,
+            )
+
+    def test_leave_balances_cross_tenant_404(self) -> None:
+        url = f"{LEAVE_BALANCES}/{self.other_balance.pk}"
+
+        for method, path, body in (
+            ("get", url, None),
+            ("post", f"{url}:adjust", {"delta": "1.0", "reason": "Hijack"}),
+        ):
+            with self.subTest(method=method, path=path):
+                response = getattr(self.client, method)(path, body, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        with tenant_context(self.other.id):
+            self.assertEqual(LeaveBalance.objects.get(pk=self.other_balance.pk).adjustment_days, 0)
+
+    def test_the_list_holds_only_this_schools_balances(self) -> None:
+        self.assertEqual(self.client.get(LEAVE_BALANCES).json()["data"], [])
+        for query in (
+            {"staff": str(self.other_staff.pk)},
+            {"leave_type": str(self.other_type.pk)},
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.get(LEAVE_BALANCES, query).json()["data"], [])

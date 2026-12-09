@@ -612,6 +612,8 @@ CELERY_TASK_ROUTES = {
     "apps.examinations.tasks.notify_report_cards_ready": {"queue": "transactional"},
     "apps.examinations.tasks.assemble_paper_task": {"queue": "bulk"},
     "apps.examinations.tasks.export_exam_report_task": {"queue": "bulk"},
+    # Opening and recomputing every staff member's leave balances: nobody is waiting on it.
+    "apps.hr_leave.tasks.*": {"queue": "bulk"},
     "core.idempotency.tasks.*": {"queue": "bulk"},
     "core.jobs.tasks.*": {"queue": "bulk"},
     # notifications.md §5 names three lanes (emergency / transactional / bulk);
@@ -682,6 +684,13 @@ CELERY_BEAT_SCHEDULE = {
         # marking service never trusts on its own (it recomputes from the date),
         # so a late or skipped tick degrades what a client shows, never the rule.
         "schedule": crontab(hour="4", minute="10"),
+    },
+    # Daily, UTC (beat has no per-school clock). The entitlement is computed from the policy,
+    # the joining date and the adjustment, so a missed or repeated tick changes nothing; it
+    # commits per staff member, so one bad record never stalls the school.
+    "hr-leave-accrue-balances": {
+        "task": "apps.hr_leave.tasks.accrue_leave_balances",
+        "schedule": crontab(hour="4", minute="30"),
     },
     # Early morning, so a teacher meets §12's reminder at the start of a working
     # day rather than the end of one. The lead time is
