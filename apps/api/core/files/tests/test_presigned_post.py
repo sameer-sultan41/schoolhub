@@ -16,10 +16,11 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.school_organization.tests.factories import TenantFactory, UserFactory, authenticate, grant
+from core.api.exceptions import Conflict, DomainRuleViolation
 from core.files.models import File, FileStatus
 from core.files.purposes import MEGABYTE, UploadPurposeSpec
 from core.files.purposes import registry as upload_purposes
-from core.files.services import copy_file, create_upload
+from core.files.services import confirm_upload, copy_file, create_upload
 from core.files.storage import UPLOAD_EXPIRY_SECONDS, NullPresigner, S3Presigner
 from core.files.tasks import PENDING_GRACE, expire_pending_uploads
 from core.files.tests.factories import FileFactory
@@ -92,6 +93,17 @@ class S3PresignedPostTests(SimpleTestCase):
             Bucket="schoolhub-test",
             Key="tenants/t/b/2.pdf",
             CopySource={"Bucket": "schoolhub-test", "Key": "tenants/t/a/1.pdf"},
+        )
+
+    @override_settings(**STORAGE, S3_PUBLIC_ENDPOINT_URL="")
+    def test_delete_removes_the_object(self) -> None:
+        presigner = S3Presigner()
+        presigner._client = mock.Mock()
+
+        presigner.delete(storage_key="tenants/t/a/1.pdf")
+
+        presigner._client.delete_object.assert_called_once_with(
+            Bucket="schoolhub-test", Key="tenants/t/a/1.pdf"
         )
 
     def test_null_presigner_returns_a_well_shaped_post(self) -> None:
@@ -183,6 +195,28 @@ class CopyFileTests(TestCase):
         self.assertEqual(source.status, FileStatus.READY)
         self.assertIsNone(source.deleted_at)
 
+    def test_copy_checks_the_target_purpose_before_copying(self) -> None:
+        presigner = mock.Mock(spec=NullPresigner)
+        with mock.patch("core.files.services.get_presigner", return_value=presigner):
+            # student.photo takes images only; the source is a PDF.
+            for purpose in ("student.photo", "demo.unregistered"):
+                with self.subTest(purpose=purpose), self.assertRaises(DomainRuleViolation):
+                    copy_file(source=self.source, purpose=purpose, actor_id=None)
+
+        presigner.copy.assert_not_called()
+
+    def test_a_failed_insert_deletes_the_copied_object(self) -> None:
+        presigner = mock.Mock(spec=NullPresigner)
+        with (
+            mock.patch("core.files.services.get_presigner", return_value=presigner),
+            mock.patch.object(File.objects, "create", side_effect=RuntimeError("insert failed")),
+            self.assertRaises(RuntimeError),
+        ):
+            copy_file(source=self.source, purpose="student.document", actor_id=None)
+
+        copied_key = presigner.copy.call_args.kwargs["storage_key"]
+        presigner.delete.assert_called_once_with(storage_key=copied_key)
+
     def test_copy_of_an_unconfirmed_file_is_refused(self) -> None:
         with tenant_context(self.tenant.id):
             File.objects.filter(pk=self.source.pk).update(status=FileStatus.PENDING)
@@ -190,6 +224,55 @@ class CopyFileTests(TestCase):
 
         with self.assertRaises(ValueError):
             copy_file(source=self.source, purpose="student.document", actor_id=None)
+
+
+class ConfirmUploadConditionalTests(TestCase):
+    """`confirm_upload` writes only to a live, still-pending row (ADR-0043 decision 6)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.tenant = TenantFactory()
+
+    def _confirm(self, file: File) -> File:
+        presigner = mock.Mock(spec=NullPresigner)
+        presigner.head.return_value = {"size_bytes": file.size_bytes}
+        with (
+            tenant_context(self.tenant.id),
+            mock.patch("core.files.services.get_presigner", return_value=presigner),
+        ):
+            return confirm_upload(file=file, actor_id=None)
+
+    def test_confirm_flips_a_live_pending_row_to_ready(self) -> None:
+        with tenant_context(self.tenant.id):
+            file = FileFactory(tenant=self.tenant, status=FileStatus.PENDING)
+
+        confirmed = self._confirm(file)
+
+        self.assertEqual(confirmed.status, FileStatus.READY)
+        with tenant_context(self.tenant.id):
+            self.assertEqual(File.objects.get(pk=file.pk).status, FileStatus.READY)
+
+    def test_confirm_of_a_swept_row_is_a_conflict_and_stays_unready(self) -> None:
+        with tenant_context(self.tenant.id):
+            file = FileFactory(tenant=self.tenant, status=FileStatus.PENDING)
+            # The sweep ran after this instance was loaded: deleted_at set, status still pending.
+            File.objects.filter(pk=file.pk).update(deleted_at=timezone.now())
+
+        with self.assertRaises(Conflict):
+            self._confirm(file)
+
+        with tenant_context(self.tenant.id):
+            row = File.objects.get(pk=file.pk)
+        self.assertEqual(row.status, FileStatus.PENDING)
+        self.assertIsNotNone(row.deleted_at)
+
+    def test_confirm_with_a_stale_instance_of_a_ready_row_is_a_conflict(self) -> None:
+        with tenant_context(self.tenant.id):
+            file = FileFactory(tenant=self.tenant, status=FileStatus.PENDING)
+            File.objects.filter(pk=file.pk).update(status=FileStatus.READY)
+
+        with self.assertRaises(Conflict):
+            self._confirm(file)
 
 
 class ExpirePendingUploadsTests(TestCase):
@@ -222,6 +305,33 @@ class ExpirePendingUploadsTests(TestCase):
             self.assertIsNone(File.objects.get(pk=ready.pk).deleted_at)
             # The storage_gb counter sums alive files only.
             self.assertFalse(File.objects.alive().filter(pk=stale.pk).exists())
+
+    def test_the_sweep_deletes_the_stored_object_of_each_expired_upload(self) -> None:
+        cutoff = datetime.timedelta(seconds=UPLOAD_EXPIRY_SECONDS) + PENDING_GRACE
+        stale = self._pending(age=cutoff + datetime.timedelta(minutes=1))
+        fresh = self._pending(age=cutoff - datetime.timedelta(minutes=1))
+        presigner = mock.Mock(spec=NullPresigner)
+
+        with mock.patch("core.files.tasks.get_presigner", return_value=presigner):
+            expire_pending_uploads()
+
+        deleted = {c.kwargs["storage_key"] for c in presigner.delete.call_args_list}
+        self.assertIn(stale.storage_key, deleted)
+        self.assertNotIn(fresh.storage_key, deleted)
+
+    def test_a_failed_object_delete_leaves_the_row_for_the_next_tick(self) -> None:
+        cutoff = datetime.timedelta(seconds=UPLOAD_EXPIRY_SECONDS) + PENDING_GRACE
+        stale = self._pending(age=cutoff + datetime.timedelta(minutes=1))
+        presigner = mock.Mock(spec=NullPresigner)
+        presigner.delete.side_effect = RuntimeError("storage unavailable")
+
+        with mock.patch("core.files.tasks.get_presigner", return_value=presigner):
+            expire_pending_uploads()
+
+        with tenant_context(self.tenant.id):
+            row = File.objects.get(pk=stale.pk)
+        self.assertIsNone(row.deleted_at)
+        self.assertEqual(row.status, FileStatus.PENDING)
 
     def test_the_sweep_is_scheduled_every_15_minutes(self) -> None:
         from django.conf import settings

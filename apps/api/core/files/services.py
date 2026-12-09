@@ -17,6 +17,7 @@ from typing import IO, Literal
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
+from django.utils import timezone
 from django.utils.http import content_disposition_header
 
 from core.api.exceptions import Conflict, DomainRuleViolation
@@ -178,9 +179,20 @@ def confirm_upload(*, file: File, actor_id: uuid.UUID | None) -> File:
             }
         )
 
+    # Conditional write: the pending sweep soft-deletes a row but leaves it ``pending``, so an
+    # unconditional save from an instance loaded before the sweep would revive a File whose
+    # object is already gone. Only a live, still-pending row may become ready.
+    now = timezone.now()
+    flipped = (
+        File.objects.alive()
+        .filter(pk=file.pk, status=FileStatus.PENDING)
+        .update(status=FileStatus.READY, updated_by=actor_id, updated_at=now)
+    )
+    if not flipped:
+        raise Conflict("The upload expired or was already confirmed.")
     file.status = FileStatus.READY
     file.updated_by = actor_id
-    file.save(update_fields=["status", "updated_by", "updated_at"])
+    file.updated_at = now
     return file
 
 
@@ -280,25 +292,33 @@ def copy_file(*, source: File, purpose: str, actor_id: uuid.UUID | None) -> File
     For a record that takes over a file another record owns (an applicant's document
     becoming the student's). Storage copies the object server-side; the source row and
     object are left as they are. Its own ``tenant_atomic`` for the reason
-    ``create_ready_file`` gives.
+    ``create_ready_file`` gives. It deletes its copy only if its own insert fails, so a caller
+    whose outer transaction can roll back must clean up the copied keys itself.
     """
     if servable_file(source) is None:
         raise ValueError(f"File {source.pk} is not ready, so it cannot be copied.")
+    assert_upload_allowed(purpose=purpose, mime_type=source.mime_type, size_bytes=source.size_bytes)
     storage_key = storage_key_for(
         tenant_id=source.tenant_id, purpose=purpose, original_name=source.original_name
     )
-    get_presigner().copy(source_key=source.storage_key, storage_key=storage_key)
+    presigner = get_presigner()
+    presigner.copy(source_key=source.storage_key, storage_key=storage_key)
 
-    with tenant_atomic(source.tenant_id):
-        return File.objects.create(
-            tenant_id=source.tenant_id,
-            storage_key=storage_key,
-            original_name=source.original_name,
-            mime_type=source.mime_type,
-            size_bytes=source.size_bytes,
-            checksum=source.checksum,
-            purpose=purpose,
-            status=FileStatus.READY,
-            created_by=actor_id,
-            updated_by=actor_id,
-        )
+    try:
+        with tenant_atomic(source.tenant_id):
+            return File.objects.create(
+                tenant_id=source.tenant_id,
+                storage_key=storage_key,
+                original_name=source.original_name,
+                mime_type=source.mime_type,
+                size_bytes=source.size_bytes,
+                checksum=source.checksum,
+                purpose=purpose,
+                status=FileStatus.READY,
+                created_by=actor_id,
+                updated_by=actor_id,
+            )
+    except Exception:
+        # No row will ever point at the copy, so nothing else would remove it.
+        presigner.delete(storage_key=storage_key)
+        raise

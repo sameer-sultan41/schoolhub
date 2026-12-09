@@ -488,7 +488,6 @@ module "website" {
     API_BASE_URL            = "https://api.${var.platform_domain}/api/v1"
     API_PUBLIC_ORIGIN       = "https://api.${var.platform_domain}"
     PLATFORM_DOMAIN         = var.platform_domain
-    TURNSTILE_SITE_KEY      = var.turnstile_site_key
     NEXT_TELEMETRY_DISABLED = "1"
   }
 

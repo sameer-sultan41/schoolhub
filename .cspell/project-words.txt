@@ -426,3 +426,4 @@ prereqs
 remoteip
 siteverify
 hcaptcha
+tftests
