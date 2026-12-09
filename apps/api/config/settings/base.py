@@ -686,8 +686,9 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": crontab(hour="4", minute="10"),
     },
     # Daily, UTC (beat has no per-school clock). The entitlement is computed from the policy,
-    # the joining date and the adjustment, so a missed or repeated tick changes nothing; it
-    # commits per staff member, so one bad record never stalls the school.
+    # the joining date and the adjustment, so a repeated tick changes nothing. A missed tick on
+    # a year's last day leaves a monthly balance a month short until year close recomputes it.
+    # It commits per staff member, so one bad record never stalls the school.
     "hr-leave-accrue-balances": {
         "task": "apps.hr_leave.tasks.accrue_leave_balances",
         "schedule": crontab(hour="4", minute="30"),

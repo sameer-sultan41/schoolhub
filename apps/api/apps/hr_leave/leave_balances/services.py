@@ -18,7 +18,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from apps.attendance.models import LeaveAppliesTo, LeaveBalance, LeaveType
+from apps.attendance.models import LeaveAppliesTo, LeaveBalance, LeavePolicy, LeaveType
 from apps.hr_leave.leave_balances.accrual import STEP, accrued_days
 from apps.hr_leave.leave_policies.services import resolve_policy
 from apps.hr_leave.leave_year import LeaveYear, leave_year_for
@@ -27,7 +27,20 @@ from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES, Staff
 from core.api.exceptions import DomainRuleViolation
 from core.tenancy.context import tenant_atomic
 
+# The widest signed adjustment that still fits NUMERIC(5,1) once the accrued days are added.
+MAX_ADJUSTMENT_DAYS = Decimal("999.9")
+
 logger = logging.getLogger(__name__)
+
+
+def lock_balance(balance_id: uuid.UUID) -> LeaveBalance:
+    """The balance row, locked. `of=("self",)` keeps the joined `leave_types` row unlocked:
+    it is school-wide, and locking it would serialise every staff member's balance."""
+    return (
+        LeaveBalance.objects.select_for_update(of=("self",))
+        .select_related("leave_type")
+        .get(pk=balance_id)
+    )
 
 
 def available_days(balance: LeaveBalance) -> Decimal:
@@ -56,20 +69,23 @@ def recompute_entitlement(
     as_of: datetime.date,
     actor_id: uuid.UUID | None,
     keep_policy_if_none: bool = False,
+    policy: LeavePolicy | None = None,
 ) -> LeaveBalance:
     """Re-point `leave_policy` to the policy governing at ``as_of`` and set `entitled_days`.
 
     The caller holds the staff member's lock and has the row locked, so `adjustment_days`
     read here is the committed value. ``keep_policy_if_none`` keeps the current policy when
     none governs any more (an adjustment must not fail because a policy was end-dated).
+    ``policy`` is the one already resolved for ``as_of``, to skip resolving it again.
     """
     year = LeaveYear(balance.period_start, balance.period_end)
-    try:
-        policy = resolve_policy(staff=staff, leave_type=balance.leave_type, on=as_of)
-    except DomainRuleViolation:
-        if not keep_policy_if_none:
-            raise
-        policy = balance.leave_policy
+    if policy is None:
+        try:
+            policy = resolve_policy(staff=staff, leave_type=balance.leave_type, on=as_of)
+        except DomainRuleViolation:
+            if not keep_policy_if_none:
+                raise
+            policy = balance.leave_policy
     entitled = (
         accrued_days(policy=policy, staff=staff, year=year, as_of=as_of) + balance.adjustment_days
     )
@@ -109,10 +125,8 @@ def get_or_open_balance(
             "updated_by": actor_id,
         },
     )
-    locked = (
-        LeaveBalance.objects.select_for_update().select_related("leave_type").get(pk=balance.pk)
-    )
-    return recompute_entitlement(locked, staff=staff, as_of=on, actor_id=actor_id)
+    locked = lock_balance(balance.pk)
+    return recompute_entitlement(locked, staff=staff, as_of=on, actor_id=actor_id, policy=policy)
 
 
 def adjust_balance(*, balance: LeaveBalance, delta: Decimal, reason: str, actor) -> LeaveBalance:
@@ -132,9 +146,11 @@ def adjust_balance(*, balance: LeaveBalance, delta: Decimal, reason: str, actor)
 
     with transaction.atomic():
         staff_leave_lock(staff.pk)
-        locked = (
-            LeaveBalance.objects.select_for_update().select_related("leave_type").get(pk=balance.pk)
-        )
+        locked = lock_balance(balance.pk)
+        if abs(locked.adjustment_days + delta) > MAX_ADJUSTMENT_DAYS:
+            raise DomainRuleViolation(
+                {"delta": f"A balance's adjustment cannot exceed {MAX_ADJUSTMENT_DAYS} days."}
+            )
         LeaveBalance.objects.filter(pk=locked.pk).update(
             adjustment_days=F("adjustment_days") + delta,
             updated_by=actor.pk,

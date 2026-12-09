@@ -9,6 +9,9 @@ from __future__ import annotations
 import datetime
 from decimal import Decimal
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
 from apps.attendance.models import AccrualFrequency, LeaveBalance
 from apps.hr_leave.leave_balances import services
 from apps.hr_leave.leave_balances.accrual import accrued_days, round_down_to_half
@@ -20,6 +23,7 @@ from apps.hr_leave.tests.factories import (
     StaffFactory,
     configure_hr,
 )
+from core.api.exceptions import DomainRuleViolation
 from core.tenancy.context import tenant_context
 
 # 2026-07-01 .. 2027-06-30, a 365-day year.
@@ -200,3 +204,42 @@ class PolicyVersionChangeTests(AccrualTestCase):
         self.assertEqual(only.entitled_days, Decimal("18.0"))
         self.assertEqual((only.used_days, only.pending_days), (Decimal("1.0"), Decimal("2.0")))
         self.assertEqual(services.available_days(only), Decimal("15.0"))
+
+
+class LockingTests(AccrualTestCase):
+    def test_balance_locks_leave_the_shared_leave_type_row_alone(self) -> None:
+        """`FOR UPDATE` must name the balance table only: locking the school-wide
+        `leave_types` row would serialise every staff member's balance."""
+        self.make_policy(annual_quota_days=Decimal("12.0"))
+
+        with tenant_context(self.tenant.id), CaptureQueriesContext(connection) as queries:
+            balance = services.get_or_open_balance(
+                staff=self.staff,
+                leave_type=self.leave_type,
+                year=YEAR,
+                actor_id=None,
+                as_of=NOVEMBER_30,
+            )
+            services.adjust_balance(
+                balance=balance, delta=Decimal("1.0"), reason="Fix", actor=self.user
+            )
+
+        locking = [q["sql"] for q in queries if "FOR UPDATE" in q["sql"]]
+        self.assertGreaterEqual(len(locking), 2)
+        for sql in locking:
+            self.assertTrue(sql.rstrip().endswith('FOR UPDATE OF "leave_balances"'), sql)
+
+    def test_adjust_refuses_a_total_that_does_not_fit_the_column(self) -> None:
+        self.make_policy(annual_quota_days=Decimal("12.0"))
+        balance = self.open_balance()
+        with tenant_context(self.tenant.id):
+            LeaveBalance.objects.filter(pk=balance.pk).update(adjustment_days=Decimal("999.5"))
+            balance.refresh_from_db()
+
+            with self.assertRaises(DomainRuleViolation):
+                services.adjust_balance(
+                    balance=balance, delta=Decimal("1.0"), reason="Too much", actor=self.user
+                )
+            self.assertEqual(
+                LeaveBalance.objects.get(pk=balance.pk).adjustment_days, Decimal("999.5")
+            )
