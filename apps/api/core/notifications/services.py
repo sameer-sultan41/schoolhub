@@ -63,6 +63,8 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 
 from core.notifications.adapters import available_channels
@@ -156,12 +158,29 @@ class Recipient:
     email: str | None = None
 
     def __post_init__(self) -> None:
-        # Mirrors the `notifications_one_recipient` CHECK. An empty address counts as
+        # Mirrors the `notifications_one_recipient` CHECK. A blank address counts as
         # unset and is stored as NULL, so the CHECK sees what this check saw.
-        if not self.email:
-            object.__setattr__(self, "email", None)
-        if (self.user_id is None) == (self.email is None):
+        email = (self.email or "").strip() or None
+        object.__setattr__(self, "email", email)
+        if (self.user_id is None) == (email is None):
             raise ValueError("A Recipient needs exactly one of user_id and email.")
+        if email is not None:
+            _validate_external_email(email)
+
+
+def _validate_external_email(email: str) -> None:
+    """Refuse an address here rather than at send time or at the insert.
+
+    A malformed one would be queued and retried until it failed; one longer than the
+    column would raise at `bulk_create` and roll back every recipient of the call.
+    """
+    max_length = Notification._meta.get_field("recipient_email").max_length
+    if max_length is not None and len(email) > max_length:
+        raise ValueError(f"An external recipient's email is longer than {max_length} characters.")
+    try:
+        validate_email(email)
+    except ValidationError as exc:
+        raise ValueError("An external recipient's email is not a valid address.") from exc
 
 
 def resolve_addresses(user_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:

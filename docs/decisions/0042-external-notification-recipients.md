@@ -56,6 +56,10 @@ emails, the same way they override every other notification.
 
 - A producer sending to an applicant passes `Recipient(email=...)`, and its trigger still
   needs an in-app template: the row's `title`/`body` are rendered from it.
+- A trigger aimed at applicants must not also target staff: one `notify()` call renders one
+  context for every recipient, so applicant and staff messages use separate triggers.
+- `Recipient` strips the address and refuses a malformed one or one over 254 characters with
+  `ValueError`, before anything is persisted.
 - A phone-only applicant gets nothing until an SMS adapter exists and SMS joins
   `EXTERNAL_CHANNELS`.
 - A new query that reads notifications for a person must filter on `user_id`, never assume
