@@ -78,7 +78,7 @@ The user decided D1–D4 on 2026-12-09. D5–D12 are design decisions this plan 
   - **The CAPTCHA token travels in the `CF-Turnstile-Response` header, never in the body**, so it stays out of the `Idempotency-Key` fingerprint. A retry after `turnstile.reset()` therefore replays instead of returning 422.
   - Siteverify's own `idempotency_key` is `uuid5(tenant_id, client Idempotency-Key)`.
   - The verifier checks `success`, `hostname ∈ expected_hosts` and `action` (one of `admissions-enquiry`, `admissions-apply`, `admissions-submit`, `admissions-request-link`).
-  - Staging runs `config.settings.prod`, so it uses Cloudflare's test secret `1x…AA`, not `fake`.
+  - Staging runs `config.settings.prod` with its own real Turnstile widget and secret (ADR-0041 §7). Cloudflare's test secret answers with hostname `example.com` and no action, so it would fail the checks above.
 - **D2b. Custom-domain schools apply on their platform subdomain** (user, 2026-12-09).
   - One free Turnstile widget registered for the platform domain covers every `<slug>.<platform>` host.
   - On a custom domain, the renderer turns the `application_form` section and the Track link into a link card pointing to `https://<slug>.<PLATFORM_DOMAIN>/admissions/…`. The theme is the same; only the URL differs.
@@ -111,7 +111,7 @@ The user decided D1–D4 on 2026-12-09. D5–D12 are design decisions this plan 
   - Industry reference: password-reset tokens (OWASP Forgot Password Cheat Sheet): hashed at rest, single channel, never in server logs.
 - **D6. Applicant uploads use S3 presigned POST** (ADR-0043).
   - The API returns a POST policy (`generate_presigned_post` on the public-endpoint `_signing_client`, as PUT does), pinned to the key, to `Content-Type` (both as a condition and in `Fields`), and to `content-length-range [size_bytes, size_bytes]`. Pinning the exact declared size, which `confirm_upload` already checks, stops a larger object replacing the file after `:confirm`. The file must be the **last** FormData part.
-  - Caps: at most 3 uploads per document type and 20 per application, counting confirmed files. A core sweep expires `pending` Files once the presign expiry (900 s) has passed, so abandoned uploads stop counting against the school's storage quota.
+  - Caps: at most 3 uploads per document type and 20 per application, counting confirmed **and live pending** files. A core sweep expires `pending` Files once the presign expiry (900 s) plus 5 minutes has passed: it soft-deletes the row and deletes the object. The uploads bucket is versioned, so the deleted bytes stay as a noncurrent version until the 90-day noncurrent-version lifecycle rule removes them (ADR-0043 §6).
   - `:confirm` checks only that the object exists and its size, not its content. Magic-byte checks and AV scanning are deferred, and ADR-0043 says so.
   - The browser sends the multipart form straight to S3 with `fetch(url, {method: "POST", mode: "no-cors", body: formData})`. A multipart POST is a CORS-simple request, so it needs no bucket CORS change. It never passes the CloudFront WAF.
   - The response is opaque, so the client then calls `:confirm`, which HEADs the object (the existing `confirm_upload`) and is the real verification.
@@ -288,7 +288,7 @@ Core-only changes, reviewable without admissions.
 - Create: `apps/api/core/integrations/captcha/{__init__,base,turnstile,fake,registry}.py`
 - Create: `apps/api/core/integrations/captcha/tests/test_turnstile.py`, `test_registry.py`
 - Modify: `apps/api/config/settings/base.py` (`CAPTCHA_PROVIDER`, `TURNSTILE_SECRET_KEY`, `TURNSTILE_VERIFY_URL`, `CAPTCHA_TIMEOUT_SECONDS = 5`); `config/settings/prod.py` (refuse `fake`); `config/settings/dev.py`/test (`fake`)
-- Modify: `infra/terraform/envs/{staging,production}/` (the `TURNSTILE_SECRET_KEY` secret wired to the API task) and the renderer's runtime config (`TURNSTILE_SITE_KEY`). **If the base guardrail hook blocks the Terraform edit, stop and report it to the user. Do not route around it.**
+- Modify: `infra/terraform/envs/{staging,production}/` (the `TURNSTILE_SECRET_KEY` secret wired to the API task). The renderer's `TURNSTILE_SITE_KEY` ships in E1 together with the `env.ts` field that reads it (L91). **If the base guardrail hook blocks the Terraform edit, stop and report it to the user. Do not route around it.**
 - Create: `docs/decisions/0041-captcha-verifier.md`
 
 **Interfaces:**
@@ -299,7 +299,7 @@ Core-only changes, reviewable without admissions.
   - `CaptchaResult` also carries `action: str | None`.
   - `require_captcha(*, token: str | None, remote_ip: str | None, expected_hosts: set[str], expected_action: str, idempotency_key: uuid.UUID) -> None`: raises `CaptchaFailed` (a `DomainRuleViolation`, 400, code `captcha_failed`).
   - `captcha_idempotency_key(*, tenant_id: uuid.UUID, client_key: str) -> uuid.UUID` returns `uuid5(tenant_id, client_key)`.
-  - `FakeCaptchaVerifier`: `"pass"` passes, `"spent"` fails with `timeout-or-duplicate`, and anything else fails with `invalid-input-response`.
+  - `FakeCaptchaVerifier`: `pass:<action>@<host>` passes with that action and hostname (build it with `core.integrations.captcha.testing.fake_captcha_token(action, host)`); a bare `"pass"` is refused; `"spent"` fails with `timeout-or-duplicate`; anything else fails with `invalid-input-response`. The live lane and the renderer's fake mode use `fake_captcha_token`'s grammar.
 
 - [ ] **Step 1: Write the failing tests.**
   - `test_turnstile_posts_secret_response_remoteip`: mock the HTTP client; assert one POST to `TURNSTILE_VERIFY_URL` with `secret`, `response`, `remoteip` and `idempotency_key`.
@@ -348,7 +348,7 @@ Core-only changes, reviewable without admissions.
 - Modify: `apps/api/core/files/services.py`: `create_upload(..., actor_id: uuid.UUID | None, presign: Literal["put","post"] = "put")`; `confirm_upload(*, file, actor_id: uuid.UUID | None)`.
 - Modify: `core/files/storage.py` to add a `post` mode through boto3 `generate_presigned_post` on `_signing_client` (the public endpoint, as PUT uses). Pass `Fields={"Content-Type": mime}` and `Conditions=[["content-length-range", size_bytes, size_bytes], {"Content-Type": mime}]`, with the key bound by the call and the same 900 s expiry as PUT. Add a `NullPresigner` counterpart for tests.
 - Modify: `core/files/services.py`: add `copy_file(*, source: File, purpose: str, actor_id: uuid.UUID | None) -> File`. It does a server-side `CopyObject` to a new tenant-prefixed key and creates a READY row with the new purpose; C4 uses it.
-- Create: `core/files/tasks.py` `expire_pending_uploads()`, per tenant through `for_each_tenant`. It soft-deletes `pending` Files older than the presign expiry plus 5 minutes, so they stop counting toward the `storage_gb` quota. Add a beat entry every 15 minutes.
+- Create: `core/files/tasks.py` `expire_pending_uploads()`, per tenant through `for_each_tenant`. It soft-deletes `pending` Files older than the presign expiry plus 5 minutes and deletes their objects (one transaction per row), so they stop counting toward the `storage_gb` quota. On the versioned bucket a delete leaves a noncurrent version for 90 days. Add a beat entry every 15 minutes.
 - Modify: `core/files/purposes.py`: add `public_uploadable: bool = False` to `UploadPurposeSpec`. A purpose with `actor_id=None` must be `public_uploadable`. This is separate from `portal_uploadable`, which is about an authenticated portal user; this one means no user at all, a different trust level. The docstring says so.
 - Test: `core/files/tests/test_presigned_post.py`
 
@@ -573,7 +573,7 @@ Core-only changes, reviewable without admissions.
   - `enroll_student(...)` (`services.py:610`).
   - `add_student_document(*, student, file, document_type, title, …)` (`services.py:482`).
   - `link_guardian` from **`student_management.student_guardians.services`** (the copy `student_guardians/viewset.py:12` routes; L40).
-  - `core.files.services.copy_file` (A3).
+  - `core.files.services.copy_file` (A3). It cleans up its copy only when its own insert fails, so enroll copies documents **last**, and collects the copied keys: any exception that rolls back the enroll transaction deletes them before re-raising. Test: a forced failure after the copies leaves no copied objects.
   - New: `create_guardian(*, first_name: str, last_name: str, phone: str, email: str | None, actor_id, tenant_id) -> Guardian`.
 - Produces:
   - `enroll_applicant(*, decision, first_name, last_name, gender, campus, section, admission_date, relationship: str, guardian: Guardian | None, new_guardian: NewGuardian | None, roll_number=None, duplicate_override_reason=None, capacity_override_reason=None, actor_has_capacity_override=False, actor_id, tenant_id) -> Student`.
@@ -715,7 +715,8 @@ Core-only changes, reviewable without admissions.
 - Produces: the `POST application/documents` and `POST application/documents/{id}:confirm` routes.
   - Uploads are allowed only while the application is `draft`, `submitted`, `under_review` or `documents_pending`.
   - Re-uploading a `rejected` type creates a new row, and the rejected row stays as history.
-  - Caps are `MAX_UPLOADS_PER_TYPE` and `MAX_UPLOADS_PER_APPLICATION`, counting confirmed files; over the cap is 409 `upload_limit_reached`.
+  - Caps are `MAX_UPLOADS_PER_TYPE` and `MAX_UPLOADS_PER_APPLICATION`, counting confirmed and live pending files; over the cap is 409 `upload_limit_reached`.
+  - `:confirm` loads the File through `File.objects.alive()` and requires its id to belong to the token's application (404 otherwise); the write is conditional on `status=pending` (409 when the sweep got there first).
   - `:confirm` maps core's missing-object 400 to 409 `upload_missing`, in this view only.
 
 - [ ] **Step 1: Write the failing tests.**
@@ -873,7 +874,7 @@ Core-only changes, reviewable without admissions.
   7. User chose subdomain apply for custom-domain schools (D2b). Widget-API provisioning is deferred. `expected_hosts` is the platform subdomain.
   8. `x-application-token` and `cf-turnstile-response` are in `CORS_ALLOW_HEADERS`, with a preflight test.
   9. `bound_website_tenant` moved to `website_cms/public/request.py` with the other helpers. `require_live=False` on token routes.
-  10. Upload caps per type and per application, counting confirmed files, plus the `expire_pending_uploads` sweep.
+  10. Upload caps per type and per application, counting confirmed and pending files, plus the `expire_pending_uploads` sweep (which also deletes objects; versioning keeps them 90 days).
   11. POST policy pinned to the exact size, `Fields` Content-Type, `_signing_client`, the 409 `upload_missing` mapped in the admissions view only, the file part last, and HEAD-only verification recorded.
   12. A campaign advisory lock in approve and enroll. Race tests are `TransactionTestCase`s (L30).
   13. Two partial uniques; supersede on approve; a returned re-draft restores `waitlisted`.
@@ -881,7 +882,7 @@ Core-only changes, reviewable without admissions.
   15. User chose `guardian_email` optional everywhere. The phone-only gap is in deferred-work, recovery is the desk `:reissue-token`, and the form copy says so.
   16. D12 byte budget: per-field and per-schema limits, mirrored in zod.
   17. Report export is `POST` to the same path, following fees-finance.
-  18. Turnstile `action` check, staging test keys, the XOR CHECK, and `ImproperlyConfigured` instead of 403.
+  18. Turnstile `action` check, staging gets its own real widget (not test keys), the XOR CHECK, and `ImproperlyConfigured` instead of 403.
   19. Number-pattern helpers promoted to `core/tenancy/numbering.py`; `public_uploadable` vs `portal_uploadable` justified.
   20. The ADR index, `api-architecture.md` §2.8 and `security.md` are in PR A's docs steps.
 - **Unresolved:** none. The user decided findings 5, 7 and 15 on 2026-12-09.
