@@ -81,6 +81,19 @@ class S3PresignedPostTests(SimpleTestCase):
         window = expiration - before
         self.assertLessEqual(abs(window.total_seconds() - UPLOAD_EXPIRY_SECONDS), 5)
 
+    @override_settings(**STORAGE, S3_PUBLIC_ENDPOINT_URL="")
+    def test_copy_is_a_server_side_copy_object(self) -> None:
+        presigner = S3Presigner()
+        presigner._client = mock.Mock()
+
+        presigner.copy(source_key="tenants/t/a/1.pdf", storage_key="tenants/t/b/2.pdf")
+
+        presigner._client.copy_object.assert_called_once_with(
+            Bucket="schoolhub-test",
+            Key="tenants/t/b/2.pdf",
+            CopySource={"Bucket": "schoolhub-test", "Key": "tenants/t/a/1.pdf"},
+        )
+
     def test_null_presigner_returns_a_well_shaped_post(self) -> None:
         post = NullPresigner().presign_post(
             storage_key="tenants/t/demo.public/a.pdf", mime_type="application/pdf", size_bytes=1

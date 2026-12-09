@@ -20,7 +20,7 @@ from django.conf import settings
 from django.core.signals import setting_changed
 from django.dispatch import receiver
 
-_UPLOAD_EXPIRY_SECONDS = 900
+UPLOAD_EXPIRY_SECONDS = 900
 DOWNLOAD_EXPIRY_SECONDS = 300
 
 
@@ -32,8 +32,21 @@ class PresignedUpload:
     expires_at: datetime.datetime
 
 
+@dataclass(frozen=True)
+class PresignedPost:
+    """An S3 POST policy: the browser sends ``fields`` and then the file, as the last part."""
+
+    upload_url: str
+    fields: dict[str, str]
+    expires_at: datetime.datetime
+
+
 class Presigner(Protocol):
     def presign_upload(self, *, storage_key: str, mime_type: str) -> PresignedUpload: ...
+    def presign_post(self, *, storage_key: str, mime_type: str, size_bytes: int) -> PresignedPost:
+        """A POST policy pinned to the key, the type and exactly ``size_bytes`` (ADR-0043)."""
+        ...
+
     def presign_download(
         self,
         *,
@@ -53,6 +66,10 @@ class Presigner(Protocol):
         there is no presigned URL for a client to PUT to in the first place.
         A file object is streamed (multipart past the threshold), never read whole.
         """
+        ...
+
+    def copy(self, *, source_key: str, storage_key: str) -> None:
+        """Copy an object to a new key inside the bucket, without the bytes passing through us."""
         ...
 
     def open(self, *, storage_key: str) -> IO[bytes]:
@@ -82,7 +99,15 @@ class NullPresigner:
             upload_url=f"https://null-presigner.invalid/{storage_key}",
             upload_method="PUT",
             headers={"Content-Type": mime_type},
-            expires_at=now + datetime.timedelta(seconds=_UPLOAD_EXPIRY_SECONDS),
+            expires_at=now + datetime.timedelta(seconds=UPLOAD_EXPIRY_SECONDS),
+        )
+
+    def presign_post(self, *, storage_key: str, mime_type: str, size_bytes: int) -> PresignedPost:
+        now = datetime.datetime.now(datetime.UTC)
+        return PresignedPost(
+            upload_url="https://null-presigner.invalid/",
+            fields={"key": storage_key, "Content-Type": mime_type},
+            expires_at=now + datetime.timedelta(seconds=UPLOAD_EXPIRY_SECONDS),
         )
 
     def presign_download(
@@ -102,6 +127,9 @@ class NullPresigner:
         return {"size_bytes": 0}
 
     def put(self, *, storage_key: str, data: bytes | IO[bytes], content_type: str) -> None:
+        pass
+
+    def copy(self, *, source_key: str, storage_key: str) -> None:
         pass
 
     def open(self, *, storage_key: str) -> IO[bytes]:
@@ -143,13 +171,33 @@ class S3Presigner:
         url = self._signing_client.generate_presigned_url(
             "put_object",
             Params={"Bucket": self._bucket, "Key": storage_key, "ContentType": mime_type},
-            ExpiresIn=_UPLOAD_EXPIRY_SECONDS,
+            ExpiresIn=UPLOAD_EXPIRY_SECONDS,
         )
         return PresignedUpload(
             upload_url=url,
             upload_method="PUT",
             headers={"Content-Type": mime_type},
-            expires_at=now + datetime.timedelta(seconds=_UPLOAD_EXPIRY_SECONDS),
+            expires_at=now + datetime.timedelta(seconds=UPLOAD_EXPIRY_SECONDS),
+        )
+
+    def presign_post(self, *, storage_key: str, mime_type: str, size_bytes: int) -> PresignedPost:
+        now = datetime.datetime.now(datetime.UTC)
+        # The exact declared size, which confirm_upload also checks, so a larger object cannot
+        # replace the file after :confirm. A field in `Fields` must also be a condition.
+        post = self._signing_client.generate_presigned_post(
+            self._bucket,
+            storage_key,
+            Fields={"Content-Type": mime_type},
+            Conditions=[
+                ["content-length-range", size_bytes, size_bytes],
+                {"Content-Type": mime_type},
+            ],
+            ExpiresIn=UPLOAD_EXPIRY_SECONDS,
+        )
+        return PresignedPost(
+            upload_url=post["url"],
+            fields=post["fields"],
+            expires_at=now + datetime.timedelta(seconds=UPLOAD_EXPIRY_SECONDS),
         )
 
     def presign_download(
@@ -194,6 +242,14 @@ class S3Presigner:
         # streams from disk instead of being held in memory.
         self._client.upload_fileobj(
             data, self._bucket, storage_key, ExtraArgs={"ContentType": content_type}
+        )
+
+    def copy(self, *, source_key: str, storage_key: str) -> None:
+        # CopyObject keeps the source's Content-Type; upload purposes stay far under its 5 GB cap.
+        self._client.copy_object(
+            Bucket=self._bucket,
+            Key=storage_key,
+            CopySource={"Bucket": self._bucket, "Key": source_key},
         )
 
     def open(self, *, storage_key: str) -> IO[bytes]:

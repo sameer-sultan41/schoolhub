@@ -614,6 +614,7 @@ CELERY_TASK_ROUTES = {
     "apps.examinations.tasks.export_exam_report_task": {"queue": "bulk"},
     "core.idempotency.tasks.*": {"queue": "bulk"},
     "core.jobs.tasks.*": {"queue": "bulk"},
+    "core.files.tasks.*": {"queue": "bulk"},
     # notifications.md §5 names three lanes (emergency / transactional / bulk);
     # `celery-worker` in infra/compose already consumes exactly those queue names,
     # so this uses them rather than the doc's dotted `notify.*` spelling, which
@@ -668,6 +669,14 @@ CELERY_BEAT_SCHEDULE = {
         # Hourly: the replay window is 24h, so rows fall out of it continuously
         # and a daily tick would leave up to a day of dead weight behind.
         "schedule": crontab(minute="17"),
+    },
+    # Every 15 minutes: an abandoned upload slot counts toward the school's storage quota
+    # until it is swept, 5 minutes after its 15-minute presign expires (ADR-0043).
+    "expire-pending-uploads": {
+        "task": "core.files.tasks.expire_pending_uploads",
+        "schedule": crontab(minute="*/15"),
+        # A tick still queued when the next is due is dropped, so ticks never pile up.
+        "options": {"expires": 14 * 60},
     },
     "prune-background-jobs": {
         "task": "core.jobs.tasks.prune_background_jobs",
