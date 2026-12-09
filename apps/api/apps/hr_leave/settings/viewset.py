@@ -43,6 +43,7 @@ def _as_stored(changes: dict) -> dict:
 
 class HrSettingsView(TenantScopedViewSetMixin, APIView):
     permission_classes = STAFF_PERMISSIONS
+    # Informational: `HrModulesEnabled` in STAFF_PERMISSIONS enforces both module flags.
     required_feature = FEATURE
     required_permission = "school.settings.view"
     required_permission_map = {"patch": "school.settings.update"}

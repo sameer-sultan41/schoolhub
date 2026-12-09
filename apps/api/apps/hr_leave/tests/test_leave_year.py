@@ -67,6 +67,37 @@ class SessionBasisTests(LeaveYearTestCase):
         )
 
 
+class SessionGapTests(LeaveYearTestCase):
+    def test_the_next_year_is_found_across_a_gap_between_sessions(self) -> None:
+        with tenant_context(self.tenant.id):
+            third = AcademicSessionFactory(
+                tenant=self.tenant,
+                start_date=datetime.date(2027, 9, 1),
+                end_date=datetime.date(2028, 6, 30),
+            )
+        ended = leave_year.LeaveYear(self.second.start_date, self.second.end_date)
+
+        self.assertEqual(self.next_for(ended), (third.start_date, third.end_date))
+        with self.assertRaises(DomainRuleViolation):
+            self.year_for(datetime.date(2027, 7, 15))
+
+    def test_the_earliest_later_session_wins(self) -> None:
+        with tenant_context(self.tenant.id):
+            AcademicSessionFactory(
+                tenant=self.tenant,
+                start_date=datetime.date(2028, 9, 1),
+                end_date=datetime.date(2029, 6, 30),
+            )
+            nearer = AcademicSessionFactory(
+                tenant=self.tenant,
+                start_date=datetime.date(2027, 9, 1),
+                end_date=datetime.date(2028, 6, 30),
+            )
+        ended = leave_year.LeaveYear(self.second.start_date, self.second.end_date)
+
+        self.assertEqual(self.next_for(ended), (nearer.start_date, nearer.end_date))
+
+
 class FiscalBasisTests(LeaveYearTestCase):
     def test_leave_year_fiscal_basis_start_month_7(self) -> None:
         configure_hr(self.tenant, leave_year={"basis": "fiscal", "start_month": 7})

@@ -43,15 +43,21 @@ def leave_year_for(day: datetime.date) -> LeaveYear:
 
 
 def next_leave_year(year: LeaveYear) -> LeaveYear | None:
-    """The year starting the day after ``year`` ends; None when it does not exist yet.
+    """The leave year after ``year``; None when it does not exist yet.
 
-    Only a session basis can lack one: the next session may not have been created.
+    Fiscal years are contiguous. Sessions may leave a gap (a summer break), so the next
+    year is the earliest session starting after ``year`` ends; None until HR creates it.
     """
     config = hr_settings()
-    following = year.end + datetime.timedelta(days=1)
     if config.leave_year_basis == BASIS_FISCAL:
+        following = year.end + datetime.timedelta(days=1)
         return _fiscal_year_containing(following, config.leave_year_start_month)
-    session = _session_containing(following)
+    session = (
+        AcademicSession.objects.alive()
+        .filter(start_date__gt=year.end)
+        .order_by("start_date")
+        .first()
+    )
     return None if session is None else LeaveYear(session.start_date, session.end_date)
 
 

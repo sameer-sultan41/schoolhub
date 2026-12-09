@@ -50,7 +50,8 @@ class HrCrossTenantTestCase(HrAPITestCase):
 
 class HrSettingsCrossTenantTests(HrCrossTenantTestCase):
     def test_hr_settings_cross_tenant_404(self) -> None:
-        """Another school's settings are invisible: the caller reads their own defaults."""
+        """The route has no id to 404 on, so this asserts isolation: the caller reads their own
+        defaults, never the other school's settings. (The name comes from the task brief.)"""
         data = self.client.get(SETTINGS).json()["data"]
 
         self.assertEqual(data["leave_year"], {"basis": "session", "start_month": 7})
