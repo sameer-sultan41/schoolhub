@@ -107,10 +107,3 @@ export function limitsFromText(metrics: readonly string[], text: Record<string, 
 export function bytesToGib(bytes: number): number {
   return Math.round((bytes / 1024 ** 3) * 10) / 10;
 }
-
-/** A `datetime-local` input's value (local wall time) -> an ISO instant, or `null` when blank. */
-export function localInputToIso(value: string): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}

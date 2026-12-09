@@ -19,8 +19,8 @@ import {
   NOTIFICATION_CHANNELS,
   NOTIFICATION_PREFERENCES_QUERY_MODULE,
 } from "@/services/modules/notification-preferences/notification-preferences-constant";
+import { NOTIFICATION_CHANNEL_LABEL_KEY } from "@/features/communication/communication-labels";
 import { NOTIFICATION_CATEGORY_LABEL_KEY } from "@/features/portal/notifications/notification-labels";
-import { NOTIFICATION_CHANNEL_LABEL_KEY } from "./preference-labels";
 import { enumLabel } from "@/lib/enum-label";
 
 const cellKey = (category: string, channel: string) => `${category}:${channel}`;
@@ -30,9 +30,14 @@ function isLocked(category: NotificationCategory): boolean {
   return category === LOCKED_CATEGORY;
 }
 
-/** `/portal/settings`: the viewer's category x channel notification matrix. */
-export function PortalPreferences() {
-  const t = useTranslations("portal.preferences");
+/**
+ * The viewer's own category x channel notification matrix: `/portal/settings` for guardians and
+ * students, the My notifications tab for staff. The endpoint has no user parameter, so nobody
+ * edits another person's matrix.
+ */
+export function PreferenceMatrix() {
+  const t = useTranslations("communication.preferences");
+  const tCommunication = useTranslations("communication");
   const tNotifications = useTranslations("portal.notifications");
   const tErrors = useTranslations("errors");
   const queryClient = useQueryClient();
@@ -93,7 +98,7 @@ export function PortalPreferences() {
               </th>
               {NOTIFICATION_CHANNELS.map((channel) => (
                 <th key={channel} scope="col" className="p-2 text-center font-medium">
-                  {enumLabel(t, NOTIFICATION_CHANNEL_LABEL_KEY, channel)}
+                  {enumLabel(tCommunication, NOTIFICATION_CHANNEL_LABEL_KEY, channel)}
                 </th>
               ))}
             </tr>
@@ -116,7 +121,11 @@ export function PortalPreferences() {
                             NOTIFICATION_CATEGORY_LABEL_KEY,
                             category,
                           ),
-                          channel: enumLabel(t, NOTIFICATION_CHANNEL_LABEL_KEY, channel),
+                          channel: enumLabel(
+                            tCommunication,
+                            NOTIFICATION_CHANNEL_LABEL_KEY,
+                            channel,
+                          ),
                         })}
                         checked={locked || (enabled.get(key) ?? true)}
                         // One save at a time, so responses cannot land out of order.

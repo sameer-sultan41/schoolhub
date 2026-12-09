@@ -50,6 +50,7 @@ above costs one query for the same fan-out.
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -153,6 +154,12 @@ def resolve_addresses(user_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
     return {pk: email for pk, email in rows if email}
 
 
+#: `mask_address`'s shapes (D13). Shorter than five characters is masked whole.
+_MASK_MIN_LENGTH = 5
+_EMAIL_SHAPE = re.compile(r"([^@\s]+)@([^@\s]+)")
+_PHONE_SHAPE = re.compile(r"(\+?)(\d{5,})")
+
+
 def mask_address(address: str) -> str:
     """Mask a delivery address for storage.
 
@@ -161,13 +168,23 @@ def mask_address(address: str) -> str:
     of every guardian's email, retained for operational history, is exactly the
     secondary PII store security.md exists to prevent. Enough survives to correlate
     a support case; not enough to re-contact anyone.
+
+    An email keeps the first character of the local part and the whole domain
+    (`a***@example.com`); a phone keeps a leading `+`, its first two digits and its
+    last two (`+92********67`); anything shorter than five characters, or of neither
+    shape (an in-app user id), is masked whole.
     """
-    if not address:
-        return ""
-    if "@" in address:
-        local, _, domain = address.partition("@")
-        return f"{local[:2]}{'*' * max(len(local) - 2, 1)}@{domain}"
-    return f"{'*' * max(len(address) - 4, 1)}{address[-4:]}"
+    if len(address) < _MASK_MIN_LENGTH:
+        return "*" * len(address)
+    email = _EMAIL_SHAPE.fullmatch(address)
+    if email:
+        local, domain = email.group(1), email.group(2)
+        return f"{local[0]}{'*' * (len(local) - 1)}@{domain}"
+    phone = _PHONE_SHAPE.fullmatch(address)
+    if phone:
+        plus, digits = phone.group(1), phone.group(2)
+        return f"{plus}{digits[:2]}{'*' * (len(digits) - 4)}{digits[-2:]}"
+    return "*" * len(address)
 
 
 @transaction.atomic

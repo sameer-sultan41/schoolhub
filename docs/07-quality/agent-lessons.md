@@ -640,6 +640,21 @@
 - **Mistake.** The website launch infrastructure named settings modules (`config.settings.production`, `.staging`) that never existed, gave the renderer `NEXT_PUBLIC_API_BASE_URL`, which it never reads, routed port 3001 to an image listening on 3000, and probed `/api/health` routes neither frontend had. The API's `/healthz` could never pass behind the ALB under `prod.py` (the probe's IP Host got `DisallowedHost` or the SSL redirect), and a `NEXT_PUBLIC_` value read by server code would have been frozen into the promoted image at build.
 - **Check.** For every environment variable, port, settings module and health path Terraform passes to an app, open the file that reads or serves it. A health path must pass under the production middleware with an IP `Host` and no `X-Forwarded-Proto`. No per-environment value may be a `NEXT_PUBLIC_*`, which `next build` inlines into server bundles too.
 
+### L92. An edit form keeps only reference ids that still resolve, and resends them only when changed
+
+- **Mistake.** The announcement and notice forms prefilled a saved class audience and sent `audience_filter` on every `PATCH`. A class deactivated since then is not in the picker's active list, and the server answers an id it cannot find with `404` (G5), so a title fix failed with an error the author could not clear (PR #210 review).
+- **Check.** When an edit form prefills ids that point at other records (classes, sections, campuses), compare them with the list the picker loads: show how many no longer resolve, drop them on any change, and send the field only when the user changed it (L72). Test it with a saved id missing from the mocked list: an unrelated edit's body omits the field, and a changed one carries only live ids.
+
+### L93. A page test mocks the shell's `Container`
+
+- **Mistake.** The My notifications page test rendered `app/(app)/communication/preferences/page.tsx` through `renderWithProviders`, assuming the shell `Container`'s `usePreference` worked without a provider. It throws outside `<PreferencesProvider>`, which only the app shell mounts; CI's Jest job caught it (PR #211).
+- **Check.** A Jest test that renders a route's `page.tsx` mocks `@/app/(app)/shell/partials/common/container` to a plain wrapper, as `exams/[examId]/__tests__/page.test.tsx` does, or renders the feature component instead of the page.
+
+### L94. A provider's error text carries PII: mask it before storing
+
+- **Mistake.** `deliver_notifications` stored `str(exc)` from the email provider in `delivery_logs.error_message`. Providers quote the recipient ("550 mailbox full for parent@example.test"), so the full address reached the delivery dashboard, beside a `recipient_address` that was masked (PR #211 review).
+- **Check.** Before storing or showing any third-party error text, replace every PII value the call was given (address, phone, name) with its masked form, and keep the exception's class name for triage. Test it with an adapter that raises an error containing the value.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

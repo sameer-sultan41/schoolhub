@@ -72,6 +72,7 @@ from core.rbac.management.commands.seed_e2e_data import (
     E2E_COMMS_CLASS_TEACHER_EMAIL,
     E2E_COMMS_CLASS_TEACHER_EMPLOYEE_NUMBER,
     E2E_COMMS_GUARDIAN_EMAIL,
+    E2E_COMMS_NOTICE_AUTHOR_APPROVER_EMAIL,
     E2E_COMMS_STUDENT_ADMISSION_NUMBER,
     E2E_EXAM_STAFF_EMAIL,
     E2E_FINANCE_OWNER_EMAIL,
@@ -82,6 +83,7 @@ from core.rbac.management.commands.seed_e2e_data import (
     E2E_GUARDIAN_EMAIL,
     E2E_GUARDIAN_NAME,
     E2E_GUARDIAN_PHONE,
+    E2E_NOTICE_AUTHOR_APPROVER_ROLE_SLUG,
     E2E_OTHER_ADMIN_EMAIL,
     E2E_OTHER_TENANT_SLUG,
     E2E_PLATFORM_OPERATOR_EMAIL,
@@ -471,8 +473,8 @@ class SeedE2EDataTests(TestCase):
             self.assertEqual(AcademicSession.objects.filter(name="E2E Baseline").count(), 1)
 
 
-class SeedE2EExaminationsTests(TestCase):
-    """The examinations lane: the flag, two identities, a teacher's Staff row, a scale."""
+class SeededTenantMixin:
+    """Seeds once per test and reads a role's keys back; shared by the per-lane classes."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -490,6 +492,38 @@ class SeedE2EExaminationsTests(TestCase):
         specs = {spec.key: spec for spec in registry.all()}
         wider = sorted(key for key in keys if role not in specs[key].default_roles)
         self.assertEqual(wider, [], f"{role} seed holds keys the real role does not")
+
+
+class SeedE2ENoticeGateTests(SeededTenantMixin, TestCase):
+    """The identities the live notice approval-gate spec signs in as."""
+
+    def test_the_principal_can_return_a_notice_to_draft(self) -> None:
+        """§4's notice approver; the live publishing spec returns a submission as it."""
+        keys = {
+            key for key in self.role_keys("principal") if key.startswith("communication.notice")
+        }
+
+        self.assertEqual(keys, {"communication.notice.view", "communication.notice.publish"})
+        self.assert_no_wider_than("principal", keys)
+
+    def test_the_notice_dual_identity_holds_both_halves_of_the_gate(self) -> None:
+        """Only a custom role holds notice update and publish together (L57's sequence)."""
+        user = User.objects.get(tenant=self.tenant, email=E2E_COMMS_NOTICE_AUTHOR_APPROVER_EMAIL)
+
+        self.assertTrue(user.check_password(E2E_ADMIN_PASSWORD))
+        self.assertTrue(
+            UserRole.objects.filter(
+                user=user, role__slug=E2E_NOTICE_AUTHOR_APPROVER_ROLE_SLUG
+            ).exists()
+        )
+        self.assertLessEqual(
+            {"communication.notice.update", "communication.notice.publish"},
+            self.role_keys(E2E_NOTICE_AUTHOR_APPROVER_ROLE_SLUG),
+        )
+
+
+class SeedE2EExaminationsTests(SeededTenantMixin, TestCase):
+    """The examinations lane: the flag, two identities, a teacher's Staff row, a scale."""
 
     def test_examinations_is_enabled_on_both_tenants(self) -> None:
         for slug in (E2E_TENANT_SLUG, E2E_OTHER_TENANT_SLUG):

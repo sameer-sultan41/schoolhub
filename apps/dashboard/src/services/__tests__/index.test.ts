@@ -32,6 +32,7 @@ describe("Services", () => {
   it("aggregates every domain, each action a real function", () => {
     expect(Object.keys(Services).sort()).toEqual([
       "admitCards",
+      "announcements",
       "attendanceCorrections",
       "attendanceReports",
       "attendanceSettings",
@@ -40,6 +41,7 @@ describe("Services", () => {
       "budgets",
       "curriculum",
       "dashboard",
+      "deliveryLogs",
       "discounts",
       "examReports",
       "examResults",
@@ -65,6 +67,7 @@ describe("Services", () => {
       "messageThreads",
       "notices",
       "notificationPreferences",
+      "notificationTemplates",
       "notifications",
       "onboarding",
       "parentPortal",
@@ -319,6 +322,18 @@ describe("Services", () => {
     expect(typeof Services.notificationPreferences.updateNotificationPreferences).toBe("function");
     expect(typeof Services.notices.listNotices).toBe("function");
     expect(typeof Services.notices.acknowledgeNotice).toBe("function");
+    expect(typeof Services.notices.submitNotice).toBe("function");
+    expect(typeof Services.notices.publishNotice).toBe("function");
+    expect(typeof Services.notices.returnNoticeToDraft).toBe("function");
+    expect(typeof Services.notices.downloadNotice).toBe("function");
+    expect(typeof Services.announcements.listAnnouncements).toBe("function");
+    expect(typeof Services.announcements.publishAnnouncement).toBe("function");
+    expect(typeof Services.notificationTemplates.listPlatformTemplates).toBe("function");
+    expect(typeof Services.notificationTemplates.listTemplateOverrides).toBe("function");
+    expect(typeof Services.notificationTemplates.previewTemplateOverride).toBe("function");
+    expect(typeof Services.deliveryLogs.listDeliveryLogs).toBe("function");
+    expect(typeof Services.deliveryLogs.fetchDeliveryLog).toBe("function");
+    expect(typeof Services.deliveryLogs.fetchDeliverySummary).toBe("function");
     expect(typeof Services.feeInvoices.listFeeInvoices).toBe("function");
     expect(typeof Services.feeInvoices.generateFeeInvoices).toBe("function");
     expect(typeof Services.feeInvoices.cancelFeeInvoice).toBe("function");

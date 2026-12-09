@@ -1731,18 +1731,65 @@ period_id)` — a cell in a weekly grid whose times come from the period it
     the job's unique index rather than a replay. A length check in `core.idempotency` closes the
     first for every endpoint.
 
-- **Communication PR D built only the threads, oversight and broadcast screens**
-  (`docs/03-modules/communication.md` §20, "Built (PR D)"). The API for the rest of the module
-  is built, but the dashboard has no screen for any of it, and `/communication` offers only
-  Messages, Oversight and Broadcast:
-  - **Announcements**: draft, edit, delete, and publish or schedule (`/announcements`,
-    `:publish`).
-  - **Notices**: draft, submit, the publish-approval gate (the approver must not be the drafter),
-    return to draft, acknowledgment and the A4 PDF (`/notices` and its actions).
-  - **Notification template overrides**, with their preview (`/notification-templates`,
-    `:preview`).
-  - **A user's notification preferences** (`/notification-preferences`).
-  - **The delivery logs and their summary report** (`/delivery-logs`, `:summary`).
+- **Check `fees_finance.Expense`'s approval gate for the notice resubmit hole (L57).**
+  `expenses_approver_is_not_the_submitter` compares `approved_by` with `created_by`, as the
+  notice CHECK did until the communication staff-screens PR 0 (`fix/communication-publish-rules`)
+  moved it to a `submitted_by` stamped on every `:submit`. If an expense can be sent back and
+  resubmitted by someone other than its creator, the same hole exists there: the resubmitter
+  could approve their own submission. Check whether such a path exists; if it does, stamp the
+  submitter on every submit and compare with it in the service and the CHECK, as notices now do.
+
+- **Delivery-log export (G9).** `communication.delivery-log.export` is registered, but no
+  endpoint exports the log, so the Delivery logs tab has no export button. Needs a job and a
+  file, through the shared `useJobFileDownload`.
+
+- **Recipient names in the delivery log (G10).** A row names only the masked address and the
+  `notification` id. Naming the recipient needs a join through `notifications.user_id` to the
+  user's name without an N+1.
+
+- **Template overrides in other languages (G13).** `NotificationTemplateOverride.locale` exists,
+  but the Templates tab edits `en` overrides only and says so; an `ur` row would render nowhere
+  the screen shows.
+
+- **Previewing unsaved template text (G14).** `:preview` renders a saved override only, so the
+  editor offers Preview after saving. A write-free preview of a request body would let an author
+  check text before saving.
+
+- **Which channels can deliver yet.** The My notifications matrix shows every channel; SMS, push
+  and WhatsApp have no adapter, so a switch on them changes nothing today. No endpoint lists the
+  channels with an adapter (`core.notifications.adapters.available_channels`) outside the
+  broadcast preview, and a client copy would go stale when one ships. An endpoint, or a field on
+  `/notification-preferences`, would let the matrix mark them.
+
+- **Announcement scheduling (G3).** `publish_at` is stored but `:publish` publishes at once and
+  nothing moves `draft → scheduled → published`; there is no Beat sweep. The form does not offer
+  `publish_at`. Needs a status transition, an at-most-once sweep and its tests.
+
+- **Archiving announcements and notices (G4).** Both status enums have `archived` and the status
+  filters list it, but nothing writes it. Who may archive, and whether it hides a row from the
+  website feed, is undefined in the spec.
+
+- **A comment on a notice's return to draft (G7).** §7 and the docstring say "with comments";
+  `:return-to-draft` takes no body. Needs a column, a migration and the audit; the dialog then
+  gains a comment field.
+
+- **Rich text for announcement and notice bodies (G15).** The model calls the body sanitized
+  HTML/Markdown, but nothing sanitizes it. The dashboard writes and renders plain text
+  (`whitespace-pre-wrap`, never `dangerouslySetInnerHTML`) until a server sanitizer and an
+  editor exist.
+
+- **More audiences on announcements and notices (U5).** `custom` (no endpoint lists guardians,
+  students and staff together by name), `staff` narrowed by `role_slugs` (no tenant role list
+  endpoint) and `students`/`guardians` narrowed by `house_ids` are not offered. A saved `custom`
+  audience opens in the form with no type chosen.
+
+- **Attachments on announcements and notices.** Both models take `attachments`; the forms do
+  not offer an upload.
+
+- **Counts on the announcements and notices screens.** The plan's stat chips (drafts,
+  published) and "Waiting for approval: N" need a total, and both lists use the default
+  `CursorPagination`, which reports none. Moving them to `CountedCursorPagination` (both are
+  bounded by one school's size) would add `total_count`; until then the toolbars show no counts.
 
 - **Parent portal PR B (guardian uploads, leave, vouchers, change password) left these out**
   (`docs/03-modules/parent-portal.md` §20).

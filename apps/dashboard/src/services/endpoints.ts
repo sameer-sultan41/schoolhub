@@ -1,3 +1,5 @@
+import { communicationEndpoints } from "./endpoints-communication";
+
 /**
  * Every API endpoint path the dashboard calls, grouped by domain.
  *
@@ -377,55 +379,9 @@ export const endpoints = {
     execute: (id: string) => `/student-promotions/${id}:execute`,
     revert: (id: string) => `/student-promotions/${id}:revert`,
   },
-  /** `/message-threads` (`apps/api/apps/communication/threads/urls.py`): the caller's inbox. `messages`
-   * is nested under a thread; `markRead`/`close`/`reopen` are colon-actions on one thread. */
-  messageThreads: {
-    list: "/message-threads",
-    detail: (id: string) => `/message-threads/${id}`,
-    messages: (id: string) => `/message-threads/${id}/messages`,
-    markRead: (id: string) => `/message-threads/${id}:mark-read`,
-    close: (id: string) => `/message-threads/${id}:close`,
-    reopen: (id: string) => `/message-threads/${id}:reopen`,
-    recipients: "/message-threads/recipients",
-    attachmentDownload: (id: string, fileId: string) =>
-      `/message-threads/${id}/attachments/${fileId}:download`,
-  },
-  /** `/message-thread-oversight`: every alive thread in the tenant, read-only and audited. */
-  threadOversight: {
-    list: "/message-thread-oversight",
-    detail: (id: string) => `/message-thread-oversight/${id}`,
-    messages: (id: string) => `/message-thread-oversight/${id}/messages`,
-    attachmentDownload: (id: string, fileId: string) =>
-      `/message-thread-oversight/${id}/attachments/${fileId}:download`,
-  },
-  /** `GET /broadcasts:scope`, `POST /broadcasts:preview` and `POST /broadcasts:emergency`
-   * (202 + job). */
-  broadcasts: {
-    scope: "/broadcasts:scope",
-    preview: "/broadcasts:preview",
-    emergency: "/broadcasts:emergency",
-  },
   /** `GET /parent-portal/dashboard`: the guardian's or student's home summary. */
   parentPortal: {
     dashboard: "/parent-portal/dashboard",
-  },
-  /** `/notifications`: the caller's own inbox; the actions are colon-actions
-   * (`apps/api/core/notifications/urls.py`). */
-  notifications: {
-    list: "/notifications",
-    markRead: (id: string) => `/notifications/${id}:mark-read`,
-    markAllRead: "/notifications:mark-all-read",
-    unreadCount: "/notifications:unread-count",
-  },
-  /** `/notification-preferences`: the caller's category x channel matrix (`GET`, `PATCH`). */
-  notificationPreferences: {
-    list: "/notification-preferences",
-  },
-  /** `/notices`: a guardian reads and acknowledges; staff manage (not called here). */
-  notices: {
-    list: "/notices",
-    detail: (id: string) => `/notices/${id}`,
-    acknowledge: (id: string) => `/notices/${id}:acknowledge`,
   },
   /** `/fee-invoices`: read-only for a guardian (published, non-draft rows only); staff write with `fees.invoice.create|update`. */
   feeInvoices: {
@@ -563,4 +519,5 @@ export const endpoints = {
     featureFlag: (id: string) => `/platform/feature-flags/${id}`,
     report: (key: string) => `/platform/reports/${key}`,
   },
+  ...communicationEndpoints,
 } as const;

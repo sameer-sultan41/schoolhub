@@ -312,6 +312,18 @@ export function buildLiveBroadcastMessage(): string {
   return `E2E drill ${uniqueTag()}: school closes at noon.`;
 }
 
+/** A draft announcement; the run-unique title is what a search finds it (or not) by. */
+export function buildLiveAnnouncement() {
+  const tag = uniqueTag();
+  return { title: `E2E announcement ${tag}`, body: `Sports day is on Friday. (${tag})` };
+}
+
+/** A draft notice; the caller supplies its audience. */
+export function buildLiveNotice() {
+  const tag = uniqueTag();
+  return { title: `E2E notice ${tag}`, body: `Final exams begin next month. (${tag})` };
+}
+
 /** A tuition fee head posting to `ledgerAccountId` (the seeded 4000 fee income account). */
 export function buildLiveFeeHead(ledgerAccountId: string) {
   const tag = uniqueTag();

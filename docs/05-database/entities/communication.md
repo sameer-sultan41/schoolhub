@@ -45,11 +45,13 @@ Formal, per-tenant-numbered notices with publish approval, validity window, and 
 | valid_until | date | YES | — | |
 | show_on_website | boolean | NO | `false` | |
 | attachments | jsonb | YES | — | Array of `files.id` |
-| approved_by | uuid | YES | — | FK → `users.id`; must differ from `created_by` |
+| submitted_by | uuid | YES | — | FK → `users.id`; who last sent it for approval, re-stamped on every `:submit` (a resubmit after a return to draft included) |
+| approved_by | uuid | YES | — | FK → `users.id`; must differ from `submitted_by` |
 | published_at | timestamptz | YES | — | |
 
 Indexes: UNIQUE `(tenant_id, notice_no)`; `(tenant_id, status, publish_at)`.
-Relationships: N:1 `users` (approved_by); fan-out 1:N `notifications`.
+Constraints: CHECK `notices_approver_not_submitter` (`approved_by IS NULL OR approved_by <> submitted_by`). It compares with the latest submitter, not `created_by`, which a resubmit never rewrites (L57).
+Relationships: N:1 `users` (submitted_by, approved_by); fan-out 1:N `notifications`.
 
 ### message_threads
 
@@ -154,7 +156,7 @@ Per-channel, per-attempt delivery records for every outbound send; updated by pr
 | template_code | varchar(100) | YES | — | Template used at render time (soft reference) |
 | provider | varchar(50) | YES | — | Adapter name, e.g. `ses`, `twilio`, `fcm` |
 | provider_message_id | varchar(150) | YES | — | Provider correlation key |
-| recipient_address | varchar(255) | NO | — | Email/phone/device token — stored masked per PII policy |
+| recipient_address | varchar(255) | NO | — | Email/phone/device token — stored masked per PII policy (`mask_address`: an email keeps its first character and domain, a phone its `+`, first two and last two digits, anything else is masked whole) |
 | status | varchar(15) | NO | `'queued'` | Enum: `queued`, `sent`, `delivered`, `failed`, `bounced`, `skipped` (`skipped` = disabled by preference/quota) |
 | attempts | smallint | NO | `0` | Retry policy per [`../../02-architecture/notifications.md`](../../02-architecture/notifications.md) |
 | error_message | text | YES | — | Last provider error |

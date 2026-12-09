@@ -4357,6 +4357,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notification-templates:defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description `GET /notification-templates:defaults` — the platform templates an override replaces.
+         *
+         *     Unpaginated and unfiltered: the registry is small, static and holds no tenant data.
+         */
+        get: operations["notification_templates_defaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications": {
         parameters: {
             query?: never;
@@ -8876,8 +8897,7 @@ export interface components {
             /** @description Rich text (sanitized HTML/Markdown). */
             body: string;
             audience_type?: components["schemas"]["CommunicationAudienceTypeEnum"];
-            /** @description Role slugs / class, section, house, campus ids / user ids for 'custom'. */
-            audience_filter?: unknown;
+            audience_filter?: components["schemas"]["AudienceFilter"] | null;
             /**
              * Format: uuid
              * @description campuses(id); NULL means all campuses.
@@ -9096,6 +9116,15 @@ export interface components {
          * @enum {string}
          */
         AttendanceStatusEnum: "present" | "absent" | "late" | "half_day" | "excused" | "on_leave";
+        /** @description The `audience_filter` keys `audience.resolve_audience` reads. */
+        AudienceFilter: {
+            class_ids?: string[];
+            section_ids?: string[];
+            house_ids?: string[];
+            campus_ids?: string[];
+            user_ids?: string[];
+            role_slugs?: string[];
+        };
         BackgroundJob: {
             /** Format: uuid */
             readonly id: string;
@@ -9141,15 +9170,6 @@ export interface components {
          * @enum {string}
          */
         BillingPeriodEnum: "monthly" | "annual";
-        /** @description The `audience_filter` keys `audience.resolve_audience` reads. */
-        BroadcastAudienceFilter: {
-            class_ids?: string[];
-            section_ids?: string[];
-            house_ids?: string[];
-            campus_ids?: string[];
-            user_ids?: string[];
-            role_slugs?: string[];
-        };
         /** @description What a send would do right now. */
         BroadcastPreview: {
             recipient_count: number;
@@ -9175,15 +9195,15 @@ export interface components {
          * @description Who the broadcast goes to and what it says.
          *
          *     Every targeting id must be a live row of the caller's tenant, else **404**
-         *     (§11): plain UUIDs, not related fields, because a related field answers an
-         *     unknown id with a 400 naming it. Needs `tenant_id` in the context.
+         *     (§11; `audience_serializers.validate_audience_targets`). Needs `tenant_id`
+         *     in the context.
          *
          *     `validated_data["audience_filter"]` comes back JSON-ready (ids as strings),
          *     since it is stored on the job and in the audit row as is.
          */
         BroadcastRequest: {
             audience_type: components["schemas"]["CommunicationAudienceTypeEnum"];
-            audience_filter?: components["schemas"]["BroadcastAudienceFilter"];
+            audience_filter?: components["schemas"]["AudienceFilter"];
             /** Format: uuid */
             campus_id?: string | null;
             message: string;
@@ -9199,7 +9219,7 @@ export interface components {
         /** @description The preview's answer, repeated back: a mismatch on either is a 409. */
         BroadcastSend: {
             audience_type: components["schemas"]["CommunicationAudienceTypeEnum"];
-            audience_filter?: components["schemas"]["BroadcastAudienceFilter"];
+            audience_filter?: components["schemas"]["AudienceFilter"];
             /** Format: uuid */
             campus_id?: string | null;
             message: string;
@@ -9661,6 +9681,36 @@ export interface components {
             readonly status: components["schemas"]["DeliveryStatusEnum"];
             readonly attempts: number;
             readonly error_message: string | null;
+            /** Format: date-time */
+            readonly last_attempt_at: string | null;
+            /** Format: date-time */
+            readonly delivered_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /**
+         * @description The list row: no rendered `subject`, `body` or `error_message` (SEC-17.3).
+         *
+         *     A list page would otherwise ship every recipient's message text, and the
+         *     provider's error text, in bulk; `retrieve` returns one full row for triage,
+         *     to the same key.
+         *     `recipient_address` is already masked when written (`core.notifications.services.mask_address`).
+         */
+        DeliveryLogRow: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly notification: string;
+            readonly channel: components["schemas"]["NotificationChannelEnum"];
+            /** @description Template used at render time — a soft reference by code, so it survives the template being edited or removed. */
+            readonly template_code: string | null;
+            /** @description Adapter name, e.g. 'console', 'ses'. */
+            readonly provider: string | null;
+            readonly provider_message_id: string | null;
+            /** @description Email/phone/device token, stored masked — see services.mask_address. */
+            readonly recipient_address: string;
+            readonly status: components["schemas"]["DeliveryStatusEnum"];
+            readonly attempts: number;
             /** Format: date-time */
             readonly last_attempt_at: string | null;
             /** Format: date-time */
@@ -11774,7 +11824,7 @@ export interface components {
             body: string;
             notice_type?: components["schemas"]["NoticeTypeEnum"];
             audience_type?: components["schemas"]["CommunicationAudienceTypeEnum"];
-            audience_filter?: unknown;
+            audience_filter?: components["schemas"]["AudienceFilter"] | null;
             readonly status: components["schemas"]["NoticeStatusEnum"];
             requires_acknowledgment?: boolean;
             /** Format: date-time */
@@ -11785,7 +11835,12 @@ export interface components {
             attachments?: unknown;
             /**
              * Format: uuid
-             * @description users(id); must differ from created_by.
+             * @description users(id); who last sent it for approval.
+             */
+            readonly submitted_by: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); must differ from submitted_by.
              */
             readonly approved_by: string | null;
             /** Format: date-time */
@@ -12081,8 +12136,8 @@ export interface components {
                 };
             };
         };
-        PaginatedDeliveryLogList: {
-            data?: components["schemas"]["DeliveryLog"][];
+        PaginatedDeliveryLogRowList: {
+            data?: components["schemas"]["DeliveryLogRow"][];
             meta?: {
                 pagination?: {
                     next_cursor?: string | null;
@@ -12885,8 +12940,7 @@ export interface components {
             /** @description Rich text (sanitized HTML/Markdown). */
             body?: string;
             audience_type?: components["schemas"]["CommunicationAudienceTypeEnum"];
-            /** @description Role slugs / class, section, house, campus ids / user ids for 'custom'. */
-            audience_filter?: unknown;
+            audience_filter?: components["schemas"]["AudienceFilter"] | null;
             /**
              * Format: uuid
              * @description campuses(id); NULL means all campuses.
@@ -13602,7 +13656,7 @@ export interface components {
             body?: string;
             notice_type?: components["schemas"]["NoticeTypeEnum"];
             audience_type?: components["schemas"]["CommunicationAudienceTypeEnum"];
-            audience_filter?: unknown;
+            audience_filter?: components["schemas"]["AudienceFilter"] | null;
             readonly status?: components["schemas"]["NoticeStatusEnum"];
             requires_acknowledgment?: boolean;
             /** Format: date-time */
@@ -13613,7 +13667,12 @@ export interface components {
             attachments?: unknown;
             /**
              * Format: uuid
-             * @description users(id); must differ from created_by.
+             * @description users(id); who last sent it for approval.
+             */
+            readonly submitted_by?: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); must differ from submitted_by.
              */
             readonly approved_by?: string | null;
             /** Format: date-time */
@@ -14487,6 +14546,15 @@ export interface components {
                     [key: string]: unknown;
                 }[];
             };
+        };
+        /** @description One platform default from `GET /notification-templates:defaults` (G1). */
+        PlatformTemplate: {
+            code: string;
+            channel: components["schemas"]["NotificationChannelEnum"];
+            subject: string | null;
+            body: string;
+            variables: string[];
+            description: string;
         };
         /** @description A school user the console may impersonate: who, and their roles' slugs. */
         PlatformTenantUser: {
@@ -19141,6 +19209,7 @@ export interface operations {
             query?: {
                 channel?: string;
                 created_at__gte?: string;
+                created_at__lt?: string;
                 created_at__lte?: string;
                 /** @description The pagination cursor value. */
                 cursor?: string;
@@ -19153,6 +19222,7 @@ export interface operations {
                 /** @description A search term. */
                 search?: string;
                 status?: string;
+                template_code?: string;
             };
             header?: never;
             path?: never;
@@ -19165,7 +19235,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedDeliveryLogList"];
+                    "application/json": components["schemas"]["PaginatedDeliveryLogRowList"];
                 };
             };
         };
@@ -24254,6 +24324,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationTemplatePreview"];
+                };
+            };
+        };
+    };
+    notification_templates_defaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformTemplate"][];
                 };
             };
         };

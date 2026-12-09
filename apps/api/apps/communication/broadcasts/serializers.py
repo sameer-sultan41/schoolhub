@@ -4,67 +4,39 @@ from __future__ import annotations
 
 import uuid
 
-from django.db.models import QuerySet
 from rest_framework import serializers
-from rest_framework.exceptions import NotFound
 
+from apps.communication.audience_serializers import (
+    AudienceFilterSerializer,
+    validate_audience_targets,
+)
 from apps.communication.models import AudienceType
-from apps.school_organization.models import Campus, Class, House, Section
-from core.rbac.models import User
 
 # A broadcast reaches SMS; the cap keeps a message a few segments long, not a letter.
 BROADCAST_MESSAGE_MAX_LENGTH = 1000
-
-# The `audience_filter` keys that name tenant rows, each checked against its table.
-TARGETING_ID_KEYS = ("class_ids", "section_ids", "house_ids", "campus_ids", "user_ids")
-
-
-class BroadcastAudienceFilterSerializer(serializers.Serializer):
-    """The `audience_filter` keys `audience.resolve_audience` reads."""
-
-    class_ids = serializers.ListField(child=serializers.UUIDField(), required=False)
-    section_ids = serializers.ListField(child=serializers.UUIDField(), required=False)
-    house_ids = serializers.ListField(child=serializers.UUIDField(), required=False)
-    campus_ids = serializers.ListField(child=serializers.UUIDField(), required=False)
-    user_ids = serializers.ListField(child=serializers.UUIDField(), required=False)
-    role_slugs = serializers.ListField(child=serializers.CharField(), required=False)
 
 
 class BroadcastRequestSerializer(serializers.Serializer):
     """Who the broadcast goes to and what it says.
 
     Every targeting id must be a live row of the caller's tenant, else **404**
-    (§11): plain UUIDs, not related fields, because a related field answers an
-    unknown id with a 400 naming it. Needs `tenant_id` in the context.
+    (§11; `audience_serializers.validate_audience_targets`). Needs `tenant_id`
+    in the context.
 
     `validated_data["audience_filter"]` comes back JSON-ready (ids as strings),
     since it is stored on the job and in the audit row as is.
     """
 
     audience_type = serializers.ChoiceField(choices=AudienceType.choices)
-    audience_filter = BroadcastAudienceFilterSerializer(required=False)
+    audience_filter = AudienceFilterSerializer(required=False)
     campus_id = serializers.UUIDField(required=False, allow_null=True, default=None)
     message = serializers.CharField(max_length=BROADCAST_MESSAGE_MAX_LENGTH)
 
     def validate(self, attrs: dict) -> dict:
         tenant_id: uuid.UUID = self.context["tenant_id"]
-        audience_filter: dict = attrs.get("audience_filter") or {}
-
-        targets: dict[str, QuerySet] = {
-            "class_ids": Class.objects.filter(tenant_id=tenant_id, deleted_at__isnull=True),
-            "section_ids": Section.objects.filter(tenant_id=tenant_id, deleted_at__isnull=True),
-            "house_ids": House.objects.filter(tenant_id=tenant_id, deleted_at__isnull=True),
-            "campus_ids": Campus.objects.filter(tenant_id=tenant_id, deleted_at__isnull=True),
-            "user_ids": User.objects.filter(tenant_id=tenant_id, deleted_at__isnull=True),
-        }
-        for key in TARGETING_ID_KEYS:
-            _assert_all_found(targets[key], audience_filter.get(key) or [])
-        if attrs["campus_id"] is not None:
-            _assert_all_found(targets["campus_ids"], [attrs["campus_id"]])
-
-        attrs["audience_filter"] = {
-            key: [str(value) for value in values] for key, values in audience_filter.items()
-        }
+        attrs["audience_filter"] = validate_audience_targets(
+            attrs.get("audience_filter"), tenant_id=tenant_id, campus_id=attrs["campus_id"]
+        )
         return attrs
 
 
@@ -120,13 +92,3 @@ class BroadcastScopeSerializer(serializers.Serializer):
 
 class BroadcastScopeResponseSerializer(serializers.Serializer):
     data = BroadcastScopeSerializer()
-
-
-def _assert_all_found(queryset: QuerySet, ids: list[uuid.UUID]) -> None:
-    """404 unless every id is a row of ``queryset`` — never says which one is missing."""
-    wanted = set(ids)
-    if not wanted:
-        return
-    found = set(queryset.filter(pk__in=wanted).values_list("pk", flat=True))
-    if found != wanted:
-        raise NotFound()
