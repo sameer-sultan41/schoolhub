@@ -425,3 +425,4 @@ unskipped
 prereqs
 remoteip
 siteverify
+hcaptcha

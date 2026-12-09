@@ -26,6 +26,7 @@ PROD_REQUIRED_ENV: dict[str, str] = {
     "REDIS_HOST": "redis.example.com",
     "REDIS_PORT": "6379",
     "REDIS_AUTH_TOKEN": "placeholder-not-a-secret",
+    "TURNSTILE_SECRET_KEY": "1x0000000000000000000000000000000AA",
 }
 
 
