@@ -29,7 +29,7 @@ The Admissions module manages the pipeline from first contact to enrolled studen
 
 ## 4. Permissions
 
-Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/auth-and-rbac.md). Permission keys use `<module>.<resource>.<action>` in the `admissions.*` namespace; this module declares the module-specific verbs `convert` (lead → application) and `verify` (documents).
+Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/auth-and-rbac.md). Permission keys use `<module>.<resource>.<action>` in the `admissions.*` namespace; this module declares the module-specific verbs `convert` (lead → application), `verify` (documents) and `enroll` (accepted applicant → student).
 
 | Permission key | Description | Default roles |
 | -------------- | ----------- | ------------- |
@@ -38,6 +38,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `admissions.lead.create` / `.view` / `.update` | Manage leads, stages, follow-ups | `admission_staff`, `reception` (view/create) |
 | `admissions.lead.convert` | Convert a lead to an application | `admission_staff` |
 | `admissions.application.create` / `.view` / `.update` | Enter/manage applications (public submissions arrive unauthenticated via the website channel) | `admission_staff` |
+| `admissions.application.enroll` | Enroll an accepted applicant as a student (the student-management handoff; the caller also needs `students.student.create`, §17) | `school_admin`, `admission_staff` |
 | `admissions.application-document.verify` | Verify or reject applicant documents | `admission_staff` |
 | `admissions.interview.create` / `.update` | Schedule and record interviews | `admission_staff` |
 | `admissions.decision.create` | Draft an admission decision | `admission_staff` |

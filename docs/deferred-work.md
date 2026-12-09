@@ -2779,6 +2779,8 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   - **Magic-byte check on `:confirm`.** Read the first bytes and compare them with the declared MIME type; until then a file named `.pdf` may be anything.
   - **AV scanning.** No scanner is in the stack, so `quarantined` stays unreachable and `files.av_scanned_at` stays null. Public uploads are the first files with no signed-in owner, which makes this more pressing.
   - **`copy_file` does not check the `storage_gb` quota.** It is server-side work during enrolment, as `create_ready_file` is; refusing it would block an enrolment on a storage limit.
+- **Admissions, what PR B leaves out** (plan `docs/superpowers/plans/2026-12-09-admissions.md`). Each item is written here by the PR that skips it, and deleted by the one that ships it.
+  - **Three more copies of the number-pattern helpers.** `core/tenancy/numbering.py` now holds the `{campus}`/`{year}`/`{seq:0Nd}` grammar, student admission numbers use it, and admissions' application numbers will. Staff employee numbers (`staff_management/staff/services/numbering.py`), fee numbers (`fees_finance/numbering.py`) and notice numbers (`communication/notices/numbering.py`) still carry their own copies; each moves to the shared helper in its own change, with its numbering tests unchanged.
 - **Reports show a cashier or approver as an 8-character user id.** The collection by cashier, the
   expense register's approver and the grant register's approver print the id prefix (the full id
   in a tooltip) because the fees screens have no read path that returns a staff member's name.

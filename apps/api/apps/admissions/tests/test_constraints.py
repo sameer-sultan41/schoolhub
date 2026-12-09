@@ -103,13 +103,12 @@ class DecisionApproverTests(AdmissionsAPITestCase):
 class DecisionReasonAndOfferTests(AdmissionsAPITestCase):
     def test_a_rejected_or_waitlisted_decision_needs_a_reason(self) -> None:
         for outcome in (DecisionOutcome.REJECTED, DecisionOutcome.WAITLISTED):
-            for reason in (None, ""):
-                with (
-                    self.subTest(outcome=outcome, reason=reason),
-                    self.assertRaises(IntegrityError),
-                    transaction.atomic(),
-                ):
-                    self.make_decision(decision=outcome, reason=reason)
+            with (
+                self.subTest(outcome=outcome, reason=""),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
+                self.make_decision(decision=outcome, reason="")
             with self.subTest(outcome=outcome, reason="given"):
                 self.make_decision(
                     application=self.make_application(), decision=outcome, reason="Seats full"
@@ -139,8 +138,9 @@ class ApplicationTokenTests(AdmissionsAPITestCase):
             self.make_application(public_token=self.TOKEN)
 
     def test_applications_without_a_token_do_not_collide(self) -> None:
-        self.make_application(public_token=None)
-        self.make_application(public_token=None)
+        """No token is stored as "", which the partial unique leaves out."""
+        self.make_application(public_token="")
+        self.make_application(public_token="")
 
     def test_a_tracking_link_hash_is_unique_where_set(self) -> None:
         self.make_application(tracking_link_hash=self.TOKEN)
@@ -169,19 +169,12 @@ class ApplicationTokenTests(AdmissionsAPITestCase):
 
 
 class ReasonRequiredTests(AdmissionsAPITestCase):
-    """A closing state without its reason is unauditable."""
+    """A closing state without its reason is unauditable. "Unset" is "", never NULL."""
 
     def test_a_closed_enquiry_needs_a_closed_reason(self) -> None:
         with tenant_context(self.tenant.id):
-            for reason in (None, ""):
-                with (
-                    self.subTest(reason=reason),
-                    self.assertRaises(IntegrityError),
-                    transaction.atomic(),
-                ):
-                    EnquiryFactory(
-                        tenant=self.tenant, status=EnquiryStatus.CLOSED, closed_reason=reason
-                    )
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                EnquiryFactory(tenant=self.tenant, status=EnquiryStatus.CLOSED, closed_reason="")
             EnquiryFactory(
                 tenant=self.tenant,
                 status=EnquiryStatus.CLOSED,
@@ -190,13 +183,8 @@ class ReasonRequiredTests(AdmissionsAPITestCase):
 
     def test_a_lost_lead_needs_a_lost_reason(self) -> None:
         with tenant_context(self.tenant.id):
-            for reason in (None, ""):
-                with (
-                    self.subTest(reason=reason),
-                    self.assertRaises(IntegrityError),
-                    transaction.atomic(),
-                ):
-                    LeadFactory(tenant=self.tenant, stage=LeadStage.LOST, lost_reason=reason)
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                LeadFactory(tenant=self.tenant, stage=LeadStage.LOST, lost_reason="")
             LeadFactory(tenant=self.tenant, stage=LeadStage.LOST, lost_reason="Relocated")
 
     def test_a_rejected_document_needs_a_rejection_reason(self) -> None:
@@ -210,13 +198,8 @@ class ReasonRequiredTests(AdmissionsAPITestCase):
                 "verified_by": self.user.pk,
                 "verified_at": timezone.now(),
             }
-            for reason in (None, ""):
-                with (
-                    self.subTest(reason=reason),
-                    self.assertRaises(IntegrityError),
-                    transaction.atomic(),
-                ):
-                    ApplicationDocumentFactory(**fields, rejection_reason=reason)
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                ApplicationDocumentFactory(**fields, rejection_reason="")
             ApplicationDocumentFactory(**fields, rejection_reason="Illegible scan")
 
     def test_a_lead_score_stays_within_0_to_100(self) -> None:

@@ -172,6 +172,7 @@ MODULE_APPS = [
     "apps.parent_portal",
     "apps.website_cms",
     "apps.platform_admin",
+    "apps.admissions",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + CORE_APPS + MODULE_APPS
