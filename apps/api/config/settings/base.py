@@ -98,6 +98,14 @@ PAYMENT_PENDING_TTL_MINUTES = 60
 # real environment leave it off.
 PAYMENT_FAKE_SETTLES_ON_INITIATE = False
 
+# CAPTCHA on public forms (ADR-0041). The provider is a setting, not an env var (ADR-0014):
+# dev.py and test.py choose `fake`, and prod.py refuses it. The secret is injected in
+# production; staging uses Cloudflare's published test secret.
+CAPTCHA_PROVIDER = "turnstile"
+TURNSTILE_SECRET_KEY = env("TURNSTILE_SECRET_KEY", default="")
+TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+CAPTCHA_TIMEOUT_SECONDS = 5
+
 # Object storage (core.files) — matches infra/compose's MinIO service in dev, real S3 in
 # prod. Empty S3_ENDPOINT_URL selects NullPresigner (core.files.storage.get_presigner),
 # which is what test/CI runs on since neither talks to a real object store.

@@ -180,6 +180,7 @@ class ErrorCodeContractTests(APITestCase):
             TenantNotFound,
             TenantSuspended,
         )
+        from core.integrations.captcha.base import CaptchaFailed
         from core.rbac.impersonation import ImpersonationEnded, ImpersonationForbidden
         from core.rbac.mfa import (
             InvalidMfaCode,
@@ -228,6 +229,8 @@ class ErrorCodeContractTests(APITestCase):
             # refused under impersonation.
             ImpersonationEnded.default_code,
             ImpersonationForbidden.default_code,
+            # A public form's missing or refused CAPTCHA token (ADR-0041).
+            CaptchaFailed.default_code,
         }
         self.assertEqual(
             emitted - CLIENT_KNOWN_SERVER_CODES,

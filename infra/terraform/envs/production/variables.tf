@@ -110,6 +110,16 @@ variable "website_revalidate_secret_arn" {
   type        = string
 }
 
+variable "turnstile_secret_key_arn" {
+  description = "Secrets Manager ARN holding the Cloudflare Turnstile widget's secret, the API's TURNSTILE_SECRET_KEY (ADR-0041). Staging holds Cloudflare's published test secret; production holds the real widget's."
+  type        = string
+}
+
+variable "turnstile_site_key" {
+  description = "The Turnstile widget's public site key, the renderer's TURNSTILE_SITE_KEY. Not a secret: it is served to every browser. Staging uses Cloudflare's published test site key."
+  type        = string
+}
+
 variable "app_database_url_arn" {
   description = "Secrets Manager ARN holding the application DATABASE_URL — schoolhub_app, directly on 5432 in v1 (no pooler, ADR-0040). Never the master URL."
   type        = string

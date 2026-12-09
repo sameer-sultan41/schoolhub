@@ -2772,6 +2772,9 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   the client reads `meta` as untyped (a 422's `meta.row_limit` is read the same way). The student
   statement's envelope is typed (`StudentLedgerEnvelope`). A custom response schema for the
   polymorphic list plus `meta` would close it.
+- **CAPTCHA follow-ups** ([ADR-0041](decisions/0041-captcha-verifier.md)).
+  - **The contact form does not require a CAPTCHA.** It keeps its throttles, honeypot and `Origin` check; opting in is `require_captcha` plus the widget on the renderer's form.
+  - **Provisioning each school's hostname through Cloudflare's widget API.** One widget on the platform apex covers every `<slug>.<PLATFORM_DOMAIN>` host, and custom-domain schools apply on that subdomain, so nothing needs it yet.
 - **Reports show a cashier or approver as an 8-character user id.** The collection by cashier, the
   expense register's approver and the grant register's approver print the id prefix (the full id
   in a tooltip) because the fees screens have no read path that returns a staff member's name.
