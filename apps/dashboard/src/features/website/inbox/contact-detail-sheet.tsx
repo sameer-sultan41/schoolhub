@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -17,7 +17,7 @@ import { LoadErrorCard } from "@/components/load-error-card";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { foldUnknownFieldErrors, NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
-import { formatLastUpdated } from "@/lib/helpers";
+import { formatDateTime, formatLastUpdated } from "@/lib/helpers";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type ContactSubmissionStatus } from "@/services";
 import { CONTACT_SUBMISSIONS_RESOURCE } from "@/services/modules/website/contact-submissions/contact-submissions-constant";
@@ -55,10 +55,6 @@ export function ContactDetailSheet({
   const tErrors = useTranslations("errors");
   const tReasons = useTranslations("website.reasons");
   const locale = useLocale();
-  const dateTime = useMemo(
-    () => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }),
-    [locale],
-  );
   const queryClient = useQueryClient();
   const invalidateWebsite = useInvalidateModule(WEBSITE_QUERY_MODULE);
   const [error, setError] = useState<string | null>(null);
@@ -136,7 +132,7 @@ export function ContactDetailSheet({
               ) : null}
               <dl className="grid grid-cols-2 gap-x-3 gap-y-4">
                 <ContentFact label={t("detail.received")}>
-                  {dateTime.format(new Date(message.created_at))}
+                  {formatDateTime(message.created_at, locale)}
                 </ContentFact>
                 <ContentFact label={t("detail.subject")}>
                   {message.subject || t("noSubject")}

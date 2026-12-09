@@ -24,7 +24,7 @@ import { categoryActiveFilterToFlag } from "@/services/modules/expense-categorie
 import { filterToPick, pickToFilter } from "@/features/fees/shared/filter-values";
 import { FeesTabHeader } from "@/features/fees/shared/fees-tab-header";
 import { NameLookupProvider, type NameLookups } from "@/features/fees/shared/name-lookup";
-import { useCollectionList } from "@/features/fees/shared/use-collection-list";
+import { useCollectionList } from "@/hooks/use-collection-list";
 import { useLedgerAccountOptions } from "@/features/fees/shared/use-fee-options";
 import { useCategoryColumns } from "./category-columns";
 import { CategoryFormDialog } from "./category-form-dialog";

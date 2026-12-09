@@ -12,9 +12,11 @@ from rest_framework import status
 
 from apps.communication import uploads
 from apps.communication.models import (
+    Announcement,
     AudienceType,
     Message,
     MessageThread,
+    Notice,
     ThreadStatus,
     ThreadType,
 )
@@ -22,10 +24,12 @@ from apps.communication.tests.base import CommunicationAPITestCase
 from apps.communication.tests.factories import (
     AnnouncementFactory,
     CampusFactory,
+    ClassFactory,
     MessageFactory,
     MessageThreadFactory,
     NoticeFactory,
     NotificationTemplateOverrideFactory,
+    SectionFactory,
     StudentFactory,
     TenantFactory,
     UserFactory,
@@ -364,3 +368,134 @@ class CommunicationCrossTenantTests(CommunicationAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         self.assertEqual(response.json()["data"], {"campus_ids": [str(campus.pk)]})
+
+
+class AudienceTargetCrossTenantTests(CommunicationAPITestCase):
+    """Announcement and notice audiences name only the caller's own tenant rows (§11: 404)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        with tenant_context(self.tenant.id):
+            self.own_campus = CampusFactory(tenant=self.tenant)
+            self.own_class = ClassFactory(tenant=self.tenant)
+        other_tenant = TenantFactory()
+        with tenant_context(other_tenant.id):
+            self.foreign_campus = CampusFactory(tenant=other_tenant)
+            self.foreign_class = ClassFactory(tenant=other_tenant)
+            self.foreign_section = SectionFactory(
+                tenant=other_tenant, campus=self.foreign_campus, school_class=self.foreign_class
+            )
+
+    def _foreign_targets(self) -> tuple[dict, ...]:
+        return (
+            {
+                "audience_type": AudienceType.CLASS,
+                "audience_filter": {"class_ids": [str(self.foreign_class.pk)]},
+            },
+            {
+                "audience_type": AudienceType.SECTION,
+                "audience_filter": {"section_ids": [str(self.foreign_section.pk)]},
+            },
+            {"audience_type": AudienceType.ALL, "campus_id": str(self.foreign_campus.pk)},
+        )
+
+    def test_creating_an_announcement_for_foreign_targets_is_404(self) -> None:
+        for target in self._foreign_targets():
+            with self.subTest(target=target):
+                response = self.client.post(
+                    "/api/v1/announcements",
+                    {"title": "Sports day", "body": "Friday.", **target},
+                    format="json",
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        with tenant_context(self.tenant.id):
+            self.assertFalse(Announcement.objects.exists())
+
+    def test_patching_an_announcement_to_foreign_targets_is_404(self) -> None:
+        with tenant_context(self.tenant.id):
+            announcement = AnnouncementFactory(tenant=self.tenant, created_by=self.user.pk)
+
+        for target in self._foreign_targets():
+            with self.subTest(target=target):
+                response = self.client.patch(
+                    f"/api/v1/announcements/{announcement.pk}", target, format="json"
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        with tenant_context(self.tenant.id):
+            announcement.refresh_from_db()
+        self.assertEqual(announcement.audience_type, AudienceType.ALL)
+        self.assertIsNone(announcement.audience_filter)
+        self.assertIsNone(announcement.campus_id)
+
+    def test_mixed_own_and_foreign_class_ids_is_404(self) -> None:
+        response = self.client.post(
+            "/api/v1/announcements",
+            {
+                "title": "Sports day",
+                "body": "Friday.",
+                "audience_type": AudienceType.CLASS,
+                "audience_filter": {
+                    "class_ids": [str(self.own_class.pk), str(self.foreign_class.pk)]
+                },
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        with tenant_context(self.tenant.id):
+            self.assertFalse(Announcement.objects.exists())
+
+    def test_an_announcement_for_own_targets_is_stored(self) -> None:
+        response = self.client.post(
+            "/api/v1/announcements",
+            {
+                "title": "Sports day",
+                "body": "Friday.",
+                "audience_type": AudienceType.CLASS,
+                "audience_filter": {"class_ids": [str(self.own_class.pk)]},
+                "campus_id": str(self.own_campus.pk),
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
+        with tenant_context(self.tenant.id):
+            stored = Announcement.objects.get()
+        self.assertEqual(stored.audience_filter, {"class_ids": [str(self.own_class.pk)]})
+
+    def test_creating_a_notice_for_a_foreign_class_is_404(self) -> None:
+        response = self.client.post(
+            "/api/v1/notices",
+            {
+                "title": "Exams",
+                "body": "Next month.",
+                "audience_type": AudienceType.CLASS,
+                "audience_filter": {"class_ids": [str(self.foreign_class.pk)]},
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        with tenant_context(self.tenant.id):
+            self.assertFalse(Notice.objects.exists())
+
+    def test_patching_a_notice_to_a_foreign_class_is_404(self) -> None:
+        with tenant_context(self.tenant.id):
+            notice = NoticeFactory(tenant=self.tenant, created_by=self.user.pk)
+
+        response = self.client.patch(
+            f"/api/v1/notices/{notice.pk}",
+            {
+                "audience_type": AudienceType.CLASS,
+                "audience_filter": {"class_ids": [str(self.foreign_class.pk)]},
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        with tenant_context(self.tenant.id):
+            notice.refresh_from_db()
+        self.assertEqual(notice.audience_type, AudienceType.ALL)
+        self.assertIsNone(notice.audience_filter)

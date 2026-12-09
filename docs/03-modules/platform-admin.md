@@ -242,7 +242,7 @@ Support agent requests elevation (tenant, target user, reason) → grant issued 
 
 ## 11. Validations
 
-- Tenant slug: globally unique, DNS-safe (it becomes the subdomain), immutable after provisioning *(recommendation: rename via support process only)*.
+- Tenant slug: globally unique, DNS-safe (it becomes the subdomain), not a reserved subdomain label (`www`, `api`, `app`, `admin`, `dashboard`, `static`, `cdn`, `mail`, `status`, `sites`; `website_cms.constants.RESERVED_SUBDOMAIN_LABELS`), immutable after provisioning *(recommendation: rename via support process only)*.
 - Lifecycle transitions restricted to the state machine (multi-tenancy §7); suspension and deletion require a reason; deletion requires a completed or explicitly-waived export.
 - Plan limits must not be lowered below a tenant's current usage without an explicit override acknowledgment. *As built:* a 409 `limit_below_usage` on a plan edit, a `limits_override`, a `:change-plan` and a paid sign-up through `:activate` (§7.7).
 - A create that would take a school past a plan limit (students, staff, storage) is refused 409 `quota_exceeded`; an import is refused at upload when its rows exceed the places left (§7.8).

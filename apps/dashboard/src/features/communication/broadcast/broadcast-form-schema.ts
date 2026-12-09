@@ -3,6 +3,7 @@ import {
   type BroadcastFormValues,
 } from "@/services/modules/broadcasts/broadcasts.schema";
 import type { BroadcastRequest } from "@/services/modules/broadcasts/broadcasts-type";
+import { buildAudience } from "@/features/communication/audience/audience-schema";
 
 export { createBroadcastSchema };
 export type { BroadcastFormValues };
@@ -23,14 +24,7 @@ export function isBroadcastField(key: PropertyKey | undefined): key is keyof Bro
 
 /** The request body: only the filter the audience type reads, and the campus when one is set. */
 export function buildBroadcastRequest(values: BroadcastFormValues): BroadcastRequest {
-  const request: BroadcastRequest = {
-    audience_type: values.audience_type,
-    message: values.message.trim(),
-  };
-  if (values.audience_type === "class") request.audience_filter = { class_ids: values.class_ids };
-  if (values.audience_type === "section") {
-    request.audience_filter = { section_ids: values.section_ids };
-  }
+  const request: BroadcastRequest = { ...buildAudience(values), message: values.message.trim() };
   if (values.campus_id !== "") request.campus_id = values.campus_id;
   return request;
 }

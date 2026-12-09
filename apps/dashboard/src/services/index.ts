@@ -1,4 +1,5 @@
 import { AdmitCardsService } from "./modules/admit-cards";
+import { AnnouncementsService } from "./modules/announcements";
 import { BudgetsService } from "./modules/budgets";
 import { ExpenseCategoriesService } from "./modules/expense-categories";
 import { ExpensesService } from "./modules/expenses";
@@ -13,6 +14,7 @@ import { FinanceReportsService } from "./modules/finance-reports";
 import { LedgerEntriesService } from "./modules/ledger-entries";
 import { NoticesService } from "./modules/notices";
 import { NotificationPreferencesService } from "./modules/notification-preferences";
+import { NotificationTemplatesService } from "./modules/notification-templates";
 import { NotificationsService } from "./modules/notifications";
 import { OnboardingService } from "./modules/onboarding";
 import { ParentPortalService } from "./modules/parent-portal";
@@ -29,6 +31,7 @@ import { AuthService } from "./modules/auth";
 import { BroadcastsService } from "./modules/broadcasts";
 import { CurriculumService } from "./modules/curriculum";
 import { DashboardService } from "./modules/dashboard";
+import { DeliveryLogsService } from "./modules/delivery-logs";
 import { ExamReportsService } from "./modules/exam-reports";
 import { ExamResultsService } from "./modules/exam-results";
 import { ExamSchedulesService } from "./modules/exam-schedules";
@@ -82,8 +85,10 @@ export { ApiError } from "@schoolhub/api-client";
 /** A failed upload, by the step that failed, for the same `instanceof` checks. */
 export { FileUploadError } from "./modules/files/files-errors";
 
-/** Every module's public types live in `./types` (this file stays under the 400-line cap). */
+/** Every module's public types live in `./types` and `./types-communication` (this file stays
+ * under the 400-line cap). */
 export * from "./types";
+export * from "./types-communication";
 
 /**
  * Every domain's API calls, aggregated behind one object. A component imports `Services`
@@ -134,9 +139,12 @@ export const Services = {
   messageThreads: MessageThreadsService,
   threadOversight: ThreadOversightService,
   broadcasts: BroadcastsService,
+  announcements: AnnouncementsService,
   parentPortal: ParentPortalService,
   notifications: NotificationsService,
   notificationPreferences: NotificationPreferencesService,
+  notificationTemplates: NotificationTemplatesService,
+  deliveryLogs: DeliveryLogsService,
   notices: NoticesService,
   feeInvoices: FeeInvoicesService,
   discounts: DiscountsService,

@@ -3,11 +3,17 @@ import {
   downloadFile,
   formatDate,
   isIsoDate,
+  isoToLocalDate,
+  isoToLocalInput,
   isUuid,
+  localDateToIso,
+  localInputToIso,
+  localMidnight,
   saveBlob,
   stableSignedUrl,
   todayIsoDate,
   toOrdering,
+  withoutUndefined,
 } from "../helpers";
 
 /** A SigV4-shaped link for `path`, signed at `signedAt` (UTC) and valid for `ttlSeconds`. */
@@ -257,5 +263,40 @@ describe("saveBlob", () => {
     expect(revokeObjectURL).not.toHaveBeenCalled();
     jest.runAllTimers();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:receipt");
+  });
+});
+
+describe("withoutUndefined", () => {
+  it("drops undefined fields and keeps null, false and empty strings", () => {
+    expect(withoutUndefined({ a: undefined, b: null, c: false, d: "" })).toEqual({
+      b: null,
+      c: false,
+      d: "",
+    });
+  });
+});
+
+describe("date and datetime-local inputs", () => {
+  it("carries a timestamp through a datetime-local input unchanged", () => {
+    const iso = "2026-10-05T09:30:00.000Z";
+
+    expect(localInputToIso(isoToLocalInput(iso))).toBe(iso);
+    expect(isoToLocalInput(null)).toBe("");
+    expect(isoToLocalInput("not a date")).toBe("");
+    expect(localInputToIso("")).toBeNull();
+  });
+
+  it("reads a date input as that day's local midnight, and back", () => {
+    const iso = localDateToIso("2026-12-10");
+
+    expect(iso).toBe(new Date(2026, 11, 10).toISOString());
+    expect(isoToLocalDate(iso)).toBe("2026-12-10");
+    expect(localDateToIso("")).toBeNull();
+    expect(isoToLocalDate(undefined)).toBe("");
+  });
+
+  it("bounds a day exclusively at the next day's local midnight", () => {
+    expect(localMidnight("2026-12-10", 1)).toBe(new Date(2026, 11, 11).toISOString());
+    expect(localMidnight("2026-12-31", 1)).toBe(new Date(2027, 0, 1).toISOString());
   });
 });

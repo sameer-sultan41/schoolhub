@@ -23,7 +23,7 @@ import {
 } from "@/services/modules/expenses/expenses-helper";
 import { EmptyState } from "@schoolhub/ui";
 import { FeesTabHeader } from "@/features/fees/shared/fees-tab-header";
-import { useCollectionList } from "@/features/fees/shared/use-collection-list";
+import { useCollectionList } from "@/hooks/use-collection-list";
 import { useExpenseCategoryOptions } from "@/features/fees/shared/use-fee-options";
 import { useExpenseColumns, type ExpenseRowAction } from "./expense-columns";
 import { ExpenseActionDialog } from "./expense-action-dialog";

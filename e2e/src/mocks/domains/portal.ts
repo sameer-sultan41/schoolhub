@@ -2,6 +2,7 @@ import { fail, noContent, ok, type MockResponse } from "../envelope";
 import { cursorPageOf } from "../list";
 import type { MockModule } from "../router";
 import { colonAction, fieldError } from "./attendance-mock-utils";
+import { notificationPreferencesModule } from "./notification-preferences";
 import type { PortalStore } from "./portal-store";
 
 /** `NotFound`'s sentence, as the envelope handler sends it. */
@@ -12,9 +13,6 @@ const ACKNOWLEDGED = "Acknowledged.";
 
 /** What a streamed receipt carries in the stub: a PDF header is all the download needs. */
 const PDF_BODY = "%PDF-1.4 e2e receipt";
-/** `assert_preference_may_be_saved`'s refusal, word for word. */
-const EMERGENCY_LOCKED = "The emergency notification category cannot be disabled.";
-
 /** `InvoiceFilter.outstanding`: issued, partially paid or overdue, none of them settled. */
 const OUTSTANDING_STATUSES: readonly string[] = ["issued", "partially_paid", "overdue"];
 
@@ -192,19 +190,6 @@ export function portalModule(store: PortalStore): MockModule {
     });
 
     // ---- preferences -------------------------------------------------------------------
-    api.get("/notification-preferences", () => ok(store.preferences));
-
-    api.patch("/notification-preferences", (request) => {
-      const body = request.json() as
-        { event_category: string; channel: string; is_enabled: boolean }[] | null;
-      // The server's emergency floor (`preferences/services/save.py`): the whole save is refused.
-      if ((body ?? []).some((c) => c.event_category === "emergency" && !c.is_enabled)) {
-        return fail(422, EMERGENCY_LOCKED, { code: "domain_rule_violation" });
-      }
-      for (const change of body ?? []) {
-        store.setPreference(change.event_category, change.channel, change.is_enabled);
-      }
-      return ok(store.preferences);
-    });
+    notificationPreferencesModule(store.preferences)(api);
   };
 }

@@ -81,6 +81,13 @@ export const E2E_PRINCIPAL_PERMISSIONS: PermissionKey[] = [
   "exams.result.publish",
   "exams.report-card.view",
   "exams.report-card.publish",
+  "communication.thread.view",
+  "communication.thread.oversee",
+  "communication.broadcast.send",
+  "platform.job.view",
+  "platform.notification.view",
+  "communication.notice.view",
+  "communication.notice.publish",
 ];
 
 /**
@@ -169,6 +176,13 @@ export const MAX_LOCK_WINDOW_DAYS = 7;
  */
 export const E2E_COMMS_GUARDIAN_EMAIL = "e2e-comms-guardian@schoolhub.test";
 export const E2E_COMMS_CLASS_TEACHER_EMAIL = "e2e-comms-class-teacher@schoolhub.test";
+/**
+ * Mirrors seed_e2e_data.py's E2E_COMMS_NOTICE_AUTHOR_APPROVER_EMAIL: a custom role holding
+ * notice update and publish together, which no default role does. It replays L57's
+ * sequence in communication-publishing.spec.ts: it resubmits a returned notice and is
+ * refused at publish.
+ */
+export const E2E_COMMS_NOTICE_AUTHOR_APPROVER_EMAIL = "e2e-comms-notice-dual@schoolhub.test";
 /** The comms student's addressable attribute; ids are generated per seed run. */
 export const E2E_COMMS_STUDENT_ADMISSION_NUMBER = "E2E-STUDENT-COMMS";
 

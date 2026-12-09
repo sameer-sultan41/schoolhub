@@ -22,7 +22,7 @@ import {
 import { refundStatusFilter } from "@/services/modules/refunds/refunds-helper";
 import { filterToPick, pickToFilter } from "@/features/fees/shared/filter-values";
 import { REFUND_STATUS_LABEL_KEY } from "@/features/fees/shared/refund-labels";
-import { useCollectionList } from "@/features/fees/shared/use-collection-list";
+import { useCollectionList } from "@/hooks/use-collection-list";
 import { PaymentsListCard } from "./payments-list-card";
 import { ProcessRefundDialog } from "./process-refund-dialog";
 import { RefundDecisionDialog } from "./refund-decision-dialog";

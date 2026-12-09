@@ -13,8 +13,7 @@ import { isOffsetPagination } from "@schoolhub/types";
 import { hideableColumnIds, useDataGridUrlState } from "@/hooks/use-data-grid-url-state";
 import { usePageClamp } from "@/hooks/use-page-clamp";
 import { FILTER_ALL } from "@/lib/constants";
-import { localDateToIso, nextLocalDayToIso } from "@/lib/date-time-input";
-import { toOrdering } from "@/lib/helpers";
+import { localMidnight, toOrdering } from "@/lib/helpers";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type ContactSubmissionRecord } from "@/services";
 import {
@@ -51,8 +50,8 @@ export function useContactInbox(columns: ColumnDef<ContactSubmissionRecord>[]) {
   const page = pagination.pageIndex + 1;
   const pageSize = pagination.pageSize;
   const status = CONTACT_SUBMISSION_STATUSES.find((value) => value === filters.status);
-  const createdFrom = localDateToIso(filters.from) ?? undefined;
-  const createdBefore = nextLocalDayToIso(filters.to) ?? undefined;
+  const createdFrom = filters.from ? localMidnight(filters.from) : undefined;
+  const createdBefore = filters.to ? localMidnight(filters.to, 1) : undefined;
   const params = { page, pageSize, search, ordering, status, createdFrom, createdBefore };
 
   const query = useQuery({

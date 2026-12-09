@@ -139,6 +139,22 @@ export function formatDate(value: string, locale: string = "en"): string {
     : format(parsed, "PPP", { locale: resolveDateFnsLocale(locale) });
 }
 
+/** The instant a `YYYY-MM-DD` day (plus `addDays`) starts at in the viewer's time zone, as an
+ * offset-aware ISO string. A day's exclusive upper bound is `localMidnight(day, 1)` (L60). */
+export function localMidnight(day: string, addDays = 0): string {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(Number(year), Number(month) - 1, Number(date) + addDays).toISOString();
+}
+
+/** An API timestamp as the viewer's own date and time ("Aug 1, 2026, 9:00 AM"); the raw value
+ * when it isn't a date. */
+export function formatDateTime(value: string, locale: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
 /** Humanizes an unlabelled snake_case value, e.g. "on_leave" -> "On leave". Shared by
  * staff (employment fields) and available to any future module with the same need. */
 export function humanizeSnakeCase(value: string): string {
@@ -218,6 +234,12 @@ export function copyMappedFields<T extends object>(
   }
 }
 
+/** A `PATCH` body: `input`'s fields minus the `undefined` ones (`null` stays, to clear a column). */
+export function withoutUndefined(input: object): Record<string, unknown> {
+  const entries: [string, unknown][] = Object.entries(input);
+  return Object.fromEntries(entries.filter(([, value]) => value !== undefined));
+}
+
 /**
  * A grid's sort as the list endpoint's `?ordering=` value: the first sort's API field from
  * `sortFieldMap` (column id -> field), with a `-` prefix when descending. `undefined` (the
@@ -261,4 +283,38 @@ export function saveBlob(blob: Blob, filename: string): void {
   setTimeout(() => {
     URL.revokeObjectURL(url);
   }, 0);
+}
+
+/** The browser's `datetime-local` value is `YYYY-MM-DDTHH:mm`: its first 16 characters. */
+const DATETIME_LOCAL_LENGTH = 16;
+
+/** An API timestamp -> a `datetime-local` input's value, in the viewer's own time zone. */
+export function isoToLocalInput(value: string | null | undefined): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const offsetMs = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offsetMs).toISOString().slice(0, DATETIME_LOCAL_LENGTH);
+}
+
+/** A `datetime-local` value (local wall time) -> an ISO instant, or `null` when blank or invalid. */
+export function localInputToIso(value: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+/** A `date` input's value is `YYYY-MM-DD`: a `datetime-local` value's first 10 characters. */
+export const DATE_INPUT_LENGTH = 10;
+
+/** An API timestamp -> a `date` input's value: the local calendar day it falls on. */
+export function isoToLocalDate(value: string | null | undefined): string {
+  return isoToLocalInput(value).slice(0, DATE_INPUT_LENGTH);
+}
+
+/** A `date` value -> the API's timestamp of that day's local midnight, or `null` when blank or
+ * invalid. A bare `YYYY-MM-DD` would parse as UTC midnight, so the time is added to read it as
+ * local. Wall-clock values use the browser's zone, not the school's (`docs/deferred-work.md`). */
+export function localDateToIso(value: string): string | null {
+  return value === "" ? null : localInputToIso(`${value}T00:00`);
 }

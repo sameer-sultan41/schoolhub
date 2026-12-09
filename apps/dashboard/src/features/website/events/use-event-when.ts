@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
-import { formatDate } from "@/lib/helpers";
+import { formatDate, formatDateTime } from "@/lib/helpers";
 import type { SchoolEventRecord } from "@/services";
 
 /**
@@ -13,10 +13,6 @@ import type { SchoolEventRecord } from "@/services";
 export function useEventWhen() {
   const t = useTranslations("website.events.when");
   const locale = useLocale();
-  const dateTime = useMemo(
-    () => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }),
-    [locale],
-  );
 
   return useCallback(
     (event: Pick<SchoolEventRecord, "starts_at" | "ends_at" | "is_all_day">): string => {
@@ -25,11 +21,11 @@ export function useEventWhen() {
         const end = event.ends_at ? formatDate(event.ends_at, locale) : start;
         return end === start ? t("allDay", { start }) : t("allDayRange", { start, end });
       }
-      const start = dateTime.format(new Date(event.starts_at));
+      const start = formatDateTime(event.starts_at, locale);
       return event.ends_at
-        ? t("range", { start, end: dateTime.format(new Date(event.ends_at)) })
+        ? t("range", { start, end: formatDateTime(event.ends_at, locale) })
         : start;
     },
-    [t, locale, dateTime],
+    [t, locale],
   );
 }

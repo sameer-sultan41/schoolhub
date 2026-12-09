@@ -12,7 +12,7 @@ import {
   isoToLocalInput,
   localDateToIso,
   localInputToIso,
-} from "@/lib/date-time-input";
+} from "@/lib/helpers";
 import type { SchoolEventDetail, SchoolEventInput } from "@/services";
 import { EVENT_LOCATION_MAX } from "@/services/modules/website/school-events/school-events-constant";
 

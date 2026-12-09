@@ -32,6 +32,25 @@ class DeliveryLogSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+#: What only `retrieve` returns: the rendered message and the provider's error text.
+_DETAIL_ONLY = frozenset({"subject", "body", "error_message"})
+
+
+class DeliveryLogRowSerializer(serializers.ModelSerializer):
+    """The list row: no rendered `subject`, `body` or `error_message` (SEC-17.3).
+
+    A list page would otherwise ship every recipient's message text, and the
+    provider's error text, in bulk; `retrieve` returns one full row for triage,
+    to the same key.
+    `recipient_address` is already masked when written (`core.notifications.services.mask_address`).
+    """
+
+    class Meta:
+        model = DeliveryLog
+        fields = [field for field in DeliveryLogSerializer.Meta.fields if field not in _DETAIL_ONLY]
+        read_only_fields = fields
+
+
 class DeliveryReportRowSerializer(serializers.Serializer):
     """One grouped count from `services.report.delivery_report`."""
 

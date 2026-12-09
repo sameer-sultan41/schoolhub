@@ -2532,6 +2532,11 @@ paths:
           type: string
           format: date-time
       - in: query
+        name: created_at__lt
+        schema:
+          type: string
+          format: date-time
+      - in: query
         name: created_at__lte
         schema:
           type: string
@@ -2573,6 +2578,10 @@ paths:
         name: status
         schema:
           type: string
+      - in: query
+        name: template_code
+        schema:
+          type: string
       tags:
       - delivery-logs
       security:
@@ -2582,7 +2591,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedDeliveryLogList'
+                $ref: '#/components/schemas/PaginatedDeliveryLogRowList'
           description: ''
   /api/v1/delivery-logs/{id}:
     get:
@@ -9639,6 +9648,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NotificationTemplatePreview'
+          description: ''
+  /api/v1/notification-templates:defaults:
+    get:
+      operationId: notification_templates_defaults
+      description: |-
+        `GET /notification-templates:defaults` — the platform templates an override replaces.
+
+        Unpaginated and unfiltered: the registry is small, static and holds no tenant data.
+      tags:
+      - notification-templates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformTemplate'
           description: ''
   /api/v1/notifications:
     get:
@@ -19540,9 +19569,9 @@ components:
         audience_type:
           $ref: '#/components/schemas/CommunicationAudienceTypeEnum'
         audience_filter:
+          allOf:
+          - $ref: '#/components/schemas/AudienceFilter'
           nullable: true
-          description: Role slugs / class, section, house, campus ids / user ids for
-            'custom'.
         campus_id:
           type: string
           format: uuid
@@ -19965,6 +19994,39 @@ components:
         * `half_day` - Half day
         * `excused` - Excused
         * `on_leave` - On leave
+    AudienceFilter:
+      type: object
+      description: The `audience_filter` keys `audience.resolve_audience` reads.
+      properties:
+        class_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        section_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        house_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        campus_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        user_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        role_slugs:
+          type: array
+          items:
+            type: string
     BackgroundJob:
       type: object
       properties:
@@ -20062,39 +20124,6 @@ components:
       description: |-
         * `monthly` - Monthly
         * `annual` - Annual
-    BroadcastAudienceFilter:
-      type: object
-      description: The `audience_filter` keys `audience.resolve_audience` reads.
-      properties:
-        class_ids:
-          type: array
-          items:
-            type: string
-            format: uuid
-        section_ids:
-          type: array
-          items:
-            type: string
-            format: uuid
-        house_ids:
-          type: array
-          items:
-            type: string
-            format: uuid
-        campus_ids:
-          type: array
-          items:
-            type: string
-            format: uuid
-        user_ids:
-          type: array
-          items:
-            type: string
-            format: uuid
-        role_slugs:
-          type: array
-          items:
-            type: string
     BroadcastPreview:
       type: object
       description: What a send would do right now.
@@ -20152,8 +20181,8 @@ components:
         Who the broadcast goes to and what it says.
 
         Every targeting id must be a live row of the caller's tenant, else **404**
-        (§11): plain UUIDs, not related fields, because a related field answers an
-        unknown id with a 400 naming it. Needs `tenant_id` in the context.
+        (§11; `audience_serializers.validate_audience_targets`). Needs `tenant_id`
+        in the context.
 
         `validated_data["audience_filter"]` comes back JSON-ready (ids as strings),
         since it is stored on the job and in the audit row as is.
@@ -20161,7 +20190,7 @@ components:
         audience_type:
           $ref: '#/components/schemas/CommunicationAudienceTypeEnum'
         audience_filter:
-          $ref: '#/components/schemas/BroadcastAudienceFilter'
+          $ref: '#/components/schemas/AudienceFilter'
         campus_id:
           type: string
           format: uuid
@@ -20204,7 +20233,7 @@ components:
         audience_type:
           $ref: '#/components/schemas/CommunicationAudienceTypeEnum'
         audience_filter:
-          $ref: '#/components/schemas/BroadcastAudienceFilter'
+          $ref: '#/components/schemas/AudienceFilter'
         campus_id:
           type: string
           format: uuid
@@ -21223,6 +21252,81 @@ components:
       - recipient_address
       - status
       - subject
+      - template_code
+    DeliveryLogRow:
+      type: object
+      description: |-
+        The list row: no rendered `subject`, `body` or `error_message` (SEC-17.3).
+
+        A list page would otherwise ship every recipient's message text, and the
+        provider's error text, in bulk; `retrieve` returns one full row for triage,
+        to the same key.
+        `recipient_address` is already masked when written (`core.notifications.services.mask_address`).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        notification:
+          type: string
+          format: uuid
+          readOnly: true
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/NotificationChannelEnum'
+          readOnly: true
+        template_code:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Template used at render time — a soft reference by code, so
+            it survives the template being edited or removed.
+        provider:
+          type: string
+          readOnly: true
+          nullable: true
+          description: Adapter name, e.g. 'console', 'ses'.
+        provider_message_id:
+          type: string
+          readOnly: true
+          nullable: true
+        recipient_address:
+          type: string
+          readOnly: true
+          description: Email/phone/device token, stored masked — see services.mask_address.
+        status:
+          allOf:
+          - $ref: '#/components/schemas/DeliveryStatusEnum'
+          readOnly: true
+        attempts:
+          type: integer
+          readOnly: true
+        last_attempt_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        delivered_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - attempts
+      - channel
+      - created_at
+      - delivered_at
+      - id
+      - last_attempt_at
+      - notification
+      - provider
+      - provider_message_id
+      - recipient_address
+      - status
       - template_code
     DeliveryReportResponse:
       type: object
@@ -25751,6 +25855,8 @@ components:
         audience_type:
           $ref: '#/components/schemas/CommunicationAudienceTypeEnum'
         audience_filter:
+          allOf:
+          - $ref: '#/components/schemas/AudienceFilter'
           nullable: true
         status:
           allOf:
@@ -25770,12 +25876,18 @@ components:
           type: boolean
         attachments:
           nullable: true
+        submitted_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id); who last sent it for approval.
         approved_by:
           type: string
           format: uuid
           readOnly: true
           nullable: true
-          description: users(id); must differ from created_by.
+          description: users(id); must differ from submitted_by.
         published_at:
           type: string
           format: date-time
@@ -25797,6 +25909,7 @@ components:
       - notice_no
       - published_at
       - status
+      - submitted_by
       - title
       - updated_at
     NoticeRead:
@@ -26417,13 +26530,13 @@ components:
                   type: integer
                 total_pages:
                   type: integer
-    PaginatedDeliveryLogList:
+    PaginatedDeliveryLogRowList:
       type: object
       properties:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/DeliveryLog'
+            $ref: '#/components/schemas/DeliveryLogRow'
         meta:
           type: object
           properties:
@@ -28081,9 +28194,9 @@ components:
         audience_type:
           $ref: '#/components/schemas/CommunicationAudienceTypeEnum'
         audience_filter:
+          allOf:
+          - $ref: '#/components/schemas/AudienceFilter'
           nullable: true
-          description: Role slugs / class, section, house, campus ids / user ids for
-            'custom'.
         campus_id:
           type: string
           format: uuid
@@ -29435,6 +29548,8 @@ components:
         audience_type:
           $ref: '#/components/schemas/CommunicationAudienceTypeEnum'
         audience_filter:
+          allOf:
+          - $ref: '#/components/schemas/AudienceFilter'
           nullable: true
         status:
           allOf:
@@ -29454,12 +29569,18 @@ components:
           type: boolean
         attachments:
           nullable: true
+        submitted_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id); who last sent it for approval.
         approved_by:
           type: string
           format: uuid
           readOnly: true
           nullable: true
-          description: users(id); must differ from created_by.
+          description: users(id); must differ from submitted_by.
         published_at:
           type: string
           format: date-time
@@ -31229,6 +31350,33 @@ components:
       - key
       - sections
       - title
+    PlatformTemplate:
+      type: object
+      description: One platform default from `GET /notification-templates:defaults`
+        (G1).
+      properties:
+        code:
+          type: string
+        channel:
+          $ref: '#/components/schemas/NotificationChannelEnum'
+        subject:
+          type: string
+          nullable: true
+        body:
+          type: string
+        variables:
+          type: array
+          items:
+            type: string
+        description:
+          type: string
+      required:
+      - body
+      - channel
+      - code
+      - description
+      - subject
+      - variables
     PlatformTenantUser:
       type: object
       description: 'A school user the console may impersonate: who, and their roles''

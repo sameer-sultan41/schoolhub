@@ -23,7 +23,7 @@ either this file or `project-status.md`.
     - **Plan-gating of custom domains.** Waits on platform-admin's plan resolver; every school may bind up to five domains until it ships.
     - **Apex custom domains.** Verification requires a CNAME from the domain to `WEBSITE_CNAME_TARGET`, and DNS forbids a CNAME at a zone apex, so a school binds `www.myschool.tld`, not `myschool.tld`. Accepting an apex needs an A/ALIAS check against the edge's addresses, which depends on the real edge provider above.
     - **Disabling a custom domain without deleting it.** `custom_domains.status` has `disabled`, but no route sets it in v1 (the module doc's §16 has no disable action); remove the domain instead, and re-add it to restore it.
-    - **Terraform names settings modules that do not exist** (infra-owned). `infra/terraform/envs/production/main.tf` sets `DJANGO_SETTINGS_MODULE = "config.settings.production"` and staging sets `config.settings.staging`, but `apps/api/config/settings/` has only `base`, `dev`, `prod` and `test`, so either environment would fail at boot. Fixing it belongs in an infra PR (`infra/AGENTS.md` governs Terraform), not this one. **Handled:** `WEBSITE_CNAME_TARGET`, which `prod.py` requires at boot, is a required `website_cname_target` variable in both environments (validated as an FQDN), and `NUM_PROXIES` is wired from `num_proxies`. Still a **boot blocker**: the settings-module name above. Still **feature blockers** (the API boots, the public site is dark or stale): `WEBSITE_MACHINE_TOKENS`, `WEBSITE_REVALIDATE_URL` and `WEBSITE_REVALIDATE_SECRET` (see "Terraform wiring for the public website" below).
+    - ~~**Terraform names settings modules that do not exist**~~ **Closed by the website launch-infra PR** (plan `docs/superpowers/plans/2026-11-23-website-launch-infra.md`): both environments run `config.settings.prod`, and a `repo-hygiene` check fails when Terraform names a settings module with no file. The website feature blockers are closed by the same PR (below).
   - **Coordination note for the platform-admin session** (handoff from `website-cms` PR D; nothing here blocks either module):
     - **`custom_domains` and `custom_domain_routes` live in `website_cms`**, not platform-admin. Ownership moved because the claim lifecycle (DNS verification, the route table the renderer resolves, revalidation and the domain notifications) is website behaviour, and `core/` and platform-admin must not import `website_cms`. Platform-admin's docs carry the same note (`platform-admin.md` §6, §15, §18; `tenancy.md`).
     - **`provision_tenant` may call `website_cms.settings.services.ensure_default_site(tenant)`** so a new school has a default site at once; until then it is created on the first CMS write.
@@ -38,7 +38,7 @@ either this file or `project-status.md`.
   - **`provision_tenant` calling `ensure_default_site`.** Until platform-admin ships it, the default site is created on the first CMS write.
   - **Editable SEO `structured_data` (JSON-LD).** Read-only through the API, and the renderer does not emit it. The renderer's escaping exists since PR E (`apps/website/src/lib/json-ld.ts` escapes `<`, `>`, `&`, U+2028 and U+2029, used for the news and event JSON-LD); making the field writable still needs a JSON Schema for the allowed JSON-LD types, since free JSON is stored content no school should hand-write.
   - **Dashboard news, events and gallery screens (PR G)**:
-    - **Wall-clock times are read in the browser's time zone.** An event's start and end, and an all-day event's day, are entered and shown in the viewer's own zone (`apps/dashboard/src/lib/date-time-input.ts`) because the dashboard does not yet know the school's zone. An event entered from another zone shifts by the difference, and an all-day event can land on the adjacent day. Read the tenant's time zone once the dashboard has it, and convert with it.
+    - **Wall-clock times are read in the browser's time zone.** An event's start and end, and an all-day event's day, are entered and shown in the viewer's own zone (`isoToLocalInput`/`localDateToIso` in `apps/dashboard/src/lib/helpers.ts`) because the dashboard does not yet know the school's zone. An event entered from another zone shifts by the difference, and an all-day event can land on the adjacent day. Read the tenant's time zone once the dashboard has it, and convert with it.
     - **An upload whose item create fails leaves a private file behind.** A gallery photo is uploaded (`POST /files`, PUT, `:confirm`) before its item is created; if the create is refused, the confirmed file stays, private and unreferenced. Sweep unreferenced `website.media` files on a schedule, or create the item from a pending upload in one call.
     - **A photo's description is required only by the dashboard.** `gallery/item_services.py::_validate_item` accepts an empty `alt_text`; a server rule (422) would hold every client to it.
     - **Linking an album to an event** (`school_event_id`) is not offered in the album form; the API supports it (`invalid_event`).
@@ -118,7 +118,7 @@ either this file or `project-status.md`.
   - **Preview of an unpublished or maintenance site.** `RenderPage` returns `UnavailableNotice` before any page read, so the renderer can't preview a site that isn't live, though the API allows it.
   - **The preview token is in the editor's link.** `POST …:preview` returns `/api/preview?token=…` (`pages/viewset.py`), so for its 600 s life the token can appear in the renderer's access log and the browser's history; the renderer → API hop is header-only. A POST-based hand-off (or a one-time code exchanged for the token) would keep it out of URLs.
   - **External-host logos load unoptimised.** `branding.logo_url` may be any https host, so the navigation logo bypasses `next/image`'s optimiser instead of widening its allow-list. Serving logos through the API's file route would let them be optimised.
-  - **Image config is fixed at build time.** `images.remotePatterns` (from `NEXT_PUBLIC_API_ORIGIN`) and `WEBSITE_IMAGES_UNOPTIMIZED` are read when `next build` loads `next.config.ts`. `apps/website/Dockerfile` sets no build args, so an image built without `NEXT_PUBLIC_API_ORIGIN` allows no remote image and posts the contact form to its own origin. The deploy pipeline must pass it at build; the Terraform wiring note below should carry it.
+  - ~~**Image config is fixed at build time.**~~ **Closed by the website launch-infra PR.** The one build input is `WEBSITE_IMAGE_HOSTNAME` (the exact list `api.<prod domain>,api.staging.<prod domain>`), the same value for every environment; the contact form's origin is the runtime `API_PUBLIC_ORIGIN`, passed as a prop. The Dockerfile takes it as its one build argument and CI builds the runner image.
   - **The custom-domain redirect is a 308**, not a 301 (`permanentRedirect` in the root layout; a layout cannot return a 301). Both are permanent; a literal 301 needs a route-level response.
   - **`header_config` and `footer_config` are not rendered.** They have no schema yet (PR A); the renderer reads menus and social links only.
   - **Duplicate menu items warn in React.** Navigation keys are `href` plus label; two identical items in one menu are not unique.
@@ -127,28 +127,54 @@ either this file or `project-status.md`.
 - **`NUM_PROXIES` is now required, and operators must set the real hop count.** Production
   refuses to boot without `NUM_PROXIES` (`0` means no proxy), and the production and staging
   Terraform take a required `num_proxies` input with no default. DRF's throttles and
-  `core.api.client_ip.client_ip` (the stored `contact_submissions.ip` and the audit log, which used to take the spoofable left-most entry) both honour it. What remains is operational: the example
-  `num_proxies = 2` assumes CloudFront then the ALB, and each environment must confirm its real
-  chain. A wrong value is not detected by the boot check (too small records a proxy's address,
-  too large trusts a client-supplied `X-Forwarded-For` entry). It blocks launching the public
-  site until set. An unset value in dev and test keeps keying on the raw header.
+  `core.api.client_ip.client_ip` (the stored `contact_submissions.ip` and the audit log) both
+  honour it. The ALB now accepts CloudFront only, so `num_proxies = 2` matches the Terraform as
+  written. What remains is operational: each environment must confirm its real chain is
+  CloudFront then the ALB before launch. A wrong value is not detected by the boot check (too
+  small records a proxy's address, too large trusts a client-supplied `X-Forwarded-For` entry).
+  An unset value in dev and test keeps keying on the raw header.
 
-- **LAUNCH BLOCKER: restrict the ALB to CloudFront before trusting `num_proxies = 2`.** The
-  value is safe only once the ALB accepts traffic from CloudFront alone: the origin-facing
-  managed prefix list on the ALB security group, or a CloudFront custom origin header checked by
-  an ALB listener rule. Until then anyone connecting to the ALB directly controls
-  `X-Forwarded-For`, so the per-IP limits (public form, login, password reset, invitations,
-  payment-callback failures) and the stored audit and contact IPs are spoofable.
-  ([ADR-0039](decisions/0039-public-content-api.md) Consequences.)
+- ~~**LAUNCH BLOCKER: restrict the ALB to CloudFront before trusting `num_proxies = 2`.**~~
+  **Closed by the website launch-infra PR.** The ALB security group admits HTTPS from the
+  `com.amazonaws.global.cloudfront.origin-facing` managed prefix list only, and the port-80
+  listener is gone. Operators check the `L-0EA8095F` quota (≥ 55) before the first apply
+  (`infra/terraform/README.md`). ([ADR-0039](decisions/0039-public-content-api.md) Consequences.)
+  The prefix list admits every customer's CloudFront distribution, so the listener also
+  forwards only requests carrying our distribution's secret `X-Origin-Verify` header and
+  answers everything else with 403 (`docs/06-security/security.md` SEC-16).
 
-- **Terraform wiring for the public website is incomplete** (feature blockers: the API boots
-  without these). The API container needs `WEBSITE_MACHINE_TOKENS`, `WEBSITE_REVALIDATE_URL`
-  (the renderer's internal origin) and `WEBSITE_REVALIDATE_SECRET` (both secrets as
-  `api_secrets` ARNs); the renderer task needs `WEBSITE_MACHINE_TOKEN` and the same revalidate
-  secret, and its image build needs `NEXT_PUBLIC_API_ORIGIN` as a build argument (it is
-  inlined). Until wired, staging and production sites are dark (the renderer's reads get 401
-  and fail closed) and revalidation is a no-op. `WEBSITE_CNAME_TARGET`, the one website setting
-  the API needs to boot, is wired (`website_cname_target`).
+- ~~**Terraform wiring for the public website is incomplete**~~ **Closed by the website
+  launch-infra PR.** Three required ARNs per environment (`website_machine_tokens_arn`,
+  `website_machine_token_arn`, `website_revalidate_secret_arn`) reach the API and the renderer;
+  `WEBSITE_REVALIDATE_URL` is `https://<platform_domain>/api/revalidate` through CloudFront; the
+  renderer reads `API_BASE_URL`, `API_PUBLIC_ORIGIN` and `PLATFORM_DOMAIN` at runtime. Nothing
+  is applied yet: the real secret ARNs, domains and `website_cname_target` are operator inputs.
+
+- **Website launch-infra follow-ups** (plan `docs/superpowers/plans/2026-11-23-website-launch-infra.md`):
+  - **Multi-task revalidation.** `revalidateTag()` invalidates one renderer task only (Next 16
+    self-hosting docs), so the other tasks serve content up to `CONTENT_REVALIDATE_SECONDS`
+    (300 s) stale after a publish. The fix is the singular `cacheHandler` (with
+    `cacheMaxMemorySize: 0`) backed by shared storage, implementing `refreshTags`/`updateTags`,
+    which means giving the renderer Redis access. It is a renderer design change.
+  - **The dashboard image is per-environment.** `NEXT_PUBLIC_API_BASE_URL` and
+    `NEXT_PUBLIC_PLATFORM_DOMAIN` are inlined at its build (the client `login-form.tsx` and
+    `forgot-password-form.tsx` read them, as do `next.config.ts`'s rewrites), so it cannot yet be
+    promoted unchanged the way the renderer now is. It needs the same runtime treatment.
+  - **Terraform sets neither `CORS_ALLOWED_ORIGINS` nor `CSRF_TRUSTED_ORIGINS`.** `prod.py`
+    defaults both to `[]`. Tenant-origin CORS for the public form goes through
+    `website_cms.cors`, but the dashboard's cross-origin calls to `api.<domain>` and any
+    CSRF-checked POST need them.
+  - **The ALB reuses the CloudFront certificate**, issued in us-east-1. That works only while
+    `aws_region = "us-east-1"`; any other region needs a regional ACM certificate for the ALB.
+  - **Tenant slugs are not validated against reserved subdomain labels.** `sites` (the
+    custom-domain CNAME target), `www`, `api` and the rest are refused only by host resolution
+    (`website_cms.hosts`, the renderer's `RESERVED_LABELS`), so a school created with such a slug
+    exists but its site never resolves. When platform-admin's provisioning lands: move
+    `RESERVED_SUBDOMAIN_LABELS` to `core/tenancy/hosts.py`, add a `Tenant.slug` validator that
+    refuses them, and have `website_cms.constants` re-export the set (`core` cannot import an app,
+    ADR-0013). `platform-admin.md` §11 already states the rule.
+  - **`SizeRestrictions_BODY` (8 KB) on webhook bodies.** The production WAF's common rule set
+    blocks bodies over 8 KB; a bulk publish with a long tag list could exceed it.
 
 - **TOTP MFA, what platform-admin PR A leaves out** (Task 2, `apps/api/core/rbac/mfa.py`,
   auth-and-rbac §1). v1 builds the shared TOTP machinery and enforces it for platform users only.
@@ -1725,18 +1751,65 @@ period_id)` — a cell in a weekly grid whose times come from the period it
     the job's unique index rather than a replay. A length check in `core.idempotency` closes the
     first for every endpoint.
 
-- **Communication PR D built only the threads, oversight and broadcast screens**
-  (`docs/03-modules/communication.md` §20, "Built (PR D)"). The API for the rest of the module
-  is built, but the dashboard has no screen for any of it, and `/communication` offers only
-  Messages, Oversight and Broadcast:
-  - **Announcements**: draft, edit, delete, and publish or schedule (`/announcements`,
-    `:publish`).
-  - **Notices**: draft, submit, the publish-approval gate (the approver must not be the drafter),
-    return to draft, acknowledgment and the A4 PDF (`/notices` and its actions).
-  - **Notification template overrides**, with their preview (`/notification-templates`,
-    `:preview`).
-  - **A user's notification preferences** (`/notification-preferences`).
-  - **The delivery logs and their summary report** (`/delivery-logs`, `:summary`).
+- **Check `fees_finance.Expense`'s approval gate for the notice resubmit hole (L57).**
+  `expenses_approver_is_not_the_submitter` compares `approved_by` with `created_by`, as the
+  notice CHECK did until the communication staff-screens PR 0 (`fix/communication-publish-rules`)
+  moved it to a `submitted_by` stamped on every `:submit`. If an expense can be sent back and
+  resubmitted by someone other than its creator, the same hole exists there: the resubmitter
+  could approve their own submission. Check whether such a path exists; if it does, stamp the
+  submitter on every submit and compare with it in the service and the CHECK, as notices now do.
+
+- **Delivery-log export (G9).** `communication.delivery-log.export` is registered, but no
+  endpoint exports the log, so the Delivery logs tab has no export button. Needs a job and a
+  file, through the shared `useJobFileDownload`.
+
+- **Recipient names in the delivery log (G10).** A row names only the masked address and the
+  `notification` id. Naming the recipient needs a join through `notifications.user_id` to the
+  user's name without an N+1.
+
+- **Template overrides in other languages (G13).** `NotificationTemplateOverride.locale` exists,
+  but the Templates tab edits `en` overrides only and says so; an `ur` row would render nowhere
+  the screen shows.
+
+- **Previewing unsaved template text (G14).** `:preview` renders a saved override only, so the
+  editor offers Preview after saving. A write-free preview of a request body would let an author
+  check text before saving.
+
+- **Which channels can deliver yet.** The My notifications matrix shows every channel; SMS, push
+  and WhatsApp have no adapter, so a switch on them changes nothing today. No endpoint lists the
+  channels with an adapter (`core.notifications.adapters.available_channels`) outside the
+  broadcast preview, and a client copy would go stale when one ships. An endpoint, or a field on
+  `/notification-preferences`, would let the matrix mark them.
+
+- **Announcement scheduling (G3).** `publish_at` is stored but `:publish` publishes at once and
+  nothing moves `draft → scheduled → published`; there is no Beat sweep. The form does not offer
+  `publish_at`. Needs a status transition, an at-most-once sweep and its tests.
+
+- **Archiving announcements and notices (G4).** Both status enums have `archived` and the status
+  filters list it, but nothing writes it. Who may archive, and whether it hides a row from the
+  website feed, is undefined in the spec.
+
+- **A comment on a notice's return to draft (G7).** §7 and the docstring say "with comments";
+  `:return-to-draft` takes no body. Needs a column, a migration and the audit; the dialog then
+  gains a comment field.
+
+- **Rich text for announcement and notice bodies (G15).** The model calls the body sanitized
+  HTML/Markdown, but nothing sanitizes it. The dashboard writes and renders plain text
+  (`whitespace-pre-wrap`, never `dangerouslySetInnerHTML`) until a server sanitizer and an
+  editor exist.
+
+- **More audiences on announcements and notices (U5).** `custom` (no endpoint lists guardians,
+  students and staff together by name), `staff` narrowed by `role_slugs` (no tenant role list
+  endpoint) and `students`/`guardians` narrowed by `house_ids` are not offered. A saved `custom`
+  audience opens in the form with no type chosen.
+
+- **Attachments on announcements and notices.** Both models take `attachments`; the forms do
+  not offer an upload.
+
+- **Counts on the announcements and notices screens.** The plan's stat chips (drafts,
+  published) and "Waiting for approval: N" need a total, and both lists use the default
+  `CursorPagination`, which reports none. Moving them to `CountedCursorPagination` (both are
+  bounded by one school's size) would add `total_count`; until then the toolbars show no counts.
 
 - **Parent portal PR B (guardian uploads, leave, vouchers, change password) left these out**
   (`docs/03-modules/parent-portal.md` §20).

@@ -367,6 +367,10 @@ E2E_PRINCIPAL_PERMISSIONS = [
     "communication.broadcast.send",
     "platform.job.view",
     NOTIFICATION_VIEW,
+    # §4's notice approver: the live publishing spec returns a submitted notice to draft
+    # as this identity (communication-publishing.spec.ts).
+    "communication.notice.view",
+    "communication.notice.publish",
 ]
 # A `class_teacher` identity, and it exists for one reason: **§4 grants
 # `attendance.student-attendance.mark` to `teacher`/`class_teacher` and to nobody
@@ -514,6 +518,20 @@ E2E_COMMS_CLASS_TEACHER_EMPLOYEE_NUMBER = "E2E-CLASS-TEACHER-1"
 E2E_COMMS_STUDENT_ADMISSION_NUMBER = "E2E-STUDENT-COMMS"
 E2E_COMMS_STUDENT_NAME = ("E2E", "Student Comms")
 
+# A custom role holding both halves of the notice approval gate. No default role does
+# (§4: authors `school_admin`, publishers `principal`/`school_owner`), so only a custom
+# role lets the live spec replay L57's sequence: the owner submits, the principal returns
+# it, this identity resubmits and is refused at publish while the owner may approve.
+E2E_COMMS_NOTICE_AUTHOR_APPROVER_EMAIL = "e2e-comms-notice-dual@schoolhub.test"
+E2E_NOTICE_AUTHOR_APPROVER_ROLE_SLUG = "e2e-notice-author-approver"
+E2E_NOTICE_AUTHOR_APPROVER_PERMISSIONS = [
+    "communication.notice.view",
+    "communication.notice.create",
+    "communication.notice.update",
+    "communication.notice.publish",
+    NOTIFICATION_VIEW,
+]
+
 
 class Command(BaseCommand):
     help = (
@@ -641,6 +659,21 @@ class Command(BaseCommand):
             first_name=E2E_COMMS_CLASS_TEACHER_NAME[0],
             last_name=E2E_COMMS_CLASS_TEACHER_NAME[1],
             scope=RecordScope.ASSIGNED,
+        )
+
+        notice_dual_role = ensure_role_with_permissions(
+            tenant,
+            E2E_NOTICE_AUTHOR_APPROVER_ROLE_SLUG,
+            "Notice author and approver",
+            E2E_NOTICE_AUTHOR_APPROVER_PERMISSIONS,
+        )
+        ensure_seed_user(
+            tenant,
+            notice_dual_role,
+            email=E2E_COMMS_NOTICE_AUTHOR_APPROVER_EMAIL,
+            password=E2E_ADMIN_PASSWORD,
+            first_name="E2E",
+            last_name="Notice Author Approver",
         )
 
         exam_staff_role = ensure_role_with_permissions(

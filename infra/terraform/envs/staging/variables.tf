@@ -81,6 +81,21 @@ variable "integrations_encryption_keys_arn" {
   type        = string
 }
 
+variable "website_machine_tokens_arn" {
+  description = "Secrets Manager ARN holding WEBSITE_MACHINE_TOKENS for the API: every live website renderer token, comma-separated, newest first. See infra/runbooks/rotate-website-secrets.md."
+  type        = string
+}
+
+variable "website_machine_token_arn" {
+  description = "Secrets Manager ARN holding the renderer's current WEBSITE_MACHINE_TOKEN, which must be one of the tokens in website_machine_tokens_arn. See infra/runbooks/rotate-website-secrets.md."
+  type        = string
+}
+
+variable "website_revalidate_secret_arn" {
+  description = "Secrets Manager ARN holding the shared HMAC secret for the revalidation webhook: the API's WEBSITE_REVALIDATE_SECRET and the renderer's REVALIDATE_WEBHOOK_SECRET. See infra/runbooks/rotate-website-secrets.md."
+  type        = string
+}
+
 variable "app_database_url_arn" {
   description = "Secrets Manager ARN holding the application DATABASE_URL — the schoolhub_app role, through PgBouncer. Never the master URL."
   type        = string
@@ -96,6 +111,18 @@ variable "alarm_sns_topic_arns" {
   description = "SNS topics for CloudWatch alarms. Staging alarms notify a channel; they do not page."
   type        = list(string)
   default     = []
+}
+
+variable "origin_verify_versions" {
+  description = "Generations of the CloudFront-to-ALB origin header secret the ALB accepts. [\"1\"] normally; two only mid-rotation (infra/runbooks/rotate-origin-verify-header.md)."
+  type        = list(string)
+  default     = ["1"]
+}
+
+variable "origin_verify_active_version" {
+  description = "The origin header generation CloudFront sends; one of origin_verify_versions."
+  type        = string
+  default     = "1"
 }
 
 variable "tags" {

@@ -18,7 +18,9 @@ from apps.communication.template_overrides.filters import NotificationTemplateOv
 from apps.communication.template_overrides.serializers import (
     NotificationTemplateOverrideSerializer,
     NotificationTemplatePreviewSerializer,
+    PlatformTemplateSerializer,
 )
+from apps.communication.template_overrides.services.defaults import platform_defaults
 from apps.communication.template_overrides.services.resolve import template_from_override
 from core.api.viewsets import TenantScopedViewSetMixin
 
@@ -41,8 +43,22 @@ class NotificationTemplateOverrideViewSet(TenantScopedViewSetMixin, viewsets.Mod
         "partial_update": "communication.template.update",
         "destroy": "communication.template.update",
         "preview": "communication.template.view",
+        "defaults": "communication.template.view",
     }
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    @extend_schema(
+        request=None,
+        responses={200: PlatformTemplateSerializer(many=True)},
+        operation_id="notification_templates_defaults",
+        tags=["notification-templates"],
+    )
+    def defaults(self, request: Request) -> Response:
+        """`GET /notification-templates:defaults` — the platform templates an override replaces.
+
+        Unpaginated and unfiltered: the registry is small, static and holds no tenant data.
+        """
+        return Response(PlatformTemplateSerializer(platform_defaults(), many=True).data)
 
     @extend_schema(request=None, responses={200: NotificationTemplatePreviewSerializer})
     def preview(self, request: Request, pk: str | None = None) -> Response:

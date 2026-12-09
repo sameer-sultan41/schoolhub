@@ -345,17 +345,6 @@ export type {
   PortalStudent,
 } from "./modules/parent-portal";
 export type {
-  NotificationCategory,
-  NotificationPriority,
-  NotificationRecord,
-  NotificationsQuery,
-} from "./modules/notifications";
-export type { NoticeRead, NoticeType, PortalNoticeRecord } from "./modules/notices";
-export type {
-  NotificationChannel,
-  NotificationPreferenceRow,
-} from "./modules/notification-preferences";
-export type {
   FeeInvoiceLineRecord,
   FeeInvoiceRecord,
   FeeInvoicesQuery,
@@ -404,5 +393,5 @@ export type {
   StudentStatementEntry,
 } from "./modules/finance-reports";
 
-/** The website CMS domains' types (`./website-types`, kept apart for the 400-line cap). */
-export type * from "./website-types";
+/** The website CMS domains' types (`./types-website`, kept apart for the 400-line cap). */
+export type * from "./types-website";

@@ -1,5 +1,4 @@
-import { isoToLocalInput, localInputToIso } from "@/lib/date-time-input";
-import { copyMappedFields } from "@/lib/helpers";
+import { copyMappedFields, isoToLocalInput, localInputToIso } from "@/lib/helpers";
 import { DEFAULT_SUBJECT_WEIGHTAGE, EXAM_SUBJECTS_BODY_FIELDS } from "./exam-subjects-constant";
 import type { ExamSubjectFormValues } from "./exam-subjects.schema";
 import type { ExamSubjectGroup, ExamSubjectInput, ExamSubjectRecord } from "./exam-subjects-type";
@@ -83,13 +82,4 @@ export function groupByClass(rows: readonly ExamSubjectRecord[]): ExamSubjectGro
     groups.set(row.class_id, group);
   }
   return [...groups.values()];
-}
-
-/** An API timestamp as the viewer's own date and time ("Aug 1, 2026, 9:00 AM"); the raw value
- * when it isn't a date. */
-export function formatDateTime(value: string, locale: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
