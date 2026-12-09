@@ -22,9 +22,9 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { Paths } from "@/config/paths";
-import { env } from "@/lib/env";
 import { NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
 import { parseTenantSlug } from "@/lib/host";
+import { useRuntimeConfig } from "@/providers/runtime-config-provider";
 import { ApiError, Services } from "@/services";
 import {
   createForgotPasswordSchema,
@@ -39,6 +39,7 @@ import { AuthPageHeader } from "./auth-page-header";
  */
 export function ForgotPasswordForm() {
   const t = useTranslations("auth.forgotPassword");
+  const { platformDomain } = useRuntimeConfig();
   const tErrors = useTranslations("errors");
   const tCommon = useTranslations("common");
   const router = useRouter();
@@ -89,10 +90,7 @@ export function ForgotPasswordForm() {
                 setFormError(null);
                 // The tenant comes from the subdomain, as on the sign-in form; `window` is
                 // safe here since this only runs in response to a real submit.
-                const school = parseTenantSlug(
-                  window.location.hostname,
-                  env.NEXT_PUBLIC_PLATFORM_DOMAIN,
-                );
+                const school = parseTenantSlug(window.location.hostname, platformDomain);
                 if (!school) {
                   setFormError(t("noSchool"));
                   return;

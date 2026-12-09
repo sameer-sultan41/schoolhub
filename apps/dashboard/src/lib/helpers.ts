@@ -2,7 +2,7 @@ import type { SortingState } from "@tanstack/react-table";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 import { enUS } from "date-fns/locale";
 import type { Locale } from "date-fns";
-import { isSupportedLocale, type SupportedLocale } from "./env";
+import { isSupportedLocale, type SupportedLocale } from "./locale";
 import { Regex } from "./regex";
 
 /**

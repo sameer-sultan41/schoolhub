@@ -37,6 +37,26 @@ describe("auth", () => {
     expect(mockClientConfigs[1]?.baseUrl).toBe("/api/auth");
   });
 
+  it("apiClient sends to the runtime apiBaseUrl", async () => {
+    await import("../auth");
+    const { setRuntimeConfig } = await import("../runtime-config");
+    const { ApiClient } = jest.requireActual<typeof ApiClientModule>("@schoolhub/api-client");
+    // Only the URL matters; a rejected fetch keeps this free of jsdom's missing Response.
+    const fetchImpl = jest.fn().mockRejectedValue(new TypeError("offline"));
+    const direct = mockClientConfigs[0];
+    if (!direct) throw new Error("the direct client was not created");
+    // The real transport over the config auth.ts passed, so the URL is what a browser would call.
+    const client = new ApiClient({ baseUrl: direct.baseUrl, fetchImpl });
+
+    setRuntimeConfig({ apiBaseUrl: "https://api.one.example/api/v1", platformDomain: "one" });
+    await expect(client.get("/students")).rejects.toThrow();
+    setRuntimeConfig({ apiBaseUrl: "https://api.two.example/api/v1", platformDomain: "two" });
+    await expect(client.get("/students")).rejects.toThrow();
+
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe("https://api.one.example/api/v1/students");
+    expect(fetchImpl.mock.calls[1]?.[0]).toBe("https://api.two.example/api/v1/students");
+  });
+
   describe("setUnauthorizedHandler", () => {
     it("lets the app override the default 401 handler", async () => {
       const { setUnauthorizedHandler, accessTokenStore } = await import("../auth");

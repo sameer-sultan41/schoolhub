@@ -32,6 +32,8 @@ export const Regex = {
   NON_SLUG_CHARACTERS: /[^a-z0-9]+/g,
   /** A hyphen at either end. Global: use with `replace`. */
   EDGE_HYPHENS: /^-+|-+$/g,
+  /** A URL path separator, either slash — e.g. splitting a decoded path into its segments. */
+  PATH_SEPARATOR: /[/\\]/,
   /** A colour as data stores it, `#RGB` or `#RRGGBB` — mirrors the API's `HEX_COLOR`
    * (`school_settings/serializers.py`). */
   HEX_COLOR: /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/,

@@ -41,11 +41,18 @@ ENV PATH=$PNPM_HOME:$PATH
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable pnpm
+# Build-only placeholders, not secrets: src/lib/env.ts validates these when `next build`
+# evaluates route modules. They are never read at runtime: every value is server env, read
+# per process, so the image builds once and is promoted unchanged. The grep after the
+# build fails it if either placeholder was inlined into the output.
+ENV API_BASE_URL=https://api.build.invalid/api/v1
+ENV PLATFORM_DOMAIN=build.invalid
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=deps /app/apps/dashboard/node_modules ./apps/dashboard/node_modules
 COPY --from=deps /app/packages ./packages
 COPY . .
 RUN pnpm --filter @schoolhub/dashboard build
+RUN test -d apps/dashboard/.next && ! grep -rIl 'build.invalid' apps/dashboard/.next
 
 FROM ${NODE_IMAGE} AS runner
 WORKDIR /app

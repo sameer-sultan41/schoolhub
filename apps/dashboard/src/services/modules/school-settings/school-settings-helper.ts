@@ -1,6 +1,6 @@
 import type { TenantBranding } from "@schoolhub/types";
 
-import { isSupportedLocale, SUPPORTED_LOCALES } from "@/lib/env";
+import { isSupportedLocale, SUPPORTED_LOCALES } from "@/lib/locale";
 import { PRIMARY_COLOR_KEY } from "./school-settings-constant";
 import type { SchoolProfileFormValues } from "./school-settings.schema";
 import type { SchoolSettingsRecord, SchoolSettingsUpdate } from "./school-settings-type";

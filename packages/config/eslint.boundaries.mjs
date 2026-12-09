@@ -36,9 +36,11 @@ export function restrictedImports(files, patterns, extra = {}) {
 }
 
 export const PROCESS_ENV = {
-  // `process.env` and `process["env"]`.
+  // `process.env` and `process["env"]`, except `process.env.NEXT_RUNTIME`: a constant Next
+  // defines per bundle (nodejs/edge), not configuration, which `instrumentation.ts` must read.
   selector:
-    "MemberExpression[object.name='process']:matches([property.name='env'], [property.value='env'])",
+    "MemberExpression[object.name='process']:matches([property.name='env'], [property.value='env'])" +
+    ":not(MemberExpression[computed=false][property.name='NEXT_RUNTIME'] > MemberExpression)",
   message:
     "Read configuration through the app's typed env module (src/lib/env.ts), not process.env (ADR-0014).",
 };

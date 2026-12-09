@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { SUPPORTED_LOCALES } from "@/lib/env";
+import { SUPPORTED_LOCALES } from "@/lib/locale";
 import { Regex } from "@/lib/regex";
 import {
   SCHOOL_CURRENCY_LENGTH,
