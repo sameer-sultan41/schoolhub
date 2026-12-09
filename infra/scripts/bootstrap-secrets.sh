@@ -281,7 +281,7 @@ if [ "${PHASE}" = "pre-apply" ]; then
     esac
     unset value
   done
-  log "not generated (external values, add them by hand): ${PREFIX}/sentry/dsn (sentry_dsn_arn), ${PREFIX}/payments/gateway (payment_gateway_secret_arn, production only)"
+  log "not generated (external values, add them by hand): ${PREFIX}/sentry/dsn (sentry_dsn_arn), ${PREFIX}/turnstile/secret-key (turnstile_secret_key_arn), ${PREFIX}/payments/gateway (payment_gateway_secret_arn, production only)"
   print_tfvars
   exit 0
 fi

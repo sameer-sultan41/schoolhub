@@ -50,6 +50,11 @@ the `production` Environment's approval.
       went out first and the API or dashboard fails boot on the missing secret: run step (1),
       set the tfvars ARN and apply, then redeploy the same SHA. Rotation:
       [`rotate-dashboard-client-ip-secrets.md`](rotate-dashboard-client-ip-secrets.md).
+- [ ] **New production-required secret (`turnstile/secret-key`), first deploy only.**
+      `prod.py` refuses to boot without `TURNSTILE_SECRET_KEY` (ADR-0041). Before the first deploy
+      of a SHA that contains it: create the Secrets Manager secret `schoolhub-<env>/turnstile/secret-key`
+      (the secret of that environment's own widget, registered for its platform domain; Cloudflare's
+      test keys cannot pass the hostname and action checks), add its ARN as `turnstile_secret_key_arn` to that env's tfvars, and have a human apply Terraform.
 
 The skill's [`preconditions.md`](../../.claude/skills/schoolhub-deploy/preconditions.md) has
 the command and pass rule for each production check.

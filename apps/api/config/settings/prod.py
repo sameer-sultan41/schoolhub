@@ -7,6 +7,7 @@ from django.core.exceptions import ImproperlyConfigured
 
 from config.settings.base import *
 from config.settings.base import (
+    CAPTCHA_PROVIDER,
     DASHBOARD_CLIENT_IP_SECRET_MIN_LENGTH,
     WEBSITE_DNS_VERIFIER,
     env,
@@ -26,6 +27,13 @@ API_PUBLIC_URL = env("API_PUBLIC_URL")
 # The fake verifier activates any `*.test` domain without DNS; never in production.
 if WEBSITE_DNS_VERIFIER == "fake":
     raise ImproperlyConfigured("WEBSITE_DNS_VERIFIER=fake is for development and tests only.")
+# The fake verifier passes the token "pass"; never in production.
+if CAPTCHA_PROVIDER == "fake":
+    raise ImproperlyConfigured("CAPTCHA_PROVIDER=fake is for development and tests only.")
+# Required: without it every public form fails closed. Each environment holds its own widget's.
+TURNSTILE_SECRET_KEY = env("TURNSTILE_SECRET_KEY")
+if not TURNSTILE_SECRET_KEY:
+    raise ImproperlyConfigured("TURNSTILE_SECRET_KEY must hold the Turnstile widget's secret.")
 # Required: with no CNAME target every custom domain fails verification, and lapses.
 WEBSITE_CNAME_TARGET = env("WEBSITE_CNAME_TARGET")
 if not WEBSITE_CNAME_TARGET:
