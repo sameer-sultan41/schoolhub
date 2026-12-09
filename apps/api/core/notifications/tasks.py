@@ -53,7 +53,9 @@ def deliver_notifications(self, *, tenant_id: str, notification_ids: list[str]) 
                 notification_id__in=ids, status=DeliveryStatus.QUEUED
             ).select_related("notification")
         )
-        addresses = resolve_addresses([d.notification.user_id for d in deliveries])
+        addresses = resolve_addresses(
+            [d.notification.user_id for d in deliveries if d.notification.user_id is not None]
+        )
 
     sent = failed = 0
     retryable = False
@@ -81,7 +83,12 @@ def _attempt(tenant_id: uuid.UUID, delivery: DeliveryLog, addresses: dict[uuid.U
     succeed on a second attempt — a missing adapter never will.
     """
     notification = delivery.notification
-    address = addresses.get(notification.user_id) or str(notification.user_id)
+    # An external recipient's address lives only on its row (ADR-0042), so every
+    # attempt, retries included, reads it from there rather than from the task payload.
+    if notification.user_id is None:
+        address = notification.recipient_email or ""
+    else:
+        address = addresses.get(notification.user_id) or str(notification.user_id)
 
     try:
         adapter = get_adapter(delivery.channel)

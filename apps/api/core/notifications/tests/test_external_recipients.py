@@ -169,6 +169,8 @@ class RecipientShapeTests(ExternalRecipientTestCase):
 
         self.assertEqual(Recipient(user_id=self.user.pk).user_id, self.user.pk)
         self.assertEqual(Recipient(email=APPLICANT).email, APPLICANT)
+        # Stored as NULL, or the user's row would carry "" and fail the CHECK.
+        self.assertIsNone(Recipient(user_id=self.user.pk, email="").email)
 
     def test_db_check_rejects_row_with_neither_and_with_both(self) -> None:
         cases = {

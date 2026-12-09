@@ -45,6 +45,14 @@ above already avoids for email lookups, reintroduced for preferences instead. A
 40-guardian announcement across 2 channels was up to 80 calls into whatever the
 resolver does (a cache lookup at best, a query at worst) where the email lookup
 above costs one query for the same fan-out.
+
+**External recipients (ADR-0042).** A `Recipient` is a user id *or* an email
+address with no account behind it (an applicant). An external row stores
+`recipient_email` instead of `user_id`, delivers only on `EXTERNAL_CHANNELS`
+(every other channel is recorded `skipped`, in-app included, since there is no
+inbox to show it in), and never reaches the preference resolver: there is no
+user to hold a preference, and what is sent to an applicant is transactional.
+Templates resolve through the same tenant-override lookup as for users.
 """
 
 from __future__ import annotations
@@ -124,20 +132,36 @@ def _enabled_map_for_channel(
         return {}
     if _preference_resolver is None:
         return {}
-    return _preference_resolver([r.user_id for r in recipients], category, channel, tenant_id)
+    user_ids = [r.user_id for r in recipients if r.user_id is not None]
+    if not user_ids:
+        return {}
+    return _preference_resolver(user_ids, category, channel, tenant_id)
+
+
+#: The channels an external recipient can be reached on: they have an address, not an account.
+EXTERNAL_CHANNELS = frozenset({NotificationChannel.EMAIL})
 
 
 @dataclass(frozen=True)
 class Recipient:
-    """A resolved recipient, identified by their user row.
+    """A resolved recipient: a user row, or an external email address (ADR-0042).
 
-    `user_id` is the only field because `notifications.user_id` is NOT NULL: in-app
-    is the mandatory channel and an inbox row with no owner has nowhere to appear.
-    Every other address (email now, phone later) is resolved from the user record
-    at send time rather than carried here — see `resolve_addresses`.
+    A user's addresses (email now, phone later) are resolved from the user record
+    at send time rather than carried here — see `resolve_addresses`. An external
+    recipient has no record, so its address is the identity and is stored on the
+    notification row.
     """
 
-    user_id: uuid.UUID
+    user_id: uuid.UUID | None = None
+    email: str | None = None
+
+    def __post_init__(self) -> None:
+        # Mirrors the `notifications_one_recipient` CHECK. An empty address counts as
+        # unset and is stored as NULL, so the CHECK sees what this check saw.
+        if not self.email:
+            object.__setattr__(self, "email", None)
+        if (self.user_id is None) == (self.email is None):
+            raise ValueError("A Recipient needs exactly one of user_id and email.")
 
 
 def resolve_addresses(user_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
@@ -228,7 +252,7 @@ def notify(
         )
 
     title, body = in_app.render(context)
-    emails = resolve_addresses([r.user_id for r in recipients])
+    emails = resolve_addresses([r.user_id for r in recipients if r.user_id is not None])
 
     # Every other channel resolves and renders once for the whole call — not once
     # per recipient, since `context` is shared across the whole fan-out — and the
@@ -304,6 +328,7 @@ def _persist_many(
             Notification(
                 tenant_id=tenant_id,
                 user_id=recipient.user_id,
+                recipient_email=recipient.email,
                 event_key=trigger.event_key,
                 category=trigger.category,
                 priority=trigger.priority,
@@ -326,9 +351,11 @@ def _persist_many(
                 channel=channel,
                 trigger=trigger,
                 recipient=recipient,
-                email=emails.get(recipient.user_id),
+                email=_email_for(recipient, emails),
                 rendered=rendered_by_channel.get(channel),
-                enabled=enabled_by_channel.get(channel, {}).get(recipient.user_id, True),
+                # External recipients are never in the map: they hold no preferences.
+                enabled=recipient.user_id is None
+                or enabled_by_channel.get(channel, {}).get(recipient.user_id, True),
             )
             for notification, recipient in zip(notifications, recipients, strict=True)
             for channel in sorted(trigger.channels)
@@ -336,6 +363,13 @@ def _persist_many(
         batch_size=500,
     )
     return notifications
+
+
+def _email_for(recipient: Recipient, emails: dict[uuid.UUID, str]) -> str | None:
+    """An external recipient's own address, else the one resolved from the user row."""
+    if recipient.user_id is None:
+        return recipient.email
+    return emails.get(recipient.user_id)
 
 
 def _delivery_for(
@@ -349,7 +383,10 @@ def _delivery_for(
     rendered: tuple[str, str] | None,
     enabled: bool,
 ) -> DeliveryLog:
-    address = str(recipient.user_id) if channel == NotificationChannel.IN_APP else None
+    external = recipient.user_id is None
+    address = (
+        str(recipient.user_id) if channel == NotificationChannel.IN_APP and not external else None
+    )
     if channel == NotificationChannel.EMAIL:
         address = email
 
@@ -358,8 +395,10 @@ def _delivery_for(
     # delivery dashboard worth looking at. A missing address is checked before
     # a disabled preference: a recipient with neither should see the address
     # problem, since fixing the preference alone still would not deliver anything.
-    if channel not in available_channels():
-        reason: str | None = f"No adapter for {channel} yet."
+    if external and channel not in EXTERNAL_CHANNELS:
+        reason: str | None = f"External recipient has no {channel} channel."
+    elif channel not in available_channels():
+        reason = f"No adapter for {channel} yet."
     elif channel != NotificationChannel.IN_APP and rendered is None:
         reason = f"No {channel} template for {trigger.template_code}."
     elif not address:
