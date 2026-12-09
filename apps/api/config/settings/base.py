@@ -157,6 +157,7 @@ MODULE_APPS = [
     "apps.academics",
     "apps.timetable",
     "apps.attendance",
+    "apps.hr_leave",
     "apps.examinations",
     "apps.fees_finance",
     "apps.communication",
@@ -366,6 +367,8 @@ SPECTACULAR_SETTINGS = {
         # `confirm`/`skip`/`unskip`; named so it never takes a bare `KeyEnum`.
         "OnboardingStepKeyEnum": "apps.platform_admin.onboarding.services.OnboardingStepKey",
         "PromotionDecisionEnum": "apps.academics.models.PromotionDecision",
+        # An approval step's `kind`: report and import bodies elsewhere also have a `kind`.
+        "LeaveApprovalStepKindEnum": "apps.hr_leave.settings.services.StepKind",
         # A job's `status`, in `GET /jobs/{id}` and the console's job poll alike: pinned to
         # the name the first component gave it, so a second one does not rename it.
         "BackgroundJobStatusEnum": "core.jobs.models.JobStatus",

@@ -1,0 +1,11 @@
+"""Routes for the hr_leave module (module doc §16).
+
+Pure aggregator: every resource declares its own routes in its own package's ``urls.py``,
+this file just includes them.
+"""
+
+from django.urls import include, path
+
+urlpatterns = [
+    path("", include("apps.hr_leave.settings.urls")),
+]

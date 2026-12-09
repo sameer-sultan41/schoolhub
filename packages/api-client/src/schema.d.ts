@@ -3063,6 +3063,96 @@ export interface paths {
         patch: operations["houses_partial_update"];
         trace?: never;
     };
+    "/api/v1/hr-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the HR settings
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["hr_settings_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the HR settings
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        patch: operations["hr_settings_partial_update"];
+        trace?: never;
+    };
     "/api/v1/id-cards:generate": {
         parameters: {
             query?: never;
@@ -8936,6 +9026,12 @@ export interface components {
          * @enum {string}
          */
         AnnouncementStatusEnum: "draft" | "scheduled" | "published" | "archived";
+        AnomalyRules: {
+            sick_leave_type_ids?: string[];
+        };
+        AnomalyRulesWrite: {
+            sick_leave_type_ids?: string[];
+        };
         /**
          * @description * `staff` - Staff
          *     * `student` - Student
@@ -9152,6 +9248,12 @@ export interface components {
          * @enum {string}
          */
         BackgroundJobStatusEnum: "queued" | "running" | "succeeded" | "failed";
+        /**
+         * @description * `session` - session
+         *     * `fiscal` - fiscal
+         * @enum {string}
+         */
+        BasisEnum: "session" | "fiscal";
         BillingEventReceived: {
             received: boolean;
             outcome: components["schemas"]["BillingOutcomeEnum"];
@@ -9368,6 +9470,17 @@ export interface components {
         /** @description A short-lived signed link to a card's PDF. */
         CardDownload: {
             download_url: string;
+        };
+        ChainStep: {
+            kind: components["schemas"]["LeaveApprovalStepKindEnum"];
+            /** Format: uuid */
+            role_id?: string;
+        };
+        /** @description One step of an approval chain: a `role` step names a role, the other kinds do not. */
+        ChainStepWrite: {
+            kind: components["schemas"]["LeaveApprovalStepKindEnum"];
+            /** Format: uuid */
+            role_id?: string;
         };
         ChangePassword: {
             current_password: string;
@@ -11059,6 +11172,15 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /** @description `GET /hr-settings`: the effective values, defaults applied. */
+        HrSettings: {
+            readonly leave_year: components["schemas"]["LeaveYear"];
+            readonly default_leave_approval_chain: components["schemas"]["ChainStep"][];
+            readonly escalation_days: number;
+            /** Format: double */
+            readonly coverage_min_ratio: number;
+            readonly anomaly_rules: components["schemas"]["AnomalyRules"];
+        };
         IdCardGenerateRequest: {
             student_ids: string[];
         };
@@ -11195,6 +11317,13 @@ export interface components {
          */
         LeaveApprovalDecisionEnum: "pending" | "approved" | "rejected" | "skipped";
         /**
+         * @description * `reports_to` - The subject's manager
+         *     * `role` - A holder of a role
+         *     * `any` - Any holder of the approve key
+         * @enum {string}
+         */
+        LeaveApprovalStepKindEnum: "reports_to" | "role" | "any";
+        /**
          * @description Body for `:approve` / `:reject` — an optional note, nothing else.
          *
          *     The decision is the route rather than a field, for the reason
@@ -11308,6 +11437,14 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        LeaveYear: {
+            basis: components["schemas"]["BasisEnum"];
+            start_month: number;
+        };
+        LeaveYearUpdate: {
+            basis?: components["schemas"]["BasisEnum"];
+            start_month?: number;
         };
         LedgerAccount: {
             /** Format: uuid */
@@ -11899,11 +12036,12 @@ export interface components {
          *     * `library` - Library
          *     * `transport` - Transport
          *     * `academic` - Academic
+         *     * `hr` - HR
          *     * `general` - General
          *     * `emergency` - Emergency
          * @enum {string}
          */
-        NotificationCategoryEnum: "attendance" | "fees" | "exams" | "library" | "transport" | "academic" | "general" | "emergency";
+        NotificationCategoryEnum: "attendance" | "fees" | "exams" | "library" | "transport" | "academic" | "hr" | "general" | "emergency";
         /**
          * @description * `email` - Email
          *     * `sms` - SMS
@@ -13616,6 +13754,21 @@ export interface components {
             readonly created_at?: string;
             /** Format: date-time */
             readonly updated_at?: string;
+        };
+        /**
+         * @description `PATCH /hr-settings`: any subset of the keys.
+         *
+         *     A null chain clears the school default, so policies without a chain fall back to
+         *     "any approver". Bounds: a chain of 1-5 steps, an escalation after at least one day, a
+         *     coverage ratio above 0 and at most 1.
+         */
+        PatchedHrSettingsUpdate: {
+            leave_year?: components["schemas"]["LeaveYearUpdate"];
+            default_leave_approval_chain?: components["schemas"]["ChainStepWrite"][] | null;
+            escalation_days?: number;
+            /** Format: double */
+            coverage_min_ratio?: number;
+            anomaly_rules?: components["schemas"]["AnomalyRulesWrite"];
         };
         PatchedLedgerAccount: {
             /** Format: uuid */
@@ -15909,9 +16062,10 @@ export interface components {
          *     * `self` - Self check-in
          *     * `import` - Import
          *     * `device` - Device
+         *     * `system` - System
          * @enum {string}
          */
-        StaffAttendanceSourceEnum: "manual" | "self" | "import" | "device";
+        StaffAttendanceSourceEnum: "manual" | "self" | "import" | "device" | "system";
         /**
          * @description * `present` - Present
          *     * `absent` - Absent
@@ -22689,6 +22843,50 @@ export interface operations {
             };
         };
     };
+    hr_settings_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrSettings"];
+                };
+            };
+        };
+    };
+    hr_settings_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedHrSettingsUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedHrSettingsUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedHrSettingsUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrSettings"];
+                };
+            };
+        };
+    };
     "id_cards:generate_create": {
         parameters: {
             query?: never;
@@ -24358,10 +24556,11 @@ export interface operations {
                  *     * `library` - Library
                  *     * `transport` - Transport
                  *     * `academic` - Academic
+                 *     * `hr` - HR
                  *     * `general` - General
                  *     * `emergency` - Emergency
                  */
-                category?: "academic" | "attendance" | "emergency" | "exams" | "fees" | "general" | "library" | "transport";
+                category?: "academic" | "attendance" | "emergency" | "exams" | "fees" | "general" | "hr" | "library" | "transport";
                 /** @description The pagination cursor value. */
                 cursor?: string;
                 /** @description Number of results to return per page. */
@@ -28232,8 +28431,9 @@ export interface operations {
                  *     * `self` - Self check-in
                  *     * `import` - Import
                  *     * `device` - Device
+                 *     * `system` - System
                  */
-                source?: "device" | "import" | "manual" | "self";
+                source?: "device" | "import" | "manual" | "self" | "system";
                 staff_id?: string;
                 /**
                  * @description * `present` - Present

@@ -7214,6 +7214,116 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/hr-settings:
+    get:
+      operationId: hr_settings_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Read the HR settings
+      tags:
+      - hr-settings
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrSettings'
+          description: ''
+    patch:
+      operationId: hr_settings_partial_update
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Change the HR settings
+      tags:
+      - hr-settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedHrSettingsUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedHrSettingsUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedHrSettingsUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrSettings'
+          description: ''
   /api/v1/id-cards:generate:
     post:
       operationId: id_cards:generate_create
@@ -9686,6 +9796,7 @@ paths:
           - exams
           - fees
           - general
+          - hr
           - library
           - transport
         description: |-
@@ -9695,6 +9806,7 @@ paths:
           * `library` - Library
           * `transport` - Transport
           * `academic` - Academic
+          * `hr` - HR
           * `general` - General
           * `emergency` - Emergency
       - name: cursor
@@ -14836,11 +14948,13 @@ paths:
           - import
           - manual
           - self
+          - system
         description: |-
           * `manual` - Manual
           * `self` - Self check-in
           * `import` - Import
           * `device` - Device
+          * `system` - System
       - in: query
         name: staff_id
         schema:
@@ -19638,6 +19752,22 @@ components:
         * `scheduled` - Scheduled
         * `published` - Published
         * `archived` - Archived
+    AnomalyRules:
+      type: object
+      properties:
+        sick_leave_type_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+    AnomalyRulesWrite:
+      type: object
+      properties:
+        sick_leave_type_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
     AppliesToEnum:
       enum:
       - staff
@@ -20094,6 +20224,14 @@ components:
         * `running` - Running
         * `succeeded` - Succeeded
         * `failed` - Failed
+    BasisEnum:
+      enum:
+      - session
+      - fiscal
+      type: string
+      description: |-
+        * `session` - session
+        * `fiscal` - fiscal
     BillingEventReceived:
       type: object
       properties:
@@ -20548,6 +20686,28 @@ components:
           type: string
       required:
       - download_url
+    ChainStep:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/LeaveApprovalStepKindEnum'
+        role_id:
+          type: string
+          format: uuid
+      required:
+      - kind
+    ChainStepWrite:
+      type: object
+      description: 'One step of an approval chain: a `role` step names a role, the
+        other kinds do not.'
+      properties:
+        kind:
+          $ref: '#/components/schemas/LeaveApprovalStepKindEnum'
+        role_id:
+          type: string
+          format: uuid
+      required:
+      - kind
     ChangePassword:
       type: object
       properties:
@@ -24131,6 +24291,36 @@ components:
       - id
       - name
       - updated_at
+    HrSettings:
+      type: object
+      description: '`GET /hr-settings`: the effective values, defaults applied.'
+      properties:
+        leave_year:
+          allOf:
+          - $ref: '#/components/schemas/LeaveYear'
+          readOnly: true
+        default_leave_approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          readOnly: true
+        escalation_days:
+          type: integer
+          readOnly: true
+        coverage_min_ratio:
+          type: number
+          format: double
+          readOnly: true
+        anomaly_rules:
+          allOf:
+          - $ref: '#/components/schemas/AnomalyRules'
+          readOnly: true
+      required:
+      - anomaly_rules
+      - coverage_min_ratio
+      - default_leave_approval_chain
+      - escalation_days
+      - leave_year
     IdCardGenerateRequest:
       type: object
       properties:
@@ -24436,6 +24626,16 @@ components:
         * `approved` - Approved
         * `rejected` - Rejected
         * `skipped` - Skipped
+    LeaveApprovalStepKindEnum:
+      enum:
+      - reports_to
+      - role
+      - any
+      type: string
+      description: |-
+        * `reports_to` - The subject's manager
+        * `role` - A holder of a role
+        * `any` - Any holder of the approve key
     LeaveDecision:
       type: object
       description: |-
@@ -24692,6 +24892,27 @@ components:
       - name
       - requires_attachment
       - updated_at
+    LeaveYear:
+      type: object
+      properties:
+        basis:
+          $ref: '#/components/schemas/BasisEnum'
+        start_month:
+          type: integer
+          maximum: 12
+          minimum: 1
+      required:
+      - basis
+      - start_month
+    LeaveYearUpdate:
+      type: object
+      properties:
+        basis:
+          $ref: '#/components/schemas/BasisEnum'
+        start_month:
+          type: integer
+          maximum: 12
+          minimum: 1
     LedgerAccount:
       type: object
       properties:
@@ -26011,6 +26232,7 @@ components:
       - library
       - transport
       - academic
+      - hr
       - general
       - emergency
       type: string
@@ -26021,6 +26243,7 @@ components:
         * `library` - Library
         * `transport` - Transport
         * `academic` - Academic
+        * `hr` - HR
         * `general` - General
         * `emergency` - Emergency
     NotificationChannelEnum:
@@ -29464,6 +29687,32 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedHrSettingsUpdate:
+      type: object
+      description: |-
+        `PATCH /hr-settings`: any subset of the keys.
+
+        A null chain clears the school default, so policies without a chain fall back to
+        "any approver". Bounds: a chain of 1-5 steps, an escalation after at least one day, a
+        coverage ratio above 0 and at most 1.
+      properties:
+        leave_year:
+          $ref: '#/components/schemas/LeaveYearUpdate'
+        default_leave_approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStepWrite'
+          nullable: true
+        escalation_days:
+          type: integer
+          minimum: 1
+        coverage_min_ratio:
+          type: number
+          format: double
+          maximum: 1
+          minimum: 0
+        anomaly_rules:
+          $ref: '#/components/schemas/AnomalyRulesWrite'
     PatchedLedgerAccount:
       type: object
       properties:
@@ -34472,12 +34721,14 @@ components:
       - self
       - import
       - device
+      - system
       type: string
       description: |-
         * `manual` - Manual
         * `self` - Self check-in
         * `import` - Import
         * `device` - Device
+        * `system` - System
     StaffAttendanceStatusEnum:
       enum:
       - present

@@ -1,0 +1,231 @@
+"""`/hr-settings`, the module gates, and the leave-balance CHECKs (Task A1)."""
+
+from __future__ import annotations
+
+import uuid
+from decimal import Decimal
+
+from django.db import IntegrityError, transaction
+from django.db.models import F
+from rest_framework import status
+from rest_framework.test import APIClient
+
+from apps.attendance.models import LeaveBalance
+from apps.hr_leave.features import ATTENDANCE_NEEDED, attendance_disable_refusal
+from apps.hr_leave.settings import services
+from apps.hr_leave.tests.base import HrAPITestCase
+from apps.hr_leave.tests.factories import (
+    LeaveBalanceFactory,
+    LeavePolicyFactory,
+    LeaveTypeFactory,
+    TenantFactory,
+    UserFactory,
+    authenticate,
+    configure_hr,
+    disable_feature,
+    enable_feature,
+    grant,
+)
+from core.rbac.models import Role
+from core.tenancy.context import tenant_context
+from core.tenancy.features import disable_refusal, is_feature_enabled
+from core.tenancy.models import TenantSettings
+
+SETTINGS = "/api/v1/hr-settings"
+VIEW = "school.settings.view"
+UPDATE = "school.settings.update"
+
+
+class HrSettingsTests(HrAPITestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow(VIEW, UPDATE)
+
+    def stored(self) -> dict:
+        with tenant_context(self.tenant.id):
+            return TenantSettings.objects.get(tenant=self.tenant).hr
+
+    def test_the_defaults_are_read_when_nothing_is_configured(self) -> None:
+        response = self.client.get(SETTINGS)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(
+            response.json()["data"],
+            {
+                "leave_year": {"basis": "session", "start_month": 7},
+                "default_leave_approval_chain": [{"kind": "any"}],
+                "escalation_days": services.DEFAULT_ESCALATION_DAYS,
+                "coverage_min_ratio": services.DEFAULT_COVERAGE_MIN_RATIO,
+                "anomaly_rules": {},
+            },
+        )
+
+    def test_hr_settings_patch_merges_and_rejects_start_month_13(self) -> None:
+        configure_hr(self.tenant, employee_number_pattern="EMP-{seq}")
+
+        first = self.client.patch(
+            SETTINGS, {"leave_year": {"basis": "fiscal"}, "escalation_days": 5}, format="json"
+        )
+        second = self.client.patch(SETTINGS, {"leave_year": {"start_month": 9}}, format="json")
+        rejected = self.client.patch(SETTINGS, {"leave_year": {"start_month": 13}}, format="json")
+
+        self.assertEqual(first.status_code, status.HTTP_200_OK, first.json())
+        self.assertEqual(second.status_code, status.HTTP_200_OK, second.json())
+        self.assertEqual(second.json()["data"]["leave_year"], {"basis": "fiscal", "start_month": 9})
+        self.assertEqual(second.json()["data"]["escalation_days"], 5)
+        self.assertEqual(rejected.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(any("start_month" in field for field in self.field_errors(rejected)))
+        stored = self.stored()
+        self.assertEqual(stored["leave_year"], {"basis": "fiscal", "start_month": 9})
+        self.assertEqual(stored["employee_number_pattern"], "EMP-{seq}")
+        with tenant_context(self.tenant.id):
+            self.assertEqual(services.hr_settings().leave_year_start_month, 9)
+
+    def test_a_chain_round_trips_and_null_clears_it(self) -> None:
+        with tenant_context(self.tenant.id):
+            role = Role.objects.create(tenant=self.tenant, slug="chain-role", name="Chain role")
+        chain = [{"kind": "reports_to"}, {"kind": "role", "role_id": str(role.pk)}]
+
+        patched = self.client.patch(
+            SETTINGS, {"default_leave_approval_chain": chain}, format="json"
+        )
+        cleared = self.client.patch(SETTINGS, {"default_leave_approval_chain": None}, format="json")
+
+        self.assertEqual(patched.status_code, status.HTTP_200_OK, patched.json())
+        self.assertEqual(patched.json()["data"]["default_leave_approval_chain"], chain)
+        self.assertEqual(cleared.json()["data"]["default_leave_approval_chain"], [{"kind": "any"}])
+        self.assertNotIn("default_leave_approval_chain", self.stored())
+
+    def test_a_malformed_chain_is_refused(self) -> None:
+        too_long = [{"kind": "any"}] * 6
+        for chain in (
+            [],
+            too_long,
+            [{"kind": "role"}],
+            [{"kind": "any", "role_id": str(uuid.uuid4())}],
+            [{"kind": "role", "role_id": str(uuid.uuid4())}],
+        ):
+            with self.subTest(chain=chain):
+                response = self.client.patch(
+                    SETTINGS, {"default_leave_approval_chain": chain}, format="json"
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertNotIn("default_leave_approval_chain", self.stored())
+
+    def test_bounds_on_the_numbers(self) -> None:
+        for body in (
+            {"escalation_days": 0},
+            {"coverage_min_ratio": 0},
+            {"coverage_min_ratio": 1.5},
+        ):
+            with self.subTest(body=body):
+                response = self.client.patch(SETTINGS, body, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_a_malformed_stored_value_reads_as_its_default(self) -> None:
+        configure_hr(
+            self.tenant,
+            leave_year={"basis": "lunar", "start_month": 13},
+            escalation_days=0,
+            coverage_min_ratio="most",
+            default_leave_approval_chain=[{"kind": "bogus"}],
+        )
+
+        with tenant_context(self.tenant.id):
+            config = services.hr_settings()
+
+        self.assertEqual(config, services.HrSettings())
+
+    def test_a_view_only_caller_cannot_patch(self) -> None:
+        viewer = self.client_with(VIEW)
+
+        response = viewer.patch(SETTINGS, {"escalation_days": 9}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.json()["error"]["code"], "permission_denied")
+
+    def client_with(self, *keys: str) -> APIClient:
+        user = UserFactory(tenant=self.tenant)
+        grant(user, *keys)
+        client = APIClient()
+        authenticate(client, user)
+        return client
+
+
+class ModuleGateTests(HrAPITestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow(VIEW, UPDATE)
+
+    def test_hr_routes_403_when_attendance_off(self) -> None:
+        disable_feature(self.tenant, "module.attendance")
+
+        response = self.client.get(SETTINGS)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.json()["error"]["code"], "module_disabled")
+
+    def test_hr_routes_403_when_hr_off(self) -> None:
+        disable_feature(self.tenant, "module.hr")
+
+        response = self.client.patch(SETTINGS, {"escalation_days": 4}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.json()["error"]["code"], "module_disabled")
+
+    def test_disabling_attendance_with_hr_on_refused(self) -> None:
+        self.assertEqual(disable_refusal("module.attendance", self.tenant.id), ATTENDANCE_NEEDED)
+
+    def test_disabling_attendance_with_hr_off_is_allowed(self) -> None:
+        disable_feature(self.tenant, "module.hr")
+
+        self.assertIsNone(disable_refusal("module.attendance", self.tenant.id))
+        self.assertIsNone(attendance_disable_refusal(self.tenant.id))
+
+    def test_the_hr_module_defaults_off(self) -> None:
+        fresh = TenantFactory()
+
+        self.assertFalse(is_feature_enabled("module.hr", tenant_id=fresh.pk))
+        enable_feature(fresh, "module.hr")
+        self.assertTrue(is_feature_enabled("module.hr", tenant_id=fresh.pk))
+
+
+class BalanceConstraintTests(HrAPITestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        with tenant_context(self.tenant.id):
+            leave_type = LeaveTypeFactory(tenant=self.tenant)
+            policy = LeavePolicyFactory(tenant=self.tenant, leave_type=leave_type)
+            self.balance = LeaveBalanceFactory(
+                tenant=self.tenant,
+                staff=self.staff,
+                leave_type=leave_type,
+                leave_policy=policy,
+                used_days=Decimal("1.0"),
+                pending_days=Decimal("0.5"),
+            )
+            self.leave_type = leave_type
+            self.policy = policy
+
+    def test_balance_counters_cannot_go_negative(self) -> None:
+        for column, over in (("pending_days", Decimal("1.0")), ("used_days", Decimal("1.5"))):
+            with (
+                self.subTest(column=column),
+                tenant_context(self.tenant.id),
+                self.assertRaises(IntegrityError),
+                transaction.atomic(),
+            ):
+                LeaveBalance.objects.filter(pk=self.balance.pk).update(**{column: F(column) - over})
+
+    def test_one_balance_per_staff_type_and_year(self) -> None:
+        with tenant_context(self.tenant.id):
+            other_policy = LeavePolicyFactory(tenant=self.tenant, leave_type=self.leave_type)
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                LeaveBalanceFactory(
+                    tenant=self.tenant,
+                    staff=self.staff,
+                    leave_type=self.leave_type,
+                    leave_policy=other_policy,
+                )
