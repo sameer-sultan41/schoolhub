@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.test import SimpleTestCase
 
 from apps.admissions import constants
@@ -81,5 +83,33 @@ class ConstantsTests(SimpleTestCase):
     def test_the_form_budget_fits_the_public_body_cap(self) -> None:
         """D12: a full form's schema and answers stay under the 8 KB WAF body limit."""
         self.assertLess(constants.FORM_DATA_MAX_BYTES, constants.PUBLIC_BODY_MAX_BYTES)
-        self.assertEqual(constants.PUBLIC_BODY_MAX_BYTES, 8192)
-        self.assertEqual(constants.FORM_SCHEMA_MAX_FIELDS, 30)
+        self.assertLess(constants.FORM_SCHEMA_MAX_BYTES, constants.PUBLIC_BODY_MAX_BYTES)
+
+    def test_the_limits_are_the_planned_values(self) -> None:
+        """D5, D6, D9 and D12 fix these; the dashboard and renderer zod schemas mirror them."""
+        self.assertEqual(
+            {
+                "FORM_SCHEMA_MAX_FIELDS": constants.FORM_SCHEMA_MAX_FIELDS,
+                "FORM_SCHEMA_MAX_BYTES": constants.FORM_SCHEMA_MAX_BYTES,
+                "FORM_DATA_MAX_BYTES": constants.FORM_DATA_MAX_BYTES,
+                "TEXT_ANSWER_MAX": constants.TEXT_ANSWER_MAX,
+                "TEXTAREA_ANSWER_MAX": constants.TEXTAREA_ANSWER_MAX,
+                "PUBLIC_BODY_MAX_BYTES": constants.PUBLIC_BODY_MAX_BYTES,
+                "OFFER_REMINDER_DAYS": constants.OFFER_REMINDER_DAYS,
+                "TRACKING_LINK_TTL": constants.TRACKING_LINK_TTL,
+                "MAX_UPLOADS_PER_TYPE": constants.MAX_UPLOADS_PER_TYPE,
+                "MAX_UPLOADS_PER_APPLICATION": constants.MAX_UPLOADS_PER_APPLICATION,
+            },
+            {
+                "FORM_SCHEMA_MAX_FIELDS": 30,
+                "FORM_SCHEMA_MAX_BYTES": 4096,
+                "FORM_DATA_MAX_BYTES": 5120,
+                "TEXT_ANSWER_MAX": 150,
+                "TEXTAREA_ANSWER_MAX": 500,
+                "PUBLIC_BODY_MAX_BYTES": 8192,
+                "OFFER_REMINDER_DAYS": (3, 1),
+                "TRACKING_LINK_TTL": timedelta(minutes=15),
+                "MAX_UPLOADS_PER_TYPE": 3,
+                "MAX_UPLOADS_PER_APPLICATION": 20,
+            },
+        )

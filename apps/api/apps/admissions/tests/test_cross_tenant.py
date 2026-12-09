@@ -12,6 +12,7 @@ RLS policy and not the manager is the boundary.
 
 from __future__ import annotations
 
+from django.db import InternalError, ProgrammingError, transaction
 from django.utils import timezone
 
 from apps.admissions.models import (
@@ -102,14 +103,25 @@ class RowLevelIsolationTests(AdmissionsCrossTenantTestCase):
                 with self.subTest(table=model._meta.db_table):
                     self.assertFalse(model.all_tenants.filter(pk=row.pk).exists())
 
-    def test_a_write_into_another_tenant_is_refused(self) -> None:
-        """WITH CHECK: an update aimed at a foreign row matches nothing."""
+    def test_an_update_aimed_at_a_foreign_row_matches_nothing(self) -> None:
+        """USING: the foreign row is outside what the update can see."""
         with tenant_context(self.tenant.id):
             updated = Application.all_tenants.filter(pk=self.other_rows[Application].pk).update(
                 review_notes="leaked", updated_at=timezone.now()
             )
 
         self.assertEqual(updated, 0)
+
+    def test_moving_an_own_row_into_another_tenant_is_rejected(self) -> None:
+        """WITH CHECK: an own row cannot be rewritten to carry another school's tenant_id."""
+        for model, row in self.own_rows.items():
+            with (
+                self.subTest(table=model._meta.db_table),
+                tenant_context(self.tenant.id),
+                self.assertRaises((InternalError, ProgrammingError)),
+                transaction.atomic(),
+            ):
+                model.all_tenants.filter(pk=row.pk).update(tenant_id=self.other.id)
 
 
 class PositiveControlTests(AdmissionsCrossTenantTestCase):
