@@ -12,6 +12,7 @@ school); `close_leave_year_task` is HR's on-demand `:year-close`, run as a job.
 from __future__ import annotations
 
 import datetime
+import logging
 import uuid
 
 from celery import shared_task
@@ -23,6 +24,8 @@ from core.jobs.services import claim_queued_job, mark_failed, mark_succeeded
 from core.tenancy.context import tenant_atomic
 from core.tenancy.maintenance import for_each_tenant
 from core.tenancy.tasks import TenantAwareTask
+
+logger = logging.getLogger(__name__)
 
 
 @shared_task
@@ -70,6 +73,7 @@ def close_leave_year_task(self, *, tenant_id: str, job_id: str, actor_id: str) -
             raise ValueError("year_end is not the last day of a leave year.")
         result = close_year(tenant_id=tenant, year=year, actor_id=uuid.UUID(actor_id))
         mark_succeeded(job=job, result=result.as_payload())
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         # The job row is the only place a poller can learn this failed (as the exports do).
+        logger.exception("year close job %s failed for tenant %s", job_id, tenant_id)
         mark_failed(job=job, error=str(exc))
