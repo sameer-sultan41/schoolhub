@@ -39,7 +39,9 @@ describe("Services", () => {
       "auth",
       "broadcasts",
       "budgets",
+      "contactSubmissions",
       "curriculum",
+      "customDomains",
       "dashboard",
       "deliveryLogs",
       "discounts",
@@ -57,6 +59,7 @@ describe("Services", () => {
       "files",
       "financeReports",
       "fines",
+      "galleryAlbums",
       "gradingScales",
       "guardians",
       "jobs",
@@ -65,6 +68,8 @@ describe("Services", () => {
       "ledgerEntries",
       "marks",
       "messageThreads",
+      "navigationMenus",
+      "newsPosts",
       "notices",
       "notificationPreferences",
       "notificationTemplates",
@@ -82,8 +87,10 @@ describe("Services", () => {
       "results",
       "rooms",
       "scholarships",
+      "schoolEvents",
       "schoolOrganization",
       "schoolSettings",
+      "seoSettings",
       "settlementImports",
       "staff",
       "staffAttendance",
@@ -92,9 +99,12 @@ describe("Services", () => {
       "students",
       "teacherAllocations",
       "teacherSubstitutions",
+      "themes",
       "threadOversight",
       "timetableSlots",
       "vouchers",
+      "websitePages",
+      "websiteSettings",
     ]);
 
     expect(typeof Services.auth.login).toBe("function");
@@ -443,5 +453,16 @@ describe("Services", () => {
     expect(typeof Services.promotions.updateDecision).toBe("function");
     expect(typeof Services.promotions.transitionBatch).toBe("function");
     expect(typeof Services.promotions.executeBatch).toBe("function");
+
+    expect(typeof Services.websiteSettings.updateWebsiteSettings).toBe("function");
+    expect(typeof Services.themes.fetchThemes).toBe("function");
+    expect(typeof Services.websitePages.replacePageSections).toBe("function");
+    expect(typeof Services.websitePages.previewWebsitePage).toBe("function");
+    expect(typeof Services.navigationMenus.updateNavigationMenu).toBe("function");
+    expect(typeof Services.seoSettings.updateSeoSetting).toBe("function");
+    expect(typeof Services.newsPosts.archiveNewsPost).toBe("function");
+    expect(typeof Services.schoolEvents.publishSchoolEvent).toBe("function");
+    expect(typeof Services.galleryAlbums.reorderGalleryItems).toBe("function");
+    expect(typeof Services.contactSubmissions.setContactSubmissionStatus).toBe("function");
   });
 });

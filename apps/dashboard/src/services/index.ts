@@ -62,6 +62,16 @@ import { StudentTransfersService } from "./modules/student-transfers";
 import { TeacherAllocationsService } from "./modules/teacher-allocations";
 import { TeacherSubstitutionsService } from "./modules/teacher-substitutions";
 import { TimetableSlotsService } from "./modules/timetable-slots";
+import { ContactSubmissionsService } from "./modules/website/contact-submissions";
+import { CustomDomainsService } from "./modules/website/custom-domains";
+import { GalleryAlbumsService } from "./modules/website/gallery-albums";
+import { NavigationMenusService } from "./modules/website/navigation-menus";
+import { NewsPostsService } from "./modules/website/news-posts";
+import { SchoolEventsService } from "./modules/website/school-events";
+import { SeoSettingsService } from "./modules/website/seo-settings";
+import { ThemesService } from "./modules/website/themes";
+import { WebsitePagesService } from "./modules/website/website-pages";
+import { WebsiteSettingsService } from "./modules/website/website-settings";
 
 /**
  * `ApiError` is re-exported so feature code can `instanceof`-check API failures without
@@ -71,6 +81,9 @@ import { TimetableSlotsService } from "./modules/timetable-slots";
  * boundary via `TRANSPORT` in `apps/dashboard/eslint.config.mjs`.
  */
 export { ApiError } from "@schoolhub/api-client";
+
+/** A failed upload, by the step that failed, for the same `instanceof` checks. */
+export { FileUploadError } from "./modules/files/files-errors";
 
 /** Every module's public types live in `./types` and `./types-communication` (this file stays
  * under the 400-line cap). */
@@ -152,4 +165,14 @@ export const Services = {
   settlementImports: SettlementImportsService,
   vouchers: VouchersService,
   results: ResultsService,
+  websiteSettings: WebsiteSettingsService,
+  themes: ThemesService,
+  websitePages: WebsitePagesService,
+  navigationMenus: NavigationMenusService,
+  seoSettings: SeoSettingsService,
+  newsPosts: NewsPostsService,
+  schoolEvents: SchoolEventsService,
+  galleryAlbums: GalleryAlbumsService,
+  contactSubmissions: ContactSubmissionsService,
+  customDomains: CustomDomainsService,
 } as const;

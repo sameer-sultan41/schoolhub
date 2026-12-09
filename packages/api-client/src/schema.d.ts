@@ -9464,10 +9464,10 @@ export interface components {
             readonly subject: string;
             readonly message: string;
             /** Format: uuid */
-            readonly source_page_id: string;
+            readonly source_page_id: string | null;
             readonly status: components["schemas"]["ContactSubmissionStatusEnum"];
             /** Format: uuid */
-            readonly handled_by_id: string;
+            readonly handled_by_id: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -19002,6 +19002,7 @@ export interface operations {
         parameters: {
             query?: {
                 created_at__gte?: string;
+                created_at__lt?: string;
                 created_at__lte?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;

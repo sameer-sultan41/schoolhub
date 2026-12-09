@@ -392,3 +392,6 @@ export type {
   StudentStatement,
   StudentStatementEntry,
 } from "./modules/finance-reports";
+
+/** The website CMS domains' types (`./types-website`, kept apart for the 400-line cap). */
+export type * from "./types-website";

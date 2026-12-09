@@ -303,3 +303,18 @@ export function localInputToIso(value: string): string | null {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
+
+/** A `date` input's value is `YYYY-MM-DD`: a `datetime-local` value's first 10 characters. */
+export const DATE_INPUT_LENGTH = 10;
+
+/** An API timestamp -> a `date` input's value: the local calendar day it falls on. */
+export function isoToLocalDate(value: string | null | undefined): string {
+  return isoToLocalInput(value).slice(0, DATE_INPUT_LENGTH);
+}
+
+/** A `date` value -> the API's timestamp of that day's local midnight, or `null` when blank or
+ * invalid. A bare `YYYY-MM-DD` would parse as UTC midnight, so the time is added to read it as
+ * local. Wall-clock values use the browser's zone, not the school's (`docs/deferred-work.md`). */
+export function localDateToIso(value: string): string | null {
+  return value === "" ? null : localInputToIso(`${value}T00:00`);
+}

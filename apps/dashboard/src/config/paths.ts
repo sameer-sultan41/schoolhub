@@ -92,6 +92,16 @@ export const Paths = {
   EXAMS_GRADING_SCALES: "/exams/grading-scales",
   EXAMS_REPORTS: "/exams/reports",
   EXAMS_QUESTION_BANKS: "/exams/question-banks",
+  WEBSITE: "/website",
+  WEBSITE_PAGES: "/website/pages",
+  WEBSITE_NEWS: "/website/news",
+  WEBSITE_EVENTS: "/website/events",
+  WEBSITE_GALLERY: "/website/gallery",
+  WEBSITE_NAVIGATION: "/website/navigation",
+  WEBSITE_SETTINGS: "/website/settings",
+  WEBSITE_SEO: "/website/seo",
+  WEBSITE_DOMAINS: "/website/domains",
+  WEBSITE_INBOX: "/website/inbox",
   /** The platform console (`app/(platform)/platform`), served on the bare app host only
    * (`proxy.ts`). A platform operator's home. */
   PLATFORM: "/platform",
@@ -136,12 +146,18 @@ export const examPath = (examId: string) => `${Paths.EXAMS}/${examId}`;
 /** One question bank's page, under the banks list. */
 export const questionBankPath = (bankId: string) => `${Paths.EXAMS_QUESTION_BANKS}/${bankId}`;
 
+/** One website page's editor, under the pages list. */
+export const websitePagePath = (pageId: string) => `${Paths.WEBSITE_PAGES}/${pageId}`;
+
 /** One invoice's page, under the invoices list. */
 export const feeInvoicePath = (invoiceId: string) => `${Paths.FEES_INVOICES}/${invoiceId}`;
 
 /** One student's fee statement (`GET /students/{id}/ledger`), under Fees & Finance. */
 export const studentStatementPath = (studentId: string) =>
   `${Paths.FEES}/students/${studentId}/ledger`;
+
+/** One gallery album's page (its items), under the albums list. */
+export const galleryAlbumPath = (albumId: string) => `${Paths.WEBSITE_GALLERY}/${albumId}`;
 
 /** One fee structure's page, under the structures list. */
 export const feeStructurePath = (structureId: string) => `${Paths.FEES_STRUCTURES}/${structureId}`;

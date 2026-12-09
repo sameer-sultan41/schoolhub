@@ -5239,6 +5239,842 @@
       }
     }
   },
+  "website": {
+    "nav": {
+      "label": "Website sections",
+      "overview": "Overview",
+      "pages": "Pages",
+      "news": "News",
+      "events": "Events",
+      "gallery": "Gallery",
+      "navigation": "Navigation",
+      "settings": "Settings",
+      "seo": "SEO",
+      "domains": "Domains",
+      "inbox": "Contact inbox"
+    },
+    "status": {
+      "draft": "Draft",
+      "published": "Published",
+      "archived": "Archived"
+    },
+    "directory": {
+      "search": "Search",
+      "clearSearch": "Clear search",
+      "status": "Status",
+      "allStatuses": "All statuses",
+      "noMatches": "Nothing matches",
+      "noMatchesDescription": "Try another search or status."
+    },
+    "content": {
+      "fields": {
+        "title": "Title",
+        "slug": "Address",
+        "slugHint": "Shown on the website as {prefix}<address>. Lowercase letters, digits and hyphens.",
+        "coverImage": "Cover image"
+      },
+      "validation": {
+        "required": "This field is required.",
+        "tooLong": "Keep this to {max} characters or fewer.",
+        "imageRequired": "Choose an image.",
+        "slug": "Use lowercase letters, digits and single hyphens, such as sports-day-2026."
+      },
+      "richText": {
+        "empty": "No content yet.",
+        "image": "Image",
+        "imageWithAlt": "Image: {alt}"
+      },
+      "delete": "Delete",
+      "deleted": "Deleted.",
+      "loadingTitle": "Loading…",
+      "detailLoadError": "This item couldn't be loaded.",
+      "lastUpdated": "Updated {when}",
+      "imageOnFile": "On file"
+    },
+    "news": {
+      "title": "News",
+      "summary": "Posts for the school's public website: write, publish, unpublish and archive them.",
+      "actions": {
+        "create": "New post",
+        "edit": "Edit",
+        "editRow": "Edit {title}"
+      },
+      "columns": {
+        "title": "Title",
+        "status": "Status",
+        "publishedAt": "Published",
+        "updatedAt": "Last updated"
+      },
+      "list": {
+        "caption": "News posts",
+        "searchPlaceholder": "Search by title or address",
+        "loadError": "The news posts couldn't be loaded.",
+        "emptyTitle": "No news posts yet",
+        "emptyDescription": "Write the first post; it stays a draft until you publish it."
+      },
+      "form": {
+        "createTitle": "New post",
+        "editTitle": "Edit post",
+        "intro": "A post stays a draft until it is published; saving a published post updates the website.",
+        "excerpt": "Summary",
+        "body": "Body"
+      },
+      "created": "Post saved as a draft.",
+      "saved": "Post saved.",
+      "delete": {
+        "title": "Delete “{title}”?",
+        "description": "The post is removed from the dashboard. This can't be undone."
+      }
+    },
+    "events": {
+      "title": "Events",
+      "summary": "Events for the school's public website, with their dates and place.",
+      "actions": {
+        "create": "New event",
+        "edit": "Edit",
+        "editRow": "Edit {title}"
+      },
+      "columns": {
+        "title": "Title",
+        "status": "Status",
+        "startsAt": "Starts",
+        "location": "Location",
+        "updatedAt": "Last updated"
+      },
+      "list": {
+        "caption": "Events",
+        "searchPlaceholder": "Search by title, address or location",
+        "loadError": "The events couldn't be loaded.",
+        "emptyTitle": "No events yet",
+        "emptyDescription": "Add the first event; it stays a draft until you publish it."
+      },
+      "form": {
+        "createTitle": "New event",
+        "editTitle": "Edit event",
+        "intro": "Events can't be deleted: archive one to take it off the website for good.",
+        "allDay": "All day",
+        "startsAt": "Starts",
+        "endsAt": "Ends",
+        "endsAtHint": "Optional.",
+        "location": "Location",
+        "description": "Description"
+      },
+      "validation": {
+        "startRequired": "Enter when the event starts."
+      },
+      "when": {
+        "allDay": "{start} (all day)",
+        "allDayRange": "{start} to {end} (all day)",
+        "range": "{start} to {end}"
+      },
+      "created": "Event saved as a draft.",
+      "saved": "Event saved."
+    },
+    "gallery": {
+      "title": "Gallery",
+      "summary": "Photo and video albums for the school's public website.",
+      "actions": {
+        "create": "New album",
+        "edit": "Edit album",
+        "editRow": "Edit {title}",
+        "back": "All albums"
+      },
+      "columns": {
+        "title": "Title",
+        "status": "Status",
+        "publishedAt": "Published",
+        "updatedAt": "Last updated"
+      },
+      "list": {
+        "caption": "Gallery albums",
+        "searchPlaceholder": "Search by title or address",
+        "loadError": "The albums couldn't be loaded.",
+        "emptyTitle": "No albums yet",
+        "emptyDescription": "Create an album, add photos or videos, then publish it."
+      },
+      "form": {
+        "createTitle": "New album",
+        "editTitle": "Edit album",
+        "intro": "An album needs at least one photo or video before it can be published.",
+        "description": "Description"
+      },
+      "created": "Album created.",
+      "saved": "Album saved.",
+      "notFound": "This album couldn't be found.",
+      "notFoundDescription": "It may have been deleted, or the link is wrong.",
+      "loadError": "This album couldn't be loaded.",
+      "publishHint": "Albums are published or unpublished; there is no archive.",
+      "delete": {
+        "title": "Delete “{title}”?",
+        "description": "The album and all its items are removed. This can't be undone."
+      },
+      "items": {
+        "title": "Photos and videos",
+        "description": "Drag a tile, or use its arrows, to change the order the website shows.",
+        "caption": "Album items",
+        "empty": "No photos or videos yet. Upload photos or add a video to start.",
+        "loadError": "The album's items couldn't be loaded.",
+        "upload": "Upload photos",
+        "uploading": "Uploading {done} of {total}…",
+        "uploadFailed": "{name}: {reason}",
+        "uploadDone": "{count, plural, one {# photo added.} other {# photos added.}}",
+        "uploadFailedAfterLeave": "{count, plural, one {# photo couldn't be added} other {# photos couldn't be added}} after you left the album: {names}.",
+        "uploadSkipped": "{skipped, plural, one {# photo was} other {# photos were}} not added: an album holds at most {max} items, and this one had room for {free} more.",
+        "addVideo": "Add video",
+        "image": "Photo",
+        "video": "Video",
+        "untitled": "No caption",
+        "needsAlt": "Needs a description",
+        "position": "Item {index}",
+        "moveEarlier": "Move item {index} earlier",
+        "moveLater": "Move item {index} later",
+        "dragHandle": "Drag item {index} to reorder",
+        "edit": "Edit item {index}",
+        "remove": "Remove item {index}",
+        "reordered": "Order saved.",
+        "dragInstructions": "To reorder, press space or enter on the handle, move with the arrow keys, then press space or enter to drop, or escape to cancel.",
+        "dragStart": "Picked up item {index}.",
+        "dragOver": "Item {index} is over position {position}.",
+        "dragEnd": "Item {index} dropped at position {position}.",
+        "dragCancel": "Reordering cancelled.",
+        "removeTitle": "Remove item {index}?",
+        "removeDescription": "It is taken out of the album. This can't be undone.",
+        "removeConfirm": "Remove",
+        "removed": "Item removed.",
+        "form": {
+          "editTitle": "Edit item",
+          "videoTitle": "Add a video",
+          "embedUrl": "Video link",
+          "embedUrlHint": "Paste a video link, starting with https://.",
+          "caption": "Caption",
+          "altText": "Description for screen readers",
+          "altTextHint": "Say what the photo shows, for visitors who can't see it.",
+          "saved": "Item saved.",
+          "added": "Video added."
+        },
+        "full": "This album holds the most photos and videos it can ({max}). Remove some to add more."
+      }
+    },
+    "inventory": {
+      "title": "Website",
+      "summary": "What is on the school's public website, by status, and what hasn't been updated in a while.",
+      "kinds": {
+        "pages": "Pages",
+        "newsPosts": "News posts",
+        "schoolEvents": "Events",
+        "galleryAlbums": "Gallery albums"
+      },
+      "unavailable": "These counts couldn't be loaded.",
+      "stale": {
+        "title": "Stale content",
+        "description": "Published content not updated in more than {days} days, oldest first.",
+        "empty": "Nothing is stale.",
+        "lastUpdated": "Updated {when}",
+        "more": "Only the oldest published items of each kind are shown; there may be more.",
+        "unavailable": "Stale content couldn't be loaded."
+      }
+    },
+    "publishActions": {
+      "publish": "Publish",
+      "unpublish": "Unpublish",
+      "archive": "Archive",
+      "done": {
+        "publish": "Published.",
+        "unpublish": "Moved back to draft.",
+        "archive": "Archived."
+      },
+      "failed": "That didn't work. Please try again."
+    },
+    "pages": {
+      "title": "Pages",
+      "summary": "The pages of the school's public website. Open a page to arrange its sections.",
+      "list": {
+        "caption": "Website pages",
+        "searchPlaceholder": "Search by title or address",
+        "emptyTitle": "No pages yet",
+        "emptyDescription": "Create a page to add it to the website.",
+        "noMatches": "No pages match",
+        "noMatchesDescription": "Try another search or filter.",
+        "loadError": "The pages couldn't be loaded."
+      },
+      "filters": {
+        "search": "Search pages",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "type": "Page type",
+        "all": "All"
+      },
+      "columns": {
+        "title": "Title",
+        "path": "Address",
+        "type": "Type",
+        "status": "Status",
+        "updated": "Updated"
+      },
+      "types": {
+        "home": "Home page",
+        "about": "About",
+        "principal_message": "Principal's message",
+        "departments": "Departments",
+        "teachers": "Teachers",
+        "classes": "Classes",
+        "admissions": "Admissions",
+        "contact": "Contact",
+        "standard": "Standard page"
+      },
+      "actions": {
+        "create": "New page",
+        "editDetails": "Edit details",
+        "preview": "Preview",
+        "delete": "Delete page",
+        "deleteRow": "Delete {title}",
+        "backToList": "All pages"
+      },
+      "form": {
+        "createTitle": "New page",
+        "editTitle": "Page details",
+        "intro": "The title and address visitors see. You add the content in the page editor.",
+        "title": "Title",
+        "slug": "Address",
+        "slugHint": "Lowercase letters, numbers and hyphens; use / for a page under another, e.g. about/history.",
+        "slugInvalid": "Use lowercase letters, numbers and single hyphens, with / between parts.",
+        "homeAddress": "This is the home page: it is always at the site's main address (/).",
+        "type": "Page type",
+        "showInSearch": "Let search engines list this page"
+      },
+      "created": "Page created.",
+      "saved": "Page details saved.",
+      "deleted": "Page deleted.",
+      "delete": {
+        "title": "Delete {title}?",
+        "description": "The page and its sections are removed from the website's editor. This can't be undone."
+      },
+      "detail": {
+        "notFoundTitle": "Page not found",
+        "notFoundDescription": "It may have been deleted, or the link is wrong.",
+        "loadError": "This page couldn't be loaded.",
+        "themeLoadError": "The website's theme couldn't be loaded.",
+        "themeMissing": "The website's theme is no longer available, so its sections can't be edited."
+      },
+      "preview": {
+        "opening": "Opening the preview…",
+        "failed": "The preview couldn't be opened.",
+        "popupBlocked": "Your browser blocked the preview tab. Allow pop-ups for this site, then try again."
+      },
+      "editor": {
+        "summary": "{path} · {type}",
+        "sectionsHeading": "Sections",
+        "empty": "This page has no sections yet. Add one to start.",
+        "add": "Add section",
+        "limit": "A page holds at most {max} sections.",
+        "noSelection": "Choose a section to edit it.",
+        "readOnly": "You can view this page's sections but not change them.",
+        "visible": "Show this section on the page",
+        "hidden": "Hidden",
+        "needsAttention": "Needs attention",
+        "sectionName": "{index}. {type}",
+        "sectionLabel": "Section {index}: {type}",
+        "moveUp": "Move section {index} up",
+        "moveDown": "Move section {index} down",
+        "remove": "Remove section {index}",
+        "dragHandle": "Drag section {index} to reorder",
+        "dragInstructions": "To reorder, press space or enter on the handle, move with the arrow keys, then press space or enter to drop, or escape to cancel.",
+        "dragStart": "Picked up section {index}.",
+        "dragOver": "Section {index} is over position {position}.",
+        "dragEnd": "Section {index} dropped at position {position}.",
+        "dragCancel": "Reordering cancelled.",
+        "unsupported": {
+          "title": "This section type isn't in the website's theme",
+          "description": "It can't be edited here. It is kept as it is when you save; remove it if you no longer want it."
+        },
+        "save": "Save sections",
+        "saving": "Saving sections…",
+        "discard": "Discard changes",
+        "unsaved": "You have unsaved changes.",
+        "saved": "Sections saved.",
+        "saveFailed": "The sections couldn't be saved. Please try again.",
+        "fixSections": "Some sections need attention; they are marked in the list.",
+        "publishNeedsSave": "Save your changes before publishing.",
+        "publishNeedsVisible": "Add a visible section and save it before publishing.",
+        "sortableRole": "sortable section",
+        "previewSavedOnly": "Preview shows the last saved version.",
+        "publisherOnly": "This page is live — only a publisher can change it. Ask a publisher, or unpublish it first.",
+        "liveHint": "Saving updates the live site.",
+        "liveNeedsVisible": "A published page needs at least one visible section. Show a section before saving."
+      },
+      "sectionTypes": {
+        "hero": "Hero",
+        "about_school": "About the school",
+        "principal_message": "Principal's message",
+        "departments_grid": "Departments",
+        "teachers_grid": "Teachers",
+        "classes_list": "Classes",
+        "admissions_cta": "Admissions call to action",
+        "events_list": "Events",
+        "news_list": "News",
+        "notice_board": "Notice board",
+        "gallery": "Gallery",
+        "contact_form": "Contact form",
+        "rich_text": "Rich text",
+        "faq": "FAQ"
+      }
+    },
+    "reasons": {
+      "no_visible_sections": "A published page needs at least one visible section.",
+      "page_in_use": "This page can't be removed: it is the home page, or a menu links to it. Take it out of the menus first.",
+      "unpublish_first": "Unpublish this first, then delete it.",
+      "reserved_slug": "This address is reserved for the website. Choose another.",
+      "slug_taken": "Another page already uses this address.",
+      "invalid_slug": "Use lowercase letters, numbers and single hyphens, with / between parts.",
+      "home_exists": "The website already has a home page.",
+      "too_many_sections": "This page has more sections than a page may hold. Remove some, then save.",
+      "invalid_section_id": "The page changed since you opened it. Reload it and try again.",
+      "empty_album": "Add at least one photo or video before publishing this album.",
+      "end_before_start": "The event can't end before it starts.",
+      "invalid_url": "Use an https:// link of at most 500 characters.",
+      "embed_host_not_allowed": "This video site isn't supported.",
+      "embed_required": "Enter the video's link.",
+      "file_required": "Choose an image.",
+      "invalid_event": "That event no longer exists.",
+      "invalid_item_ids": "The album changed while you were reordering. Reload it and try again.",
+      "position_conflict": "Someone else added an item at the same time. Please try again.",
+      "content": {
+        "slug_taken": "Another item already uses this address.",
+        "invalid_slug": "Use lowercase letters, digits and single hyphens.",
+        "publish_required": "This is live: only a publisher can change it. Ask a publisher, or have it unpublished first.",
+        "too_many_items": "This album holds the most photos and videos it can. Remove some to add more."
+      },
+      "seo": {
+        "invalid_url": "Use an https:// link, or a path on this site starting with /.",
+        "invalid_target": "This item no longer exists. Close this and reload the page."
+      },
+      "navigation": {
+        "invalid_target": {
+          "page": "Choose a published page.",
+          "url": "Use an https:// link, or a path on this site starting with /.",
+          "other": "This kind of link takes no target."
+        },
+        "invalid_label": "Give the link a name of 1 to 60 characters.",
+        "depth_exceeded": "Menus go two levels deep: a sub-link can't have sub-links of its own.",
+        "too_many_items": "A menu holds at most 50 links. Remove some, then save."
+      },
+      "publish_required": "This page is live — only a publisher can change it. Ask a publisher, or unpublish it first.",
+      "domains": {
+        "invalid_domain": "Enter a domain name such as www.yourschool.edu.pk.",
+        "platform_domain": "Use the school's own domain, not one under the platform's.",
+        "duplicate_domain": "The school has already added this domain.",
+        "domain_limit": "The school has added as many domains as it can. Remove one to add another.",
+        "not_active": "Only a verified, active domain can be the primary domain.",
+        "tls_not_issued": "The domain's HTTPS certificate isn't issued yet, so it can't be the primary domain.",
+        "not_verifiable": "This domain can't be checked.",
+        "domain_taken": "Another school already uses this domain."
+      },
+      "file_not_available": "This file isn't available: it may still be processing, or belong elsewhere. Upload it again.",
+      "unsupported_target": "This kind of item can't have its own SEO settings."
+    },
+    "imageField": {
+      "uploading": "Uploading…",
+      "onFile": "An image is on file.",
+      "none": "No image.",
+      "remove": "Remove image",
+      "uploadFailed": "The image couldn't be uploaded.",
+      "steps": {
+        "create": "The upload couldn't be started.",
+        "createRefused": "The image was refused: {reason}",
+        "put": "The image couldn't be sent to storage. Check the connection and try again.",
+        "confirm": "The image was sent but couldn't be confirmed. Please try again."
+      }
+    },
+    "richText": {
+      "empty": "No content yet. Add a block to start.",
+      "add": "Add a block",
+      "addBlock": "Add {type}",
+      "types": {
+        "paragraph": "Paragraph",
+        "heading": "Heading",
+        "list": "List",
+        "quote": "Quote",
+        "image": "Image"
+      },
+      "text": "Text",
+      "level": "Level",
+      "levelOption": "Heading {level}",
+      "ordered": "Numbered list",
+      "items": "Items (one per line)",
+      "image": "Image",
+      "alt": "Alternative text",
+      "moveUp": "Move block {index} up",
+      "moveDown": "Move block {index} down",
+      "remove": "Remove block {index}",
+      "dragHandle": "Drag block {index} to reorder",
+      "blockLabel": "Block {index}: {type}",
+      "dragInstructions": "To reorder, press space or enter on the handle, move with the arrow keys, then press space or enter to drop, or escape to cancel.",
+      "dragStart": "Picked up block {index}.",
+      "dragOver": "Block {index} is over position {position}.",
+      "dragEnd": "Block {index} dropped at position {position}.",
+      "dragCancel": "Reordering cancelled.",
+      "unsupported": {
+        "label": "Unsupported block ({type})",
+        "description": "This block can't be edited here. It is kept as it is when you save; remove it if you no longer want it."
+      },
+      "sortableRole": "sortable block"
+    },
+    "schemaFields": {
+      "labels": {
+        "heading": "Heading",
+        "subheading": "Subheading",
+        "body": "Body",
+        "message": "Message",
+        "intro": "Introduction",
+        "image_file_id": "Image",
+        "photo_file_id": "Photo",
+        "image_alt": "Image description",
+        "cta_label": "Button label",
+        "cta_href": "Button link",
+        "limit": "How many to show",
+        "form": "Form",
+        "items": "Items",
+        "question": "Question",
+        "answer": "Answer",
+        "principal_name": "Principal's name",
+        "principal_title": "Principal's title"
+      },
+      "options": {
+        "contact": "Contact form",
+        "admission_enquiry": "Admission enquiry"
+      },
+      "selectPlaceholder": "Choose…",
+      "addItem": "Add item",
+      "itemHeading": "Item {index}",
+      "removeItem": "Remove item {index}",
+      "moveUp": "Move item {index} up",
+      "moveDown": "Move item {index} down",
+      "errors": {
+        "tooLong": "Keep this to {max} characters or fewer.",
+        "tooShort": "Use at least {min} characters.",
+        "notANumber": "Enter a number.",
+        "notAWholeNumber": "Enter a whole number.",
+        "tooSmall": "Enter {min} or more.",
+        "tooLarge": "Enter {max} or less.",
+        "unsafeUrl": "Use an https:// link, or a path on this site starting with /.",
+        "notAnOption": "Choose one of the options.",
+        "imageRequired": "Choose an image."
+      }
+    },
+    "seo": {
+      "action": "SEO",
+      "dialogTitle": "SEO: {title}",
+      "dialogIntro": "How this appears in search results and when it is shared.",
+      "siteTitle": "SEO",
+      "siteSummary": "The website's own search title, description and share image. Each page, post, event and album sets its own from its editor.",
+      "loadError": "The SEO settings couldn't be loaded.",
+      "saved": "SEO settings saved.",
+      "fields": {
+        "meta_title": "Search title",
+        "meta_description": "Search description",
+        "og_image_file_id": "Share image",
+        "canonical_url": "Canonical link",
+        "robots": "Robots"
+      },
+      "hints": {
+        "meta_title": "Up to 70 characters, shown as the title in search results.",
+        "meta_description": "Up to 170 characters, shown under the title in search results.",
+        "canonical_url": "Only when this content's main address is elsewhere: an https:// link, or a path on this site starting with /.",
+        "robots": "An instruction for search engines, such as noindex. Leave it empty for the default."
+      }
+    },
+    "settings": {
+      "title": "Site settings",
+      "summary": "Whether visitors see the website, its theme, and the links and details it carries.",
+      "loadError": "The site settings couldn't be loaded.",
+      "theme": "Theme",
+      "themePlaceholder": "Choose a theme",
+      "themeOption": "{name} ({version})",
+      "themeConfig": "Theme settings",
+      "noThemeConfig": "This theme has no settings of its own.",
+      "analyticsId": "Analytics ID",
+      "analyticsHint": "Kept with the site's settings; it isn't added to the website's pages yet.",
+      "saved": "Site settings saved.",
+      "created": "The website was created, with its standard pages as drafts.",
+      "createSite": "Create the website",
+      "social": {
+        "title": "Social links",
+        "hint": "The school's pages on social media, each with its full https:// address.",
+        "empty": "No social links yet.",
+        "row": "Social link {index}",
+        "platform": "Platform",
+        "platformPlaceholder": "Facebook",
+        "url": "Link",
+        "remove": "Remove social link {index}",
+        "add": "Add a social link"
+      },
+      "status": {
+        "title": "Website status",
+        "state": {
+          "live": "Live",
+          "maintenance": "Maintenance",
+          "offline": "Offline"
+        },
+        "notCreated": "The website hasn't been created yet. Saving these settings, or switching it on, creates it with its standard pages as drafts.",
+        "published": "Published",
+        "publishedHint": "Visitors can see the website's published pages at the school's address.",
+        "maintenance": "Maintenance mode",
+        "maintenanceHint": "Visitors see a maintenance notice instead of the website, even while it is published."
+      },
+      "homepage": {
+        "label": "Home page",
+        "hint": "The website always opens on its home page.",
+        "none": "Created with the website.",
+        "unavailable": "The home page couldn't be loaded."
+      },
+      "confirm": {
+        "publish": {
+          "on": {
+            "title": "Publish the website?",
+            "description": "Visitors will be able to see its published pages at the school's address.",
+            "confirm": "Publish",
+            "done": "The website is published."
+          },
+          "off": {
+            "title": "Take the website offline?",
+            "description": "Visitors will no longer see it. Its pages and settings are kept.",
+            "confirm": "Take offline",
+            "done": "The website is offline."
+          }
+        },
+        "maintenance": {
+          "on": {
+            "title": "Turn on maintenance mode?",
+            "description": "Visitors will see a maintenance notice instead of the website until you turn it off.",
+            "confirm": "Turn on",
+            "done": "Maintenance mode is on."
+          },
+          "off": {
+            "title": "Turn off maintenance mode?",
+            "description": "Visitors will see the website again, if it is published.",
+            "confirm": "Turn off",
+            "done": "Maintenance mode is off."
+          }
+        },
+        "maintenanceWhileUnpublished": "This has no visible effect while the website is unpublished: visitors see nothing either way. It applies once the website is published."
+      }
+    },
+    "navigation": {
+      "title": "Navigation",
+      "summary": "The links in the website's header and footer. Each menu goes two levels deep and holds up to 50 links.",
+      "loadError": "The menus couldn't be loaded.",
+      "locationsLabel": "Menus",
+      "locations": {
+        "header": "Header",
+        "footer_primary": "Footer",
+        "footer_secondary": "Footer, second row"
+      },
+      "targetTypes": {
+        "page": "A page",
+        "url": "A link",
+        "news_index": "News list",
+        "events_index": "Events list",
+        "gallery_index": "Gallery"
+      },
+      "fields": {
+        "label": "Label",
+        "targetType": "Links to",
+        "page": "Page",
+        "url": "Link"
+      },
+      "pagePlaceholder": "Choose a page",
+      "stalePage": "A page that is no longer published",
+      "stalePageHint": "This page isn't published any more. The link is kept as it is until you choose another page.",
+      "noPublishedPages": "No page is published yet. Publish a page to link to it.",
+      "choosePage": "Choose a published page.",
+      "untitled": "Untitled link",
+      "listLabel": "Links",
+      "empty": "This menu has no links yet.",
+      "addItem": "Add a link",
+      "limits": "Up to {max} links, two levels deep.",
+      "full": "This menu holds the most links it can ({max}).",
+      "save": "Save menu",
+      "saved": "Menu saved.",
+      "item": {
+        "label": "Link {index}: {name}",
+        "drag": "Drag link {index}",
+        "moveUp": "Move link {index} up",
+        "moveDown": "Move link {index} down",
+        "nest": "Nest link {index} under the link above",
+        "nestBlocked": "Link {index} has sub-links, so it can't be nested: menus go two levels deep",
+        "remove": "Remove link {index}",
+        "children": "Sub-links of {name}",
+        "addChild": "Add a sub-link to {name}"
+      },
+      "child": {
+        "label": "Sub-link {index} of link {parent}",
+        "title": "Sub-link {index}",
+        "drag": "Drag sub-link {index} of link {parent}",
+        "moveUp": "Move sub-link {index} of link {parent} up",
+        "moveDown": "Move sub-link {index} of link {parent} down",
+        "unnest": "Move sub-link {index} of link {parent} out to the top level",
+        "remove": "Remove sub-link {index} of link {parent}"
+      },
+      "drag": {
+        "role": "sortable link",
+        "instructions": "To pick up a link, press space or enter. Use the arrow keys to move it, then space or enter to drop it, or escape to cancel.",
+        "start": "Picked up link {index}.",
+        "over": "Link {index} is over position {position}.",
+        "end": "Link {index} dropped at position {position}.",
+        "cancel": "Move cancelled."
+      },
+      "removeConfirm": {
+        "title": "Remove “{name}” and its sub-links?",
+        "description": "{count, plural, one {Its # sub-link goes} other {Its # sub-links go}} with it. Nothing changes on the website until you save the menu.",
+        "confirm": "Remove"
+      }
+    },
+    "copy": {
+      "done": "Copied.",
+      "failed": "Couldn't copy. Select the text and copy it instead."
+    },
+    "domains": {
+      "title": "Custom domains",
+      "summary": "Serve the website at the school's own address, such as www.yourschool.edu.pk. Its subdomain keeps working.",
+      "loadError": "The domains couldn't be loaded.",
+      "emptyTitle": "No custom domains yet",
+      "emptyDescription": "Add one to serve the website at the school's own address.",
+      "primary": "Primary",
+      "verifiedAt": "Verified {when}",
+      "lastCheck": "Last DNS check",
+      "status": {
+        "pending_dns": "Waiting for DNS",
+        "verifying": "Checking",
+        "active": "Active",
+        "failed": "Failed",
+        "disabled": "Disabled"
+      },
+      "tls": {
+        "pending": "HTTPS pending",
+        "issued": "HTTPS ready",
+        "failed": "HTTPS failed"
+      },
+      "errors": {
+        "txt_missing": "The TXT record wasn't found. Add it as shown below, then check again. DNS changes can take a while to appear.",
+        "txt_mismatch": "The TXT record holds a different value. Change it to the value below, then check again.",
+        "cname_missing": "The CNAME record wasn't found. Add it as shown below, then check again.",
+        "cname_mismatch": "The CNAME record points somewhere else. Point it straight at the target below: a chain of CNAMEs isn't followed.",
+        "lookup_timeout": "The DNS check timed out, so nothing changed. Try again in a few minutes.",
+        "lookup_failed": "The DNS check couldn't finish, so nothing changed. Try again in a few minutes.",
+        "domain_taken": "Another school already uses this domain.",
+        "target_unconfigured": "Custom domains aren't set up on this platform yet. Contact support."
+      },
+      "dns": {
+        "title": "DNS records",
+        "intro": "Add these records at the domain's DNS provider.",
+        "record": "{type} record",
+        "name": "Name",
+        "value": "Value",
+        "copyName": "Copy the {type} record's name",
+        "copyValue": "Copy the {type} record's value",
+        "keep": "Keep this record: the website needs it after verification.",
+        "removable": "You can remove this record once the domain is verified. If you keep it, keep its value unchanged.",
+        "directCname": "Point the CNAME straight at this target: a CNAME that points to another CNAME isn't followed."
+      },
+      "actions": {
+        "verify": "Check DNS",
+        "makePrimary": "Make primary",
+        "remove": "Remove"
+      },
+      "primaryBlocked": {
+        "not_active": "Can be made primary once the domain is verified.",
+        "tls_not_issued": "Can be made primary once its HTTPS certificate is issued."
+      },
+      "verifyResult": {
+        "active": "{domain} is verified and active.",
+        "failed": "{domain} didn't pass the DNS check.",
+        "inconclusive": "The DNS check didn't finish. Try again in a few minutes."
+      },
+      "primaryDone": "{domain} is now the primary domain.",
+      "add": {
+        "open": "Add domain",
+        "limitReached": "A school can add up to {limit} domains. Remove one to add another.",
+        "title": "Add a custom domain",
+        "description": "Enter the address visitors will type, such as www.yourschool.edu.pk.",
+        "label": "Domain",
+        "placeholder": "www.yourschool.edu.pk",
+        "submit": "Add domain",
+        "submitting": "Adding the domain",
+        "required": "Enter a domain.",
+        "tooLong": "That is too long for a domain name."
+      },
+      "instructions": {
+        "title": "Set up {domain}",
+        "description": "The domain is added. Add these records at its DNS provider, then use Check DNS on the domain.",
+        "done": "Done"
+      },
+      "remove": {
+        "title": "Remove {domain}?",
+        "description": "The website stops answering at this address. Its subdomain keeps working.",
+        "descriptionPrimary": "This is the primary domain. The website stops answering here and its links go back to its subdomain.",
+        "confirm": "Remove",
+        "done": "{domain} removed."
+      }
+    },
+    "inbox": {
+      "title": "Contact inbox",
+      "summary": "Messages sent through the website's contact form.",
+      "list": {
+        "caption": "Contact messages",
+        "searchPlaceholder": "Search name, email, subject or message",
+        "loadError": "The messages couldn't be loaded.",
+        "emptyTitle": "No messages yet",
+        "emptyDescription": "Messages sent through the website's contact form appear here.",
+        "noMatches": "Nothing matches",
+        "noMatchesDescription": "Try another search, status or date range."
+      },
+      "filters": {
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "from": "Received from",
+        "to": "Received to"
+      },
+      "columns": {
+        "receivedAt": "Received",
+        "name": "From",
+        "subject": "Subject",
+        "contact": "Contact",
+        "status": "Status"
+      },
+      "status": {
+        "new": "New",
+        "read": "Read",
+        "responded": "Responded",
+        "spam": "Spam"
+      },
+      "noSubject": "(No subject)",
+      "openRow": "Open the message from {name}",
+      "detail": {
+        "loadingTitle": "Loading the message…",
+        "loadError": "The message couldn't be loaded.",
+        "received": "Received",
+        "email": "Email",
+        "phone": "Phone",
+        "subject": "Subject",
+        "message": "Message",
+        "lastUpdated": "Updated {when}"
+      },
+      "actions": {
+        "read": "Mark read",
+        "responded": "Mark responded",
+        "spam": "Mark as spam",
+        "done": {
+          "read": "Marked read.",
+          "responded": "Marked responded.",
+          "spam": "Marked as spam."
+        }
+      }
+    },
+    "readGate": {
+      "title": "This section needs permission to view the website",
+      "description": "Its settings are read with permission to view the website's content, which your role doesn't include. Ask an administrator to add it."
+    }
+  },
   "reports": {
     "caption": "{report} report",
     "rowCount": "{count, plural, one {# row} other {# rows}}",
