@@ -47,8 +47,12 @@ Two pieces of infrastructure rule out reusing that transport from a public page:
 6. **Abandoned slots are swept.** A `pending` File counts toward `storage_gb` from creation.
    `core.files.tasks.expire_pending_uploads` runs every 15 minutes, tenant by tenant through
    `for_each_tenant`, and soft-deletes `pending` Files older than the presign expiry plus
-   5 minutes, so they stop counting. It also deletes each swept row's stored object, so an
-   anonymous caller who creates slots and uploads without confirming leaves nothing behind.
+   5 minutes, so they stop counting. It also deletes each swept row's stored object. The
+   uploads bucket is versioned, so that delete (no `VersionId`) only adds a delete marker: the
+   bytes stay as a noncurrent version until the 90-day noncurrent-version lifecycle rule expires
+   them. We accept that 90-day bound rather than grant the app role `s3:DeleteObjectVersion`,
+   which would let the app destroy version history. The public upload caps count live pending
+   slots too (admissions PR D), so abandoned slots cannot be created without limit.
    Each row is its own transaction with the object delete inside it: if storage fails, the
    row stays pending and the next tick retries.
 7. **`copy_file(source=, purpose=, actor_id=)`** copies a `ready` file server-side

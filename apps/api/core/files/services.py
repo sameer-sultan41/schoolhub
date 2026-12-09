@@ -280,7 +280,8 @@ def copy_file(*, source: File, purpose: str, actor_id: uuid.UUID | None) -> File
     For a record that takes over a file another record owns (an applicant's document
     becoming the student's). Storage copies the object server-side; the source row and
     object are left as they are. Its own ``tenant_atomic`` for the reason
-    ``create_ready_file`` gives.
+    ``create_ready_file`` gives. It deletes its copy only if its own insert fails, so a caller
+    whose outer transaction can roll back must clean up the copied keys itself.
     """
     if servable_file(source) is None:
         raise ValueError(f"File {source.pk} is not ready, so it cannot be copied.")
