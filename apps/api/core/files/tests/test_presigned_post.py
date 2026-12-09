@@ -16,11 +16,11 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.school_organization.tests.factories import TenantFactory, UserFactory, authenticate, grant
-from core.api.exceptions import DomainRuleViolation
+from core.api.exceptions import Conflict, DomainRuleViolation
 from core.files.models import File, FileStatus
 from core.files.purposes import MEGABYTE, UploadPurposeSpec
 from core.files.purposes import registry as upload_purposes
-from core.files.services import copy_file, create_upload
+from core.files.services import confirm_upload, copy_file, create_upload
 from core.files.storage import UPLOAD_EXPIRY_SECONDS, NullPresigner, S3Presigner
 from core.files.tasks import PENDING_GRACE, expire_pending_uploads
 from core.files.tests.factories import FileFactory
@@ -224,6 +224,55 @@ class CopyFileTests(TestCase):
 
         with self.assertRaises(ValueError):
             copy_file(source=self.source, purpose="student.document", actor_id=None)
+
+
+class ConfirmUploadConditionalTests(TestCase):
+    """`confirm_upload` writes only to a live, still-pending row (ADR-0043 decision 6)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.tenant = TenantFactory()
+
+    def _confirm(self, file: File) -> File:
+        presigner = mock.Mock(spec=NullPresigner)
+        presigner.head.return_value = {"size_bytes": file.size_bytes}
+        with (
+            tenant_context(self.tenant.id),
+            mock.patch("core.files.services.get_presigner", return_value=presigner),
+        ):
+            return confirm_upload(file=file, actor_id=None)
+
+    def test_confirm_flips_a_live_pending_row_to_ready(self) -> None:
+        with tenant_context(self.tenant.id):
+            file = FileFactory(tenant=self.tenant, status=FileStatus.PENDING)
+
+        confirmed = self._confirm(file)
+
+        self.assertEqual(confirmed.status, FileStatus.READY)
+        with tenant_context(self.tenant.id):
+            self.assertEqual(File.objects.get(pk=file.pk).status, FileStatus.READY)
+
+    def test_confirm_of_a_swept_row_is_a_conflict_and_stays_unready(self) -> None:
+        with tenant_context(self.tenant.id):
+            file = FileFactory(tenant=self.tenant, status=FileStatus.PENDING)
+            # The sweep ran after this instance was loaded: deleted_at set, status still pending.
+            File.objects.filter(pk=file.pk).update(deleted_at=timezone.now())
+
+        with self.assertRaises(Conflict):
+            self._confirm(file)
+
+        with tenant_context(self.tenant.id):
+            row = File.objects.get(pk=file.pk)
+        self.assertEqual(row.status, FileStatus.PENDING)
+        self.assertIsNotNone(row.deleted_at)
+
+    def test_confirm_with_a_stale_instance_of_a_ready_row_is_a_conflict(self) -> None:
+        with tenant_context(self.tenant.id):
+            file = FileFactory(tenant=self.tenant, status=FileStatus.PENDING)
+            File.objects.filter(pk=file.pk).update(status=FileStatus.READY)
+
+        with self.assertRaises(Conflict):
+            self._confirm(file)
 
 
 class ExpirePendingUploadsTests(TestCase):

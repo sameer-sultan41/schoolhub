@@ -17,6 +17,7 @@ from typing import IO, Literal
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
+from django.utils import timezone
 from django.utils.http import content_disposition_header
 
 from core.api.exceptions import Conflict, DomainRuleViolation
@@ -178,9 +179,20 @@ def confirm_upload(*, file: File, actor_id: uuid.UUID | None) -> File:
             }
         )
 
+    # Conditional write: the pending sweep soft-deletes a row but leaves it ``pending``, so an
+    # unconditional save from an instance loaded before the sweep would revive a File whose
+    # object is already gone. Only a live, still-pending row may become ready.
+    now = timezone.now()
+    flipped = (
+        File.objects.alive()
+        .filter(pk=file.pk, status=FileStatus.PENDING)
+        .update(status=FileStatus.READY, updated_by=actor_id, updated_at=now)
+    )
+    if not flipped:
+        raise Conflict("The upload expired or was already confirmed.")
     file.status = FileStatus.READY
     file.updated_by = actor_id
-    file.save(update_fields=["status", "updated_by", "updated_at"])
+    file.updated_at = now
     return file
 
 

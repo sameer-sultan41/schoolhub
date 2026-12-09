@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (part 1: the upload transport)
 - **Date:** 2026-12-10
-- **Enforced by:** `core/files/tests/test_presigned_post.py` (`test_post_presign_pins_exact_length_and_type`, `test_post_presign_uses_public_signing_endpoint`, `test_anonymous_upload_requires_public_uploadable_purpose`, `test_copy_file_creates_new_ready_row_with_new_purpose`, `test_expire_pending_uploads_frees_quota`, `test_the_sweep_deletes_the_stored_object_of_each_expired_upload`, `test_put_mode_unchanged_for_existing_callers`)
+- **Enforced by:** `core/files/tests/test_presigned_post.py` (`test_post_presign_pins_exact_length_and_type`, `test_post_presign_uses_public_signing_endpoint`, `test_anonymous_upload_requires_public_uploadable_purpose`, `test_copy_file_creates_new_ready_row_with_new_purpose`, `test_expire_pending_uploads_frees_quota`, `test_the_sweep_deletes_the_stored_object_of_each_expired_upload`, `test_confirm_of_a_swept_row_is_a_conflict_and_stays_unready`, `test_put_mode_unchanged_for_existing_callers`)
 
 ## Context
 
@@ -53,6 +53,10 @@ Two pieces of infrastructure rule out reusing that transport from a public page:
    them. We accept that 90-day bound rather than grant the app role `s3:DeleteObjectVersion`,
    which would let the app destroy version history. The public upload caps count live pending
    slots too (admissions PR D), so abandoned slots cannot be created without limit.
+   The sweep leaves a swept row's `status` as `pending`, so `confirm_upload` is conditional:
+   its final write is an `UPDATE ... WHERE id = ? AND status = 'pending' AND deleted_at IS NULL`,
+   and a confirm that matches no row raises `Conflict` (409). A confirm that loaded the row before
+   the sweep therefore cannot turn a swept, object-deleted File `ready`.
    Each row is its own transaction with the object delete inside it: if storage fails, the
    row stays pending and the next tick retries.
 7. **`copy_file(source=, purpose=, actor_id=)`** copies a `ready` file server-side
