@@ -60,7 +60,7 @@ class ProdSettingsTests(SimpleTestCase):
             load_prod_settings(TURNSTILE_SECRET_KEY=None)
 
     def test_prod_settings_use_turnstile(self) -> None:
-        prod = load_prod_settings(TURNSTILE_SECRET_KEY="1x0000000000000000000000000000000AA")
+        prod = load_prod_settings(TURNSTILE_SECRET_KEY="placeholder-turnstile-secret-not-real")
 
         self.assertEqual(prod.CAPTCHA_PROVIDER, "turnstile")
-        self.assertEqual(prod.TURNSTILE_SECRET_KEY, "1x0000000000000000000000000000000AA")
+        self.assertEqual(prod.TURNSTILE_SECRET_KEY, "placeholder-turnstile-secret-not-real")

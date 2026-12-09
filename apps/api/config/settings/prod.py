@@ -30,7 +30,7 @@ if WEBSITE_DNS_VERIFIER == "fake":
 # The fake verifier passes the token "pass"; never in production.
 if CAPTCHA_PROVIDER == "fake":
     raise ImproperlyConfigured("CAPTCHA_PROVIDER=fake is for development and tests only.")
-# Required: without it every public form fails closed. Staging sets Cloudflare's test secret.
+# Required: without it every public form fails closed. Each environment holds its own widget's.
 TURNSTILE_SECRET_KEY = env("TURNSTILE_SECRET_KEY")
 if not TURNSTILE_SECRET_KEY:
     raise ImproperlyConfigured("TURNSTILE_SECRET_KEY must hold the Turnstile widget's secret.")

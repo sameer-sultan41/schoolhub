@@ -13,6 +13,7 @@ from django.test import SimpleTestCase, override_settings
 from core.integrations.captcha.base import CaptchaFailed, CaptchaResult
 from core.integrations.captcha.fake import FakeCaptchaVerifier
 from core.integrations.captcha.registry import require_captcha
+from core.integrations.captcha.testing import fake_captcha_token
 from core.integrations.captcha.turnstile import TurnstileVerifier
 
 VERIFY_URL = "https://verify.test/turnstile/v0/siteverify"
@@ -133,6 +134,11 @@ class RequireCaptchaTests(SimpleTestCase):
                 expected_action="admissions-enquiry",
             )
 
+    def test_require_captcha_rejects_a_success_with_no_action(self) -> None:
+        # The shape Cloudflare's always-pass test secret returns: success, no action.
+        with self.assertRaises(CaptchaFailed):
+            self._require(CaptchaResult(True, (), "school.test", None))
+
     def test_require_captcha_rejects_a_success_with_no_hostname(self) -> None:
         with self.assertRaises(CaptchaFailed):
             self._require(CaptchaResult(True, (), None, "admissions-apply"))
@@ -151,25 +157,47 @@ class RequireCaptchaTests(SimpleTestCase):
         self.assertEqual(error.status_code, 400)
         self.assertEqual(error.default_code, "captcha_failed")
 
-    @override_settings(CAPTCHA_PROVIDER="fake")
-    def test_require_captcha_with_the_fake_provider(self) -> None:
-        kwargs = {
+
+@override_settings(CAPTCHA_PROVIDER="fake")
+class FakeCaptchaVerifierTests(SimpleTestCase):
+    def _require(self, token: str, **overrides: object) -> None:
+        kwargs: dict[str, object] = {
+            "token": token,
             "remote_ip": None,
             "expected_hosts": {"school.test"},
             "expected_action": "admissions-apply",
             "idempotency_key": KEY,
         }
-        require_captcha(token="pass", **kwargs)
-        for token in ("spent", "anything-else"):
-            with self.subTest(token=token), self.assertRaises(CaptchaFailed):
-                require_captcha(token=token, **kwargs)
+        kwargs.update(overrides)
+        require_captcha(**kwargs)  # type: ignore[arg-type]
 
-
-class FakeCaptchaVerifierTests(SimpleTestCase):
     def test_fake_verifier_tokens(self) -> None:
         fake = FakeCaptchaVerifier()
-        self.assertTrue(fake.verify(token="pass", remote_ip=None, idempotency_key=KEY).ok)
+        ok = fake.verify(
+            token="pass:admissions-apply@school.test", remote_ip=None, idempotency_key=KEY
+        )
+        self.assertEqual(ok, CaptchaResult(True, (), "school.test", "admissions-apply"))
         spent = fake.verify(token="spent", remote_ip=None, idempotency_key=KEY)
         self.assertEqual((spent.ok, spent.error_codes), (False, ("timeout-or-duplicate",)))
-        other = fake.verify(token="whatever", remote_ip=None, idempotency_key=KEY)
-        self.assertEqual((other.ok, other.error_codes), (False, ("invalid-input-response",)))
+        for token in ("whatever", "pass", "pass:", "pass:admissions-apply", "pass:@school.test"):
+            with self.subTest(token=token):
+                other = fake.verify(token=token, remote_ip=None, idempotency_key=KEY)
+                self.assertEqual(
+                    (other.ok, other.error_codes), (False, ("invalid-input-response",))
+                )
+
+    def test_fake_token_helper_builds_a_token_the_fake_accepts(self) -> None:
+        token = fake_captcha_token("admissions-apply", "school.test")
+
+        self.assertEqual(token, "pass:admissions-apply@school.test")
+        self._require(token)
+
+    def test_the_fake_runs_the_same_scope_checks_as_a_real_provider(self) -> None:
+        for token in (
+            fake_captcha_token("admissions-apply", "evil.test"),
+            fake_captcha_token("admissions-enquiry", "school.test"),
+            "pass",
+            "spent",
+        ):
+            with self.subTest(token=token), self.assertRaises(CaptchaFailed):
+                self._require(token)

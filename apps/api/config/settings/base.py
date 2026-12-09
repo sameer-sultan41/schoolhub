@@ -100,7 +100,8 @@ PAYMENT_FAKE_SETTLES_ON_INITIATE = False
 
 # CAPTCHA on public forms (ADR-0041). The provider is a setting, not an env var (ADR-0014):
 # dev.py and test.py choose `fake`, and prod.py refuses it. The secret is injected in
-# production; staging uses Cloudflare's published test secret.
+# production and staging, each from its own widget. Cloudflare's test keys cannot pass the
+# hostname and action checks, so they are for local runs only.
 CAPTCHA_PROVIDER = "turnstile"
 TURNSTILE_SECRET_KEY = env("TURNSTILE_SECRET_KEY", default="")
 TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"

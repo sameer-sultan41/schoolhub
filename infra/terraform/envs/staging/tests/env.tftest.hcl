@@ -117,7 +117,7 @@ variables {
   website_machine_token_arn        = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-staging/website/machine-token-AbCdEf"
   website_revalidate_secret_arn    = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-staging/website/revalidate-secret-AbCdEf"
   turnstile_secret_key_arn         = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-staging/turnstile/secret-key-AbCdEf"
-  turnstile_site_key               = "1x00000000000000000000AA"
+  turnstile_site_key               = "placeholder-site-key"
   app_database_url_arn             = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-staging/db/app-url-AbCdEf"
   migrator_database_url_arn        = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-staging/db/migrator-url-AbCdEf"
   db_role_password_arns = {

@@ -49,7 +49,5 @@ def require_captcha(
     result = verifier.verify(token=token, remote_ip=remote_ip, idempotency_key=idempotency_key)
     if not result.ok:
         raise CaptchaFailed()
-    if verifier.provider == "fake":
-        return
     if result.hostname not in expected_hosts or result.action != expected_action:
         raise CaptchaFailed()

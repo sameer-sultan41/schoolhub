@@ -93,10 +93,11 @@ dashboard_client_ip_secrets_arn = "arn:aws:secretsmanager:us-east-1:123456789012
 website_machine_token_arn     = "arn:aws:secretsmanager:us-east-1:123456789012:secret:schoolhub-staging/website/machine-token-AbCdEf"
 website_revalidate_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:schoolhub-staging/website/revalidate-secret-AbCdEf"
 
-# Cloudflare Turnstile (ADR-0041). Staging uses Cloudflare's published test keys, which always pass:
-# the secret 1x0000000000000000000000000000000AA stored in Secrets Manager, and the site key below.
+# Cloudflare Turnstile (ADR-0041): staging's own widget, registered for the staging platform domain
+# (Cloudflare's test keys cannot pass the hostname and action checks).
+# Source: Cloudflare dashboard -> Turnstile -> the widget's site key and secret key.
 turnstile_secret_key_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:schoolhub-staging/turnstile/secret-key-AbCdEf"
-turnstile_site_key       = "1x00000000000000000000AA"
+turnstile_site_key       = "the-widgets-public-site-key"
 
 # Sentry DSN for the staging project. Leave "" to run without error tracking.
 # Source: Sentry -> Settings -> Projects -> schoolhub-staging -> Client Keys.

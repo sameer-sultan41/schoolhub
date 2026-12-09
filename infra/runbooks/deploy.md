@@ -53,8 +53,8 @@ the `production` Environment's approval.
 - [ ] **New production-required secret (`turnstile/secret-key`) and variable (`turnstile_site_key`), first deploy only.**
       `prod.py` refuses to boot without `TURNSTILE_SECRET_KEY` (ADR-0041). Before the first deploy
       of a SHA that contains it: create the Secrets Manager secret `schoolhub-<env>/turnstile/secret-key`
-      (staging: Cloudflare's test secret `1x0000000000000000000000000000000AA`; production: the
-      widget's secret), add its ARN as `turnstile_secret_key_arn` and the widget's public site key as
+      (the secret of that environment's own widget, registered for its platform domain; Cloudflare's
+      test keys cannot pass the hostname and action checks), add its ARN as `turnstile_secret_key_arn` and the widget's public site key as
       `turnstile_site_key` to that env's tfvars, and have a human apply Terraform.
 
 The skill's [`preconditions.md`](../../.claude/skills/schoolhub-deploy/preconditions.md) has

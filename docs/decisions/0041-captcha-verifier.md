@@ -30,8 +30,11 @@ should not have to re-decide how.
    form, from being replayed here.
 4. **The provider is a setting, not an environment variable** (ADR-0014): `CAPTCHA_PROVIDER`
    is `turnstile` in `base.py` and `fake` in `dev.py` and `test.py`. `prod.py` refuses `fake`
-   and requires `TURNSTILE_SECRET_KEY`. The fake passes the token `pass`, fails `spent` as
-   `timeout-or-duplicate`, and fails anything else as `invalid-input-response`.
+   and requires `TURNSTILE_SECRET_KEY`. The fake's token carries the scope:
+   `pass:<action>@<host>` verifies with that action and hostname, `spent` fails as
+   `timeout-or-duplicate`, and anything else (a bare `pass` too) fails as
+   `invalid-input-response`. Tests build tokens with
+   `core.integrations.captcha.testing.fake_captcha_token(action, host)`.
 5. **The token travels in the `CF-Turnstile-Response` header, never in the body**, so it
    stays out of the `Idempotency-Key` request fingerprint: a retry after `turnstile.reset()`
    replays instead of returning 422. Siteverify's own `idempotency_key` is
@@ -40,10 +43,12 @@ should not have to re-decide how.
 6. **Actions** are `admissions-enquiry`, `admissions-apply`, `admissions-submit` and
    `admissions-request-link`. A new public form adds its own.
 7. **Operational facts.**
-   - Staging runs `config.settings.prod`, so it uses Cloudflare's published test secret
-     (`1x0000000000000000000000000000000AA`, test site key `1x00000000000000000000AA`), which
-     always passes. It does not use the fake.
-   - One free widget registered for the **platform apex domain** covers every
+   - **Staging and production each have their own real widget**, registered for that
+     environment's platform domain; both run `config.settings.prod` with the real secret from
+     Secrets Manager. Cloudflare's published test keys are for local runs with
+     `CAPTCHA_PROVIDER=turnstile` only: their siteverify answer carries hostname `example.com`
+     and no `action`, so they cannot pass the scope checks and every token would be refused.
+   - One free widget per environment, registered for the **platform apex domain**, covers every
      `<slug>.<PLATFORM_DOMAIN>` host. A school on a custom domain applies on its platform
      subdomain, so `expected_hosts` is always `{<slug>.<PLATFORM_DOMAIN>}`. Provisioning
      hostnames through Cloudflare's widget API is in `docs/deferred-work.md`.
@@ -70,7 +75,9 @@ should not have to re-decide how.
 - Every public write path calls `require_captcha`; the contact form can opt in later
   (`docs/deferred-work.md`).
 - A Cloudflare outage blocks public forms (fail closed) until it recovers.
-- The fake skips the hostname and action checks (it cannot know them); only the Turnstile
-  adapter's tests cover those, and production cannot run the fake.
+- `require_captcha` has no provider-specific branch. Dev, CI and the live E2E lane run the full
+  success, hostname and action checks through the fake, so the live lane and renderer dev must
+  send a fake token (`pass:<action>@<slug>.<PLATFORM_DOMAIN>`) in the `CF-Turnstile-Response`
+  header.
 - A new environment needs the secret and the site key before its first deploy
   (`infra/runbooks/deploy.md`).
