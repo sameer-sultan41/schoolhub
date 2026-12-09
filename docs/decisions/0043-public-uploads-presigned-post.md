@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (part 1: the upload transport)
 - **Date:** 2026-12-10
-- **Enforced by:** `core/files/tests/test_presigned_post.py` (`test_post_presign_pins_exact_length_and_type`, `test_post_presign_uses_public_signing_endpoint`, `test_anonymous_upload_requires_public_uploadable_purpose`, `test_copy_file_creates_new_ready_row_with_new_purpose`, `test_expire_pending_uploads_frees_quota`, `test_put_mode_unchanged_for_existing_callers`)
+- **Enforced by:** `core/files/tests/test_presigned_post.py` (`test_post_presign_pins_exact_length_and_type`, `test_post_presign_uses_public_signing_endpoint`, `test_anonymous_upload_requires_public_uploadable_purpose`, `test_copy_file_creates_new_ready_row_with_new_purpose`, `test_expire_pending_uploads_frees_quota`, `test_the_sweep_deletes_the_stored_object_of_each_expired_upload`, `test_put_mode_unchanged_for_existing_callers`)
 
 ## Context
 
@@ -31,7 +31,8 @@ Two pieces of infrastructure rule out reusing that transport from a public page:
 2. **The exact declared size, not a range.** `confirm_upload` already checks the stored size
    against the declared one. Pinning the policy to that exact size means a second POST with a
    larger object cannot replace the file after `:confirm`. S3 enforces the limit; the client
-   is not trusted with it.
+   is not trusted with it. A same-size replacement stays possible until the policy expires;
+   bucket versioning keeps the original object, and content checks are deferred (point 4).
 3. **The browser posts straight to S3** with `fetch(url, {method: "POST", mode: "no-cors",
    body: formData})`, the file as the last form part. A multipart `POST` is a CORS-simple
    request, so the bucket's CORS list is unchanged, and the bytes never pass the WAF. The
@@ -46,11 +47,15 @@ Two pieces of infrastructure rule out reusing that transport from a public page:
 6. **Abandoned slots are swept.** A `pending` File counts toward `storage_gb` from creation.
    `core.files.tasks.expire_pending_uploads` runs every 15 minutes, tenant by tenant through
    `for_each_tenant`, and soft-deletes `pending` Files older than the presign expiry plus
-   5 minutes, so they stop counting.
+   5 minutes, so they stop counting. It also deletes each swept row's stored object, so an
+   anonymous caller who creates slots and uploads without confirming leaves nothing behind.
+   Each row is its own transaction with the object delete inside it: if storage fails, the
+   row stays pending and the next tick retries.
 7. **`copy_file(source=, purpose=, actor_id=)`** copies a `ready` file server-side
    (`CopyObject`) to a new tenant-prefixed key and creates a new `ready` row with the new
-   purpose, leaving the source untouched. Admissions uses it when an applicant's document
-   becomes the enrolled student's.
+   purpose, leaving the source untouched. The target purpose must accept the source's type and
+   size (`assert_upload_allowed`), and if the row insert fails the copied object is deleted.
+   Admissions uses it when an applicant's document becomes the enrolled student's.
 
 The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchanged.
 

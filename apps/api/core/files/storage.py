@@ -72,6 +72,10 @@ class Presigner(Protocol):
         """Copy an object to a new key inside the bucket, without the bytes passing through us."""
         ...
 
+    def delete(self, *, storage_key: str) -> None:
+        """Delete an object. A missing object is not an error."""
+        ...
+
     def open(self, *, storage_key: str) -> IO[bytes]:
         """A readable stream of a stored object, for a server-side copy (a tenant export).
 
@@ -130,6 +134,9 @@ class NullPresigner:
         pass
 
     def copy(self, *, source_key: str, storage_key: str) -> None:
+        pass
+
+    def delete(self, *, storage_key: str) -> None:
         pass
 
     def open(self, *, storage_key: str) -> IO[bytes]:
@@ -251,6 +258,10 @@ class S3Presigner:
             Key=storage_key,
             CopySource={"Bucket": self._bucket, "Key": source_key},
         )
+
+    def delete(self, *, storage_key: str) -> None:
+        # S3 answers 204 for a key that does not exist, so a repeated delete is harmless.
+        self._client.delete_object(Bucket=self._bucket, Key=storage_key)
 
     def open(self, *, storage_key: str) -> IO[bytes]:
         from botocore.exceptions import ClientError

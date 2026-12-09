@@ -284,21 +284,28 @@ def copy_file(*, source: File, purpose: str, actor_id: uuid.UUID | None) -> File
     """
     if servable_file(source) is None:
         raise ValueError(f"File {source.pk} is not ready, so it cannot be copied.")
+    assert_upload_allowed(purpose=purpose, mime_type=source.mime_type, size_bytes=source.size_bytes)
     storage_key = storage_key_for(
         tenant_id=source.tenant_id, purpose=purpose, original_name=source.original_name
     )
-    get_presigner().copy(source_key=source.storage_key, storage_key=storage_key)
+    presigner = get_presigner()
+    presigner.copy(source_key=source.storage_key, storage_key=storage_key)
 
-    with tenant_atomic(source.tenant_id):
-        return File.objects.create(
-            tenant_id=source.tenant_id,
-            storage_key=storage_key,
-            original_name=source.original_name,
-            mime_type=source.mime_type,
-            size_bytes=source.size_bytes,
-            checksum=source.checksum,
-            purpose=purpose,
-            status=FileStatus.READY,
-            created_by=actor_id,
-            updated_by=actor_id,
-        )
+    try:
+        with tenant_atomic(source.tenant_id):
+            return File.objects.create(
+                tenant_id=source.tenant_id,
+                storage_key=storage_key,
+                original_name=source.original_name,
+                mime_type=source.mime_type,
+                size_bytes=source.size_bytes,
+                checksum=source.checksum,
+                purpose=purpose,
+                status=FileStatus.READY,
+                created_by=actor_id,
+                updated_by=actor_id,
+            )
+    except Exception:
+        # No row will ever point at the copy, so nothing else would remove it.
+        presigner.delete(storage_key=storage_key)
+        raise
