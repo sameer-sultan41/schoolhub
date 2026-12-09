@@ -53,7 +53,8 @@ should not have to re-decide how.
      subdomain, so `expected_hosts` is always `{<slug>.<PLATFORM_DOMAIN>}`. Provisioning
      hostnames through Cloudflare's widget API is in `docs/deferred-work.md`.
    - The secret reaches the API as `TURNSTILE_SECRET_KEY` (Secrets Manager, by ARN); the site
-     key reaches the renderer as the runtime variable `TURNSTILE_SITE_KEY` (a public value).
+     key reaches the renderer as the runtime variable `TURNSTILE_SITE_KEY` (a public value),
+     wired in PR E of the admissions stack together with the renderer's `env.ts` reader.
 
 ## Alternatives considered
 
