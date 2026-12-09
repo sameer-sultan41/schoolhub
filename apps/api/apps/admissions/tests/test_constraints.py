@@ -37,12 +37,13 @@ class DecisionPartialUniqueTests(AdmissionsAPITestCase):
     """D7: one `pending_approval` and one `approved` decision per application."""
 
     def approved(self, **overrides):
-        return self.make_decision(
-            status=DecisionStatus.APPROVED,
-            decided_by=self.user.pk,
-            decided_at=timezone.now(),
-            **overrides,
-        )
+        fields = {
+            "status": DecisionStatus.APPROVED,
+            "decided_by": self.user.pk,
+            "decided_at": timezone.now(),
+        }
+        fields.update(overrides)
+        return self.make_decision(**fields)
 
     def test_decision_partial_uniques(self) -> None:
         self.make_decision()
