@@ -342,7 +342,7 @@ route. It keeps the portal-readable reads this module's leave form depends on: `
 switched off. Writes
 (`POST`/`PATCH`/`DELETE`) are keyed `hr.leave-type.create/.update/.delete`, and a student-only
 type needs only `module.attendance` where a type staff can use needs `module.hr` too
-([`hr-leave.md`](hr-leave.md) §16). Leave policies and balances are `hr_leave`'s as well.
+([`hr-leave.md`](hr-leave.md) §16 and §20 "Built (PR A)"). Leave policies and balances are `hr_leave`'s as well.
 
 ### Deliberately not built
 

@@ -7591,6 +7591,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/LeaveBalance'
           description: ''
+  /api/v1/leave-balances:year-close:
+    post:
+      operationId: leave_balances:year_close_create
+      description: |-
+        Queue the close of the leave year ending on `year_end` (decision 8).
+
+        Always a job: it walks every balance of the year. It stops and tells HR when the next
+        leave year has no session yet, and re-running it changes nothing.
+      summary: Close a leave year, carrying unused leave into the next
+      tags:
+      - leave-balances:year-close
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/YearClose'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/YearClose'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/YearClose'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
   /api/v1/leave-policies:
     get:
       operationId: leave_policies_list
@@ -38283,6 +38311,15 @@ components:
       required:
       - effective_date
       - reason
+    YearClose:
+      type: object
+      description: 'The body of `:year-close`: the last day of the leave year to close.'
+      properties:
+        year_end:
+          type: string
+          format: date
+      required:
+      - year_end
   securitySchemes:
     jwtAuth:
       type: http

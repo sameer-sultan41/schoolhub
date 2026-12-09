@@ -693,6 +693,13 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.hr_leave.tasks.accrue_leave_balances",
         "schedule": crontab(hour="4", minute="30"),
     },
+    # After accrual, so the year it closes into already has its balances. Catches up every
+    # ended, unclosed leave year; closing is idempotent, so a school that failed one night is
+    # closed on the next. Sets the carry, so repeating it changes nothing.
+    "hr-leave-close-years": {
+        "task": "apps.hr_leave.tasks.close_leave_years",
+        "schedule": crontab(hour="4", minute="50"),
+    },
     # Early morning, so a teacher meets §12's reminder at the start of a working
     # day rather than the end of one. The lead time is
     # `apps.examinations.tasks.REMINDER_LEAD_DAYS` — two days, so someone who

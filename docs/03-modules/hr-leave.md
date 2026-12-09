@@ -39,11 +39,13 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `hr.leave-balance.view` | View balances (staff scoped `own`) | `hr_staff`, `school_admin`, all staff roles (`own`) |
 | `hr.leave-balance.update` | Manual balance adjustment with reason | `hr_staff` |
 | `hr.leave-request.create` | Submit a leave request (scoped `own`; HR may file on behalf) | all staff roles, `hr_staff` |
-| `hr.leave-request.view` | View requests (approvers scoped to their chain/campus) | `hr_staff`, `school_admin`, `principal`, `vice_principal`, requesters (`own`) |
+| `hr.leave-request.view` | View every request in scope (campus-scoped by role scope). Defaults only to the four roles listed; staff read their own requests through `.create`, and an approver sees the requests whose current step they can decide | `hr_staff`, `school_admin`, `principal`, `vice_principal` |
 | `hr.leave-request.update` | Cancel/edit a pending request | requester (`own`), `hr_staff` |
 | `hr.leave-request.approve` | Approve/reject a step in the workflow | `principal`, `vice_principal`, `school_admin`, `school_owner` (per configured chain) |
 | `hr.staff-history.view` | View staff history timeline | `hr_staff`, `school_admin`, `principal` |
 | `hr.report.view` / `hr.report.export` | HR/leave reports | `hr_staff`, `school_admin`, `school_owner`, `principal` |
+| `hr.report.summarize` | Generate the AI summary of an HR report (AI-HRL-03); a write never borrows the read key | same as `hr.report.view` |
+| `hr.leave-request.manage` | HR override: reassign a step, decide as admin, revoke an approved request (reason required, audited, never on one's own request) | `hr_staff`, `school_admin` |
 
 ## 5. Main Features
 
@@ -187,13 +189,15 @@ Referenced (owned elsewhere, never redefined here): `staff`, `designations`, `st
 
 Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
+- `GET/PATCH /api/v1/hr-settings` — the school's HR settings (leave year basis and start month, default approval chain, escalation days, coverage ratio, anomaly rules)
 - `GET/POST/PATCH /api/v1/leave-types` · `GET/POST/PATCH /api/v1/leave-policies`
-- `GET /api/v1/leave-balances?staff=&leave_type=&year=` · `POST /api/v1/leave-balances/{id}:adjust` (reason required, audited)
+- `GET /api/v1/leave-balances?staff=&leave_type=&year=` — `year` is the calendar year the leave year starts in (`2026` for a 2026-27 session) · `POST /api/v1/leave-balances/{id}:adjust` (signed `delta` in half days, reason required, never on one's own balance, audited with before and after)
+- `POST /api/v1/leave-balances:year-close` — body `{year_end}`, the last day of an ended leave year; key `hr.leave-balance.update`; answers **202 + job** whose result is `{closed, carried_total, deferred_reason, failed, overdrawn}`
 - `GET/POST /api/v1/leave-requests?status=&staff=&date__gte=` · `POST /api/v1/leave-requests/{id}:approve` · `POST /api/v1/leave-requests/{id}:reject` · `POST /api/v1/leave-requests/{id}:cancel`
 - `GET /api/v1/leave-requests/{id}/approvals` — step history
 - `GET /api/v1/payroll-periods/{period}/lop-summary` — payroll input (read by fees-finance; permission `hr.report.view`)
 - `GET /api/v1/staff/{id}/history` — staff history timeline
-- Year-close accrual runs as a background job (202 + job resource).
+- Year close runs as a background job (202 + job resource), and a daily sweep catches up any ended, unclosed year (§7.2).
 
 ## 17. Integration Requirements
 
@@ -217,3 +221,28 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - **Approver delegation** (out-of-office routing) is recommended; confirm whether tenants need it at launch.
 - Whether the leave year follows the **academic session or the fiscal year** must be tenant-configurable (recommendation: default to academic session).
 - Negative-balance allowance (borrowing against future accrual) is off by default; enable per policy only if the client confirms.
+
+## 20. Implementation status
+
+### Built (PR A: foundation, leave year, policies, balances, year close)
+
+`apps/api/apps/hr_leave/` (decision record: [ADR-0044](../decisions/0044-hr-leave-approval-chains-balances-and-detectors.md); plan `docs/superpowers/plans/2026-12-09-hr-leave.md`). Request submission and approval are PR B; reports and the AI features are PR C.
+
+- **Gates.** Every hr route needs `module.hr` and `module.attendance` (403 `module_disabled`), except `/leave-types`. Turning attendance off while HR is on is refused by a disable guard.
+- **`/hr-settings`, the leave year.** `tenant_settings.hr.leave_year` is `session` (the academic session containing the date; a date in a gap between sessions is refused) or `fiscal` (12 months from day 1 of `start_month`, default July).
+- **`/leave-types`** moved here from attendance. Its read keys are `AnyOf(attendance.leave-request.create, attendance.leave-request.approve, hr.leave-request.create, hr.leave-type.create)`. The repo's endpoint contract forbids a `.view` key inside an `AnyOf`, so the reads are keyed on the keys of the people who work with leave, not on a view key. Writes are `hr.leave-type.create/.update/.delete`, gated per `applies_to` (`module.attendance` for student types, `module.hr` for staff and both).
+- **`/leave-policies`** hold the quota, accrual (`annual` or `monthly`), carry-forward cap and the optional approval chain.
+- **`/leave-balances`.** One balance per staff member, leave type and leave year; `entitled_days` is computed (`accrued + adjustment_days`), never incremented, and rounded down to half a day. Reads: a holder of `hr.leave-balance.update` gets the wide read (scoped by that key's role scope on the staff member's campus); everyone else sees only the balances of the staff record linked to their user, whatever scope their role carries. Because `.update` holders get the wide read, the one declared read key is `hr.leave-balance.view`, which every default role holding `.update` also holds.
+- **`:adjust`** adds a signed change in half days, with a reason, under the staff member's leave lock; HR cannot adjust their own balance.
+- **`:year-close` and the sweep** (§7.2).
+  - `carry = min(max(entitled + carried - used - pending, 0), cap)`, after the ended year's entitlement is recomputed to its last day, so a missed accrual tick on that day cannot leave a monthly balance short. Pending days are reserved, not carried.
+  - The carry is **set** on the next year's balance, so a re-run changes nothing and HR's adjustments stay.
+  - A next year already spent past `entitled + carry` is flagged in `overdrawn` and in the `hr.year-close` notice, never clamped.
+  - With no next session the job stops with `deferred_reason = no_next_session` and tells HR.
+  - A balance is **closed** when the next year's `carried_forward_days` equals the carry the rule gives now (a missing next-year balance counts as 0); the daily beat (`hr-leave-close-years`, 04:50 UTC, after accrual) re-runs every ended year with a balance that is not. It looks back 800 days, and always re-runs a year that ended in the last 35.
+  - `close_year_for_balance` re-runs the rule for one balance; PR B calls it when a request of a closed year is decided late.
+- **Notification.** `hr.year-close` (category `hr`) goes to the holders of `hr.leave-balance.update`. A routine run tells HR only of a deferral or overdrawn balances, once each.
+
+**Known behaviour.** Monthly accrual (`quota x completed months / 12`) on a session shorter than 12 months never reaches the full quota. The plan mandates it; HR tops the balance up with `:adjust`.
+
+**Deliberately not built (decision 16).** Listed in [`deferred-work.md`](../deferred-work.md) under "hr-leave".

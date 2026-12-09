@@ -123,7 +123,7 @@ Per-staff entitlement and usage for one leave type in one leave year; maintained
 | period_start | DATE | no | — | Balance cycle start (session/calendar year per tenant) |
 | period_end | DATE | no | — | |
 | entitled_days | NUMERIC(5,1) | no | — | Computed accrual plus `adjustment_days`; never incremented |
-| carried_forward_days | NUMERIC(5,1) | no | 0 | |
+| carried_forward_days | NUMERIC(5,1) | no | 0 | Set (never added to) by hr-leave's year close from the ended year's unused days, capped by the policy's `carry_forward_max_days` |
 | adjustment_days | NUMERIC(5,1) | no | 0 | HR's signed manual correction, with a reason in the audit log |
 | used_days | NUMERIC(5,1) | no | 0 | Incremented on approval, decremented on cancellation; CHECK >= 0 |
 | pending_days | NUMERIC(5,1) | no | 0 | Days in pending requests (soft hold); CHECK >= 0 |

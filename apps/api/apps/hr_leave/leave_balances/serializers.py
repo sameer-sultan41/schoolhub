@@ -58,3 +58,9 @@ class LeaveBalanceAdjustSerializer(serializers.Serializer):
         if value == 0 or value % STEP:
             raise serializers.ValidationError("Use a non-zero number of whole or half days.")
         return value
+
+
+class YearCloseSerializer(serializers.Serializer):
+    """The body of `:year-close`: the last day of the leave year to close."""
+
+    year_end = serializers.DateField()

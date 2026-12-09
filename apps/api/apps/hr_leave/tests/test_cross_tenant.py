@@ -8,7 +8,9 @@ its entry here.
 
 from __future__ import annotations
 
+import datetime
 import uuid
+from decimal import Decimal
 
 from rest_framework import status
 
@@ -25,6 +27,7 @@ from apps.hr_leave.tests.factories import (
     enable_feature,
 )
 from apps.school_organization.tests.factories import DepartmentFactory
+from core.jobs.tests.base import run_on_commit
 from core.rbac.models import Role
 from core.tenancy.context import tenant_context
 from core.tenancy.models import TenantSettings
@@ -237,3 +240,40 @@ class LeaveBalanceCrossTenantTests(HrCrossTenantTestCase):
         ):
             with self.subTest(query=query):
                 self.assertEqual(self.client.get(LEAVE_BALANCES, query).json()["data"], [])
+
+    def test_year_close_cross_tenant_404(self) -> None:
+        """`:year-close` has no path id to 404 on, so this asserts isolation: closing this
+        school's year touches only this school, and the other school's ended balance (a
+        carry owed, no next-year row) is left exactly as it was."""
+        configure_hr(self.tenant, leave_year={"basis": "fiscal", "start_month": 7})
+        with tenant_context(self.other.id):
+            self.other_policy.carry_forward_max_days = Decimal("5.0")
+            self.other_policy.save(update_fields=["carry_forward_max_days", "updated_at"])
+            ended = LeaveBalanceFactory(
+                tenant=self.other,
+                staff=self.other_staff,
+                leave_type=self.other_type,
+                leave_policy=self.other_policy,
+                period_start=datetime.date(2025, 7, 1),
+                period_end=datetime.date(2026, 6, 30),
+                used_days=Decimal("4.0"),
+            )
+
+        response = run_on_commit(
+            self,
+            lambda: self.client.post(
+                f"{LEAVE_BALANCES}:year-close", {"year_end": "2026-06-30"}, format="json"
+            ),
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.json())
+        with tenant_context(self.other.id):
+            self.assertEqual(LeaveBalance.objects.alive().count(), 2)
+            self.assertEqual(
+                list(
+                    LeaveBalance.objects.exclude(pk=ended.pk).values_list(
+                        "carried_forward_days", flat=True
+                    )
+                ),
+                [Decimal("0.0")],
+            )

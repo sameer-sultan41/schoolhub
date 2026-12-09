@@ -2784,3 +2784,20 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
 - **The generate dialog has its own job hook.** `use-generate-invoices.ts` exists because
   `features/exams/use-exam-job.ts` keeps one idempotency key across form edits; a generic `hooks/`
   job-start hook would serve both.
+
+## hr-leave
+
+Deliberately not built in the hr-leave plan (decision 16; [`03-modules/hr-leave.md`](03-modules/hr-leave.md) §19 and §20).
+
+- **Negative balance.** Paid leave without enough balance is refused; borrowing against future accrual is not offered.
+- **Probation rules.** No per-policy probation period before leave accrues or may be taken.
+- **Delegation.** No out-of-office routing of approvals; HR's `:reassign` is the way out when an assignee is away or gone.
+- **Encashment.** No paying out unused leave.
+- **Compensatory off.** Not automated; HR credits it with `:adjust`.
+- **The "certificate beyond N days" threshold.** A medical certificate is not required automatically after a number of days.
+- **Partial approval.** An approver cannot trim a request's dates.
+- **Editing a pending request.** The requester cancels and resubmits.
+- **Opening-balance CSV import.** HR sets opening balances with `:adjust`.
+- **AI-HRL-02 forecasting.** The high-absence-day forecast is deferred; only the per-request coverage warning ships.
+- **`hr.lop-notice` and the LOP freeze.** Freezing at the payroll run and the LOP notice wait for payroll.
+- **Year close beyond 800 days.** The daily sweep looks back 800 days; an older unclosed year is closed by hand with `POST /leave-balances:year-close`.

@@ -3354,6 +3354,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leave-balances:year-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a leave year, carrying unused leave into the next
+         * @description Queue the close of the leave year ending on `year_end` (decision 8).
+         *
+         *     Always a job: it walks every balance of the year. It stops and tells HR when the next
+         *     leave year has no session yet, and re-running it changes nothing.
+         */
+        post: operations["leave_balances:year_close_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leave-policies": {
         parameters: {
             query?: never;
@@ -17665,6 +17688,11 @@ export interface components {
             /** @default false */
             waive_clearance: boolean;
         };
+        /** @description The body of `:year-close`: the last day of the leave year to close. */
+        YearClose: {
+            /** Format: date */
+            year_end: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -23296,6 +23324,30 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LeaveBalance"];
                 };
+            };
+        };
+    };
+    "leave_balances:year_close_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearClose"];
+                "application/x-www-form-urlencoded": components["schemas"]["YearClose"];
+                "multipart/form-data": components["schemas"]["YearClose"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -11,6 +11,11 @@ router.register("leave-balances", LeaveBalanceViewSet, basename="leave-balances"
 # Before the router, whose detail pattern would take `<uuid>:adjust` for a primary key.
 urlpatterns = [
     path(
+        "leave-balances:year-close",
+        LeaveBalanceViewSet.as_view({"post": "year_close"}),
+        name="leave-balances-year-close",
+    ),
+    path(
         "leave-balances/<uuid:pk>:adjust",
         LeaveBalanceViewSet.as_view({"post": "adjust"}),
         name="leave-balances-adjust",

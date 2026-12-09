@@ -1,4 +1,4 @@
-"""`/leave-balances`: read, and HR's manual `:adjust` (hr-leave.md §16, decision 12).
+"""`/leave-balances`: read, HR's manual `:adjust` and `:year-close` (hr-leave.md §16, decision 12).
 
 Role scope defaults to `all` for every role (ADR-0031), so "staff see their own" cannot come
 from it. The queryset is narrowed here instead:
@@ -15,7 +15,8 @@ from typing import TYPE_CHECKING
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from django.utils import timezone
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, viewsets
 
 from apps.attendance.models import LeaveBalance
@@ -24,12 +25,17 @@ from apps.hr_leave.leave_balances.filters import LeaveBalanceFilterSet
 from apps.hr_leave.leave_balances.serializers import (
     LeaveBalanceAdjustSerializer,
     LeaveBalanceSerializer,
+    YearCloseSerializer,
 )
+from apps.hr_leave.leave_year import leave_year_for
 from apps.hr_leave.locks import staff_leave_lock
+from apps.hr_leave.tasks import close_leave_year_task
 from apps.hr_leave.views import FEATURE, STAFF_PERMISSIONS
+from core.api.exceptions import DomainRuleViolation
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
+from core.jobs.services import create_job, enqueue_job
 from core.rbac.permissions import effective_permission_keys, scope_queryset
 
 if TYPE_CHECKING:
@@ -59,7 +65,7 @@ class LeaveBalanceViewSet(
     # One read key: the repo's `AnyOf` contract keeps a read key out of an `AnyOf`. The update
     # key's wider reach is applied in `get_queryset`, and every default role holding it holds this.
     required_permission = VIEW_KEY
-    required_permission_map = {"adjust": UPDATE_KEY}
+    required_permission_map = {"adjust": UPDATE_KEY, "year_close": UPDATE_KEY}
     http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
@@ -104,3 +110,35 @@ class LeaveBalanceViewSet(
             after={**after, "reason": body.validated_data["reason"]},
         )
         return ActionResponse.ok(after, message="Balance adjusted.")
+
+    @extend_schema(
+        summary="Close a leave year, carrying unused leave into the next",
+        request=YearCloseSerializer,
+        responses={202: OpenApiResponse(description="A job resource; poll GET /jobs/{id}.")},
+    )
+    def year_close(self, request: Request) -> Response:
+        """Queue the close of the leave year ending on `year_end` (decision 8).
+
+        Always a job: it walks every balance of the year. It stops and tells HR when the next
+        leave year has no session yet, and re-running it changes nothing.
+        """
+        body = YearCloseSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        year_end = body.validated_data["year_end"]
+        year = leave_year_for(year_end)
+        if year.end != year_end:
+            raise DomainRuleViolation(
+                {"year_end": f"{year_end.isoformat()} is not the last day of a leave year."}
+            )
+        if year.end >= timezone.localdate():
+            raise DomainRuleViolation({"year_end": "That leave year has not ended yet."})
+
+        job = create_job(
+            tenant_id=request.tenant.pk,
+            job_type="hr-leave.year-close",
+            payload={"year_end": year_end.isoformat()},
+            actor_id=request.user.pk,
+        )
+        enqueue_job(job=job, task=close_leave_year_task)
+        record_audit(request, "year-close", job)
+        return ActionResponse.accepted(str(job.pk), message="Year close queued.")

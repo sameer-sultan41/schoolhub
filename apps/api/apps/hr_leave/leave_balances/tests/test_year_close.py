@@ -1,0 +1,304 @@
+"""Year close: the carry rule, idempotency, deferral, the sweep, and `:year-close`.
+
+Years are fixed dates on a fiscal basis (July start), never today, so a test does not depend
+on the day CI runs. The ended year is 2025-07-01 to 2026-06-30 and the next one follows it.
+The policy is annual with a quota of 12, so the entitlement recomputed at close is always 12
+and a test sets only what it is about: `used_days`, `pending_days` and the cap.
+"""
+
+from __future__ import annotations
+
+import datetime
+from decimal import Decimal
+
+from django.db import transaction
+from rest_framework import status
+
+from apps.attendance.models import LeaveBalance
+from apps.hr_leave.leave_balances import services
+from apps.hr_leave.leave_balances.year_close import (
+    NO_NEXT_SESSION,
+    close_tenant_ended_years,
+    close_year,
+    close_year_for_balance,
+)
+from apps.hr_leave.leave_year import LeaveYear
+from apps.hr_leave.tests.base import HrAPITestCase
+from apps.hr_leave.tests.factories import (
+    AcademicSessionFactory,
+    LeaveBalanceFactory,
+    LeavePolicyFactory,
+    LeaveTypeFactory,
+    StaffFactory,
+    UserFactory,
+    authenticate,
+    configure_hr,
+)
+from core.jobs.models import BackgroundJob
+from core.jobs.tests.base import run_on_commit
+from core.notifications.models import Notification
+from core.tenancy.context import tenant_context
+
+URL = "/api/v1/leave-balances:year-close"
+UPDATE = "hr.leave-balance.update"
+VIEW = "hr.leave-balance.view"
+
+YEAR = LeaveYear(datetime.date(2025, 7, 1), datetime.date(2026, 6, 30))
+NEXT_YEAR = LeaveYear(datetime.date(2026, 7, 1), datetime.date(2027, 6, 30))
+AFTER_NEXT_YEAR_STARTS = datetime.date(2027, 3, 1)
+
+
+class YearCloseTestCase(HrAPITestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        configure_hr(self.tenant, leave_year={"basis": "fiscal", "start_month": 7})
+        self.allow(UPDATE)
+        with tenant_context(self.tenant.id):
+            self.leave_type = LeaveTypeFactory(tenant=self.tenant)
+            # Joined before the year, so the annual accrual is the whole quota.
+            self.person = StaffFactory(
+                tenant=self.tenant, campus=self.campus, joining_date=datetime.date(2020, 1, 1)
+            )
+
+    def make_policy(self, cap: str = "5.0"):
+        with tenant_context(self.tenant.id):
+            return LeavePolicyFactory(
+                tenant=self.tenant,
+                leave_type=self.leave_type,
+                annual_quota_days=Decimal("12.0"),
+                carry_forward_max_days=Decimal(cap),
+            )
+
+    def make_balance(self, policy, *, year: LeaveYear = YEAR, **kwargs) -> LeaveBalance:
+        kwargs.setdefault("staff", self.person)
+        with tenant_context(self.tenant.id):
+            return LeaveBalanceFactory(
+                tenant=self.tenant,
+                leave_type=self.leave_type,
+                leave_policy=policy,
+                period_start=year.start,
+                period_end=year.end,
+                **kwargs,
+            )
+
+    def close(self, year: LeaveYear = YEAR, **kwargs):
+        return close_year(tenant_id=self.tenant.id, year=year, actor_id=None, **kwargs)
+
+    def next_balances(self) -> list[LeaveBalance]:
+        with tenant_context(self.tenant.id):
+            return list(
+                LeaveBalance.objects.alive().filter(period_start=NEXT_YEAR.start).order_by("pk")
+            )
+
+    def notices(self, user=None) -> list[Notification]:
+        with tenant_context(self.tenant.id):
+            recipient = user or self.user
+            return list(
+                Notification.objects.filter(event_key="hr.year-close", user_id=recipient.pk)
+            )
+
+
+class CarryRuleTests(YearCloseTestCase):
+    def test_year_close_caps_carry_forward(self) -> None:
+        """Quota 12, used 4: 8 unused, the cap is 5, so 5 carry."""
+        self.make_balance(self.make_policy(cap="5.0"), used_days=Decimal("4.0"))
+
+        result = self.close()
+
+        (new,) = self.next_balances()
+        self.assertEqual(new.carried_forward_days, Decimal("5.0"))
+        self.assertEqual((result.closed, result.carried_total), (1, Decimal("5.0")))
+
+    def test_year_close_reserves_pending_days(self) -> None:
+        """Quota 12, used 2, pending 3: 7 unused, under the cap of 10, so 7 carry (not 10)."""
+        self.make_balance(
+            self.make_policy(cap="10.0"), used_days=Decimal("2.0"), pending_days=Decimal("3.0")
+        )
+
+        self.close()
+
+        (new,) = self.next_balances()
+        self.assertEqual(new.carried_forward_days, Decimal("7.0"))
+        with tenant_context(self.tenant.id):
+            old = LeaveBalance.objects.get(period_start=YEAR.start)
+        self.assertEqual(old.pending_days, Decimal("3.0"))
+
+    def test_year_close_recomputes_the_ended_year_first(self) -> None:
+        """A balance left short by a missed accrual tick is topped up before the carry is read."""
+        self.make_balance(self.make_policy(cap="20.0"), entitled_days=Decimal("11.0"))
+
+        self.close()
+
+        (new,) = self.next_balances()
+        self.assertEqual(new.carried_forward_days, Decimal("12.0"))
+
+    def test_year_close_is_idempotent_and_keeps_adjustments(self) -> None:
+        self.make_balance(self.make_policy(cap="5.0"), used_days=Decimal("4.0"))
+        self.close()
+        (new,) = self.next_balances()
+        with tenant_context(self.tenant.id):
+            services.adjust_balance(
+                balance=LeaveBalance.objects.get(pk=new.pk),
+                delta=Decimal("2.0"),
+                reason="Opening balance",
+                actor=self.user,
+            )
+
+        again = self.close()
+
+        (after,) = self.next_balances()
+        self.assertEqual(after.pk, new.pk)
+        self.assertEqual(after.carried_forward_days, Decimal("5.0"))
+        self.assertEqual(after.adjustment_days, Decimal("2.0"))
+        self.assertEqual(after.entitled_days, Decimal("14.0"))
+        self.assertEqual((again.closed, again.carried_total), (1, Decimal("5.0")))
+
+    def test_year_close_flags_overdrawn_new_year_without_raising_carry(self) -> None:
+        """Next year already holds 20 used against 12 + 5: 3 over, and the carry stays 5."""
+        policy = self.make_policy(cap="5.0")
+        self.make_balance(policy, used_days=Decimal("4.0"))
+        self.make_balance(policy, year=NEXT_YEAR, used_days=Decimal("20.0"))
+
+        result = self.close()
+
+        (new,) = self.next_balances()
+        self.assertEqual(new.carried_forward_days, Decimal("5.0"))
+        (flag,) = result.overdrawn
+        self.assertEqual((flag.balance_id, flag.shortfall), (new.pk, Decimal("3.0")))
+        (notice,) = self.notices()
+        self.assertIn(self.person.full_name, notice.body)
+
+    def test_late_rejection_of_old_year_request_reruns_close_for_that_balance(self) -> None:
+        """Request endpoints arrive in PR B, so the rejection is simulated: the hold is
+        released on the old balance directly, then the function PR B calls is run."""
+        old = self.make_balance(
+            self.make_policy(cap="10.0"), used_days=Decimal("2.0"), pending_days=Decimal("3.0")
+        )
+        self.close()
+        self.assertEqual(self.next_balances()[0].carried_forward_days, Decimal("7.0"))
+        with tenant_context(self.tenant.id):
+            LeaveBalance.objects.filter(pk=old.pk).update(pending_days=Decimal("0.0"))
+
+        with tenant_context(self.tenant.id), transaction.atomic():
+            result = close_year_for_balance(
+                balance=LeaveBalance.objects.get(pk=old.pk), actor_id=None
+            )
+
+        (new,) = self.next_balances()
+        self.assertEqual(new.carried_forward_days, Decimal("10.0"))
+        self.assertEqual((result.closed, result.carried_total), (1, Decimal("10.0")))
+
+
+class DeferralTests(HrAPITestCase):
+    """The default `session` basis, with no session after the ended one."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow(UPDATE)
+        with tenant_context(self.tenant.id):
+            AcademicSessionFactory(tenant=self.tenant, start_date=YEAR.start, end_date=YEAR.end)
+            leave_type = LeaveTypeFactory(tenant=self.tenant)
+            policy = LeavePolicyFactory(
+                tenant=self.tenant, leave_type=leave_type, carry_forward_max_days=Decimal("5.0")
+            )
+            LeaveBalanceFactory(
+                tenant=self.tenant,
+                staff=self.staff,
+                leave_type=leave_type,
+                leave_policy=policy,
+                period_start=YEAR.start,
+                period_end=YEAR.end,
+            )
+
+    def balance_count(self) -> int:
+        with tenant_context(self.tenant.id):
+            return LeaveBalance.objects.alive().count()
+
+    def notices(self) -> int:
+        with tenant_context(self.tenant.id):
+            return Notification.objects.filter(event_key="hr.year-close").count()
+
+    def test_year_close_defers_without_next_session(self) -> None:
+        result = close_year(tenant_id=self.tenant.id, year=YEAR, actor_id=None)
+
+        self.assertEqual(result.deferred_reason, NO_NEXT_SESSION)
+        self.assertEqual(result.closed, 0)
+        self.assertEqual(self.balance_count(), 1)
+        self.assertEqual(self.notices(), 1)
+
+    def test_the_sweep_tells_hr_about_a_deferral_once(self) -> None:
+        for _ in range(2):
+            close_tenant_ended_years(tenant_id=self.tenant.id, today=AFTER_NEXT_YEAR_STARTS)
+
+        self.assertEqual(self.notices(), 1)
+
+
+class SweepTests(YearCloseTestCase):
+    def test_sweep_catches_up_missed_year(self) -> None:
+        self.make_balance(self.make_policy(cap="5.0"), used_days=Decimal("4.0"))
+
+        first = close_tenant_ended_years(tenant_id=self.tenant.id, today=AFTER_NEXT_YEAR_STARTS)
+        second = close_tenant_ended_years(tenant_id=self.tenant.id, today=AFTER_NEXT_YEAR_STARTS)
+
+        (new,) = self.next_balances()
+        self.assertEqual(new.carried_forward_days, Decimal("5.0"))
+        # Closed once, then recognised as closed: nothing left to redo.
+        self.assertEqual((first, second), (1, 0))
+
+    def test_sweep_ignores_a_year_that_has_not_ended(self) -> None:
+        self.make_balance(self.make_policy(), year=NEXT_YEAR, used_days=Decimal("4.0"))
+
+        swept = close_tenant_ended_years(tenant_id=self.tenant.id, today=datetime.date(2026, 12, 1))
+
+        self.assertEqual(swept, 0)
+        self.assertEqual(self.next_balances()[0].carried_forward_days, Decimal("0.0"))
+
+
+class YearCloseEndpointTests(YearCloseTestCase):
+    def post(self, year_end="2026-06-30"):
+        return self.client.post(URL, {"year_end": year_end}, format="json")
+
+    def test_year_close_returns_202_job(self) -> None:
+        self.make_balance(self.make_policy(cap="5.0"), used_days=Decimal("4.0"))
+
+        response = run_on_commit(self, self.post)
+
+        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.json())
+        data = response.json()["data"]
+        self.assertEqual(data["status"], "queued")
+        with tenant_context(self.tenant.id):
+            job = BackgroundJob.objects.get(pk=data["job_id"])
+        self.assertEqual(job.status, "succeeded")
+        self.assertEqual(job.result["closed"], 1)
+        self.assertEqual(Decimal(job.result["carried_total"]), Decimal("5.0"))
+        self.assertEqual(self.next_balances()[0].carried_forward_days, Decimal("5.0"))
+
+    def test_year_close_notifies_hr_staff(self) -> None:
+        self.make_balance(self.make_policy(cap="5.0"), used_days=Decimal("4.0"))
+        reader = UserFactory(tenant=self.tenant)
+        self.allow(VIEW, user=reader)
+
+        self.close()
+
+        (notice,) = self.notices()
+        self.assertEqual(notice.category, "hr")
+        self.assertIn("5.0 day(s) carried forward", notice.body)
+        self.assertEqual(self.notices(reader), [])
+
+    def test_a_date_that_is_not_a_year_end_is_refused(self) -> None:
+        response = self.post("2026-03-31")
+
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertIn("year_end", self.field_errors(response))
+
+    def test_a_year_that_has_not_ended_is_refused(self) -> None:
+        response = self.post("2999-06-30")
+
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+
+    def test_the_view_key_alone_cannot_close_a_year(self) -> None:
+        reader = UserFactory(tenant=self.tenant)
+        self.allow(VIEW, user=reader)
+        authenticate(self.client, reader)
+
+        self.assertEqual(self.post().status_code, status.HTTP_403_FORBIDDEN)
