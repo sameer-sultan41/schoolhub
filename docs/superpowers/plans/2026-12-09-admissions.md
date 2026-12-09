@@ -111,7 +111,7 @@ The user decided D1–D4 on 2026-12-09. D5–D12 are design decisions this plan 
   - Industry reference: password-reset tokens (OWASP Forgot Password Cheat Sheet): hashed at rest, single channel, never in server logs.
 - **D6. Applicant uploads use S3 presigned POST** (ADR-0043).
   - The API returns a POST policy (`generate_presigned_post` on the public-endpoint `_signing_client`, as PUT does), pinned to the key, to `Content-Type` (both as a condition and in `Fields`), and to `content-length-range [size_bytes, size_bytes]`. Pinning the exact declared size, which `confirm_upload` already checks, stops a larger object replacing the file after `:confirm`. The file must be the **last** FormData part.
-  - Caps: at most 3 uploads per document type and 20 per application, counting confirmed **and live pending** files. A core sweep expires `pending` Files once the presign expiry (900 s) plus 5 minutes has passed: it soft-deletes the row and deletes the object. The uploads bucket is versioned, so the deleted bytes stay as a noncurrent version until the 90-day noncurrent-version lifecycle rule removes them (ADR-0043 §6).
+  - Caps: at most 3 uploads per document type and 20 per application, counting confirmed **and live pending** files (live pending = `File.objects.alive()` with `status=pending`; the sweep removes them after expiry + 5 min). A core sweep expires `pending` Files once the presign expiry (900 s) plus 5 minutes has passed: it soft-deletes the row and deletes the object. The uploads bucket is versioned, so the deleted bytes stay as a noncurrent version until the 90-day noncurrent-version lifecycle rule removes them (ADR-0043 §6).
   - `:confirm` checks only that the object exists and its size, not its content. Magic-byte checks and AV scanning are deferred, and ADR-0043 says so.
   - The browser sends the multipart form straight to S3 with `fetch(url, {method: "POST", mode: "no-cors", body: formData})`. A multipart POST is a CORS-simple request, so it needs no bucket CORS change. It never passes the CloudFront WAF.
   - The response is opaque, so the client then calls `:confirm`, which HEADs the object (the existing `confirm_upload`) and is the real verification.
@@ -306,12 +306,13 @@ Core-only changes, reviewable without admissions.
   - `test_turnstile_network_error_fails_closed`: the client raises a timeout, so `ok is False` with `("internal-error",)`.
   - `test_require_captcha_rejects_hostname_mismatch`: success with `hostname="evil.test"` and `expected_hosts={"school.test"}` raises `CaptchaFailed`.
   - `test_require_captcha_missing_token`: `None` raises `CaptchaFailed`.
+  - `test_fake_refuses_bare_pass` and `test_fake_honours_action_and_host_scope`: `"pass"` fails; `pass:<action>@<host>` passes only for that action and host.
   - `test_require_captcha_rejects_action_mismatch`: `action="admissions-apply"` against `expected_action="admissions-enquiry"` raises `CaptchaFailed`.
   - `test_captcha_idempotency_key_is_stable_uuid5`.
   - `test_prod_settings_refuse_fake_provider`.
 - [ ] **Step 2: Push. CI `api` fails on the missing module.**
 - [ ] **Step 3: Implement.** Use the payments adapter layout (`core/integrations/payments/{base,fake,registry}.py`). Token length must be at most 2048, or it fails without a network call.
-- [ ] **Step 4: Write ADR-0041.** Cover the context (`security.md`, no CAPTCHA anywhere), the decision, the alternatives (hCaptcha, reCAPTCHA, honeypot only), and "Enforced by" naming the tests above. Fix `apps/website/AGENTS.md:36` to say what is actually protected. Correct the CAPTCHA claim in `docs/06-security/security.md`. Add ADR-0041 to `docs/decisions/README.md`. Record two operational facts: staging uses Cloudflare's test keys, and the widget's hostname is the platform apex (D2b).
+- [ ] **Step 4: Write ADR-0041.** Cover the context (`security.md`, no CAPTCHA anywhere), the decision, the alternatives (hCaptcha, reCAPTCHA, honeypot only), and "Enforced by" naming the tests above. Fix `apps/website/AGENTS.md:36` to say what is actually protected. Correct the CAPTCHA claim in `docs/06-security/security.md`. Add ADR-0041 to `docs/decisions/README.md`. Record two operational facts: staging has its own real widget and secret, and the widget's hostname is the platform apex (D2b).
 - [ ] **Step 5: Push. CI `api` is green.** Commit `feat(core): add a captcha verifier with a Turnstile adapter`.
 
 ### Task A2: External notification recipients (ADR-0042)
@@ -359,7 +360,9 @@ Core-only changes, reviewable without admissions.
   - `test_post_presign_pins_exact_length_and_type`: decode the policy; assert `content-length-range` is `[size_bytes, size_bytes]` and `Content-Type` is both in the conditions and in `fields`.
   - `test_post_presign_uses_public_signing_endpoint`.
   - `test_copy_file_creates_new_ready_row_with_new_purpose`: the source is untouched.
-  - `test_expire_pending_uploads_frees_quota`: a pending file older than the cut-off is soft-deleted and a newer one is kept.
+  - `test_expire_pending_uploads_frees_quota`: a pending file older than the cut-off is soft-deleted and a newer one is kept; assert `count_storage_bytes` before and after.
+  - `test_the_sweep_deletes_the_stored_object_of_each_expired_upload`: delete is called for each swept key and never for a fresh one.
+  - `test_confirm_refuses_a_swept_or_ready_file`: core `confirm_upload` writes through `File.objects.alive().filter(pk, status=pending).update(...)`; a swept row or an already-ready row raises `Conflict`.
   - `test_anonymous_upload_requires_public_uploadable_purpose`.
   - `test_put_mode_unchanged_for_existing_callers`: the existing `POST /files` response shape is identical.
 - [ ] **Step 2: Push. Red. Step 3: Implement. Step 4: Push. Green.**
@@ -573,7 +576,7 @@ Core-only changes, reviewable without admissions.
   - `enroll_student(...)` (`services.py:610`).
   - `add_student_document(*, student, file, document_type, title, …)` (`services.py:482`).
   - `link_guardian` from **`student_management.student_guardians.services`** (the copy `student_guardians/viewset.py:12` routes; L40).
-  - `core.files.services.copy_file` (A3). It cleans up its copy only when its own insert fails, so enroll copies documents **last**, and collects the copied keys: any exception that rolls back the enroll transaction deletes them before re-raising. Test: a forced failure after the copies leaves no copied objects.
+  - `core.files.services.copy_file` (A3). It cleans up its copy only when its own insert fails, so enroll copies documents **last**, and collects the copied keys: any exception inside the service deletes them before re-raising. A rollback after the service returns (`ATOMIC_REQUESTS=True`: idempotency record or response rendering) can still orphan copies; that remaining risk goes in `deferred-work.md` and ADR-0043 in C4's docs step. Test: a forced failure after the copies leaves no copied objects.
   - New: `create_guardian(*, first_name: str, last_name: str, phone: str, email: str | None, actor_id, tenant_id) -> Guardian`.
 - Produces:
   - `enroll_applicant(*, decision, first_name, last_name, gender, campus, section, admission_date, relationship: str, guardian: Guardian | None, new_guardian: NewGuardian | None, roll_number=None, duplicate_override_reason=None, capacity_override_reason=None, actor_has_capacity_override=False, actor_id, tenant_id) -> Student`.
@@ -716,7 +719,7 @@ Core-only changes, reviewable without admissions.
   - Uploads are allowed only while the application is `draft`, `submitted`, `under_review` or `documents_pending`.
   - Re-uploading a `rejected` type creates a new row, and the rejected row stays as history.
   - Caps are `MAX_UPLOADS_PER_TYPE` and `MAX_UPLOADS_PER_APPLICATION`, counting confirmed and live pending files; over the cap is 409 `upload_limit_reached`.
-  - `:confirm` loads the File through `File.objects.alive()` and requires its id to belong to the token's application (404 otherwise); the write is conditional on `status=pending` (409 when the sweep got there first).
+  - `:confirm` loads the File through `File.objects.alive()` and requires its id to belong to the token's application (404 otherwise); core `confirm_upload`'s conditional write (A3) returns 409 when the sweep got there first.
   - `:confirm` maps core's missing-object 400 to 409 `upload_missing`, in this view only.
 
 - [ ] **Step 1: Write the failing tests.**
@@ -724,7 +727,8 @@ Core-only changes, reviewable without admissions.
   - `test_document_type_not_in_campaign_checklist_or_other_is_400`.
   - `test_confirm_without_object_is_409_and_slot_stays_open`.
   - `test_upload_refused_after_decision`.
-  - `test_per_type_and_total_caps_count_confirmed_only`.
+  - `test_per_type_and_total_caps_count_confirmed_and_live_pending`: a swept pending file frees its slot.
+  - `test_confirm_of_another_applications_file_is_404` and `test_confirm_of_a_swept_file_is_409`.
   - `test_reupload_after_reject_keeps_history`.
 - [ ] **Step 2–4: Red, implement, green. Commit.**
 - [ ] **Step 5: Docs and PR D.**
@@ -742,6 +746,7 @@ Core-only changes, reviewable without admissions.
 
 **Files:**
 - Modify: `apps/website/src/lib/public-api.ts`: `admission_enquiry` now posts to `public/admissions/enquiries`. Add the typed calls `listCampaigns`, `createApplication`, `getApplication`, `patchApplication`, `submitApplication`, `presignDocument`, `confirmDocument`, `confirmOffer`, `withdraw`, `requestLink` and `exchangeLink`, all from the generated contract. The CAPTCHA token goes in `CF-Turnstile-Response` and the session token in `X-Application-Token`.
+- Modify: `apps/website/src/lib/env.ts` (the `TURNSTILE_SITE_KEY` field), `infra/terraform/envs/{staging,production}/` (pass `TURNSTILE_SITE_KEY` to the website task, with its variables, tfvars examples and tftests; L91), and the renderer's fake mode, which emits `pass:<action>@<host>`.
 - Modify: the renderer's runtime config: `TURNSTILE_SITE_KEY` and `PLATFORM_DOMAIN` (reuse it if it already exists). On a custom-domain host, `application_form` and the Track link render a link card to `https://<slug>.<PLATFORM_DOMAIN>/admissions/…` (D2b).
 - Create: `apps/website/src/components/turnstile.tsx` (`"use client"`, explicit render, `onToken`, a reset after each failed submit).
 - Create: section type `application_form`:
@@ -886,3 +891,10 @@ Core-only changes, reviewable without admissions.
   19. Number-pattern helpers promoted to `core/tenancy/numbering.py`; `public_uploadable` vs `portal_uploadable` justified.
   20. The ADR index, `api-architecture.md` §2.8 and `security.md` are in PR A's docs steps.
 - **Unresolved:** none. The user decided findings 5, 7 and 15 on 2026-12-09.
+
+## Independent review (amendments, 2026-12-10)
+
+- **Reviewer:** plan-reviewer agent, 2026-12-10
+- **Verdict:** REVISE. The amendments 41bfee36..6da696dc are sound and agree with ADR-0041 §4/§7, ADR-0042 §8 and ADR-0043 §6; the application-number grammar matches the promoted helper. Five fixes were required: D3 confirm vs sweep (conditional write in core `confirm_upload` requiring `deleted_at IS NULL`); C4 copy cleanup under `ATOMIC_REQUESTS`; stale A1 Step 4 and D3 test name; E1 Files list for the site-key wiring; missing tests for the sweep delete, D3 404/409 and fake scope.
+- **Findings addressed:** all five. Core `confirm_upload` becomes a conditional `alive().filter(status=pending).update()` in PR A's fix wave; A1 Step 4, D3's tests and E1's Files list are corrected; tests added to A1, A3 and D3; "live pending" defined.
+- **Unresolved:** none. Ruling: the C4 orphan risk after the service returns is recorded as deferred, not fixed.
