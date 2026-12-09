@@ -43,7 +43,8 @@ class HrSettingsTests(HrAPITestCase):
 
     def stored(self) -> dict:
         with tenant_context(self.tenant.id):
-            return TenantSettings.objects.get(tenant=self.tenant).hr
+            row = TenantSettings.objects.filter(tenant=self.tenant).first()
+            return row.hr if row is not None else {}
 
     def test_the_defaults_are_read_when_nothing_is_configured(self) -> None:
         response = self.client.get(SETTINGS)
