@@ -107,9 +107,12 @@ schoolhub/
   load), `e2e/src/env.ts`, and django-environ in `apps/api/config/settings/base.py`. Nothing
   else may read `process.env` or `os.environ`; the known bypasses are listed in ADR-0014 and
   scheduled for removal.
-- **Public vs server:** build-time public values are `NEXT_PUBLIC_*` only. Secrets
-  (`WEBSITE_MACHINE_TOKEN`, `REVALIDATE_WEBHOOK_SECRET`) stay server-side and must never be
-  imported by a client component.
+- **Public vs server:** per-environment values are server env read at runtime in both
+  frontends, so one image is promoted unchanged; a client component gets the few it needs as
+  props (the website's `apiOrigin`, the dashboard's `RuntimeConfigProvider`). `NEXT_PUBLIC_*`
+  only for a value identical in every environment, since Next freezes it at build. Secrets
+  (`WEBSITE_MACHINE_TOKEN`, `REVALIDATE_WEBHOOK_SECRET`, `DASHBOARD_CLIENT_IP_SECRETS`) stay
+  server-side and must never be imported by a client component.
 - Every variable is listed with a dummy value in a committed `.env.example`: the root one
   covers both frontends, and `apps/api`, `e2e` and `infra/compose` have their own. Real `.env`
   files are git-ignored. Secrets are never committed; gitleaks scans in CI

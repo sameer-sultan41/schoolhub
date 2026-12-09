@@ -25,14 +25,11 @@ const isCI = Boolean(process.env.CI);
 const CI_WORKERS = 2;
 
 /**
- * Config the apps need at build and run time. `serve-app.sh` builds and serves with it, so the
- * dashboard's `NEXT_PUBLIC_*` values and the website's image flag are inlined into that build;
- * the website reads `PLATFORM_DOMAIN` and `API_PUBLIC_ORIGIN` at runtime.
+ * Config the apps read at run time. `serve-app.sh` builds with placeholder `API_BASE_URL` and
+ * `PLATFORM_DOMAIN` and serves with these, so a spec passes only if both apps read them at
+ * runtime; only the website's image flag is fixed at build.
  */
 const appEnv = {
-  NEXT_PUBLIC_API_BASE_URL: env.API_BASE_URL,
-  NEXT_PUBLIC_APP_URL: env.DASHBOARD_URL,
-  NEXT_PUBLIC_PLATFORM_DOMAIN: env.PLATFORM_DOMAIN,
   PLATFORM_DOMAIN: env.PLATFORM_DOMAIN,
   // The browser posts the website's contact form here; empty would post it to the renderer.
   API_PUBLIC_ORIGIN: new URL(env.API_BASE_URL).origin,

@@ -6,6 +6,7 @@ docs/02-architecture/tech-stack.md, api-architecture.md, multi-tenancy.md.
 
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import quote
 
 import environ
 from celery.schedules import crontab
@@ -67,6 +68,17 @@ WEBSITE_URL_PORT = ""
 # client can rotate the header to reset its per-IP throttles.
 _num_proxies = env("NUM_PROXIES", default="")
 NUM_PROXIES: int | None = int(_num_proxies) if _num_proxies else None
+# Keys the dashboard signs the browser's IP with on relayed auth calls (core.api.client_ip):
+# comma-separated, newest first, so a key rotates with overlap. Empty ignores the headers.
+DASHBOARD_CLIENT_IP_SECRET_MIN_LENGTH = 32
+
+
+def key_list(values: list[str]) -> list[str]:
+    """A newest-first comma list of keys, each stripped, empties dropped (as the dashboard does)."""
+    return [key.strip() for key in values if key.strip()]
+
+
+DASHBOARD_CLIENT_IP_SECRETS = key_list(env.list("DASHBOARD_CLIENT_IP_SECRETS", default=[]))
 
 # Encrypts each school's payment-gateway credentials (core.integrations.crypto): Fernet
 # keys, newest first. No default here, so production must set it (prod.py reads it from the
@@ -499,6 +511,29 @@ CACHES = {
         "LOCATION": env("REDIS_URL", default="redis://localhost:6379/0"),
     },
 }
+
+
+def redis_settings(host: str, port: int, token: str) -> dict:
+    """Cache and Celery settings for a TLS, token-authenticated Redis (ElastiCache in prod).
+
+    Pure: reads no environment. Databases 0/1/2 match the local REDIS_URL/CELERY_* defaults;
+    Celery refuses a rediss:// URL without ssl_cert_reqs.
+    """
+
+    def url(db: int) -> str:
+        return f"rediss://:{quote(token, safe='')}@{host}:{port}/{db}?ssl_cert_reqs=required"
+
+    return {
+        "CACHES": {
+            "default": {
+                "BACKEND": "django.core.cache.backends.redis.RedisCache",
+                "LOCATION": url(0),
+            },
+        },
+        "CELERY_BROKER_URL": url(1),
+        "CELERY_RESULT_BACKEND": url(2),
+    }
+
 
 # Outbound email goes through core.notifications' EmailAdapter, which is a thin
 # wrapper over whatever EMAIL_BACKEND points at — the console backend in dev, a

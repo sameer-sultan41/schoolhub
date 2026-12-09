@@ -28,7 +28,7 @@ spec. Never patch a generated file: the next `pnpm generate:api` erases it.
 import { createApiClient, ApiError } from "@schoolhub/api-client";
 
 const api = createApiClient({
-  baseUrl: process.env.NEXT_PUBLIC_API_BASE_URL!,
+  baseUrl: "https://api.example.com/api/v1",
   getAccessToken: () => tokenStore.get(),
   refreshAccessToken: () => tokenStore.refresh(), // called once on a 401, then the call retries
 });
@@ -37,6 +37,11 @@ const { data, meta } = await api.get<Student[]>("/students", {
   query: { search: "khan", page_size: 25 },
 });
 ```
+
+`baseUrl` also accepts a function, resolved on every request. Use it when the API root is
+only known at runtime — the dashboard passes `() => getRuntimeConfig().apiBaseUrl`, so one
+built image serves every environment. A plain string stays fixed and is right for
+everything else (server code, tests, a mobile client).
 
 Errors always arrive as `ApiError`, normalized from the envelope
 `{ error: { code, message, details, request_id } }` — including transport failures, which become

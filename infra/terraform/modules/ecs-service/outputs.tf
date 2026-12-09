@@ -1,11 +1,11 @@
 output "service_name" {
-  description = "Full ECS service name. Used by the deploy and rollback runbooks."
-  value       = aws_ecs_service.this.name
+  description = "Full ECS service name, or null for a task-only module (create_service = false)."
+  value       = try(aws_ecs_service.this[0].name, null)
 }
 
 output "service_arn" {
-  description = "ARN of the ECS service."
-  value       = aws_ecs_service.this.id
+  description = "ARN of the ECS service, or null for a task-only module."
+  value       = try(aws_ecs_service.this[0].id, null)
 }
 
 output "task_definition_arn" {
@@ -46,4 +46,15 @@ output "log_group_name" {
 output "desired_count" {
   description = "Effective baseline task count after the celery-beat singleton guard."
   value       = local.effective_desired_count
+}
+
+output "listener_rules" {
+  description = "Each forward rule's priority, hosts and required origin header, so the env roots can test the routing. Sensitive: it carries the header values."
+  value = [for r in aws_lb_listener_rule.this : {
+    priority             = r.priority
+    hosts                = flatten([for c in r.condition : [for h in c.host_header : tolist(h.values)]])
+    origin_header_names  = flatten([for c in r.condition : [for h in c.http_header : h.http_header_name]])
+    origin_header_values = flatten([for c in r.condition : [for h in c.http_header : tolist(h.values)]])
+  }]
+  sensitive = true
 }

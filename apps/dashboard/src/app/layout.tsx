@@ -1,17 +1,22 @@
 import type { ReactNode } from "react";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
+import { connection } from "next/server";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@schoolhub/ui/toaster";
 import { AppProviders } from "@/providers/providers";
-import { directionFor } from "@/lib/env";
+import { publicRuntimeConfig } from "@/lib/env";
+import { directionFor } from "@/lib/locale";
 import { preferenceDataAttributes } from "@/config/preferences-config";
 import { readPreferencesFromCookies } from "@/lib/preferences/preferences-cookies.server";
 import { PreferencesProvider } from "@/providers/preferences-provider";
+import { RuntimeConfigProvider } from "@/providers/runtime-config-provider";
 
 import "./globals.css";
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Request-time render, so the config below is this server's env, never the build's.
+  await connection();
   const locale = await getLocale();
   const messages = await getMessages();
   const preferences = await readPreferencesFromCookies();
@@ -42,7 +47,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               which is how a toast could render dark chrome under an all-light UI. */}
           <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
             <PreferencesProvider initialValues={preferences}>
-              <AppProviders>{children}</AppProviders>
+              <RuntimeConfigProvider config={publicRuntimeConfig()}>
+                <AppProviders>{children}</AppProviders>
+              </RuntimeConfigProvider>
             </PreferencesProvider>
             <Toaster />
           </ThemeProvider>

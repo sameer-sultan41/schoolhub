@@ -7,7 +7,7 @@ import { Button } from "@schoolhub/ui";
 import { FormSelectField } from "@/components/form-select-field";
 import { FormTextField } from "@/components/form-text-field";
 import { PhotoUploadField } from "@/components/photo-upload-field";
-import { SUPPORTED_LOCALES } from "@/lib/env";
+import { SUPPORTED_LOCALES } from "@/lib/locale";
 import { Regex } from "@/lib/regex";
 import type { SchoolSettingsRecord } from "@/services";
 import {
