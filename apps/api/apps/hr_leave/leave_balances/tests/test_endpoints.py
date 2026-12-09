@@ -180,7 +180,7 @@ class ReadScopeTests(BalanceTestCase):
         self.assertEqual(self.ids(self.client.get(URL)), set())
 
     def test_hr_with_all_scope_sees_every_balance(self) -> None:
-        self.allow(UPDATE)
+        self.allow(VIEW, UPDATE)
 
         self.assertEqual(
             self.ids(self.client.get(URL)),
@@ -191,7 +191,7 @@ class ReadScopeTests(BalanceTestCase):
         with tenant_context(self.tenant.id):
             elsewhere = CampusFactory(tenant=self.tenant)
         outsider = self.make_balance(staff=self.make_staff(campus=elsewhere))
-        grant(self.user, UPDATE, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+        grant(self.user, VIEW, UPDATE, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
 
         listed = self.ids(self.client.get(URL))
 
@@ -212,7 +212,7 @@ class ReadScopeTests(BalanceTestCase):
         self.assertNotIn(str(outsider.pk), self.ids(self.client.get(URL)))
 
     def test_the_list_filters_by_staff_type_and_year(self) -> None:
-        self.allow(UPDATE)
+        self.allow(VIEW, UPDATE)
         with tenant_context(self.tenant.id):
             other_type = LeaveTypeFactory(tenant=self.tenant)
         typed = self.make_balance(staff=self.staff, leave_type=other_type)

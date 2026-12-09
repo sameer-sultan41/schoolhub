@@ -30,7 +30,7 @@ from apps.hr_leave.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
-from core.rbac.permissions import AnyOf, effective_permission_keys, scope_queryset
+from core.rbac.permissions import effective_permission_keys, scope_queryset
 
 if TYPE_CHECKING:
     from rest_framework.request import Request
@@ -56,16 +56,17 @@ class LeaveBalanceViewSet(
     ordering = ["-period_start", "staff_id", "id"]
     ordering_fields = ["period_start", "created_at"]
     scope_campus_field = "staff__campus_id"
-    required_permission = AnyOf(VIEW_KEY, UPDATE_KEY)
+    # One read key: the repo's `AnyOf` contract keeps a read key out of an `AnyOf`. The update
+    # key's wider reach is applied in `get_queryset`, and every default role holding it holds this.
+    required_permission = VIEW_KEY
     required_permission_map = {"adjust": UPDATE_KEY}
     http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
         """HR by the update key's scope, everyone else narrowed to their own staff record.
 
-        Not the mixin's `AnyOf` scoping: that would lend the update key's callers the widest
-        scope of any role granting either key, and a view-only role at `all` would widen a
-        campus-scoped HR user.
+        Not the mixin's scoping, which reads the roles granting the view key: a view-only role
+        at `all` would widen a campus-scoped HR user.
         """
         queryset = self.queryset.alive().select_related("staff", "leave_type")
         user = self.request.user
