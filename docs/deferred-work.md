@@ -2775,6 +2775,10 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
 - **CAPTCHA follow-ups** ([ADR-0041](decisions/0041-captcha-verifier.md)).
   - **The contact form does not require a CAPTCHA.** It keeps its throttles, honeypot and `Origin` check; opting in is `require_captcha` plus the widget on the renderer's form.
   - **Provisioning each school's hostname through Cloudflare's widget API.** One widget on the platform apex covers every `<slug>.<PLATFORM_DOMAIN>` host, and custom-domain schools apply on that subdomain, so nothing needs it yet.
+- **Public-upload content checks** ([ADR-0043](decisions/0043-public-uploads-presigned-post.md)). `:confirm` checks that the object exists and its size, not its content.
+  - **Magic-byte check on `:confirm`.** Read the first bytes and compare them with the declared MIME type; until then a file named `.pdf` may be anything.
+  - **AV scanning.** No scanner is in the stack, so `quarantined` stays unreachable and `files.av_scanned_at` stays null. Public uploads are the first files with no signed-in owner, which makes this more pressing.
+  - **`copy_file` does not check the `storage_gb` quota.** It is server-side work during enrolment, as `create_ready_file` is; refusing it would block an enrolment on a storage limit.
 - **Reports show a cashier or approver as an 8-character user id.** The collection by cashier, the
   expense register's approver and the grant register's approver print the id prefix (the full id
   in a tooltip) because the fees screens have no read path that returns a staff member's name.

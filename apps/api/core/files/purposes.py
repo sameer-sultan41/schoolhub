@@ -40,6 +40,11 @@ class UploadPurposeSpec:
 
     ``portal_uploadable`` lets a guardian or student request an upload slot for the
     purpose; every purpose is staff-only until its owning module opts in.
+
+    ``public_uploadable`` lets a caller with no user at all (an applicant on the public
+    website) create an upload for the purpose, with ``actor_id=None``. It is separate
+    from ``portal_uploadable``, which still means an authenticated guardian or student:
+    no account is a lower trust level, so a module opts in to each on its own (ADR-0043).
     """
 
     key: str
@@ -48,6 +53,7 @@ class UploadPurposeSpec:
     max_size_bytes: int
     module_gated: bool = False
     portal_uploadable: bool = False
+    public_uploadable: bool = False
 
 
 class UploadPurposeRegistry:
@@ -63,6 +69,7 @@ class UploadPurposeRegistry:
         max_size_bytes: int,
         module_gated: bool = False,
         portal_uploadable: bool = False,
+        public_uploadable: bool = False,
     ) -> UploadPurposeSpec:
         """Declare a purpose. Returns the spec so the caller can hold the symbol.
 
@@ -86,6 +93,7 @@ class UploadPurposeRegistry:
             max_size_bytes=max_size_bytes,
             module_gated=module_gated,
             portal_uploadable=portal_uploadable,
+            public_uploadable=public_uploadable,
         )
         self._specs[key] = spec
         return spec
