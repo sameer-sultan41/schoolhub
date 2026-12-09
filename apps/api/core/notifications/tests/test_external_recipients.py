@@ -172,6 +172,24 @@ class RecipientShapeTests(ExternalRecipientTestCase):
         # Stored as NULL, or the user's row would carry "" and fail the CHECK.
         self.assertIsNone(Recipient(user_id=self.user.pk, email="").email)
 
+    def test_recipient_email_is_stripped(self) -> None:
+        self.assertEqual(Recipient(email=f"  {APPLICANT}\n").email, APPLICANT)
+        with self.assertRaises(ValueError):
+            Recipient(email="   ")
+
+    def test_recipient_rejects_malformed_email(self) -> None:
+        for address in ("not-an-address", "a@", "@example.test", "a b@example.test"):
+            with self.subTest(address=address), self.assertRaises(ValueError):
+                Recipient(email=address)
+
+    def test_recipient_rejects_overlong_email(self) -> None:
+        # 255 characters: one over `notifications.recipient_email`'s varchar(254), which
+        # would otherwise fail at bulk_create and roll back every recipient's row.
+        overlong = f"{'a' * 64}@{'b' * 63}.{'c' * 63}.{'d' * 57}.test"
+        self.assertEqual(len(overlong), 255)
+        with self.assertRaises(ValueError):
+            Recipient(email=overlong)
+
     def test_db_check_rejects_row_with_neither_and_with_both(self) -> None:
         cases = {
             "neither": {"user_id": None, "recipient_email": None},
