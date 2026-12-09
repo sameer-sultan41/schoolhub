@@ -57,6 +57,7 @@ CLIENT_KNOWN_SERVER_CODES = {
     "quota_exceeded",
     "impersonation_ended",
     "impersonation_forbidden",
+    "captcha_failed",
 }
 
 
