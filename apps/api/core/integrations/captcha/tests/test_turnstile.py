@@ -1,10 +1,12 @@
 """The Turnstile adapter and `require_captcha`: what is sent, and that every doubt fails closed.
 
-The HTTP call is replaced at `turnstile._post_json`, so no test reaches Cloudflare.
+Most tests replace `turnstile._post_json`; `TurnstileTransportTests` replace
+`http.client.HTTPSConnection` instead, so the real transport code runs. No test reaches Cloudflare.
 """
 
 from __future__ import annotations
 
+import json
 import uuid
 from unittest import mock
 
@@ -201,3 +203,61 @@ class FakeCaptchaVerifierTests(SimpleTestCase):
         ):
             with self.subTest(token=token), self.assertRaises(CaptchaFailed):
                 self._require(token)
+
+
+def _connection(*, status: int = 200, body: bytes = b"{}") -> mock.MagicMock:
+    connection = mock.MagicMock()
+    response = connection.getresponse.return_value
+    response.status = status
+    response.read.return_value = body
+    return connection
+
+
+HTTPS = "core.integrations.captcha.turnstile.http.client.HTTPSConnection"
+
+
+@override_settings(TURNSTILE_SECRET_KEY="test-secret-value", TURNSTILE_VERIFY_URL=VERIFY_URL)
+class TurnstileTransportTests(SimpleTestCase):
+    """The real `_post_json` runs; only the socket-level connection class is replaced."""
+
+    def _verify(self) -> CaptchaResult:
+        return TurnstileVerifier().verify(token="tok", remote_ip=None, idempotency_key=KEY)
+
+    def test_transport_200_json_body_is_parsed(self) -> None:
+        connection = _connection(body=json.dumps(_success()).encode())
+        with mock.patch(HTTPS, return_value=connection) as connection_class:
+            result = self._verify()
+
+        self.assertTrue(result.ok)
+        self.assertEqual(result.hostname, "school.test")
+        connection_class.assert_called_once()
+        self.assertEqual(
+            connection.request.call_args.args[:2], ("POST", "/turnstile/v0/siteverify")
+        )
+        connection.close.assert_called_once()
+
+    def test_transport_500_fails_closed(self) -> None:
+        connection = _connection(status=500, body=json.dumps(_success()).encode())
+        with mock.patch(HTTPS, return_value=connection):
+            result = self._verify()
+
+        self.assertFalse(result.ok)
+        self.assertEqual(result.error_codes, ("internal-error",))
+        connection.close.assert_called_once()
+
+    def test_transport_non_object_json_fails_closed(self) -> None:
+        with mock.patch(HTTPS, return_value=_connection(body=b"[true]")):
+            result = self._verify()
+
+        self.assertFalse(result.ok)
+        self.assertEqual(result.error_codes, ("internal-error",))
+
+    def test_transport_socket_timeout_fails_closed(self) -> None:
+        connection = _connection()
+        connection.getresponse.side_effect = TimeoutError("timed out")
+        with mock.patch(HTTPS, return_value=connection):
+            result = self._verify()
+
+        self.assertFalse(result.ok)
+        self.assertEqual(result.error_codes, ("internal-error",))
+        connection.close.assert_called_once()
