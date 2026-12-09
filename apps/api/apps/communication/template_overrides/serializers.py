@@ -6,6 +6,7 @@ from rest_framework import serializers
 
 from apps.communication.models import NotificationTemplateOverride
 from apps.communication.template_overrides.services.validate import assert_override_is_valid
+from core.notifications.models import NotificationChannel
 from core.notifications.templates import used_placeholders
 
 
@@ -64,3 +65,14 @@ class NotificationTemplatePreviewSerializer(serializers.Serializer):
 
     subject = serializers.CharField(allow_null=True)
     body = serializers.CharField()
+
+
+class PlatformTemplateSerializer(serializers.Serializer):
+    """One platform default from `GET /notification-templates:defaults` (G1)."""
+
+    code = serializers.CharField()
+    channel = serializers.ChoiceField(choices=NotificationChannel.choices)
+    subject = serializers.CharField(allow_null=True)
+    body = serializers.CharField()
+    variables = serializers.ListField(child=serializers.CharField())
+    description = serializers.CharField(allow_blank=True)

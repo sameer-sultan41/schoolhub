@@ -14,6 +14,7 @@ from rest_framework.response import Response
 
 from apps.communication.announcements.filters import AnnouncementFilterSet
 from apps.communication.announcements.serializers import AnnouncementSerializer
+from apps.communication.announcements.services.edit import lock_for_delete, lock_for_edit
 from apps.communication.announcements.services.publish import publish_announcement
 from apps.communication.models import Announcement
 from apps.communication.permission_classes import FEATURE, STAFF_PERMISSIONS
@@ -48,6 +49,13 @@ class AnnouncementViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         "publish": "communication.announcement.publish",
     }
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def perform_update(self, serializer) -> None:
+        serializer.instance = lock_for_edit(serializer.instance)
+        super().perform_update(serializer)
+
+    def perform_destroy(self, instance: Announcement) -> None:
+        super().perform_destroy(lock_for_delete(instance))
 
     @extend_schema(request=None, responses={200: AnnouncementSerializer})
     def publish(self, request: Request, pk: str | None = None) -> Response:

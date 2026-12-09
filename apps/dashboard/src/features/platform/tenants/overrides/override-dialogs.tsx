@@ -14,7 +14,7 @@ import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { Services, type FeatureOverrideRecord, type TenantRecord } from "@/services";
 import { PLATFORM_QUERY_MODULE } from "@/services/modules/platform/platform-constant";
-import { localInputToIso } from "@/services/modules/platform/platform-helper";
+import { localInputToIso } from "@/lib/helpers";
 import { ReasonField } from "@/features/platform/shared/reason-field";
 import { usePlatformErrorDescriber } from "@/features/platform/shared/use-platform-error";
 import { useAllFlags } from "@/features/platform/shared/use-platform-options";

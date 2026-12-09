@@ -31,7 +31,7 @@ import {
   PAYMENT_METHOD_LABEL_KEY,
   PAYMENT_STATUS_LABEL_KEY,
 } from "@/features/fees/shared/payment-labels";
-import { useCollectionList } from "@/features/fees/shared/use-collection-list";
+import { useCollectionList } from "@/hooks/use-collection-list";
 import { usePaymentColumns } from "./payment-columns";
 import { PaymentsListCard } from "./payments-list-card";
 

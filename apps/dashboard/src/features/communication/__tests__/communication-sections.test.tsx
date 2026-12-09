@@ -28,17 +28,27 @@ const mockFetchCurrentUser = Services.auth.fetchCurrentUser as jest.MockedFuncti
 const VIEW: PermissionKey = "communication.thread.view";
 const OVERSEE: PermissionKey = "communication.thread.oversee";
 const SEND: PermissionKey = "communication.broadcast.send";
+const ANNOUNCEMENTS: PermissionKey = "communication.announcement.view";
+const NOTICES: PermissionKey = "communication.notice.view";
+const DELIVERY: PermissionKey = "communication.delivery-log.view";
+const TEMPLATES: PermissionKey = "communication.template.view";
+const PREFERENCES: PermissionKey = "communication.notification-preference.update";
 
 describe("communication sections", () => {
   beforeEach(() => {
     mockReplace.mockReset();
   });
 
-  it("lists the three sections in tab order, each on its own key", () => {
+  it("lists the sections in tab order, each on its own key", () => {
     expect(COMMUNICATION_SECTIONS.map((section) => [section.href, section.permission])).toEqual([
       ["/communication/messages", VIEW],
-      ["/communication/oversight", OVERSEE],
+      ["/communication/announcements", ANNOUNCEMENTS],
+      ["/communication/notices", NOTICES],
       ["/communication/broadcast", SEND],
+      ["/communication/oversight", OVERSEE],
+      ["/communication/delivery-logs", DELIVERY],
+      ["/communication/templates", TEMPLATES],
+      ["/communication/preferences", PREFERENCES],
     ]);
   });
 
@@ -69,14 +79,43 @@ describe("communication sections", () => {
     });
   });
 
+  it("lands a school owner, who holds no thread.view, on Notices: their approval queue", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([NOTICES, OVERSEE]));
+
+    renderWithProviders(<ModuleLanding sections={COMMUNICATION_SECTIONS} />);
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith("/communication/notices");
+    });
+  });
+
   it("gives the sidebar the same children, gated the same way", () => {
-    expect(sectionMenuTitles()).toEqual(["Messages", "Oversight", "Broadcast"]);
+    expect(sectionMenuTitles()).toEqual([
+      "Messages",
+      "Announcements",
+      "Notices",
+      "Broadcast",
+      "Oversight",
+      "Delivery logs",
+      "Templates",
+      "My notifications",
+    ]);
 
     const communication = filterMenuByAccess(MENU_SIDEBAR, buildUser([OVERSEE])).find(
       (item) => item.title === "Communication",
     );
 
     expect(communication?.children?.map((child) => child.title)).toEqual(["Oversight"]);
+  });
+
+  it("lands a role with only its own preferences on My notifications", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([PREFERENCES]));
+
+    renderWithProviders(<ModuleLanding sections={COMMUNICATION_SECTIONS} />);
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith("/communication/preferences");
+    });
   });
 
   it("hides the Communication group from a user with no communication key", () => {

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from apps.communication.models import AudienceType, NoticeStatus
+from django.db import IntegrityError, transaction
+from django.db.models import F
+
+from apps.communication.models import AudienceType, Notice, NoticeStatus
 from apps.communication.notices.services.acknowledge import acknowledge_notice
 from apps.communication.notices.services.publish import publish_notice
 from apps.communication.notices.services.return_to_draft import return_notice_to_draft
@@ -124,3 +127,35 @@ class NoticeWorkflowTests(CommunicationAPITestCase):
                     acknowledged_at__isnull=True,
                 ).exists()
             )
+
+    def test_submit_stamps_submitted_by(self) -> None:
+        submitted = self._draft_and_submit()
+
+        with tenant_context(self.tenant.id):
+            submitted.refresh_from_db()
+        self.assertEqual(submitted.submitted_by, self.user.pk)
+
+    def test_unstamped_pending_notice_refuses_its_drafter(self) -> None:
+        """Submitted mid-deploy by the previous release, so unstamped: the drafter submitted it."""
+        with tenant_context(self.tenant.id):
+            notice = NoticeFactory(
+                tenant=self.tenant,
+                created_by=self.user.pk,
+                status=NoticeStatus.PENDING_APPROVAL,
+                audience_type=AudienceType.CUSTOM,
+                audience_filter={"user_ids": [str(self.recipient.pk)]},
+            )
+            with self.assertRaises(DomainRuleViolation):
+                publish_notice(notice, actor_id=self.user.pk)
+
+    def test_check_constraint_refuses_submitter_as_approver(self) -> None:
+        """Drafter and submitter differ, so only a CHECK on `submitted_by` refuses this."""
+        with tenant_context(self.tenant.id):
+            drafter = UserFactory(tenant=self.tenant)
+            notice = NoticeFactory(tenant=self.tenant, created_by=drafter.pk)
+            submitted = submit_notice(notice, actor_id=self.user.pk)
+            rows = Notice.objects.filter(pk=submitted.pk)
+
+            rows.update(approved_by=F("created_by"))  # the drafter may approve
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                rows.update(approved_by=F("submitted_by"))

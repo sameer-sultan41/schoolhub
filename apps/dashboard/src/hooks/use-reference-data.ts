@@ -92,6 +92,16 @@ export function useSections(classId: string, { isActive }: { isActive?: boolean 
   });
 }
 
+/** Every active section of the school, with its class: one request, not one per class. Not
+ * requested while `enabled` is false. */
+export function useActiveSections({ enabled = true }: ReferenceDataOptions = {}) {
+  return useQuery({
+    queryKey: queryKeys.list(SCHOOL_ORGANIZATION_QUERY_MODULE, "sections", { isActive: true }),
+    queryFn: () => Services.schoolOrganization.fetchActiveSections(),
+    enabled,
+  });
+}
+
 /** The active teachers a picker offers (allocations, the timetable grid); one cache entry. */
 export function useTeachingStaffOptions() {
   return useQuery({

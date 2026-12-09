@@ -25,7 +25,7 @@ import { BUDGET_STATUS_LABEL_KEY } from "@/features/fees/shared/expense-labels";
 import { FeesTabHeader } from "@/features/fees/shared/fees-tab-header";
 import { filterToPick, pickToFilter } from "@/features/fees/shared/filter-values";
 import { NameLookupProvider, type NameLookups } from "@/features/fees/shared/name-lookup";
-import { useCollectionList } from "@/features/fees/shared/use-collection-list";
+import { useCollectionList } from "@/hooks/use-collection-list";
 import {
   useExpenseCategoryOptions,
   useLedgerAccountOptions,

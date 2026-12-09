@@ -16,9 +16,11 @@ import {
   AttendanceRegisterPage,
   AttendanceReportsPage,
   AttendanceSettingsPage,
+  AnnouncementsPage,
   BroadcastPage,
   CurriculumPage,
   DashboardPage,
+  DeliveryLogsPage,
   ExamAdmitCardsPage,
   ExamMarksPage,
   ExamPage,
@@ -40,6 +42,8 @@ import {
   LedgerPage,
   LoginPage,
   MessagesPage,
+  MyNotificationsPage,
+  NoticesPage,
   OversightPage,
   PlatformConsolePage,
   PortalChildPage,
@@ -59,6 +63,7 @@ import {
   StudentDetailPage,
   StudentsPage,
   MyTimetablePage,
+  TemplatesPage,
   TimetablePeriodsPage,
   TimetableRoomsPage,
   TimetableSubstitutionsPage,
@@ -140,6 +145,11 @@ export interface E2EFixtures {
   messagesPage: MessagesPage;
   oversightPage: OversightPage;
   broadcastPage: BroadcastPage;
+  announcementsPage: AnnouncementsPage;
+  templatesPage: TemplatesPage;
+  myNotificationsPage: MyNotificationsPage;
+  deliveryLogsPage: DeliveryLogsPage;
+  noticesPage: NoticesPage;
   portalPage: PortalPage;
   portalChildPage: PortalChildPage;
   portalCommunicationPage: PortalCommunicationPage;
@@ -379,6 +389,21 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   broadcastPage: async ({ page }, use) => {
     await use(new BroadcastPage(page));
+  },
+  announcementsPage: async ({ page }, use) => {
+    await use(new AnnouncementsPage(page));
+  },
+  noticesPage: async ({ page }, use) => {
+    await use(new NoticesPage(page));
+  },
+  templatesPage: async ({ page }, use) => {
+    await use(new TemplatesPage(page));
+  },
+  myNotificationsPage: async ({ page }, use) => {
+    await use(new MyNotificationsPage(page));
+  },
+  deliveryLogsPage: async ({ page }, use) => {
+    await use(new DeliveryLogsPage(page));
   },
 
   portalPage: async ({ page }, use) => {

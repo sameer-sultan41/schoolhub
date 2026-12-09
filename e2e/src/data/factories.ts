@@ -289,6 +289,41 @@ export const COMMUNICATION_BROADCAST_PERMISSIONS: PermissionKey[] = [
   "school.section.view",
 ];
 
+/** An announcement author who also publishes (§4: `school_admin`), with the class picker. */
+export const COMMUNICATION_ANNOUNCER_PERMISSIONS: PermissionKey[] = [
+  "communication.announcement.view",
+  "communication.announcement.create",
+  "communication.announcement.update",
+  "communication.announcement.delete",
+  "communication.announcement.publish",
+  "school.class.view",
+  "school.section.view",
+];
+
+/** A notice author (§4: `school_admin`): drafts, edits and submits for approval. */
+export const COMMUNICATION_NOTICE_AUTHOR_PERMISSIONS: PermissionKey[] = [
+  "communication.notice.view",
+  "communication.notice.create",
+  "communication.notice.update",
+  "school.class.view",
+];
+
+/** The administration tabs' keys (§4: `school_admin`, `it_admin`): templates and delivery
+ * logs, plus the caller's own preferences, which every tenant role holds. */
+export const COMMUNICATION_ADMIN_PERMISSIONS: PermissionKey[] = [
+  "communication.template.view",
+  "communication.template.update",
+  "communication.delivery-log.view",
+  "communication.notification-preference.update",
+];
+
+/** A notice approver (§4: `principal`, `school_owner`): publishes or returns. */
+export const COMMUNICATION_NOTICE_APPROVER_PERMISSIONS: PermissionKey[] = [
+  "communication.notice.view",
+  "communication.notice.publish",
+  "school.class.view",
+];
+
 /**
  * A guardian's keys, as the seeded `guardian` role holds them: the portal
  * summary, the inbox, notices, threads, and the fees, exam, attendance and timetable reads that

@@ -16,6 +16,8 @@ def submit_notice(notice: Notice, *, actor_id: uuid.UUID) -> Notice:
             {"status": f"Only a draft notice can be submitted (this one is {locked.status})."}
         )
     locked.status = NoticeStatus.PENDING_APPROVAL
+    # Every submit re-stamps it: the approval gate reads the latest submitter (L57).
+    locked.submitted_by = actor_id
     locked.updated_by = actor_id
-    locked.save(update_fields=["status", "updated_by", "updated_at"])
+    locked.save(update_fields=["status", "submitted_by", "updated_by", "updated_at"])
     return locked

@@ -7,6 +7,7 @@ rather than silently dropped, and no unmasked address is ever stored.
 
 from __future__ import annotations
 
+from typing import NoReturn
 from unittest import mock
 
 from django.core import mail
@@ -14,7 +15,9 @@ from django.test import TestCase
 
 from apps.school_organization.tests.factories import TenantFactory, UserFactory
 from core.notifications import services as notify_services
+from core.notifications import tasks as tasks_module
 from core.notifications import templates as templates_module
+from core.notifications.adapters import RenderedMessage
 from core.notifications.catalog import MANDATORY_CHANNEL, TriggerCatalog
 from core.notifications.catalog import registry as catalog
 from core.notifications.models import (
@@ -520,13 +523,55 @@ class PreferenceResolverTests(NotifyTestCase):
 
 class MaskAddressTests(TestCase):
     def test_keeps_enough_of_an_email_to_correlate_a_support_case(self) -> None:
-        self.assertEqual(mask_address("parent@example.test"), "pa****@example.test")
+        self.assertEqual(mask_address("parent@example.test"), "p*****@example.test")
 
-    def test_keeps_only_the_last_four_of_a_phone_number(self) -> None:
-        self.assertEqual(mask_address("+923001234567"), "*********4567")
+    def test_keeps_the_plus_the_first_two_and_last_two_digits_of_a_phone(self) -> None:
+        self.assertEqual(mask_address("+923001234567"), "+92********67")
 
     def test_an_empty_address_masks_to_empty(self) -> None:
         self.assertEqual(mask_address(""), "")
+
+    def test_the_rule_for_each_shape(self) -> None:
+        cases = [
+            ("a.b@example.com", "a**@example.com"),
+            ("+923001234567", "+92********67"),
+            ("03001234567", "03*******67"),
+            # Shorter than five characters: masked whole, whatever the shape.
+            ("a@bc", "****"),
+            ("1234", "****"),
+            # Neither shape (an in-app user id): masked whole.
+            ("5f1c2b9e-0000-4000-8000-00000000abcd", "*" * 36),
+            ("not an address", "*" * 14),
+        ]
+        for address, expected in cases:
+            with self.subTest(address=address):
+                self.assertEqual(mask_address(address), expected)
+
+
+class ProviderErrorTests(NotifyTestCase):
+    channels = {NotificationChannel.IN_APP, NotificationChannel.EMAIL}
+
+    def test_a_provider_error_quoting_the_address_is_stored_masked(self) -> None:
+        class RefusingAdapter:
+            def send(self, message: RenderedMessage) -> NoReturn:
+                raise ConnectionError(f"550 mailbox full for {message.recipient_address}")
+
+        created = self.run_notify()
+        with tenant_context(self.tenant.id):
+            row = DeliveryLog.objects.select_related("notification").get(
+                notification=created[0], channel=NotificationChannel.EMAIL
+            )
+        with mock.patch.object(tasks_module, "get_adapter", return_value=RefusingAdapter()):
+            outcome = tasks_module._attempt(
+                self.tenant.pk, row, {self.user.pk: "parent@example.test"}
+            )
+
+        with tenant_context(self.tenant.id):
+            row.refresh_from_db()
+        self.assertEqual(outcome, "retry")
+        self.assertEqual(
+            row.error_message, "ConnectionError: 550 mailbox full for p*****@example.test"
+        )
 
 
 class TriggerCatalogTests(TestCase):

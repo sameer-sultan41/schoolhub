@@ -1,5 +1,5 @@
 import type { QueryParams } from "@schoolhub/api-client";
-import { copyMappedFields } from "@/lib/helpers";
+import { copyMappedFields, localMidnight } from "@/lib/helpers";
 import { FILTER_ALL } from "@/lib/constants";
 import {
   CASHIER_FILTER_ME,
@@ -73,12 +73,6 @@ export function paymentMethodFilter(value: string): PaymentMethod | undefined {
 
 export function paymentStatusFilter(value: string): PaymentStatus | undefined {
   return value === FILTER_ALL ? undefined : PAYMENT_STATUSES.find((status) => status === value);
-}
-
-/** The instant a `YYYY-MM-DD` day (plus `addDays`) starts at, as an offset-aware ISO string. */
-function localMidnight(day: string, addDays = 0): string {
-  const [year, month, date] = day.split("-").map(Number);
-  return new Date(Number(year), Number(month) - 1, Number(date) + addDays).toISOString();
 }
 
 /**
