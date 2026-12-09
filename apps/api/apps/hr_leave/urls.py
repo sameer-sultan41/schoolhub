@@ -8,4 +8,6 @@ from django.urls import include, path
 
 urlpatterns = [
     path("", include("apps.hr_leave.settings.urls")),
+    path("", include("apps.hr_leave.leave_types.urls")),
+    path("", include("apps.hr_leave.leave_policies.urls")),
 ]

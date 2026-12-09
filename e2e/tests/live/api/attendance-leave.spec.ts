@@ -28,11 +28,9 @@ import { E2E_CLASS_TEACHER_EMAIL, E2E_GUARDIAN_EMAIL } from "@/lib/seed-constant
  * it sensitive to `academic-sessions.spec.ts`, which briefly activates another session. If it
  * ever flakes, serialise the two specs or check the current session first, never retry it.
  *
- * **Leave types come from the seed, not from a POST.** No endpoint can create one:
- * attendance.md §4 keys no leave-type permission and the writes belong to hr-leave's
- * `hr.leave-type.*` (Tier 6) — see apps/attendance/views.py's LeaveTypeViewSet docstring.
- * That is a real gap, recorded in the module doc's §20, and this spec reads the catalogue
- * rather than pretending otherwise.
+ * **Leave types come from the seed, not from a POST.** `POST /leave-types` is `hr_leave`'s
+ * (`hr.leave-type.create`, behind `module.hr`), and the live lane runs with attendance only,
+ * so this spec reads the catalogue the seed makes rather than writing one.
  *
  * Endpoints covered: `GET /leave-types`, `GET/POST /leave-requests`,
  * `POST /leave-requests/{id}:approve` · `:reject` · `:cancel`.

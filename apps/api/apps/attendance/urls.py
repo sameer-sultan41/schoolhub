@@ -19,7 +19,6 @@ from apps.attendance.views import (
     AttendanceReportView,
     AttendanceSettingsView,
     LeaveRequestViewSet,
-    LeaveTypeViewSet,
     StaffAttendanceViewSet,
     StudentAttendanceViewSet,
 )
@@ -29,7 +28,6 @@ router.register("student-attendance", StudentAttendanceViewSet, basename="studen
 router.register(
     "attendance-corrections", AttendanceCorrectionViewSet, basename="attendance-corrections"
 )
-router.register("leave-types", LeaveTypeViewSet, basename="leave-types")
 router.register("leave-requests", LeaveRequestViewSet, basename="leave-requests")
 router.register("staff-attendance", StaffAttendanceViewSet, basename="staff-attendance")
 

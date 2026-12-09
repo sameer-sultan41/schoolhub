@@ -3197,6 +3197,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leave-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Full CRUD for a tenant-owned resource. */
+        get: operations["leave_policies_list"];
+        put?: never;
+        /** @description Full CRUD for a tenant-owned resource. */
+        post: operations["leave_policies_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-policies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Full CRUD for a tenant-owned resource. */
+        get: operations["leave_policies_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Full CRUD for a tenant-owned resource. */
+        patch: operations["leave_policies_partial_update"];
+        trace?: never;
+    };
     "/api/v1/leave-requests": {
         parameters: {
             query?: never;
@@ -3433,41 +3469,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * @description `leave_types` — **read-only here**, and the reason is a spec conflict worth stating.
-         *
-         *     §16 of this module lists `GET/POST/PATCH /api/v1/leave-types` (and
-         *     `/leave-policies`, `/leave-balances`). §4 of this module declares **no
-         *     permission key for any of them** — its table has keys for attendance,
-         *     corrections, leave *requests* and reports, and nothing else. The keys that do
-         *     govern them are `hr.leave-type.*`, `hr.leave-policy.*` and
-         *     `hr.leave-balance.*`, declared by `hr-leave.md` §4.
-         *
-         *     Registering another module's `hr.*` keys from this app would break the
-         *     registry the day hr-leave ships its own `permissions.py` (duplicate key), and
-         *     inventing `attendance.leave-type.*` would put keys in the registry that no
-         *     module doc declares — the thing `timetable/views.py`'s docstring explicitly
-         *     refuses to do. So the split is by *what §4 can key*:
-         *
-         *     - **Reading** the catalogue is part of working with leave requests, so this
-         *       list takes `attendance.leave-request.view`. That is exactly the move
-         *       `timetable` makes for `/periods` and `/rooms`, which §4 there also leaves
-         *       unkeyed: reading the scaffolding falls under the key for the thing it is
-         *       scaffolding for. `.view` rather than `.create`, because §4 grants `.view`
-         *       to requesters *and* approvers — an approver reading a request needs the
-         *       type's name, and a key only requesters hold would have hidden it from the
-         *       one person who has to decide.
-         *     - **Writing** leave types, and the whole of `/leave-policies` and
-         *       `/leave-balances`, is HR configuration and ships with hr-leave (Tier 6),
-         *       which "adds no tables" precisely because this module's migration created
-         *       them.
-         *
-         *     The consequence is real and recorded in the module doc's §20: until hr-leave
-         *     lands, a tenant's leave types come from the seeds rather than from the API.
-         */
+        /** @description Full CRUD for a tenant-owned resource. */
         get: operations["leave_types_list"];
         put?: never;
-        post?: never;
+        /** @description Full CRUD for a tenant-owned resource. */
+        post: operations["leave_types_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3481,45 +3487,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * @description `leave_types` — **read-only here**, and the reason is a spec conflict worth stating.
-         *
-         *     §16 of this module lists `GET/POST/PATCH /api/v1/leave-types` (and
-         *     `/leave-policies`, `/leave-balances`). §4 of this module declares **no
-         *     permission key for any of them** — its table has keys for attendance,
-         *     corrections, leave *requests* and reports, and nothing else. The keys that do
-         *     govern them are `hr.leave-type.*`, `hr.leave-policy.*` and
-         *     `hr.leave-balance.*`, declared by `hr-leave.md` §4.
-         *
-         *     Registering another module's `hr.*` keys from this app would break the
-         *     registry the day hr-leave ships its own `permissions.py` (duplicate key), and
-         *     inventing `attendance.leave-type.*` would put keys in the registry that no
-         *     module doc declares — the thing `timetable/views.py`'s docstring explicitly
-         *     refuses to do. So the split is by *what §4 can key*:
-         *
-         *     - **Reading** the catalogue is part of working with leave requests, so this
-         *       list takes `attendance.leave-request.view`. That is exactly the move
-         *       `timetable` makes for `/periods` and `/rooms`, which §4 there also leaves
-         *       unkeyed: reading the scaffolding falls under the key for the thing it is
-         *       scaffolding for. `.view` rather than `.create`, because §4 grants `.view`
-         *       to requesters *and* approvers — an approver reading a request needs the
-         *       type's name, and a key only requesters hold would have hidden it from the
-         *       one person who has to decide.
-         *     - **Writing** leave types, and the whole of `/leave-policies` and
-         *       `/leave-balances`, is HR configuration and ships with hr-leave (Tier 6),
-         *       which "adds no tables" precisely because this module's migration created
-         *       them.
-         *
-         *     The consequence is real and recorded in the module doc's §20: until hr-leave
-         *     lands, a tenant's leave types come from the seeds rather than from the API.
-         */
+        /** @description Full CRUD for a tenant-owned resource. */
         get: operations["leave_types_retrieve"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** @description Full CRUD for a tenant-owned resource. */
+        delete: operations["leave_types_destroy"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** @description Full CRUD for a tenant-owned resource. */
+        patch: operations["leave_types_partial_update"];
         trace?: never;
     };
     "/api/v1/ledger-accounts": {
@@ -9032,6 +9009,13 @@ export interface components {
         AnomalyRulesWrite: {
             sick_leave_type_ids?: string[];
         };
+        /** @description Who a policy covers. A key that is null or missing means "all" for that dimension. */
+        Applicability: {
+            campus_ids?: string[] | null;
+            department_ids?: string[] | null;
+            designation_ids?: string[] | null;
+            staff_types?: components["schemas"]["StaffTypeEnum"][] | null;
+        };
         /**
          * @description * `staff` - Staff
          *     * `student` - Student
@@ -9267,11 +9251,11 @@ export interface components {
          */
         BillingOutcomeEnum: "applied" | "ignored" | "unknown_ref" | "no_subscription";
         /**
-         * @description * `monthly` - Monthly
-         *     * `annual` - Annual
+         * @description * `annual` - Annual
+         *     * `monthly` - Monthly
          * @enum {string}
          */
-        BillingPeriodEnum: "monthly" | "annual";
+        BillingPeriodEnum: "annual" | "monthly";
         /** @description What a send would do right now. */
         BroadcastPreview: {
             recipient_count: number;
@@ -9472,12 +9456,6 @@ export interface components {
             download_url: string;
         };
         ChainStep: {
-            kind: components["schemas"]["LeaveApprovalStepKindEnum"];
-            /** Format: uuid */
-            role_id?: string;
-        };
-        /** @description One step of an approval chain: a `role` step names a role, the other kinds do not. */
-        ChainStepWrite: {
             kind: components["schemas"]["LeaveApprovalStepKindEnum"];
             /** Format: uuid */
             role_id?: string;
@@ -11333,6 +11311,38 @@ export interface components {
         LeaveDecision: {
             note?: string | null;
         };
+        LeavePolicy: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            leave_type_id: string;
+            readonly leave_type_name: string;
+            name: string;
+            /**
+             * Format: decimal
+             * @description Entitlement per cycle; half-days supported.
+             */
+            annual_quota_days: string;
+            accrual_frequency?: components["schemas"]["BillingPeriodEnum"];
+            /** Format: decimal */
+            carry_forward_max_days?: string;
+            min_notice_days?: number;
+            applicability?: components["schemas"]["Applicability"] | null;
+            /** Format: date */
+            effective_from: string;
+            /**
+             * Format: date
+             * @description Null = open-ended.
+             */
+            effective_to?: string | null;
+            approval_chain?: components["schemas"]["ChainStep"][] | null;
+            readonly effective_approval_chain: components["schemas"]["ChainStep"][];
+            is_active?: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
         /** @description `reports.leave_report`: one student leave request overlapping the range. */
         LeaveReportRow: {
             /**
@@ -11418,21 +11428,20 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
-        /** @description `leave_types` — read-only here. See views.py for why writes are hr-leave's. */
         LeaveType: {
             /** Format: uuid */
             readonly id: string;
             /** @description e.g. "Sick Leave". */
-            readonly name: string;
-            readonly code: string;
-            readonly applies_to: components["schemas"]["AppliesToEnum"];
+            name: string;
+            code: string;
+            applies_to?: components["schemas"]["AppliesToEnum"];
             /** @description Staff payroll relevance only; meaningless for a student. */
-            readonly is_paid: boolean;
+            is_paid?: boolean;
             /** @description e.g. a medical note (§6). */
-            readonly requires_attachment: boolean;
+            requires_attachment?: boolean;
             /** @description Null = unlimited. */
-            readonly max_consecutive_days: number | null;
-            readonly is_active: boolean;
+            max_consecutive_days?: number | null;
+            is_active?: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -12513,6 +12522,17 @@ export interface components {
         };
         PaginatedHouseList: {
             data?: components["schemas"]["House"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedLeavePolicyList: {
+            data?: components["schemas"]["LeavePolicy"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -13764,11 +13784,62 @@ export interface components {
          */
         PatchedHrSettingsUpdate: {
             leave_year?: components["schemas"]["LeaveYearUpdate"];
-            default_leave_approval_chain?: components["schemas"]["ChainStepWrite"][] | null;
+            default_leave_approval_chain?: components["schemas"]["ChainStep"][] | null;
             escalation_days?: number;
             /** Format: double */
             coverage_min_ratio?: number;
             anomaly_rules?: components["schemas"]["AnomalyRulesWrite"];
+        };
+        PatchedLeavePolicy: {
+            /** Format: uuid */
+            readonly id?: string;
+            /** Format: uuid */
+            leave_type_id?: string;
+            readonly leave_type_name?: string;
+            name?: string;
+            /**
+             * Format: decimal
+             * @description Entitlement per cycle; half-days supported.
+             */
+            annual_quota_days?: string;
+            accrual_frequency?: components["schemas"]["BillingPeriodEnum"];
+            /** Format: decimal */
+            carry_forward_max_days?: string;
+            min_notice_days?: number;
+            applicability?: components["schemas"]["Applicability"] | null;
+            /** Format: date */
+            effective_from?: string;
+            /**
+             * Format: date
+             * @description Null = open-ended.
+             */
+            effective_to?: string | null;
+            approval_chain?: components["schemas"]["ChainStep"][] | null;
+            readonly effective_approval_chain?: components["schemas"]["ChainStep"][];
+            is_active?: boolean;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        PatchedLeaveType: {
+            /** Format: uuid */
+            readonly id?: string;
+            /** @description e.g. "Sick Leave". */
+            name?: string;
+            code?: string;
+            applies_to?: components["schemas"]["AppliesToEnum"];
+            /** @description Staff payroll relevance only; meaningless for a student. */
+            is_paid?: boolean;
+            /** @description e.g. a medical note (§6). */
+            requires_attachment?: boolean;
+            /** @description Null = unlimited. */
+            max_consecutive_days?: number | null;
+            is_active?: boolean;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
         };
         PatchedLedgerAccount: {
             /** Format: uuid */
@@ -22933,6 +23004,111 @@ export interface operations {
             };
         };
     };
+    leave_policies_list: {
+        parameters: {
+            query?: {
+                is_active?: boolean;
+                leave_type_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedLeavePolicyList"];
+                };
+            };
+        };
+    };
+    leave_policies_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeavePolicy"];
+                "application/x-www-form-urlencoded": components["schemas"]["LeavePolicy"];
+                "multipart/form-data": components["schemas"]["LeavePolicy"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavePolicy"];
+                };
+            };
+        };
+    };
+    leave_policies_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this leave policy. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavePolicy"];
+                };
+            };
+        };
+    };
+    leave_policies_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this leave policy. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedLeavePolicy"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedLeavePolicy"];
+                "multipart/form-data": components["schemas"]["PatchedLeavePolicy"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavePolicy"];
+                };
+            };
+        };
+    };
     leave_requests_list: {
         parameters: {
             query?: {
@@ -23162,6 +23338,31 @@ export interface operations {
             };
         };
     };
+    leave_types_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveType"];
+                "application/x-www-form-urlencoded": components["schemas"]["LeaveType"];
+                "multipart/form-data": components["schemas"]["LeaveType"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveType"];
+                };
+            };
+        };
+    };
     leave_types_retrieve: {
         parameters: {
             query?: never;
@@ -23173,6 +23374,55 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveType"];
+                };
+            };
+        };
+    };
+    leave_types_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this leave type. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    leave_types_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this leave type. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedLeaveType"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedLeaveType"];
+                "multipart/form-data": components["schemas"]["PatchedLeaveType"];
+            };
+        };
         responses: {
             200: {
                 headers: {

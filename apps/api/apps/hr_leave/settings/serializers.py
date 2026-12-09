@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from django.db.models import Q
 from rest_framework import serializers
 
 from apps.attendance.models import LeaveType
+from apps.hr_leave.leave_policies.chain import validate_chain
 from apps.hr_leave.settings import services
-from core.rbac.models import Role
 
 
 class LeaveYearSerializer(serializers.Serializer):
@@ -23,29 +22,6 @@ class LeaveYearUpdateSerializer(serializers.Serializer):
 class ChainStepSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=services.StepKind.choices)
     role_id = serializers.UUIDField(required=False)
-
-
-class ChainStepWriteSerializer(ChainStepSerializer):
-    """One step of an approval chain: a `role` step names a role, the other kinds do not."""
-
-    def validate(self, attrs: dict) -> dict:
-        is_role = attrs["kind"] == services.STEP_ROLE
-        if is_role and "role_id" not in attrs:
-            raise serializers.ValidationError({"role_id": "A role step needs a role."})
-        if not is_role and "role_id" in attrs:
-            raise serializers.ValidationError({"role_id": "Only a role step names a role."})
-        if is_role and not self._role_exists(attrs["role_id"]):
-            raise serializers.ValidationError({"role_id": "This role does not exist."})
-        return attrs
-
-    def _role_exists(self, role_id) -> bool:
-        # A school's custom role or a platform default; never a platform or portal role.
-        return Role.objects.filter(
-            Q(tenant_id=self.context["tenant_id"]) | Q(tenant__isnull=True),
-            pk=role_id,
-            is_platform=False,
-            is_restricted_principal=False,
-        ).exists()
 
 
 class AnomalyRulesSerializer(serializers.Serializer):
@@ -81,7 +57,7 @@ class HrSettingsUpdateSerializer(serializers.Serializer):
     """
 
     leave_year = LeaveYearUpdateSerializer(required=False)
-    default_leave_approval_chain = ChainStepWriteSerializer(
+    default_leave_approval_chain = ChainStepSerializer(
         many=True,
         required=False,
         allow_null=True,
@@ -91,6 +67,10 @@ class HrSettingsUpdateSerializer(serializers.Serializer):
     escalation_days = serializers.IntegerField(required=False, min_value=1)
     coverage_min_ratio = serializers.FloatField(required=False, min_value=0, max_value=1)
     anomaly_rules = AnomalyRulesWriteSerializer(required=False)
+
+    def validate_default_leave_approval_chain(self, value: list | None) -> list | None:
+        # The one chain validator: shared with the policy serializer.
+        return None if value is None else validate_chain(value)
 
     def validate_coverage_min_ratio(self, value: float) -> float:
         if value <= 0:

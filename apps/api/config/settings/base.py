@@ -369,6 +369,12 @@ SPECTACULAR_SETTINGS = {
         "PromotionDecisionEnum": "apps.academics.models.PromotionDecision",
         # An approval step's `kind`: report and import bodies elsewhere also have a `kind`.
         "LeaveApprovalStepKindEnum": "apps.hr_leave.settings.services.StepKind",
+        # A leave policy's `accrual_frequency` has the same choices (annual, monthly) as a
+        # subscription's billing period, and one choice set gets one component. Pinned to the
+        # name the platform schemas already carry, so they are not renamed in the client.
+        "BillingPeriodEnum": "apps.platform_admin.models.BillingPeriod",
+        # `staff_type` on a staff member and `staff_types` in a policy's applicability.
+        "StaffTypeEnum": "apps.staff_management.models.StaffType",
         # A job's `status`, in `GET /jobs/{id}` and the console's job poll alike: pinned to
         # the name the first component gave it, so a second one does not rename it.
         "BackgroundJobStatusEnum": "core.jobs.models.JobStatus",

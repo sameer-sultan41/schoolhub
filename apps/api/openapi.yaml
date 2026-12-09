@@ -7377,6 +7377,137 @@ paths:
               schema:
                 $ref: '#/components/schemas/BackgroundJob'
           description: ''
+  /api/v1/leave-policies:
+    get:
+      operationId: leave_policies_list
+      description: Full CRUD for a tenant-owned resource.
+      parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: leave_type_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - leave-policies
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLeavePolicyList'
+          description: ''
+    post:
+      operationId: leave_policies_create
+      description: Full CRUD for a tenant-owned resource.
+      tags:
+      - leave-policies
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeavePolicy'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LeavePolicy'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LeavePolicy'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeavePolicy'
+          description: ''
+  /api/v1/leave-policies/{id}:
+    get:
+      operationId: leave_policies_retrieve
+      description: Full CRUD for a tenant-owned resource.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this leave policy.
+        required: true
+      tags:
+      - leave-policies
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeavePolicy'
+          description: ''
+    patch:
+      operationId: leave_policies_partial_update
+      description: Full CRUD for a tenant-owned resource.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this leave policy.
+        required: true
+      tags:
+      - leave-policies
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedLeavePolicy'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedLeavePolicy'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedLeavePolicy'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeavePolicy'
+          description: ''
   /api/v1/leave-requests:
     get:
       operationId: leave_requests_list
@@ -7744,37 +7875,7 @@ paths:
   /api/v1/leave-types:
     get:
       operationId: leave_types_list
-      description: |-
-        `leave_types` — **read-only here**, and the reason is a spec conflict worth stating.
-
-        §16 of this module lists `GET/POST/PATCH /api/v1/leave-types` (and
-        `/leave-policies`, `/leave-balances`). §4 of this module declares **no
-        permission key for any of them** — its table has keys for attendance,
-        corrections, leave *requests* and reports, and nothing else. The keys that do
-        govern them are `hr.leave-type.*`, `hr.leave-policy.*` and
-        `hr.leave-balance.*`, declared by `hr-leave.md` §4.
-
-        Registering another module's `hr.*` keys from this app would break the
-        registry the day hr-leave ships its own `permissions.py` (duplicate key), and
-        inventing `attendance.leave-type.*` would put keys in the registry that no
-        module doc declares — the thing `timetable/views.py`'s docstring explicitly
-        refuses to do. So the split is by *what §4 can key*:
-
-        - **Reading** the catalogue is part of working with leave requests, so this
-          list takes `attendance.leave-request.view`. That is exactly the move
-          `timetable` makes for `/periods` and `/rooms`, which §4 there also leaves
-          unkeyed: reading the scaffolding falls under the key for the thing it is
-          scaffolding for. `.view` rather than `.create`, because §4 grants `.view`
-          to requesters *and* approvers — an approver reading a request needs the
-          type's name, and a key only requesters hold would have hidden it from the
-          one person who has to decide.
-        - **Writing** leave types, and the whole of `/leave-policies` and
-          `/leave-balances`, is HR configuration and ships with hr-leave (Tier 6),
-          which "adds no tables" precisely because this module's migration created
-          them.
-
-        The consequence is real and recorded in the module doc's §20: until hr-leave
-        lands, a tenant's leave types come from the seeds rather than from the API.
+      description: Full CRUD for a tenant-owned resource.
       parameters:
       - in: query
         name: applies_to
@@ -7827,40 +7928,36 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedLeaveTypeList'
           description: ''
+    post:
+      operationId: leave_types_create
+      description: Full CRUD for a tenant-owned resource.
+      tags:
+      - leave-types
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveType'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LeaveType'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LeaveType'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveType'
+          description: ''
   /api/v1/leave-types/{id}:
     get:
       operationId: leave_types_retrieve
-      description: |-
-        `leave_types` — **read-only here**, and the reason is a spec conflict worth stating.
-
-        §16 of this module lists `GET/POST/PATCH /api/v1/leave-types` (and
-        `/leave-policies`, `/leave-balances`). §4 of this module declares **no
-        permission key for any of them** — its table has keys for attendance,
-        corrections, leave *requests* and reports, and nothing else. The keys that do
-        govern them are `hr.leave-type.*`, `hr.leave-policy.*` and
-        `hr.leave-balance.*`, declared by `hr-leave.md` §4.
-
-        Registering another module's `hr.*` keys from this app would break the
-        registry the day hr-leave ships its own `permissions.py` (duplicate key), and
-        inventing `attendance.leave-type.*` would put keys in the registry that no
-        module doc declares — the thing `timetable/views.py`'s docstring explicitly
-        refuses to do. So the split is by *what §4 can key*:
-
-        - **Reading** the catalogue is part of working with leave requests, so this
-          list takes `attendance.leave-request.view`. That is exactly the move
-          `timetable` makes for `/periods` and `/rooms`, which §4 there also leaves
-          unkeyed: reading the scaffolding falls under the key for the thing it is
-          scaffolding for. `.view` rather than `.create`, because §4 grants `.view`
-          to requesters *and* approvers — an approver reading a request needs the
-          type's name, and a key only requesters hold would have hidden it from the
-          one person who has to decide.
-        - **Writing** leave types, and the whole of `/leave-policies` and
-          `/leave-balances`, is HR configuration and ships with hr-leave (Tier 6),
-          which "adds no tables" precisely because this module's migration created
-          them.
-
-        The consequence is real and recorded in the module doc's §20: until hr-leave
-        lands, a tenant's leave types come from the seeds rather than from the API.
+      description: Full CRUD for a tenant-owned resource.
       parameters:
       - in: path
         name: id
@@ -7880,6 +7977,57 @@ paths:
               schema:
                 $ref: '#/components/schemas/LeaveType'
           description: ''
+    patch:
+      operationId: leave_types_partial_update
+      description: Full CRUD for a tenant-owned resource.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this leave type.
+        required: true
+      tags:
+      - leave-types
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedLeaveType'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedLeaveType'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedLeaveType'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveType'
+          description: ''
+    delete:
+      operationId: leave_types_destroy
+      description: Full CRUD for a tenant-owned resource.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this leave type.
+        required: true
+      tags:
+      - leave-types
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/ledger-accounts:
     get:
       operationId: ledger_accounts_list
@@ -19768,6 +19916,34 @@ components:
           items:
             type: string
             format: uuid
+    Applicability:
+      type: object
+      description: Who a policy covers. A key that is null or missing means "all"
+        for that dimension.
+      properties:
+        campus_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          nullable: true
+        department_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          nullable: true
+        designation_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          nullable: true
+        staff_types:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffTypeEnum'
+          nullable: true
     AppliesToEnum:
       enum:
       - staff
@@ -20256,12 +20432,12 @@ components:
         * `no_subscription` - No live subscription
     BillingPeriodEnum:
       enum:
-      - monthly
       - annual
+      - monthly
       type: string
       description: |-
-        * `monthly` - Monthly
         * `annual` - Annual
+        * `monthly` - Monthly
     BroadcastPreview:
       type: object
       description: What a send would do right now.
@@ -20688,18 +20864,6 @@ components:
       - download_url
     ChainStep:
       type: object
-      properties:
-        kind:
-          $ref: '#/components/schemas/LeaveApprovalStepKindEnum'
-        role_id:
-          type: string
-          format: uuid
-      required:
-      - kind
-    ChainStepWrite:
-      type: object
-      description: 'One step of an approval chain: a `role` step names a role, the
-        other kinds do not.'
       properties:
         kind:
           $ref: '#/components/schemas/LeaveApprovalStepKindEnum'
@@ -24649,6 +24813,79 @@ components:
           type: string
           nullable: true
           maxLength: 500
+    LeavePolicy:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        leave_type_id:
+          type: string
+          format: uuid
+        leave_type_name:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        annual_quota_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+          description: Entitlement per cycle; half-days supported.
+        accrual_frequency:
+          $ref: '#/components/schemas/BillingPeriodEnum'
+        carry_forward_max_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+        min_notice_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        applicability:
+          allOf:
+          - $ref: '#/components/schemas/Applicability'
+          nullable: true
+        effective_from:
+          type: string
+          format: date
+        effective_to:
+          type: string
+          format: date
+          nullable: true
+          description: Null = open-ended.
+        approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          nullable: true
+        effective_approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          readOnly: true
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - annual_quota_days
+      - created_at
+      - effective_approval_chain
+      - effective_from
+      - id
+      - leave_type_id
+      - leave_type_name
+      - name
+      - updated_at
     LeaveReportRow:
       type: object
       description: '`reports.leave_report`: one student leave request overlapping
@@ -24839,8 +25076,6 @@ components:
       - updated_at
     LeaveType:
       type: object
-      description: '`leave_types` — read-only here. See views.py for why writes are
-        hr-leave''s.'
       properties:
         id:
           type: string
@@ -24848,31 +25083,27 @@ components:
           readOnly: true
         name:
           type: string
-          readOnly: true
           description: e.g. "Sick Leave".
+          maxLength: 100
         code:
           type: string
-          readOnly: true
+          maxLength: 20
         applies_to:
-          allOf:
-          - $ref: '#/components/schemas/AppliesToEnum'
-          readOnly: true
+          $ref: '#/components/schemas/AppliesToEnum'
         is_paid:
           type: boolean
-          readOnly: true
           description: Staff payroll relevance only; meaningless for a student.
         requires_attachment:
           type: boolean
-          readOnly: true
           description: e.g. a medical note (§6).
         max_consecutive_days:
           type: integer
-          readOnly: true
+          maximum: 32767
+          minimum: 1
           nullable: true
           description: Null = unlimited.
         is_active:
           type: boolean
-          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -24882,15 +25113,10 @@ components:
           format: date-time
           readOnly: true
       required:
-      - applies_to
       - code
       - created_at
       - id
-      - is_active
-      - is_paid
-      - max_consecutive_days
       - name
-      - requires_attachment
       - updated_at
     LeaveYear:
       type: object
@@ -27243,6 +27469,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/House'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedLeavePolicyList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeavePolicy'
         meta:
           type: object
           properties:
@@ -29701,7 +29948,7 @@ components:
         default_leave_approval_chain:
           type: array
           items:
-            $ref: '#/components/schemas/ChainStepWrite'
+            $ref: '#/components/schemas/ChainStep'
           nullable: true
         escalation_days:
           type: integer
@@ -29713,6 +29960,107 @@ components:
           minimum: 0
         anomaly_rules:
           $ref: '#/components/schemas/AnomalyRulesWrite'
+    PatchedLeavePolicy:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        leave_type_id:
+          type: string
+          format: uuid
+        leave_type_name:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        annual_quota_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+          description: Entitlement per cycle; half-days supported.
+        accrual_frequency:
+          $ref: '#/components/schemas/BillingPeriodEnum'
+        carry_forward_max_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+        min_notice_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        applicability:
+          allOf:
+          - $ref: '#/components/schemas/Applicability'
+          nullable: true
+        effective_from:
+          type: string
+          format: date
+        effective_to:
+          type: string
+          format: date
+          nullable: true
+          description: Null = open-ended.
+        approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          nullable: true
+        effective_approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          readOnly: true
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedLeaveType:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          description: e.g. "Sick Leave".
+          maxLength: 100
+        code:
+          type: string
+          maxLength: 20
+        applies_to:
+          $ref: '#/components/schemas/AppliesToEnum'
+        is_paid:
+          type: boolean
+          description: Staff payroll relevance only; meaningless for a student.
+        requires_attachment:
+          type: boolean
+          description: e.g. a medical note (§6).
+        max_consecutive_days:
+          type: integer
+          maximum: 32767
+          minimum: 1
+          nullable: true
+          description: Null = unlimited.
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
     PatchedLedgerAccount:
       type: object
       properties:

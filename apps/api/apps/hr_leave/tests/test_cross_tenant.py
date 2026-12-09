@@ -14,16 +14,20 @@ from rest_framework import status
 
 from apps.hr_leave.tests.base import HrAPITestCase
 from apps.hr_leave.tests.factories import (
+    LeavePolicyFactory,
     LeaveTypeFactory,
     TenantFactory,
     configure_hr,
     enable_feature,
 )
+from apps.school_organization.tests.factories import DepartmentFactory
 from core.rbac.models import Role
 from core.tenancy.context import tenant_context
 from core.tenancy.models import TenantSettings
 
 SETTINGS = "/api/v1/hr-settings"
+LEAVE_TYPES = "/api/v1/leave-types"
+LEAVE_POLICIES = "/api/v1/leave-policies"
 
 
 class HrCrossTenantTestCase(HrAPITestCase):
@@ -41,6 +45,10 @@ class HrCrossTenantTestCase(HrAPITestCase):
         )
         with tenant_context(self.other.id):
             self.other_type = LeaveTypeFactory(tenant=self.other)
+            self.other_policy = LeavePolicyFactory(
+                tenant=self.other, leave_type=self.other_type, name="Theirs"
+            )
+            self.other_department = DepartmentFactory(tenant=self.other)
         self.other_role = Role.objects.create(tenant=self.other, slug="other-role", name="Other")
 
     def other_hr(self) -> dict:
@@ -87,3 +95,103 @@ class HrSettingsCrossTenantTests(HrCrossTenantTestCase):
                 )
 
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class LeaveTypeCrossTenantTests(HrCrossTenantTestCase):
+    def test_leave_types_cross_tenant_404(self) -> None:
+        url = f"{LEAVE_TYPES}/{self.other_type.pk}"
+
+        for method, body in (("get", None), ("patch", {"name": "Hijacked"}), ("delete", None)):
+            with self.subTest(method=method):
+                response = getattr(self.client, method)(url, body, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        with tenant_context(self.other.id):
+            self.other_type.refresh_from_db()
+            self.assertNotEqual(self.other_type.name, "Hijacked")
+            self.assertIsNone(self.other_type.deleted_at)
+
+    def test_the_list_holds_only_this_schools_types(self) -> None:
+        with tenant_context(self.tenant.id):
+            LeaveTypeFactory(tenant=self.tenant, code="MINE")
+
+        codes = [row["code"] for row in self.client.get(LEAVE_TYPES).json()["data"]]
+
+        self.assertEqual(codes, ["MINE"])
+
+    def test_a_code_taken_in_another_school_is_free_here(self) -> None:
+        with tenant_context(self.other.id):
+            code = LeaveTypeFactory(tenant=self.other).code
+
+        response = self.client.post(LEAVE_TYPES, {"name": "Mine", "code": code}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+
+
+class LeavePolicyCrossTenantTests(HrCrossTenantTestCase):
+    def test_leave_policies_cross_tenant_404(self) -> None:
+        url = f"{LEAVE_POLICIES}/{self.other_policy.pk}"
+
+        for method, body in (("get", None), ("patch", {"name": "Hijacked"})):
+            with self.subTest(method=method):
+                response = getattr(self.client, method)(url, body, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        with tenant_context(self.other.id):
+            self.other_policy.refresh_from_db()
+            self.assertEqual(self.other_policy.name, "Theirs")
+
+    def test_the_list_holds_only_this_schools_policies(self) -> None:
+        self.assertEqual(self.client.get(LEAVE_POLICIES).json()["data"], [])
+        self.assertEqual(
+            self.client.get(LEAVE_POLICIES, {"leave_type_id": str(self.other_type.pk)}).json()[
+                "data"
+            ],
+            [],
+        )
+
+    def test_another_schools_type_department_or_role_cannot_be_named(self) -> None:
+        body = {
+            "leave_type_id": str(self.other_type.pk),
+            "name": "Stolen",
+            "annual_quota_days": "5.0",
+            "effective_from": "2026-01-01",
+        }
+        with tenant_context(self.tenant.id):
+            mine = LeaveTypeFactory(tenant=self.tenant)
+        attempts = {
+            "leave_type_id": body,
+            "applicability": {
+                **body,
+                "leave_type_id": str(mine.pk),
+                "applicability": {"department_ids": [str(self.other_department.pk)]},
+            },
+            "approval_chain": {
+                **body,
+                "leave_type_id": str(mine.pk),
+                "approval_chain": [{"kind": "role", "role_id": str(self.other_role.pk)}],
+            },
+        }
+        for field, payload in attempts.items():
+            with self.subTest(field=field):
+                response = self.client.post(LEAVE_POLICIES, payload, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn(field, self.field_errors(response))
+
+    def test_a_policy_in_another_school_never_collides_with_mine(self) -> None:
+        with tenant_context(self.tenant.id):
+            mine = LeaveTypeFactory(tenant=self.tenant)
+
+        response = self.client.post(
+            LEAVE_POLICIES,
+            {
+                "leave_type_id": str(mine.pk),
+                "name": "Mine",
+                "annual_quota_days": "5.0",
+                "effective_from": "2020-01-01",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())

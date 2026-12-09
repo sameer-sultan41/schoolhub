@@ -59,7 +59,6 @@ from apps.attendance import services
 from apps.attendance.filters import (
     AttendanceCorrectionFilterSet,
     LeaveRequestFilterSet,
-    LeaveTypeFilterSet,
     StaffAttendanceFilterSet,
     StudentAttendanceFilterSet,
 )
@@ -67,7 +66,6 @@ from apps.attendance.models import (
     AttendanceCorrection,
     DayPart,
     LeaveRequest,
-    LeaveType,
     RequesterType,
     StaffAttendance,
     StudentAttendance,
@@ -84,7 +82,6 @@ from apps.attendance.serializers import (
     CorrectionDecisionSerializer,
     LeaveDecisionSerializer,
     LeaveRequestSerializer,
-    LeaveTypeSerializer,
     MyRegisterSerializer,
     MyRegistersQuerySerializer,
     RegisterEntrySerializer,
@@ -614,78 +611,6 @@ class AttendanceCorrectionViewSet(
             request, "approve" if approve else "reject", decided, before=before, after=after
         )
         return ActionResponse.ok(after, message=message)
-
-
-class LeaveTypeViewSet(
-    TenantScopedViewSetMixin,
-    mixins.ListModelMixin,
-    mixins.RetrieveModelMixin,
-    viewsets.GenericViewSet,
-):
-    """`leave_types` — **read-only here**, and the reason is a spec conflict worth stating.
-
-    §16 of this module lists `GET/POST/PATCH /api/v1/leave-types` (and
-    `/leave-policies`, `/leave-balances`). §4 of this module declares **no
-    permission key for any of them** — its table has keys for attendance,
-    corrections, leave *requests* and reports, and nothing else. The keys that do
-    govern them are `hr.leave-type.*`, `hr.leave-policy.*` and
-    `hr.leave-balance.*`, declared by `hr-leave.md` §4.
-
-    Registering another module's `hr.*` keys from this app would break the
-    registry the day hr-leave ships its own `permissions.py` (duplicate key), and
-    inventing `attendance.leave-type.*` would put keys in the registry that no
-    module doc declares — the thing `timetable/views.py`'s docstring explicitly
-    refuses to do. So the split is by *what §4 can key*:
-
-    - **Reading** the catalogue is part of working with leave requests, so this
-      list takes `attendance.leave-request.view`. That is exactly the move
-      `timetable` makes for `/periods` and `/rooms`, which §4 there also leaves
-      unkeyed: reading the scaffolding falls under the key for the thing it is
-      scaffolding for. `.view` rather than `.create`, because §4 grants `.view`
-      to requesters *and* approvers — an approver reading a request needs the
-      type's name, and a key only requesters hold would have hidden it from the
-      one person who has to decide.
-    - **Writing** leave types, and the whole of `/leave-policies` and
-      `/leave-balances`, is HR configuration and ships with hr-leave (Tier 6),
-      which "adds no tables" precisely because this module's migration created
-      them.
-
-    The consequence is real and recorded in the module doc's §20: until hr-leave
-    lands, a tenant's leave types come from the seeds rather than from the API.
-    """
-
-    permission_classes = PORTAL_READABLE_PERMISSIONS
-    queryset = LeaveType.objects
-    serializer_class = LeaveTypeSerializer
-    filterset_class = LeaveTypeFilterSet
-    search_fields = ["name", "code"]
-    ordering_fields = ["name", "code"]
-    # A leave type is school-wide configuration with no campus dimension, the
-    # same shape as `/classes` and `/subjects`. Left at the default `campus_id`
-    # this raises FieldError for every campus-scoped caller.
-    scope_campus_field = None
-    required_feature = FEATURE
-    required_permission = "attendance.leave-request.view"
-    http_method_names = ["get", "head", "options"]
-
-    def get_queryset(self):
-        """Reference data has no owner, so record scope does not apply to it.
-
-        `scope_queryset` falls through to `.none()` for an `own`-scoped principal
-        when the model defines no `filter_owned_by_user` — which is right for a
-        *record* and wrong for a *catalogue*. A guardian holds
-        `attendance.leave-request.view` at `RecordScope.OWN`, and narrowing the
-        list of leave types by ownership returned nothing at all: the submission
-        form had no types to choose from, and nothing errored.
-
-        Same reasoning `scope_campus_field = None` already carries one line up —
-        a scope over a table with no such dimension is already satisfied by
-        tenant scoping — extended to `own`. Stated here rather than solved by
-        giving `LeaveType` a `filter_owned_by_user` that returns everything,
-        which would be the same decision written as if it were a rule about
-        ownership.
-        """
-        return self.queryset.alive()
 
 
 class LeaveRequestViewSet(

@@ -307,6 +307,12 @@ E2E_SCHOOL_ADMIN_PERMISSIONS = [
     # admin identity is the one that records a day and checks a teacher out.
     "attendance.staff-attendance.view",
     "attendance.staff-attendance.mark",
+    # HR configuration (apps/hr_leave/permissions.py): `school_admin` is a CONFIGURER there.
+    "hr.leave-type.create",
+    "hr.leave-type.update",
+    "hr.leave-type.delete",
+    "hr.leave-policy.create",
+    "hr.leave-policy.update",
     # The curriculum editor's Subject select and the allocation grid's Teacher select are
     # plain `GET /subjects` / `GET /staff` calls, each behind its own module's view key —
     # same reason the school_organization *.view keys above are here rather than assumed.
@@ -780,12 +786,9 @@ class Command(BaseCommand):
                 tenant, slots=slots, absent_staff=teacher, substitute_staff=substitute
             )
 
-            # Attendance. The leave catalogue is seeded rather than created by a
-            # test because **no endpoint can create one**: attendance.md §4 keys
-            # no leave-type permission and the writes belong to hr-leave's
-            # `hr.leave-type.*` (Tier 6). See apps/attendance/views.py's
-            # LeaveTypeViewSet docstring for the full reasoning. Until that lands,
-            # this is where a tenant's leave types come from.
+            # Attendance. The leave catalogue is seeded rather than created by a test: the
+            # writes are `hr_leave`'s (`hr.leave-type.*`, behind `module.hr`), and the live
+            # lane runs with attendance only.
             self._ensure_attendance_enabled(tenant)
             self._ensure_leave_types(tenant)
 
