@@ -485,6 +485,7 @@ Core-only changes, reviewable without admissions.
   - `create_application(*, campaign, data, submitted_via, actor_id: UUID | None, tenant_id, actor_has_late_override: bool = False) -> Application`. The number is allocated at creation, including for drafts.
   - `submit_application(*, application, actor_id) -> Application`: sets `submitted_at`, flags duplicates in `meta.duplicates` by name + DOB + `guardian_phone` within the campaign, and emits `admission.application.submitted`. Two separate triggers follow (D3): `admissions.application-submitted` to the applicant (email, **no token** in the context) and `admissions.application-received` to staff (in-app + email).
   - `withdraw_application(*, application, reason, actor_id)`
+  - `soft_delete_application(*, application, actor_id)` (and the purge path, if one exists): it also soft-deletes the `notifications` rows with `source_type="application"`, `source_id=application.id` and a non-null `recipient_email` (ADR-0042 §8). Every applicant `notify()` call passes that `source_type`/`source_id`. Every applicant trigger also registers an in-app template, because the notification row's title and body are rendered from it, even though in-app delivery is skipped for external recipients.
   - `is_complete(application) -> tuple[bool, list[str]]`: required fields plus every `required_documents` type with a `verified` row.
   - `issue_public_token(application) -> str`: rotates `public_token` to the new hash and returns the raw token. Callers are the public views after `replay_or_execute` (D5) and the staff `:reissue-token`.
   - `issue_tracking_link(application) -> str` and `exchange_tracking_link(*, tenant, raw_link: str) -> tuple[Application, str]`: the link is single-use (its hash is cleared on exchange) and expires after `TRACKING_LINK_TTL`.
@@ -500,6 +501,7 @@ Core-only changes, reviewable without admissions.
   - `test_reject_requires_reason_and_notifies_applicant_email`.
   - `test_is_complete_lists_missing_required_docs`.
   - `test_token_stored_hashed`: the raw token appears nowhere in the DB row.
+  - `test_soft_delete_application_soft_deletes_its_applicant_notifications`: the external rows are gone; staff rows for the same source are kept.
   - `test_reissue_token_invalidates_previous`.
   - `test_tracking_link_single_use_and_expires`.
   - `test_submitted_email_context_has_no_token`, and `test_staff_received_notification_has_no_token`.
