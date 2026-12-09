@@ -115,11 +115,6 @@ variable "turnstile_secret_key_arn" {
   type        = string
 }
 
-variable "turnstile_site_key" {
-  description = "The Turnstile widget's public site key, the renderer's TURNSTILE_SITE_KEY. Not a secret: it is served to every browser. Each environment has its own widget."
-  type        = string
-}
-
 variable "app_database_url_arn" {
   description = "Secrets Manager ARN holding the application DATABASE_URL — schoolhub_app, directly on 5432 in v1 (no pooler, ADR-0040). Never the master URL."
   type        = string
