@@ -422,3 +422,6 @@ otpauth
 timecode
 unskip
 unskipped
+prereqs
+remoteip
+siteverify
