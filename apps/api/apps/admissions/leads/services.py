@@ -11,12 +11,12 @@ import logging
 import uuid
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.admissions.campaigns.services import campaign_is_open, class_admission_error
-from apps.admissions.contacts import assert_staff_user
+from apps.admissions.contacts import assert_staff_user, required_phone
 from apps.admissions.models import (
     AdmissionCampaign,
     Application,
@@ -29,7 +29,6 @@ from apps.admissions.models import (
 from apps.admissions.numbering import allocate_application_number
 from apps.school_organization.models import Class
 from core.api.exceptions import Conflict, DomainRuleViolation
-from core.contacts.phones import normalize_phone
 
 logger = logging.getLogger(__name__)
 
@@ -58,12 +57,16 @@ OPEN_STAGES = (
 STAFF_STAGES = (LeadStage.NEW, LeadStage.CONTACTED, LeadStage.ENGAGED, LeadStage.LOST)
 
 
-def find_open_duplicate(lead: Lead) -> Lead | None:
-    """The oldest other open lead with the same phone, or the same email when one is given."""
+def find_open_duplicate(lead: Lead, *, among: QuerySet[Lead]) -> Lead | None:
+    """The oldest other open lead in ``among`` with the same phone, or the same email.
+
+    ``among`` is the caller's record-scoped queryset, so the answer never names a row
+    the caller cannot read (ADR-0031).
+    """
     match = Q(phone=lead.phone)
     if lead.email:
         match |= Q(email__iexact=lead.email)
-    rows = Lead.objects.alive().filter(match, stage__in=OPEN_STAGES).exclude(pk=lead.pk)
+    rows = among.filter(match, stage__in=OPEN_STAGES).exclude(pk=lead.pk)
     return rows.order_by("created_at").first()
 
 
@@ -83,7 +86,7 @@ def create_lead(
         updated_by=actor_id,
         **{field: data[field] for field in EDITABLE_FIELDS if field in data},
     )
-    lead.phone = normalize_phone(lead.phone)
+    lead.phone = required_phone(lead.phone)
     assert_staff_user(lead.assigned_to, tenant_id=tenant_id, field="assigned_to")
     lead.save()
     return lead
@@ -97,7 +100,7 @@ def update_lead(*, lead: Lead, data: dict, actor_id: uuid.UUID) -> Lead:
     for field in EDITABLE_FIELDS:
         if field in data:
             setattr(lead, field, data[field])
-    lead.phone = normalize_phone(lead.phone)
+    lead.phone = required_phone(lead.phone)
     if "assigned_to" in data:
         assert_staff_user(lead.assigned_to, tenant_id=lead.tenant_id, field="assigned_to")
     if "stage" in data:
@@ -172,7 +175,9 @@ def convert_lead(
 
     application = Application.objects.create(
         tenant_id=lead.tenant_id,
-        application_no=allocate_application_number(tenant_id=lead.tenant_id, on_date=today),
+        application_no=allocate_application_number(
+            tenant_id=lead.tenant_id, on_date=today, campus=campaign.campus
+        ),
         admission_campaign=campaign,
         lead=lead,
         applicant_name=lead.student_name,

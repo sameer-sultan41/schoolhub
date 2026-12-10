@@ -321,14 +321,14 @@ class LeadRouteIsolationTests(AdmissionsCrossTenantTestCase):
         with tenant_context(self.other.id):
             self.assertEqual(Application.objects.filter(lead=self.foreign).count(), 1)
 
-    def test_converting_into_another_tenants_campaign_is_rejected(self) -> None:
+    def test_converting_into_another_tenants_campaign_is_404(self) -> None:
         response = self.client.post(
             f"{self.URL}/{self.own.pk}:convert",
             {"admission_campaign_id": str(self.other_rows[AdmissionCampaign].pk)},
             format="json",
         )
 
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 404)
 
     def test_creating_against_another_tenants_rows_or_users_is_rejected(self) -> None:
         from apps.admissions.tests.factories import UserFactory

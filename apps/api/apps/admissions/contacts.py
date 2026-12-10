@@ -1,7 +1,7 @@
-"""Staff owners shared by enquiries and leads.
+"""Contact and owner rules shared by enquiries and leads.
 
-Both resources name a staff owner (`handled_by`, `assigned_to`) as a bare `users(id)`,
-so the check lives here once. Phones are normalized by `core.contacts.phones`.
+Both resources dedupe on a phone and name a staff owner (`handled_by`, `assigned_to`)
+as a bare `users(id)`, so the two checks live here once.
 """
 
 from __future__ import annotations
@@ -9,6 +9,21 @@ from __future__ import annotations
 import uuid
 
 from rest_framework.exceptions import ValidationError
+
+from core.contacts.phones import normalize_phone
+
+EMPTY_PHONE = "Enter a phone number with at least one digit."
+
+
+def required_phone(raw: str) -> str:
+    """``raw`` normalized (`core.contacts.phones`); 400 on `phone` when nothing is left.
+
+    A punctuation-only number would otherwise store as "" and match every other blank.
+    """
+    phone = normalize_phone(raw)
+    if not phone:
+        raise ValidationError({"phone": EMPTY_PHONE})
+    return phone
 
 
 def assert_staff_user(user_id: uuid.UUID | None, *, tenant_id: uuid.UUID, field: str) -> None:

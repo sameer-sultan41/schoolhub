@@ -19,6 +19,7 @@ from django.db import DataError, IntegrityError
 from django.db.models import Field
 from rest_framework.exceptions import ValidationError
 
+from apps.admissions.contacts import EMPTY_PHONE
 from apps.admissions.leads.services import OPEN_STAGES, create_lead
 from apps.admissions.models import Lead
 from core.contacts.phones import normalize_phone
@@ -60,6 +61,8 @@ def import_lead_row(
 
     # Normalized first, so the length checked is the length stored.
     values["phone"] = phone = normalize_phone(values["phone"])
+    if not phone:
+        return error("phone", EMPTY_PHONE)
     for column in _LENGTH_CHECKED_COLUMNS:
         model_field = Lead._meta.get_field(column)
         # get_field()'s return type also covers reverse relations, which have no max_length.

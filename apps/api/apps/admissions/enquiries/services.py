@@ -10,15 +10,14 @@ from __future__ import annotations
 import uuid
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from rest_framework.exceptions import ValidationError
 
-from apps.admissions.contacts import assert_staff_user
+from apps.admissions.contacts import assert_staff_user, required_phone
 from apps.admissions.leads.services import create_lead
 from apps.admissions.models import Enquiry, EnquiryStatus, Lead
 from apps.admissions.tasks import notify_enquiry_received
 from core.api.exceptions import Conflict, DomainRuleViolation
-from core.contacts.phones import normalize_phone
 
 EDITABLE_FIELDS = (
     "admission_campaign",
@@ -46,12 +45,16 @@ MERGE_FILL_FIELDS = (
 MERGED_REASON = "merged"
 
 
-def find_open_duplicate(enquiry: Enquiry) -> Enquiry | None:
-    """The oldest other open enquiry with the same phone, or the same email when one is given."""
+def find_open_duplicate(enquiry: Enquiry, *, among: QuerySet[Enquiry]) -> Enquiry | None:
+    """The oldest other open enquiry in ``among`` with the same phone, or the same email.
+
+    ``among`` is the caller's record-scoped queryset, so the answer never names a row
+    the caller cannot read (ADR-0031).
+    """
     match = Q(phone=enquiry.phone)
     if enquiry.email:
         match |= Q(email__iexact=enquiry.email)
-    rows = Enquiry.objects.alive().filter(match, status__in=OPEN_STATUSES).exclude(pk=enquiry.pk)
+    rows = among.filter(match, status__in=OPEN_STATUSES).exclude(pk=enquiry.pk)
     return rows.order_by("created_at").first()
 
 
@@ -71,7 +74,7 @@ def create_enquiry(
         updated_by=actor_id,
         **{field: data[field] for field in EDITABLE_FIELDS if field in data and field != "source"},
     )
-    enquiry.phone = normalize_phone(enquiry.phone)
+    enquiry.phone = required_phone(enquiry.phone)
     assert_staff_user(enquiry.handled_by, tenant_id=tenant_id, field="handled_by")
     enquiry.save()
     if actor_id is None or enquiry.handled_by not in (None, actor_id):
@@ -89,7 +92,7 @@ def update_enquiry(*, enquiry: Enquiry, data: dict, actor_id: uuid.UUID) -> Enqu
     for field in EDITABLE_FIELDS:
         if field in data:
             setattr(enquiry, field, data[field])
-    enquiry.phone = normalize_phone(enquiry.phone)
+    enquiry.phone = required_phone(enquiry.phone)
     if "handled_by" in data:
         assert_staff_user(enquiry.handled_by, tenant_id=enquiry.tenant_id, field="handled_by")
     status = data.get("status", enquiry.status)

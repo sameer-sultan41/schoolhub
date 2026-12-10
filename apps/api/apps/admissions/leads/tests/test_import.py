@@ -74,6 +74,14 @@ class LeadImportTests(AdmissionsAPITestCase):
         with tenant_context(self.tenant.id):
             self.assertEqual(list(Lead.objects.values_list("phone", flat=True)), ["+923001234567"])
 
+    def test_a_phone_with_no_digits_is_a_row_error(self) -> None:
+        self.allow("admissions.lead.create")
+
+        result = self.result(HEADER + "Sara Khan,( - ),Ali,,,\nOmar Ali,( . ),Bilal,,,\n")
+
+        self.assertEqual((result["succeeded"], result["failed"]), (0, 2))
+        self.assertEqual({e["field"] for e in result["errors"]}, {"phone"})
+
     def test_import_rows_dedupe_on_phone_and_report_errors_per_row(self) -> None:
         self.allow("admissions.lead.create")
         self.make_lead(phone="+923000000001")

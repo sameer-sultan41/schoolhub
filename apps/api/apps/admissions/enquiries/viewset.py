@@ -61,7 +61,7 @@ class EnquiryViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         body = self.get_serializer(enquiry).data
         record_audit(request, "create", enquiry, after=body)
         meta: dict[str, str] = {}
-        duplicate = services.find_open_duplicate(enquiry)
+        duplicate = services.find_open_duplicate(enquiry, among=self.get_queryset())
         if duplicate is not None:
             meta["duplicate_of"] = str(duplicate.pk)
         return Response({"data": body, "meta": meta}, status=status.HTTP_201_CREATED)

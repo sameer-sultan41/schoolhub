@@ -19,7 +19,9 @@ from apps.admissions.models import (
     SubmittedVia,
 )
 from apps.admissions.tests.base import AdmissionsAPITestCase
-from apps.admissions.tests.factories import authenticate
+from apps.admissions.tests.factories import AdmissionCampaignFactory, authenticate
+from apps.school_organization.tests.factories import CampusFactory, grant
+from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
 URL = "/api/v1/leads"
@@ -303,3 +305,91 @@ class LeadConversionTests(LeadTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.json())
         self.assertEqual(self.error_fields(response), {"class_id"})
+
+
+class LeadCampaignScopeTests(LeadTestCase):
+    """A campaign named in a body resolves through the caller's record scope (ADR-0031)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        grant(
+            self.user,
+            "admissions.lead.view",
+            "admissions.lead.create",
+            "admissions.lead.convert",
+            scope=RecordScope.CAMPUS,
+            scope_ref=self.campus.pk,
+        )
+        today = self.tenant.local_date()
+        with tenant_context(self.tenant.id):
+            other_campus = CampusFactory(tenant=self.tenant)
+            self.own_campaign, self.other_campaign = (
+                AdmissionCampaignFactory(
+                    tenant=self.tenant,
+                    academic_session=self.session,
+                    campus=campus,
+                    start_date=today - datetime.timedelta(days=30),
+                    end_date=today + datetime.timedelta(days=30),
+                    target_class_ids=[str(self.school_class.pk)],
+                )
+                for campus in (self.campus, other_campus)
+            )
+
+    def convert(self, lead: Lead, campaign_id) -> object:
+        body = {"admission_campaign_id": str(campaign_id)}
+        return self.client.post(f"{URL}/{lead.pk}:convert", body, format="json")
+
+    def applications(self) -> int:
+        with tenant_context(self.tenant.id):
+            return Application.objects.count()
+
+    def test_converting_into_another_campus_campaign_is_404(self) -> None:
+        lead = self.make_lead(student_dob=datetime.date(2019, 3, 4), school_class=self.school_class)
+        before = self.applications()
+
+        for campaign_id in (self.other_campaign.pk, "00000000-0000-4000-8000-000000000000"):
+            with self.subTest(campaign_id=campaign_id):
+                response = self.convert(lead, campaign_id)
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.applications(), before)
+        self.assertEqual(self.reload(lead).stage, LeadStage.NEW)
+
+        self.assertEqual(
+            self.convert(lead, self.own_campaign.pk).status_code, status.HTTP_201_CREATED
+        )
+
+    def test_a_lead_cannot_name_another_campus_campaign(self) -> None:
+        response = self.client.post(
+            URL, self.payload(admission_campaign_id=str(self.other_campaign.pk)), format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.error_fields(response), {"admission_campaign_id"})
+
+    def test_campus_numbers_count_per_campus_and_need_a_campus(self) -> None:
+        from core.tenancy.models import TenantSettings
+
+        TenantSettings.all_tenants.update_or_create(
+            tenant=self.tenant,
+            defaults={"academic": {"application_number_pattern": "{campus}-{seq:03d}"}},
+        )
+        lead = self.make_lead(student_dob=datetime.date(2019, 3, 4), school_class=self.school_class)
+
+        response = self.convert(lead, self.own_campaign.pk)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        self.assertEqual(response.json()["data"]["application_no"], f"{self.campus.code}-001")
+
+        # The base campaign has no campus: it is for every campus, so it has no code.
+        school_wide = self.make_lead(
+            student_dob=datetime.date(2019, 3, 4), school_class=self.school_class
+        )
+        with tenant_context(self.tenant.id):
+            self.campaign.start_date = self.own_campaign.start_date
+            self.campaign.end_date = self.own_campaign.end_date
+            self.campaign.save(update_fields=["start_date", "end_date"])
+        response = self.convert(school_wide, self.campaign.pk)
+
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(self.error_fields(response), {"application_number_pattern"})

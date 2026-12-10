@@ -22,6 +22,7 @@ from apps.admissions.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
+from core.rbac.permissions import assert_campus_in_reach
 
 
 class AdmissionCampaignViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
@@ -55,7 +56,13 @@ class AdmissionCampaignViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         """The row again with `seats_filled`, for a response built from a service result."""
         return services.with_seats_filled(AdmissionCampaign.objects.filter(pk=campaign.pk)).get()
 
+    def _assert_campus_in_reach(self, campus, *, action: str) -> None:
+        key = self.required_permission_map[action]
+        campus_id = campus.pk if campus else None
+        assert_campus_in_reach(self.request.user, key, campus_id, field="campus_id")
+
     def perform_create(self, serializer) -> None:
+        self._assert_campus_in_reach(serializer.validated_data.get("campus"), action="create")
         campaign = services.create_campaign(
             data=serializer.validated_data,
             actor_id=self.request.user.pk,
@@ -65,6 +72,9 @@ class AdmissionCampaignViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         record_audit(self.request, "create", campaign, after=serializer.data)
 
     def perform_update(self, serializer) -> None:
+        campus = serializer.validated_data.get("campus", serializer.instance.campus)
+        # The campus the campaign ends up on, so a campus role cannot edit a school-wide one.
+        self._assert_campus_in_reach(campus, action="partial_update")
         before = self.get_serializer(serializer.instance).data
         campaign = services.update_campaign(
             campaign=serializer.instance,
@@ -99,6 +109,7 @@ class AdmissionCampaignViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         source = self.get_object()
         body = CloneCampaignSerializer(data=request.data)
         body.is_valid(raise_exception=True)
+        self._assert_campus_in_reach(source.campus, action="clone")
         clone = services.clone_campaign(
             source=source,
             academic_session=body.validated_data["academic_session"],

@@ -148,6 +148,29 @@ class EnquiryDuplicateTests(EnquiryTestCase):
                 self.assertEqual(response.json()["data"]["phone"], "+923001112233")
                 self.assertEqual(response.json()["meta"]["duplicate_of"], str(existing.pk))
 
+    def test_a_colleagues_duplicate_is_not_named_to_an_own_scope_user(self) -> None:
+        grant(
+            self.user, "admissions.enquiry.view", "admissions.enquiry.create", scope=RecordScope.OWN
+        )
+        colleague = self.make_staff("admission_staff")
+        self.make_enquiry(phone="+923001112233", handled_by=colleague.pk)
+        mine = self.make_enquiry(phone="+923001112233", handled_by=self.user.pk)
+
+        # No campaign: an `own` role reaches none without `campaign.view` (campaigns.reach).
+        body = self.payload(handled_by=str(self.user.pk), admission_campaign_id=None)
+        response = self.client.post(URL, body, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        self.assertEqual(response.json()["meta"]["duplicate_of"], str(mine.pk))
+
+    def test_a_phone_with_no_digits_is_refused(self) -> None:
+        self.allow("admissions.enquiry.create")
+
+        response = self.client.post(URL, self.payload(phone="( - )"), format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.error_fields(response), {"phone"})
+
     def test_a_matching_email_is_flagged_too(self) -> None:
         self.allow("admissions.enquiry.create")
         existing = self.make_enquiry(email="sara@example.com")

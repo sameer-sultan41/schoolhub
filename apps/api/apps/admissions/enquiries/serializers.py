@@ -2,20 +2,23 @@
 
 Shape only: status rules, duplicate detection and conversion live in `services.py`.
 Foreign keys resolve through the tenant-scoped default manager, so another school's id
-is a 400 "does not exist", never a lookup.
+is a 400 "does not exist", never a lookup; a campaign also through the caller's record
+scope (`campaigns.reach`).
 """
 
 from __future__ import annotations
 
 from rest_framework import serializers
 
+from apps.admissions.campaigns.reach import ScopedCampaignSerializer
 from apps.admissions.models import AdmissionCampaign, Enquiry
 from apps.school_organization.models import Class
 
 
-class EnquirySerializer(serializers.ModelSerializer):
+class EnquirySerializer(ScopedCampaignSerializer, serializers.ModelSerializer):
+    # Narrowed per request to the campaigns the caller reaches (`campaigns.reach`).
     admission_campaign_id = serializers.PrimaryKeyRelatedField(
-        queryset=AdmissionCampaign.objects,
+        queryset=AdmissionCampaign.objects.none(),
         source="admission_campaign",
         allow_null=True,
         required=False,
