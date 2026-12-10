@@ -50,10 +50,15 @@ def _known_ids(model, ids: list) -> set:
     return set(model.objects.alive().filter(pk__in=ids).values_list("pk", flat=True))
 
 
+class _AliveLeaveTypeField(serializers.PrimaryKeyRelatedField):
+    def get_queryset(self):
+        # Built per request: the scoped manager filters by the tenant bound at call time, so a
+        # queryset built at import would match nothing.
+        return LeaveType.objects.alive()
+
+
 class LeavePolicySerializer(serializers.ModelSerializer):
-    leave_type_id = serializers.PrimaryKeyRelatedField(
-        queryset=LeaveType.objects.alive(), source="leave_type"
-    )
+    leave_type_id = _AliveLeaveTypeField(source="leave_type")
     leave_type_name = serializers.CharField(source="leave_type.name", read_only=True)
     applicability = ApplicabilitySerializer(required=False, allow_null=True)
     approval_chain = ChainStepSerializer(many=True, required=False, allow_null=True)
