@@ -2869,6 +2869,103 @@
       }
     }
   },
+  "hr": {
+    "nav": {
+      "label": "HR sections",
+      "myLeave": "My leave"
+    },
+    "myLeave": {
+      "title": "My leave",
+      "summary": "Your leave balances for this leave year, and your requests.",
+      "newRequest": "New request",
+      "stepOf": "Step {level} of {total}: {who}",
+      "balances": {
+        "title": "Balances",
+        "year": "Leave year {from} to {to}",
+        "available": "days available",
+        "breakdown": "{used} used, {pending} pending, of {total}",
+        "loadError": "We couldn't load your leave balances. Please try again.",
+        "emptyTitle": "No leave balances yet",
+        "emptyDescription": "A balance opens for each leave type your policy covers once your leave year starts."
+      },
+      "list": {
+        "caption": "My leave requests",
+        "loadError": "We couldn't load your leave requests. Please try again.",
+        "emptyTitle": "No leave requests",
+        "emptyDescription": "Requests you submit will appear here.",
+        "noMatches": "No requests match these filters",
+        "noMatchesDescription": "Choose another status or leave type."
+      },
+      "filters": {
+        "status": "Status",
+        "type": "Leave type",
+        "all": "All"
+      },
+      "columns": {
+        "type": "Leave type",
+        "dates": "Dates",
+        "days": "Days",
+        "status": "Status",
+        "currentStep": "Current step",
+        "actions": "Actions"
+      },
+      "actions": {
+        "open": "Open the {type} request from {from}",
+        "cancel": "Cancel the {type} request from {from}"
+      },
+      "cancel": {
+        "title": "Cancel this leave request?",
+        "description": "The {type} request will be withdrawn and its days returned to your balance.",
+        "confirm": "Cancel request",
+        "done": "Leave request cancelled.",
+        "failed": "We couldn't cancel the request. Please try again."
+      },
+      "timeline": {
+        "title": "{type} request",
+        "heading": "Approval timeline",
+        "step": "Step {level}",
+        "kind": {
+          "reports_to": "Your manager",
+          "role": "A role holder",
+          "any": "Any approver"
+        },
+        "assignedTo": "{kind}: {name}",
+        "waiting": "Waiting for a decision",
+        "notReached": "Not reached",
+        "decidedOn": "Decided on {date}",
+        "dates": "Dates",
+        "dayPart": "Day part",
+        "days": "Days",
+        "submittedBy": "Submitted by",
+        "reason": "Reason"
+      },
+      "form": {
+        "title": "Request leave",
+        "type": "Leave type",
+        "typePlaceholder": "Choose a type",
+        "typesFailed": "We couldn't load the leave types. Close this and try again.",
+        "startDate": "From",
+        "endDate": "To",
+        "dayPart": "Day part",
+        "reason": "Reason",
+        "attachment": "Supporting document (PDF, JPEG or PNG)",
+        "submit": "Submit request",
+        "submitting": "Submitting",
+        "done": "Leave requested: {days} working days counted.",
+        "failed": "We couldn't submit the request. Please try again.",
+        "errors": {
+          "typeRequired": "Choose a leave type.",
+          "startRequired": "Choose the first day.",
+          "endRequired": "Choose the last day.",
+          "endBeforeStart": "The last day can't be before the first day.",
+          "halfDaySingleDay": "A half day can only cover a single date.",
+          "reasonRequired": "Enter a reason.",
+          "reasonTooLong": "The reason can be at most {max} characters.",
+          "attachmentRequired": "This leave type needs a supporting document."
+        }
+      }
+    }
+  },
   "exams": {
     "nav": {
       "label": "Examinations sections",

@@ -20,6 +20,7 @@ export * from "./dashboard/communication/my-notifications.page";
 export * from "./dashboard/communication/notices.page";
 export * from "./dashboard/communication/oversight.page";
 export * from "./dashboard/communication/templates.page";
+export * from "./dashboard/hr/my-leave.page";
 export * from "./dashboard/dashboard.page";
 export * from "./dashboard/exams/exam.page";
 export * from "./dashboard/exams/exams.page";

@@ -2815,3 +2815,8 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **No test of the `IntegrityError` retry in `_apply_approved_staff_leave`.** It needs a real conflicting insert between the read and the write (L131), which a `TestCase` cannot stage without a second connection.
 - **No test of an `on_step_current` callback that writes with `.update()`.** `move_to_next_pending_step` re-reads `decision` after the callback, so it would work, but nothing proves it.
 - **The student submit path reads `days_count` twice.** Harmless; folding the two reads is a cleanup.
+
+### PR E (dashboard, My leave)
+
+- **No "only mine" filter on `/staff-leave-requests` and `/leave-balances`.** My leave lists what the API serves the caller. A staff member without a wide key sees their own requests plus the ones whose current step they may decide (a manager's reports), and only their own balances; a holder of `hr.leave-request.view` or `hr.leave-balance.update` sees every row in scope. The fix is a `mine` filter on both filter sets (`staff__user_id = request.user`, as attendance's `AttendanceCorrectionFilterSet.mine` does), after which the screen sends `mine=true`.
+- **`Services.hrSettings` has no screen yet.** The read is in place for the configuration screens (PR F).

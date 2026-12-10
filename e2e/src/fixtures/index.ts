@@ -38,6 +38,7 @@ import {
   FeeStructuresPage,
   ForgotPasswordPage,
   GradingScalesPage,
+  HrMyLeavePage,
   ImpersonationPage,
   LedgerPage,
   LoginPage,
@@ -157,6 +158,7 @@ export interface E2EFixtures {
   portalChildPage: PortalChildPage;
   portalCommunicationPage: PortalCommunicationPage;
   portalLeavePage: PortalLeavePage;
+  hrMyLeavePage: HrMyLeavePage;
   examsPage: ExamsPage;
   examPage: ExamPage;
   examSchedulePage: ExamSchedulePage;
@@ -426,6 +428,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   portalLeavePage: async ({ page }, use) => {
     await use(new PortalLeavePage(page));
+  },
+
+  hrMyLeavePage: async ({ page }, use) => {
+    await use(new HrMyLeavePage(page));
   },
 
   examsPage: async ({ page }, use) => {

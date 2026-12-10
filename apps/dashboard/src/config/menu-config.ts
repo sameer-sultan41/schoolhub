@@ -2,6 +2,7 @@ import {
   Bolt,
   BookOpen,
   CalendarClock,
+  CalendarHeart,
   ClipboardCheck,
   FileText,
   Globe,
@@ -30,6 +31,7 @@ import { ATTENDANCE_SECTIONS } from "@/features/attendance/attendance-sections";
 import { COMMUNICATION_SECTIONS } from "@/features/communication/communication-sections";
 import { EXAMS_SECTIONS } from "@/features/exams/exams-sections";
 import { FEES_SECTIONS } from "@/features/fees/fees-sections";
+import { HR_SECTIONS } from "@/features/hr/hr-sections";
 import { PLATFORM_SECTIONS } from "@/features/platform/platform-sections";
 import { SCHOOL_SECTIONS } from "@/features/school/school-sections";
 import { TIMETABLE_SECTIONS } from "@/features/timetable/timetable-sections";
@@ -99,6 +101,13 @@ export const MENU_SIDEBAR: MenuConfig = [
     module: "attendance",
     // Shared with the Attendance tabs and landing, gated the same way.
     children: sectionMenuItems(ATTENDANCE_SECTIONS),
+  },
+  {
+    title: "HR",
+    icon: CalendarHeart,
+    module: "hr",
+    // Shared with the HR tabs and landing; each child is gated on the key its screen needs.
+    children: sectionMenuItems(HR_SECTIONS),
   },
   {
     title: "Communication",
