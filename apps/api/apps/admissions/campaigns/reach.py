@@ -14,7 +14,7 @@ from rest_framework import serializers
 
 from apps.admissions.campaigns.viewset import AdmissionCampaignViewSet
 from apps.admissions.models import AdmissionCampaign
-from core.rbac.permissions import AnyOf, declared_keys, required_declaration, scope_queryset
+from core.rbac.permissions import AnyOf, required_declaration, scope_queryset
 
 CAMPAIGN_VIEW = "admissions.campaign.view"
 
@@ -25,11 +25,11 @@ def reachable_campaigns(user, permission: str | AnyOf) -> QuerySet[AdmissionCamp
     ``permission`` is the route's own key, so a role holding it without the campaign
     read key (reception and `enquiry.create`, §4) is still narrowed by that role's scope.
     """
-    return scope_queryset(
-        AdmissionCampaign.objects.alive(),
-        user,
-        permission=AnyOf(CAMPAIGN_VIEW, *declared_keys(permission)),
-        **AdmissionCampaignViewSet.scope_kwargs(),
+    campaigns = AdmissionCampaign.objects.alive()
+    scope = AdmissionCampaignViewSet.scope_kwargs()
+    # Two scoped reads ORed: what either key reaches (ADR-0031 decision 7's union).
+    return scope_queryset(campaigns, user, permission=CAMPAIGN_VIEW, **scope) | scope_queryset(
+        campaigns, user, permission=permission, **scope
     )
 
 

@@ -126,7 +126,7 @@ class EnquiryCrudTests(EnquiryTestCase):
 
 class EnquiryDuplicateTests(EnquiryTestCase):
     def test_duplicate_phone_flagged_in_meta_not_blocked(self) -> None:
-        self.allow("admissions.enquiry.create")
+        self.allow("admissions.enquiry.view", "admissions.enquiry.create")
         existing = self.make_enquiry(phone="+923001112233")
 
         response = self.client.post(URL, self.payload(phone="+923001112233"), format="json")
@@ -137,7 +137,7 @@ class EnquiryDuplicateTests(EnquiryTestCase):
             self.assertEqual(Enquiry.objects.filter(phone="+923001112233").count(), 2)
 
     def test_national_and_international_forms_of_a_phone_are_one_number(self) -> None:
-        self.allow("admissions.enquiry.create")
+        self.allow("admissions.enquiry.view", "admissions.enquiry.create")
         existing = self.make_enquiry(phone="+923001112233")
 
         for phone in ("0300 1112233", "923001112233"):
@@ -172,7 +172,7 @@ class EnquiryDuplicateTests(EnquiryTestCase):
         self.assertEqual(self.error_fields(response), {"phone"})
 
     def test_a_matching_email_is_flagged_too(self) -> None:
-        self.allow("admissions.enquiry.create")
+        self.allow("admissions.enquiry.view", "admissions.enquiry.create")
         existing = self.make_enquiry(email="sara@example.com")
 
         response = self.client.post(
@@ -183,7 +183,7 @@ class EnquiryDuplicateTests(EnquiryTestCase):
         self.assertEqual(response.json()["meta"]["duplicate_of"], str(existing.pk))
 
     def test_a_closed_or_converted_enquiry_is_not_a_duplicate(self) -> None:
-        self.allow("admissions.enquiry.create")
+        self.allow("admissions.enquiry.view", "admissions.enquiry.create")
         self.make_enquiry(
             phone="+923001112233", status=EnquiryStatus.CLOSED, closed_reason="Moved city"
         )

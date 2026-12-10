@@ -90,7 +90,7 @@ class LeadCrudTests(LeadTestCase):
         self.assertEqual(data["lost_reason"], "")
 
     def test_duplicate_phone_is_flagged_in_meta_not_blocked(self) -> None:
-        self.allow("admissions.lead.create")
+        self.allow("admissions.lead.view", "admissions.lead.create")
         existing = self.make_lead(phone="+923001112233")
 
         response = self.client.post(URL, self.payload(), format="json")
