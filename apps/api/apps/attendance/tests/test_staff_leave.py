@@ -72,7 +72,9 @@ class StaffLeaveTestCase(TestCase):
                 applies_to=LeaveAppliesTo.STAFF,
             )
 
-    def create(self, *, start=None, end=None, levels=1, day_part=DayPart.FULL) -> LeaveRequest:
+    def create(
+        self, *, start=None, end=None, levels=1, day_part=DayPart.FULL, submitted_by=None
+    ) -> LeaveRequest:
         start = start or next_monday()
         return services.create_leave_request(
             subject=self.staff,
@@ -82,7 +84,7 @@ class StaffLeaveTestCase(TestCase):
             day_part=day_part,
             reason="Family wedding.",
             attachment_file=None,
-            submitted_by=self.staff_user.pk,
+            submitted_by=(submitted_by or self.staff_user).pk,
             steps=[
                 services.LeaveStepDef(
                     level=level,
@@ -209,16 +211,32 @@ class StaffRegisterTests(StaffLeaveTestCase):
                 request=request, actor_id=self.hr_user.pk, reason="Filed against the wrong person."
             )
 
-            self.assertEqual(revoked.status, LeaveStatus.CANCELLED)
+            self.assertEqual(revoked.request.status, LeaveStatus.CANCELLED)
+            self.assertEqual(revoked.previous_status, LeaveStatus.APPROVED)
+            self.assertEqual(revoked.withdrawn_rows, 3)
             self.assertEqual(self.leave_rows().count(), 0)
 
-        audit = AuditLog.objects.get(action="revoke", resource_id=request.pk)
-        self.assertEqual(audit.actor_id, self.hr_user.pk)
-        self.assertEqual(audit.before, {"status": LeaveStatus.APPROVED})
-        self.assertEqual(audit.after["reason"], "Filed against the wrong person.")
+        # The caller's view audits the revoke through `record_audit`; the service writes none.
+        self.assertFalse(AuditLog.objects.filter(resource_id=request.pk).exists())
 
 
 class StaffChainTests(StaffLeaveTestCase):
+    def test_subject_cannot_approve_own_request_filed_on_behalf(self) -> None:
+        """HR files for the staff member; the subject is still not their own approver."""
+        with tenant_context(self.tenant.id):
+            request = self.create(submitted_by=self.hr_user)
+
+            with self.assertRaises(DomainRuleViolation):
+                self.approve(request, approver=self.staff_user)
+
+            request.refresh_from_db()
+            self.assertEqual(request.status, LeaveStatus.PENDING)
+            self.assertEqual(request.current_approval_level, 1)
+            step = request.approvals.get(level=1)
+            self.assertEqual(step.decision, ApprovalDecision.PENDING)
+            self.assertIsNone(step.approver_id)
+            self.assertFalse(StaffAttendance.objects.alive().filter(staff=self.staff).exists())
+
     def test_decide_skips_skipped_steps(self) -> None:
         with tenant_context(self.tenant.id):
             request = self.create(levels=3)

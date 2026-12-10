@@ -1425,6 +1425,11 @@ def decide_leave_step(
         raise DomainRuleViolation(
             {"approver_id": "An approver cannot decide a request they submitted (§11)."}
         )
+    if request.staff is not None and request.staff.user_id == approver_id:
+        # The subject is excluded too: HR may file on their behalf (hr-leave §11).
+        raise DomainRuleViolation(
+            {"approver_id": "An approver cannot decide their own leave request (§11)."}
+        )
 
     step = (
         request.approvals.alive()
@@ -1586,15 +1591,24 @@ def cancel_leave_request(*, request: LeaveRequest, actor_id: uuid.UUID) -> Leave
 REVOKE_REASON_MAX_LENGTH = 500
 
 
+class RevokedLeave(NamedTuple):
+    """What `revoke_leave_request` changed, for the caller's audit entry."""
+
+    request: LeaveRequest
+    previous_status: str
+    withdrawn_rows: int
+
+
 @transaction.atomic
 def revoke_leave_request(
     *, request: LeaveRequest, actor_id: uuid.UUID, reason: str
-) -> LeaveRequest:
+) -> RevokedLeave:
     """HR undoes a staff request that should not stand (hr-leave decision 9).
 
     Unlike `cancel_leave_request` it works after the start date, so a wrong
     loss-of-pay day can be taken back. The register rows the request wrote are
-    withdrawn and the reason is audited; releasing the balance is hr_leave's job.
+    withdrawn; releasing the balance is hr_leave's job. The caller (the `:revoke`
+    view) audits it with `record_audit(request, "revoke", …)`, including the reason.
     """
     reason = (reason or "").strip()
     if not reason:
@@ -1610,40 +1624,14 @@ def revoke_leave_request(
     if request.status in (LeaveStatus.REJECTED, LeaveStatus.CANCELLED):
         raise Conflict(f"This request was already {request.status}.")
 
-    before_status = request.status
+    previous_status = request.status
     withdrawn = _withdraw_auto_marked_rows(request=request, actor_id=actor_id)
 
     request.status = LeaveStatus.CANCELLED
     request.decided_at = timezone.now()
     request.updated_by = actor_id
     request.save(update_fields=["status", "decided_at", "updated_by", "updated_at"])
-
-    _audit_revoke(
-        request=request,
-        actor_id=actor_id,
-        before={"status": before_status},
-        after={"status": request.status, "reason": reason, "withdrawn_rows": withdrawn},
-    )
-    return request
-
-
-def _audit_revoke(*, request: LeaveRequest, actor_id: uuid.UUID, before: dict, after: dict) -> None:
-    """One audit row for a revoke. Never fails the revoke, for `record_audit`'s reason."""
-    from core.audit.models import AuditLog
-
-    try:
-        with transaction.atomic():
-            AuditLog.objects.create(
-                tenant_id=request.tenant_id,
-                actor_id=actor_id,
-                action="revoke",
-                resource_type=request._meta.label_lower,
-                resource_id=request.pk,
-                before=before,
-                after=after,
-            )
-    except Exception:
-        logger.exception("revoke audit failed for leave request %s", request.pk)
+    return RevokedLeave(request=request, previous_status=previous_status, withdrawn_rows=withdrawn)
 
 
 def leave_attachment_download_url(leave_request: LeaveRequest) -> str:
