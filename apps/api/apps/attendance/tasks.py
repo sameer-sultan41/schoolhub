@@ -22,7 +22,7 @@ from celery import shared_task
 from django.utils import timezone
 
 from apps.attendance import notifications, services
-from apps.attendance.models import AttendanceStatus, StudentAttendance
+from apps.attendance.models import AttendanceStatus, LeaveRequest, LeaveStatus, StudentAttendance
 from core.imports.tabular import ROW_NUMBER_KEY
 from core.jobs.models import BackgroundJob
 from core.jobs.services import mark_failed, mark_running, mark_succeeded, update_progress
@@ -144,7 +144,12 @@ def lock_expired_attendance() -> dict[str, int]:
 
 @shared_task(base=TenantAwareTask)
 def propose_cover_for_absence(
-    *, tenant_id: str, staff_id: str, on_date: str, actor_id: str
+    *,
+    tenant_id: str,
+    staff_id: str,
+    on_date: str,
+    actor_id: str,
+    leave_request_id: str | None = None,
 ) -> dict[str, int]:
     """§18's outbound edge: an absent teacher's classes need cover.
 
@@ -169,15 +174,26 @@ def propose_cover_for_absence(
             staff = Staff.objects.alive().filter(pk=staff_id).first()
             if staff is None:
                 return {"proposed": 0}
+            if leave_request_id and not _leave_still_approved(leave_request_id):
+                return {"proposed": 0}  # cancelled or revoked before this ran
             proposed = propose_substitutions_for_absence(
                 staff=staff,
                 on_date=_datetime.date.fromisoformat(on_date),
                 actor_id=uuid.UUID(actor_id),
+                leave_request_id=uuid.UUID(leave_request_id) if leave_request_id else None,
             )
         return {"proposed": len(proposed)}
     except Exception:
         logger.exception("cover proposal failed for staff %s on %s", staff_id, on_date)
         return {"proposed": 0}
+
+
+def _leave_still_approved(leave_request_id: str) -> bool:
+    return (
+        LeaveRequest.objects.alive()
+        .filter(pk=leave_request_id, status=LeaveStatus.APPROVED)
+        .exists()
+    )
 
 
 @shared_task(base=TenantAwareTask, bind=True)
@@ -292,7 +308,7 @@ def build_report_rows(
     the result was then discarded and recomputed by the job.
     """
     from apps.attendance import reports
-    from apps.attendance.models import LeaveRequest, RequesterType, StaffAttendance
+    from apps.attendance.models import RequesterType, StaffAttendance
     from core.rbac.permissions import scope_queryset
 
     if kind not in services.REPORT_KINDS:

@@ -15653,6 +15653,442 @@ paths:
         '409':
           description: 'quota_exceeded: the school''s plan limit would be passed (`meta`
             {metric, limit, usage, adding}).'
+  /api/v1/staff-leave-requests:
+    get:
+      operationId: staff_leave_requests_list
+      description: |-
+        Staff leave requests. A row is readable when it is the caller's own, when its current
+        step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+        member's campus; any other id is a 404.
+      parameters:
+      - in: query
+        name: awaiting_me
+        schema:
+          type: boolean
+      - in: query
+        name: date__gte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date__lte
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: leave_type
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: staff
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - approved
+          - cancelled
+          - pending
+          - rejected
+        description: |-
+          * `pending` - Pending
+          * `approved` - Approved
+          * `rejected` - Rejected
+          * `cancelled` - Cancelled
+      tags:
+      - staff-leave-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStaffLeaveRequestList'
+          description: ''
+    post:
+      operationId: staff_leave_requests_create
+      description: |-
+        Staff leave requests. A row is readable when it is the caller's own, when its current
+        step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+        member's campus; any other id is a 404.
+      summary: Submit a staff leave request, for oneself or (HR) on someone's behalf
+      tags:
+      - staff-leave-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveRequestCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveRequestCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveRequestCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffLeaveRequest'
+          description: ''
+  /api/v1/staff-leave-requests/{id}:
+    get:
+      operationId: staff_leave_requests_retrieve
+      description: |-
+        Staff leave requests. A row is readable when it is the caller's own, when its current
+        step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+        member's campus; any other id is a 404.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this leave request.
+        required: true
+      tags:
+      - staff-leave-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffLeaveRequest'
+          description: ''
+  /api/v1/staff-leave-requests/{id}/approvals:
+    get:
+      operationId: staff_leave_requests_approvals_list
+      description: |-
+        Staff leave requests. A row is readable when it is the caller's own, when its current
+        step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+        member's campus; any other id is a 404.
+      summary: The approval steps of a staff leave request
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff-leave-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffLeaveApproval'
+          description: ''
+  /api/v1/staff-leave-requests/{id}/attachment:download:
+    get:
+      operationId: staff_leave_requests_attachment:download_retrieve
+      description: |-
+        Found through the visible set, so a colleague's document is a 404. Not audited, as
+        no download is.
+      summary: A signed download URL for a staff leave request's attachment
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff-leave-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '404':
+          description: Not a request the caller may read, or it has no ready attachment.
+  /api/v1/staff-leave-requests/{id}:approve:
+    post:
+      operationId: staff_leave_requests_:approve_create
+      description: |-
+        Staff leave requests. A row is readable when it is the caller's own, when its current
+        step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+        member's campus; any other id is a 404.
+      summary: Approve the current step of a staff leave request
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff-leave-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveDecision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveDecision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveDecision'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffLeaveRequest'
+          description: ''
+  /api/v1/staff-leave-requests/{id}:cancel:
+    post:
+      operationId: staff_leave_requests_:cancel_create
+      description: |-
+        Staff leave requests. A row is readable when it is the caller's own, when its current
+        step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+        member's campus; any other id is a 404.
+      summary: Cancel a staff leave request before it starts (one's own, or HR)
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff-leave-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffLeaveRequest'
+          description: ''
+  /api/v1/staff-leave-requests/{id}:decide-as-admin:
+    post:
+      operationId: staff_leave_requests_:decide_as_admin_create
+      description: |-
+        Staff leave requests. A row is readable when it is the caller's own, when its current
+        step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+        member's campus; any other id is a 404.
+      summary: HR decides the current step of a stuck staff leave request
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff-leave-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveAdminDecision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveAdminDecision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveAdminDecision'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffLeaveRequest'
+          description: ''
+  /api/v1/staff-leave-requests/{id}:reassign:
+    post:
+      operationId: staff_leave_requests_:reassign_create
+      description: |-
+        Staff leave requests. A row is readable when it is the caller's own, when its current
+        step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+        member's campus; any other id is a 404.
+      summary: HR points the current step at another person
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff-leave-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveReassign'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveReassign'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveReassign'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffLeaveRequest'
+          description: ''
+  /api/v1/staff-leave-requests/{id}:reject:
+    post:
+      operationId: staff_leave_requests_:reject_create
+      description: |-
+        Staff leave requests. A row is readable when it is the caller's own, when its current
+        step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+        member's campus; any other id is a 404.
+      summary: Reject a staff leave request at its current step
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff-leave-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveDecision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveDecision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveDecision'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffLeaveRequest'
+          description: ''
+  /api/v1/staff-leave-requests/{id}:revoke:
+    post:
+      operationId: staff_leave_requests_:revoke_create
+      description: |-
+        Staff leave requests. A row is readable when it is the caller's own, when its current
+        step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+        member's campus; any other id is a 404.
+      summary: HR revokes a staff leave request, after its start too
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff-leave-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveRevoke'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveRevoke'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveRevoke'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffLeaveRequest'
+          description: ''
+  /api/v1/staff-leave-requests:bulk-approve:
+    post:
+      operationId: staff_leave_requests:bulk_approve_create
+      description: |-
+        Each id is decided on its own, in `staff_id` order, and reports its own outcome:
+        an id outside the visible set is `not_found`, a refusal is `refused` with its code.
+      summary: Approve the current step of up to 50 staff leave requests
+      tags:
+      - staff-leave-requests:bulk-approve
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveBulkApprove'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveBulkApprove'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StaffLeaveBulkApprove'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffLeaveBulkApproveResult'
+          description: ''
   /api/v1/staff-qualifications/{id}:
     get:
       operationId: staff_qualifications_retrieve
@@ -28449,6 +28885,27 @@ components:
                   nullable: true
                 page_size:
                   type: integer
+    PaginatedStaffLeaveRequestList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffLeaveRequest'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedStaffList:
       type: object
       properties:
@@ -35537,6 +35994,335 @@ components:
           format: uri
       required:
       - file
+    StaffLeaveAdminDecision:
+      type: object
+      description: 'The body of `:decide-as-admin`: the decision, and a note saying
+        why (required).'
+      properties:
+        approve:
+          type: boolean
+        note:
+          type: string
+          maxLength: 500
+      required:
+      - approve
+      - note
+    StaffLeaveApproval:
+      type: object
+      description: 'One step of the chain: its kind, who it is assigned to, and its
+        decision.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        level:
+          type: integer
+          readOnly: true
+          description: 1-based step order.
+        step_kind:
+          allOf:
+          - $ref: '#/components/schemas/LeaveApprovalStepKindEnum'
+          readOnly: true
+          nullable: true
+        assignee_role_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: roles(id) for a `role` step; copied from the chain.
+        assignee_user_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id); filled when the step becomes current.
+        assignee_name:
+          type: string
+          nullable: true
+          readOnly: true
+        approver_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id); set on decision, differs from submitted_by.
+        approver_name:
+          type: string
+          nullable: true
+          readOnly: true
+        decision:
+          allOf:
+          - $ref: '#/components/schemas/LeaveApprovalDecisionEnum'
+          readOnly: true
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        note:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - approver_id
+      - approver_name
+      - assignee_name
+      - assignee_role_id
+      - assignee_user_id
+      - decided_at
+      - decision
+      - id
+      - level
+      - note
+      - step_kind
+    StaffLeaveBulkApprove:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 50
+          minItems: 1
+        note:
+          type: string
+          nullable: true
+          maxLength: 500
+      required:
+      - ids
+    StaffLeaveBulkApproveResult:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffLeaveBulkOutcome'
+      required:
+      - results
+    StaffLeaveBulkOutcome:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        outcome:
+          $ref: '#/components/schemas/StaffLeaveBulkOutcomeEnum'
+        code:
+          type: string
+          nullable: true
+        message:
+          type: string
+          nullable: true
+      required:
+      - code
+      - id
+      - message
+      - outcome
+    StaffLeaveBulkOutcomeEnum:
+      enum:
+      - approved
+      - pending
+      - refused
+      - not_found
+      - failed
+      type: string
+      description: |-
+        * `approved` - approved
+        * `pending` - pending: moved to its next step
+        * `refused` - refused
+        * `not_found` - not found
+        * `failed` - failed
+    StaffLeaveDecision:
+      type: object
+      description: 'The body of `:approve` and `:reject`: an optional note.'
+      properties:
+        note:
+          type: string
+          nullable: true
+          maxLength: 500
+    StaffLeaveReassign:
+      type: object
+      properties:
+        assignee_user_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - assignee_user_id
+      - reason
+    StaffLeaveRequest:
+      type: object
+      description: |-
+        `*_name` fields for `users(id)` columns: first and last name, never the email.
+
+        A subclass lists its ids in `user_ids` and sets `UserNamesListSerializer` as its
+        `Meta.list_serializer_class`, so a page costs one user query, not one per row.
+        A parent nesting another of these lists the nested rows' ids in its own
+        `user_ids` too (attendance's `LeaveRequestSerializer`): the nested pass is skipped.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+        staff_name:
+          type: string
+          readOnly: true
+        employee_number:
+          type: string
+          readOnly: true
+        campus_id:
+          type: string
+          format: uuid
+          readOnly: true
+        submitted_by:
+          type: string
+          format: uuid
+          readOnly: true
+          description: users(id); a guardian may submit for a student.
+        submitted_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        leave_type_id:
+          type: string
+          format: uuid
+          readOnly: true
+        leave_type_name:
+          type: string
+          readOnly: true
+        leave_balance_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        start_date:
+          type: string
+          format: date
+          readOnly: true
+        end_date:
+          type: string
+          format: date
+          readOnly: true
+        day_part:
+          allOf:
+          - $ref: '#/components/schemas/DayPartEnum'
+          readOnly: true
+        days_count:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+          readOnly: true
+          description: Computed net of holidays (§11).
+        reason:
+          type: string
+          readOnly: true
+        attachment_file_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AttendanceCorrectionStatusEnum'
+          readOnly: true
+        current_approval_level:
+          type: integer
+          readOnly: true
+          description: Step pointer into the tenant's approval chain (§7.2).
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        approvals:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffLeaveApproval'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - approvals
+      - attachment_file_id
+      - campus_id
+      - created_at
+      - current_approval_level
+      - day_part
+      - days_count
+      - decided_at
+      - employee_number
+      - end_date
+      - id
+      - leave_balance_id
+      - leave_type_id
+      - leave_type_name
+      - reason
+      - staff_id
+      - staff_name
+      - start_date
+      - status
+      - submitted_by
+      - submitted_by_name
+      - updated_at
+    StaffLeaveRequestCreate:
+      type: object
+      description: |-
+        The body of `POST /staff-leave-requests`.
+
+        `staff_id` names someone else only when HR files on their behalf (needs
+        `hr.leave-request.manage`); left out, or one's own, the request is for oneself.
+      properties:
+        staff_id:
+          type: string
+          format: uuid
+          nullable: true
+        leave_type_id:
+          type: string
+          format: uuid
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        day_part:
+          allOf:
+          - $ref: '#/components/schemas/DayPartEnum'
+          default: full
+        reason:
+          type: string
+          maxLength: 1000
+        attachment_file_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - end_date
+      - leave_type_id
+      - reason
+      - start_date
+    StaffLeaveRevoke:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - reason
     StaffPunctualityReportRow:
       type: object
       description: '`reports.staff_punctuality`: one staff member''s days and minutes,

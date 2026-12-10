@@ -349,15 +349,14 @@ type needs only `module.attendance` where a type staff can use needs `module.hr`
 - **`leave_policies` and `leave_balances` have tables and no behaviour.** They are
   staff concepts governed by hr-leave; nothing in this module reads or writes
   them. The tables exist so hr-leave adds none.
-- **Staff leave requests.** `leave_requests` holds both kinds because both module
-  docs describe one table, but only the student half has endpoints here —
-  `LeaveRequestViewSet` filters to `requester_type = student` so an `all`-scoped
-  attendance principal cannot read staff leave through an attendance-keyed
-  endpoint before hr-leave has decided its visibility rules.
-- **`ApprovalDecision.skipped`** is declared and unreachable. It is what a step
-  becomes when a tenant edits a chain a request has already passed — the case
-  hr-leave meets when it makes the chain editable mid-flight. Nothing here edits
-  a chain after a request is raised.
+- **Staff leave endpoints.** `leave_requests` holds both kinds because both module
+  docs describe one table, but only the student half has endpoints here:
+  `LeaveRequestViewSet` filters to `requester_type = student`, so an attendance key
+  never reads staff leave. Staff leave is served by `hr_leave` at
+  `/staff-leave-requests`, through this module's services (see "Built (hr-leave PR B)").
+- **`ApprovalDecision.skipped`** is never written here. `hr_leave` writes it when a
+  staff step becomes current and no one is eligible; `decide_leave_step` moves the
+  pointer past it.
 - **`SubstitutionStatus.completed` is still unreachable.** The cover *feed* now
   exists, but "the covered period actually ran" needs a signal nothing emits —
   the register records the student's presence, not the substitute teacher's
@@ -455,3 +454,23 @@ the portal screen" note above for the portal half.
 | Form | A type from `GET /leave-types` (active and not staff-only), dates, day part (a half day only on one date, mirroring `leave_days_between`), a reason (500 characters), and an attachment when the chosen type has `requires_attachment`. The file is uploaded first (`attendance.leave-attachment`, the portal-uploadable purpose) and sent as `attachment_file_id`; a 422 shows under the field it names (`student_id` folds into the form message: the child is fixed by the page) |
 | Attachment | A request with a document shows a Download button named for its type and dates; it calls `POST /leave-requests/{id}/attachment:download` and opens the signed URL. A failure is said under the button. The staff detail sheet uses the same route, so the request's scope, not `platform.file.view`, decides who may read the file. Tests: `attendance/tests/test_leave_attachment_download.py` (own child, a student whose guardian uploaded, another family, another campus, another tenant, a pending, deleted or wrong-purpose file, and `/files` refusing the purpose) |
 | Tests | Jest `features/portal/leave/__tests__/portal-leave.test.tsx`; mocked `e2e/tests/dashboard/portal-leave-vouchers.spec.ts`; live `e2e/tests/live/api/portal-leave.spec.ts` (real upload, submit, cancel; the guardian and an approver both read the uploaded bytes back through the signed URL, and `/files` refuses it; another family's request and its attachment are a 404, their child a 422 on `student_id`, their file a 422 on `attachment_file_id`) |
+
+### Built (hr-leave PR B: staff subjects)
+
+The leave services serve a staff subject as well as a student, so `hr_leave` builds
+`/staff-leave-requests` on them without importing anything else from this module
+([`hr-leave.md`](hr-leave.md) §20). `hr_leave` passes its rules in as callables; this
+module never imports `hr_leave` (ADR-0013).
+
+| Area | State |
+| ---- | ----- |
+| Create | `services.create_leave_request(subject=Student \| Staff, …, steps=[LeaveStepDef], leave_balance=None)` writes the request and its whole chain, with `days_count` computed. Student submission now validates and then calls it, with `step_kind=None` on each step |
+| Decide | `decide_leave_step(…, eligibility=None, on_step_current=None)`. Without `eligibility` the student level-2 scope rule applies as before; with it, the callable replaces that rule (it raises to refuse). The submitter rule, the subject rule (a staff request's own subject never decides a step, even when HR filed it) and "one person, one step" hold either way. After an approval, `move_to_next_pending_step` moves the pointer to the next pending step, runs `on_step_current` on it, and passes any step that is or becomes `skipped`. No pending step left means approved |
+| Staff register | Approval writes `staff_attendance` rows `on_leave`, `source = system`, with the `leave_request` back-link, on the subject's campus working days. A day already marked is never overwritten. A half-day writes no row (hr-leave decision 15). Approval writes these rows on past and locked dates too, by design: a retroactive unpaid request is how HR records loss of pay (hr-leave decision 9). Each written day from today on queues a cover proposal carrying the request's `leave_request_id`, as marking a teacher absent does; a past day needs no cover. The task proposes nothing when the request was cancelled or revoked before it ran |
+| Cancel and revoke | `_withdraw_auto_marked_rows` withdraws both registers' rows by `leave_request`. Revoke withdraws rows past the lock window too, by design: an LOP day filed in error must come off the register (hr-leave decision 9). Cancelling or revoking an approved staff request also cancels its open `proposed` cover from today on, through `apps.timetable.services.cancel_cover_proposals_for_leave` (ADR-0013); confirmed cover stays an approver's to cancel. `revoke_leave_request(request, actor_id, reason)` is staff only and approved requests only (a pending one is a 422: it is cancelled instead), works after the start date, withdraws the rows and sets `cancelled` (hr-leave decision 9). It returns `RevokedLeave(request, previous_status, withdrawn_rows)`; the caller (`hr_leave`'s `:revoke` view) audits it with `record_audit(request, "revoke", leave_request, before=…, after=…)`, the reason included. Balances are `hr_leave`'s to release |
+| Overlap | `assert_no_overlapping_leave(student=… \| staff=…)` takes exactly one subject |
+| Attachments | A staff request's document has its own purpose, `hr.leave-attachment`, declared and signed by `hr_leave`. `attendance.leave-attachment` stays the student purpose, so a staff document can never be attached to a student request |
+| Scope hooks | `LeaveRequest.filter_owned_by_user` adds the user's own staff requests; `filter_assigned_to_user` adds the requests of staff who report to the user. The student endpoints still filter to `requester_type = student`, so their lists do not change |
+| Notifications | `attendance.leave-submitted` and `attendance.leave-decision` return early for a staff request; `hr_leave` sends its own (hr-leave decision 14) |
+| Tests | `tests/test_staff_leave.py` |
+

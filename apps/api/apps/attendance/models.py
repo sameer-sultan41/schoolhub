@@ -659,10 +659,9 @@ class LeaveRequest(TenantOwnedModel):
         portal-enabled guardian link is interpreted, and a second copy is a
         second place for revoked access to be forgotten.
 
-        A staff member's own requests are deliberately **not** included. Staff
-        leave is `hr.leave-request.*`, and widening this hook would give a staff
-        member an attendance-keyed read of a request that module has not yet
-        decided the visibility rules for.
+        A staff request is the subject's own (hr-leave decision 12). The student
+        endpoints filter `requester_type = student`, so this never shows staff leave
+        through an attendance key.
         """
         if user is None or not getattr(user, "is_authenticated", False):
             return queryset.none()
@@ -670,7 +669,14 @@ class LeaveRequest(TenantOwnedModel):
         from apps.student_management.models import Student
 
         visible = Student.filter_owned_by_user(Student.objects.alive(), user)
-        return queryset.filter(student__in=visible)
+        return queryset.filter(
+            models.Q(student__in=visible)
+            | models.Q(
+                requester_type=RequesterType.STAFF,
+                staff__user_id=user.pk,
+                staff__deleted_at__isnull=True,
+            )
+        )
 
     @classmethod
     def filter_assigned_to_user(cls, queryset, user):
@@ -679,14 +685,28 @@ class LeaveRequest(TenantOwnedModel):
         §4 grants `attendance.leave-request.view` to `class_teacher` scoped to
         what they are assigned, and §7.2 makes them the first approver, so this
         is the queryset their morning queue is built from.
+
+        For staff leave, `assigned` is the requests of the staff who report to this
+        user, the relationship `StaffAttendance.filter_assigned_to_user` uses.
         """
         if user is None or not getattr(user, "is_authenticated", False):
             return queryset.none()
 
+        from apps.staff_management.models import EmploymentStatus, Staff
         from apps.student_management.models import Student
 
         assigned = Student.filter_assigned_to_user(Student.objects.alive(), user)
-        return queryset.filter(student__in=assigned)
+        manager_ids = Staff.objects.alive().filter(
+            user_id=user.pk, employment_status=EmploymentStatus.ACTIVE
+        )
+        return queryset.filter(
+            models.Q(student__in=assigned)
+            | models.Q(
+                requester_type=RequesterType.STAFF,
+                staff__reports_to__in=manager_ids,
+                staff__deleted_at__isnull=True,
+            )
+        )
 
     @classmethod
     def with_section_name(cls, queryset):

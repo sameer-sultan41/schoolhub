@@ -7144,6 +7144,250 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff-leave-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Staff leave requests. A row is readable when it is the caller's own, when its current
+         *     step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+         *     member's campus; any other id is a 404.
+         */
+        get: operations["staff_leave_requests_list"];
+        put?: never;
+        /**
+         * Submit a staff leave request, for oneself or (HR) on someone's behalf
+         * @description Staff leave requests. A row is readable when it is the caller's own, when its current
+         *     step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+         *     member's campus; any other id is a 404.
+         */
+        post: operations["staff_leave_requests_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-leave-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Staff leave requests. A row is readable when it is the caller's own, when its current
+         *     step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+         *     member's campus; any other id is a 404.
+         */
+        get: operations["staff_leave_requests_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-leave-requests/{id}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The approval steps of a staff leave request
+         * @description Staff leave requests. A row is readable when it is the caller's own, when its current
+         *     step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+         *     member's campus; any other id is a 404.
+         */
+        get: operations["staff_leave_requests_approvals_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-leave-requests/{id}/attachment:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A signed download URL for a staff leave request's attachment
+         * @description Found through the visible set, so a colleague's document is a 404. Not audited, as
+         *     no download is.
+         */
+        get: operations["staff_leave_requests_attachment:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-leave-requests/{id}:approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve the current step of a staff leave request
+         * @description Staff leave requests. A row is readable when it is the caller's own, when its current
+         *     step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+         *     member's campus; any other id is a 404.
+         */
+        post: operations["staff_leave_requests_:approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-leave-requests/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a staff leave request before it starts (one's own, or HR)
+         * @description Staff leave requests. A row is readable when it is the caller's own, when its current
+         *     step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+         *     member's campus; any other id is a 404.
+         */
+        post: operations["staff_leave_requests_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-leave-requests/{id}:decide-as-admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * HR decides the current step of a stuck staff leave request
+         * @description Staff leave requests. A row is readable when it is the caller's own, when its current
+         *     step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+         *     member's campus; any other id is a 404.
+         */
+        post: operations["staff_leave_requests_:decide_as_admin_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-leave-requests/{id}:reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * HR points the current step at another person
+         * @description Staff leave requests. A row is readable when it is the caller's own, when its current
+         *     step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+         *     member's campus; any other id is a 404.
+         */
+        post: operations["staff_leave_requests_:reassign_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-leave-requests/{id}:reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a staff leave request at its current step
+         * @description Staff leave requests. A row is readable when it is the caller's own, when its current
+         *     step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+         *     member's campus; any other id is a 404.
+         */
+        post: operations["staff_leave_requests_:reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-leave-requests/{id}:revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * HR revokes a staff leave request, after its start too
+         * @description Staff leave requests. A row is readable when it is the caller's own, when its current
+         *     step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
+         *     member's campus; any other id is a 404.
+         */
+        post: operations["staff_leave_requests_:revoke_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-leave-requests:bulk-approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve the current step of up to 50 staff leave requests
+         * @description Each id is decided on its own, in `staff_id` order, and reports its own outcome:
+         *     an id outside the visible set is `not_found`, a refusal is `refused` with its code.
+         */
+        post: operations["staff_leave_requests:bulk_approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff-qualifications/{id}": {
         parameters: {
             query?: never;
@@ -13071,6 +13315,17 @@ export interface components {
                 };
             };
         };
+        PaginatedStaffLeaveRequestList: {
+            data?: components["schemas"]["StaffLeaveRequest"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedStaffList: {
             data?: components["schemas"]["Staff"][];
             meta?: {
@@ -16428,6 +16683,148 @@ export interface components {
         StaffImportRequest: {
             /** Format: uri */
             file: string;
+        };
+        /** @description The body of `:decide-as-admin`: the decision, and a note saying why (required). */
+        StaffLeaveAdminDecision: {
+            approve: boolean;
+            note: string;
+        };
+        /** @description One step of the chain: its kind, who it is assigned to, and its decision. */
+        StaffLeaveApproval: {
+            /** Format: uuid */
+            readonly id: string;
+            /** @description 1-based step order. */
+            readonly level: number;
+            readonly step_kind: components["schemas"]["LeaveApprovalStepKindEnum"] | null;
+            /**
+             * Format: uuid
+             * @description roles(id) for a `role` step; copied from the chain.
+             */
+            readonly assignee_role_id: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); filled when the step becomes current.
+             */
+            readonly assignee_user_id: string | null;
+            readonly assignee_name: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); set on decision, differs from submitted_by.
+             */
+            readonly approver_id: string | null;
+            readonly approver_name: string | null;
+            readonly decision: components["schemas"]["LeaveApprovalDecisionEnum"];
+            /** Format: date-time */
+            readonly decided_at: string | null;
+            readonly note: string | null;
+        };
+        StaffLeaveBulkApprove: {
+            ids: string[];
+            note?: string | null;
+        };
+        StaffLeaveBulkApproveResult: {
+            results: components["schemas"]["StaffLeaveBulkOutcome"][];
+        };
+        StaffLeaveBulkOutcome: {
+            /** Format: uuid */
+            id: string;
+            outcome: components["schemas"]["StaffLeaveBulkOutcomeEnum"];
+            code: string | null;
+            message: string | null;
+        };
+        /**
+         * @description * `approved` - approved
+         *     * `pending` - pending: moved to its next step
+         *     * `refused` - refused
+         *     * `not_found` - not found
+         *     * `failed` - failed
+         * @enum {string}
+         */
+        StaffLeaveBulkOutcomeEnum: "approved" | "pending" | "refused" | "not_found" | "failed";
+        /** @description The body of `:approve` and `:reject`: an optional note. */
+        StaffLeaveDecision: {
+            note?: string | null;
+        };
+        StaffLeaveReassign: {
+            /** Format: uuid */
+            assignee_user_id: string;
+            reason: string;
+        };
+        /**
+         * @description `*_name` fields for `users(id)` columns: first and last name, never the email.
+         *
+         *     A subclass lists its ids in `user_ids` and sets `UserNamesListSerializer` as its
+         *     `Meta.list_serializer_class`, so a page costs one user query, not one per row.
+         *     A parent nesting another of these lists the nested rows' ids in its own
+         *     `user_ids` too (attendance's `LeaveRequestSerializer`): the nested pass is skipped.
+         */
+        StaffLeaveRequest: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly staff_id: string;
+            readonly staff_name: string;
+            readonly employee_number: string;
+            /** Format: uuid */
+            readonly campus_id: string;
+            /**
+             * Format: uuid
+             * @description users(id); a guardian may submit for a student.
+             */
+            readonly submitted_by: string;
+            readonly submitted_by_name: string | null;
+            /** Format: uuid */
+            readonly leave_type_id: string;
+            readonly leave_type_name: string;
+            /** Format: uuid */
+            readonly leave_balance_id: string | null;
+            /** Format: date */
+            readonly start_date: string;
+            /** Format: date */
+            readonly end_date: string;
+            readonly day_part: components["schemas"]["DayPartEnum"];
+            /**
+             * Format: decimal
+             * @description Computed net of holidays (§11).
+             */
+            readonly days_count: string;
+            readonly reason: string;
+            /** Format: uuid */
+            readonly attachment_file_id: string | null;
+            readonly status: components["schemas"]["AttendanceCorrectionStatusEnum"];
+            /** @description Step pointer into the tenant's approval chain (§7.2). */
+            readonly current_approval_level: number;
+            /** Format: date-time */
+            readonly decided_at: string | null;
+            readonly approvals: components["schemas"]["StaffLeaveApproval"][];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description The body of `POST /staff-leave-requests`.
+         *
+         *     `staff_id` names someone else only when HR files on their behalf (needs
+         *     `hr.leave-request.manage`); left out, or one's own, the request is for oneself.
+         */
+        StaffLeaveRequestCreate: {
+            /** Format: uuid */
+            staff_id?: string | null;
+            /** Format: uuid */
+            leave_type_id: string;
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string;
+            /** @default full */
+            day_part: components["schemas"]["DayPartEnum"];
+            reason: string;
+            /** Format: uuid */
+            attachment_file_id?: string | null;
+        };
+        StaffLeaveRevoke: {
+            reason: string;
         };
         /** @description `reports.staff_punctuality`: one staff member's days and minutes, holidays left out. */
         StaffPunctualityReportRow: {
@@ -29276,6 +29673,323 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    staff_leave_requests_list: {
+        parameters: {
+            query?: {
+                awaiting_me?: boolean;
+                date__gte?: string;
+                date__lte?: string;
+                leave_type?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                staff?: string;
+                /**
+                 * @description * `pending` - Pending
+                 *     * `approved` - Approved
+                 *     * `rejected` - Rejected
+                 *     * `cancelled` - Cancelled
+                 */
+                status?: "approved" | "cancelled" | "pending" | "rejected";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStaffLeaveRequestList"];
+                };
+            };
+        };
+    };
+    staff_leave_requests_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffLeaveRequestCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["StaffLeaveRequestCreate"];
+                "multipart/form-data": components["schemas"]["StaffLeaveRequestCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLeaveRequest"];
+                };
+            };
+        };
+    };
+    staff_leave_requests_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this leave request. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLeaveRequest"];
+                };
+            };
+        };
+    };
+    staff_leave_requests_approvals_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLeaveApproval"][];
+                };
+            };
+        };
+    };
+    "staff_leave_requests_attachment:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description Not a request the caller may read, or it has no ready attachment. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "staff_leave_requests_:approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StaffLeaveDecision"];
+                "application/x-www-form-urlencoded": components["schemas"]["StaffLeaveDecision"];
+                "multipart/form-data": components["schemas"]["StaffLeaveDecision"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLeaveRequest"];
+                };
+            };
+        };
+    };
+    "staff_leave_requests_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLeaveRequest"];
+                };
+            };
+        };
+    };
+    "staff_leave_requests_:decide_as_admin_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffLeaveAdminDecision"];
+                "application/x-www-form-urlencoded": components["schemas"]["StaffLeaveAdminDecision"];
+                "multipart/form-data": components["schemas"]["StaffLeaveAdminDecision"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLeaveRequest"];
+                };
+            };
+        };
+    };
+    "staff_leave_requests_:reassign_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffLeaveReassign"];
+                "application/x-www-form-urlencoded": components["schemas"]["StaffLeaveReassign"];
+                "multipart/form-data": components["schemas"]["StaffLeaveReassign"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLeaveRequest"];
+                };
+            };
+        };
+    };
+    "staff_leave_requests_:reject_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StaffLeaveDecision"];
+                "application/x-www-form-urlencoded": components["schemas"]["StaffLeaveDecision"];
+                "multipart/form-data": components["schemas"]["StaffLeaveDecision"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLeaveRequest"];
+                };
+            };
+        };
+    };
+    "staff_leave_requests_:revoke_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffLeaveRevoke"];
+                "application/x-www-form-urlencoded": components["schemas"]["StaffLeaveRevoke"];
+                "multipart/form-data": components["schemas"]["StaffLeaveRevoke"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLeaveRequest"];
+                };
+            };
+        };
+    };
+    "staff_leave_requests:bulk_approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffLeaveBulkApprove"];
+                "application/x-www-form-urlencoded": components["schemas"]["StaffLeaveBulkApprove"];
+                "multipart/form-data": components["schemas"]["StaffLeaveBulkApprove"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLeaveBulkApproveResult"];
+                };
             };
         };
     };

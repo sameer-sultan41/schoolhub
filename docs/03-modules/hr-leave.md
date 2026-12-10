@@ -136,6 +136,7 @@ For each payroll period, fees-finance requests the LOP summary: approved unpaid-
 | ----- | ---------- | -------- | ------------ |
 | Leave request submitted | current-step approver | in-app, email | `hr.leave-submitted` |
 | Approval step decided / final decision | requester (+ HR on final) | in-app, email, push | `hr.leave-decided` |
+| Current step has no one who may decide it | `hr.leave-request.manage` holders reaching the campus (not the subject or submitter) | in-app, email | `hr.leave-unassigned` |
 | Request pending > N days (escalation) | approver, `hr_staff` | in-app, email | `hr.leave-escalation` |
 | Leave starting today (coverage notice) | reporting head, `school_admin` | in-app | `hr.leave-coverage` |
 | LOP applied for period | affected staff, `hr_staff` | in-app, email | `hr.lop-notice` |
@@ -194,8 +195,14 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST/PATCH/DELETE /api/v1/leave-types` (`DELETE /leave-types/{id}` soft-deletes, under `hr.leave-type.delete`) · `GET/POST/PATCH /api/v1/leave-policies`
 - `GET /api/v1/leave-balances?staff=&leave_type=&year=` — `year` is the calendar year the leave year starts in (`2026` for a 2026-27 session) · `GET /api/v1/leave-balances/{id}` (the same read scope as the list) · `POST /api/v1/leave-balances/{id}:adjust` (signed `delta` in half days, reason required, never on one's own balance, audited with before and after)
 - `POST /api/v1/leave-balances:year-close` — body `{year_end}`, the last day of an ended leave year; key `hr.leave-balance.update`; answers **202 + job** whose result is `{closed, carried_total, deferred_reason, failed, overdrawn: [{balance_id, leave_type_name, shortfall}]}` (counts and ids, never staff names)
-- `GET/POST /api/v1/leave-requests?status=&staff=&date__gte=` · `POST /api/v1/leave-requests/{id}:approve` · `POST /api/v1/leave-requests/{id}:reject` · `POST /api/v1/leave-requests/{id}:cancel`
-- `GET /api/v1/leave-requests/{id}/approvals` — step history
+- Staff leave requests live at `/api/v1/staff-leave-requests` (attendance keeps `/leave-requests` for students). Every row lookup resolves through one visible set: one's own requests, the requests one may decide now, and for `hr.leave-request.view` holders that key's campus scope.
+  - `GET /staff-leave-requests?staff=&leave_type=&status=&date__gte=&date__lte=&awaiting_me=` · `GET /staff-leave-requests/{id}` — key `hr.leave-request.create`. `awaiting_me=true` lists only the requests whose current step the caller may decide.
+  - `POST /staff-leave-requests` — key `.create`. `staff_id` names someone else only with `hr.leave-request.manage` over their campus (on behalf: past dates allowed, no notice period).
+  - `POST /staff-leave-requests/{id}:approve` · `:reject` — `AnyOf(hr.leave-request.approve, hr.leave-request.create)`; the step rule decides (§7).
+  - `POST /staff-leave-requests:bulk-approve` — `{ids (at most 50), note}`; per-item outcomes `approved`, `pending`, `refused`, `failed` or `not_found`.
+  - `POST /staff-leave-requests/{id}:cancel` — key `.update`; the requester, or a `.manage` holder over the row.
+  - `POST /staff-leave-requests/{id}:reassign` (`{assignee_user_id, reason}`) · `:decide-as-admin` (`{approve, note}`) · `:revoke` (`{reason}`, an approved request only — a pending one is cancelled instead (422); audited with before and after) — key `.manage`.
+  - `GET /staff-leave-requests/{id}/approvals` — step history · `GET /staff-leave-requests/{id}/attachment:download`
 - `GET /api/v1/payroll-periods/{period}/lop-summary` — payroll input (read by fees-finance; permission `hr.report.view`)
 - `GET /api/v1/staff/{id}/history` — staff history timeline
 - Year close runs as a background job (202 + job resource), and a daily sweep catches up any ended, unclosed year (§7.2).
@@ -227,7 +234,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
 ### Built (PR A: foundation, leave year, policies, balances, year close)
 
-`apps/api/apps/hr_leave/` (decision record: [ADR-0044](../decisions/0044-hr-leave-approval-chains-balances-and-detectors.md); plan `docs/superpowers/plans/2026-12-09-hr-leave.md`). Next: PR B is staff requests and approvals; PR C is ops (reminders, LOP, staff history, reports); PR D is the AI features; PRs E to G are the dashboard.
+`apps/api/apps/hr_leave/` (decision record: [ADR-0044](../decisions/0044-hr-leave-approval-chains-balances-and-detectors.md); plan `docs/superpowers/plans/2026-12-09-hr-leave.md`). PR B (staff requests and approvals) is the next section; PR C is ops (reminders, LOP, staff history, reports); PR D is the AI features; PRs E to G are the dashboard.
 
 - **Gates.** Every hr route needs `module.hr` and `module.attendance` (403 `module_disabled`), except `/leave-types`. Turning attendance off while HR is on is refused by a disable guard.
 - **`/hr-settings`, the leave year.** `tenant_settings.hr.leave_year` is `session` (the academic session containing the date; a date in a gap between sessions is refused) or `fiscal` (12 months from day 1 of `start_month`, default July). The rule is **set once, before the first balance opens**: once any alive balance exists, a change is refused (422, "contact support"), because balances are keyed by `period_start` and a new rule would open a second balance per staff member and type with the full quota. A dated switch that takes effect from the next year start is deferred work. Changing it needs `school.settings.update`; HR's own fields take that key or `hr.settings.update`.
@@ -250,3 +257,18 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 **Known behaviour.** Monthly accrual (`quota x completed months / 12`) on a session shorter than 12 months never reaches the full quota. The plan mandates it; HR tops the balance up with `:adjust`.
 
 **Deliberately not built (decision 16).** Listed in [`deferred-work.md`](../deferred-work.md) under "hr-leave".
+
+### Built (PR B: staff requests and approvals)
+
+`apps/api/apps/hr_leave/leave_requests/`, on attendance's leave services (`attendance.md` §20 "Built (hr-leave PR B: staff subjects)").
+
+- **Submission** (`services.submit_staff_leave`) runs under the staff member's leave lock, in order: the type is a staff type and active, a policy covers the person, both dates fall in one leave year (a request crossing a year end is refused; split it), no overlap with any other pending or approved request of any type, at least one working day, the type's longest run, the policy's notice period (not when HR files on someone's behalf), the attachment, and for a paid type the available balance. It then raises the balance's `pending_days` and snapshots the chain onto the request's steps, so a later policy edit leaves a pending request alone.
+- **Entering a step** (`steps.on_step_current`). A `reports_to` step takes its assignee from the person's manager *when it becomes current*, read fresh (an active staff record with an active user). A step that nobody may decide is **skipped** (decision 3): no manager, or the only holder of a role step is the subject. When every step skips, one `any` step is added. That step can still have no one (HR files for the only approver), so whenever the step entered has no eligible person, `hr.leave-unassigned` goes to the `.manage` holders whose scope reaches the person's campus, other than the subject and the submitter, to `:reassign` it or `:decide-as-admin`.
+- **Who decides a step** (`eligibility.step_refusal`, the one rule the decision, the queue and the notices share). Never the subject or the submitter, and never two steps of one request by one person. A step with an assignee is decided by that user alone: a `reports_to` assignee needs no approve key, any other assignee does. A `role` step needs the role. Everything else needs `hr.leave-request.approve` with a scope that reaches the subject's campus (`all`, or `campus` naming it).
+- **Counters.** Approve moves the days from pending to used; reject and cancel release pending; cancelling or revoking an approved request releases used. Reassign moves nothing. When the balance's year has already ended, the same transaction re-runs `close_year_for_balance`, so the next year's carry follows the late decision; if that close fails, the decision fails with it (ruling 29).
+- **HR overrides.** `:reassign` points the current step at another active user of the school with an active staff record (not the subject or the submitter). `:decide-as-admin` decides the current step without the step rule but still never for the subject, the submitter or a second step. `:revoke` withdraws an approved request, its attendance rows and its used days; a pending request is refused (422) and is cancelled instead. One audit row with the reason.
+- **Bulk approve** sorts the requests by staff id before taking any lock (decision 7) and decides each in its own savepoint. Each id reports `approved`, `pending` (a step approved, more to come), `refused` (with the error code), `not_found` or `failed`; each decided one gets an `approve` audit row with the level before and the note.
+- **On behalf.** HR files for a person only inside `hr.leave-request.manage`'s scope; anyone else is a 404, never a 422 (ADR-0004).
+- **Cover.** Approval asks timetable for cover from today on, linked by `leave_request_id`; cancelling or revoking an approved request withdraws the open proposals (`attendance.md` §20).
+- **Notices.** `hr.leave-submitted` goes to whoever may decide the current step, each time a step becomes current. `hr.leave-decided` goes to the requester when an intermediate step is approved ("approved at step 1 of 2"), and on the final decision to the requester and the `.manage` holders whose scope reaches the person's campus.
+- **Attachments.** A request may attach only a file its filer uploaded (on behalf, the HR filer's own upload) under the staff purpose `hr.leave-attachment` (`hr_leave/uploads.py`, module-gated, not portal-uploadable), so no one can attach, and then download, a colleague's document. The purpose is not attendance's: the student endpoint accepts any staff upload of its own purpose, so a shared purpose would let a staff document be attached to a student request.

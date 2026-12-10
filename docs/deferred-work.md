@@ -2804,3 +2804,14 @@ Deliberately not built in the hr-leave plan (decision 16; [`03-modules/hr-leave.
 - **Guarding a session date edit that moves a leave year.** On the `session` basis, editing an academic session's dates after balances exist moves the leave year; the next accrual then opens a second balance for the new `period_start` with the full quota, and the carries of the two periods overwrite each other. `PATCH /hr-settings` refuses a leave year rule change once any balance exists, but a session edit is not guarded: that guard belongs in academics (refuse moving a session's start or end while `leave_balances` hold its period), through a hook hr_leave registers, as the attendance disable guard does.
 - **Effective-dated leave-year switch.** The leave year rule is set once, before the first balance opens; after that `PATCH /hr-settings` refuses a change (422) and support changes it by hand. A switch that takes effect from the next year start (stored with its effective date, the current year closing under the old rule) is not built.
 - **The first-balance race on the leave year lock (out of scope).** The lock checks that no balance exists without locking against accrual, so a `PATCH /hr-settings` that changes the rule can commit in the same moment the first accrual opens a balance under the old rule. The window is one accrual run on the day a school is set up; closing it would mean taking the settings row lock in accrual too.
+
+### PR B (staff leave requests and approval)
+
+Left out of PR B's final review fix wave, each named so it is not rediscovered.
+
+- **Per-approver queries in the step rule.** `steps.eligible_user_ids` calls `approver_for` once per candidate, and `decision_recipients` / `hr_recipients` call `scopes_for` once per `.manage` holder. `:bulk-approve` repeats both per request. Batching them needs one roles-and-scopes read for a set of users, which `core.rbac` does not offer yet.
+- **`decidable_request_ids` runs twice with `?awaiting_me`.** Once for the visible set and once for the filter. Passing the first result through to the filter is a small refactor of the filter set.
+- **"Step N of M" counts skipped steps.** The intermediate `hr.leave-decided` notice numbers steps by level, so a skipped step still counts in M.
+- **No test of the `IntegrityError` retry in `_apply_approved_staff_leave`.** It needs a real conflicting insert between the read and the write (L131), which a `TestCase` cannot stage without a second connection.
+- **No test of an `on_step_current` callback that writes with `.update()`.** `move_to_next_pending_step` re-reads `decision` after the callback, so it would work, but nothing proves it.
+- **The student submit path reads `days_count` twice.** Harmless; folding the two reads is a cleanup.

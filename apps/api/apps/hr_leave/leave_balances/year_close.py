@@ -273,7 +273,12 @@ def close_year_for_balance(*, balance: LeaveBalance, actor_id: uuid.UUID | None)
         result.carried_total = carry
         if overdrawn is not None:
             result.overdrawn.append(overdrawn)
-    _announce(balance.tenant_id, year, result, routine=True)
+    # The close fails the caller's decision (ruling 29); a failed notice must not.
+    try:
+        with transaction.atomic():
+            _announce(balance.tenant_id, year, result, routine=True)
+    except Exception:
+        logger.exception("year close notice failed for balance %s", balance.pk)
     return result
 
 

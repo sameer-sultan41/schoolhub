@@ -428,6 +428,10 @@ SPECTACULAR_SETTINGS = {
         "ResultOutcomeEnum": "apps.examinations.models.ResultOutcome",
         # The billing webhook's `outcome`, distinct from a result's.
         "BillingOutcomeEnum": "apps.platform_admin.models.BillingOutcome",
+        # A leave step's `decision`, the same set on the student and the staff chain.
+        "LeaveApprovalDecisionEnum": "apps.attendance.models.ApprovalDecision",
+        # A staff leave `:bulk-approve` item's `outcome`, distinct from the two above.
+        "StaffLeaveBulkOutcomeEnum": "apps.hr_leave.leave_requests.serializers.BULK_OUTCOMES",
         "ReportCardStatusEnum": "apps.examinations.models.ReportCardStatus",
         "QuestionBankStatusEnum": "apps.examinations.models.QuestionBankStatus",
         "QuestionTypeEnum": "apps.examinations.models.QuestionType",
