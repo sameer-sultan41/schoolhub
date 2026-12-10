@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import datetime
 import uuid
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
 from django.db.models import F
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -138,6 +140,51 @@ class HrSettingsTests(HrAPITestCase):
             config = services.hr_settings()
 
         self.assertEqual(config, services.HrSettings())
+
+    def make_balance_ending(self, period_end: datetime.date) -> None:
+        with tenant_context(self.tenant.id):
+            leave_type = LeaveTypeFactory(tenant=self.tenant)
+            LeaveBalanceFactory(
+                tenant=self.tenant,
+                staff=self.staff,
+                leave_type=leave_type,
+                leave_policy=LeavePolicyFactory(tenant=self.tenant, leave_type=leave_type),
+                period_start=period_end - datetime.timedelta(days=364),
+                period_end=period_end,
+            )
+
+    def test_the_leave_year_cannot_change_while_the_current_year_has_balances(self) -> None:
+        self.make_balance_ending(timezone.localdate() + datetime.timedelta(days=30))
+
+        response = self.client.patch(
+            SETTINGS, {"leave_year": {"basis": "fiscal", "start_month": 1}}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertIn("leave_year", self.field_errors(response))
+        self.assertNotIn("leave_year", self.stored())
+
+    def test_the_leave_year_can_change_once_every_balance_year_has_ended(self) -> None:
+        self.make_balance_ending(timezone.localdate() - datetime.timedelta(days=1))
+
+        response = self.client.patch(
+            SETTINGS, {"leave_year": {"basis": "fiscal", "start_month": 1}}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(self.stored()["leave_year"], {"basis": "fiscal", "start_month": 1})
+
+    def test_other_keys_still_change_while_the_current_year_has_balances(self) -> None:
+        self.make_balance_ending(timezone.localdate() + datetime.timedelta(days=30))
+
+        response = self.client.patch(
+            SETTINGS,
+            {"leave_year": {"basis": "session"}, "escalation_days": 6},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(self.stored()["escalation_days"], 6)
 
     def test_a_view_only_caller_cannot_patch(self) -> None:
         viewer = self.client_with(VIEW)
