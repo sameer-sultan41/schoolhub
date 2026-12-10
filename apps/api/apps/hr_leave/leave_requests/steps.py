@@ -105,7 +105,8 @@ def enter_first_step(request: LeaveRequest) -> LeaveApproval:
     """Point a new request at its first step that someone may decide, and save the pointer.
 
     When every step skips, one `any` step is added after them (decision 3) and left pending
-    even if no one may decide it yet: HR's `:reassign` or `:decide-as-admin` clears it.
+    even if no one may decide it yet: HR is told (`hr.leave-unassigned`), and its `:reassign`
+    or `:decide-as-admin` clears it.
     """
     request.current_approval_level = 0
     step = move_to_next_pending_step(request=request, on_step_current=on_step_current)

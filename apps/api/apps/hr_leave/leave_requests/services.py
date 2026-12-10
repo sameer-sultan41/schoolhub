@@ -516,13 +516,23 @@ def _settle(request: LeaveRequest, *, previous_status: str, actor_id: uuid.UUID)
 
 
 def _notify_step(request: LeaveRequest, step) -> None:
+    """Tell whoever may decide the step; when no one may (an `any` fallback with no eligible
+    holder), tell HR that it needs `:reassign` or `:decide-as-admin`."""
     try:
         with transaction.atomic():
-            notifications.notify_leave_submitted(
-                request=request, recipient_ids=steps.eligible_user_ids(step, request)
-            )
+            deciders = steps.eligible_user_ids(step, request)
+            if deciders:
+                notifications.notify_leave_submitted(request=request, recipient_ids=deciders)
+            else:
+                excluded = {subject_of(request).user_id, request.submitted_by}
+                notifications.notify_leave_unassigned(
+                    request=request,
+                    recipient_ids=[
+                        user_id for user_id in hr_recipients(request) if user_id not in excluded
+                    ],
+                )
     except Exception:
-        logger.exception("hr.leave-submitted failed for staff leave request %s", request.pk)
+        logger.exception("the step notice failed for staff leave request %s", request.pk)
 
 
 def _notify_decided(request: LeaveRequest) -> None:
@@ -553,13 +563,19 @@ def _notify_step_decided(request: LeaveRequest, *, actor_id: uuid.UUID) -> None:
 
 
 def decision_recipients(request: LeaveRequest) -> list[uuid.UUID]:
-    """The requester, and HR: holders of `hr.leave-request.manage` whose scope reaches the
-    staff member's campus (a campus-scoped HR user is not told of other campuses' staff)."""
+    """The requester, and HR (`hr_recipients`)."""
     staff = subject_of(request)
     recipients = [staff.user_id] if staff.user_id is not None else []
-    campus_id = staff.campus_id
-    for user in holders_of_permission(MANAGE_KEY, tenant_id=request.tenant_id).order_by("pk"):
-        reaches = scope_reaches_campus(scopes_for(user, MANAGE_KEY), campus_id)
-        if reaches and user.pk not in recipients:
-            recipients.append(user.pk)
+    recipients += [user_id for user_id in hr_recipients(request) if user_id not in recipients]
     return recipients
+
+
+def hr_recipients(request: LeaveRequest) -> list[uuid.UUID]:
+    """Holders of `hr.leave-request.manage` whose scope reaches the staff member's campus (a
+    campus-scoped HR user is not told of other campuses' staff)."""
+    campus_id = subject_of(request).campus_id
+    return [
+        user.pk
+        for user in holders_of_permission(MANAGE_KEY, tenant_id=request.tenant_id).order_by("pk")
+        if scope_reaches_campus(scopes_for(user, MANAGE_KEY), campus_id)
+    ]

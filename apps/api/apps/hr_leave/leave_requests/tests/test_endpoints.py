@@ -34,7 +34,7 @@ from apps.hr_leave.leave_requests.tests.base import (
     StaffLeaveAPITestCase,
 )
 from apps.hr_leave.locks import staff_leave_lock
-from apps.hr_leave.notifications import LEAVE_DECIDED, LEAVE_SUBMITTED
+from apps.hr_leave.notifications import LEAVE_DECIDED, LEAVE_SUBMITTED, LEAVE_UNASSIGNED
 from apps.hr_leave.tests.factories import (
     AcademicSessionFactory,
     CampusFactory,
@@ -538,6 +538,26 @@ class NotificationTests(StaffLeaveAPITestCase):
 
         self.assertEqual(self.recipients(LEAVE_DECIDED, request), {self.user.pk, self.hr.pk})
         self.assertNotIn(off_campus_hr.pk, self.recipients(LEAVE_DECIDED, request))
+
+    def test_step_no_one_may_decide_is_sent_to_hr_for_reassignment(self) -> None:
+        """HR files for the only approver (the principal) on an `any` chain: the subject and the
+        submitter are excluded, so the step has no one, and the other HR users are told."""
+        self.set_chain({"kind": "any"})
+        principal_staff = self.make_staff(self.approver)
+        other_hr = self.make_user(MANAGE, CREATE)
+        with tenant_context(self.tenant.id):
+            other_campus = CampusFactory(tenant=self.tenant)
+        off_campus_hr = self.make_user(
+            MANAGE, CREATE, scope=RecordScope.CAMPUS, scope_ref=other_campus.pk
+        )
+
+        request = self.submitted(self.hr, staff_id=str(principal_staff.pk))
+
+        self.assertEqual(self.steps(request), [(1, "any", "pending")])
+        self.assertEqual(self.recipients(LEAVE_SUBMITTED, request), set())
+        told = self.recipients(LEAVE_UNASSIGNED, request)
+        self.assertEqual(told, {other_hr.pk})
+        self.assertNotIn(off_campus_hr.pk, told)
 
 
 class StaffAttachmentOnStudentLeaveTests(LeaveAPITestCase):

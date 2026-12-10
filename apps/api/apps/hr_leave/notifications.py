@@ -1,7 +1,8 @@
 """Notification triggers and platform default templates for hr_leave (hr-leave.md §12).
 
 `hr.leave-submitted` goes to whoever may decide a staff leave request's current step, and
-`hr.leave-decided` to the requester and HR once it is approved or rejected. The caller works
+`hr.leave-decided` to the requester and HR once it is approved or rejected. When no one may
+decide the current step, `hr.leave-unassigned` asks HR to reassign it. The caller works
 out the recipients (`leave_requests.services`), because who may decide is the approval rule's
 question, not this module's.
 
@@ -104,6 +105,7 @@ def notify_year_close(
 
 LEAVE_SUBMITTED = "hr.leave-submitted"
 LEAVE_DECIDED = "hr.leave-decided"
+LEAVE_UNASSIGNED = "hr.leave-unassigned"
 LEAVE_SOURCE = "leave_request"
 
 _SUBMITTED_VARS = {"staff_name", "leave_type", "start_date", "end_date", "days_count"}
@@ -150,6 +152,28 @@ for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL, Notifica
     )
 
 
+catalog.register(
+    LEAVE_UNASSIGNED,
+    template_code=LEAVE_UNASSIGNED,
+    category=NotificationCategory.HR,
+    channels={NotificationChannel.EMAIL},
+    variables=_SUBMITTED_VARS,
+    description="A staff leave request's current step has no one who may decide it.",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
+    templates.register(
+        LEAVE_UNASSIGNED,
+        channel=_channel,
+        subject="Leave request from {{ staff_name }} needs an approver",
+        body=(
+            "{{ staff_name }} has requested {{ leave_type }} from {{ start_date }} to "
+            "{{ end_date }} ({{ days_count }} day(s)), and no one may decide its current "
+            "step. Reassign the step or decide it as HR."
+        ),
+        variables=_SUBMITTED_VARS,
+    )
+
+
 def _leave_context(request) -> dict[str, object]:
     return {
         "staff_name": request.staff.full_name,
@@ -166,6 +190,22 @@ def notify_leave_submitted(*, request, recipient_ids: list[uuid.UUID]) -> int:
         return 0
     notify(
         LEAVE_SUBMITTED,
+        tenant_id=request.tenant_id,
+        recipients=[Recipient(user_id=user_id) for user_id in recipient_ids],
+        context={**_leave_context(request), "days_count": str(request.days_count)},
+        source_type=LEAVE_SOURCE,
+        source_id=request.pk,
+    )
+    return len(recipient_ids)
+
+
+def notify_leave_unassigned(*, request, recipient_ids: list[uuid.UUID]) -> int:
+    """Tell HR that the current step has no one to decide it; returns how many were told."""
+    if not recipient_ids:
+        logger.warning("staff leave request %s is stranded with no HR to tell", request.pk)
+        return 0
+    notify(
+        LEAVE_UNASSIGNED,
         tenant_id=request.tenant_id,
         recipients=[Recipient(user_id=user_id) for user_id in recipient_ids],
         context={**_leave_context(request), "days_count": str(request.days_count)},
