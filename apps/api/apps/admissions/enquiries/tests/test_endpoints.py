@@ -9,7 +9,8 @@ from rest_framework import status
 
 from apps.admissions.models import Enquiry, EnquirySource, EnquiryStatus, Lead, LeadStage
 from apps.admissions.tests.base import AdmissionsAPITestCase
-from apps.school_organization.tests.factories import grant
+from apps.admissions.tests.factories import AdmissionCampaignFactory
+from apps.school_organization.tests.factories import CampusFactory, grant
 from core.notifications.models import Notification
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
@@ -193,6 +194,55 @@ class EnquiryDuplicateTests(EnquiryTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
         self.assertNotIn("duplicate_of", response.json().get("meta", {}))
+
+
+class EnquiryCampaignScopeTests(EnquiryTestCase):
+    """Reception holds no `campaign.view` (§4); its enquiry role's scope decides reach."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        grant(
+            self.user,
+            "admissions.enquiry.view",
+            "admissions.enquiry.create",
+            "admissions.enquiry.update",
+            scope=RecordScope.CAMPUS,
+            scope_ref=self.campus.pk,
+        )
+        with tenant_context(self.tenant.id):
+            other_campus = CampusFactory(tenant=self.tenant)
+            self.own_campaign, self.other_campaign = (
+                AdmissionCampaignFactory(
+                    tenant=self.tenant, academic_session=self.session, campus=campus
+                )
+                for campus in (self.campus, other_campus)
+            )
+
+    def test_reception_attaches_an_own_campus_campaign_but_not_another(self) -> None:
+        own = self.client.post(
+            URL, self.payload(admission_campaign_id=str(self.own_campaign.pk)), format="json"
+        )
+        self.assertEqual(own.status_code, status.HTTP_201_CREATED, own.json())
+        self.assertEqual(own.json()["data"]["admission_campaign_id"], str(self.own_campaign.pk))
+
+        other = self.client.post(
+            URL, self.payload(admission_campaign_id=str(self.other_campaign.pk)), format="json"
+        )
+        self.assertEqual(other.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.error_fields(other), {"admission_campaign_id"})
+
+    def test_an_enquiry_cannot_be_moved_onto_another_campus_campaign(self) -> None:
+        enquiry = self.make_enquiry(admission_campaign=self.own_campaign)
+
+        response = self.client.patch(
+            f"{URL}/{enquiry.pk}",
+            {"admission_campaign_id": str(self.other_campaign.pk)},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.error_fields(response), {"admission_campaign_id"})
+        self.assertEqual(self.reload(enquiry).admission_campaign_id, self.own_campaign.pk)
 
 
 class EnquiryMergeTests(EnquiryTestCase):

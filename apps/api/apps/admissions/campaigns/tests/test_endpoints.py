@@ -293,6 +293,8 @@ class CampaignCampusScopeTests(CampaignTestCase):
             (own, {"campus_id": str(self.other_campus.pk)}),
             (own, {"campus_id": None}),
             (school_wide, {"name": "Renamed"}),
+            # Claiming a school-wide campaign for one campus takes it from every other.
+            (school_wide, {"campus_id": str(self.campus.pk)}),
         ):
             with self.subTest(body=body):
                 response = self.client.patch(f"{URL}/{campaign.pk}", body, format="json")
@@ -304,8 +306,36 @@ class CampaignCampusScopeTests(CampaignTestCase):
             school_wide.refresh_from_db()
         self.assertEqual(own.campus_id, self.campus.pk)
         self.assertNotEqual(school_wide.name, "Renamed")
+        self.assertIsNone(school_wide.campus_id)
 
         response = self.client.patch(f"{URL}/{own.pk}", {"name": "Renamed"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+
+    def test_a_campus_role_cannot_publish_or_close_a_school_wide_campaign(self) -> None:
+        grant(
+            self.user,
+            "admissions.campaign.publish",
+            scope=RecordScope.CAMPUS,
+            scope_ref=self.campus.pk,
+        )
+        end_date = self.tenant.local_date() + datetime.timedelta(days=30)
+        school_wide = self.make_campaign(
+            campus=None, status=CampaignStatus.DRAFT, end_date=end_date
+        )
+
+        for verb in ("publish", "close"):
+            with self.subTest(verb=verb):
+                response = self.client.post(f"{URL}/{school_wide.pk}:{verb}", {}, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(self.error_fields(response), {"campus_id"})
+        with tenant_context(self.tenant.id):
+            school_wide.refresh_from_db()
+        self.assertEqual(school_wide.status, CampaignStatus.DRAFT)
+        self.assertFalse(school_wide.is_published_on_website)
+
+        own = self.make_campaign(campus=self.campus, status=CampaignStatus.DRAFT, end_date=end_date)
+        response = self.client.post(f"{URL}/{own.pk}:publish", {}, format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
 
 
