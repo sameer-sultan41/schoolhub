@@ -719,6 +719,11 @@
 - **Mistake.** The hr-leave sweeps checked `module.hr` with `is_feature_enabled` before binding the tenant. `tenant_feature_overrides` has RLS, so the override was invisible and every school looked off; the sweeps did nothing (hr-leave PR A final fix, `test_tasks.py` on `9edbf24e`). The request path hides this: the middleware binds the tenant first.
 - **Check.** Outside a request, call `is_feature_enabled` inside `tenant_atomic(tenant_id)`, as `website_cms/custom_domains/services.py` does. A test grants the flag through an override, so an unbound read fails it.
 
+### L131. A savepoint test raises a database error, not a Python one
+
+- **Mistake.** `FailureIsolationTests` patched `_close_balance` to raise `RuntimeError`. A Python exception never aborts the Postgres transaction, so the test still passed with the per-balance savepoint removed (hr-leave PR A, change-reviewer on `2e8aaf65`).
+- **Check.** To prove a savepoint isolates a failure, make the failure a real database error (`cursor.execute("SELECT 1/0")`, or an `IntegrityError`), run it both before and after the unit that must survive, and state the result the test gets without the savepoint.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
