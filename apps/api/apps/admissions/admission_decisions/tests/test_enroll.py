@@ -54,7 +54,7 @@ from apps.student_management.tests.factories import (
     StudentGuardianFactory,
 )
 from core.api.exceptions import DomainRuleViolation
-from core.files.models import File
+from core.files.models import File, FileStatus
 from core.files.storage import NullPresigner
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_atomic, tenant_context
@@ -372,6 +372,48 @@ class EnrollHandoffTests(EnrollTestCase):
         self.allow(VIEW, GUARDIAN_VIEW)
 
         self.assertEqual(self.candidates().status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_a_verified_document_whose_file_cannot_be_served_is_409_before_any_write(
+        self,
+    ) -> None:
+        self.allow_enroller()
+        self.verified(DocumentType.BIRTH_CERTIFICATE)
+        pending = self.verified(DocumentType.REPORT_CARD, title="Grade 2 report")
+        deleted = self.verified(DocumentType.PHOTO)
+        with tenant_context(self.tenant.id):
+            File.objects.filter(pk=pending.file_id).update(status=FileStatus.PENDING)
+            File.objects.filter(pk=deleted.file_id).update(deleted_at=timezone.now())
+
+        response = self.enroll()
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.json())
+        error = response.json()["error"]
+        self.assertEqual(error["code"], "document_unavailable")
+        self.assertIn(error["meta"]["document_id"], {str(pending.pk), str(deleted.pk)})
+        self.assertIn("document_type", error["meta"])
+        self.assertEqual(self.students(), [])
+        self.presigner.copy.assert_not_called()
+        with tenant_context(self.tenant.id):
+            self.assertEqual(Guardian.objects.count(), 0)
+
+    def test_enrolling_an_enrolled_applicant_is_409_naming_the_student(self) -> None:
+        self.allow_enroller()
+        with tenant_context(self.tenant.id):
+            student = StudentFactory(tenant=self.tenant, campus=self.campus)
+            AdmissionDecision.objects.filter(pk=self.decision.pk).update(
+                enrolled_student=student, enrolled_at=timezone.now()
+            )
+            Application.objects.filter(pk=self.application.pk).update(
+                status=ApplicationStatus.ENROLLED
+            )
+
+        response = self.enroll()
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.json())
+        error = response.json()["error"]
+        self.assertEqual(error["code"], "already_enrolled")
+        self.assertEqual(error["meta"], {"enrolled_student_id": str(student.pk)})
+        self.assertEqual(self.students(), [student])
 
 
 class EnrollServiceAtomicityTests(EnrollTestCase):
