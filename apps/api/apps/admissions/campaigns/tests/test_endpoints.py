@@ -27,7 +27,13 @@ from apps.admissions.tests.factories import (
     ClassFactory,
     TenantFactory,
 )
-from apps.school_organization.tests.factories import SESSION_END, SESSION_START
+from apps.school_organization.tests.factories import (
+    SESSION_END,
+    SESSION_START,
+    CampusFactory,
+    grant,
+)
+from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
 URL = "/api/v1/admission-campaigns"
@@ -241,6 +247,66 @@ class CampaignCrudTests(CampaignTestCase):
         response = self.client.patch(f"{URL}/{campaign.pk}", {"seats_target": 5}, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+
+
+class CampaignCampusScopeTests(CampaignTestCase):
+    """A campus-scoped role writes campaigns for its own campuses only (ADR-0031)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        grant(
+            self.user,
+            "admissions.campaign.view",
+            "admissions.campaign.create",
+            "admissions.campaign.update",
+            scope=RecordScope.CAMPUS,
+            scope_ref=self.campus.pk,
+        )
+        with tenant_context(self.tenant.id):
+            self.other_campus = CampusFactory(tenant=self.tenant)
+
+    def test_a_campus_role_creates_only_on_its_own_campus(self) -> None:
+        refused = (
+            {"campus_id": str(self.other_campus.pk)},
+            {"campus_id": None},
+            {},
+        )
+        for body in refused:
+            with self.subTest(body=body):
+                response = self.client.post(URL, self.payload(**body), format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(self.error_fields(response), {"campus_id"})
+        with tenant_context(self.tenant.id):
+            self.assertFalse(AdmissionCampaign.objects.filter(name="Spring intake").exists())
+
+        response = self.client.post(URL, self.payload(campus_id=str(self.campus.pk)), format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+
+    def test_a_campus_role_cannot_move_a_campaign_off_its_campus_or_edit_a_school_wide_one(
+        self,
+    ) -> None:
+        own = self.make_campaign(campus=self.campus)
+        school_wide = self.make_campaign(campus=None)
+
+        for campaign, body in (
+            (own, {"campus_id": str(self.other_campus.pk)}),
+            (own, {"campus_id": None}),
+            (school_wide, {"name": "Renamed"}),
+        ):
+            with self.subTest(body=body):
+                response = self.client.patch(f"{URL}/{campaign.pk}", body, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(self.error_fields(response), {"campus_id"})
+        with tenant_context(self.tenant.id):
+            own.refresh_from_db()
+            school_wide.refresh_from_db()
+        self.assertEqual(own.campus_id, self.campus.pk)
+        self.assertNotEqual(school_wide.name, "Renamed")
+
+        response = self.client.patch(f"{URL}/{own.pk}", {"name": "Renamed"}, format="json")
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
 
 
 class SeatsFilledTests(CampaignTestCase):
