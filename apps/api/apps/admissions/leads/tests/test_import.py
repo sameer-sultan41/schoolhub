@@ -56,6 +56,24 @@ class LeadImportTests(AdmissionsAPITestCase):
             actor_id=self.user.pk,
         )
 
+    def test_national_and_international_forms_of_a_phone_dedupe_as_one(self) -> None:
+        self.allow("admissions.lead.create")
+        csv_content = (
+            HEADER
+            + "Sara Khan,0300 1234567,Ali,,,\n"
+            + "Omar Ali,923001234567,Bilal,,,\n"
+            + "Hina Raza,+92 300 1234567,Zara,,,\n"
+        )
+
+        result = self.result(csv_content)
+
+        self.assertEqual((result["total"], result["succeeded"], result["failed"]), (3, 1, 2))
+        self.assertEqual(
+            [(e["row"], e["field"]) for e in result["errors"]], [("3", "phone"), ("4", "phone")]
+        )
+        with tenant_context(self.tenant.id):
+            self.assertEqual(list(Lead.objects.values_list("phone", flat=True)), ["+923001234567"])
+
     def test_import_rows_dedupe_on_phone_and_report_errors_per_row(self) -> None:
         self.allow("admissions.lead.create")
         self.make_lead(phone="+923000000001")

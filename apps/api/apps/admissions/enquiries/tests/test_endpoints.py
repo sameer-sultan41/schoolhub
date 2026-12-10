@@ -9,7 +9,9 @@ from rest_framework import status
 
 from apps.admissions.models import Enquiry, EnquirySource, EnquiryStatus, Lead, LeadStage
 from apps.admissions.tests.base import AdmissionsAPITestCase
+from apps.school_organization.tests.factories import grant
 from core.notifications.models import Notification
+from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
 URL = "/api/v1/enquiries"
@@ -134,6 +136,18 @@ class EnquiryDuplicateTests(EnquiryTestCase):
         with tenant_context(self.tenant.id):
             self.assertEqual(Enquiry.objects.filter(phone="+923001112233").count(), 2)
 
+    def test_national_and_international_forms_of_a_phone_are_one_number(self) -> None:
+        self.allow("admissions.enquiry.create")
+        existing = self.make_enquiry(phone="+923001112233")
+
+        for phone in ("0300 1112233", "923001112233"):
+            with self.subTest(phone=phone):
+                response = self.client.post(URL, self.payload(phone=phone), format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+                self.assertEqual(response.json()["data"]["phone"], "+923001112233")
+                self.assertEqual(response.json()["meta"]["duplicate_of"], str(existing.pk))
+
     def test_a_matching_email_is_flagged_too(self) -> None:
         self.allow("admissions.enquiry.create")
         existing = self.make_enquiry(email="sara@example.com")
@@ -178,6 +192,23 @@ class EnquiryMergeTests(EnquiryTestCase):
         self.assertEqual(drop.status, EnquiryStatus.CLOSED)
         self.assertEqual(drop.closed_reason, "merged")
         self.assertEqual(self.reload(keep).child_name, "Ali")
+
+    def test_an_own_scope_user_cannot_merge_an_enquiry_outside_their_scope(self) -> None:
+        grant(
+            self.user, "admissions.enquiry.view", "admissions.enquiry.update", scope=RecordScope.OWN
+        )
+        colleague = self.make_staff("admission_staff")
+        keep = self.make_enquiry(handled_by=self.user.pk, email="")
+        drop = self.make_enquiry(handled_by=colleague.pk, email="sara@example.com")
+
+        response = self.client.post(
+            f"{URL}/{keep.pk}:merge", {"drop_id": str(drop.pk)}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND, response.json())
+        self.assertNotIn("sara@example.com", response.content.decode())
+        self.assertEqual(self.reload(drop).status, EnquiryStatus.NEW)
+        self.assertEqual(self.reload(keep).email, "")
 
     def test_an_enquiry_cannot_be_merged_into_itself(self) -> None:
         self.allow("admissions.enquiry.view", "admissions.enquiry.update")

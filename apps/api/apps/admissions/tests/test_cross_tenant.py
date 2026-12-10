@@ -256,12 +256,12 @@ class EnquiryRouteIsolationTests(AdmissionsCrossTenantTestCase):
             self.assertEqual(Lead.objects.filter(enquiry=self.foreign).count(), 1)
         self.assertEqual(self.foreign.status, "new")
 
-    def test_merging_another_tenants_enquiry_into_an_own_one_is_rejected(self) -> None:
+    def test_merging_another_tenants_enquiry_into_an_own_one_is_404(self) -> None:
         response = self.client.post(
             f"{self.URL}/{self.own.pk}:merge", {"drop_id": str(self.foreign.pk)}, format="json"
         )
 
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 404)
         with tenant_context(self.other.id):
             self.foreign.refresh_from_db()
         self.assertEqual(self.foreign.status, "new")

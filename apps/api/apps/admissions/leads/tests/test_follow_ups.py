@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+from unittest import mock
 
 from celery.schedules import crontab
 from django.conf import settings
@@ -57,6 +58,48 @@ class FollowUpSweepTests(AdmissionsAPITestCase):
 
         self.assertEqual(self.sweep(), 1)
         self.assertEqual(self.reminders(lead), [self.user.pk, self.user.pk])
+
+    def test_one_failing_reminder_does_not_stop_the_others(self) -> None:
+        from apps.admissions import notifications
+
+        first = self.due_lead(next_follow_up_at=timezone.now() - datetime.timedelta(hours=2))
+        broken = self.due_lead(next_follow_up_at=timezone.now() - datetime.timedelta(hours=1))
+        last = self.due_lead()
+        real = notifications.notify_follow_up_due
+
+        def notify(lead, **kwargs):
+            if lead.pk == broken.pk:
+                raise RuntimeError("template render failed")
+            real(lead, **kwargs)
+
+        with (
+            mock.patch.object(notifications, "notify_follow_up_due", side_effect=notify),
+            self.assertLogs("apps.admissions.leads.services", level="ERROR") as logs,
+        ):
+            self.assertEqual(self.sweep(), 2)
+
+        self.assertIn(str(broken.pk), logs.output[0])
+        with tenant_context(self.tenant.id):
+            stamped = {
+                lead.pk: lead.follow_up_reminded_at is not None
+                for lead in Lead.objects.filter(pk__in=[first.pk, broken.pk, last.pk])
+            }
+        self.assertEqual(stamped, {first.pk: True, broken.pk: False, last.pk: True})
+        self.assertEqual(self.reminders(broken), [])
+
+    def test_the_front_desk_is_read_once_per_sweep(self) -> None:
+        from apps.admissions import notifications
+
+        self.make_staff("reception")
+        for _ in range(3):
+            self.due_lead(assigned_to=None)
+
+        with mock.patch.object(
+            notifications, "role_recipients", wraps=notifications.role_recipients
+        ) as lookup:
+            self.assertEqual(self.sweep(), 3)
+
+        self.assertEqual(lookup.call_count, 1)
 
     def test_an_unowned_lead_reminds_the_front_desk_roles(self) -> None:
         admission = self.make_staff("admission_staff")
