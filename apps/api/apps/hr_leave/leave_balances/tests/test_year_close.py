@@ -21,6 +21,7 @@ from apps.hr_leave.leave_balances.year_close import (
     close_tenant_ended_years,
     close_year,
     close_year_for_balance,
+    unclosed_years,
 )
 from apps.hr_leave.leave_year import LeaveYear
 from apps.hr_leave.tests.base import HrAPITestCase
@@ -244,6 +245,45 @@ class SweepTests(YearCloseTestCase):
         self.assertEqual(new.carried_forward_days, Decimal("5.0"))
         # Closed once, then recognised as closed: nothing left to redo.
         self.assertEqual((first, second), (1, 0))
+
+    def test_sweep_treats_an_exited_person_with_unused_days_as_closed(self) -> None:
+        """A leaver's balance writes no next-year row, so it must not keep the year unclosed."""
+        policy = self.make_policy(cap="5.0")
+        with tenant_context(self.tenant.id):
+            leaver = StaffFactory(
+                tenant=self.tenant,
+                campus=self.campus,
+                joining_date=datetime.date(2020, 1, 1),
+                employment_status="resigned",
+            )
+        self.make_balance(policy, staff=leaver, used_days=Decimal("4.0"))
+        self.make_balance(policy, used_days=Decimal("4.0"))
+
+        first = close_tenant_ended_years(tenant_id=self.tenant.id, today=AFTER_NEXT_YEAR_STARTS)
+        with tenant_context(self.tenant.id):
+            years = unclosed_years(today=AFTER_NEXT_YEAR_STARTS)
+
+        self.assertEqual(first, 1)
+        self.assertEqual(years, [])
+        self.assertEqual(len(self.next_balances()), 1)
+
+    def test_sweep_treats_a_person_with_no_next_year_policy_as_closed(self) -> None:
+        with tenant_context(self.tenant.id):
+            policy = LeavePolicyFactory(
+                tenant=self.tenant,
+                leave_type=self.leave_type,
+                carry_forward_max_days=Decimal("5.0"),
+                effective_to=datetime.date(2026, 6, 30),
+            )
+        self.make_balance(policy, used_days=Decimal("4.0"))
+
+        first = close_tenant_ended_years(tenant_id=self.tenant.id, today=AFTER_NEXT_YEAR_STARTS)
+        with tenant_context(self.tenant.id):
+            years = unclosed_years(today=AFTER_NEXT_YEAR_STARTS)
+
+        self.assertEqual(first, 0)
+        self.assertEqual(years, [])
+        self.assertEqual(self.next_balances(), [])
 
     def test_sweep_ignores_a_year_that_has_not_ended(self) -> None:
         self.make_balance(self.make_policy(), year=NEXT_YEAR, used_days=Decimal("4.0"))

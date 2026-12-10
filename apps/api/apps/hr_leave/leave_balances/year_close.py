@@ -32,15 +32,18 @@ import uuid
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from django.db import transaction
 from django.utils import timezone
 
-from apps.attendance.models import LeaveBalance
+from apps.attendance.models import LeaveBalance, LeaveType
 from apps.hr_leave import notifications
 from apps.hr_leave.leave_balances.services import (
+    accrual_date,
     get_or_open_balance,
     lock_balance,
     recompute_entitlement,
 )
+from apps.hr_leave.leave_policies.services import resolve_policy
 from apps.hr_leave.leave_year import LeaveYear, next_leave_year
 from apps.hr_leave.locks import staff_leave_lock
 from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES, Staff
@@ -104,19 +107,36 @@ def carry_for(balance: LeaveBalance) -> Decimal:
     return min(max(unused, Decimal(0)), balance.leave_policy.carry_forward_max_days)
 
 
+def needs_no_carry(staff: Staff | None, leave_type: LeaveType, following: LeaveYear) -> bool:
+    """True when nothing can be carried into ``following`` for this person and type.
+
+    The one predicate `_close_balance` (which then writes no next-year row) and
+    `unclosed_years` (which then counts the balance as closed) share: the person is gone or
+    has left, or no policy covers them for the type in the next year.
+    """
+    if staff is None or staff.employment_status in EXITED_EMPLOYMENT_STATUSES:
+        return True
+    on = accrual_date(following, timezone.localdate())
+    try:
+        resolve_policy(staff=staff, leave_type=leave_type, on=on)
+    except DomainRuleViolation:
+        return True
+    return False
+
+
 def _close_balance(
     balance_id: uuid.UUID, *, following: LeaveYear, actor_id: uuid.UUID | None
 ) -> tuple[Decimal, OverdrawnBalance | None] | None:
     """Close one balance; the caller holds the staff member's lock inside a transaction.
 
     Returns the carry and the overdrawn flag, or None when there is nothing to close into
-    (the balance or person is gone, the person has left, or no policy covers them next year).
+    (the balance is gone, or `needs_no_carry`).
     """
-    probe = LeaveBalance.objects.alive().filter(pk=balance_id).first()
+    probe = LeaveBalance.objects.alive().select_related("leave_type").filter(pk=balance_id).first()
     if probe is None:
         return None
     staff = Staff.objects.alive().filter(pk=probe.staff_id).first()
-    if staff is None or staff.employment_status in EXITED_EMPLOYMENT_STATUSES:
+    if needs_no_carry(staff, probe.leave_type, following):
         return None
 
     old = recompute_entitlement(
@@ -127,16 +147,13 @@ def _close_balance(
         keep_policy_if_none=True,
     )
     carry = carry_for(old)
-    try:
-        new = get_or_open_balance(
-            staff=staff,
-            leave_type=old.leave_type,
-            year=following,
-            actor_id=actor_id,
-            as_of=timezone.localdate(),
-        )
-    except DomainRuleViolation:
-        return None
+    new = get_or_open_balance(
+        staff=staff,
+        leave_type=old.leave_type,
+        year=following,
+        actor_id=actor_id,
+        as_of=timezone.localdate(),
+    )
     if new.carried_forward_days != carry:
         new.carried_forward_days = carry
         new.updated_by = actor_id
@@ -161,12 +178,13 @@ def close_year(
     actor_id: uuid.UUID | None,
     routine: bool = False,
 ) -> YearCloseResult:
-    """Close ``year`` for every balance in it, one transaction per staff member.
+    """Close ``year`` for every balance in it: one transaction per staff member, a savepoint
+    per balance.
 
-    ``routine`` is the daily sweep: HR is told only of a deferral or overdrawn balances, and
-    only once for each. On demand, HR always gets the outcome. Locks are taken per staff
-    member in `staff_id` order; one failure is logged and counted, and the rest still run.
-    The caller binds no tenant and opens no transaction.
+    ``routine`` is the daily sweep: HR is told only of a deferral, overdrawn balances or
+    balances that failed, and only once for each. On demand, HR always gets the outcome.
+    Locks are taken per staff member in `staff_id` order; one failure is logged and counted,
+    and the rest still run. The caller binds no tenant and opens no transaction.
     """
     with tenant_atomic(tenant_id):
         following = next_leave_year(year)
@@ -182,24 +200,55 @@ def close_year(
         _announce(tenant_id, year, result, routine=routine)
         return result
 
+    by_staff: dict[uuid.UUID, list[uuid.UUID]] = {}
     for balance_id, staff_id in targets:
+        by_staff.setdefault(staff_id, []).append(balance_id)
+
+    # One lock and one transaction per staff member (decision 7); a savepoint per balance, so
+    # one that fails rolls back alone and the person's other balances still close.
+    for staff_id, balance_ids in by_staff.items():
         try:
             with tenant_atomic(tenant_id):
                 staff_leave_lock(staff_id)
-                outcome = _close_balance(balance_id, following=following, actor_id=actor_id)
+                outcomes = [
+                    _close_in_savepoint(
+                        balance_id, following=following, actor_id=actor_id, tenant_id=tenant_id
+                    )
+                    for balance_id in balance_ids
+                ]
         except Exception:
-            logger.exception("year close failed for balance %s in tenant %s", balance_id, tenant_id)
-            result.failed += 1
+            logger.exception("year close failed for staff %s in tenant %s", staff_id, tenant_id)
+            result.failed += len(balance_ids)
             continue
-        if outcome is None:
-            continue
-        carry, overdrawn = outcome
-        result.closed += 1
-        result.carried_total += carry
-        if overdrawn is not None:
-            result.overdrawn.append(overdrawn)
+        for outcome in outcomes:
+            if outcome is _FAILED:
+                result.failed += 1
+            elif outcome is not None:
+                carry, overdrawn = outcome
+                result.closed += 1
+                result.carried_total += carry
+                if overdrawn is not None:
+                    result.overdrawn.append(overdrawn)
     _announce(tenant_id, year, result, routine=routine)
     return result
+
+
+_FAILED = object()
+
+
+def _close_in_savepoint(
+    balance_id: uuid.UUID,
+    *,
+    following: LeaveYear,
+    actor_id: uuid.UUID | None,
+    tenant_id: uuid.UUID,
+):
+    try:
+        with transaction.atomic():
+            return _close_balance(balance_id, following=following, actor_id=actor_id)
+    except Exception:
+        logger.exception("year close failed for balance %s in tenant %s", balance_id, tenant_id)
+        return _FAILED
 
 
 def close_year_for_balance(*, balance: LeaveBalance, actor_id: uuid.UUID | None) -> YearCloseResult:
@@ -247,7 +296,7 @@ def unclosed_years(*, today: datetime.date) -> list[LeaveYear]:
     ended = list(
         LeaveBalance.objects.alive()
         .filter(period_end__lt=today, period_end__gte=today - CATCH_UP_WINDOW)
-        .select_related("leave_policy")
+        .select_related("leave_policy", "leave_type")
     )
     by_year: dict[LeaveYear, list[LeaveBalance]] = {}
     for balance in ended:
@@ -263,9 +312,19 @@ def unclosed_years(*, today: datetime.date) -> list[LeaveYear]:
             (row.staff_id, row.leave_type_id): row.carried_forward_days
             for row in LeaveBalance.objects.alive().filter(period_start=following.start)
         }
-        if any(
-            carried.get((row.staff_id, row.leave_type_id), Decimal(0)) != carry_for(row)
+        stale = [
+            row
             for row in by_year[year]
+            if carried.get((row.staff_id, row.leave_type_id), Decimal(0)) != carry_for(row)
+        ]
+        staff_by_id = {
+            staff.pk: staff
+            for staff in Staff.objects.alive().filter(pk__in={row.staff_id for row in stale})
+        }
+        # A balance that needs no carry (`needs_no_carry`) is closed, whatever the next year holds.
+        if any(
+            not needs_no_carry(staff_by_id.get(row.staff_id), row.leave_type, following)
+            for row in stale
         ):
             unclosed.append(year)
     return unclosed
@@ -289,7 +348,7 @@ def _announce(
     source = uuid.uuid5(
         uuid.NAMESPACE_URL,
         "|".join(
-            [str(tenant_id), year.start.isoformat(), kind]
+            [str(tenant_id), year.start.isoformat(), kind, f"failed={result.failed}"]
             + sorted(str(row.balance_id) for row in result.overdrawn)
         ),
     )

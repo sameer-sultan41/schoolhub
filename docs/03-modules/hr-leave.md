@@ -90,11 +90,11 @@ Each decision writes a `leave_approvals` row (step, approver, decision, comment)
 
 ```mermaid
 flowchart TD
-    A[Leave year ends - tenant calendar] --> B[Background job per staff/type]
-    B --> C[Compute unused = entitled + carried - used]
-    C --> D[Carry forward min of unused and policy cap]
-    D --> E[Open new-year leave_balances rows]
-    E --> F[HR review report - manual adjustments audited]
+    A[Leave year ended - daily sweep at 04:50 UTC, or HR on demand] --> B[Background job per staff member]
+    B --> C[Recompute the ended year to its last day]
+    C --> D["carry = min(max(entitled + carried - used - pending, 0), cap)"]
+    D --> E[Open the next year's balance and set carried_forward_days]
+    E --> F[HR notice: overdrawn balances flagged, adjusted by hand]
 ```
 
 ### 7.3 Payroll integration (leave → deductions)
@@ -239,9 +239,10 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
   - The carry is **set** on the next year's balance, so a re-run changes nothing and HR's adjustments stay.
   - A next year already spent past `entitled + carry` is flagged in `overdrawn` and in the `hr.year-close` notice, never clamped.
   - With no next session the job stops with `deferred_reason = no_next_session` and tells HR.
-  - A balance is **closed** when the next year's `carried_forward_days` equals the carry the rule gives now (a missing next-year balance counts as 0); the daily beat (`hr-leave-close-years`, 04:50 UTC, after accrual) re-runs every ended year with a balance that is not. It looks back 800 days, and always re-runs a year that ended in the last 35.
+  - A balance is **closed** when the next year's `carried_forward_days` equals the carry the rule gives now (a missing next-year balance counts as 0), or when it needs no carry (the person left, or no policy covers them next year); the daily beat (`hr-leave-close-years`, 04:50 UTC, after accrual) re-runs every ended year with a balance that is not. It looks back 800 days, and always re-runs a year that ended in the last 35.
   - `close_year_for_balance` re-runs the rule for one balance; PR B calls it when a request of a closed year is decided late.
-- **Notification.** `hr.year-close` (category `hr`) goes to the holders of `hr.leave-balance.update`. A routine run tells HR only of a deferral or overdrawn balances, once each.
+- **Scope.** Year close is school-wide and idempotent: a campus-scoped holder of `hr.leave-balance.update` closes the whole school's year.
+- **Notification.** `hr.year-close` (category `hr`) goes to the holders of `hr.leave-balance.update`. A routine run tells HR only of a deferral, overdrawn balances or balances that failed, once each.
 
 **Known behaviour.** Monthly accrual (`quota x completed months / 12`) on a session shorter than 12 months never reaches the full quota. The plan mandates it; HR tops the balance up with `:adjust`.
 
