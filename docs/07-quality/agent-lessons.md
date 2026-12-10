@@ -724,6 +724,11 @@
 - **Mistake.** `FailureIsolationTests` patched `_close_balance` to raise `RuntimeError`. A Python exception never aborts the Postgres transaction, so the test still passed with the per-balance savepoint removed (hr-leave PR A, change-reviewer on `2e8aaf65`).
 - **Check.** To prove a savepoint isolates a failure, make the failure a real database error (`cursor.execute("SELECT 1/0")`, or an `IntegrityError`), run it both before and after the unit that must survive, and state the result the test gets without the savepoint.
 
+### L132. A permission check reads validated data, never raw `request.data`
+
+- **Mistake.** `PATCH /hr-settings` refused `hr_staff` a leave year change when `"leave_year" in request.data`. A form body (`leave_year.basis=fiscal`) has no such key, but DRF's nested serializer still parses it, so the check was skipped (hr-leave PR A review, fixed in `d0240f5d`). Security-relevant.
+- **Check.** Decide a field-level permission after `is_valid()`, on `validated_data`, and only when the value actually changes. Pin `parser_classes = [JSONParser]` on a route that has no use for form bodies. Test it with a form-encoded body.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
