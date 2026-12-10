@@ -18,7 +18,11 @@ from django.utils import timezone
 
 from apps.attendance.models import LeaveApproval, LeaveRequest, LeaveStatus
 from apps.hr_leave import notifications
-from apps.hr_leave.leave_requests.eligibility import alive_approvals, current_step
+from apps.hr_leave.leave_requests.eligibility import (
+    alive_approvals,
+    current_step,
+    subject_of,
+)
 from apps.hr_leave.leave_requests.steps import eligible_user_ids, manager_user_id
 from apps.hr_leave.settings.services import hr_settings
 from core.rbac.models import UserRole
@@ -87,7 +91,7 @@ def coverage_today(today: datetime.date) -> list[LeaveRequest]:
 
 def _excluding_people_of(request: LeaveRequest, user_ids: set[uuid.UUID]) -> list[uuid.UUID]:
     """``user_ids`` without the subject and the submitter, in a stable order."""
-    own = {request.staff.user_id, request.submitted_by}
+    own = {subject_of(request).user_id, request.submitted_by}
     return sorted(user_ids - own)
 
 
