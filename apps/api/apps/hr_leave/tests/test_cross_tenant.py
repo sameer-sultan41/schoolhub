@@ -44,6 +44,7 @@ LEAVE_TYPES = "/api/v1/leave-types"
 LEAVE_POLICIES = "/api/v1/leave-policies"
 LEAVE_BALANCES = "/api/v1/leave-balances"
 STAFF_LEAVE_REQUESTS = "/api/v1/staff-leave-requests"
+LOP_SUMMARY = "/api/v1/lop-summary"
 
 
 class HrCrossTenantTestCase(HrAPITestCase):
@@ -381,3 +382,48 @@ class StaffLeaveRequestCrossTenantTests(HrCrossTenantTestCase):
 
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIn(field, self.field_errors(response))
+
+
+class LopSummaryCrossTenantTests(HrCrossTenantTestCase):
+    def test_lop_summary_cross_tenant_404(self) -> None:
+        """`/lop-summary` has no path id to 404 on, so this asserts isolation: another school's
+        approved unpaid leave in the range, even naming its campus, is never listed."""
+        with tenant_context(self.other.id):
+            campus = CampusFactory(tenant=self.other)
+            staff = StaffFactory(tenant=self.other, campus=campus)
+            unpaid = LeaveTypeFactory(tenant=self.other, is_paid=False)
+            LeaveRequest.objects.create(
+                tenant=self.other,
+                requester_type=RequesterType.STAFF,
+                staff=staff,
+                leave_type=unpaid,
+                start_date=datetime.date(2026, 1, 5),
+                end_date=datetime.date(2026, 1, 9),
+                days_count=Decimal("5.0"),
+                reason="Theirs.",
+                submitted_by=uuid.uuid4(),
+                status=LeaveStatus.APPROVED,
+            )
+        january = {"start_date": "2026-01-01", "end_date": "2026-01-31"}
+
+        for params in (january, {**january, "campus": str(campus.pk)}):
+            with self.subTest(params=params):
+                response = self.client.get(LOP_SUMMARY, params)
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+                self.assertEqual(response.json()["data"], [])
+
+
+class StaffHistoryCrossTenantTests(HrCrossTenantTestCase):
+    def test_staff_history_cross_tenant_404(self) -> None:
+        self.allow("staff.staff.view")
+        with tenant_context(self.other.id):
+            staff = StaffFactory(tenant=self.other, campus=CampusFactory(tenant=self.other))
+
+        response = self.client.get(f"/api/v1/staff/{staff.pk}/history")
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            self.client.get(f"/api/v1/staff/{self.staff.pk}/history").status_code,
+            status.HTTP_200_OK,
+        )

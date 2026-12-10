@@ -8615,6 +8615,78 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedLedgerEntryList'
           description: ''
+  /api/v1/lop-summary:
+    get:
+      operationId: lop_summary_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Approved unpaid leave days per staff member in a date range (payroll
+        input)
+      parameters:
+      - in: query
+        name: campus
+        schema:
+          type: string
+          format: uuid
+        description: Only staff of this campus.
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+        required: true
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        required: true
+      tags:
+      - lop-summary
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LopRow'
+          description: ''
   /api/v1/marks:
     get:
       operationId: marks_list
@@ -16256,6 +16328,65 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/staff/{id}/history:
+    get:
+      operationId: staff_history_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: A staff member's history timeline, oldest first
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffHistoryEvent'
+          description: ''
   /api/v1/staff/{id}:exit:
     post:
       operationId: staff_:exit_create
@@ -20852,6 +20983,30 @@ components:
       description: |-
         * `daily` - daily
         * `period` - period
+    AttendanceMonthDetail:
+      type: object
+      description: Days per staff attendance status in the month that starts on the
+        event's `date`.
+      properties:
+        present:
+          type: integer
+        absent:
+          type: integer
+        late:
+          type: integer
+        half_day:
+          type: integer
+        on_leave:
+          type: integer
+        holiday:
+          type: integer
+      required:
+      - absent
+      - half_day
+      - holiday
+      - late
+      - on_leave
+      - present
     AttendanceReportQuery:
       type: object
       description: |-
@@ -21544,6 +21699,36 @@ components:
           format: uuid
       required:
       - kind
+    ChangeDetail:
+      type: object
+      description: A designation or department change, as the staff record's audit
+        row holds it.
+      properties:
+        from_id:
+          type: string
+          format: uuid
+          nullable: true
+        from_name:
+          type: string
+          nullable: true
+        to_id:
+          type: string
+          format: uuid
+          nullable: true
+        to_name:
+          type: string
+          nullable: true
+        changed_by:
+          type: string
+          format: uuid
+          nullable: true
+          description: users(id) of the editor.
+      required:
+      - changed_by
+      - from_id
+      - from_name
+      - to_id
+      - to_name
     ChangePassword:
       type: object
       properties:
@@ -22551,6 +22736,25 @@ components:
       - name
       - type
       - value
+    DocumentDetail:
+      type: object
+      properties:
+        document_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        document_type:
+          type: string
+        expires_at:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - document_id
+      - document_type
+      - expires_at
+      - title
     DocumentVerificationDecisionEnum:
       enum:
       - verified
@@ -23264,6 +23468,17 @@ components:
         * `resigned` - resigned
         * `retired` - retired
         * `terminated` - terminated
+    ExitedDetail:
+      type: object
+      properties:
+        reason:
+          type: string
+          nullable: true
+        employment_status:
+          $ref: '#/components/schemas/EmploymentStatusEnum'
+      required:
+      - employment_status
+      - reason
     Expense:
       type: object
       properties:
@@ -25387,6 +25602,13 @@ components:
           minimum: 1
       required:
       - provider
+    JoinedDetail:
+      type: object
+      properties:
+        employee_number:
+          type: string
+      required:
+      - employee_number
     LatestResultCard:
       type: object
       properties:
@@ -25585,6 +25807,34 @@ components:
           type: string
           nullable: true
           maxLength: 500
+    LeaveDetail:
+      type: object
+      properties:
+        leave_request_id:
+          type: string
+          format: uuid
+        leave_type_id:
+          type: string
+          format: uuid
+        leave_type_name:
+          type: string
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        days_count:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+      required:
+      - days_count
+      - end_date
+      - leave_request_id
+      - leave_type_id
+      - leave_type_name
+      - start_date
     LeavePolicy:
       type: object
       properties:
@@ -26119,6 +26369,31 @@ components:
       oneOf:
       - $ref: '#/components/schemas/SignedInResponse'
       - $ref: '#/components/schemas/MfaChallengeResponse'
+    LopRow:
+      type: object
+      properties:
+        staff_id:
+          type: string
+          format: uuid
+        employee_number:
+          type: string
+        full_name:
+          type: string
+        unpaid_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+        request_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - employee_number
+      - full_name
+      - request_ids
+      - staff_id
+      - unpaid_days
     ManualJournal:
       type: object
       description: '`POST /ledger-entries:post-journal` — §8''s hand-written journal
@@ -33969,6 +34244,28 @@ components:
       - direction
       - enabled_locales
       - timezone
+    QualificationDetail:
+      type: object
+      properties:
+        qualification_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        qualification_type:
+          $ref: '#/components/schemas/QualificationTypeEnum'
+        institution:
+          type: string
+          nullable: true
+        year_awarded:
+          type: integer
+          nullable: true
+      required:
+      - institution
+      - qualification_id
+      - qualification_type
+      - title
+      - year_awarded
     QualificationTypeEnum:
       enum:
       - degree
@@ -35877,6 +36174,26 @@ components:
       - staff_name
       - status
       - updated_at
+    StaffAttendanceMonthEvent:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/StaffAttendanceMonthEventKindEnum'
+        date:
+          type: string
+          format: date
+          description: The first day of the month.
+        detail:
+          $ref: '#/components/schemas/AttendanceMonthDetail'
+      required:
+      - date
+      - detail
+      - kind
+    StaffAttendanceMonthEventKindEnum:
+      enum:
+      - attendance_month
+      type: string
+      description: '* `attendance_month` - attendance_month'
     StaffAttendanceSourceEnum:
       enum:
       - manual
@@ -35916,6 +36233,44 @@ components:
           format: time
       required:
       - check_out_time
+    StaffDepartmentChangedEvent:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/StaffDepartmentChangedEventKindEnum'
+        date:
+          type: string
+          format: date
+        detail:
+          $ref: '#/components/schemas/ChangeDetail'
+      required:
+      - date
+      - detail
+      - kind
+    StaffDepartmentChangedEventKindEnum:
+      enum:
+      - department_changed
+      type: string
+      description: '* `department_changed` - department_changed'
+    StaffDesignationChangedEvent:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/StaffDesignationChangedEventKindEnum'
+        date:
+          type: string
+          format: date
+        detail:
+          $ref: '#/components/schemas/ChangeDetail'
+      required:
+      - date
+      - detail
+      - kind
+    StaffDesignationChangedEventKindEnum:
+      enum:
+      - designation_changed
+      type: string
+      description: '* `designation_changed` - designation_changed'
     StaffDocument:
       type: object
       properties:
@@ -35980,6 +36335,65 @@ components:
       - verification_status
       - verified_at
       - verified_by
+    StaffDocumentAddedEvent:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/StaffDocumentAddedEventKindEnum'
+        date:
+          type: string
+          format: date
+        detail:
+          $ref: '#/components/schemas/DocumentDetail'
+      required:
+      - date
+      - detail
+      - kind
+    StaffDocumentAddedEventKindEnum:
+      enum:
+      - document_added
+      type: string
+      description: '* `document_added` - document_added'
+    StaffExitedEvent:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/StaffExitedEventKindEnum'
+        date:
+          type: string
+          format: date
+        detail:
+          $ref: '#/components/schemas/ExitedDetail'
+      required:
+      - date
+      - detail
+      - kind
+    StaffExitedEventKindEnum:
+      enum:
+      - exited
+      type: string
+      description: '* `exited` - exited'
+    StaffHistoryEvent:
+      oneOf:
+      - $ref: '#/components/schemas/StaffJoinedEvent'
+      - $ref: '#/components/schemas/StaffDesignationChangedEvent'
+      - $ref: '#/components/schemas/StaffDepartmentChangedEvent'
+      - $ref: '#/components/schemas/StaffQualificationAddedEvent'
+      - $ref: '#/components/schemas/StaffDocumentAddedEvent'
+      - $ref: '#/components/schemas/StaffLeaveApprovedEvent'
+      - $ref: '#/components/schemas/StaffAttendanceMonthEvent'
+      - $ref: '#/components/schemas/StaffExitedEvent'
+      discriminator:
+        propertyName: kind
+        mapping:
+          joined: '#/components/schemas/StaffJoinedEvent'
+          designation_changed: '#/components/schemas/StaffDesignationChangedEvent'
+          department_changed: '#/components/schemas/StaffDepartmentChangedEvent'
+          qualification_added: '#/components/schemas/StaffQualificationAddedEvent'
+          document_added: '#/components/schemas/StaffDocumentAddedEvent'
+          leave_approved: '#/components/schemas/StaffLeaveApprovedEvent'
+          attendance_month: '#/components/schemas/StaffAttendanceMonthEvent'
+          exited: '#/components/schemas/StaffExitedEvent'
     StaffImportRequest:
       type: object
       description: |-
@@ -35994,6 +36408,25 @@ components:
           format: uri
       required:
       - file
+    StaffJoinedEvent:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/StaffJoinedEventKindEnum'
+        date:
+          type: string
+          format: date
+        detail:
+          $ref: '#/components/schemas/JoinedDetail'
+      required:
+      - date
+      - detail
+      - kind
+    StaffJoinedEventKindEnum:
+      enum:
+      - joined
+      type: string
+      description: '* `joined` - joined'
     StaffLeaveAdminDecision:
       type: object
       description: 'The body of `:decide-as-admin`: the decision, and a note saying
@@ -36076,6 +36509,25 @@ components:
       - level
       - note
       - step_kind
+    StaffLeaveApprovedEvent:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/StaffLeaveApprovedEventKindEnum'
+        date:
+          type: string
+          format: date
+        detail:
+          $ref: '#/components/schemas/LeaveDetail'
+      required:
+      - date
+      - detail
+      - kind
+    StaffLeaveApprovedEventKindEnum:
+      enum:
+      - leave_approved
+      type: string
+      description: '* `leave_approved` - leave_approved'
     StaffLeaveBulkApprove:
       type: object
       properties:
@@ -36456,6 +36908,25 @@ components:
       - verification_status
       - verified_at
       - verified_by
+    StaffQualificationAddedEvent:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/StaffQualificationAddedEventKindEnum'
+        date:
+          type: string
+          format: date
+        detail:
+          $ref: '#/components/schemas/QualificationDetail'
+      required:
+      - date
+      - detail
+      - kind
+    StaffQualificationAddedEventKindEnum:
+      enum:
+      - qualification_added
+      type: string
+      description: '* `qualification_added` - qualification_added'
     StaffRegisterEntry:
       type: object
       description: One active staff member on the staff register, with their record

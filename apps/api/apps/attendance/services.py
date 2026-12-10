@@ -62,7 +62,7 @@ from core.tenancy.models import TenantSettings
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from django.db.models import QuerySet
 
@@ -1191,10 +1191,48 @@ def leave_days_between(
     half of *a* day, and applying it to a range would silently mean "half of every
     day in it", which no caller means and §6 does not describe.
     """
-    count = Decimal(len(_working_dates(start, end, campus_id=campus_id)))
-    if count == 1 and day_part != DayPart.FULL:
+    return _leave_days(len(_working_dates(start, end, campus_id=campus_id)), day_part)
+
+
+def _leave_days(working_days: int, day_part: str) -> Decimal:
+    """The half-day rule over a request's working-day count, shared by both callers."""
+    if working_days == 1 and day_part != DayPart.FULL:
         return Decimal("0.5")
-    return count
+    return Decimal(working_days)
+
+
+class LeaveSpan(NamedTuple):
+    start: datetime.date
+    end: datetime.date
+    day_part: str
+    campus_id: uuid.UUID | None
+
+
+def leave_days_inside(
+    spans: Sequence[LeaveSpan], *, start: datetime.date, end: datetime.date
+) -> list[Decimal]:
+    """Each span's `leave_days_between` share that falls from `start` to `end`, in one read.
+
+    A report over many requests (hr-leave's LOP summary) would otherwise read the
+    settings once per request. The share is the span's days times the fraction of its
+    working days inside the range, so the half-day rule still reads the whole span.
+    """
+    if not spans:
+        return []
+    dates = [
+        [span.start + datetime.timedelta(days=n) for n in range((span.end - span.start).days + 1)]
+        for span in spans
+    ]
+    answers = calendar.working_day_map(
+        (day, span.campus_id) for span, days in zip(spans, dates, strict=True) for day in days
+    )
+    shares = []
+    for span, days in zip(spans, dates, strict=True):
+        working = [day for day in days if answers[(day, span.campus_id)][0]]
+        inside = sum(1 for day in working if start <= day <= end)
+        whole = _leave_days(len(working), span.day_part)
+        shares.append(whole * inside / len(working) if working else Decimal(0))
+    return shares
 
 
 def assert_may_request_for_student(*, user, student: Student) -> None:

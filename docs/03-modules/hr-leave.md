@@ -100,7 +100,7 @@ flowchart TD
 
 ### 7.3 Payroll integration (leave → deductions)
 
-For each payroll period, fees-finance requests the LOP summary: approved unpaid-leave days + absence days HR has marked as LOP, per staff member. The figure is frozen when the payroll run is processed; later corrections flow into the next period as adjustments. See [`fees-finance.md`](fees-finance.md) §7.4.
+For each payroll period, fees-finance requests the LOP summary (`/lop-summary` for the period's dates): approved unpaid-leave days per staff member. HR turns an uninformed absence into LOP by filing an unpaid request on the person's behalf. The figure is frozen when the payroll run is processed; later corrections flow into the next period as adjustments. See [`fees-finance.md`](fees-finance.md) §7.4.
 
 ## 8. User Journeys
 
@@ -203,8 +203,8 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
   - `POST /staff-leave-requests/{id}:cancel` — key `.update`; the requester, or a `.manage` holder over the row.
   - `POST /staff-leave-requests/{id}:reassign` (`{assignee_user_id, reason}`) · `:decide-as-admin` (`{approve, note}`) · `:revoke` (`{reason}`, an approved request only — a pending one is cancelled instead (422); audited with before and after) — key `.manage`.
   - `GET /staff-leave-requests/{id}/approvals` — step history · `GET /staff-leave-requests/{id}/attachment:download`
-- `GET /api/v1/payroll-periods/{period}/lop-summary` — payroll input (read by fees-finance; permission `hr.report.view`)
-- `GET /api/v1/staff/{id}/history` — staff history timeline
+- `GET /api/v1/lop-summary?start_date=&end_date=&campus=` — payroll input (read by fees-finance; permission `hr.report.view`, scoped by the staff member's campus). Replaces the earlier `/payroll-periods/{period}/lop-summary`: payroll runs are shaped by `period_start`/`period_end` and an optional campus, not by a period id. One row per staff member: `staff_id`, `employee_number`, `full_name`, `unpaid_days` (approved unpaid-type working days inside the range; a half day counts 0.5) and `request_ids`. A range longer than 62 days or ending before it starts is a 400
+- `GET /api/v1/staff/{id}/history` — staff history timeline, oldest first; key `hr.staff-history.view`, and the staff row must also be readable under `staff.staff.view` (404 otherwise). Each event is `{kind, date, detail}` with `kind` one of `joined`, `designation_changed`, `department_changed`, `qualification_added`, `document_added`, `leave_approved`, `attendance_month` (the last 12 months) or `exited`
 - Year close runs as a background job (202 + job resource), and a daily sweep catches up any ended, unclosed year (§7.2).
 
 ## 17. Integration Requirements
@@ -280,3 +280,5 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - **Escalation** (`hr.leave-escalation`, in-app and email). A pending staff request whose current step has waited a positive multiple of `escalation_days` (`hr_settings()`, default 3) is escalated: day 3, 6, 9, never 4. The wait counts from the previous step's decision date, else the request's creation date. Recipients are the step's eligible users (`steps.eligible_user_ids`, the same rule as the queue) plus `hr_staff`, never the subject or the submitter.
 - **Coverage** (`hr.leave-coverage`, in-app). On the day an approved staff request starts, the subject's `reports_to` user (when active) and the `school_admin` holders are told once; a repeat run sends nothing.
 - **Schedule.** `remind_pending_leave` (05:00 UTC) and `notify_leave_coverage` (05:10 UTC) are daily beat sweeps through `for_each_tenant`, skipping a school with `module.hr` off. Both are idempotent: an escalation notice is keyed on the step and the wait (day 6 still follows day 3), and a coverage notice on the request, so a redelivered or re-run sweep sends nothing twice. A day the beat misses is not caught up, and coverage is not sent for a request approved after the 05:10 UTC run on its start day.
+- **LOP summary** (`lop/`, `GET /lop-summary`). Approved requests of an unpaid type (`is_paid = false`) overlapping the range, counted per staff member. Only the working days inside the range count: a request from 30 January to 2 February gives two days to January and two to February. The days come from `attendance.services.leave_days_inside`, which shares `leave_days_between`'s calendar and half-day rule and reads the settings once for the whole report. The range is at most `MAX_LOP_RANGE_DAYS` (62) days. Freezing the figure at payroll run is deferred with payroll.
+- **Staff history** (`staff_history/`, `GET /staff/{id}/history`). A discriminated union per ADR-0022. Designation and department changes come from the `update` audit rows of `PATCH /staff/{id}` (their `*_id` and `*_name` before and after), so a change made before auditing, or outside that endpoint, is not shown. Qualification and document events appear only when the caller also holds `staff.qualification.view` or `staff.document.view` for that staff member. The timeline makes five queries whatever the number of events.

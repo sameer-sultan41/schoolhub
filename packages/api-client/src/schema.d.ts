@@ -3779,6 +3779,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lop-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Approved unpaid leave days per staff member in a date range (payroll input)
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["lop_summary_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/marks": {
         parameters: {
             query?: never;
@@ -7445,6 +7498,59 @@ export interface paths {
         patch: operations["staff_partial_update"];
         trace?: never;
     };
+    "/api/v1/staff/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A staff member's history timeline, oldest first
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["staff_history_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/{id}:exit": {
         parameters: {
             query?: never;
@@ -9557,6 +9663,15 @@ export interface components {
          * @enum {string}
          */
         AttendanceModeEnum: "daily" | "period";
+        /** @description Days per staff attendance status in the month that starts on the event's `date`. */
+        AttendanceMonthDetail: {
+            present: number;
+            absent: number;
+            late: number;
+            half_day: number;
+            on_leave: number;
+            holiday: number;
+        };
         /**
          * @description Query parameters for `GET /reports/attendance-summary` (§13, §16).
          *
@@ -9883,6 +9998,20 @@ export interface components {
             kind: components["schemas"]["LeaveApprovalStepKindEnum"];
             /** Format: uuid */
             role_id?: string;
+        };
+        /** @description A designation or department change, as the staff record's audit row holds it. */
+        ChangeDetail: {
+            /** Format: uuid */
+            from_id: string | null;
+            from_name: string | null;
+            /** Format: uuid */
+            to_id: string | null;
+            to_name: string | null;
+            /**
+             * Format: uuid
+             * @description users(id) of the editor.
+             */
+            changed_by: string | null;
         };
         ChangePassword: {
             current_password: string;
@@ -10342,6 +10471,14 @@ export interface components {
             value: string;
             keep_after_verification: boolean;
         };
+        DocumentDetail: {
+            /** Format: uuid */
+            document_id: string;
+            title: string;
+            document_type: string;
+            /** Format: date */
+            expires_at: string | null;
+        };
         /**
          * @description * `verified` - verified
          *     * `rejected` - rejected
@@ -10686,6 +10823,10 @@ export interface components {
          * @enum {string}
          */
         ExitTypeEnum: "resigned" | "retired" | "terminated";
+        ExitedDetail: {
+            reason: string | null;
+            employment_status: components["schemas"]["EmploymentStatusEnum"];
+        };
         Expense: {
             /** Format: uuid */
             readonly id: string;
@@ -11685,6 +11826,9 @@ export interface components {
             provider: components["schemas"]["VoucherProviderEnum"];
             validity_days?: number;
         };
+        JoinedDetail: {
+            employee_number: string;
+        };
         LatestResultCard: {
             exam_name: string;
             /** Format: decimal */
@@ -11783,6 +11927,19 @@ export interface components {
          */
         LeaveDecision: {
             note?: string | null;
+        };
+        LeaveDetail: {
+            /** Format: uuid */
+            leave_request_id: string;
+            /** Format: uuid */
+            leave_type_id: string;
+            leave_type_name: string;
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string;
+            /** Format: decimal */
+            days_count: string;
         };
         LeavePolicy: {
             /** Format: uuid */
@@ -12038,6 +12195,15 @@ export interface components {
             school?: string;
         };
         LoginResponse: components["schemas"]["SignedInResponse"] | components["schemas"]["MfaChallengeResponse"];
+        LopRow: {
+            /** Format: uuid */
+            staff_id: string;
+            employee_number: string;
+            full_name: string;
+            /** Format: decimal */
+            unpaid_days: string;
+            request_ids: string[];
+        };
         /** @description `POST /ledger-entries:post-journal` — §8's hand-written journal entry. */
         ManualJournal: {
             /** Format: date */
@@ -15770,6 +15936,14 @@ export interface components {
             timezone: string;
             direction: components["schemas"]["TextDirectionEnum"];
         };
+        QualificationDetail: {
+            /** Format: uuid */
+            qualification_id: string;
+            title: string;
+            qualification_type: components["schemas"]["QualificationTypeEnum"];
+            institution: string | null;
+            year_awarded: number | null;
+        };
         /**
          * @description * `degree` - Degree
          *     * `diploma` - Diploma
@@ -16623,6 +16797,24 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        StaffAttendanceMonthEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "attendance_month";
+            /**
+             * Format: date
+             * @description The first day of the month.
+             */
+            date: string;
+            detail: components["schemas"]["AttendanceMonthDetail"];
+        };
+        /**
+         * @description * `attendance_month` - attendance_month
+         * @enum {string}
+         */
+        StaffAttendanceMonthEventKindEnum: "attendance_month";
         /**
          * @description * `manual` - Manual
          *     * `self` - Self check-in
@@ -16647,6 +16839,36 @@ export interface components {
             /** Format: time */
             check_out_time: string;
         };
+        StaffDepartmentChangedEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "department_changed";
+            /** Format: date */
+            date: string;
+            detail: components["schemas"]["ChangeDetail"];
+        };
+        /**
+         * @description * `department_changed` - department_changed
+         * @enum {string}
+         */
+        StaffDepartmentChangedEventKindEnum: "department_changed";
+        StaffDesignationChangedEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "designation_changed";
+            /** Format: date */
+            date: string;
+            detail: components["schemas"]["ChangeDetail"];
+        };
+        /**
+         * @description * `designation_changed` - designation_changed
+         * @enum {string}
+         */
+        StaffDesignationChangedEventKindEnum: "designation_changed";
         StaffDocument: {
             /** Format: uuid */
             readonly id: string;
@@ -16673,6 +16895,37 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        StaffDocumentAddedEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "document_added";
+            /** Format: date */
+            date: string;
+            detail: components["schemas"]["DocumentDetail"];
+        };
+        /**
+         * @description * `document_added` - document_added
+         * @enum {string}
+         */
+        StaffDocumentAddedEventKindEnum: "document_added";
+        StaffExitedEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "exited";
+            /** Format: date */
+            date: string;
+            detail: components["schemas"]["ExitedDetail"];
+        };
+        /**
+         * @description * `exited` - exited
+         * @enum {string}
+         */
+        StaffExitedEventKindEnum: "exited";
+        StaffHistoryEvent: components["schemas"]["StaffJoinedEvent"] | components["schemas"]["StaffDesignationChangedEvent"] | components["schemas"]["StaffDepartmentChangedEvent"] | components["schemas"]["StaffQualificationAddedEvent"] | components["schemas"]["StaffDocumentAddedEvent"] | components["schemas"]["StaffLeaveApprovedEvent"] | components["schemas"]["StaffAttendanceMonthEvent"] | components["schemas"]["StaffExitedEvent"];
         /**
          * @description `POST /staff-imports` (multipart) — mirrors StudentImportRequestSerializer:
          *
@@ -16684,6 +16937,21 @@ export interface components {
             /** Format: uri */
             file: string;
         };
+        StaffJoinedEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "joined";
+            /** Format: date */
+            date: string;
+            detail: components["schemas"]["JoinedDetail"];
+        };
+        /**
+         * @description * `joined` - joined
+         * @enum {string}
+         */
+        StaffJoinedEventKindEnum: "joined";
         /** @description The body of `:decide-as-admin`: the decision, and a note saying why (required). */
         StaffLeaveAdminDecision: {
             approve: boolean;
@@ -16718,6 +16986,21 @@ export interface components {
             readonly decided_at: string | null;
             readonly note: string | null;
         };
+        StaffLeaveApprovedEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "leave_approved";
+            /** Format: date */
+            date: string;
+            detail: components["schemas"]["LeaveDetail"];
+        };
+        /**
+         * @description * `leave_approved` - leave_approved
+         * @enum {string}
+         */
+        StaffLeaveApprovedEventKindEnum: "leave_approved";
         StaffLeaveBulkApprove: {
             ids: string[];
             note?: string | null;
@@ -16877,6 +17160,21 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        StaffQualificationAddedEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "qualification_added";
+            /** Format: date */
+            date: string;
+            detail: components["schemas"]["QualificationDetail"];
+        };
+        /**
+         * @description * `qualification_added` - qualification_added
+         * @enum {string}
+         */
+        StaffQualificationAddedEventKindEnum: "qualification_added";
         /** @description One active staff member on the staff register, with their record for that date if marked. */
         StaffRegisterEntry: {
             /** Format: uuid */
@@ -24404,6 +24702,30 @@ export interface operations {
             };
         };
     };
+    lop_summary_list: {
+        parameters: {
+            query: {
+                /** @description Only staff of this campus. */
+                campus?: string;
+                end_date: string;
+                start_date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LopRow"][];
+                };
+            };
+        };
+    };
     marks_list: {
         parameters: {
             query?: {
@@ -30144,6 +30466,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Staff"];
+                };
+            };
+        };
+    };
+    staff_history_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffHistoryEvent"][];
                 };
             };
         };
