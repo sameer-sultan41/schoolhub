@@ -366,3 +366,133 @@ class LeadRouteIsolationTests(AdmissionsCrossTenantTestCase):
             self.assertTrue(Lead.objects.filter(phone=self.foreign.phone).exists())
         with tenant_context(self.other.id):
             self.assertEqual(Lead.objects.filter(phone=self.foreign.phone).count(), 1)
+
+
+class ApplicationRouteIsolationTests(AdmissionsCrossTenantTestCase):
+    """Every `/applications` route: a foreign application is 404, never 403."""
+
+    URL = "/api/v1/applications"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.foreign = self.other_rows[Application]
+        self.own = self.own_rows[Application]
+
+    def test_the_list_never_contains_another_tenants_application(self) -> None:
+        ids = {row["id"] for row in self.client.get(self.URL).json()["data"]}
+
+        self.assertIn(str(self.own.pk), ids)
+        self.assertNotIn(str(self.foreign.pk), ids)
+
+    def test_reading_or_patching_another_tenants_application_is_404(self) -> None:
+        url = f"{self.URL}/{self.foreign.pk}"
+
+        self.assertEqual(self.client.get(url).status_code, 404)
+        response = self.client.patch(url, {"applicant_name": "Leaked"}, format="json")
+        self.assertEqual(response.status_code, 404)
+
+    def test_every_colon_action_on_another_tenants_application_is_404(self) -> None:
+        for verb, body in (
+            ("submit", {}),
+            ("withdraw", {"reason": "Leaked"}),
+            ("review", {"review_notes": "Leaked"}),
+            ("reissue-token", {}),
+        ):
+            with self.subTest(verb=verb):
+                response = self.client.post(
+                    f"{self.URL}/{self.foreign.pk}:{verb}", body, format="json"
+                )
+                self.assertEqual(response.status_code, 404)
+                self.assertNotIn("token", response.json().get("data") or {})
+        with tenant_context(self.other.id):
+            self.foreign.refresh_from_db()
+        self.assertEqual(self.foreign.status, "draft")
+        self.assertEqual(self.foreign.public_token, "")
+        self.assertEqual(self.foreign.review_notes, "")
+
+    def test_creating_against_another_tenants_campaign_class_or_campus_is_rejected(self) -> None:
+        own_campaign = self.own_rows[AdmissionCampaign]
+        base = {
+            "admission_campaign_id": str(own_campaign.pk),
+            "applicant_name": "Ali",
+            "applicant_dob": "2020-05-01",
+            "guardian_name": "Sara",
+            "guardian_phone": "+923001112233",
+            "class_id": str(self.own.school_class_id),
+        }
+        for body in (
+            {**base, "admission_campaign_id": str(self.other_rows[AdmissionCampaign].pk)},
+            {**base, "class_id": str(self.foreign.school_class_id)},
+            {**base, "campus_id": str(self.foreign.campus_id)},
+        ):
+            with self.subTest(body=body):
+                response = self.client.post(self.URL, body, format="json")
+                self.assertEqual(response.status_code, 400)
+        with tenant_context(self.other.id):
+            self.assertEqual(Application.objects.count(), 1)
+
+    def test_a_foreign_application_with_the_same_applicant_is_not_a_duplicate(self) -> None:
+        with tenant_context(self.tenant.id):
+            Application.objects.filter(pk=self.own.pk).update(
+                applicant_name=self.foreign.applicant_name,
+                applicant_dob=self.foreign.applicant_dob,
+                guardian_phone=self.foreign.guardian_phone,
+            )
+
+        response = self.client.post(f"{self.URL}/{self.own.pk}:submit", format="json")
+
+        self.assertEqual(response.status_code, 200, response.json())
+        self.assertEqual(response.json()["meta"]["duplicates"], [])
+
+
+class ApplicationDocumentRouteIsolationTests(AdmissionsCrossTenantTestCase):
+    """Every `/application-documents` route: a foreign document is 404, never 403."""
+
+    URL = "/api/v1/application-documents"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.foreign = self.other_rows[ApplicationDocument]
+        self.own = self.own_rows[ApplicationDocument]
+
+    def test_the_list_never_contains_another_tenants_document(self) -> None:
+        everything = {row["id"] for row in self.client.get(self.URL).json()["data"]}
+        by_foreign_application = self.client.get(
+            self.URL, {"application": str(self.other_rows[Application].pk)}
+        ).json()["data"]
+
+        self.assertIn(str(self.own.pk), everything)
+        self.assertNotIn(str(self.foreign.pk), everything)
+        self.assertEqual(by_foreign_application, [])
+
+    def test_reading_another_tenants_document_is_404(self) -> None:
+        self.assertEqual(self.client.get(f"{self.URL}/{self.foreign.pk}").status_code, 404)
+
+    def test_verifying_or_rejecting_another_tenants_document_is_404(self) -> None:
+        for verb, body in (("verify", {}), ("reject", {"reason": "Leaked"})):
+            with self.subTest(verb=verb):
+                response = self.client.post(
+                    f"{self.URL}/{self.foreign.pk}:{verb}", body, format="json"
+                )
+                self.assertEqual(response.status_code, 404)
+        with tenant_context(self.other.id):
+            self.foreign.refresh_from_db()
+        self.assertEqual(self.foreign.verification_status, "pending")
+
+    def test_attaching_to_a_foreign_application_or_with_a_foreign_file_is_rejected(self) -> None:
+        with tenant_context(self.tenant.id):
+            own_file = FileFactory(tenant=self.tenant, purpose="admissions.application-document")
+        base = {
+            "application_id": str(self.own_rows[Application].pk),
+            "document_type": "photo",
+            "file_id": str(own_file.pk),
+        }
+        for body in (
+            {**base, "application_id": str(self.other_rows[Application].pk)},
+            {**base, "file_id": str(self.foreign.file_id)},
+        ):
+            with self.subTest(body=body):
+                response = self.client.post(self.URL, body, format="json")
+                self.assertEqual(response.status_code, 400)
+        with tenant_context(self.other.id):
+            self.assertEqual(ApplicationDocument.objects.count(), 1)
