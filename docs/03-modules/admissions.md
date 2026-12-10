@@ -53,7 +53,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 1. **Admission campaigns** — per session/campus with dates, target classes, seat targets, optional application fee, and website publishing.
 2. **Enquiry management** — multi-source capture (website form, walk-in, phone, referral, event) with owner assignment and status tracking.
 3. **Lead management** — enquiries promoted to leads with stage pipeline, follow-up scheduling, activity notes, and AI lead scoring (`AI-ADM-01`).
-4. **Applicant management & application forms** — configurable application form per campaign; public submission through the school website (see [`website-cms.md`](website-cms.md)) or staff entry; application-fee invoicing via fees-finance where configured.
+4. **Applicant management & application forms** — configurable application form per campaign; public submission through the school website (see [`website-cms.md`](website-cms.md)) or staff entry; application-fee invoicing via fees-finance where configured (deferred, D1: the fee is stored and shown, never invoiced).
 5. **Application review** — review queue with statuses, completeness checks, and reviewer notes.
 6. **Interview scheduling** — slots, interviewer assignment, reschedule/no-show handling, scoring and recommendations.
 7. **Document verification** — required-document checklist per campaign; upload, verify/reject with reasons; OCR-assisted extraction (`AI-ADM-03`).
@@ -79,8 +79,8 @@ flowchart TD
     B -- yes --> D[Lead created - owner assigned<br>AI-ADM-01 score attached]
     D --> F[Follow-ups until converted - application started]
     F --> G[Application submitted<br>public website or staff entry]
-    G --> H{Application fee configured?}
-    H -- yes --> I[Invoice via fees-finance<br>payment confirms submission]
+    G --> H{Application fee configured?<br>deferred, D1: always no}
+    H -. yes, deferred .-> I[Invoice via fees-finance<br>payment confirms submission]
     H -- no --> J[Status: under_review]
     I --> J
     J --> K[Document verification]
@@ -90,7 +90,7 @@ flowchart TD
     N -- reject/waitlist --> O[Applicant notified - waitlist ordered]
     N -- accept --> P[Offer sent - validity window]
     P --> Q{Offer confirmed in time?}
-    Q -- no --> R[Offer lapsed - waitlist promotion]
+    Q -- no --> R[Status: offer_lapsed - approvers told who is first on the waitlist<br>staff draft a new accept, D9]
     Q -- yes --> S[Enrollment handoff to student-management<br>student + enrollment created, decision linked]
 ```
 
@@ -133,7 +133,7 @@ flowchart TD
 
 - Campaign dates within the target `academic_sessions` window; applications accepted only while the campaign is open (late exceptions by permission, audited).
 - Duplicate protection: same applicant (name + DOB + guardian phone) flagged per campaign; duplicate enquiry merge by phone/email.
-- Application completeness (required fields + verified required documents) and application-fee payment (where configured) before a decision can be drafted.
+- Application completeness (required fields + verified required documents) and application-fee payment (where configured; deferred, D1, so no fee gate applies) before a decision can be drafted.
 - Decision drafter ≠ approver; one active decision per application; offer confirmation only within the validity window; accepts beyond the seat target require a warned, permissioned override (recommendation).
 - Public endpoints: tenant resolved from domain, rate-limited, CAPTCHA, `Idempotency-Key` required on submission.
 
@@ -158,8 +158,8 @@ Channels and delivery behavior follow [`notifications.md`](../02-architecture/no
 Filters: campaign, session, campus, class, source, stage, date range; exports CSV/XLSX/PDF; visibility per RBAC.
 
 1. **Funnel report** — enquiry → lead → application → interviewed → accepted → enrolled, with stage conversion rates.
-2. **Campaign performance** — per campaign/source: volumes, conversion, seat fill vs. target, application-fee income (via fees-finance).
-3. **Lead pipeline** — by owner, stage, score band, overdue follow-ups.
+2. **Campaign performance** — per campaign/source: volumes, conversion, seat fill vs. target, application-fee income (via fees-finance; deferred, D1).
+3. **Lead pipeline** — by owner, stage, score band (deferred with AI-ADM-01, D4), overdue follow-ups.
 4. **Application status register** — document/interview/decision state per application; **interview schedule & outcomes** per interviewer and date.
 5. **Waitlist report** — ordered waitlist per class with offer-lapse history.
 
@@ -199,6 +199,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST /api/v1/application-documents?application=&document_type=&verification_status=` · `POST /api/v1/application-documents/{id}:verify` / `:reject` (body `reason`) · `POST /api/v1/application-documents/{id}:download` (returns `{download_url}`)
 - `GET/POST /api/v1/interviews?date=&interviewer=&application=&status=` (`date` is a day in the school's timezone) · `POST /api/v1/interviews/{id}:reschedule` · `POST /api/v1/interviews/{id}:record-result` · `POST /api/v1/interviews/{id}:cancel` (no PATCH: a new time, interviewer or place is a `:reschedule`, which keeps the old booking)
 - `GET/POST /api/v1/admission-decisions?status=&campaign=&decision=&application=` (`?status=pending_approval` is the approver queue) · `POST /api/v1/admission-decisions/{id}:approve` (body `seat_override_reason`, needed past `seats_target`) · `POST /api/v1/admission-decisions/{id}:return` (body `comment`) · `POST /api/v1/admission-decisions/{id}:confirm-offer` — staff record the parent's acceptance at the desk · `POST /api/v1/admission-decisions/{id}:enroll` — triggers student-management handoff · `GET /api/v1/admission-decisions/{id}/guardian-candidates` — guardians with the application's guardian phone, for the enroll form to choose from (no PATCH or DELETE: a wrong draft is returned and drafted again)
+- `GET /api/v1/reports/admissions-{kind}` (`admissions.report.view`) and `POST` to the same path for an export (`admissions.report.export`, 202 + job), for `kind` = `funnel`, `campaign-performance`, `lead-pipeline`, `application-register`, `interview-outcomes`, `waitlist` (§13); filters `campaign_id`, `academic_session_id`, `campus_id`, `class_id`, `source`, `stage`, `date_from`, `date_to`, plus `format` (`csv`, `xlsx`, `pdf`) on the export
 - **Public (unauthenticated, domain-resolved tenant, rate-limited, CAPTCHA):** `GET /api/v1/public/admission-campaigns` · `POST /api/v1/public/enquiries` · `POST /api/v1/public/applications` (`Idempotency-Key` required) · `GET /api/v1/public/applications/{token}` (status tracking)
 
 ## 17. Integration Requirements
@@ -275,4 +276,9 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
       - **Documents.** Each live `verified` application document becomes a new `student.document` File (`core.files.services.copy_file`, server-side copy) and a `student_documents` row, typed by `DOCUMENT_TYPE_MAP`: `birth_certificate` as is, `photo` → `photo_id`, `transfer_certificate` → `prior_transfer_certificate`, `report_card` → `prior_report_card`, `id_document` and `guardian_id` → `other` titled "Applicant ID document" / "Guardian ID document", `other` keeping its title. Other types are titled with their admissions label. Any exception after a copy deletes every copied object before re-raising (`core.files.services.discard_copies`); a rollback after the service returns can still orphan them (`deferred-work.md`).
       - **Result.** The decision gets `enrolled_student_id` and `enrolled_at`, the application moves to `enrolled`, and the response is the decision (201). §10's `admission.enrolled` is the `enroll` audit entry on the decision (with `student_id`, `guardian_created` and any override reasons); §12 has no enrollment notice.
       - **`GET /admission-decisions/{id}/guardian-candidates`** (same key, no `students.student.create`) lists at most 20 guardians the caller may read whose phone equals the application's `guardian_phone` in E.164: guardian phones are stored as typed, so SQL narrows on the last seven digits and `normalize_phone` confirms each. Each row is `{id, first_name, last_name, phone, email, children_count}` (`email` `""` when unset; `children_count` counts live links). Nothing is linked automatically: staff pick one or send `new_guardian`.
+  - **Reports (§13).** `apps/api/apps/admissions/reports/` (`services.py`, `serializers.py`, `viewset.py`, `urls.py`). One path per kind, `/reports/admissions-<kind>`, so an unknown kind is a 404 and each kind documents its own row shape; one view class per kind over a shared `AdmissionReportView`. `GET` takes `admissions.report.view` and serves the rows inline, a 422 with `meta.row_limit` over 1,000 rows; `POST` to the same path takes `admissions.report.export` and always queues a job (`admissions.report-export`, task `apps.admissions.tasks.export_admissions_report_task`), as fees' `/reports/finance-summary` does. The job rebuilds the rows under the requester and the key the request was admitted on (`core/exports/scope.py`), renders them with `core.exports.tabular.render`, which writes a cell starting with `=`, `+`, `-`, `@` (or a tab or carriage return) with a leading apostrophe in CSV and XLSX, and stores a `ready` file of purpose `admissions.report-export`. Each export request is audited (`export` on the job, with `kind` and `format`), since the application register carries applicant and guardian names and phones.
+    - **Record scope.** Every table is read under the route's key through `scope_queryset` with the null campus meaning "every campus": applications by `campus_id`, interviews and decisions by their application's, campaigns by their own, and enquiries and leads, which have no campus, by their campaign's (one with no campaign is school-wide). An `own` grant reads nothing. Filters are applied after the scope, so they only narrow it; `campus_id` is an exact match, so a campus outside the caller's reach returns no rows (counts of 0), as in the fees and attendance reports, and school-wide rows drop out of a campus filter.
+    - **Filters (§13).** Each kind takes only its own (`services.FILTERS_BY_KIND`), and any other is a 400 on the field: `stage` is a lead stage for the lead pipeline and an application status for the register; the waitlist takes no source, stage or dates; interview outcomes take no source or stage. Dates are days in the school's timezone, on `created_at` (interviews: `scheduled_at`); a reversed range is a 400.
+    - **The kinds.** The funnel counts live enquiries, leads and non-draft applications, then the applications with a completed interview, an approved accept and the `enrolled` status; `conversion_rate` is against the stage before (null after an empty stage) and `overall_rate` against enquiries, as percentages to two places. Campaign performance gives each campaign in scope its volumes, `conversion_rate` (enrolled per application), `seats_target`, `seats_filled` (`seat_holders()`, campaign-wide) and `seat_fill_rate`, with no fee income (D1). The lead pipeline groups by owner and stage with overdue follow-ups (open stages past `next_follow_up_at`), and has no score band (D4). The register lists each application with its document counts by verification state, its latest non-rescheduled interview's status and score, and its standing decision (approved, else pending). Interview outcomes group by interviewer and school-local day, leaving out `rescheduled` rows. The waitlist lists approved `waitlisted` decisions on still-`waitlisted` applications by campaign, class and place, with the (campaign, class)'s `offer_lapsed` count and latest lapsed offer's expiry.
+    - **Query count.** Each kind runs a fixed number of queries (counts and grouped aggregates, per-application subqueries in the register), whatever the row count; `test_report_query_count_constant` compares 5 and 50 rows.
   - **Retention (ADR-0042 §8).** `soft_delete_application` soft-deletes the application, its documents, its interviews (a booked one is cancelled first) and the external (`recipient_email`) notifications stamped with the application's, its documents', its interviews' or its decisions' ids, and clears its tokens with `''`. Staff notifications stay. The `delivery_logs` rows of those notifications are not touched by the soft delete: they are meant to leave through the 12-month communications retention (`database-architecture.md` §5), which no job enforces yet, or through the `ON DELETE CASCADE` when a notification is hard-deleted. No purge path for applications exists yet, and no route deletes an application; any future delete route must go through `soft_delete_application`.

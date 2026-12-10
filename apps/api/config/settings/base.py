@@ -434,6 +434,8 @@ SPECTACULAR_SETTINGS = {
         "QuestionTypeEnum": "apps.examinations.models.QuestionType",
         "QuestionDifficultyEnum": "apps.examinations.models.QuestionDifficulty",
         "QuestionSourceEnum": "apps.examinations.models.QuestionSource",
+        # An enquiry's `source`, on the enquiry and the admissions reports' filter alike.
+        "EnquirySourceEnum": "apps.admissions.models.EnquirySource",
         # And for fees-finance. `LedgerReferenceType` in particular has to be
         # named: it is a polymorphic origin discriminator the TypeScript client
         # switches on, so a hash-suffixed name would make every consumer's
