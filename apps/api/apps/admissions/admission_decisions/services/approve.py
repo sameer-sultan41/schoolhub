@@ -14,6 +14,7 @@ stands, otherwise `under_review`, so nobody loses a waitlist place by accident.
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 
 from django.db import transaction
 from django.db.models import Max
@@ -46,6 +47,13 @@ OUTCOME_STATUS: dict[str, str] = {
     DecisionOutcome.REJECTED: ApplicationStatus.REJECTED,
     DecisionOutcome.WAITLISTED: ApplicationStatus.WAITLISTED,
 }
+
+
+@dataclass(frozen=True)
+class Approved:
+    decision: AdmissionDecision
+    #: The approved decision this one replaced (D7), now `superseded`; None when none stood.
+    superseded: AdmissionDecision | None
 
 
 class DrafterCannotApprove(Conflict):
@@ -109,7 +117,7 @@ def _standing_decision(application: Application) -> AdmissionDecision | None:
 @transaction.atomic
 def approve_decision(
     *, decision: AdmissionDecision, actor_id: uuid.UUID, seat_override_reason: str | None
-) -> AdmissionDecision:
+) -> Approved:
     """Approve a pending decision and move the application to its outcome.
 
     409 when the decision is no longer pending (a second approver lost the race), when
@@ -163,7 +171,7 @@ def approve_decision(
     decision.save()
     move(application, outcome, actor_id)
     announce_outcome(decision)
-    return decision
+    return Approved(decision, standing)
 
 
 @transaction.atomic

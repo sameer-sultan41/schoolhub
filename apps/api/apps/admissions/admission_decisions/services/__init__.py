@@ -6,6 +6,7 @@ decision rows.
 """
 
 from apps.admissions.admission_decisions.services.approve import (
+    Approved,
     DrafterCannotApprove,
     SeatTargetExceeded,
     approve_decision,
@@ -14,6 +15,7 @@ from apps.admissions.admission_decisions.services.approve import (
 from apps.admissions.admission_decisions.services.draft import draft_decision
 
 __all__ = [
+    "Approved",
     "DrafterCannotApprove",
     "SeatTargetExceeded",
     "approve_decision",

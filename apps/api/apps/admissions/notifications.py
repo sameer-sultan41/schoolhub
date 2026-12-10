@@ -21,8 +21,9 @@ own facts, so neither render carries anything the other should not see.
 
 Decision messages are stamped `admission_decision` with the decision's id: a waitlisted
 applicant can get a second outcome, and each is sent once. `admissions.decision-pending`
-goes to the users holding the roles that approve by default (`permissions.APPROVERS`),
-never to the drafter, who cannot approve it anyway (D7).
+goes to the users holding the roles that approve by default (`permissions.APPROVERS`)
+on the application's campus or school-wide, never to the drafter, who cannot approve it
+anyway (D7). `admissions.application-received` is scoped to the campus the same way.
 """
 
 from __future__ import annotations
@@ -376,7 +377,9 @@ def notify_application_submitted(application: Application) -> None:
             source_type=APPLICATION_SOURCE,
             source_id=application.pk,
         )
-    staff = role_recipients(application.tenant_id, APPLICATION_STAFF_ROLES)
+    staff = role_recipients(
+        application.tenant_id, APPLICATION_STAFF_ROLES, campus_id=application.campus_id
+    )
     if staff:
         notify(
             APPLICATION_RECEIVED,
@@ -473,10 +476,12 @@ def decision_already_notified(decision: AdmissionDecision, event_key: str) -> bo
 
 
 def notify_decision_pending(decision: AdmissionDecision) -> None:
-    """Every user holding an approving role, except the drafter (D7)."""
+    """Every approving role that reaches the application's campus, except the drafter (D7)."""
     recipients = [
         recipient
-        for recipient in role_recipients(decision.tenant_id, APPROVERS)
+        for recipient in role_recipients(
+            decision.tenant_id, APPROVERS, campus_id=decision.application.campus_id
+        )
         if recipient.user_id != decision.created_by
     ]
     if not recipients:

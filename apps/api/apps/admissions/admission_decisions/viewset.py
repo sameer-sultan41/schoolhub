@@ -107,13 +107,28 @@ class AdmissionDecisionViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         body = ApproveDecisionSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         before = self.get_serializer(decision).data
-        decision = services.approve_decision(
+        approved = services.approve_decision(
             decision=decision,
             actor_id=request.user.pk,
             seat_override_reason=body.validated_data["seat_override_reason"],
         )
-        after = self.get_serializer(decision).data
-        record_audit(request, "approve", decision, before=before, after=after)
+        after = self.get_serializer(approved.decision).data
+        superseded = approved.superseded
+        record_audit(
+            request,
+            "approve",
+            approved.decision,
+            before=before,
+            after={**after, "superseded_id": str(superseded.pk) if superseded else None},
+        )
+        if superseded is not None:
+            # The replaced row's own history records why it stopped standing (D7).
+            record_audit(
+                request,
+                "supersede",
+                superseded,
+                after={"status": superseded.status, "superseded_by": str(approved.decision.pk)},
+            )
         return ActionResponse.ok(after, message="Decision approved.")
 
     @extend_schema(request=ReturnDecisionSerializer, responses={200: AdmissionDecisionSerializer})
