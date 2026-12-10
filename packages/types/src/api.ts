@@ -195,6 +195,29 @@ export const API_ERROR_CODES = [
   // A public form's CAPTCHA token was missing, invalid, spent, or issued for another site or
   // action (400; apps/api/core/integrations/captcha/base.py `CaptchaFailed`, ADR-0041).
   "captcha_failed",
+  // Approving an accept past an admission campaign's seat target without a
+  // `seat_override_reason` (400; apps/api/apps/admissions/admission_decisions/services/approve.py
+  // `SeatTargetExceeded`, `meta` is `{seats_target, seats_filled}`).
+  "seat_target_exceeded",
+  // Enrolling an accepted applicant before the offer is confirmed (409;
+  // apps/api/apps/admissions/admission_decisions/services/enroll.py `OfferNotConfirmed`).
+  "offer_not_confirmed",
+  // Enrolling an applicant who matches a student by name and date of birth without a
+  // `duplicate_override_reason` (400; the same file's `DuplicateStudent`).
+  "duplicate_student",
+  // Enrolling an applicant who is already enrolled (409; the same file's `AlreadyEnrolled`,
+  // `meta` is `{enrolled_student_id}` so a retry after a lost response can treat it as done).
+  "already_enrolled",
+  // A verified application document whose file is not ready or is deleted, refused before
+  // any write (409; the same file's `DocumentUnavailable`, `meta` is
+  // `{document_id, document_type}`).
+  "document_unavailable",
+  // Confirming an offer after its `offer_expires_at` (409;
+  // apps/api/apps/admissions/admission_decisions/services/offers.py `OfferExpired`).
+  "offer_expired",
+  // Confirming an offer a second time (409; the same file's `OfferAlreadyConfirmed`,
+  // `meta` is `{offer_confirmed_at}` so a retry after a lost response can treat it as done).
+  "offer_already_confirmed",
   // Synthesised by this client when the request never produced an envelope.
   "network_error",
   "server_error",

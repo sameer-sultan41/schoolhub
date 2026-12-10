@@ -12,7 +12,7 @@ from rest_framework import serializers
 
 from apps.admissions.campaigns.reach import ScopedCampaignSerializer
 from apps.admissions.models import AdmissionCampaign, Application, Lead
-from apps.school_organization.models import Class
+from apps.school_organization.models import Campus, Class
 
 
 class LeadSerializer(ScopedCampaignSerializer, serializers.ModelSerializer):
@@ -71,6 +71,11 @@ class ConvertLeadSerializer(serializers.Serializer):
     class_id = serializers.PrimaryKeyRelatedField(
         queryset=Class.objects, source="school_class", required=False
     )
+    # Places the application on a campus of a school-wide campaign; must be in the caller's
+    # reach (the view checks it). A campus campaign's own campus always wins.
+    campus_id = serializers.PrimaryKeyRelatedField(
+        queryset=Campus.objects, source="campus", required=False
+    )
 
 
 class ConvertedApplicationSerializer(serializers.ModelSerializer):
@@ -79,6 +84,7 @@ class ConvertedApplicationSerializer(serializers.ModelSerializer):
     admission_campaign_id = serializers.UUIDField(read_only=True)
     lead_id = serializers.UUIDField(read_only=True)
     class_id = serializers.UUIDField(source="school_class_id", read_only=True)
+    campus_id = serializers.UUIDField(read_only=True, allow_null=True)
 
     class Meta:
         model = Application
@@ -89,6 +95,7 @@ class ConvertedApplicationSerializer(serializers.ModelSerializer):
             "lead_id",
             "applicant_name",
             "class_id",
+            "campus_id",
             "status",
             "submitted_via",
             "created_at",

@@ -13,7 +13,8 @@ from core.rbac.registry import registry as permission_registry
 from core.tenancy.features import registry as feature_registry
 
 # docs/03-modules/admissions.md §4, with the "a / b / c" shorthand expanded, plus
-# `admissions.application.enroll` (D11) and the campaign read key `admissions.campaign.view`.
+# `admissions.application.enroll` (D11) and the read keys `admissions.campaign.view`,
+# `admissions.interview.view` and `admissions.decision.view`.
 SECTION_4_KEYS = {
     "admissions.campaign.view",
     "admissions.campaign.create",
@@ -31,8 +32,10 @@ SECTION_4_KEYS = {
     "admissions.application.update",
     "admissions.application.enroll",
     "admissions.application-document.verify",
+    "admissions.interview.view",
     "admissions.interview.create",
     "admissions.interview.update",
+    "admissions.decision.view",
     "admissions.decision.create",
     "admissions.decision.approve",
     "admissions.report.view",
@@ -62,6 +65,46 @@ class PermissionKeyTests(SimpleTestCase):
             | _roles("admissions.report.view")
         )
         self.assertEqual(_roles("admissions.campaign.view"), expected)
+
+    def test_every_role_that_starts_an_application_can_read_campaigns(self) -> None:
+        # Both resolve the campaign under the caller's campaign scope; without the read key
+        # the role would get a 404 for every campaign (ADR-0031).
+        readers = _roles("admissions.campaign.view")
+        for key in ("admissions.application.create", "admissions.lead.convert"):
+            with self.subTest(key=key):
+                self.assertTrue(_roles(key))
+                self.assertLessEqual(_roles(key), readers)
+
+    def test_every_converting_role_can_create_applications(self) -> None:
+        # `:convert` checks the application's campus under `admissions.application.create`.
+        self.assertTrue(_roles("admissions.lead.convert"))
+        self.assertLessEqual(
+            _roles("admissions.lead.convert"), _roles("admissions.application.create")
+        )
+
+    def test_every_interview_or_report_role_can_read_interviews(self) -> None:
+        expected = (
+            _roles("admissions.interview.create")
+            | _roles("admissions.interview.update")
+            | _roles("admissions.report.view")
+        )
+        self.assertEqual(_roles("admissions.interview.view"), expected)
+        self.assertEqual(
+            _roles("admissions.interview.view"),
+            {"admission_staff", "school_admin", "school_owner", "principal"},
+        )
+
+    def test_every_decision_or_report_role_can_read_decisions(self) -> None:
+        expected = (
+            _roles("admissions.decision.create")
+            | _roles("admissions.decision.approve")
+            | _roles("admissions.report.view")
+        )
+        self.assertEqual(_roles("admissions.decision.view"), expected)
+        self.assertEqual(
+            _roles("admissions.decision.view"),
+            {"admission_staff", "school_admin", "school_owner", "principal"},
+        )
 
     def test_reception_can_create_and_view_leads_but_not_update_them(self) -> None:
         self.assertIn("reception", _roles("admissions.lead.create"))

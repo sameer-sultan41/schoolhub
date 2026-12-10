@@ -10,6 +10,7 @@ import base64
 
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status, viewsets
+from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import MultiPartParser
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -23,14 +24,19 @@ from apps.admissions.leads.serializers import (
     LeadImportRequestSerializer,
     LeadSerializer,
 )
-from apps.admissions.models import Lead
+from apps.admissions.models import AdmissionCampaign, Lead
 from apps.admissions.tasks import import_leads_task
 from apps.admissions.views import FEATURE, STAFF_PERMISSIONS
+from apps.school_organization.models import Campus
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 from core.imports.tabular import read_import_file
 from core.jobs.services import create_job, enqueue_job
+from core.rbac.permissions import assert_campus_in_reach
+
+#: `:convert` creates an application, so its campus must be one this key reaches.
+APPLICATION_CREATE = "admissions.application.create"
 
 
 class LeadViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
@@ -75,19 +81,44 @@ class LeadViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         serializer.instance = lead
         record_audit(self.request, "update", lead, before=before, after=serializer.data)
 
+    def _convert_campus(self, campaign: AdmissionCampaign, campus: Campus | None) -> Campus | None:
+        """The campus the new application lands on, in reach of `application.create`; else 400.
+
+        The body's `campus_id`, else the campaign's own. A null campus makes the application
+        readable on every campus, so only a role holding the key at `all` may leave it
+        empty (`assert_campus_in_reach`, as `/applications` writes do).
+        """
+        if campus is not None:
+            if campus.deleted_at is not None:
+                raise ValidationError({"campus_id": "This campus no longer exists."})
+            assert_campus_in_reach(
+                self.request.user, APPLICATION_CREATE, campus.pk, field="campus_id"
+            )
+            return campus
+        assert_campus_in_reach(
+            self.request.user,
+            APPLICATION_CREATE,
+            campaign.campus_id,
+            field="admission_campaign_id",
+        )
+        return None
+
     @extend_schema(request=ConvertLeadSerializer, responses={201: ConvertedApplicationSerializer})
     def convert(self, request: Request, pk: str | None = None) -> Response:
         """`POST /leads/{id}:convert` — a draft dashboard application for the lead."""
         lead = self.get_object()
         body = ConvertLeadSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        campaign = resolve_campaign(request, self, body.validated_data["admission_campaign_id"])
+        values = body.validated_data
+        campaign = resolve_campaign(request, self, values["admission_campaign_id"])
+        campus = self._convert_campus(campaign, values.get("campus"))
         application = services.convert_lead(
             lead=lead,
             campaign=campaign,
             actor_id=request.user.pk,
-            applicant_dob=body.validated_data.get("applicant_dob"),
-            school_class=body.validated_data.get("school_class"),
+            applicant_dob=values.get("applicant_dob"),
+            school_class=values.get("school_class"),
+            campus=campus,
         )
         data = ConvertedApplicationSerializer(application).data
         record_audit(request, "create", application, after=data)

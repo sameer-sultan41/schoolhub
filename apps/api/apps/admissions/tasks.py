@@ -37,6 +37,114 @@ def notify_enquiry_received(*, tenant_id: str, enquiry_id: str) -> None:
             notifications.notify_enquiry_received(enquiry)
 
 
+@shared_task(base=TenantAwareTask)
+def notify_application_submitted(*, tenant_id: str, application_id: str) -> None:
+    """`admissions.application-submitted` and `-received`, queued on commit by the submit."""
+    from apps.admissions import notifications
+    from apps.admissions.models import Application
+
+    with tenant_atomic(uuid.UUID(tenant_id)):
+        application = (
+            Application.objects.alive()
+            .select_related("tenant", "admission_campaign")
+            .filter(pk=application_id)
+            .first()
+        )
+        if application is not None and not notifications.application_already_notified(application):
+            notifications.notify_application_submitted(application)
+
+
+@shared_task(base=TenantAwareTask)
+def notify_document_rejected(*, tenant_id: str, document_id: str) -> None:
+    """`admissions.document-rejected`, queued on commit by `reject_document`."""
+    from apps.admissions import notifications
+    from apps.admissions.models import ApplicationDocument
+
+    with tenant_atomic(uuid.UUID(tenant_id)):
+        document = (
+            ApplicationDocument.objects.alive()
+            .select_related("application__tenant")
+            .filter(pk=document_id, application__deleted_at__isnull=True)
+            .first()
+        )
+        if document is None or notifications.document_rejection_already_notified(document):
+            return
+        notifications.notify_document_rejected(document)
+
+
+@shared_task(base=TenantAwareTask)
+def notify_interview_scheduled(*, tenant_id: str, interview_id: str) -> None:
+    """`admissions.interview-scheduled`, queued on commit by a schedule or reschedule.
+
+    Only a booking still `scheduled` on a live application is announced: one cancelled or
+    moved before the task ran is not.
+    """
+    from apps.admissions import notifications
+    from apps.admissions.models import Interview, InterviewStatus
+
+    with tenant_atomic(uuid.UUID(tenant_id)):
+        interview = (
+            Interview.objects.alive()
+            .select_related("application__tenant", "interviewer")
+            .filter(
+                pk=interview_id,
+                status=InterviewStatus.SCHEDULED,
+                application__deleted_at__isnull=True,
+            )
+            .first()
+        )
+        if interview is None or notifications.interview_already_notified(interview):
+            return
+        notifications.notify_interview_scheduled(interview)
+
+
+def _decision(decision_id: str, status: str):
+    from apps.admissions.models import AdmissionDecision
+
+    return (
+        AdmissionDecision.objects.alive()
+        .select_related("application__tenant", "application__admission_campaign")
+        .filter(pk=decision_id, status=status, application__deleted_at__isnull=True)
+        .first()
+    )
+
+
+@shared_task(base=TenantAwareTask)
+def notify_decision_pending(*, tenant_id: str, decision_id: str) -> None:
+    """`admissions.decision-pending`, queued on commit by `draft_decision`.
+
+    Only a decision still waiting is announced: one approved or returned first is not.
+    """
+    from apps.admissions import notifications
+    from apps.admissions.models import DecisionStatus
+
+    with tenant_atomic(uuid.UUID(tenant_id)):
+        decision = _decision(decision_id, DecisionStatus.PENDING_APPROVAL)
+        if decision is None or notifications.decision_already_notified(
+            decision, notifications.DECISION_PENDING
+        ):
+            return
+        notifications.notify_decision_pending(decision)
+
+
+@shared_task(base=TenantAwareTask)
+def notify_decision_outcome(*, tenant_id: str, decision_id: str) -> None:
+    """`admissions.decision-outcome`, queued on commit by `approve_decision`.
+
+    Only the decision still standing is announced: one superseded first is not.
+    """
+    from apps.admissions import notifications
+    from apps.admissions.models import DecisionStatus
+
+    with tenant_atomic(uuid.UUID(tenant_id)):
+        decision = _decision(decision_id, DecisionStatus.APPROVED)
+        if decision is None or notifications.decision_already_notified(
+            decision, notifications.DECISION_OUTCOME
+        ):
+            return
+        notifications.notify_decision_outcome(decision)
+
+
 @shared_task(base=TenantAwareTask, bind=True)
 def import_leads_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
     """`POST /leads:import`'s job: one lead per row, a row-level error report at the end."""
@@ -99,3 +207,19 @@ def remind_follow_ups() -> dict[str, int]:
     from apps.admissions.leads.services import remind_tenant_follow_ups
 
     return for_each_tenant(remind_tenant_follow_ups, job="admissions-follow-ups")
+
+
+@shared_task
+def sweep_offers() -> dict[str, int]:
+    """Daily: lapse expired unconfirmed offers and send T-3/T-1 reminders, school by school (D9)."""
+    from apps.admissions.admission_decisions.services import lapse_and_remind_offers
+
+    return for_each_tenant(lapse_and_remind_offers, job="admissions-offers")
+
+
+@shared_task
+def remind_interviews() -> dict[str, int]:
+    """Daily: remind the applicant and interviewer of tomorrow's interviews, school by school."""
+    from apps.admissions.interviews.services import remind_interviews as remind_tenant
+
+    return for_each_tenant(remind_tenant, job="admissions-interview-reminders")

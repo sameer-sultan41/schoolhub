@@ -27,7 +27,8 @@ from apps.admissions.tests.factories import (
 )
 from apps.admissions.views import FEATURE
 from apps.school_organization.tests.factories import grant_default_role
-from core.rbac.models import User
+from core.rbac.cache import evict_rbac_caches
+from core.rbac.models import RecordScope, User, UserRole
 from core.tenancy.context import tenant_context
 
 
@@ -87,8 +88,13 @@ class AdmissionsAPITestCase(APITestCase):
         with tenant_context(self.tenant.id):
             return LeadFactory(tenant=self.tenant, **overrides)
 
-    def make_staff(self, slug: str) -> User:
-        """A user of this school holding the default role ``slug``."""
+    def make_staff(self, slug: str, *, campus=None) -> User:
+        """A user holding the default role ``slug``: school-wide, or on ``campus`` only."""
         user = UserFactory(tenant=self.tenant)
-        grant_default_role(user, slug)
+        if campus is None:
+            grant_default_role(user, slug)
+        else:
+            grant_default_role(user, slug, scope=RecordScope.CAMPUS)
+            UserRole.objects.filter(user=user).update(scope_ref=campus.pk)
+            evict_rbac_caches([user.pk])
         return user

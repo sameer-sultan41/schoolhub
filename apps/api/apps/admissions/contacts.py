@@ -15,14 +15,14 @@ from core.contacts.phones import normalize_phone
 EMPTY_PHONE = "Enter a phone number with at least one digit."
 
 
-def required_phone(raw: str) -> str:
-    """``raw`` normalized (`core.contacts.phones`); 400 on `phone` when nothing is left.
+def required_phone(raw: str, *, field: str = "phone") -> str:
+    """``raw`` normalized (`core.contacts.phones`); 400 on ``field`` when nothing is left.
 
     A punctuation-only number would otherwise store as "" and match every other blank.
     """
     phone = normalize_phone(raw)
     if not phone:
-        raise ValidationError({"phone": EMPTY_PHONE})
+        raise ValidationError({field: EMPTY_PHONE})
     return phone
 
 
