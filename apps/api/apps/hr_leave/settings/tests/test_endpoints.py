@@ -243,6 +243,31 @@ class HrSettingsTests(HrAPITestCase):
         authenticate(client, user)
         return client
 
+    def test_anomaly_thresholds_are_set_merged_and_bounded(self) -> None:
+        with tenant_context(self.tenant.id):
+            sick = LeaveTypeFactory(tenant=self.tenant)
+        configure_hr(self.tenant, anomaly_rules={"sick_leave_type_ids": [str(sick.pk)]})
+
+        set_ = self.client.patch(
+            SETTINGS,
+            {"anomaly_rules": {"lateness_min_marks": 12, "adjacent_weekend_min_share": 0.5}},
+            format="json",
+        )
+        refused = self.client.patch(
+            SETTINGS, {"anomaly_rules": {"pre_holiday_working_days": 0}}, format="json"
+        )
+
+        self.assertEqual(set_.status_code, status.HTTP_200_OK, set_.json())
+        self.assertEqual(
+            set_.json()["data"]["anomaly_rules"],
+            {
+                "sick_leave_type_ids": [str(sick.pk)],
+                "lateness_min_marks": 12,
+                "adjacent_weekend_min_share": 0.5,
+            },
+        )
+        self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
+
 
 class RoleTests(HrAPITestCase):
     """Who may PATCH what, with each default role's real keys (`keys_for_role`, L44)."""

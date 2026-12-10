@@ -381,3 +381,43 @@ class StaffLeaveRequestCrossTenantTests(HrCrossTenantTestCase):
 
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIn(field, self.field_errors(response))
+
+
+class HrAnomaliesCrossTenantTests(HrCrossTenantTestCase):
+    """`/hr-anomalies` has no id: the leak to rule out is another school's staff in the list,
+    or another school's leave type counting as this school's sick type."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        enable_feature(self.tenant, "ai.hr-anomalies")
+        enable_feature(self.other, "ai.hr-anomalies")
+        configure_hr(self.other, anomaly_rules={"sick_leave_type_ids": [str(self.other_type.pk)]})
+        monday = timezone.localdate() - datetime.timedelta(days=timezone.localdate().weekday())
+        with tenant_context(self.other.id):
+            campus = CampusFactory(tenant=self.other)
+            staff = StaffFactory(tenant=self.other, campus=campus)
+            for weeks in (1, 2, 3):
+                day = monday - datetime.timedelta(weeks=weeks)
+                LeaveRequest.objects.create(
+                    tenant=self.other,
+                    requester_type=RequesterType.STAFF,
+                    staff=staff,
+                    leave_type=self.other_type,
+                    start_date=day,
+                    end_date=day,
+                    days_count=Decimal("1.0"),
+                    reason="Theirs.",
+                    submitted_by=uuid.uuid4(),
+                    status=LeaveStatus.APPROVED,
+                    current_approval_level=1,
+                )
+
+    def test_hr_anomalies_cross_tenant_404(self) -> None:
+        """No id to 404 on: the other school's flagged staff never appear here, and its sick
+        type named in this school's rules switches the rule off rather than counting."""
+        configure_hr(self.tenant, anomaly_rules={"sick_leave_type_ids": [str(self.other_type.pk)]})
+
+        data = self.client.get("/api/v1/hr-anomalies").json()["data"]
+
+        self.assertEqual(data["anomalies"], [])
+        self.assertFalse(data["rules"][0]["enabled"])

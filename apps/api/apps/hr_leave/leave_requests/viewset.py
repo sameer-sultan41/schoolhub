@@ -26,8 +26,17 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from apps.attendance.models import DayPart, LeaveRequest, LeaveStatus
+from apps.hr_leave.analytics import coverage
+from apps.hr_leave.analytics.serializers import CoverageRiskSerializer
+from apps.hr_leave.features import COVERAGE_RISK_FEATURE, detector_enabled
 from apps.hr_leave.leave_requests import services
-from apps.hr_leave.leave_requests.eligibility import APPROVE_KEY, alive_approvals, subject_of
+from apps.hr_leave.leave_requests.eligibility import (
+    APPROVE_KEY,
+    alive_approvals,
+    current_step,
+    staff_step_eligibility,
+    subject_of,
+)
 from apps.hr_leave.leave_requests.filters import StaffLeaveRequestFilterSet
 from apps.hr_leave.leave_requests.serializers import (
     StaffLeaveAdminDecisionSerializer,
@@ -37,6 +46,7 @@ from apps.hr_leave.leave_requests.serializers import (
     StaffLeaveDecisionSerializer,
     StaffLeaveReassignSerializer,
     StaffLeaveRequestCreateSerializer,
+    StaffLeaveRequestDetailSerializer,
     StaffLeaveRequestSerializer,
     StaffLeaveRevokeSerializer,
 )
@@ -114,6 +124,28 @@ class StaffLeaveRequestViewSet(
 
     def _body(self, leave_request: LeaveRequest) -> dict:
         return self.get_serializer(self._reread(leave_request)).data
+
+    @extend_schema(
+        summary="A staff leave request, with its coverage warning for those who decide it",
+        responses={200: StaffLeaveRequestDetailSerializer},
+    )
+    def retrieve(self, request: Request, pk) -> Response:
+        leave_request = get_object_or_404(self.get_queryset(), pk=pk)
+        data = self.get_serializer(leave_request).data
+        if self._shows_coverage(request, leave_request):
+            risk = coverage.risk(request=leave_request)
+            data["coverage_risk"] = None if risk is None else CoverageRiskSerializer(risk).data
+        return ActionResponse.ok(data)
+
+    def _shows_coverage(self, request: Request, leave_request: LeaveRequest) -> bool:
+        """AI-HRL-02 is for the request's deciders and HR (decision 10): the flag is on, and
+        the caller may decide the current step or holds `.manage` for the row."""
+        if not detector_enabled(COVERAGE_RISK_FEATURE, tenant_id=request.tenant.pk):
+            return False
+        step = current_step(leave_request)
+        if step is not None and staff_step_eligibility(step, leave_request, request.user.pk):
+            return True
+        return self.holds_key_for_row(request.user, MANAGE_KEY, leave_request)
 
     @extend_schema(
         summary="Submit a staff leave request, for oneself or (HR) on someone's behalf",

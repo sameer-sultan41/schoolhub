@@ -19,6 +19,7 @@ from apps.attendance.models import (
     LeaveStatus,
     LeaveType,
 )
+from apps.hr_leave.analytics.serializers import CoverageRiskSerializer
 from apps.hr_leave.leave_requests.services import BULK_APPROVE_MAX, REASON_MAX_LENGTH
 from apps.hr_leave.settings.services import StepKind
 from apps.staff_management.models import Staff
@@ -118,6 +119,21 @@ class StaffLeaveRequestSerializer(UserNamesModelSerializer):
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_submitted_by_name(self, leave_request: LeaveRequest) -> str | None:
         return self.user_name(leave_request.submitted_by)
+
+
+class StaffLeaveRequestDetailSerializer(StaffLeaveRequestSerializer):
+    """`GET /staff-leave-requests/{id}`: the row, plus AI-HRL-02's advisory coverage warning.
+
+    Describes the response only. `coverage_risk` is present when `ai.hr-coverage-risk` is on
+    and the caller may decide the current step or holds `hr.leave-request.manage` for the row;
+    null when nothing is measured (not pending, no department). Never read by an approval.
+    """
+
+    coverage_risk = CoverageRiskSerializer(required=False, allow_null=True)
+
+    class Meta(StaffLeaveRequestSerializer.Meta):
+        fields = (*StaffLeaveRequestSerializer.Meta.fields, "coverage_risk")
+        read_only_fields = StaffLeaveRequestSerializer.Meta.fields
 
 
 @extend_schema_field(OpenApiTypes.UUID)

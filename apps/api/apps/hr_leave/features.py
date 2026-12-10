@@ -2,6 +2,7 @@ import uuid
 
 from django.db import connection
 
+from core.ai.features import GATEWAY_FLAG
 from core.tenancy.context import TENANT_GUC, tenant_atomic
 from core.tenancy.features import is_feature_enabled, registry
 
@@ -37,3 +38,29 @@ def attendance_disable_refusal(tenant_id: uuid.UUID) -> str | None:
             hr_on = is_feature_enabled(HR_FEATURE, tenant_id=tenant_id)
         cursor.execute("SELECT set_config(%s, %s, true)", [TENANT_GUC, previous])
     return ATTENDANCE_NEEDED if hr_on else None
+
+
+# AI-HRL-01 and AI-HRL-02 (`analytics/`): deterministic detectors, no model call (ADR-0044).
+# Off until a school opts in; the gateway's `ai.gateway` kill switch sits above both.
+ANOMALIES_FEATURE = registry.register(
+    "ai.hr-anomalies",
+    "Staff leave and lateness anomalies for HR review (AI-HRL-01, statistical, advisory).",
+    default_enabled=False,
+).key
+COVERAGE_RISK_FEATURE = registry.register(
+    "ai.hr-coverage-risk",
+    "A department coverage warning on a staff leave request for its approvers (AI-HRL-02, "
+    "statistical, advisory).",
+    default_enabled=False,
+).key
+
+
+def detector_enabled(key: str, *, tenant_id: uuid.UUID) -> bool:
+    """Whether an hr detector flag is on: its own flag and the AI kill switch.
+
+    The detectors make no model call, but a school that turns AI off expects every AI
+    feature off (ai-governance.md §1.7).
+    """
+    return is_feature_enabled(GATEWAY_FLAG, tenant_id=tenant_id) and is_feature_enabled(
+        key, tenant_id=tenant_id
+    )

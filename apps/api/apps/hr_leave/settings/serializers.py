@@ -5,6 +5,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.attendance.models import LeaveType
+from apps.hr_leave.analytics import anomalies
 from apps.hr_leave.leave_policies.chain import validate_chain
 from apps.hr_leave.settings import services
 
@@ -25,7 +26,20 @@ class ChainStepSerializer(serializers.Serializer):
 
 
 class AnomalyRulesSerializer(serializers.Serializer):
+    """AI-HRL-01's rules: the sick types, and overrides of its named default thresholds
+    (`analytics/anomalies.py`). A key left unset keeps the default."""
+
     sick_leave_type_ids = serializers.ListField(child=serializers.UUIDField(), required=False)
+    adjacent_weekend_min_days = serializers.IntegerField(required=False, min_value=1)
+    adjacent_weekend_min_share = serializers.FloatField(required=False, min_value=0.01, max_value=1)
+    pre_holiday_min_starts = serializers.IntegerField(required=False, min_value=1)
+    pre_holiday_working_days = serializers.IntegerField(
+        required=False, min_value=1, max_value=anomalies.MAX_PRE_HOLIDAY_WORKING_DAYS
+    )
+    lateness_min_marks = serializers.IntegerField(
+        required=False, min_value=anomalies.LATENESS_MIN_PEER_MARKS
+    )
+    lateness_sd_multiplier = serializers.FloatField(required=False, min_value=0.1)
 
 
 class AnomalyRulesWriteSerializer(AnomalyRulesSerializer):

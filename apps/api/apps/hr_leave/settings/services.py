@@ -73,7 +73,7 @@ class HrSettings:
     anomaly_rules: dict = field(default_factory=dict)
 
 
-def _bounded_int(value: object, *, low: int, high: int | None = None) -> int | None:
+def bounded_int(value: object, *, low: int, high: int | None = None) -> int | None:
     """``value`` when it is an int (never a bool) within the bounds, else None."""
     if isinstance(value, bool) or not isinstance(value, int):
         return None
@@ -82,7 +82,7 @@ def _bounded_int(value: object, *, low: int, high: int | None = None) -> int | N
     return value
 
 
-def _ratio(value: object) -> float | None:
+def ratio_or_none(value: object) -> float | None:
     """``value`` as a float when it is a number above 0 and at most 1, else None."""
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
@@ -106,10 +106,10 @@ def hr_settings_from(hr: dict) -> HrSettings:
     stored_year = hr.get(LEAVE_YEAR_KEY)
     leave_year = stored_year if isinstance(stored_year, dict) else {}
     basis = leave_year.get("basis")
-    start_month = _bounded_int(leave_year.get("start_month"), low=1, high=12)
+    start_month = bounded_int(leave_year.get("start_month"), low=1, high=12)
     chain = _valid_chain(hr.get(CHAIN_KEY))
-    escalation = _bounded_int(hr.get(ESCALATION_KEY), low=1)
-    ratio = _ratio(hr.get(COVERAGE_KEY))
+    escalation = bounded_int(hr.get(ESCALATION_KEY), low=1)
+    ratio = ratio_or_none(hr.get(COVERAGE_KEY))
     anomaly = hr.get(ANOMALY_KEY)
     return HrSettings(
         leave_year_basis=(
