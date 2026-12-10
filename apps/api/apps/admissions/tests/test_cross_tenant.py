@@ -132,3 +132,74 @@ class PositiveControlTests(AdmissionsCrossTenantTestCase):
             for model, row in self.own_rows.items():
                 with self.subTest(table=model._meta.db_table):
                     self.assertTrue(model.all_tenants.filter(pk=row.pk).exists())
+
+
+class CampaignRouteIsolationTests(AdmissionsCrossTenantTestCase):
+    """Every `/admission-campaigns` route: a foreign campaign is 404, never 403."""
+
+    URL = "/api/v1/admission-campaigns"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.foreign = self.other_rows[AdmissionCampaign]
+
+    def test_the_list_never_contains_another_tenants_campaign(self) -> None:
+        ids = {row["id"] for row in self.client.get(self.URL).json()["data"]}
+
+        self.assertIn(str(self.own_rows[AdmissionCampaign].pk), ids)
+        self.assertNotIn(str(self.foreign.pk), ids)
+
+    def test_reading_another_tenants_campaign_is_404(self) -> None:
+        response = self.client.get(f"{self.URL}/{self.foreign.pk}")
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_patching_another_tenants_campaign_is_404(self) -> None:
+        response = self.client.patch(
+            f"{self.URL}/{self.foreign.pk}", {"seats_target": 1}, format="json"
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_every_colon_action_on_another_tenants_campaign_is_404(self) -> None:
+        own_session = self.own_rows[AdmissionCampaign].academic_session_id
+        for verb, body in (
+            ("publish", {}),
+            ("close", {}),
+            ("clone", {"academic_session_id": str(own_session)}),
+        ):
+            with self.subTest(verb=verb):
+                response = self.client.post(
+                    f"{self.URL}/{self.foreign.pk}:{verb}", body, format="json"
+                )
+                self.assertEqual(response.status_code, 404)
+        self.foreign.refresh_from_db()
+        self.assertFalse(self.foreign.is_published_on_website)
+
+    def test_creating_in_another_tenants_session_or_class_is_rejected(self) -> None:
+        own = self.own_rows[AdmissionCampaign]
+        other = self.foreign
+        base = {
+            "name": "Smuggled",
+            "academic_session_id": str(own.academic_session_id),
+            "start_date": own.start_date.isoformat(),
+            "end_date": own.end_date.isoformat(),
+        }
+        foreign_class = self.other_rows[Application].school_class_id
+        for body in (
+            {**base, "academic_session_id": str(other.academic_session_id)},
+            {**base, "target_class_ids": [str(foreign_class)]},
+        ):
+            with self.subTest(body=body):
+                response = self.client.post(self.URL, body, format="json")
+                self.assertEqual(response.status_code, 400)
+
+    def test_cloning_an_own_campaign_into_another_tenants_session_is_rejected(self) -> None:
+        own = self.own_rows[AdmissionCampaign]
+        response = self.client.post(
+            f"{self.URL}/{own.pk}:clone",
+            {"academic_session_id": str(self.foreign.academic_session_id)},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)

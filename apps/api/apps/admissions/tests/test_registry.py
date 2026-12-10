@@ -13,8 +13,9 @@ from core.rbac.registry import registry as permission_registry
 from core.tenancy.features import registry as feature_registry
 
 # docs/03-modules/admissions.md §4, with the "a / b / c" shorthand expanded, plus
-# `admissions.application.enroll` (D11).
+# `admissions.application.enroll` (D11) and the campaign read key `admissions.campaign.view`.
 SECTION_4_KEYS = {
+    "admissions.campaign.view",
     "admissions.campaign.create",
     "admissions.campaign.update",
     "admissions.campaign.publish",
@@ -52,6 +53,15 @@ class PermissionKeyTests(SimpleTestCase):
         self.assertEqual(
             _roles("admissions.application.enroll"), {"school_admin", "admission_staff"}
         )
+
+    def test_every_campaign_or_report_role_can_read_campaigns(self) -> None:
+        expected = (
+            _roles("admissions.campaign.create")
+            | _roles("admissions.campaign.update")
+            | _roles("admissions.campaign.publish")
+            | _roles("admissions.report.view")
+        )
+        self.assertEqual(_roles("admissions.campaign.view"), expected)
 
     def test_reception_can_create_and_view_leads_but_not_update_them(self) -> None:
         self.assertIn("reception", _roles("admissions.lead.create"))
