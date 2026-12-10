@@ -14,6 +14,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from apps.admissions.campaigns.reach import resolve_campaign
 from apps.admissions.leads import services
 from apps.admissions.leads.filters import LeadFilterSet
 from apps.admissions.leads.serializers import (
@@ -61,7 +62,7 @@ class LeadViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         data = self.get_serializer(lead).data
         record_audit(request, "create", lead, after=data)
         meta: dict[str, str] = {}
-        duplicate = services.find_open_duplicate(lead)
+        duplicate = services.find_open_duplicate(lead, among=self.get_queryset())
         if duplicate is not None:
             meta["duplicate_of"] = str(duplicate.pk)
         return Response({"data": data, "meta": meta}, status=status.HTTP_201_CREATED)
@@ -80,9 +81,10 @@ class LeadViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         lead = self.get_object()
         body = ConvertLeadSerializer(data=request.data)
         body.is_valid(raise_exception=True)
+        campaign = resolve_campaign(request, self, body.validated_data["admission_campaign_id"])
         application = services.convert_lead(
             lead=lead,
-            campaign=body.validated_data["admission_campaign"],
+            campaign=campaign,
             actor_id=request.user.pk,
             applicant_dob=body.validated_data.get("applicant_dob"),
             school_class=body.validated_data.get("school_class"),

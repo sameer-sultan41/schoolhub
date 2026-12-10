@@ -2,21 +2,24 @@
 
 Shape only: stage rules, owner checks and conversion live in `services.py`. Foreign keys
 resolve through the tenant-scoped default manager, so another school's id is a 400
-"does not exist", never a lookup.
+"does not exist", never a lookup; a campaign also through the caller's record scope
+(`campaigns.reach`).
 """
 
 from __future__ import annotations
 
 from rest_framework import serializers
 
+from apps.admissions.campaigns.reach import ScopedCampaignSerializer
 from apps.admissions.models import AdmissionCampaign, Application, Lead
 from apps.school_organization.models import Class
 
 
-class LeadSerializer(serializers.ModelSerializer):
+class LeadSerializer(ScopedCampaignSerializer, serializers.ModelSerializer):
     enquiry_id = serializers.UUIDField(read_only=True)
+    # Narrowed per request to the campaigns the caller reaches (`campaigns.reach`).
     admission_campaign_id = serializers.PrimaryKeyRelatedField(
-        queryset=AdmissionCampaign.objects,
+        queryset=AdmissionCampaign.objects.none(),
         source="admission_campaign",
         allow_null=True,
         required=False,
@@ -62,9 +65,8 @@ class LeadSerializer(serializers.ModelSerializer):
 class ConvertLeadSerializer(serializers.Serializer):
     """`POST /leads/{id}:convert` body. The date of birth and class fill the lead's gaps."""
 
-    admission_campaign_id = serializers.PrimaryKeyRelatedField(
-        queryset=AdmissionCampaign.objects, source="admission_campaign"
-    )
+    # Resolved by the view through the caller's record scope: out of reach is a 404.
+    admission_campaign_id = serializers.UUIDField()
     applicant_dob = serializers.DateField(required=False)
     class_id = serializers.PrimaryKeyRelatedField(
         queryset=Class.objects, source="school_class", required=False

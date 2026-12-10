@@ -713,6 +713,11 @@
 - **Mistake.** Admissions B3's `:merge` took `drop_id` as a `PrimaryKeyRelatedField(queryset=Enquiry.objects)`. RLS kept it inside the school, but not inside the caller's record scope, so an own-scope user could merge, and read, any enquiry in the school (ADR-0031; fixed in review round 1).
 - **Check.** When an action takes the id of another row of the same resource, look it up with `get_object_or_404(self.get_queryset(), pk=...)`, never the model manager, and add an own-scope test that expects a 404 with nothing changed.
 
+### L130. L129 holds across resources: a related id in a body resolves through its own viewset's scope
+
+- **Mistake.** After L129, admissions PR B still resolved `admission_campaign_id` on enquiries, leads and `:convert` through `AdmissionCampaign.objects`, so a campus-B user could convert into a campus-A campaign and probe campaign ids (change-reviewer, PR #216).
+- **Check.** For every foreign key a write accepts, ask which viewset serves that model. If it narrows by record scope, resolve the id with `scope_queryset(..., **ThatViewSet.scope_kwargs())` (see `admissions/campaigns/reach.py`), and test a campus- or own-scoped caller naming an out-of-scope row.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
