@@ -1365,6 +1365,7 @@
         "requiredDocuments": "Required documents",
         "requiredDocumentsHint": "Applicants are asked to upload these.",
         "noClasses": "No active classes yet.",
+        "inactiveClass": "{name} (inactive)",
         "errors": {
           "endBeforeStart": "The campaign cannot end before it starts.",
           "seatsInvalid": "Enter a whole number of at least 1.",

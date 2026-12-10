@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import type { UseFormReturn } from "react-hook-form";
 import {
@@ -26,25 +27,44 @@ interface ChecklistFieldProps {
   hint: string;
   options: readonly { id: string; name: string }[];
   emptyText?: string;
+  /** The label of a saved value the options no longer list. */
+  unlistedName?: (id: string) => string;
 }
 
 /** A list field as one checkbox per option, each named by its own label. */
-function ChecklistField({ form, name, label, hint, options, emptyText }: ChecklistFieldProps) {
+function ChecklistField({
+  form,
+  name,
+  label,
+  hint,
+  options,
+  emptyText,
+  unlistedName,
+}: ChecklistFieldProps) {
   return (
     <FormField
       control={form.control}
       name={name}
       render={({ field }) => {
         const values = field.value as string[];
+        // A saved id the options no longer list (a class deactivated since) stays shown,
+        // ticked, so it can be unticked; `unlistedName` names it.
+        const known = new Set(options.map((option) => option.id));
+        const shown = [
+          ...options,
+          ...values
+            .filter((value) => !known.has(value))
+            .map((value) => ({ id: value, name: unlistedName?.(value) ?? value })),
+        ];
         return (
           <FormItem>
             <FormLabel>{label}</FormLabel>
             <FormDescription>{hint}</FormDescription>
-            {options.length === 0 && emptyText ? (
+            {shown.length === 0 && emptyText ? (
               <p className="text-sm text-muted-foreground">{emptyText}</p>
             ) : (
               <ul className="grid gap-2 sm:grid-cols-2">
-                {options.map((option) => (
+                {shown.map((option) => (
                   <li key={option.id} className="flex items-center gap-2">
                     <Checkbox
                       id={`campaign-${name}-${option.id}`}
@@ -76,6 +96,12 @@ function ChecklistField({ form, name, label, hint, options, emptyText }: Checkli
 export function CampaignTargetFields({ form }: { form: UseFormReturn<CampaignFormValues> }) {
   const t = useTranslations("admissions");
   const classesQuery = useClasses({ isActive: true });
+  // Every class, inactive ones included, only to name a saved class no longer offered.
+  const allClassesQuery = useClasses();
+  const classNames = useMemo(
+    () => new Map((allClassesQuery.data ?? []).map((item) => [item.id, item.name])),
+    [allClassesQuery.data],
+  );
   const documentOptions = ADMISSION_DOCUMENT_TYPES.map((value) => ({
     id: value,
     name: t(DOCUMENT_TYPE_LABEL_KEY[value]),
@@ -90,6 +116,7 @@ export function CampaignTargetFields({ form }: { form: UseFormReturn<CampaignFor
         hint={t("campaigns.form.targetClassesHint")}
         options={classesQuery.data ?? []}
         emptyText={t("campaigns.form.noClasses")}
+        unlistedName={(id) => t("campaigns.form.inactiveClass", { name: classNames.get(id) ?? id })}
       />
       <ChecklistField
         form={form}

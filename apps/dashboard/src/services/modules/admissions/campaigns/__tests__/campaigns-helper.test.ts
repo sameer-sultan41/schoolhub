@@ -1,4 +1,8 @@
-import { FORM_SCHEMA_MAX_FIELDS, utf8JsonSize } from "@/services/shared/admissions-form";
+import {
+  FORM_SCHEMA_MAX_BYTES,
+  FORM_SCHEMA_MAX_FIELDS,
+  utf8JsonSize,
+} from "@/services/shared/admissions-form";
 
 import {
   buildCampaignInput,
@@ -151,5 +155,33 @@ describe("campaigns-helper", () => {
     expect(utf8JsonSize("نام")).toBe(8);
     expect(utf8JsonSize("😀")).toBe(6);
     expect(utf8JsonSize("€")).toBe(5);
+  });
+
+  describe("the form's byte budget", () => {
+    /** 30 fields with 70-character labels: about 3,600 characters as JSON either way, but an
+     * Urdu letter is 2 bytes in UTF-8, so only the Urdu form passes 4,096 bytes. */
+    function formWithLabels(letter: string) {
+      const base = recordToCampaignFormValues(campaignRecord());
+      const fields = Array.from({ length: FORM_SCHEMA_MAX_FIELDS }, (_, i) => ({
+        ...emptyFormField(),
+        key: `field_${i}`,
+        label: letter.repeat(70),
+      }));
+      return { ...base, form_schema: { fields } };
+    }
+
+    it("refuses a form over 4096 UTF-8 bytes that is under 4096 characters", () => {
+      const values = formWithLabels("ب");
+      const json = JSON.stringify(buildCampaignInput(values).form_schema);
+      expect(json.length).toBeLessThan(FORM_SCHEMA_MAX_BYTES);
+
+      const result = campaignFormSchema.safeParse(values);
+
+      expect(result.error?.issues.map((issue) => issue.message)).toEqual(["formTooLarge"]);
+    });
+
+    it("accepts the same form in ASCII", () => {
+      expect(campaignFormSchema.safeParse(formWithLabels("b")).success).toBe(true);
+    });
   });
 });

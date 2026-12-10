@@ -20,6 +20,7 @@ import type {
   AdmissionCampaignInput,
   AdmissionCampaignQuery,
   AdmissionCampaignRecord,
+  AdmissionCampaignUpdateInput,
 } from "./campaigns-type";
 
 /** The admission campaigns' pure helpers: plain data in, plain data out. */
@@ -145,6 +146,30 @@ export function buildCampaignInput(values: CampaignFormValues): AdmissionCampaig
     required_documents: values.required_documents,
     form_schema: toFormSchema(values.form_schema.fields),
   };
+}
+
+/** True when a `formState.dirtyFields` entry marks any change: a flag, or a nested object or
+ * array holding one. */
+function hasDirty(entry: unknown): boolean {
+  if (entry === true) return true;
+  if (Array.isArray(entry)) return entry.some(hasDirty);
+  if (entry !== null && typeof entry === "object") return Object.values(entry).some(hasDirty);
+  return false;
+}
+
+/** An edit's PATCH body: only the fields the user changed (`formState.dirtyFields`), so a
+ * value the API would now refuse (a class deactivated since it was saved) is not re-sent with
+ * an unrelated change. `form_schema` and the lists go whole when any part changed. */
+export function buildCampaignUpdateInput(
+  values: CampaignFormValues,
+  dirtyFields: Readonly<Record<string, unknown>>,
+): AdmissionCampaignUpdateInput {
+  const full = buildCampaignInput(values);
+  const body: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(full)) {
+    if (hasDirty(dirtyFields[key])) body[key] = value;
+  }
+  return body;
 }
 
 /** The paths a server error may name on the form: the top-level fields, and each builder row's

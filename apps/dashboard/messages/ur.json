@@ -1365,6 +1365,7 @@
         "requiredDocuments": "مطلوبہ دستاویزات",
         "requiredDocumentsHint": "درخواست دہندگان سے یہ اپ لوڈ کرنے کو کہا جاتا ہے۔",
         "noClasses": "ابھی کوئی فعال جماعت نہیں۔",
+        "inactiveClass": "{name} (غیر فعال)",
         "errors": {
           "endBeforeStart": "مہم شروع ہونے سے پہلے ختم نہیں ہو سکتی۔",
           "seatsInvalid": "کم از کم 1 کا مکمل عدد درج کریں۔",

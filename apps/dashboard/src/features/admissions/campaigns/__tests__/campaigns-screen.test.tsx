@@ -9,7 +9,7 @@ import {
   campaignRecord,
 } from "@/services/modules/admissions/campaigns/__tests__/campaigns-fixtures";
 import { FORM_SCHEMA_MAX_FIELDS } from "@/services/shared/admissions-form";
-import { PLANNED_SESSION_ID, SESSIONS } from "@/test-fixtures/academics";
+import { CLASS_ID, PLANNED_SESSION_ID, SESSIONS } from "@/test-fixtures/academics";
 import { buildUser, renderWithProviders, setUrl } from "@/test-utils";
 
 import { CampaignFormDialog } from "../campaign-form-dialog";
@@ -167,10 +167,52 @@ describe("campaign form dialog", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
-      expect(campaigns.updateCampaign).toHaveBeenCalledWith(
-        CAMPAIGN_ID,
-        expect.objectContaining({ start_date: "2027-01-01", end_date: "2027-02-28" }),
+      expect(campaigns.updateCampaign).toHaveBeenCalledWith(CAMPAIGN_ID, {
+        end_date: "2027-02-28",
+      });
+    });
+  });
+
+  it("a seats-only edit leaves out a class deactivated since it was saved", async () => {
+    // The class is no longer active: only the unfiltered list (no `isActive`) still names it.
+    jest
+      .mocked(Services.schoolOrganization.fetchClasses)
+      .mockImplementation((params) =>
+        Promise.resolve(params?.isActive ? [] : [{ id: CLASS_ID, name: "Class 3" }]),
       );
+    const user = renderForm(campaignRecord({ target_class_ids: [CLASS_ID] }));
+    const dialog = await screen.findByRole("dialog");
+
+    // Still shown, ticked, so it can be unticked.
+    expect(
+      await within(dialog).findByRole("checkbox", { name: "Class 3 (inactive)" }),
+    ).toBeChecked();
+    const seats = within(dialog).getByRole("textbox", { name: "Seat target" });
+    await user.clear(seats);
+    await user.type(seats, "50");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(campaigns.updateCampaign).toHaveBeenCalledWith(CAMPAIGN_ID, { seats_target: 50 });
+    });
+  });
+
+  it("sends the class list once a class is unticked", async () => {
+    jest
+      .mocked(Services.schoolOrganization.fetchClasses)
+      .mockImplementation((params) =>
+        Promise.resolve(params?.isActive ? [] : [{ id: CLASS_ID, name: "Class 3" }]),
+      );
+    const user = renderForm(campaignRecord({ target_class_ids: [CLASS_ID] }));
+    const dialog = await screen.findByRole("dialog");
+
+    await user.click(await within(dialog).findByRole("checkbox", { name: "Class 3 (inactive)" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(campaigns.updateCampaign).toHaveBeenCalledWith(CAMPAIGN_ID, {
+        target_class_ids: [],
+      });
     });
   });
 

@@ -12,6 +12,7 @@ import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { Services, type AdmissionCampaignRecord } from "@/services";
 import {
   buildCampaignInput,
+  buildCampaignUpdateInput,
   campaignErrorFields,
   defaultCampaignFormValues,
   recordToCampaignFormValues,
@@ -42,6 +43,9 @@ export interface CampaignFormDialogProps {
  * Adds a campaign (a draft), or edits a draft or open one: its details, the classes and
  * documents it asks for, and the application form's extra fields. A server error naming a
  * field, a builder row's input included, shows under it; any other is the form's message.
+ *
+ * An edit sends only the fields changed, so a saved value the API would now refuse (a class
+ * deactivated since) does not block an unrelated change.
  *
  * Mounting contract: the caller mounts this only while it is open, so every open is a fresh
  * form. An edit starts from the row the table holds, so no prefill lands after mount.
@@ -74,12 +78,17 @@ export function CampaignFormDialog({ open, onOpenChange, record }: CampaignFormD
     resolver: zodResolver(schema),
     defaultValues: record ? recordToCampaignFormValues(record) : defaultCampaignFormValues(),
   });
+  // Read during render: `formState` is a proxy that tracks only what is read (react-hook-form).
+  const { dirtyFields } = form.formState;
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: (values: CampaignFormValues) =>
       record
-        ? Services.admissionCampaigns.updateCampaign(record.id, buildCampaignInput(values))
+        ? Services.admissionCampaigns.updateCampaign(
+            record.id,
+            buildCampaignUpdateInput(values, dirtyFields),
+          )
         : Services.admissionCampaigns.createCampaign(buildCampaignInput(values)),
     // Read at error time: the builder's rows can change between submit and the response.
     knownFields: () => campaignErrorFields(form.getValues("form_schema.fields").length),
