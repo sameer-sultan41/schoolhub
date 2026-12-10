@@ -182,7 +182,11 @@ class LeadCrudTests(LeadTestCase):
 class LeadConversionTests(LeadTestCase):
     def setUp(self) -> None:
         super().setUp()
-        self.allow("admissions.lead.view", "admissions.lead.convert")
+        # `:convert` creates an application, so the campus it lands on must be in the reach
+        # of `admissions.application.create` too.
+        self.allow(
+            "admissions.lead.view", "admissions.lead.convert", "admissions.application.create"
+        )
         # Open today whatever today is, so the suite does not expire with the session.
         today = self.tenant.local_date()
         with tenant_context(self.tenant.id):
@@ -318,6 +322,7 @@ class LeadCampaignScopeTests(LeadTestCase):
             "admissions.lead.create",
             "admissions.lead.update",
             "admissions.lead.convert",
+            "admissions.application.create",
             scope=RecordScope.CAMPUS,
             scope_ref=self.campus.pk,
         )
@@ -360,6 +365,61 @@ class LeadCampaignScopeTests(LeadTestCase):
             self.convert(lead, self.own_campaign.pk).status_code, status.HTTP_201_CREATED
         )
 
+    def open_school_wide_campaign(self) -> None:
+        with tenant_context(self.tenant.id):
+            self.campaign.start_date = self.own_campaign.start_date
+            self.campaign.end_date = self.own_campaign.end_date
+            self.campaign.save(update_fields=["start_date", "end_date"])
+
+    def test_a_school_wide_conversion_below_all_needs_the_callers_campus(self) -> None:
+        # With no campus the application would be readable on every campus.
+        self.open_school_wide_campaign()
+        lead = self.make_lead(student_dob=datetime.date(2019, 3, 4), school_class=self.school_class)
+        before = self.applications()
+
+        refused = self.convert(lead, self.campaign.pk)
+        elsewhere = self.client.post(
+            f"{URL}/{lead.pk}:convert",
+            {
+                "admission_campaign_id": str(self.campaign.pk),
+                "campus_id": str(self.other_campus.pk),
+            },
+            format="json",
+        )
+        after_refusals = self.applications()
+        placed = self.client.post(
+            f"{URL}/{lead.pk}:convert",
+            {"admission_campaign_id": str(self.campaign.pk), "campus_id": str(self.campus.pk)},
+            format="json",
+        )
+
+        self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.error_fields(refused), {"admission_campaign_id"})
+        self.assertEqual(elsewhere.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.error_fields(elsewhere), {"campus_id"})
+        self.assertEqual(after_refusals, before)
+        self.assertEqual(placed.status_code, status.HTTP_201_CREATED, placed.json())
+        with tenant_context(self.tenant.id):
+            application = Application.objects.get(pk=placed.json()["data"]["id"])
+        self.assertEqual(application.campus_id, self.campus.pk)
+
+    def test_a_campus_campaign_keeps_its_own_campus(self) -> None:
+        self.allow("admissions.application.create")
+        lead = self.make_lead(student_dob=datetime.date(2019, 3, 4), school_class=self.school_class)
+
+        response = self.client.post(
+            f"{URL}/{lead.pk}:convert",
+            {
+                "admission_campaign_id": str(self.own_campaign.pk),
+                "campus_id": str(self.other_campus.pk),
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.error_fields(response), {"campus_id"})
+        self.assertEqual(self.reload(lead).stage, LeadStage.NEW)
+
     def test_a_lead_cannot_name_another_campus_campaign(self) -> None:
         response = self.client.post(
             URL, self.payload(admission_campaign_id=str(self.other_campaign.pk)), format="json"
@@ -395,7 +455,9 @@ class LeadCampaignScopeTests(LeadTestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
         self.assertEqual(response.json()["data"]["application_no"], f"{self.campus.code}-001")
 
-        # The base campaign has no campus: it is for every campus, so it has no code.
+        # The base campaign has no campus: it is for every campus, so it has no code. Only a
+        # role reaching every campus may leave the application's campus empty.
+        self.allow("admissions.application.create")
         school_wide = self.make_lead(
             student_dob=datetime.date(2019, 3, 4), school_class=self.school_class
         )
@@ -411,7 +473,7 @@ class LeadCampaignScopeTests(LeadTestCase):
     def test_each_campus_counts_its_own_series(self) -> None:
         from core.tenancy.models import TenantSettings
 
-        self.allow("admissions.campaign.view")
+        self.allow("admissions.campaign.view", "admissions.application.create")
         TenantSettings.all_tenants.update_or_create(
             tenant=self.tenant,
             defaults={"academic": {"application_number_pattern": "{campus}-{seq:03d}"}},

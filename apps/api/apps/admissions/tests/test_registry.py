@@ -74,6 +74,13 @@ class PermissionKeyTests(SimpleTestCase):
                 self.assertTrue(_roles(key))
                 self.assertLessEqual(_roles(key), readers)
 
+    def test_every_converting_role_can_create_applications(self) -> None:
+        # `:convert` checks the application's campus under `admissions.application.create`.
+        self.assertTrue(_roles("admissions.lead.convert"))
+        self.assertLessEqual(
+            _roles("admissions.lead.convert"), _roles("admissions.application.create")
+        )
+
     def test_every_interview_or_report_role_can_read_interviews(self) -> None:
         expected = (
             _roles("admissions.interview.create")

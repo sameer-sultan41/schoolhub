@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime
 
+from django.utils import timezone
 from rest_framework import status
 
 from apps.admissions.interviews.tests.base import (
@@ -19,7 +20,7 @@ from apps.admissions.interviews.tests.base import (
     VIEW,
     InterviewsTestCase,
 )
-from apps.admissions.models import ApplicationStatus, InterviewStatus
+from apps.admissions.models import ApplicationStatus, Interview, InterviewStatus
 from apps.admissions.tests.factories import (
     CampusFactory,
     StaffFactory,
@@ -31,6 +32,8 @@ from apps.staff_management.models import EmploymentStatus
 from core.notifications.models import Notification
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
+
+HOUR = datetime.timedelta(hours=1)
 
 
 class ScheduleTests(InterviewsTestCase):
@@ -239,7 +242,8 @@ class RecordResultTests(InterviewsTestCase):
         with tenant_context(self.tenant.id):
             self.application.status = ApplicationStatus.INTERVIEW_SCHEDULED
             self.application.save()
-        self.interview = self.make_interview()
+        # Held an hour ago: a result can only follow the interview.
+        self.interview = self.make_interview(scheduled_at=timezone.now() - HOUR)
         self.url = f"{URL}/{self.interview.pk}:record-result"
 
     def test_record_completed_requires_score_and_recommendation(self) -> None:
@@ -298,6 +302,35 @@ class RecordResultTests(InterviewsTestCase):
         self.assertEqual(first.status_code, status.HTTP_200_OK, first.json())
         self.assertEqual(second.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
         self.assertEqual(self.reload(self.interview).status, InterviewStatus.NO_SHOW)
+
+    def test_a_result_before_the_interview_time_is_refused(self) -> None:
+        upcoming = self.make_interview(
+            self.make_application(status=ApplicationStatus.INTERVIEW_SCHEDULED),
+            scheduled_at=timezone.now() + HOUR,
+        )
+
+        response = self.client.post(
+            f"{URL}/{upcoming.pk}:record-result", {"status": "no_show"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(self.reload(upcoming).status, InterviewStatus.SCHEDULED)
+
+    def test_a_rescheduled_or_cancelled_interview_takes_no_result(self) -> None:
+        for current in (InterviewStatus.RESCHEDULED, InterviewStatus.CANCELED):
+            with self.subTest(current):
+                interview = self.make_interview(
+                    self.make_application(status=ApplicationStatus.UNDER_REVIEW),
+                    scheduled_at=timezone.now() - HOUR,
+                    status=current,
+                )
+
+                response = self.client.post(
+                    f"{URL}/{interview.pk}:record-result", {"status": "no_show"}, format="json"
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+                self.assertEqual(self.reload(interview).status, current)
 
     def test_recording_needs_the_update_key(self) -> None:
         reader = UserFactory(tenant=self.tenant)
@@ -468,7 +501,61 @@ class ListTests(InterviewsTestCase):
                 self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
 
 
+class WithdrawTests(InterviewsTestCase):
+    def test_withdrawing_cancels_the_booking_and_frees_the_slot(self) -> None:
+        self.allow(VIEW, CREATE, "admissions.application.view", "admissions.application.update")
+        with tenant_context(self.tenant.id):
+            self.application.status = ApplicationStatus.INTERVIEW_SCHEDULED
+            self.application.save()
+        interview = self.make_interview()
+        next_applicant = self.make_application(status=ApplicationStatus.UNDER_REVIEW)
+
+        withdrawn = self.client.post(
+            f"/api/v1/applications/{self.application.pk}:withdraw",
+            {"reason": "Family moved."},
+            format="json",
+        )
+        rebooked = self.client.post(
+            URL, self.body(application_id=str(next_applicant.pk)), format="json"
+        )
+
+        self.assertEqual(withdrawn.status_code, status.HTTP_200_OK, withdrawn.json())
+        self.assertEqual(self.reload(interview).status, InterviewStatus.CANCELED)
+        self.assertEqual(self.reload(interview).updated_by, self.user.pk)
+        self.assertEqual(rebooked.status_code, status.HTTP_201_CREATED, rebooked.json())
+
+
 class RetentionTests(InterviewsTestCase):
+    def test_soft_deleting_the_application_cancels_and_hides_its_interviews(self) -> None:
+        from apps.admissions.applications.services import soft_delete_application
+
+        self.allow(VIEW)
+        interview = self.make_interview()
+        kept = self.make_interview(
+            self.make_application(), scheduled_at=TEN_AM_KARACHI + datetime.timedelta(hours=2)
+        )
+
+        with tenant_context(self.tenant.id):
+            soft_delete_application(application=self.application, actor_id=self.user.pk)
+            row = Interview.all_tenants.get(pk=interview.pk)
+
+        self.assertEqual(row.status, InterviewStatus.CANCELED)
+        self.assertIsNotNone(row.deleted_at)
+        listed = {item["id"] for item in self.client.get(URL).json()["data"]}
+        self.assertEqual(listed, {str(kept.pk)})
+        self.assertEqual(self.client.get(f"{URL}/{interview.pk}").status_code, 404)
+
+    def test_the_list_hides_interviews_of_a_deleted_application(self) -> None:
+        # The viewset's own filter, not the interview's deleted_at: the row is left live here.
+        self.allow(VIEW)
+        interview = self.make_interview()
+        with tenant_context(self.tenant.id):
+            self.application.deleted_at = timezone.now()
+            self.application.save(update_fields=["deleted_at"])
+
+        self.assertEqual(self.client.get(URL).json()["data"], [])
+        self.assertEqual(self.client.get(f"{URL}/{interview.pk}").status_code, 404)
+
     def test_soft_deleting_the_application_removes_its_interview_emails(self) -> None:
         from apps.admissions.applications.services import soft_delete_application
         from apps.admissions.tasks import notify_interview_scheduled
