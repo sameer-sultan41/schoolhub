@@ -6782,6 +6782,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/admissions/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET campaigns`: the campaigns open on the website today, public fields only. */
+        get: operations["public_admissions_campaigns_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/admissions/enquiries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST enquiries`: a `website` enquiry, which staff are told about. */
+        post: operations["public_admissions_enquiries_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/classes": {
         parameters: {
             query?: never;
@@ -11142,13 +11176,8 @@ export interface components {
          */
         ConflictSeverityEnum: "hard" | "soft";
         ContactReceived: {
-            status: components["schemas"]["ContactReceivedStatusEnum"];
+            status: components["schemas"]["PublicFormReceivedStatusEnum"];
         };
-        /**
-         * @description * `received` - received
-         * @enum {string}
-         */
-        ContactReceivedStatusEnum: "received";
         ContactSubmission: {
             /** Format: uuid */
             readonly id: string;
@@ -16923,6 +16952,25 @@ export interface components {
             /** @description An active plan's code: the school trials on it, for the plan's trial length. Without one it trials with no plan. Unknown or inactive: 422. */
             plan_code?: string | null;
         };
+        PublicAdmissionCampaign: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string;
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string;
+            /**
+             * Format: decimal
+             * @description Information only; applying is free until fees are wired (D1).
+             */
+            application_fee: string | null;
+            form_schema: unknown;
+            required_documents: string[];
+            /** @description Classes the campaign admits into; empty means any class. */
+            classes: components["schemas"]["PublicCampaignClass"][];
+        };
         /** @description The renderer's `TenantBranding` keys; a value failing its pattern is null. */
         PublicBranding: {
             primary_color: string | null;
@@ -16936,6 +16984,11 @@ export interface components {
             logo_dark_url: string | null;
             favicon_url: string | null;
             radius: string | null;
+        };
+        PublicCampaignClass: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         PublicClass: {
             /** Format: uuid */
@@ -16960,6 +17013,25 @@ export interface components {
             name: string;
             description: string;
         };
+        PublicEnquiry: {
+            /** Format: uuid */
+            admission_campaign_id?: string | null;
+            /** Format: uuid */
+            class_id?: string | null;
+            enquirer_name: string;
+            phone: string;
+            email?: string;
+            child_name?: string;
+            /** Format: date */
+            child_dob?: string | null;
+            message?: string;
+            company_website?: string | null;
+        };
+        /**
+         * @description * `received` - received
+         * @enum {string}
+         */
+        PublicFormReceivedStatusEnum: "received";
         PublicGalleryAlbum: {
             /** Format: uuid */
             id: string;
@@ -17081,6 +17153,9 @@ export interface components {
             updated_at: string;
             sections: components["schemas"]["PublicSection"][];
             seo: components["schemas"]["PublicSeo"];
+        };
+        PublicReceived: {
+            status: components["schemas"]["PublicFormReceivedStatusEnum"];
         };
         PublicSchoolEvent: {
             /** Format: uuid */
@@ -29334,6 +29409,114 @@ export interface operations {
             };
             /** @description invalid_transition: the tenant's status does not allow this action. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_admissions_campaigns_list: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The school's slug; an `Origin` of another school is refused. */
+                "X-Tenant-Slug": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicAdmissionCampaign"][];
+                };
+            };
+            /** @description No live site with admissions for this school (the same for every refusal). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_admissions_enquiries_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The Turnstile token, solved on `<slug>.<PLATFORM_DOMAIN>` (D2b). */
+                "CF-Turnstile-Response": string;
+                /** @description Random per form fill; a retry with the same key and body replays the answer. */
+                "Idempotency-Key": string;
+                /** @description The school's slug; an `Origin` of another school is refused. */
+                "X-Tenant-Slug": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicEnquiry"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicReceived"];
+                };
+            };
+            /** @description A field is invalid, or `captcha_failed`, or `idempotency_key_required`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No live site with admissions for this school (the same for every refusal). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is over 8 KB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is not JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The key was used with another body. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many submissions. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -14006,6 +14006,86 @@ paths:
         '409':
           description: 'invalid_transition: the tenant''s status does not allow this
             action.'
+  /api/v1/public/admissions/campaigns:
+    get:
+      operationId: public_admissions_campaigns_list
+      description: '`GET campaigns`: the campaigns open on the website today, public
+        fields only.'
+      parameters:
+      - in: header
+        name: X-Tenant-Slug
+        schema:
+          type: string
+        description: The school's slug; an `Origin` of another school is refused.
+        required: true
+      tags:
+      - public
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PublicAdmissionCampaign'
+          description: ''
+        '404':
+          description: No live site with admissions for this school (the same for
+            every refusal).
+        '429':
+          description: Too many requests.
+  /api/v1/public/admissions/enquiries:
+    post:
+      operationId: public_admissions_enquiries_create
+      description: '`POST enquiries`: a `website` enquiry, which staff are told about.'
+      parameters:
+      - in: header
+        name: CF-Turnstile-Response
+        schema:
+          type: string
+        description: The Turnstile token, solved on `<slug>.<PLATFORM_DOMAIN>` (D2b).
+        required: true
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Random per form fill; a retry with the same key and body replays
+          the answer.
+        required: true
+      - in: header
+        name: X-Tenant-Slug
+        schema:
+          type: string
+        description: The school's slug; an `Origin` of another school is refused.
+        required: true
+      tags:
+      - public
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicEnquiry'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReceived'
+          description: ''
+        '400':
+          description: A field is invalid, or `captcha_failed`, or `idempotency_key_required`.
+        '404':
+          description: No live site with admissions for this school (the same for
+            every refusal).
+        '413':
+          description: The body is over 8 KB.
+        '415':
+          description: The body is not JSON.
+        '422':
+          description: The key was used with another body.
+        '429':
+          description: Too many submissions.
   /api/v1/public/classes:
     get:
       operationId: public_classes
@@ -23659,14 +23739,9 @@ components:
       type: object
       properties:
         status:
-          $ref: '#/components/schemas/ContactReceivedStatusEnum'
+          $ref: '#/components/schemas/PublicFormReceivedStatusEnum'
       required:
       - status
-    ContactReceivedStatusEnum:
-      enum:
-      - received
-      type: string
-      description: '* `received` - received'
     ContactSubmission:
       type: object
       properties:
@@ -35803,6 +35878,48 @@ components:
           description: 'An active plan''s code: the school trials on it, for the plan''s
             trial length. Without one it trials with no plan. Unknown or inactive:
             422.'
+    PublicAdmissionCampaign:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        application_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+          description: Information only; applying is free until fees are wired (D1).
+        form_schema: {}
+        required_documents:
+          type: array
+          items:
+            type: string
+        classes:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicCampaignClass'
+          description: Classes the campaign admits into; empty means any class.
+      required:
+      - application_fee
+      - classes
+      - description
+      - end_date
+      - form_schema
+      - id
+      - name
+      - required_documents
+      - start_date
     PublicBranding:
       type: object
       description: The renderer's `TenantBranding` keys; a value failing its pattern
@@ -35853,6 +35970,17 @@ components:
       - primary_color
       - radius
       - secondary_color
+    PublicCampaignClass:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
     PublicClass:
       type: object
       properties:
@@ -35908,6 +36036,51 @@ components:
       - description
       - id
       - name
+    PublicEnquiry:
+      type: object
+      properties:
+        admission_campaign_id:
+          type: string
+          format: uuid
+          nullable: true
+        class_id:
+          type: string
+          format: uuid
+          nullable: true
+        enquirer_name:
+          type: string
+          maxLength: 160
+        phone:
+          type: string
+          maxLength: 30
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 160
+          - type: string
+            maxLength: 0
+        child_name:
+          type: string
+          maxLength: 160
+        child_dob:
+          type: string
+          format: date
+          nullable: true
+        message:
+          type: string
+          maxLength: 2000
+        company_website:
+          type: string
+          nullable: true
+      required:
+      - enquirer_name
+      - phone
+    PublicFormReceivedStatusEnum:
+      enum:
+      - received
+      type: string
+      description: '* `received` - received'
     PublicGalleryAlbum:
       type: object
       properties:
@@ -36206,6 +36379,13 @@ components:
       - status
       - title
       - updated_at
+    PublicReceived:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/PublicFormReceivedStatusEnum'
+      required:
+      - status
     PublicSchoolEvent:
       type: object
       properties:

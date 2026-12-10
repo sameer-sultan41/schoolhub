@@ -195,6 +195,9 @@ export const API_ERROR_CODES = [
   // A public form's CAPTCHA token was missing, invalid, spent, or issued for another site or
   // action (400; apps/api/core/integrations/captcha/base.py `CaptchaFailed`, ADR-0041).
   "captcha_failed",
+  // A retry-safe public write sent without an `Idempotency-Key` header (400;
+  // apps/api/core/idempotency/services.py `IdempotencyKeyRequired`).
+  "idempotency_key_required",
   // Approving an accept past an admission campaign's seat target without a
   // `seat_override_reason` (400; apps/api/apps/admissions/admission_decisions/services/approve.py
   // `SeatTargetExceeded`, `meta` is `{seats_target, seats_filled}`).

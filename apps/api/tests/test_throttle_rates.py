@@ -24,6 +24,7 @@ from core.api.throttling import (
     PublicFileThrottle,
     PublicFormTenantThrottle,
     PublicFormThrottle,
+    PublicReadThrottle,
     TenantRateThrottle,
     UserRateThrottle,
 )
@@ -62,6 +63,7 @@ class ThrottleRateTests(SimpleTestCase):
             AuthEndpointThrottle,
             PublicFormThrottle,
             PublicFormTenantThrottle,
+            PublicReadThrottle,
             AIRequestThrottle,
             PaymentCallbackThrottle,
             PaymentCallbackFailureThrottle,

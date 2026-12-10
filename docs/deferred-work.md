@@ -11,7 +11,7 @@ either this file or `project-status.md`.
 ## Deliberately NOT done
 
 - **Website & CMS, what PR A (the foundation) and the plan leave out** ([ADR-0038](decisions/0038-website-content-blocks-and-schema-validated-sections.md), plan `docs/superpowers/plans/2026-11-15-website-cms.md`). Each item is written here by the PR that skips it, and deleted by the one that ships it.
-  - **Admission form endpoint** (`POST /public/admission-forms`). It belongs to the admissions module, which does not exist. Until then the renderer's admissions-enquiry form posts as a contact submission with `subject="Admission enquiry"`.
+  - **The renderer's enquiry form still posts as a contact submission** (`subject="Admission enquiry"`). The admissions endpoint now exists (`POST /api/v1/public/admissions/enquiries`, admissions PR D); the renderer switches to it, with the Turnstile widget, in the admissions website PR (PR E).
   - **§19 recommendations: publish scheduling, slug-rename redirects, CAPTCHA, RSS, the analytics embed.** All wait on client confirmation. `analytics_id` is stored but not emitted.
   - **`AI-WEB-01`, `-02`, `-03`** (content drafting, the SEO assistant, alt-text). The AI gateway is still in review (#182). Every AI draft stays behind the publish permission (invariant 5).
   - **Page duplication and a submit-for-review queue.** Drafts wait for a publisher; the content inventory shows them.

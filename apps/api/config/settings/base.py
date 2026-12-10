@@ -203,7 +203,15 @@ MIDDLEWARE = [
 # The dashboard calls the API cross-origin, so a request header the preflight doesn't allow
 # never reaches it. `Idempotency-Key` is the one custom header the dashboard sends (§2.5);
 # `X-Tenant-Slug` is the renderer's browser-side contact form's (website_cms public API).
-CORS_ALLOW_HEADERS = (*default_headers, "idempotency-key", "x-tenant-slug")
+CORS_ALLOW_HEADERS = (
+    *default_headers,
+    "idempotency-key",
+    "x-tenant-slug",
+    # The public admissions API: the applicant's session token (D5) and the Turnstile token
+    # (ADR-0041), both sent from the school's site.
+    "x-application-token",
+    "cf-turnstile-response",
+)
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
@@ -372,6 +380,9 @@ SPECTACULAR_SETTINGS = {
     # everything a TypeScript consumer needs.
     "ENUM_ADD_EXPLICIT_BLANK_NULL_CHOICE": False,
     "ENUM_NAME_OVERRIDES": {
+        # The `{status: "received"}` every anonymous public form answers (the contact form and
+        # the admissions enquiry): one name, so a second form does not collide on `status`.
+        "PublicFormReceivedStatusEnum": ["received"],
         # The onboarding checklist's step keys, shared by the step's `key` and the PATCH body's
         # `confirm`/`skip`/`unskip`; named so it never takes a bare `KeyEnum`.
         "OnboardingStepKeyEnum": "apps.platform_admin.onboarding.services.OnboardingStepKey",

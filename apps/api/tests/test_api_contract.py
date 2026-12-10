@@ -58,6 +58,7 @@ CLIENT_KNOWN_SERVER_CODES = {
     "impersonation_ended",
     "impersonation_forbidden",
     "captcha_failed",
+    "idempotency_key_required",
     "seat_target_exceeded",
 }
 
@@ -183,6 +184,7 @@ class ErrorCodeContractTests(APITestCase):
             TenantNotFound,
             TenantSuspended,
         )
+        from core.idempotency.services import IdempotencyKeyRequired
         from core.integrations.captcha.base import CaptchaFailed
         from core.rbac.impersonation import ImpersonationEnded, ImpersonationForbidden
         from core.rbac.mfa import (
@@ -234,6 +236,8 @@ class ErrorCodeContractTests(APITestCase):
             ImpersonationForbidden.default_code,
             # A public form's missing or refused CAPTCHA token (ADR-0041).
             CaptchaFailed.default_code,
+            # A retry-safe public write sent without an `Idempotency-Key`.
+            IdempotencyKeyRequired.default_code,
             # An accept past an admission campaign's seat target, with no override reason.
             SeatTargetExceeded.default_code,
         }

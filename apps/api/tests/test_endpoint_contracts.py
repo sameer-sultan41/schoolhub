@@ -680,6 +680,13 @@ PUBLIC_ANONYMOUS_ROUTES = {
     "api/v1/public/contact-submissions": (
         "the public contact form; throttled per IP and per school, honeypot, Origin check"
     ),
+    "api/v1/public/admissions/campaigns": (
+        "the open admission campaigns an applicant browses; throttled per IP, Origin check"
+    ),
+    "api/v1/public/admissions/enquiries": (
+        "the admissions enquiry form; CAPTCHA, Idempotency-Key, throttled per IP and per "
+        "school, honeypot, Origin check"
+    ),
 }
 
 

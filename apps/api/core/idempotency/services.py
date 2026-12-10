@@ -9,13 +9,42 @@ import uuid
 from collections.abc import Callable
 
 from django.core.serializers.json import DjangoJSONEncoder
+from django.http import HttpRequest
 from django.utils import timezone
+from rest_framework import status
+from rest_framework.request import Request
 from rest_framework.response import Response
 
-from core.api.exceptions import DomainRuleViolation
+from core.api.exceptions import CodedAPIException, DomainRuleViolation
 from core.idempotency.models import IdempotencyRecord
 
 _TTL = datetime.timedelta(hours=24)
+IDEMPOTENCY_HEADER = "Idempotency-Key"
+_KEY_MAX = IdempotencyRecord._meta.get_field("key").max_length
+assert _KEY_MAX is not None  # a CharField always has one
+IDEMPOTENCY_KEY_MAX: int = _KEY_MAX
+
+
+class IdempotencyKeyRequired(CodedAPIException):
+    """A write that must be retry-safe arrived without an `Idempotency-Key` header."""
+
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_detail = "Send an Idempotency-Key header with this request."
+    default_code = "idempotency_key_required"
+
+
+def require_idempotency_key(request: HttpRequest | Request) -> str:
+    """The request's `Idempotency-Key`: 400 when absent or blank, 422 when over the column."""
+    key = request.headers.get(IDEMPOTENCY_HEADER, "")
+    if not key:
+        raise IdempotencyKeyRequired()
+    if len(key) > IDEMPOTENCY_KEY_MAX:
+        reason = "invalid_idempotency_key"
+        raise DomainRuleViolation(
+            {"idempotency_key": f"{reason}: use at most {IDEMPOTENCY_KEY_MAX} characters."},
+            meta={"reason": reason},
+        )
+    return key
 
 
 class IdempotencyKeyReused(DomainRuleViolation):

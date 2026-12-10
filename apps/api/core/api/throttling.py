@@ -70,6 +70,16 @@ class PublicFormThrottle(SimpleRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": client_ip(request) or "unknown"}
 
 
+class PublicReadThrottle(PublicFormThrottle):
+    """Anonymous public reads a browser makes (the open admission campaigns), per client IP.
+
+    The `anon` rate, not `public_form`: a visitor browsing the admissions page must not spend
+    the 5/min write bucket the form they then submit needs.
+    """
+
+    scope = "anon"
+
+
 class PublicFormTenantThrottle(SimpleRateThrottle):
     """The public contact form, per school (the `X-Tenant-Slug` it names).
 
