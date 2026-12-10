@@ -61,7 +61,13 @@ class InterviewViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
-        return super().get_queryset().select_related("application", "interviewer")
+        # An interview goes with its application: a deleted application's are not served.
+        return (
+            super()
+            .get_queryset()
+            .filter(application__deleted_at__isnull=True)
+            .select_related("application", "interviewer")
+        )
 
     def _application(self, pk: uuid.UUID) -> Application:
         """The application, only if the caller may both read interviews on it and book one.

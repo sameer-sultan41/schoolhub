@@ -27,7 +27,7 @@ from apps.admissions.models import (
     SubmittedVia,
 )
 from apps.admissions.numbering import allocate_application_number
-from apps.school_organization.models import Class
+from apps.school_organization.models import Campus, Class
 from core.api.exceptions import Conflict, DomainRuleViolation
 
 logger = logging.getLogger(__name__)
@@ -142,6 +142,7 @@ def convert_lead(
     actor_id: uuid.UUID,
     applicant_dob=None,
     school_class: Class | None = None,
+    campus: Campus | None = None,
 ) -> Application:
     """A `draft` dashboard application for the lead; the lead moves to `application_started`.
 
@@ -170,13 +171,17 @@ def convert_lead(
         errors["class_id"] = "The lead has no class; give one."
     elif (problem := class_admission_error(campaign, target_class)) is not None:
         errors["class_id"] = problem
+    # The view has checked the caller's reach; a campus campaign admits only into its own.
+    if campus is not None and campaign.campus_id not in (None, campus.pk):
+        errors["campus_id"] = "The campaign admits only into its own campus."
+    placed_on = campus or campaign.campus
     if errors:
         raise ValidationError(errors)
 
     application = Application.objects.create(
         tenant_id=lead.tenant_id,
         application_no=allocate_application_number(
-            tenant_id=lead.tenant_id, on_date=today, campus=campaign.campus
+            tenant_id=lead.tenant_id, on_date=today, campus=placed_on
         ),
         admission_campaign=campaign,
         lead=lead,
@@ -186,7 +191,7 @@ def convert_lead(
         guardian_phone=lead.phone,
         guardian_email=lead.email,
         school_class=target_class,
-        campus_id=campaign.campus_id,
+        campus=placed_on,
         submitted_via=SubmittedVia.DASHBOARD,
         status=ApplicationStatus.DRAFT,
         created_by=actor_id,

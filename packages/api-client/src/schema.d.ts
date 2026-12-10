@@ -10916,6 +10916,8 @@ export interface components {
             applicant_dob?: string;
             /** Format: uuid */
             class_id?: string;
+            /** Format: uuid */
+            campus_id?: string;
         };
         /** @description The draft application `:convert` creates; the full application resource is PR C's. */
         ConvertedApplication: {
@@ -10930,6 +10932,8 @@ export interface components {
             readonly applicant_name: string;
             /** Format: uuid */
             readonly class_id: string;
+            /** Format: uuid */
+            readonly campus_id: string | null;
             readonly status: components["schemas"]["ApplicationStatusEnum"];
             readonly submitted_via: components["schemas"]["SubmittedViaEnum"];
             /** Format: date-time */

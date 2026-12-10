@@ -255,7 +255,8 @@ def record_result(
 ) -> Interview:
     """`completed` (score and recommendation required) or `no_show` (neither taken).
 
-    The application returns `interview_scheduled → under_review`.
+    Only once the interview's time has come (422 before). The application returns
+    `interview_scheduled → under_review`.
     """
     if status not in RESULT_STATUSES:
         raise ValidationError({"status": "Record `completed` or `no_show`."})
@@ -277,6 +278,8 @@ def record_result(
     application = _locked_application(interview.application_id)
     interview = _locked_interview(interview.pk)
     _assert_scheduled(interview)
+    if interview.scheduled_at > timezone.now():
+        raise DomainRuleViolation("A result can be recorded only once the interview has started.")
     _move(application, ApplicationStatus.UNDER_REVIEW, actor_id)
     interview.status = status
     interview.score = score

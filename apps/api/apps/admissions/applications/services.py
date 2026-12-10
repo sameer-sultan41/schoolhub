@@ -39,6 +39,7 @@ from apps.admissions.models import (
     ApplicationStatus,
     CampaignStatus,
     Interview,
+    InterviewStatus,
     LeadStage,
     VerificationStatus,
 )
@@ -319,7 +320,10 @@ def find_duplicates(application: Application, *, among: QuerySet[Application]) -
 def withdraw_application(
     *, application: Application, reason: str, actor_id: uuid.UUID
 ) -> Application:
-    """Any state up to `accepted` may be withdrawn; the reason goes to the audit trail."""
+    """Any state up to `accepted` may be withdrawn; the reason goes to the audit trail.
+
+    A booked interview is cancelled with it, so the interviewer's slot is free again.
+    """
     if not (reason or "").strip():
         raise ValidationError({"reason": "Say why the application is withdrawn."})
     application = _locked(application)
@@ -327,7 +331,17 @@ def withdraw_application(
     application.status = S.WITHDRAWN
     application.updated_by = actor_id
     application.save(update_fields=["status", "updated_by", "updated_at"])
+    _cancel_scheduled_interviews(application, actor_id=actor_id, now=timezone.now())
     return application
+
+
+def _cancel_scheduled_interviews(
+    application: Application, *, actor_id: uuid.UUID | None, now: datetime.datetime
+) -> None:
+    """Cancel the application's live `scheduled` interviews, freeing their interviewers."""
+    Interview.objects.alive().filter(
+        application=application, status=InterviewStatus.SCHEDULED
+    ).update(status=InterviewStatus.CANCELED, updated_by=actor_id, updated_at=now)
 
 
 @transaction.atomic
@@ -354,7 +368,7 @@ def review_application(
 
 @transaction.atomic
 def soft_delete_application(*, application: Application, actor_id: uuid.UUID | None) -> None:
-    """Soft-delete the application, its documents and its applicant notifications.
+    """Soft-delete the application, its documents, its interviews and its applicant notifications.
 
     The applicant's notifications are stamped with the application, a document or an
     interview, so all three sources are swept.
@@ -379,6 +393,11 @@ def soft_delete_application(*, application: Application, actor_id: uuid.UUID | N
     )
     interview_ids = list(
         Interview.objects.filter(application=application).values_list("pk", flat=True)
+    )
+    # A booked interview is cancelled, then every interview goes with the application.
+    _cancel_scheduled_interviews(application, actor_id=actor_id, now=now)
+    Interview.objects.alive().filter(application=application).update(
+        deleted_at=now, updated_by=actor_id, updated_at=now
     )
     stamped = (
         Q(source_type=APPLICATION_SOURCE, source_id=application.pk)
