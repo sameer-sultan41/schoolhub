@@ -215,6 +215,20 @@ export const endpoints = {
   leaveTypes: {
     list: "/leave-types",
   },
+  /** `apps/api/apps/hr_leave`: the school's HR settings, one GET (hr-leave.md §16). */
+  hrSettings: {
+    detail: "/hr-settings",
+  },
+  /** One balance per staff member, leave type and leave year; staff read only their own. */
+  leaveBalances: {
+    list: "/leave-balances",
+  },
+  /** Staff leave, apart from students' `/leave-requests` (hr-leave.md §16). */
+  staffLeaveRequests: {
+    list: "/staff-leave-requests",
+    cancel: (id: string) => `/staff-leave-requests/${id}:cancel`,
+    attachmentDownload: (id: string) => `/staff-leave-requests/${id}/attachment:download`,
+  },
   /** `apps/api/apps/examinations`: the scales, their bands and the colon-action. */
   gradingScales: {
     list: "/grading-scales",
