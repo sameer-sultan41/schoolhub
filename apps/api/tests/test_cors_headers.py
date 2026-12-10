@@ -11,6 +11,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase, override_settings
 
 from apps.website_cms.tests.factories import TenantFactory, WebsiteSettingsFactory, enable_feature
+from core.rbac.views import REFRESH_COOKIE_PATH
 from core.tenancy.context import tenant_context
 
 DASHBOARD_ORIGIN = "http://dashboard.test"
@@ -70,3 +71,25 @@ class PublicAdmissionsPreflightTests(TestCase):
         self.assertLessEqual({"x-application-token", "cf-turnstile-response"}, allowed)
         methods = response.headers["Access-Control-Allow-Methods"]
         self.assertIn("PATCH", {method.strip() for method in methods.split(",")})
+
+    def test_preflight_from_an_unknown_origin_gets_no_allowed_headers(self) -> None:
+        response = self.client.options(
+            "/api/v1/public/admissions/application",
+            HTTP_ORIGIN="https://evil.example",
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD="PATCH",
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS="content-type, x-tenant-slug, x-application-token",
+        )
+
+        self.assertNotIn("Access-Control-Allow-Origin", response.headers)
+        self.assertNotIn("Access-Control-Allow-Headers", response.headers)
+
+
+class RefreshCookieScopeTests(SimpleTestCase):
+    """`CORS_ALLOW_CREDENTIALS` is global, so the public prefixes that grant CORS to school
+    sites must never be a path the refresh cookie is sent to."""
+
+    def test_refresh_cookie_stays_under_api_auth(self) -> None:
+        self.assertTrue(
+            REFRESH_COOKIE_PATH == "/api/auth" or REFRESH_COOKIE_PATH.startswith("/api/auth/"),
+            REFRESH_COOKIE_PATH,
+        )
