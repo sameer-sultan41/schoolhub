@@ -27,6 +27,11 @@ class DefaultKeyTests(SimpleTestCase):
             {"hr_staff", "school_admin"},
         )
 
+    def test_settings_update_goes_to_hr_staff_and_school_admin(self) -> None:
+        self.assertEqual(
+            set(registry.get("hr.settings.update").default_roles), {"hr_staff", "school_admin"}
+        )
+
     def test_summarize_has_the_roles_of_the_report_view(self) -> None:
         self.assertEqual(
             registry.get("hr.report.summarize").default_roles,
@@ -51,6 +56,7 @@ class DefaultKeyTests(SimpleTestCase):
             "hr.leave-request.update",
             "hr.leave-request.approve",
             "hr.leave-request.manage",
+            "hr.settings.update",
             "hr.staff-history.view",
             "hr.report.view",
             "hr.report.export",

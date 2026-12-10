@@ -29,11 +29,13 @@ from apps.hr_leave.tests.factories import (
     grant,
 )
 from core.rbac.models import Role
+from core.rbac.registry import registry
 from core.tenancy.context import tenant_context
 from core.tenancy.features import disable_refusal, is_feature_enabled
 from core.tenancy.models import TenantSettings
 
 SETTINGS = "/api/v1/hr-settings"
+CHAIN = [{"kind": "reports_to"}, {"kind": "any"}]
 VIEW = "school.settings.view"
 UPDATE = "school.settings.update"
 
@@ -208,6 +210,54 @@ class HrSettingsTests(HrAPITestCase):
         client = APIClient()
         authenticate(client, user)
         return client
+
+
+class RoleTests(HrAPITestCase):
+    """Who may PATCH what, with each default role's real keys (`keys_for_role`, L44)."""
+
+    def client_as(self, role: str) -> APIClient:
+        user = UserFactory(tenant=self.tenant)
+        grant(user, *registry.keys_for_role(role))
+        client = APIClient()
+        authenticate(client, user)
+        return client
+
+    def test_hr_staff_reads_and_changes_the_chain(self) -> None:
+        client = self.client_as("hr_staff")
+
+        read = client.get(SETTINGS)
+        patched = client.patch(SETTINGS, {"default_leave_approval_chain": CHAIN}, format="json")
+
+        self.assertEqual(read.status_code, status.HTTP_200_OK, read.json())
+        self.assertEqual(patched.status_code, status.HTTP_200_OK, patched.json())
+        self.assertEqual(patched.json()["data"]["default_leave_approval_chain"], CHAIN)
+
+    def test_hr_staff_cannot_change_the_leave_year(self) -> None:
+        response = self.client_as("hr_staff").patch(
+            SETTINGS,
+            {"leave_year": {"basis": "fiscal"}, "escalation_days": 5},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(response.json()["error"]["code"], "permission_denied")
+        with tenant_context(self.tenant.id):
+            row = TenantSettings.objects.filter(tenant=self.tenant).first()
+        self.assertNotIn("escalation_days", row.hr if row is not None else {})
+
+    def test_it_admin_changes_the_chain_with_the_school_key(self) -> None:
+        response = self.client_as("it_admin").patch(
+            SETTINGS, {"default_leave_approval_chain": CHAIN}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+
+    def test_a_teacher_cannot_patch(self) -> None:
+        response = self.client_as("teacher").patch(
+            SETTINGS, {"default_leave_approval_chain": CHAIN}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
 
 class ModuleGateTests(HrAPITestCase):

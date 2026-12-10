@@ -1,11 +1,13 @@
 """Permission keys for the HR & leave module: docs/03-modules/hr-leave.md §4.
 
-Mirrors that table, plus two keys the design added and §4 now lists:
+Mirrors that table, plus three keys the design added and §4 now lists:
 
 - `hr.report.summarize`: the AI report summary (AI-HRL-03). A write never borrows a read
   key, so it has its own, with the roles of `hr.report.view`.
 - `hr.leave-request.manage`: HR's override (`:reassign`, `:decide-as-admin`, `:revoke`).
   `manage` is already in `core.rbac.registry.EXTRA_ACTIONS`.
+- `hr.settings.update`: HR's half of `PATCH /hr-settings` (chains, escalation, coverage,
+  anomaly rules). The leave year rule still needs `school.settings.update`.
 
 "Own" scoping in §4 is not carried by role scope, which defaults to `all` (ADR-0031), so
 `hr.leave-request.view` defaults to the management roles only and the requester's own list
@@ -70,6 +72,13 @@ registry.register(
 registry.register(
     "hr.leave-request.manage",
     "HR override: reassign a step, decide as admin, revoke an approved request.",
+    CONFIGURERS,
+)
+
+registry.register(
+    "hr.settings.update",
+    "Edit the HR settings (approval chain, escalation, coverage, anomaly rules), not the "
+    "leave year.",
     CONFIGURERS,
 )
 
