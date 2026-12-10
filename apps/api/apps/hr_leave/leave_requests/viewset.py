@@ -138,9 +138,12 @@ class StaffLeaveRequestViewSet(
         return ActionResponse.ok(data)
 
     def _shows_coverage(self, request: Request, leave_request: LeaveRequest) -> bool:
-        """AI-HRL-02 is for the request's deciders and HR (decision 10): the flag is on, and
-        the caller may decide the current step or holds `.manage` for the row."""
+        """AI-HRL-02 is for the request's deciders and HR (decision 10): the flag is on, the
+        caller is not the subject, and they may decide the current step or hold `.manage` for
+        the row. HR never sees the warning on their own leave."""
         if not detector_enabled(COVERAGE_RISK_FEATURE, tenant_id=request.tenant.pk):
+            return False
+        if subject_of(leave_request).user_id == request.user.pk:
             return False
         step = current_step(leave_request)
         if step is not None and staff_step_eligibility(step, leave_request, request.user.pk):

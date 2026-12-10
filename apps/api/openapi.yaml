@@ -20645,6 +20645,9 @@ components:
           type: number
           format: double
           minimum: 0.1
+        lateness_min_peers:
+          type: integer
+          minimum: 2
     AnomalyRulesWrite:
       type: object
       description: |-
@@ -20678,6 +20681,9 @@ components:
           type: number
           format: double
           minimum: 0.1
+        lateness_min_peers:
+          type: integer
+          minimum: 2
     Applicability:
       type: object
       description: Who a policy covers. A key that is null or missing means "all"

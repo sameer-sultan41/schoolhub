@@ -10,11 +10,12 @@ from unittest import mock
 from apps.attendance.models import LeaveRequest, LeaveStatus, RequesterType
 from apps.attendance.tests.test_leave import next_monday
 from apps.hr_leave.leave_requests.tests.base import StaffLeaveAPITestCase
-from apps.hr_leave.tests.factories import configure_hr, enable_feature
+from apps.hr_leave.tests.factories import configure_hr, disable_feature, enable_feature
 from apps.school_organization.tests.factories import DepartmentFactory
 from core.tenancy.context import tenant_context
 
 FLAG = "ai.hr-coverage-risk"
+ANOMALIES = "/api/v1/hr-anomalies"
 
 
 class CoverageRiskTests(StaffLeaveAPITestCase):
@@ -98,3 +99,34 @@ class CoverageRiskTests(StaffLeaveAPITestCase):
         self.assertEqual(response.status_code, 200, response.json())
         self.assertEqual(self.reload(self.request.pk).status, LeaveStatus.APPROVED)
         risk.assert_not_called()
+
+    def test_never_shown_on_ones_own_request(self) -> None:
+        """HR holds `.manage` over every row, but not over the warning on their own leave."""
+        enable_feature(self.tenant, FLAG)
+        self.make_staff(self.hr, department=self.department)
+        own = self.submitted(self.hr, start=self.day, days=1)
+
+        response = self.get(self.hr, f"/{own.pk}")
+
+        self.assertEqual(response.status_code, 200, response.json())
+        self.assertNotIn("coverage_risk", response.json()["data"])
+        self.assertIn("coverage_risk", self.detail(self.approver))
+
+
+class GatewayKillSwitchTests(StaffLeaveAPITestCase):
+    def test_gateway_off_turns_both_detectors_off(self) -> None:
+        """The detectors make no model call, but `ai.gateway` off means every AI feature off."""
+        enable_feature(self.tenant, FLAG)
+        enable_feature(self.tenant, "ai.hr-anomalies")
+        request = self.submitted()
+        self.assertIn("coverage_risk", self.get(self.approver, f"/{request.pk}").json()["data"])
+        self.as_user(self.hr)
+        self.assertEqual(self.client.get(ANOMALIES).status_code, 200)
+
+        disable_feature(self.tenant, "ai.gateway")
+
+        self.assertNotIn("coverage_risk", self.get(self.approver, f"/{request.pk}").json()["data"])
+        self.as_user(self.hr)
+        response = self.client.get(ANOMALIES)
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["error"]["code"], "module_disabled")

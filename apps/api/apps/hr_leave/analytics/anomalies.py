@@ -11,7 +11,8 @@ default, as every `hr_settings` read does.
 - `lateness_outlier`: a person's mean `late_minutes` above their department's mean plus 2
   standard deviations, with at least 10 late marks. The department figures are the other
   members' late marks, so one heavy latecomer cannot raise the bar they are measured against.
-  Staff with no department are not compared.
+  Staff with no department, or with fewer than 3 colleagues with late marks, are not compared,
+  and the evidence never carries the colleagues' figures.
 
 Leave counts only once approved. The caller binds the tenant.
 """
@@ -27,13 +28,13 @@ from dataclasses import dataclass
 from django.db import models
 
 from apps.attendance.models import (
-    LeaveAppliesTo,
     LeaveRequest,
     LeaveStatus,
     LeaveType,
     RequesterType,
     StaffAttendance,
 )
+from apps.hr_leave.leave_types.services import STAFF_APPLIES_TO
 from apps.hr_leave.settings.services import bounded_int, hr_settings, ratio_or_none
 from apps.school_organization import calendar
 from apps.staff_management.models import Staff
@@ -47,6 +48,7 @@ PRE_HOLIDAY_MIN_STARTS_KEY = "pre_holiday_min_starts"
 PRE_HOLIDAY_WORKING_DAYS_KEY = "pre_holiday_working_days"
 LATENESS_MIN_MARKS_KEY = "lateness_min_marks"
 LATENESS_SD_KEY = "lateness_sd_multiplier"
+LATENESS_MIN_PEERS_KEY = "lateness_min_peers"
 
 DEFAULT_WEEKEND_MIN_DAYS = 3
 DEFAULT_WEEKEND_MIN_SHARE = 0.6
@@ -57,9 +59,17 @@ DEFAULT_LATENESS_SD = 2.0
 MAX_PRE_HOLIDAY_WORKING_DAYS = 5
 # A standard deviation needs two values: fewer peer marks than this and no comparison is made.
 LATENESS_MIN_PEER_MARKS = 2
+# Colleagues with late marks a person is compared with. With too few, the "department norm" is
+# one or two colleagues' own lateness, and the comparison would disclose it.
+DEFAULT_LATENESS_MIN_PEERS = 3
+LATENESS_PEERS_FLOOR = 2
 
-SICK_TYPES_OFF = (
+SICK_TYPES_UNSET = (
     "No sick leave types are set (anomaly_rules.sick_leave_type_ids), so this rule is off."
+)
+SICK_TYPES_INVALID = (
+    "anomaly_rules.sick_leave_type_ids no longer names only this school's staff leave types "
+    "(one was deleted or is not a staff type), so this rule is off. Set them again."
 )
 
 
@@ -81,12 +91,14 @@ class AnomalyConfig:
     """The rules' effective thresholds, defaults applied."""
 
     sick_type_ids: frozenset[uuid.UUID] = frozenset()
+    sick_types_reason: str | None = SICK_TYPES_UNSET
     weekend_min_days: int = DEFAULT_WEEKEND_MIN_DAYS
     weekend_min_share: float = DEFAULT_WEEKEND_MIN_SHARE
     pre_holiday_min_starts: int = DEFAULT_PRE_HOLIDAY_MIN_STARTS
     pre_holiday_working_days: int = DEFAULT_PRE_HOLIDAY_WORKING_DAYS
     lateness_min_marks: int = DEFAULT_LATENESS_MIN_MARKS
     lateness_sd: float = DEFAULT_LATENESS_SD
+    lateness_min_peers: int = DEFAULT_LATENESS_MIN_PEERS
 
     @property
     def weekend_rule_on(self) -> bool:
@@ -98,7 +110,7 @@ class AnomalyConfig:
             {
                 "rule": AnomalyRule.ADJACENT_WEEKEND_SICK.value,
                 "enabled": self.weekend_rule_on,
-                "reason": None if self.weekend_rule_on else SICK_TYPES_OFF,
+                "reason": None if self.weekend_rule_on else self.sick_types_reason,
             },
             {"rule": AnomalyRule.PRE_HOLIDAY_CLUSTER.value, "enabled": True, "reason": None},
             {"rule": AnomalyRule.LATENESS_OUTLIER.value, "enabled": True, "reason": None},
@@ -111,22 +123,30 @@ def _positive_number(value: object) -> float | None:
     return float(value) if value > 0 else None
 
 
-def sick_type_ids(raw: object) -> frozenset[uuid.UUID]:
-    """The configured sick types, or none when the stored value is not a list of UUID strings
-    of this school's alive staff leave types. `/hr-settings` validates on write only, so a
-    type deleted since, or a hand-edited value, switches the rule off rather than guessing."""
-    if not isinstance(raw, list) or not raw or not all(isinstance(ref, str) for ref in raw):
-        return frozenset()
+def sick_type_ids(raw: object) -> tuple[frozenset[uuid.UUID], str | None]:
+    """The configured sick types and, when there are none, why.
+
+    None when unset or empty; none, as invalid, when the stored value is not a list of UUID
+    strings of this school's alive staff (or both) leave types. `/hr-settings` validates on
+    write only, so a type deleted since, or a hand-edited value, switches the rule off rather
+    than guessing.
+    """
+    if raw is None or raw == []:
+        return frozenset(), SICK_TYPES_UNSET
+    if not isinstance(raw, list) or not all(isinstance(ref, str) for ref in raw):
+        return frozenset(), SICK_TYPES_INVALID
     try:
         ids = {uuid.UUID(ref) for ref in raw}
     except ValueError:
-        return frozenset()
+        return frozenset(), SICK_TYPES_INVALID
     found = set(
         LeaveType.objects.alive()
-        .filter(pk__in=ids, applies_to__in=(LeaveAppliesTo.STAFF, LeaveAppliesTo.BOTH))
+        .filter(pk__in=ids, applies_to__in=STAFF_APPLIES_TO)
         .values_list("pk", flat=True)
     )
-    return frozenset(ids) if found == ids else frozenset()
+    if found != ids:
+        return frozenset(), SICK_TYPES_INVALID
+    return frozenset(ids), None
 
 
 def anomaly_config(rules: dict | None = None) -> AnomalyConfig:
@@ -136,8 +156,10 @@ def anomaly_config(rules: dict | None = None) -> AnomalyConfig:
     def pick(parsed, default):
         return default if parsed is None else parsed
 
+    sick, sick_reason = sick_type_ids(rules.get(SICK_TYPES_KEY))
     return AnomalyConfig(
-        sick_type_ids=sick_type_ids(rules.get(SICK_TYPES_KEY)),
+        sick_type_ids=sick,
+        sick_types_reason=sick_reason,
         weekend_min_days=pick(
             bounded_int(rules.get(WEEKEND_MIN_DAYS_KEY), low=1), DEFAULT_WEEKEND_MIN_DAYS
         ),
@@ -159,6 +181,10 @@ def anomaly_config(rules: dict | None = None) -> AnomalyConfig:
             DEFAULT_LATENESS_MIN_MARKS,
         ),
         lateness_sd=pick(_positive_number(rules.get(LATENESS_SD_KEY)), DEFAULT_LATENESS_SD),
+        lateness_min_peers=pick(
+            bounded_int(rules.get(LATENESS_MIN_PEERS_KEY), low=LATENESS_PEERS_FLOOR),
+            DEFAULT_LATENESS_MIN_PEERS,
+        ),
     )
 
 
@@ -300,8 +326,9 @@ def _lateness_outliers(config, start, as_of) -> list[Anomaly]:
             own = marks[staff_id]
             if len(own) < config.lateness_min_marks:
                 continue
-            peers = [m for other in members if other != staff_id for m in marks[other]]
-            if len(peers) < LATENESS_MIN_PEER_MARKS:
+            others = [other for other in members if other != staff_id]
+            peers = [minutes for other in others for minutes in marks[other]]
+            if len(others) < config.lateness_min_peers or len(peers) < LATENESS_MIN_PEER_MARKS:
                 continue
             peer_mean = statistics.fmean(peers)
             peer_sd = statistics.stdev(peers)
@@ -311,12 +338,13 @@ def _lateness_outliers(config, start, as_of) -> list[Anomaly]:
                     Anomaly(
                         staff_id,
                         AnomalyRule.LATENESS_OUTLIER.value,
+                        # The peers' figures stay out: a campus-scoped reader would learn
+                        # colleagues' lateness from them, possibly on other campuses.
                         {
                             "late_marks": len(own),
                             "mean_late_minutes": round(own_mean, 1),
                             "department_id": str(department_id),
-                            "department_mean_late_minutes": round(peer_mean, 1),
-                            "department_sd_late_minutes": round(peer_sd, 1),
+                            "above_department_norm": True,
                         },
                     )
                 )

@@ -111,21 +111,22 @@ class AdjacentWeekendRuleTests(AnomalyTestCase):
 
     def test_adjacent_weekend_rule_off_without_sick_types(self) -> None:
         """Unset, or not a list of UUID strings of alive staff types: the rule is off, and the
-        config says why."""
+        config says why, telling "none set" from "set but no longer valid"."""
         staff = self.make_staff()
         self.leave(staff, MON_1, MON_8, MON_15)
         with tenant_context(self.tenant.id):
             student_type = LeaveTypeFactory(tenant=self.tenant, applies_to=LeaveAppliesTo.STUDENT)
             deleted = LeaveTypeFactory(tenant=self.tenant, deleted_at=timezone.now())
-        for value in (
-            None,
-            [],
-            "not-a-list",
-            ["not-a-uuid"],
-            [str(self.sick.pk), 7],
-            [str(student_type.pk)],
-            [str(self.sick.pk), str(deleted.pk)],
-            [str(uuid.uuid4())],
+        unset, invalid = anomalies.SICK_TYPES_UNSET, anomalies.SICK_TYPES_INVALID
+        for value, reason in (
+            (None, unset),
+            ([], unset),
+            ("not-a-list", invalid),
+            (["not-a-uuid"], invalid),
+            ([str(self.sick.pk), 7], invalid),
+            ([str(student_type.pk)], invalid),
+            ([str(self.sick.pk), str(deleted.pk)], invalid),
+            ([str(uuid.uuid4())], invalid),
         ):
             with self.subTest(value=value):
                 self.configure_sick(value)
@@ -138,7 +139,7 @@ class AdjacentWeekendRuleTests(AnomalyTestCase):
                 state = config.rule_states()[0]
                 self.assertEqual(state["rule"], AnomalyRule.ADJACENT_WEEKEND_SICK)
                 self.assertFalse(state["enabled"])
-                self.assertEqual(state["reason"], anomalies.SICK_TYPES_OFF)
+                self.assertEqual(state["reason"], reason)
 
         self.configure_sick([str(self.sick.pk)])
         self.assertEqual(self.flagged(AnomalyRule.ADJACENT_WEEKEND_SICK), {staff.pk})
@@ -177,13 +178,18 @@ class PreHolidayRuleTests(AnomalyTestCase):
 
 
 class LatenessRuleTests(AnomalyTestCase):
-    def test_lateness_outlier_needs_10_marks(self) -> None:
+    def setUp(self) -> None:
+        super().setUp()
         with tenant_context(self.tenant.id):
-            department = DepartmentFactory(tenant=self.tenant)
-        peers = [self.make_staff(department=department) for _ in range(2)]
-        for peer in peers:
-            self.late(peer, [4, 6] * 5)
-        latecomer = self.make_staff(department=department)
+            self.department = DepartmentFactory(tenant=self.tenant)
+
+    def peers(self, count: int) -> None:
+        for _ in range(count):
+            self.late(self.make_staff(department=self.department), [4, 6] * 5)
+
+    def test_lateness_outlier_needs_10_marks(self) -> None:
+        self.peers(3)
+        latecomer = self.make_staff(department=self.department)
         no_department = self.make_staff()
         self.late(latecomer, [60] * 9)
         self.late(no_department, [60] * 12)
@@ -193,6 +199,32 @@ class LatenessRuleTests(AnomalyTestCase):
         self.late(latecomer, [60], days_back=20)
 
         self.assertEqual(self.flagged(AnomalyRule.LATENESS_OUTLIER), {latecomer.pk})
+
+    def test_lateness_needs_three_peers_and_never_discloses_theirs(self) -> None:
+        """With fewer than 3 colleagues with late marks the "department norm" is one or two
+        people's own lateness: no comparison. When flagged, the evidence holds only the
+        person's own figures."""
+        self.peers(1)
+        latecomer = self.make_staff(department=self.department)
+        self.late(latecomer, [60] * 12)
+
+        with tenant_context(self.tenant.id):
+            self.assertEqual(anomalies.detect(as_of=AS_OF), [])
+
+        self.peers(2)
+        with tenant_context(self.tenant.id):
+            [anomaly] = anomalies.detect(as_of=AS_OF)
+
+        self.assertEqual(anomaly.staff_id, latecomer.pk)
+        self.assertEqual(
+            anomaly.evidence,
+            {
+                "late_marks": 12,
+                "mean_late_minutes": 60.0,
+                "department_id": str(self.department.pk),
+                "above_department_norm": True,
+            },
+        )
 
 
 class AnomaliesEndpointTests(AnomalyTestCase):

@@ -9465,6 +9465,7 @@ export interface components {
             lateness_min_marks?: number;
             /** Format: double */
             lateness_sd_multiplier?: number;
+            lateness_min_peers?: number;
         };
         /**
          * @description AI-HRL-01's rules: the sick types, and overrides of its named default thresholds
@@ -9480,6 +9481,7 @@ export interface components {
             lateness_min_marks?: number;
             /** Format: double */
             lateness_sd_multiplier?: number;
+            lateness_min_peers?: number;
         };
         /** @description Who a policy covers. A key that is null or missing means "all" for that dimension. */
         Applicability: {

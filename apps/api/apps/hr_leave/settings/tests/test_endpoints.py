@@ -12,7 +12,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.attendance.models import LeaveBalance
+from apps.attendance.models import LeaveAppliesTo, LeaveBalance
 from apps.hr_leave.features import ATTENDANCE_NEEDED, attendance_disable_refusal
 from apps.hr_leave.settings import services
 from apps.hr_leave.tests.base import HrAPITestCase
@@ -267,6 +267,21 @@ class HrSettingsTests(HrAPITestCase):
             },
         )
         self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_a_student_only_type_cannot_be_a_sick_type(self) -> None:
+        with tenant_context(self.tenant.id):
+            student = LeaveTypeFactory(tenant=self.tenant, applies_to=LeaveAppliesTo.STUDENT)
+            both = LeaveTypeFactory(tenant=self.tenant, applies_to=LeaveAppliesTo.BOTH)
+
+        refused = self.client.patch(
+            SETTINGS, {"anomaly_rules": {"sick_leave_type_ids": [str(student.pk)]}}, format="json"
+        )
+        accepted = self.client.patch(
+            SETTINGS, {"anomaly_rules": {"sick_leave_type_ids": [str(both.pk)]}}, format="json"
+        )
+
+        self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(accepted.status_code, status.HTTP_200_OK, accepted.json())
 
 
 class RoleTests(HrAPITestCase):

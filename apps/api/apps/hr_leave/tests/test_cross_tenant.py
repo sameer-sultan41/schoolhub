@@ -21,6 +21,8 @@ from apps.attendance.models import (
     LeaveRequest,
     LeaveStatus,
     RequesterType,
+    StaffAttendance,
+    StaffAttendanceStatus,
 )
 from apps.hr_leave.tests.base import HrAPITestCase
 from apps.hr_leave.tests.factories import (
@@ -411,13 +413,37 @@ class HrAnomaliesCrossTenantTests(HrCrossTenantTestCase):
                     status=LeaveStatus.APPROVED,
                     current_approval_level=1,
                 )
+            # A lateness outlier too: that rule reads no leave type, so a leak of the other
+            # school's register would show here whatever sick type this school names.
+            department = DepartmentFactory(tenant=self.other)
+            members = [
+                StaffFactory(tenant=self.other, campus=campus, department=department)
+                for _ in range(4)
+            ]
+            for member, minutes in zip(members, (60, 5, 5, 5), strict=True):
+                for offset in range(1, 13):
+                    StaffAttendance.objects.create(
+                        tenant=self.other,
+                        staff=member,
+                        attendance_date=timezone.localdate() - datetime.timedelta(days=offset),
+                        status=StaffAttendanceStatus.LATE,
+                        late_minutes=minutes + offset % 2,
+                        marked_by=uuid.uuid4(),
+                    )
 
     def test_hr_anomalies_cross_tenant_404(self) -> None:
-        """No id to 404 on: the other school's flagged staff never appear here, and its sick
-        type named in this school's rules switches the rule off rather than counting."""
-        configure_hr(self.tenant, anomaly_rules={"sick_leave_type_ids": [str(self.other_type.pk)]})
+        """No id to 404 on. With this school's own sick type set, the rule runs, and the other
+        school's flagged staff never appear; naming the other school's type switches the rule
+        off rather than counting its leave."""
+        with tenant_context(self.tenant.id):
+            mine = LeaveTypeFactory(tenant=self.tenant)
+        for sick_type, enabled in ((mine, True), (self.other_type, False)):
+            with self.subTest(enabled=enabled):
+                configure_hr(
+                    self.tenant, anomaly_rules={"sick_leave_type_ids": [str(sick_type.pk)]}
+                )
 
-        data = self.client.get("/api/v1/hr-anomalies").json()["data"]
+                data = self.client.get("/api/v1/hr-anomalies").json()["data"]
 
-        self.assertEqual(data["anomalies"], [])
-        self.assertFalse(data["rules"][0]["enabled"])
+                self.assertEqual(data["rules"][0]["enabled"], enabled)
+                self.assertEqual(data["anomalies"], [])
