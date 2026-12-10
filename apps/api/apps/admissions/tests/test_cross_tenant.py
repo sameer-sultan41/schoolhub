@@ -18,11 +18,13 @@ import uuid
 from django.db import InternalError, ProgrammingError, transaction
 from django.utils import timezone
 
+from apps.admissions.applications.services import issue_public_token, issue_tracking_link
 from apps.admissions.models import (
     AdmissionCampaign,
     AdmissionDecision,
     Application,
     ApplicationDocument,
+    ApplicationStatus,
     CampaignStatus,
     Enquiry,
     Interview,
@@ -803,3 +805,43 @@ class PublicRouteIsolationTests(PublicAdmissionsCase):
                 self.assertEqual(response.status_code, 400)
                 self.assertIn(field, [row["field"] for row in response.json()["error"]["details"]])
         self.assertEqual((self.stored(), self.stored(self.other)), (0, 0))
+
+    def test_a_token_or_link_of_this_school_is_404_on_every_route_at_another(self) -> None:
+        with tenant_context(self.tenant.id):
+            application = ApplicationFactory(
+                tenant=self.tenant,
+                admission_campaign=self.campaign,
+                school_class=self.school_class,
+                status=ApplicationStatus.DRAFT,
+            )
+            token = issue_public_token(application)
+            link = issue_tracking_link(application)
+        name = application.applicant_name
+        url = "/api/v1/public/admissions/application"
+        headers = self.headers(slug="other", origin=self.other_origin, captcha=None, token=token)
+        routes = {
+            "GET application": lambda: self.client.get(url, **headers),
+            "PATCH application": lambda: self.client.patch(
+                url, {"applicant_name": "Changed"}, format="json", **headers
+            ),
+            ":submit": lambda: self.client.post(f"{url}:submit", {}, format="json", **headers),
+            ":confirm-offer": lambda: self.client.post(
+                f"{url}:confirm-offer", {}, format="json", **headers
+            ),
+            ":withdraw": lambda: self.client.post(
+                f"{url}:withdraw", {"reason": "x"}, format="json", **headers
+            ),
+            ":exchange-link": lambda: self.client.post(
+                f"{url}:exchange-link", {"link_token": link}, format="json", **headers
+            ),
+        }
+
+        for label, call in routes.items():
+            with self.subTest(label):
+                self.assertEqual(call().status_code, 404)
+        with tenant_context(self.tenant.id):
+            application.refresh_from_db()
+        self.assertEqual(
+            (application.applicant_name, application.status), (name, ApplicationStatus.DRAFT)
+        )
+        self.assertNotEqual(application.tracking_link_hash, "")

@@ -23,6 +23,11 @@ PLATFORM = "schools.test"
 CAMPAIGNS_URL = "/api/v1/public/admissions/campaigns"
 ENQUIRIES_URL = "/api/v1/public/admissions/enquiries"
 ENQUIRY_ACTION = "admissions-enquiry"
+APPLICATIONS_URL = "/api/v1/public/admissions/applications"
+APPLICATION_URL = "/api/v1/public/admissions/application"
+APPLY_ACTION = "admissions-apply"
+SUBMIT_ACTION = "admissions-submit"
+REQUEST_LINK_ACTION = "admissions-request-link"
 NOTIFY = "apps.admissions.enquiries.services.notify_enquiry_received"
 
 
@@ -70,20 +75,30 @@ class PublicAdmissionsCase(APITestCase):
             return AdmissionCampaignFactory(**fields)
 
     def headers(
-        self, *, slug="greenfield", origin="default", captcha="default", key="default", **extra
+        self,
+        *,
+        slug="greenfield",
+        origin="default",
+        captcha="default",
+        key="default",
+        action=ENQUIRY_ACTION,
+        token=None,
+        **extra,
     ):
         headers = {"HTTP_X_TENANT_SLUG": slug, **extra}
+        if token is not None:
+            headers["HTTP_X_APPLICATION_TOKEN"] = token
         if origin == "default":
             origin = self.origin
         if origin is not None:
             headers["HTTP_ORIGIN"] = origin
         if captcha == "default":
-            captcha = fake_captcha_token(ENQUIRY_ACTION, f"{slug}.{PLATFORM}")
+            captcha = fake_captcha_token(action, f"{slug}.{PLATFORM}")
         if captcha is not None:
             headers["HTTP_CF_TURNSTILE_RESPONSE"] = captcha
         if key == "default":
             self.key_count += 1
-            key = f"enquiry-{self.key_count}"
+            key = f"key-{self.key_count}"
         if key is not None:
             headers["HTTP_IDEMPOTENCY_KEY"] = key
         return headers
