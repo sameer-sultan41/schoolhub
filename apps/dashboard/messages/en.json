@@ -2869,6 +2869,159 @@
       }
     }
   },
+  "hr": {
+    "nav": {
+      "label": "HR sections",
+      "approvals": "Approvals"
+    },
+    "approvals": {
+      "title": "Leave approvals",
+      "summary": "Staff leave requests whose current step you can decide. Approve or reject it, or approve several at once. HR can also see every pending request, reassign a stuck step or decide it as administrator.",
+      "caption": "Staff leave requests awaiting approval",
+      "loadError": "The leave requests couldn't be loaded.",
+      "emptyTitle": "Nothing is waiting for you",
+      "emptyDescription": "Requests whose current step you can decide appear here.",
+      "emptyAllTitle": "No pending requests",
+      "emptyAllDescription": "Every staff leave request in your scope has been decided.",
+      "queue": {
+        "label": "Show",
+        "mine": "Awaiting me",
+        "all": "All pending"
+      },
+      "columns": {
+        "staff": "Staff member",
+        "type": "Type",
+        "dates": "Dates",
+        "days": "Days",
+        "step": "Step",
+        "assignee": "Assigned to",
+        "actions": "Actions"
+      },
+      "stepOf": "{level} of {total}",
+      "unassigned": "Any approver",
+      "select": {
+        "all": "Select every request on this page",
+        "row": "Select this request"
+      },
+      "actions": {
+        "approveRow": "Approve the leave request for {name}",
+        "rejectRow": "Reject the leave request for {name}",
+        "moreRow": "HR actions for the leave request of {name}",
+        "reassign": "Reassign step",
+        "approveAsAdmin": "Approve as administrator",
+        "rejectAsAdmin": "Reject as administrator"
+      },
+      "bulk": {
+        "button": "Approve selected ({count})",
+        "tooMany": "Select at most {max} requests to approve at once.",
+        "title": "Approve {count, plural, one {# request} other {# requests}}",
+        "description": "Approves the current step of each request. Each one is decided on its own, so a refusal leaves the others approved.",
+        "submit": "Approve all",
+        "submitting": "Approving the requests…",
+        "results": "Results",
+        "summary": "{decided} of {total} approved. The rest were not changed.",
+        "done": "{count, plural, one {# request} other {# requests}} approved.",
+        "outcome": {
+          "approved": "Approved",
+          "pending": "Approved, waits for the next step",
+          "refused": "Refused",
+          "not_found": "No longer in your queue",
+          "failed": "Couldn't be decided"
+        }
+      },
+      "decision": {
+        "approve": {
+          "title": "Approve leave request",
+          "description": "{name}, {dates}. You are deciding step {level} of {total}.",
+          "submit": "Approve",
+          "submitting": "Approving the leave request…",
+          "done": "Leave approved.",
+          "doneNextStep": "Approved. The request now waits for step {level}."
+        },
+        "reject": {
+          "title": "Reject leave request",
+          "description": "{name}, {dates}. A rejection ends the request at any step.",
+          "submit": "Reject",
+          "submitting": "Rejecting the leave request…",
+          "done": "Leave request rejected."
+        },
+        "note": "Comment (optional)",
+        "noteHint": "The requester can read this.",
+        "requiredNote": "Comment",
+        "requiredNoteHint": "Say why. The requester can read this.",
+        "noteRequired": "Add a comment saying why.",
+        "noteTooLong": "Keep the comment to 500 characters or fewer."
+      },
+      "admin": {
+        "approve": {
+          "title": "Approve as administrator",
+          "description": "{name}, {dates}. Decides step {level} of {total} in place of its assignee. The decision and your reason are audited.",
+          "submit": "Approve",
+          "submitting": "Approving the leave request…"
+        },
+        "reject": {
+          "title": "Reject as administrator",
+          "description": "{name}, {dates}. Rejects the request at step {level} of {total} in place of its assignee. The decision and your reason are audited.",
+          "submit": "Reject",
+          "submitting": "Rejecting the leave request…"
+        },
+        "note": "Reason",
+        "noteHint": "Required. Recorded with the decision.",
+        "noteRequired": "Say why you are deciding this step.",
+        "done": "Decision recorded."
+      },
+      "reassign": {
+        "title": "Reassign step",
+        "description": "{name}, {dates}. Points step {level} of {total} at another person. The change and your reason are audited.",
+        "assignee": "New assignee",
+        "assigneeRequired": "Choose who decides this step.",
+        "choose": "Choose a person",
+        "search": "Search staff by name or employee number",
+        "searchFailed": "Staff couldn't be searched.",
+        "reason": "Reason",
+        "reasonRequired": "Say why the step is reassigned.",
+        "reasonTooLong": "Keep the reason to 500 characters or fewer.",
+        "submit": "Reassign",
+        "submitting": "Reassigning the step…",
+        "done": "Step reassigned to {name}."
+      },
+      "detail": {
+        "title": "Leave request for {name}",
+        "employeeNumber": "Employee number {number}",
+        "fields": {
+          "type": "Leave type",
+          "dates": "Dates",
+          "days": "Days",
+          "submittedBy": "Submitted by"
+        },
+        "reason": "Reason",
+        "balance": {
+          "title": "Balance",
+          "available": "Available",
+          "entitled": "Entitled",
+          "used": "Used",
+          "pending": "Pending"
+        },
+        "coverage": {
+          "risk": "Coverage risk on {day}: {away} of {total} staff in the department would be away.",
+          "fine": "Coverage on {day}: {away} of {total} staff in the department would be away."
+        },
+        "chain": {
+          "title": "Approval chain",
+          "step": "Step {level}",
+          "kind": {
+            "reports_to": "Manager",
+            "role": "Role",
+            "any": "Any approver"
+          },
+          "assignedTo": "Assigned to {name}",
+          "decidedBy": "{name}, {date}",
+          "waiting": "Waiting for a decision",
+          "notReached": "Not reached"
+        }
+      }
+    }
+  },
   "exams": {
     "nav": {
       "label": "Examinations sections",

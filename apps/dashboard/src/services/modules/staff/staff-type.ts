@@ -1,3 +1,5 @@
+import type { ApiSchemas } from "@schoolhub/api-client";
+
 /**
  * The staff module's domain types — single source of truth, so a type isn't
  * redeclared in more than one file. These are hand-written, not
@@ -132,4 +134,17 @@ export interface StaffRow {
   status: string;
   updatedAt: string;
   photoUrl: string | null;
+}
+
+/** A staff record as an account search reads it: the generated shape, narrowed (ADR-0017). */
+export type StaffAccountRecord = Pick<
+  ApiSchemas["Staff"],
+  "id" | "user_id" | "first_name" | "last_name" | "employee_number"
+>;
+
+/** A staff member who can sign in, as a person picker offers them: `userId` is what is sent. */
+export interface StaffAccountOption {
+  userId: string;
+  name: string;
+  employeeNumber: string;
 }

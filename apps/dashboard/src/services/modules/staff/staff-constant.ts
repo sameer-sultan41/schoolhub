@@ -14,6 +14,9 @@ export const MAX_PAGE_SIZE = 100;
  * bound against a runaway loop, not a target. */
 export const STAFF_OPTIONS_MAX_PAGES = 20;
 
+/** Matches per account search: a picker narrows by typing, never pages. */
+export const STAFF_ACCOUNT_SEARCH_PAGE_SIZE = 20;
+
 /** The query key (`queryKeys.list`) a teacher picker holds `fetchTeachingStaffOptions` under. */
 export const STAFF_QUERY_MODULE = "staff";
 export const TEACHING_OPTIONS_RESOURCE = "teaching-options";
