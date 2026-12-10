@@ -6,6 +6,9 @@ tenant committing per staff member. `accrue_leave_balances_task` is the same wor
 school, for a caller that already knows which. Both sweeps skip a school whose `module.hr`
 is off.
 
+`remind_pending_leave` (escalation) and `notify_leave_coverage` (coverage) are the daily
+reminder sweeps over the same schools, with the same gate.
+
 `close_leave_years` is the daily catch-up for year close (every ended, unclosed year, school by
 school); `close_leave_year_task` is HR's on-demand `:year-close`, run as a job.
 """
@@ -19,6 +22,7 @@ from collections.abc import Callable
 
 from celery import shared_task
 
+from apps.hr_leave import reminders
 from apps.hr_leave.features import HR_FEATURE
 from apps.hr_leave.leave_balances.services import accrue_tenant_balances
 from apps.hr_leave.leave_balances.year_close import close_tenant_ended_years, close_year
@@ -66,6 +70,26 @@ def close_leave_years() -> dict[str, int]:
     return for_each_tenant(
         _when_hr_on(close_tenant_ended_years),
         job="hr-leave-close-years",
+        atomic=False,
+    )
+
+
+@shared_task
+def remind_pending_leave() -> dict[str, int]:
+    """Daily: escalate staff leave requests that have waited on a step for the school's N days."""
+    return for_each_tenant(
+        _when_hr_on(reminders.send_escalations),
+        job="hr-leave-escalations",
+        atomic=False,
+    )
+
+
+@shared_task
+def notify_leave_coverage() -> dict[str, int]:
+    """Daily: tell managers and school admins about approved leave that starts today."""
+    return for_each_tenant(
+        _when_hr_on(reminders.send_coverage_notices),
+        job="hr-leave-coverage",
         atomic=False,
     )
 

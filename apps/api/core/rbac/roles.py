@@ -14,20 +14,24 @@ PLATFORM_ROLES = (PLATFORM_SUPER_ADMIN, PLATFORM_SUPPORT)
 # Holds every tenant-scope key rather than a registry list (users-and-roles.md §3).
 SCHOOL_OWNER = "school_owner"
 
+# Named for the rules that notify them (hr-leave escalation and coverage notices).
+HR_STAFF = "hr_staff"
+SCHOOL_ADMIN = "school_admin"
+
 # Restricted principals: a student or a guardian reads their own records only.
 PORTAL_ROLES = ("student", "guardian")
 
 # Every tenant role, so a key meant for "any signed-in member of a school" has one list.
 ALL_TENANT_ROLES = (
     SCHOOL_OWNER,
-    "school_admin",
+    SCHOOL_ADMIN,
     "principal",
     "vice_principal",
     "teacher",
     "class_teacher",
     "accountant",
     "finance_staff",
-    "hr_staff",
+    HR_STAFF,
     "reception",
     "admission_staff",
     "exam_staff",

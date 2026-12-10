@@ -269,3 +269,11 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - **Bulk approve** sorts the requests by staff id before taking any lock (decision 7) and decides each in its own savepoint.
 - **Notices.** `hr.leave-submitted` goes to whoever may decide the current step, each time a step becomes current. `hr.leave-decided` goes to the requester when an intermediate step is approved ("approved at step 1 of 2"), and on the final decision to the requester and the `.manage` holders whose scope reaches the person's campus.
 - **Attachments.** A request may attach only a file its filer uploaded (on behalf, the HR filer's own upload), so no one can attach, and then download, a colleague's document.
+
+### Built (PR C: reminders, LOP, history and reports)
+
+`apps/api/apps/hr_leave/reminders.py` (read-only over the leave tables; the only write is the notification). Later C tasks extend this section.
+
+- **Escalation** (`hr.leave-escalation`, in-app and email). A pending staff request whose current step has waited a positive multiple of `escalation_days` (`hr_settings()`, default 3) is escalated: day 3, 6, 9, never 4. The wait counts from the previous step's decision date, else the request's creation date. Recipients are the step's eligible users (`steps.eligible_user_ids`, the same rule as the queue) plus `hr_staff`, never the subject or the submitter.
+- **Coverage** (`hr.leave-coverage`, in-app). On the day an approved staff request starts, the subject's `reports_to` user (when active) and the `school_admin` holders are told once; a repeat run sends nothing.
+- **Schedule.** `remind_pending_leave` (05:00 UTC) and `notify_leave_coverage` (05:10 UTC) are daily beat sweeps through `for_each_tenant`, skipping a school with `module.hr` off. A due day notifies once per run; running the escalation sweep twice in one day repeats the notice.
