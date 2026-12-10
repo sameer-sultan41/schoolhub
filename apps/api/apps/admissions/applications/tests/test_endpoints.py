@@ -176,6 +176,14 @@ class ApplicationCreateTests(ApplicationsTestCase):
 
         self.assertEqual(response.json()["data"]["guardian_phone"], "+923001112233")
 
+    def test_a_guardian_phone_with_no_digits_is_refused(self) -> None:
+        self.allow(*CREATE)
+
+        response = self.client.post(URL, self.payload(guardian_phone=" - ( ) "), format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("guardian_phone", self.error_fields(response))
+
 
 class ApplicationFormDataTests(ApplicationsTestCase):
     def setUp(self) -> None:

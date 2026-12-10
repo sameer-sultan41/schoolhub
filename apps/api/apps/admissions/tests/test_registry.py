@@ -63,6 +63,15 @@ class PermissionKeyTests(SimpleTestCase):
         )
         self.assertEqual(_roles("admissions.campaign.view"), expected)
 
+    def test_every_role_that_starts_an_application_can_read_campaigns(self) -> None:
+        # Both resolve the campaign under the caller's campaign scope; without the read key
+        # the role would get a 404 for every campaign (ADR-0031).
+        readers = _roles("admissions.campaign.view")
+        for key in ("admissions.application.create", "admissions.lead.convert"):
+            with self.subTest(key=key):
+                self.assertTrue(_roles(key))
+                self.assertLessEqual(_roles(key), readers)
+
     def test_reception_can_create_and_view_leads_but_not_update_them(self) -> None:
         self.assertIn("reception", _roles("admissions.lead.create"))
         self.assertIn("reception", _roles("admissions.lead.view"))

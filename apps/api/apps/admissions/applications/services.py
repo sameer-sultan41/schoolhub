@@ -24,6 +24,7 @@ from rest_framework.exceptions import ErrorDetail, NotFound, ValidationError
 from apps.admissions.applications.state import TERMINAL_STATUSES, assert_transition
 from apps.admissions.campaigns.services import campaign_is_open, class_admission_error
 from apps.admissions.constants import TRACKING_LINK_TTL
+from apps.admissions.contacts import required_phone
 from apps.admissions.form_schema import validate_form_data
 from apps.admissions.models import (
     AdmissionCampaign,
@@ -38,7 +39,6 @@ from apps.admissions.notifications import APPLICATION_SOURCE
 from apps.admissions.numbering import allocate_application_number
 from apps.admissions.tasks import notify_application_submitted
 from core.api.exceptions import DomainRuleViolation
-from core.contacts.phones import normalize_phone
 from core.notifications.models import Notification
 
 S = ApplicationStatus
@@ -190,7 +190,7 @@ def create_application(
         updated_by=actor_id,
         **{field: data[field] for field in EDITABLE_FIELDS if field in data},
     )
-    application.guardian_phone = normalize_phone(application.guardian_phone)
+    application.guardian_phone = required_phone(application.guardian_phone, field="guardian_phone")
     _assert_placement(application, campaign)
     application.application_no = allocate_application_number(tenant_id=tenant_id, on_date=today)
     application.save()
@@ -209,7 +209,7 @@ def update_application(*, application: Application, data: dict, actor_id: uuid.U
     for field in EDITABLE_FIELDS:
         if field in data:
             setattr(application, field, data[field])
-    application.guardian_phone = normalize_phone(application.guardian_phone)
+    application.guardian_phone = required_phone(application.guardian_phone, field="guardian_phone")
     if data.keys() & {"school_class", "campus"}:
         _assert_placement(application, application.admission_campaign)
     application.updated_by = actor_id

@@ -21,13 +21,14 @@ from apps.admissions.applications.serializers import (
     SubmittedApplicationSerializer,
     WithdrawApplicationSerializer,
 )
+from apps.admissions.campaigns.reach import reachable_campaigns
 from apps.admissions.campaigns.viewset import AdmissionCampaignViewSet
 from apps.admissions.models import AdmissionCampaign, Application, SubmittedVia
 from apps.admissions.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
-from core.rbac.permissions import holds_key_for, scope_queryset
+from core.rbac.permissions import holds_key_for
 
 #: Holding this on the campaign lets staff take an application outside its window (§11).
 LATE_OVERRIDE_KEY = "admissions.campaign.update"
@@ -64,17 +65,8 @@ class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     # ---- the campaign named in a create -------------------------------------
 
     def _campaigns(self):
-        """Campaigns the caller may read and apply into, under the campaign list's scope.
-
-        A campaign id from the body resolves only here, never through `Model.objects`, so
-        a campus-scoped creator cannot reach another campus's campaign (ADR-0031).
-        """
-        rows = AdmissionCampaign.objects.alive()
-        for key in ("admissions.campaign.view", "admissions.application.create"):
-            rows = scope_queryset(
-                rows, self.request.user, permission=key, **AdmissionCampaignViewSet.scope_kwargs()
-            )
-        return rows
+        """Campaigns the caller reaches, as for `:convert` (`campaigns/reach.py`, ADR-0031)."""
+        return reachable_campaigns(self.request.user, "admissions.application.create")
 
     def get_serializer_context(self) -> dict:
         context = super().get_serializer_context()
