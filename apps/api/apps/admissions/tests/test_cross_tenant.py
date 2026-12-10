@@ -760,3 +760,62 @@ class EnrollRouteIsolationTests(AdmissionsCrossTenantTestCase):
             self.assertEqual(Student.objects.count(), 0)
         with tenant_context(self.other.id):
             self.assertEqual(StudentGuardian.objects.count(), 0)
+
+
+class ReportCrossTenantTests(AdmissionsCrossTenantTestCase):
+    """A report is a list, so another school's rows are absent and its ids match nothing."""
+
+    KINDS = (
+        "funnel",
+        "campaign-performance",
+        "lead-pipeline",
+        "application-register",
+        "interview-outcomes",
+        "waitlist",
+    )
+
+    def test_no_report_contains_another_tenants_rows(self) -> None:
+        foreign = {str(row.pk) for row in self.other_rows.values()}
+        foreign.add(self.other_rows[Application].application_no)
+        for kind in self.KINDS:
+            with self.subTest(kind=kind):
+                response = self.client.get(f"/api/v1/reports/admissions-{kind}")
+                self.assertEqual(response.status_code, 200, response.json())
+                values = {str(value) for row in response.json()["data"] for value in row.values()}
+                self.assertFalse(values & foreign, kind)
+
+    def test_filtering_by_another_tenants_ids_matches_nothing(self) -> None:
+        campaign = self.other_rows[AdmissionCampaign]
+        params = {
+            "campaign_id": str(campaign.pk),
+            "campus_id": str(campaign.campus_id),
+            "academic_session_id": str(campaign.academic_session_id),
+        }
+        for kind in self.KINDS:
+            with self.subTest(kind=kind):
+                response = self.client.get(f"/api/v1/reports/admissions-{kind}", params)
+                self.assertEqual(response.status_code, 200, response.json())
+                rows = response.json()["data"]
+                if kind == "funnel":
+                    self.assertEqual([row["count"] for row in rows], [0] * 6)
+                else:
+                    self.assertEqual(rows, [])
+
+    def test_exporting_with_another_tenants_campaign_exports_nothing(self) -> None:
+        from unittest import mock
+
+        from core.files.storage import NullPresigner
+
+        presigner = mock.Mock(spec=NullPresigner)
+        with (
+            mock.patch("core.files.services.get_presigner", return_value=presigner),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            response = self.client.post(
+                "/api/v1/reports/admissions-application-register",
+                {"format": "csv", "campaign_id": str(self.other_rows[AdmissionCampaign].pk)},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, 202, response.json())
+        self.assertEqual(presigner.put.call_args.kwargs["data"], b"no rows matched this report\n")
