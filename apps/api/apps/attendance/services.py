@@ -18,7 +18,7 @@ import logging
 import uuid
 from calendar import monthrange
 from decimal import Decimal
-from typing import TYPE_CHECKING, Literal, NamedTuple
+from typing import TYPE_CHECKING, Literal, NamedTuple, TypedDict
 
 from django.db import IntegrityError, transaction
 from django.http import Http404
@@ -62,6 +62,8 @@ from core.tenancy.models import TenantSettings
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from django.db.models import QuerySet
 
     from apps.school_organization.models import Section
@@ -1167,6 +1169,15 @@ def student_leave_chain(days_count) -> list[dict]:
     return chain
 
 
+def _working_dates(
+    start: datetime.date, end: datetime.date, *, campus_id: uuid.UUID | None
+) -> list[datetime.date]:
+    """The working days from `start` to `end` inclusive, in one settings read."""
+    dates = [start + datetime.timedelta(days=offset) for offset in range((end - start).days + 1)]
+    answers = calendar.working_day_map((day, campus_id) for day in dates)
+    return [day for day in dates if answers[(day, campus_id)][0]]
+
+
 def leave_days_between(
     start: datetime.date, end: datetime.date, *, day_part: str, campus_id: uuid.UUID | None
 ):
@@ -1180,12 +1191,7 @@ def leave_days_between(
     half of *a* day, and applying it to a range would silently mean "half of every
     day in it", which no caller means and §6 does not describe.
     """
-    days = [
-        start + datetime.timedelta(days=offset)
-        for offset in range((end - start).days + 1)
-        if calendar.is_working_day(start + datetime.timedelta(days=offset), campus_id=campus_id)
-    ]
-    count = Decimal(len(days))
+    count = Decimal(len(_working_dates(start, end, campus_id=campus_id)))
     if count == 1 and day_part != DayPart.FULL:
         return Decimal("0.5")
     return count
@@ -1206,11 +1212,19 @@ def assert_may_request_for_student(*, user, student: Student) -> None:
 
 
 def assert_no_overlapping_leave(
-    *, student: Student, start: datetime.date, end: datetime.date, exclude_pk=None
+    *,
+    student: Student | None = None,
+    staff: Staff | None = None,
+    start: datetime.date,
+    end: datetime.date,
+    exclude_pk=None,
 ) -> None:
-    """§11 — no overlap with an existing approved or pending request."""
+    """§11 — no overlap with an existing approved or pending request of the same subject."""
+    if (student is None) == (staff is None):
+        raise ValueError("Pass exactly one of student or staff.")
+    subject = {"student": student} if student is not None else {"staff": staff}
     clashes = LeaveRequest.objects.alive().filter(
-        student=student,
+        **subject,
         status__in=LIVE_LEAVE_STATUSES,
         start_date__lte=end,
         end_date__gte=start,
@@ -1228,6 +1242,15 @@ def assert_no_overlapping_leave(
                 )
             }
         )
+
+
+class LeaveStepDef(TypedDict):
+    """One approval step as the caller defines it; `step_kind` is None on a student step."""
+
+    level: int
+    required_permission: str
+    step_kind: str | None
+    assignee_role_id: uuid.UUID | None
 
 
 @transaction.atomic
@@ -1289,17 +1312,62 @@ def submit_leave_request(
             }
         )
 
-    request = LeaveRequest.objects.create(
-        tenant_id=student.tenant_id,
-        requester_type=RequesterType.STUDENT,
-        student=student,
+    return create_leave_request(
+        subject=student,
         leave_type=leave_type,
         start_date=start_date,
         end_date=end_date,
         day_part=day_part,
-        days_count=days_count,
         reason=reason,
         attachment_file=attachment_file,
+        submitted_by=submitted_by,
+        steps=[
+            LeaveStepDef(
+                level=step["level"],
+                required_permission=step["required_permission"],
+                step_kind=None,
+                assignee_role_id=None,
+            )
+            for step in student_leave_chain(days_count)
+        ],
+    )
+
+
+@transaction.atomic
+def create_leave_request(
+    *,
+    subject: Student | Staff,
+    leave_type: LeaveType,
+    start_date: datetime.date,
+    end_date: datetime.date,
+    day_part: str,
+    reason: str,
+    attachment_file,
+    submitted_by: uuid.UUID,
+    steps: list[LeaveStepDef],
+    leave_balance=None,
+) -> LeaveRequest:
+    """Write a request and its whole chain. The caller has already validated it.
+
+    Shared by student submission here and staff submission in `hr_leave`, so both
+    get the same row shape and the same computed `days_count` (§11).
+    """
+    is_student = isinstance(subject, Student)
+    request = LeaveRequest.objects.create(
+        tenant_id=subject.tenant_id,
+        requester_type=RequesterType.STUDENT if is_student else RequesterType.STAFF,
+        student=subject if is_student else None,
+        staff=None if is_student else subject,
+        leave_type=leave_type,
+        start_date=start_date,
+        end_date=end_date,
+        day_part=day_part,
+        days_count=leave_days_between(
+            start_date, end_date, day_part=day_part, campus_id=subject.campus_id
+        ),
+        reason=reason,
+        attachment_file=attachment_file,
+        leave_balance=leave_balance,
         submitted_by=submitted_by,
         created_by=submitted_by,
         updated_by=submitted_by,
@@ -1307,14 +1375,16 @@ def submit_leave_request(
     LeaveApproval.objects.bulk_create(
         [
             LeaveApproval(
-                tenant_id=student.tenant_id,
+                tenant_id=subject.tenant_id,
                 leave_request=request,
                 level=step["level"],
                 required_permission=step["required_permission"],
+                step_kind=step["step_kind"],
+                assignee_role_id=step["assignee_role_id"],
                 created_by=submitted_by,
                 updated_by=submitted_by,
             )
-            for step in student_leave_chain(days_count)
+            for step in steps
         ]
     )
     _notify_leave_submitted(request=request)
@@ -1323,7 +1393,13 @@ def submit_leave_request(
 
 @transaction.atomic
 def decide_leave_step(
-    *, request: LeaveRequest, approve: bool, approver_id: uuid.UUID, note: str | None = None
+    *,
+    request: LeaveRequest,
+    approve: bool,
+    approver_id: uuid.UUID,
+    note: str | None = None,
+    eligibility: Callable[[LeaveApproval, LeaveRequest, uuid.UUID], None] | None = None,
+    on_step_current: Callable[[LeaveApproval, LeaveRequest], None] | None = None,
 ) -> LeaveRequest:
     """One step of §7.2's chain. Approving the last step approves the request.
 
@@ -1337,6 +1413,10 @@ def decide_leave_step(
     3. **A rejection ends the request outright**, at whatever level it happens.
        §7.2's flowchart has one arrow out of a rejection and it goes to
        "Rejected + notification"; there is no partial rejection to represent.
+
+    `eligibility` replaces the student escalation-scope rule with the caller's own
+    check (it raises to refuse). `on_step_current` runs each time the pointer moves
+    onto a step, and may mark it `skipped`; the pointer then moves on past it.
     """
     request = LeaveRequest.objects.select_for_update().get(pk=request.pk)
     if request.status != LeaveStatus.PENDING:
@@ -1346,7 +1426,11 @@ def decide_leave_step(
             {"approver_id": "An approver cannot decide a request they submitted (§11)."}
         )
 
-    step = request.approvals.alive().filter(level=request.current_approval_level).first()
+    step = (
+        request.approvals.alive()
+        .filter(level=request.current_approval_level, decision=ApprovalDecision.PENDING)
+        .first()
+    )
     if step is None:
         raise Conflict("This request has no pending approval step.")
     if request.approvals.alive().filter(approver_id=approver_id).exists():
@@ -1358,7 +1442,10 @@ def decide_leave_step(
                 )
             }
         )
-    _assert_escalation_reaches_wider(step=step, request=request, user_id=approver_id)
+    if eligibility is None:
+        _assert_escalation_reaches_wider(step=step, request=request, user_id=approver_id)
+    else:
+        eligibility(step, request, approver_id)
 
     now = timezone.now()
     step.decision = ApprovalDecision.APPROVED if approve else ApprovalDecision.REJECTED
@@ -1373,13 +1460,9 @@ def decide_leave_step(
     if not approve:
         request.status = LeaveStatus.REJECTED
         request.decided_at = now
-    else:
-        remaining = request.approvals.alive().filter(decision=ApprovalDecision.PENDING).count()
-        if remaining:
-            request.current_approval_level += 1
-        else:
-            request.status = LeaveStatus.APPROVED
-            request.decided_at = now
+    elif move_to_next_pending_step(request=request, on_step_current=on_step_current) is None:
+        request.status = LeaveStatus.APPROVED
+        request.decided_at = now
 
     request.updated_by = approver_id
     request.save(
@@ -1392,6 +1475,32 @@ def decide_leave_step(
         _notify_leave_decision(request=request)
 
     return request
+
+
+def move_to_next_pending_step(
+    *,
+    request: LeaveRequest,
+    on_step_current: Callable[[LeaveApproval, LeaveRequest], None] | None = None,
+) -> LeaveApproval | None:
+    """Point `request` at its next pending step after the current level; None when none is left.
+
+    Steps already `skipped` are passed over, and so is a step `on_step_current` skips
+    when it becomes current. Sets `current_approval_level` without saving it: the
+    caller saves the request. hr_leave calls it with the pointer at 0 to enter step 1.
+    """
+    later = list(
+        request.approvals.alive()
+        .filter(level__gt=request.current_approval_level, decision=ApprovalDecision.PENDING)
+        .order_by("level")
+    )
+    for step in later:
+        request.current_approval_level = step.level
+        if on_step_current is not None:
+            on_step_current(step, request)
+            step.refresh_from_db(fields=["decision"])
+        if step.decision == ApprovalDecision.PENDING:
+            return step
+    return None
 
 
 def _assert_escalation_reaches_wider(
@@ -1474,6 +1583,69 @@ def cancel_leave_request(*, request: LeaveRequest, actor_id: uuid.UUID) -> Leave
     return request
 
 
+REVOKE_REASON_MAX_LENGTH = 500
+
+
+@transaction.atomic
+def revoke_leave_request(
+    *, request: LeaveRequest, actor_id: uuid.UUID, reason: str
+) -> LeaveRequest:
+    """HR undoes a staff request that should not stand (hr-leave decision 9).
+
+    Unlike `cancel_leave_request` it works after the start date, so a wrong
+    loss-of-pay day can be taken back. The register rows the request wrote are
+    withdrawn and the reason is audited; releasing the balance is hr_leave's job.
+    """
+    reason = (reason or "").strip()
+    if not reason:
+        raise DomainRuleViolation({"reason": "A reason is required to revoke leave."})
+    if len(reason) > REVOKE_REASON_MAX_LENGTH:
+        raise DomainRuleViolation(
+            {"reason": f"Keep the reason to {REVOKE_REASON_MAX_LENGTH} characters or fewer."}
+        )
+
+    request = LeaveRequest.objects.select_for_update().get(pk=request.pk)
+    if request.requester_type != RequesterType.STAFF:
+        raise DomainRuleViolation({"requester_type": "Only staff leave can be revoked."})
+    if request.status in (LeaveStatus.REJECTED, LeaveStatus.CANCELLED):
+        raise Conflict(f"This request was already {request.status}.")
+
+    before_status = request.status
+    withdrawn = _withdraw_auto_marked_rows(request=request, actor_id=actor_id)
+
+    request.status = LeaveStatus.CANCELLED
+    request.decided_at = timezone.now()
+    request.updated_by = actor_id
+    request.save(update_fields=["status", "decided_at", "updated_by", "updated_at"])
+
+    _audit_revoke(
+        request=request,
+        actor_id=actor_id,
+        before={"status": before_status},
+        after={"status": request.status, "reason": reason, "withdrawn_rows": withdrawn},
+    )
+    return request
+
+
+def _audit_revoke(*, request: LeaveRequest, actor_id: uuid.UUID, before: dict, after: dict) -> None:
+    """One audit row for a revoke. Never fails the revoke, for `record_audit`'s reason."""
+    from core.audit.models import AuditLog
+
+    try:
+        with transaction.atomic():
+            AuditLog.objects.create(
+                tenant_id=request.tenant_id,
+                actor_id=actor_id,
+                action="revoke",
+                resource_type=request._meta.label_lower,
+                resource_id=request.pk,
+                before=before,
+                after=after,
+            )
+    except Exception:
+        logger.exception("revoke audit failed for leave request %s", request.pk)
+
+
 def leave_attachment_download_url(leave_request: LeaveRequest) -> str:
     """A signed link to the request's attachment; 404 when there is none to give.
 
@@ -1481,6 +1653,17 @@ def leave_attachment_download_url(leave_request: LeaveRequest) -> str:
     may read is settled. This only refuses a file that is missing, not yet confirmed,
     deleted, or of another purpose: the same 404 as no attachment at all.
     """
+    return _leave_attachment_url(leave_request)
+
+
+def staff_leave_attachment_download_url(leave_request: LeaveRequest) -> str:
+    """``leave_attachment_download_url`` for a staff request; a student request is a 404."""
+    if leave_request.requester_type != RequesterType.STAFF:
+        raise Http404("No such attachment.")
+    return _leave_attachment_url(leave_request)
+
+
+def _leave_attachment_url(leave_request: LeaveRequest) -> str:
     file = (
         File.objects.alive()
         .filter(
@@ -1507,14 +1690,10 @@ def apply_approved_leave(*, request: LeaveRequest, actor_id: uuid.UUID) -> int:
     Daily rows only, never per-period: the request is for whole dates, and
     fabricating a row per period would invent marks nobody made.
 
-    Staff requests return early. `leave_requests` holds both kinds and
-    `student` is therefore nullable; there is no staff register to write to
-    until PR 3 ships `staff_attendance`, and mypy is right that reaching for
-    `request.student.campus_id` on a staff row would crash. Guarded rather than
-    cast, because the guard is also the honest description of what this does.
+    A staff request writes the staff register instead (`_apply_approved_staff_leave`).
     """
     if request.student is None:
-        return 0
+        return _apply_approved_staff_leave(request=request, actor_id=actor_id)
 
     session = AcademicSession.objects.alive().filter(is_current=True).first()
     if session is None:
@@ -1589,17 +1768,75 @@ def apply_approved_leave(*, request: LeaveRequest, actor_id: uuid.UUID) -> int:
     return len(pending)
 
 
+def _apply_approved_staff_leave(*, request: LeaveRequest, actor_id: uuid.UUID) -> int:
+    """Mark the staff register `on_leave` for an approved staff request. Returns rows written.
+
+    The same rules as the student path: working days of the subject's campus only, and
+    a day already marked is never overwritten. A half-day writes nothing, because the
+    person is in for the other half (hr-leave decision 15). Each written day asks
+    timetable for cover, as marking a teacher absent does.
+    """
+    staff = request.staff
+    if staff is None or request.day_part != DayPart.FULL:
+        return 0
+
+    working = _working_dates(request.start_date, request.end_date, campus_id=staff.campus_id)
+
+    def _missing() -> list[datetime.date]:
+        already = set(
+            StaffAttendance.objects.alive()
+            .filter(staff=staff, attendance_date__in=working)
+            .values_list("attendance_date", flat=True)
+        )
+        return [day for day in working if day not in already]
+
+    def _rows_for(dates: list[datetime.date]) -> list[StaffAttendance]:
+        return [
+            StaffAttendance(
+                tenant_id=request.tenant_id,
+                staff=staff,
+                attendance_date=day,
+                status=StaffAttendanceStatus.ON_LEAVE,
+                leave_request=request,
+                source=StaffAttendanceSource.SYSTEM,
+                marked_by=actor_id,
+                created_by=actor_id,
+                updated_by=actor_id,
+            )
+            for day in dates
+        ]
+
+    pending = _missing()
+    try:
+        with transaction.atomic():
+            StaffAttendance.objects.bulk_create(_rows_for(pending))
+    except IntegrityError:
+        # Someone marked one of these days between the read and the insert; theirs stands.
+        pending = _missing()
+        StaffAttendance.objects.bulk_create(_rows_for(pending))
+
+    for day in pending:
+        _queue_cover_proposals(staff=staff, on_date=day, actor_id=actor_id)
+    return len(pending)
+
+
 def _withdraw_auto_marked_rows(*, request: LeaveRequest, actor_id: uuid.UUID) -> int:
     """Soft-delete the `on_leave` rows this request wrote, and nothing else.
 
     Filtered on `leave_request` rather than on dates: a row a teacher marked
     themselves over the same range is not this request's to remove, and the
-    back-link is the only thing that tells the two apart.
+    back-link is the only thing that tells the two apart. Covers both registers.
     """
-    return (
+    now = timezone.now()
+    withdrawn = (
         StudentAttendance.objects.alive()
         .filter(leave_request=request)
-        .update(deleted_at=timezone.now(), updated_by=actor_id, updated_at=timezone.now())
+        .update(deleted_at=now, updated_by=actor_id, updated_at=now)
+    )
+    return withdrawn + (
+        StaffAttendance.objects.alive()
+        .filter(leave_request=request)
+        .update(deleted_at=now, updated_by=actor_id, updated_at=now)
     )
 
 
