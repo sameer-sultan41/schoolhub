@@ -274,7 +274,7 @@ class EnrollHandoffTests(EnrollTestCase):
 
     def test_campus_required_when_application_and_campaign_have_none(self) -> None:
         self.allow_enroller()
-        self.ready(self.application, campus=None)
+        self.ready(self.application, campus=None, status=ApplicationStatus.ACCEPTED)
         self.set_campaign(campus=None)
 
         missing = self.enroll()
@@ -286,7 +286,7 @@ class EnrollHandoffTests(EnrollTestCase):
         self.assertEqual([s.campus_id for s in self.students()], [self.campus.pk])
 
     def test_campus_outside_the_callers_reach_is_400(self) -> None:
-        self.ready(self.application, campus=None)
+        self.ready(self.application, campus=None, status=ApplicationStatus.ACCEPTED)
         self.set_campaign(campus=None)
         with tenant_context(self.tenant.id):
             other_campus = CampusFactory(tenant=self.tenant)
