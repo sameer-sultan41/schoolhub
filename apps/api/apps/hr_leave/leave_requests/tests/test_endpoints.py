@@ -12,7 +12,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework import status
 
-from apps.attendance import uploads
+from apps.attendance import uploads as attendance_uploads
 from apps.attendance.models import (
     LeaveBalance,
     LeaveRequest,
@@ -20,7 +20,11 @@ from apps.attendance.models import (
     StaffAttendance,
     StaffAttendanceStatus,
 )
+from apps.attendance.tests.factories import GuardianFactory, StudentGuardianFactory
 from apps.attendance.tests.test_leave import next_monday
+from apps.attendance.tests.test_leave_api import LEAVE_REQUESTS, LeaveAPITestCase
+from apps.hr_leave import uploads
+from apps.hr_leave.leave_requests import eligibility, services
 from apps.hr_leave.leave_requests.tests.base import (
     APPROVE,
     CREATE,
@@ -30,14 +34,17 @@ from apps.hr_leave.leave_requests.tests.base import (
     StaffLeaveAPITestCase,
 )
 from apps.hr_leave.locks import staff_leave_lock
-from apps.hr_leave.notifications import LEAVE_DECIDED, LEAVE_SUBMITTED
+from apps.hr_leave.notifications import LEAVE_DECIDED, LEAVE_SUBMITTED, LEAVE_UNASSIGNED
 from apps.hr_leave.tests.factories import (
     AcademicSessionFactory,
     CampusFactory,
     LeavePolicyFactory,
     LeaveTypeFactory,
+    UserFactory,
+    authenticate,
     configure_hr,
     disable_feature,
+    grant,
 )
 from core.audit.models import AuditLog
 from core.files.tests.factories import FileFactory
@@ -45,6 +52,8 @@ from core.notifications.models import Notification
 from core.rbac.models import RecordScope
 from core.rbac.registry import registry
 from core.tenancy.context import tenant_context
+
+ELIGIBILITY = "apps.hr_leave.leave_requests.eligibility.staff_step_eligibility"
 
 
 class SubmitTests(StaffLeaveAPITestCase):
@@ -93,7 +102,9 @@ class SubmitTests(StaffLeaveAPITestCase):
         colleague = self.make_user(CREATE)
         with tenant_context(self.tenant.id):
             theirs = FileFactory(
-                tenant=self.tenant, purpose=uploads.LEAVE_ATTACHMENT.key, created_by=colleague.pk
+                tenant=self.tenant,
+                purpose=uploads.STAFF_LEAVE_ATTACHMENT.key,
+                created_by=colleague.pk,
             )
 
         response = self.submit(attachment_file_id=str(theirs.pk))
@@ -108,6 +119,49 @@ class SubmitTests(StaffLeaveAPITestCase):
             self.assertFalse(LeaveRequest.objects.exists())
             balances = list(LeaveBalance.objects.values_list("pending_days", flat=True))
         self.assertEqual([days for days in balances if days], [])
+
+    def test_hr_filers_own_upload_is_accepted_on_behalf(self) -> None:
+        with tenant_context(self.tenant.id):
+            note = FileFactory(
+                tenant=self.tenant,
+                purpose=uploads.STAFF_LEAVE_ATTACHMENT.key,
+                created_by=self.hr.pk,
+            )
+
+        response = self.submit(
+            self.hr, staff_id=str(self.staff.pk), attachment_file_id=str(note.pk)
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        self.assertEqual(response.json()["data"]["attachment_file_id"], str(note.pk))
+
+    def test_student_leave_attachment_refused(self) -> None:
+        """A staff request takes only the staff purpose, even for one's own upload."""
+        with tenant_context(self.tenant.id):
+            student_note = FileFactory(
+                tenant=self.tenant,
+                purpose=attendance_uploads.LEAVE_ATTACHMENT.key,
+                created_by=self.user.pk,
+            )
+
+        response = self.submit(attachment_file_id=str(student_note.pk))
+
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(self.field_errors(response), {"attachment_file_id"})
+
+    def test_on_behalf_outside_hr_scope_is_404(self) -> None:
+        """A person outside `.manage`'s scope is not confirmed to exist (ADR-0004)."""
+        with tenant_context(self.tenant.id):
+            other_campus = CampusFactory(tenant=self.tenant)
+        campus_hr = self.make_user(
+            MANAGE, CREATE, scope=RecordScope.CAMPUS, scope_ref=other_campus.pk
+        )
+
+        response = self.submit(campus_hr, staff_id=str(self.staff.pk))
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        with tenant_context(self.tenant.id):
+            self.assertFalse(LeaveRequest.objects.exists())
 
     def test_module_disabled_is_403(self) -> None:
         disable_feature(self.tenant, "module.hr")
@@ -238,7 +292,9 @@ class VisibilityTests(StaffLeaveAPITestCase):
     def test_attachment_download_scoped(self) -> None:
         with tenant_context(self.tenant.id):
             note = FileFactory(
-                tenant=self.tenant, purpose=uploads.LEAVE_ATTACHMENT.key, created_by=self.user.pk
+                tenant=self.tenant,
+                purpose=uploads.STAFF_LEAVE_ATTACHMENT.key,
+                created_by=self.user.pk,
             )
         with_note = self.submitted(start=next_monday(2), attachment_file_id=str(note.pk))
         path = f"/{with_note.pk}/attachment:download"
@@ -297,6 +353,36 @@ class QueueTests(StaffLeaveAPITestCase):
         self.assertEqual(len(rows), 4)
         self.assertEqual(with_four, with_three)
 
+    def test_awaiting_me_narrows_by_the_approve_scope_in_sql(self) -> None:
+        """Only rows the caller's approve scope can reach are checked one by one; a caller with
+        no approve key is checked only against steps assigned to them."""
+        with tenant_context(self.tenant.id):
+            other_campus = CampusFactory(tenant=self.tenant)
+        far_user = self.make_user(CREATE)
+        self.make_staff(far_user, campus=other_campus)
+        here = self.submitted()
+        self.submitted(far_user)
+        campus_approver = self.make_user(
+            APPROVE, CREATE, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk
+        )
+        keyless = self.make_user(CREATE)
+
+        with (
+            tenant_context(self.tenant.id),
+            mock.patch(ELIGIBILITY, wraps=eligibility.staff_step_eligibility) as checked,
+        ):
+            campus_queue = eligibility.decidable_request_ids(
+                services.staff_requests(), campus_approver.pk
+            )
+            examined = {call.args[1].pk for call in checked.call_args_list}
+            checked.reset_mock()
+            keyless_queue = eligibility.decidable_request_ids(services.staff_requests(), keyless.pk)
+
+        self.assertEqual(campus_queue, [here.pk])
+        self.assertEqual(examined, {here.pk})
+        self.assertEqual(keyless_queue, [])
+        checked.assert_not_called()
+
     def test_bulk_approve_reports_per_item(self) -> None:
         approver_staff_user = self.make_user(APPROVE, CREATE)
         self.make_staff(approver_staff_user)
@@ -320,6 +406,11 @@ class QueueTests(StaffLeaveAPITestCase):
         self.assertEqual(self.reload(theirs.pk).status, LeaveStatus.APPROVED)
         self.assertEqual(self.reload(own.pk).status, LeaveStatus.PENDING)
         self.assertEqual(self.balance().used_days, Decimal("3.0"))
+        with tenant_context(self.tenant.id):
+            audit = AuditLog.objects.get(action="approve", resource_id=theirs.pk)
+            self.assertFalse(AuditLog.objects.filter(action="approve", resource_id=own.pk).exists())
+        self.assertEqual(audit.before, {"status": "pending", "current_approval_level": 1})
+        self.assertEqual(audit.after, {"status": "approved", "note": "Fine.", "bulk": True})
 
     def test_bulk_approve_locks_in_staff_id_order(self) -> None:
         """Decision 7: two bulk approvals over the same people cannot deadlock, because each
@@ -331,21 +422,22 @@ class QueueTests(StaffLeaveAPITestCase):
             requests.append(self.submitted(user))
         newest_first = sorted(requests, key=lambda row: row.staff_id, reverse=True)
 
-        self.as_user(self.approver)
-        with mock.patch(
-            "apps.hr_leave.leave_requests.services.staff_leave_lock", wraps=staff_leave_lock
-        ) as lock:
-            response = self.client.post(
-                f"{URL}:bulk-approve",
-                {"ids": [str(row.pk) for row in newest_first]},
-                format="json",
+        # The service, not the endpoint: the endpoint reads the rows back in its own order,
+        # which could match `staff_id` order by chance and hide a missing sort.
+        with (
+            tenant_context(self.tenant.id),
+            mock.patch(
+                "apps.hr_leave.leave_requests.services.staff_leave_lock", wraps=staff_leave_lock
+            ) as lock,
+        ):
+            outcomes = services.bulk_approve(
+                requests=newest_first, actor_id=self.approver.pk, note=None
             )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         locked = [call.args[0] for call in lock.call_args_list]
         self.assertEqual(locked, sorted(row.staff_id for row in requests))
-        outcomes = {row["outcome"] for row in response.json()["data"]["results"]}
-        self.assertEqual(outcomes, {LeaveStatus.APPROVED})
+        self.assertNotEqual(locked, [row.staff_id for row in newest_first])
+        self.assertEqual({row["outcome"] for row in outcomes}, {LeaveStatus.APPROVED})
 
     def test_bulk_approve_takes_at_most_fifty(self) -> None:
         self.as_user(self.approver)
@@ -484,3 +576,67 @@ class NotificationTests(StaffLeaveAPITestCase):
 
         self.assertEqual(self.recipients(LEAVE_DECIDED, request), {self.user.pk, self.hr.pk})
         self.assertNotIn(off_campus_hr.pk, self.recipients(LEAVE_DECIDED, request))
+
+    def test_step_no_one_may_decide_is_sent_to_hr_for_reassignment(self) -> None:
+        """HR files for the only approver (the principal) on an `any` chain: the subject and the
+        submitter are excluded, so the step has no one, and the other HR users are told."""
+        self.set_chain({"kind": "any"})
+        principal_staff = self.make_staff(self.approver)
+        other_hr = self.make_user(MANAGE, CREATE)
+        with tenant_context(self.tenant.id):
+            other_campus = CampusFactory(tenant=self.tenant)
+        off_campus_hr = self.make_user(
+            MANAGE, CREATE, scope=RecordScope.CAMPUS, scope_ref=other_campus.pk
+        )
+
+        request = self.submitted(self.hr, staff_id=str(principal_staff.pk))
+
+        self.assertEqual(self.steps(request), [(1, "any", "pending")])
+        self.assertEqual(self.recipients(LEAVE_SUBMITTED, request), set())
+        told = self.recipients(LEAVE_UNASSIGNED, request)
+        self.assertEqual(told, {other_hr.pk})
+        self.assertNotIn(off_campus_hr.pk, told)
+
+
+class StaffAttachmentOnStudentLeaveTests(LeaveAPITestCase):
+    """`/leave-requests` checks who uploaded a file only for a restricted principal, so a
+    staff leave document must not share the student purpose: a staff account linked to a
+    child could attach a colleague's note to the child's request and read it there (and so
+    could the child's guardians)."""
+
+    def test_staff_leave_attachment_refused_on_student_request(self) -> None:
+        colleague = UserFactory(tenant=self.tenant)
+        grant(self.approver, "attendance.leave-request.create", scope=RecordScope.ALL)
+        with tenant_context(self.tenant.id):
+            StudentGuardianFactory(
+                tenant=self.tenant,
+                student=self.students[0],
+                guardian=GuardianFactory(tenant=self.tenant, user_id=self.approver.pk),
+                has_portal_access=True,
+            )
+            staff_note = FileFactory(
+                tenant=self.tenant,
+                purpose=uploads.STAFF_LEAVE_ATTACHMENT.key,
+                created_by=colleague.pk,
+            )
+            student_note = FileFactory(
+                tenant=self.tenant,
+                purpose=attendance_uploads.LEAVE_ATTACHMENT.key,
+                created_by=self.approver.pk,
+            )
+        authenticate(self.client, self.approver)
+
+        refused = self.client.post(
+            LEAVE_REQUESTS, self.body(attachment_file_id=str(staff_note.pk)), format="json"
+        )
+        accepted = self.client.post(
+            LEAVE_REQUESTS, self.body(attachment_file_id=str(student_note.pk)), format="json"
+        )
+
+        self.assertEqual(refused.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(
+            {detail["field"] for detail in refused.json()["error"]["details"]},
+            {"attachment_file_id"},
+        )
+        # The route itself is open to this caller: the refusal is the purpose.
+        self.assertEqual(accepted.status_code, status.HTTP_201_CREATED, accepted.json())

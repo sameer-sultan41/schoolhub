@@ -159,15 +159,20 @@ def current_step(request: LeaveRequest) -> LeaveApproval | None:
 def decidable_request_ids(queryset: QuerySet[LeaveRequest], user_id: uuid.UUID) -> list[uuid.UUID]:
     """The requests in ``queryset`` whose current step ``user_id`` may decide now.
 
-    Narrowed in SQL to a pending current step assigned to the user, of one of their roles, or
-    of kind `any`; then each is checked against the rule. One query and one prefetch.
+    Narrowed in SQL to a pending current step assigned to the user, or, when their approve
+    key reaches the staff member's campus, of one of their roles or of kind `any`; then each
+    is checked against the rule. One query and one prefetch.
     """
     approver = approver_for(user_id)
-    mine = (
-        Q(assignee_user_id=user_id)
-        | Q(assignee_role_id__in=approver.role_ids)
-        | Q(step_kind=STEP_ANY)
-    )
+    mine = Q(assignee_user_id=user_id)
+    scopes = approver.approve_scopes
+    keyed = Q(assignee_role_id__in=approver.role_ids) | Q(step_kind=STEP_ANY)
+    if RecordScope.ALL in scopes:
+        mine |= keyed
+    else:
+        campus_ids = [ref for ref in scopes.get(RecordScope.CAMPUS, ()) if ref]
+        if campus_ids:
+            mine |= keyed & Q(leave_request__staff__campus_id__in=campus_ids)
     candidate_step = LeaveApproval.objects.alive().filter(
         mine,
         leave_request=OuterRef("pk"),

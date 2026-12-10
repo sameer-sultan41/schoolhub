@@ -98,9 +98,17 @@ class ChainTests(StaffLeaveAPITestCase):
         manager_user.is_active = False
         manager_user.save(update_fields=["is_active"])
         stand_in = self.make_user(CREATE)
+        self.make_staff(stand_in)
+        no_staff_record = self.make_user(APPROVE, CREATE)
 
         to_subject = self.act(
             self.hr, request, "reassign", {"assignee_user_id": str(self.user.pk), "reason": "x"}
+        )
+        to_non_staff = self.act(
+            self.hr,
+            request,
+            "reassign",
+            {"assignee_user_id": str(no_staff_record.pk), "reason": "x"},
         )
         reassigned = self.act(
             self.hr,
@@ -110,6 +118,8 @@ class ChainTests(StaffLeaveAPITestCase):
         )
 
         self.assertEqual(to_subject.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(to_non_staff.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(self.field_errors(to_non_staff), {"assignee_user_id"})
         self.assertEqual(reassigned.status_code, status.HTTP_200_OK, reassigned.json())
         with tenant_context(self.tenant.id):
             self.assertEqual(request.approvals.alive().get().assignee_user_id, stand_in.pk)
@@ -288,6 +298,25 @@ class LateResolutionTests(StaffLeaveAPITestCase):
         self.assertEqual(self.steps(request), [(1, "any", ApprovalDecision.PENDING)])
         self.assertEqual(self.balance(year=self.old_year).pending_days, Decimal("2.0"))
         self.assertEqual(self.carried(), Decimal("10.0"))
+
+    def test_notice_failure_does_not_fail_the_late_decision(self) -> None:
+        """The close is part of the decision (ruling 29); its notice is not. A real database
+        error (L131), so only a savepoint keeps the decision's transaction usable."""
+        self.close()
+
+        def division_by_zero(*args, **kwargs):
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1/0")
+
+        with mock.patch(
+            "apps.hr_leave.leave_balances.year_close._announce", side_effect=division_by_zero
+        ) as announce:
+            response = self.act(self.approver, self.request, "reject")
+
+        announce.assert_called_once()
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(self.reload(self.request.pk).status, LeaveStatus.REJECTED)
+        self.assertEqual(self.carried(), Decimal("12.0"))
 
     def test_decision_in_an_open_year_does_not_close(self) -> None:
         current = self.submitted()

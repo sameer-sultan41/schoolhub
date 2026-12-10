@@ -1403,14 +1403,17 @@ def decide_leave_step(
 ) -> LeaveRequest:
     """One step of §7.2's chain. Approving the last step approves the request.
 
-    Three rules hold here rather than in the viewset, because the same three have
+    Four rules hold here rather than in the viewset, because the same four have
     to hold when hr-leave decides a staff request through its own endpoint:
 
     1. **The approver is not the submitter** (§11, RBAC §2.4).
-    2. **No approver decides two levels of the same request.** Without this the
+    2. **The approver is not the subject.** HR may file a staff request on someone's
+       behalf, so the submitter rule alone would let that person decide their own
+       leave (hr-leave §11, lesson L25).
+    3. **No approver decides two levels of the same request.** Without this the
        escalation threshold means nothing — the class teacher who approved level
        1 could approve level 2 and the second opinion would be their own.
-    3. **A rejection ends the request outright**, at whatever level it happens.
+    4. **A rejection ends the request outright**, at whatever level it happens.
        §7.2's flowchart has one arrow out of a rejection and it goes to
        "Rejected + notification"; there is no partial rejection to represent.
 
@@ -1580,6 +1583,8 @@ def cancel_leave_request(*, request: LeaveRequest, actor_id: uuid.UUID) -> Leave
         )
 
     _withdraw_auto_marked_rows(request=request, actor_id=actor_id)
+    if request.status == LeaveStatus.APPROVED:
+        _withdraw_cover_proposals(request=request, actor_id=actor_id)
 
     request.status = LeaveStatus.CANCELLED
     request.decided_at = timezone.now()
@@ -1630,6 +1635,7 @@ def revoke_leave_request(
 
     previous_status = request.status
     withdrawn = _withdraw_auto_marked_rows(request=request, actor_id=actor_id)
+    _withdraw_cover_proposals(request=request, actor_id=actor_id)
 
     request.status = LeaveStatus.CANCELLED
     request.decided_at = timezone.now()
@@ -1645,17 +1651,6 @@ def leave_attachment_download_url(leave_request: LeaveRequest) -> str:
     may read is settled. This only refuses a file that is missing, not yet confirmed,
     deleted, or of another purpose: the same 404 as no attachment at all.
     """
-    return _leave_attachment_url(leave_request)
-
-
-def staff_leave_attachment_download_url(leave_request: LeaveRequest) -> str:
-    """``leave_attachment_download_url`` for a staff request; a student request is a 404."""
-    if leave_request.requester_type != RequesterType.STAFF:
-        raise Http404("No such attachment.")
-    return _leave_attachment_url(leave_request)
-
-
-def _leave_attachment_url(leave_request: LeaveRequest) -> str:
     file = (
         File.objects.alive()
         .filter(
@@ -1766,7 +1761,8 @@ def _apply_approved_staff_leave(*, request: LeaveRequest, actor_id: uuid.UUID) -
     The same rules as the student path: working days of the subject's campus only, and
     a day already marked is never overwritten. A half-day writes nothing, because the
     person is in for the other half (hr-leave decision 15). Each written day asks
-    timetable for cover, as marking a teacher absent does.
+    timetable for cover from today on, linked to the request so cancel or revoke can
+    withdraw it (`_withdraw_cover_proposals`); a past day needs no cover.
     """
     staff = request.staff
     if staff is None or request.day_part != DayPart.FULL:
@@ -1807,9 +1803,23 @@ def _apply_approved_staff_leave(*, request: LeaveRequest, actor_id: uuid.UUID) -
         pending = _missing()
         StaffAttendance.objects.bulk_create(_rows_for(pending))
 
+    today = timezone.localdate()
     for day in pending:
-        _queue_cover_proposals(staff=staff, on_date=day, actor_id=actor_id)
+        if day >= today:
+            _queue_cover_proposals(
+                staff=staff, on_date=day, actor_id=actor_id, leave_request_id=request.pk
+            )
     return len(pending)
+
+
+def _withdraw_cover_proposals(*, request: LeaveRequest, actor_id: uuid.UUID) -> None:
+    """Cancel the open cover proposals an approved staff request raised, through timetable's
+    services (ADR-0013). Confirmed cover is an approver's decision and stays theirs."""
+    if request.requester_type != RequesterType.STAFF:
+        return
+    from apps.timetable.services import cancel_cover_proposals_for_leave
+
+    cancel_cover_proposals_for_leave(leave_request_id=request.pk, actor_id=actor_id)
 
 
 def _withdraw_auto_marked_rows(*, request: LeaveRequest, actor_id: uuid.UUID) -> int:
@@ -2060,7 +2070,13 @@ def check_out_staff(
     return row
 
 
-def _queue_cover_proposals(*, staff: Staff, on_date: datetime.date, actor_id: uuid.UUID) -> None:
+def _queue_cover_proposals(
+    *,
+    staff: Staff,
+    on_date: datetime.date,
+    actor_id: uuid.UUID,
+    leave_request_id: uuid.UUID | None = None,
+) -> None:
     """§18's outbound signal: an absent teacher's classes need cover.
 
     `on_commit`, and swallowed on failure by the task itself. Proposing cover is
@@ -2077,6 +2093,7 @@ def _queue_cover_proposals(*, staff: Staff, on_date: datetime.date, actor_id: uu
             staff_id=str(staff.pk),
             on_date=on_date.isoformat(),
             actor_id=str(actor_id),
+            leave_request_id=str(leave_request_id) if leave_request_id else None,
         )
     )
 

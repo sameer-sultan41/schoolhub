@@ -13,7 +13,7 @@ from unittest import mock
 from django.test import TestCase
 from django.utils import timezone
 
-from apps.attendance import services
+from apps.attendance import services, tasks
 from apps.attendance.models import (
     ApprovalDecision,
     DayPart,
@@ -44,6 +44,8 @@ from core.tenancy.context import tenant_context
 
 STAFF_APPROVE = "hr.leave-request.approve"
 COVER_TASK = "apps.attendance.tasks.propose_cover_for_absence.delay"
+PROPOSE = "apps.timetable.services.propose_substitutions_for_absence"
+WITHDRAW = "apps.timetable.services.cancel_cover_proposals_for_leave"
 
 
 def no_eligibility_rule(step, request, user_id) -> None:
@@ -183,6 +185,89 @@ class StaffRegisterTests(StaffLeaveTestCase):
         )
         staff_ids = {call.kwargs["staff_id"] for call in queued.call_args_list}
         self.assertEqual(staff_ids, {str(self.staff.pk)})
+        links = {call.kwargs["leave_request_id"] for call in queued.call_args_list}
+        self.assertEqual(links, {str(request.pk)})
+
+    def test_retroactive_approval_queues_cover_from_today_only(self) -> None:
+        """A past day already happened; there is no class left to cover."""
+        today = timezone.localdate()
+        with tenant_context(self.tenant.id):
+            request = self.create(
+                start=today - datetime.timedelta(days=2), end=today + datetime.timedelta(days=1)
+            )
+
+            with (
+                mock.patch(COVER_TASK) as queued,
+                self.captureOnCommitCallbacks(execute=True),
+            ):
+                self.approve(request)
+
+            self.assertEqual(self.leave_rows().count(), 4)
+        proposed = sorted(call.kwargs["on_date"] for call in queued.call_args_list)
+        self.assertEqual(
+            proposed, [today.isoformat(), (today + datetime.timedelta(days=1)).isoformat()]
+        )
+
+    def test_cover_task_links_proposals_to_the_leave(self) -> None:
+        with tenant_context(self.tenant.id):
+            request = self.create()
+            self.approve(request)
+
+            with mock.patch(PROPOSE, return_value=[]) as propose:
+                tasks.propose_cover_for_absence(
+                    tenant_id=str(self.tenant.pk),
+                    staff_id=str(self.staff.pk),
+                    on_date=request.start_date.isoformat(),
+                    actor_id=str(self.approver.pk),
+                    leave_request_id=str(request.pk),
+                )
+
+        self.assertEqual(propose.call_args.kwargs["leave_request_id"], request.pk)
+
+    def test_cover_task_skips_a_leave_withdrawn_before_it_ran(self) -> None:
+        with tenant_context(self.tenant.id):
+            request = self.create()
+            self.approve(request)
+            services.cancel_leave_request(request=request, actor_id=self.staff_user.pk)
+
+            with mock.patch(PROPOSE, return_value=[]) as propose:
+                result = tasks.propose_cover_for_absence(
+                    tenant_id=str(self.tenant.pk),
+                    staff_id=str(self.staff.pk),
+                    on_date=request.start_date.isoformat(),
+                    actor_id=str(self.approver.pk),
+                    leave_request_id=str(request.pk),
+                )
+
+        propose.assert_not_called()
+        self.assertEqual(result, {"proposed": 0})
+
+    def test_cancel_and_revoke_of_approved_leave_withdraw_its_cover(self) -> None:
+        """Timetable cancels the proposals (`cancel_cover_proposals_for_leave`); a pending
+        request raised none, so cancelling it asks for nothing."""
+        today = timezone.localdate()
+        with tenant_context(self.tenant.id), mock.patch(WITHDRAW) as withdraw:
+            pending = self.create(start=next_monday() + datetime.timedelta(weeks=2))
+            services.cancel_leave_request(request=pending, actor_id=self.staff_user.pk)
+            withdraw.assert_not_called()
+
+            cancelled = self.create()
+            self.approve(cancelled)
+            services.cancel_leave_request(request=cancelled, actor_id=self.staff_user.pk)
+
+            revoked = self.create(start=today - datetime.timedelta(days=1), end=today)
+            self.approve(revoked)
+            services.revoke_leave_request(
+                request=revoked, actor_id=self.hr_user.pk, reason="Filed in error."
+            )
+
+        self.assertEqual(
+            [call.kwargs for call in withdraw.call_args_list],
+            [
+                {"leave_request_id": cancelled.pk, "actor_id": self.staff_user.pk},
+                {"leave_request_id": revoked.pk, "actor_id": self.hr_user.pk},
+            ],
+        )
 
     def test_cancel_withdraws_staff_rows_only_from_request(self) -> None:
         with tenant_context(self.tenant.id):
