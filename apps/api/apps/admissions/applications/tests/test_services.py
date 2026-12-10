@@ -19,6 +19,15 @@ FORM = {
 }
 
 
+def submit(application: Application, user) -> services.Submitted:
+    """Submit as staff who can read every application of the school."""
+    return services.submit_application(
+        application=application,
+        actor_id=user.pk,
+        duplicates_among=Application.objects.alive(),
+    )
+
+
 class CompletenessTests(ApplicationsTestCase):
     def test_is_complete_lists_missing_required_docs(self) -> None:
         self.set_campaign(
@@ -84,7 +93,7 @@ class SubmitNotificationTests(ApplicationsTestCase):
             self.captureOnCommitCallbacks(execute=True),
             tenant_context(self.tenant.id),
         ):
-            services.submit_application(application=self.application, actor_id=self.user.pk)
+            submit(self.application, self.user)
         return spy
 
     def _calls(self, spy: mock.MagicMock, event_key: str) -> list:
@@ -137,7 +146,7 @@ class SubmitNotificationTests(ApplicationsTestCase):
             self.captureOnCommitCallbacks(execute=False),
             tenant_context(self.tenant.id),
         ):
-            services.submit_application(application=self.application, actor_id=self.user.pk)
+            submit(self.application, self.user)
             spy.assert_not_called()
 
     def test_an_applicant_without_email_gets_nothing_but_staff_still_do(self) -> None:
@@ -162,7 +171,7 @@ class SoftDeleteRetentionTests(ApplicationsTestCase):
             self.application.save()
         for application in (self.application, other):
             with self.captureOnCommitCallbacks(execute=True), tenant_context(self.tenant.id):
-                services.submit_application(application=application, actor_id=self.user.pk)
+                submit(application, self.user)
 
         with tenant_context(self.tenant.id):
             own = Notification.objects.filter(
@@ -181,3 +190,23 @@ class SoftDeleteRetentionTests(ApplicationsTestCase):
             )
             self.assertTrue(others.exists())
             self.assertIsNotNone(Application.objects.get(pk=self.application.pk).deleted_at)
+
+
+class DocumentRejectionRetentionTests(ApplicationsTestCase):
+    """A rejection notice is stamped with its document; soft-deleting the application takes it."""
+
+    def test_soft_delete_takes_the_rejection_notices_of_its_documents(self) -> None:
+        with tenant_context(self.tenant.id):
+            self.application.guardian_email = "parent@example.com"
+            self.application.save()
+        document = self.make_document(
+            verification_status=VerificationStatus.REJECTED, rejection_reason="Blurred."
+        )
+        with tenant_context(self.tenant.id):
+            notifications.notify_document_rejected(document)
+            live = Notification.objects.filter(
+                source_type="application_document", source_id=document.pk, deleted_at__isnull=True
+            )
+            self.assertTrue(live.exists())
+            services.soft_delete_application(application=self.application, actor_id=self.user.pk)
+            self.assertFalse(live.exists())

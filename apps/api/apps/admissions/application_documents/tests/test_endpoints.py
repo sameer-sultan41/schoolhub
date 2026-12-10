@@ -15,6 +15,7 @@ from apps.admissions.models import (
     DocumentType,
     VerificationStatus,
 )
+from apps.admissions.tasks import notify_document_rejected
 from apps.admissions.tests.factories import CampusFactory, UserFactory, authenticate, grant
 from core.files.models import FileStatus
 from core.notifications.models import Notification
@@ -174,8 +175,8 @@ class VerifyRejectTests(DocumentTestCase):
             (row,) = Notification.objects.filter(event_key="admissions.document-rejected")
         self.assertEqual(row.recipient_email, "parent@example.com")
         self.assertIsNone(row.user_id)
-        self.assertEqual(row.source_type, "application")
-        self.assertEqual(row.source_id, self.application.pk)
+        self.assertEqual(row.source_type, "application_document")
+        self.assertEqual(row.source_id, document.pk)
         self.assertIn("The scan is blurred.", row.body)
 
     def test_rejecting_without_an_applicant_email_still_rejects(self) -> None:
@@ -195,12 +196,42 @@ class VerifyRejectTests(DocumentTestCase):
 
     def test_rejecting_under_review_moves_the_application_to_documents_pending(self) -> None:
         self.allow(VIEW, VERIFY)
+        self.set_campaign(required_documents=[DocumentType.BIRTH_CERTIFICATE])
         application = self.make_application(status=ApplicationStatus.UNDER_REVIEW)
         document = self.make_document(application)
 
         self.client.post(f"{URL}/{document.pk}:reject", {"reason": "Blurred."}, format="json")
 
         self.assertEqual(self.reload(application).status, ApplicationStatus.DOCUMENTS_PENDING)
+
+    def test_rejecting_an_extra_document_leaves_a_complete_application_in_review(self) -> None:
+        self.allow(VIEW, VERIFY)
+        self.set_campaign(required_documents=[DocumentType.BIRTH_CERTIFICATE])
+        application = self.make_application(status=ApplicationStatus.UNDER_REVIEW)
+        self.make_document(application, verification_status=VerificationStatus.VERIFIED)
+        extra = self.make_document(application, document_type=DocumentType.OTHER, title="Note")
+
+        response = self.client.post(
+            f"{URL}/{extra.pk}:reject", {"reason": "Not needed."}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(self.reload(application).status, ApplicationStatus.UNDER_REVIEW)
+
+    def test_a_redelivered_rejection_task_notifies_once(self) -> None:
+        with tenant_context(self.tenant.id):
+            self.application.guardian_email = "parent@example.com"
+            self.application.save()
+        document = self.make_document(verification_status=VerificationStatus.REJECTED)
+
+        for _ in range(2):
+            notify_document_rejected.delay(
+                tenant_id=str(self.tenant.id), document_id=str(document.pk)
+            )
+
+        with tenant_context(self.tenant.id):
+            sent = Notification.objects.filter(event_key="admissions.document-rejected").count()
+        self.assertEqual(sent, 1)
 
     def test_verifying_the_last_required_document_returns_to_under_review(self) -> None:
         self.allow(VIEW, VERIFY)
@@ -264,3 +295,40 @@ class DocumentListTests(DocumentTestCase):
         self.assertEqual(self.client.delete(url).status_code, 405)
         with tenant_context(self.tenant.id):
             self.assertTrue(ApplicationDocument.objects.filter(pk=document.pk).exists())
+
+
+class DocumentDownloadTests(DocumentTestCase):
+    def test_download_signs_a_link_under_the_read_key_and_is_not_cached(self) -> None:
+        document = self.make_document()
+        url = f"{URL}/{document.pk}:download"
+        self.assertEqual(self.client.post(url).status_code, status.HTTP_403_FORBIDDEN)
+
+        self.allow(VIEW)
+        response = self.client.post(url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertTrue(response.json()["data"]["download_url"])
+        self.assertEqual(response["Cache-Control"], "no-store")
+
+    def test_a_document_on_another_campus_is_404(self) -> None:
+        with tenant_context(self.tenant.id):
+            elsewhere = CampusFactory(tenant=self.tenant)
+        foreign = self.make_document(self.make_application(campus=elsewhere))
+        own = self.make_document(self.make_application(campus=self.campus))
+        scoped = UserFactory(tenant=self.tenant)
+        grant(scoped, VIEW, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+        authenticate(self.client, scoped)
+
+        hidden = self.client.post(f"{URL}/{foreign.pk}:download")
+        visible = self.client.post(f"{URL}/{own.pk}:download")
+
+        self.assertEqual(hidden.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(visible.status_code, status.HTTP_200_OK, visible.json())
+
+    def test_a_file_that_is_not_ready_is_404(self) -> None:
+        self.allow(VIEW)
+        document = self.make_document(file=self.make_file(status=FileStatus.PENDING))
+
+        response = self.client.post(f"{URL}/{document.pk}:download")
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

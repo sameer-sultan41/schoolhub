@@ -15,6 +15,7 @@ from apps.admissions.models import (
     Application,
     ApplicationStatus,
     CampaignStatus,
+    DecisionStatus,
     LeadStage,
     SubmittedVia,
 )
@@ -264,6 +265,30 @@ class ApplicationLifecycleTests(ApplicationsTestCase):
         self.assertEqual(application.reviewed_by, self.user.pk)
         self.assertEqual(application.review_notes, "Looks fine.")
 
+    def test_review_only_starts_from_submitted_or_documents_pending(self) -> None:
+        self.allow(*UPDATE)
+        application = self.make_application(status=ApplicationStatus.DECISION_PENDING)
+        decision = self.make_decision(application=application)
+
+        response = self.client.post(f"{URL}/{application.pk}:review", {}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(response.json()["error"]["code"], "invalid_transition")
+        self.assertEqual(self.reload(application).status, ApplicationStatus.DECISION_PENDING)
+        self.assertEqual(self.reload(decision).status, DecisionStatus.PENDING_APPROVAL)
+
+    def test_submit_rechecks_the_placement(self) -> None:
+        self.allow(*UPDATE)
+        with tenant_context(self.tenant.id):
+            self.school_class.is_active = False
+            self.school_class.save(update_fields=["is_active"])
+
+        response = self.client.post(f"{URL}/{self.application.pk}:submit", format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.error_fields(response), {"class_id"})
+        self.assertEqual(self.reload(self.application).status, ApplicationStatus.DRAFT)
+
     def test_withdraw_requires_a_reason_and_is_audited(self) -> None:
         self.allow(*UPDATE)
         application = self.make_application(status=ApplicationStatus.UNDER_REVIEW)
@@ -369,6 +394,7 @@ class ApplicationListTests(ApplicationsTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         token = response.json()["data"]["token"]
         self.assertGreaterEqual(len(token), 40)
+        self.assertEqual(response["Cache-Control"], "no-store")
         detail = self.client.get(f"{URL}/{self.application.pk}")
         self.assertNotIn(token, detail.content.decode())
         with tenant_context(self.tenant.id):

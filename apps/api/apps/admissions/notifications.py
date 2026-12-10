@@ -10,8 +10,9 @@ otherwise to every holder of the front-desk roles.
 Applicant messages go to `Recipient(email=application.guardian_email)` (ADR-0042) and
 are skipped when the application has no email. They use triggers of their own, never
 shared with staff, so a staff render never sees the applicant's context (D3), and no
-context ever carries an applicant token (D5). Every one is stamped
-`source_type="application"`, so `soft_delete_application` can find them (ADR-0042 §8).
+context ever carries an applicant token (D5). Each is stamped with its source
+(`application`, or `application_document` for a rejection), so `soft_delete_application`
+can find them (ADR-0042 §8) and a redelivered task can tell it already ran.
 """
 
 from __future__ import annotations
@@ -34,6 +35,8 @@ DOCUMENT_REJECTED = "admissions.document-rejected"
 ENQUIRY_SOURCE = "enquiry"
 LEAD_SOURCE = "lead"
 APPLICATION_SOURCE = "application"
+# A rejection is stamped with its document, so a redelivered task notifies once per document.
+DOCUMENT_SOURCE = "application_document"
 #: Who hears about an enquiry or a follow-up nobody owns (§12: `admission_staff`/`reception`).
 UNOWNED_RECIPIENT_ROLES = ("admission_staff", "reception")
 #: Who hears about a submitted application (§12).
@@ -270,6 +273,13 @@ def notify_application_submitted(application: Application) -> None:
         )
 
 
+def document_rejection_already_notified(document: ApplicationDocument) -> bool:
+    """As `application_already_notified`, per document: a document is rejected once."""
+    return Notification.objects.filter(
+        event_key=DOCUMENT_REJECTED, source_type=DOCUMENT_SOURCE, source_id=document.pk
+    ).exists()
+
+
 def notify_document_rejected(document: ApplicationDocument) -> None:
     application = document.application
     applicant = _applicant(application)
@@ -286,6 +296,6 @@ def notify_document_rejected(document: ApplicationDocument) -> None:
             "document.reason": document.rejection_reason,
             "school.name": application.tenant.name,
         },
-        source_type=APPLICATION_SOURCE,
-        source_id=application.pk,
+        source_type=DOCUMENT_SOURCE,
+        source_id=document.pk,
     )

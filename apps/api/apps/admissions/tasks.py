@@ -67,8 +67,9 @@ def notify_document_rejected(*, tenant_id: str, document_id: str) -> None:
             .filter(pk=document_id, application__deleted_at__isnull=True)
             .first()
         )
-        if document is not None:
-            notifications.notify_document_rejected(document)
+        if document is None or notifications.document_rejection_already_notified(document):
+            return
+        notifications.notify_document_rejected(document)
 
 
 @shared_task(base=TenantAwareTask, bind=True)

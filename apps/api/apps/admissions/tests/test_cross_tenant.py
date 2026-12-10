@@ -479,6 +479,12 @@ class ApplicationDocumentRouteIsolationTests(AdmissionsCrossTenantTestCase):
             self.foreign.refresh_from_db()
         self.assertEqual(self.foreign.verification_status, "pending")
 
+    def test_downloading_another_tenants_document_is_404(self) -> None:
+        response = self.client.post(f"{self.URL}/{self.foreign.pk}:download")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.client.post(f"{self.URL}/{self.own.pk}:download").status_code, 200)
+
     def test_attaching_to_a_foreign_application_or_with_a_foreign_file_is_rejected(self) -> None:
         with tenant_context(self.tenant.id):
             own_file = FileFactory(tenant=self.tenant, purpose="admissions.application-document")

@@ -144,7 +144,8 @@ def reject_document(
     _decide(document, VerificationStatus.REJECTED, actor_id)
     document.rejection_reason = reason
     document.save()
-    if application.status == ApplicationStatus.UNDER_REVIEW:
+    # Only when a required type now has no verified document: a rejected extra changes nothing.
+    if application.status == ApplicationStatus.UNDER_REVIEW and missing_documents(application):
         _move(application, ApplicationStatus.DOCUMENTS_PENDING, actor_id)
 
     tenant_id, document_id = str(document.tenant_id), str(document.pk)

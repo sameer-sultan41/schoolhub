@@ -1,7 +1,8 @@
 """`ApplicationDocumentViewSet` — `/application-documents` (module doc §7.2, §16).
 
-Read under `admissions.application.view`: a document is part of its application.
-Attaching, verifying and rejecting take `admissions.application-document.verify`.
+Read under `admissions.application.view`: a document is part of its application, and
+`:download` signs a short-lived link to it under the same key. Attaching, verifying and
+rejecting take `admissions.application-document.verify`.
 Thin: every rule lives in `services.py`.
 """
 
@@ -29,6 +30,8 @@ from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 from core.files.models import File
+from core.files.serializers import AttachmentDownloadSerializer
+from core.files.services import get_download_url, servable_file
 from core.rbac.permissions import scope_queryset
 
 READ_KEY = "admissions.application.view"
@@ -53,6 +56,7 @@ class ApplicationDocumentViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet
         "create": VERIFY_KEY,
         "verify": VERIFY_KEY,
         "reject": VERIFY_KEY,
+        "download": READ_KEY,
     }
     http_method_names = ["get", "post", "head", "options"]
 
@@ -128,3 +132,18 @@ class ApplicationDocumentViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet
         return self._decide(
             request, "reject", "Document rejected.", reason=body.validated_data["reason"]
         )
+
+    @extend_schema(request=None, responses={200: AttachmentDownloadSerializer})
+    def download(self, request: Request, pk: str | None = None) -> Response:
+        """`POST /application-documents/{id}:download` — a short-lived signed link.
+
+        `admissions.application-document` is module-gated, so `/files/{id}:download` refuses
+        it; this is the record-scoped way in. Not cached: the link is a bearer credential.
+        """
+        document = self.get_object()
+        file = servable_file(File.objects.alive().filter(pk=document.file_id).first())
+        if file is None:
+            raise NotFound("The document's file is not available.")
+        response = ActionResponse.ok({"download_url": get_download_url(file)})
+        response["Cache-Control"] = "no-store"
+        return response

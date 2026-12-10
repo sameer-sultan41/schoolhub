@@ -1333,6 +1333,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApplicationDocument'
           description: ''
+  /api/v1/application-documents/{id}:download:
+    post:
+      operationId: application_documents_:download_create
+      description: |-
+        `POST /application-documents/{id}:download` — a short-lived signed link.
+
+        `admissions.application-document` is module-gated, so `/files/{id}:download` refuses
+        it; this is the record-scoped way in. Not cached: the link is a bearer credential.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - application-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
   /api/v1/application-documents/{id}:reject:
     post:
       operationId: application_documents_:reject_create

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
+from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -28,7 +29,7 @@ from apps.admissions.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
-from core.rbac.permissions import holds_key_for
+from core.rbac.permissions import assert_campus_in_reach, holds_key_for, scope_queryset
 
 #: Holding this on the campaign lets staff take an application outside its window (§11).
 LATE_OVERRIDE_KEY = "admissions.campaign.update"
@@ -74,6 +75,19 @@ class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         context["campaigns"] = self._campaigns
         return context
 
+    def _assert_campus_in_reach(self, serializer, action: str) -> None:
+        """A campus named in the body must be one the route's key reaches; 400 on `campus_id`.
+
+        The same check campaign writes make (`assert_campus_in_reach`). A null campus is
+        left to placement: the campaign's own campus fills it, or it spans every campus.
+        """
+        campus = serializer.validated_data.get("campus")
+        if campus is not None and campus.deleted_at is not None:
+            raise ValidationError({"campus_id": "This campus no longer exists."})
+        if campus is not None:
+            key = self.required_permission_map[action]
+            assert_campus_in_reach(self.request.user, key, campus.pk, field="campus_id")
+
     # ---- the late override ------------------------------------------------
 
     def _late_override(self, campaign: AdmissionCampaign) -> tuple[bool, bool]:
@@ -105,6 +119,7 @@ class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     def create(self, request: Request, *args, **kwargs) -> Response:
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        self._assert_campus_in_reach(serializer, "create")
         campaign = serializer.validated_data["admission_campaign"]
         late, held = self._late_override(campaign)
         application = services.create_application(
@@ -122,6 +137,7 @@ class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         return Response({"data": data}, status=status.HTTP_201_CREATED)
 
     def perform_update(self, serializer) -> None:
+        self._assert_campus_in_reach(serializer, "partial_update")
         before = self.get_serializer(serializer.instance).data
         application = services.update_application(
             application=serializer.instance,
@@ -138,14 +154,24 @@ class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         """`POST /applications/{id}:submit` — `draft → submitted`; duplicates in `meta`."""
         application = self.get_object()
         late, held = self._late_override(application.admission_campaign)
-        application = services.submit_application(
-            application=application, actor_id=request.user.pk, actor_has_late_override=held
+        readable = scope_queryset(
+            Application.objects.alive(),
+            request.user,
+            permission="admissions.application.view",
+            **self.scope_kwargs(),
         )
+        submitted = services.submit_application(
+            application=application,
+            actor_id=request.user.pk,
+            duplicates_among=readable,
+            actor_has_late_override=held,
+        )
+        application = submitted.application
         data = self.get_serializer(application).data
         record_audit(request, "submit", application, after=data)
         if late:
             self._audit_late(application, "submit")
-        duplicates = [str(row.pk) for row in services.find_duplicates(application)]
+        duplicates = [str(row.pk) for row in submitted.duplicates]
         return Response(
             {"data": data, "meta": {"message": "Application submitted.", "duplicates": duplicates}}
         )
@@ -198,4 +224,7 @@ class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             application,
             after={"application_no": application.application_no},
         )
-        return ActionResponse.ok({"token": raw}, message="Tracking token reissued.")
+        response = ActionResponse.ok({"token": raw}, message="Tracking token reissued.")
+        # A bearer credential: never cached (RFC 6749 §5.1).
+        response["Cache-Control"] = "no-store"
+        return response

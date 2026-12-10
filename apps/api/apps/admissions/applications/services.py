@@ -16,12 +16,18 @@ import hashlib
 import hmac
 import secrets
 import uuid
+from dataclasses import dataclass
 
 from django.db import transaction
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 from rest_framework.exceptions import ErrorDetail, NotFound, ValidationError
 
-from apps.admissions.applications.state import TERMINAL_STATUSES, assert_transition
+from apps.admissions.applications.state import (
+    TERMINAL_STATUSES,
+    InvalidTransition,
+    assert_transition,
+)
 from apps.admissions.campaigns.services import campaign_is_open, class_admission_error
 from apps.admissions.constants import TRACKING_LINK_TTL
 from apps.admissions.contacts import required_phone
@@ -35,7 +41,7 @@ from apps.admissions.models import (
     LeadStage,
     VerificationStatus,
 )
-from apps.admissions.notifications import APPLICATION_SOURCE
+from apps.admissions.notifications import APPLICATION_SOURCE, DOCUMENT_SOURCE
 from apps.admissions.numbering import allocate_application_number
 from apps.admissions.tasks import notify_application_submitted
 from core.api.exceptions import DomainRuleViolation
@@ -71,6 +77,9 @@ REQUIRED_FIELDS = {
     "guardian_phone": "guardian_phone",
     "class_id": "school_class_id",
 }
+#: `:review` starts a review; the other ways into `under_review` belong to the interview
+#: and decision services.
+REVIEW_SOURCES = (S.SUBMITTED, S.DOCUMENTS_PENDING)
 #: A late override reopens a campaign whose window passed or that was closed, never one
 #: that was never opened or has been archived.
 LATE_OVERRIDE_STATUSES = (CampaignStatus.OPEN, CampaignStatus.CLOSED)
@@ -192,16 +201,25 @@ def create_application(
     )
     application.guardian_phone = required_phone(application.guardian_phone, field="guardian_phone")
     _assert_placement(application, campaign)
-    # The campaign's campus fills `{campus}`, so each campus numbers on its own series.
+    # The application's campus fills `{campus}` (the campaign's when it has none), so each
+    # campus numbers on its own series.
     application.application_no = allocate_application_number(
-        tenant_id=tenant_id, on_date=today, campus=campaign.campus
+        tenant_id=tenant_id,
+        on_date=today,
+        campus=application.campus if application.campus_id else campaign.campus,
     )
     application.save()
     return application
 
 
+@transaction.atomic
 def update_application(*, application: Application, data: dict, actor_id: uuid.UUID) -> Application:
-    """Apply a partial edit while the application is still before a decision."""
+    """Apply a partial edit while the application is still before a decision.
+
+    The status is re-read on the locked row, so an edit cannot land on an application a
+    concurrent action has just decided.
+    """
+    application = _locked(application)
     if application.status not in EDITABLE_STATUSES:
         raise DomainRuleViolation("A decided or closed application can no longer be edited.")
     campaign = data.get("admission_campaign")
@@ -227,11 +245,26 @@ def _locked(application: Application) -> Application:
     return rows.get(pk=application.pk)
 
 
+@dataclass(frozen=True)
+class Submitted:
+    application: Application
+    #: Other live applications that look like the same applicant (§11); flagged, not blocked.
+    duplicates: list[Application]
+
+
 @transaction.atomic
 def submit_application(
-    *, application: Application, actor_id: uuid.UUID | None, actor_has_late_override: bool = False
-) -> Application:
-    """`draft → submitted`; the lead converts and both notices go out after commit (D3)."""
+    *,
+    application: Application,
+    actor_id: uuid.UUID | None,
+    duplicates_among: QuerySet[Application],
+    actor_has_late_override: bool = False,
+) -> Submitted:
+    """`draft → submitted`; the lead converts and both notices go out after commit (D3).
+
+    ``duplicates_among`` is the caller's readable applications, so the flagged ids never
+    name a row the caller cannot see (ADR-0031).
+    """
     application = _locked(application)
     assert_transition(application, S.SUBMITTED)
     campaign = application.admission_campaign
@@ -240,6 +273,9 @@ def submit_application(
         on=application.tenant.local_date(),
         actor_has_late_override=actor_has_late_override,
     )
+    # The class or campaign may have changed since the draft was placed.
+    if application.school_class_id is not None:
+        _assert_placement(application, campaign)
     application.form_data = clean_form_data(
         campaign.form_schema, application.form_data, required=True
     )
@@ -260,13 +296,13 @@ def submit_application(
             tenant_id=tenant_id, application_id=application_id
         )
     )
-    return application
+    return Submitted(application, find_duplicates(application, among=duplicates_among))
 
 
-def find_duplicates(application: Application) -> list[Application]:
-    """Other live applications to the same campaign by name, DOB and guardian phone (§11)."""
+def find_duplicates(application: Application, *, among: QuerySet[Application]) -> list[Application]:
+    """Other live applications in ``among`` to the same campaign by name, DOB and phone (§11)."""
     rows = (
-        Application.objects.alive()
+        among.filter(deleted_at__isnull=True)
         .filter(
             admission_campaign_id=application.admission_campaign_id,
             applicant_name__iexact=application.applicant_name.strip(),
@@ -299,6 +335,10 @@ def review_application(
 ) -> Application:
     """Take the application into review, recording the reviewer and any notes."""
     application = _locked(application)
+    if application.status not in REVIEW_SOURCES:
+        raise InvalidTransition(
+            f"An application that is {application.status} cannot be taken into review."
+        )
     assert_transition(application, S.UNDER_REVIEW)
     application.status = S.UNDER_REVIEW
     application.reviewed_by = actor_id
@@ -327,14 +367,17 @@ def soft_delete_application(*, application: Application, actor_id: uuid.UUID | N
     application.tracking_link_expires_at = None
     application.updated_by = actor_id
     application.save()
+    document_ids = list(
+        ApplicationDocument.objects.filter(application=application).values_list("pk", flat=True)
+    )
     ApplicationDocument.objects.alive().filter(application=application).update(
         deleted_at=now, updated_by=actor_id, updated_at=now
     )
+    stamped = Q(source_type=APPLICATION_SOURCE, source_id=application.pk) | Q(
+        source_type=DOCUMENT_SOURCE, source_id__in=document_ids
+    )
     Notification.objects.filter(
-        source_type=APPLICATION_SOURCE,
-        source_id=application.pk,
-        recipient_email__isnull=False,
-        deleted_at__isnull=True,
+        stamped, recipient_email__isnull=False, deleted_at__isnull=True
     ).update(deleted_at=now, updated_at=now)
 
 

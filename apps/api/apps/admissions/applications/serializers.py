@@ -4,7 +4,8 @@ Shape only: placement, the campaign window and the state machine live in
 `services.py`. The campaign resolves through the caller's record-scoped campaigns,
 which the view passes in, so a campaign the caller cannot read (another campus's,
 another school's) is a 404 (ADR-0031). Class and campus resolve through the
-tenant-scoped default manager (400 "does not exist"). The token columns are never
+tenant-scoped default manager (400 "does not exist"); the view then refuses a campus
+that is deleted or outside the caller's reach. The token columns are never
 serialized (D5).
 """
 

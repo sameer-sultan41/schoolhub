@@ -462,6 +462,13 @@ class ApplicationDocument(TenantOwnedModel):
                 | _reason_given("rejection_reason"),
                 name="application_documents_rejection_reason_required",
             ),
+            # One live document per file: a file is attached once (`attach_document` checks
+            # first; this holds against a concurrent attach).
+            models.UniqueConstraint(
+                fields=["file"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="application_documents_file_live_uniq",
+            ),
         ]
         indexes = [
             models.Index(

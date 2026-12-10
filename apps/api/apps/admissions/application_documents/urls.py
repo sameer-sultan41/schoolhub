@@ -27,5 +27,10 @@ urlpatterns = [
         ApplicationDocumentViewSet.as_view({"post": "reject"}),
         name="application-documents-reject",
     ),
+    path(
+        "application-documents/<uuid:pk>:download",
+        ApplicationDocumentViewSet.as_view({"post": "download"}),
+        name="application-documents-download",
+    ),
     *router.urls,
 ]
