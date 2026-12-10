@@ -26,6 +26,9 @@ from core.api.throttling import PublicFormTenantThrottle
 from core.tenancy.context import tenant_context
 from core.tenancy.models import TenantStatus
 
+#: Where `json_body` parses; the views read every public body through it.
+PARSER = "apps.website_cms.public.request.JSONParser"
+
 PLATFORM = "schools.test"
 URL = "/api/v1/public/contact-submissions"
 NOTIFY = "apps.website_cms.contact_submissions.services.notify_contact_received"
@@ -194,9 +197,19 @@ class ContactPostTests(ContactPostCase):
     def test_non_object_json_is_400(self) -> None:
         self.assertEqual(self.post(["not", "an", "object"]).status_code, 400)
 
+    def test_parse_goes_through_the_patched_parser(self) -> None:
+        # Control for the two tests below: a refusal "without parsing" means nothing unless
+        # the patched parser is the one a good request actually parses with.
+        with mock.patch(PARSER) as parser:
+            parser.return_value.parse.return_value = self.body()
+            response = self.post()
+
+        self.assertEqual(response.status_code, 201)
+        parser.return_value.parse.assert_called_once()
+
     def test_bad_slug_with_a_huge_body_is_404_without_parsing(self) -> None:
         huge = self.body(message="x" * (CONTACT_BODY_MAX_BYTES * 4))
-        with mock.patch("apps.website_cms.public.contact_views.JSONParser") as parser:
+        with mock.patch(PARSER) as parser:
             response = self.post(huge, slug="nobody")
 
         self.assertEqual(response.status_code, 404)
@@ -204,7 +217,7 @@ class ContactPostTests(ContactPostCase):
 
     def test_bad_origin_with_a_huge_body_is_404_without_parsing(self) -> None:
         huge = self.body(message="x" * (CONTACT_BODY_MAX_BYTES * 4))
-        with mock.patch("apps.website_cms.public.contact_views.JSONParser") as parser:
+        with mock.patch(PARSER) as parser:
             response = self.post(huge, origin="https://evil.example")
 
         self.assertEqual(response.status_code, 404)
