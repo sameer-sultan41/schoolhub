@@ -135,7 +135,7 @@ catalog.register(
     category=NotificationCategory.HR,
     channels={NotificationChannel.EMAIL, NotificationChannel.PUSH},
     variables=_DECIDED_VARS,
-    description="A staff leave request was approved or rejected.",
+    description="A step of a staff leave request, or the request, was decided.",
 )
 for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL, NotificationChannel.PUSH):
     templates.register(
@@ -175,15 +175,20 @@ def notify_leave_submitted(*, request, recipient_ids: list[uuid.UUID]) -> int:
     return len(recipient_ids)
 
 
-def notify_leave_decided(*, request, recipient_ids: list[uuid.UUID]) -> int:
-    """Tell the requester and HR of the final decision; returns how many were told."""
+def notify_leave_decided(
+    *, request, recipient_ids: list[uuid.UUID], decision: str | None = None
+) -> int:
+    """Tell people a step or the request was decided; returns how many were told.
+
+    ``decision`` defaults to the request's final status; an intermediate step passes its own.
+    """
     if not recipient_ids:
         return 0
     notify(
         LEAVE_DECIDED,
         tenant_id=request.tenant_id,
         recipients=[Recipient(user_id=user_id) for user_id in recipient_ids],
-        context={**_leave_context(request), "decision": request.status},
+        context={**_leave_context(request), "decision": decision or request.status},
         source_type=LEAVE_SOURCE,
         source_id=request.pk,
     )

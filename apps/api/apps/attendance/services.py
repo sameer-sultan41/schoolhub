@@ -1603,7 +1603,7 @@ class RevokedLeave(NamedTuple):
 def revoke_leave_request(
     *, request: LeaveRequest, actor_id: uuid.UUID, reason: str
 ) -> RevokedLeave:
-    """HR undoes a staff request that should not stand (hr-leave decision 9).
+    """HR undoes an approved staff request that should not stand (hr-leave decision 9).
 
     Unlike `cancel_leave_request` it works after the start date, so a wrong
     loss-of-pay day can be taken back. The register rows the request wrote are
@@ -1623,6 +1623,10 @@ def revoke_leave_request(
         raise DomainRuleViolation({"requester_type": "Only staff leave can be revoked."})
     if request.status in (LeaveStatus.REJECTED, LeaveStatus.CANCELLED):
         raise Conflict(f"This request was already {request.status}.")
+    if request.status != LeaveStatus.APPROVED:
+        raise DomainRuleViolation(
+            {"status": "Only an approved request can be revoked; a pending one is cancelled."}
+        )
 
     previous_status = request.status
     withdrawn = _withdraw_auto_marked_rows(request=request, actor_id=actor_id)

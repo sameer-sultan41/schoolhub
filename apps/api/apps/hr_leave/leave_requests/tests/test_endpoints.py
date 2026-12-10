@@ -14,6 +14,7 @@ from rest_framework import status
 
 from apps.attendance import uploads
 from apps.attendance.models import (
+    LeaveBalance,
     LeaveRequest,
     LeaveStatus,
     StaffAttendance,
@@ -36,6 +37,7 @@ from apps.hr_leave.tests.factories import (
     LeavePolicyFactory,
     LeaveTypeFactory,
     configure_hr,
+    disable_feature,
 )
 from core.audit.models import AuditLog
 from core.files.tests.factories import FileFactory
@@ -84,6 +86,38 @@ class SubmitTests(StaffLeaveAPITestCase):
         on_behalf = self.submit(self.hr, start=past, staff_id=str(self.staff.pk))
         self.assertEqual(on_behalf.status_code, status.HTTP_201_CREATED, on_behalf.json())
         self.assertEqual(on_behalf.json()["data"]["submitted_by"], str(self.hr.pk))
+
+    def test_attachment_uploaded_by_someone_else_refused(self) -> None:
+        """A colleague's leave attachment (say, their medical certificate) is not one's own to
+        attach, and attaching it would let `attachment:download` serve it."""
+        colleague = self.make_user(CREATE)
+        with tenant_context(self.tenant.id):
+            theirs = FileFactory(
+                tenant=self.tenant, purpose=uploads.LEAVE_ATTACHMENT.key, created_by=colleague.pk
+            )
+
+        response = self.submit(attachment_file_id=str(theirs.pk))
+        on_behalf = self.submit(
+            self.hr, staff_id=str(self.staff.pk), attachment_file_id=str(theirs.pk)
+        )
+
+        for refused in (response, on_behalf):
+            self.assertEqual(refused.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+            self.assertEqual(self.field_errors(refused), {"attachment_file_id"})
+        with tenant_context(self.tenant.id):
+            self.assertFalse(LeaveRequest.objects.exists())
+            balances = list(LeaveBalance.objects.values_list("pending_days", flat=True))
+        self.assertEqual([days for days in balances if days], [])
+
+    def test_module_disabled_is_403(self) -> None:
+        disable_feature(self.tenant, "module.hr")
+
+        listed = self.get(self.user)
+        created = self.submit()
+
+        for response in (listed, created):
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+            self.assertEqual(response.json()["error"]["code"], "module_disabled")
 
     def test_past_dates_refused_for_ones_own_request(self) -> None:
         response = self.submit(start=timezone.localdate() - datetime.timedelta(days=1), days=1)
@@ -350,6 +384,20 @@ class OverrideTests(StaffLeaveAPITestCase):
         self.assertEqual(audit.after["reason"], "Wrong person.")
         self.assertEqual(audit.after["withdrawn_rows"], 3)
 
+    def test_revoke_pending_request_is_refused(self) -> None:
+        """Revoke undoes an approved request; a pending one is cancelled instead."""
+        request = self.submitted()
+
+        response = self.act(self.hr, request, "revoke", {"reason": "Not needed."})
+
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(self.field_errors(response), {"status"})
+        self.assertEqual(self.reload(request.pk).status, LeaveStatus.PENDING)
+        balance = self.balance()
+        self.assertEqual((balance.pending_days, balance.used_days), (Decimal("3.0"), Decimal(0)))
+        with tenant_context(self.tenant.id):
+            self.assertFalse(AuditLog.objects.filter(action="revoke").exists())
+
     def test_revoke_refused_on_ones_own_request(self) -> None:
         hr_staff = self.make_staff(self.hr)
         request = self.submitted(self.hr)
@@ -408,6 +456,21 @@ class NotificationTests(StaffLeaveAPITestCase):
         self.assertEqual(
             self.recipients(LEAVE_SUBMITTED, request), {manager_user.pk, self.approver.pk}
         )
+
+    def test_intermediate_step_decision_notifies_requester(self) -> None:
+        """§12: the requester hears of each step decided; HR only of the final decision."""
+        self.set_chain({"kind": "any"}, {"kind": "any"})
+        second = self.make_user(APPROVE, CREATE)
+        request = self.submitted()
+
+        self.act(self.approver, request, "approve")
+
+        self.assertEqual(self.recipients(LEAVE_DECIDED, request), {self.user.pk})
+        with tenant_context(self.tenant.id):
+            notice = Notification.objects.get(event_key=LEAVE_DECIDED, source_id=request.pk)
+        self.assertIn("step 1 of 2", notice.body)
+        self.act(second, request, "approve")
+        self.assertEqual(self.recipients(LEAVE_DECIDED, request), {self.user.pk, self.hr.pk})
 
     def test_final_decision_notifies_requester_and_hr(self) -> None:
         with tenant_context(self.tenant.id):

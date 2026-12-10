@@ -228,9 +228,11 @@ def submit_staff_leave(
                 {"attachment_file_id": f"'{leave_type.name}' requires a supporting document."}
             )
         if attachment_file is not None:
+            # Only one's own upload: on behalf, the HR filer's.
             assert_file_usable(
                 file=attachment_file,
                 purpose=uploads.LEAVE_ATTACHMENT.key,
+                uploaded_by=requesting_user.pk,
                 field="attachment_file_id",
             )
 
@@ -315,6 +317,7 @@ def decide_staff_leave(
         )
         _settle(decided, previous_status=LeaveStatus.PENDING, actor_id=actor_id)
         if decided.status == LeaveStatus.PENDING:
+            _notify_step_decided(decided, actor_id=actor_id)
             step = decided.approvals.alive().get(level=decided.current_approval_level)
             _notify_step(decided, step)
         else:
@@ -497,6 +500,23 @@ def _notify_decided(request: LeaveRequest) -> None:
         with transaction.atomic():
             notifications.notify_leave_decided(
                 request=request, recipient_ids=decision_recipients(request)
+            )
+    except Exception:
+        logger.exception("hr.leave-decided failed for staff leave request %s", request.pk)
+
+
+def _notify_step_decided(request: LeaveRequest, *, actor_id: uuid.UUID) -> None:
+    """Tell the requester that an intermediate step was approved (§12); HR hears only the end."""
+    requester = subject_of(request).user_id
+    if requester is None:
+        return
+    levels = list(request.approvals.alive().values_list("level", "approver_id"))
+    decided = max((level for level, approver in levels if approver == actor_id), default=0)
+    decision = f"approved at step {decided} of {len(levels)}, and moves to the next step"
+    try:
+        with transaction.atomic():
+            notifications.notify_leave_decided(
+                request=request, recipient_ids=[requester], decision=decision
             )
     except Exception:
         logger.exception("hr.leave-decided failed for staff leave request %s", request.pk)
