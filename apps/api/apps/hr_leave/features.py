@@ -1,6 +1,8 @@
 import uuid
 
-from core.tenancy.context import tenant_atomic
+from django.db import connection
+
+from core.tenancy.context import TENANT_GUC, tenant_atomic
 from core.tenancy.features import is_feature_enabled, registry
 
 HR_FEATURE = "module.hr"
@@ -26,6 +28,12 @@ def attendance_disable_refusal(tenant_id: uuid.UUID) -> str | None:
     console refuses to switch attendance off while HR is on.
     """
     # Bound to the target school: RLS hides its override from a read bound to none or another.
-    with tenant_atomic(tenant_id):
-        hr_on = is_feature_enabled(HR_FEATURE, tenant_id=tenant_id)
+    # `tenant_atomic` leaves its transaction-scoped GUC set after it exits, so the caller's own
+    # binding is saved and restored, as migration 0008's backfill does.
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT current_setting(%s, true)", [TENANT_GUC])
+        previous = cursor.fetchone()[0] or ""
+        with tenant_atomic(tenant_id):
+            hr_on = is_feature_enabled(HR_FEATURE, tenant_id=tenant_id)
+        cursor.execute("SELECT set_config(%s, %s, true)", [TENANT_GUC, previous])
     return ATTENDANCE_NEEDED if hr_on else None
