@@ -192,7 +192,10 @@ def create_application(
     )
     application.guardian_phone = required_phone(application.guardian_phone, field="guardian_phone")
     _assert_placement(application, campaign)
-    application.application_no = allocate_application_number(tenant_id=tenant_id, on_date=today)
+    # The campaign's campus fills `{campus}`, so each campus numbers on its own series.
+    application.application_no = allocate_application_number(
+        tenant_id=tenant_id, on_date=today, campus=campaign.campus
+    )
     application.save()
     return application
 
