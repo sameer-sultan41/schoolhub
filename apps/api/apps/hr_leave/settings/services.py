@@ -131,9 +131,8 @@ def hr_settings() -> HrSettings:
     return hr_settings_from(row.hr if row is not None and isinstance(row.hr, dict) else {})
 
 
-def settings_payload(config: HrSettings, *, leave_year_locked: bool) -> dict:
-    """The `/hr-settings` shape: effective values, read the way they are enforced, and
-    whether the leave year rule can still change (`leave_year_locked`)."""
+def settings_state(config: HrSettings) -> dict:
+    """The effective settings, read the way they are enforced: what the audit records."""
     return {
         "leave_year": {
             "basis": config.leave_year_basis,
@@ -143,8 +142,12 @@ def settings_payload(config: HrSettings, *, leave_year_locked: bool) -> dict:
         "escalation_days": config.escalation_days,
         "coverage_min_ratio": config.coverage_min_ratio,
         "anomaly_rules": config.anomaly_rules,
-        "leave_year_locked": leave_year_locked,
     }
+
+
+def settings_payload(config: HrSettings, *, leave_year_locked: bool) -> dict:
+    """The `/hr-settings` shape: `settings_state` plus the derived `leave_year_locked`."""
+    return {**settings_state(config), "leave_year_locked": leave_year_locked}
 
 
 def _leave_year_rule(config: HrSettings) -> tuple[str, int | None]:

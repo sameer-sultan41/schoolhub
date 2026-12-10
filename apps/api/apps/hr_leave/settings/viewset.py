@@ -92,12 +92,9 @@ class HrSettingsView(TenantScopedViewSetMixin, APIView):
             request,
             "update",
             row,
-            before=services.settings_payload(
-                services.hr_settings_from(before), leave_year_locked=locked
-            ),
-            after=services.settings_payload(
-                services.hr_settings_from(after), leave_year_locked=locked
-            ),
+            # Settings state only: `leave_year_locked` is derived from balances, not stored.
+            before=services.settings_state(services.hr_settings_from(before)),
+            after=services.settings_state(services.hr_settings_from(after)),
         )
         return ActionResponse.ok(
             services.settings_payload(services.hr_settings_from(after), leave_year_locked=locked),

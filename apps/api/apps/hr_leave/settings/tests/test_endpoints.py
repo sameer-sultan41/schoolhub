@@ -201,6 +201,15 @@ class HrSettingsTests(HrAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         self.assertEqual(self.stored()["escalation_days"], 6)
 
+    def test_the_fiscal_start_month_alone_is_locked_once_balances_exist(self) -> None:
+        configure_hr(self.tenant, leave_year={"basis": "fiscal", "start_month": 7})
+        self.make_balance_ending(timezone.localdate() + datetime.timedelta(days=30))
+
+        response = self.client.patch(SETTINGS, {"leave_year": {"start_month": 1}}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(self.stored()["leave_year"], {"basis": "fiscal", "start_month": 7})
+
     def test_a_start_month_on_the_session_basis_is_no_rule_change(self) -> None:
         """On the session basis the start month decides nothing, so it is not locked."""
         self.make_balance_ending(timezone.localdate() + datetime.timedelta(days=30))
@@ -299,6 +308,19 @@ class RoleTests(HrAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         self.assertEqual(response.json()["data"]["default_leave_approval_chain"], CHAIN)
 
+    def test_hr_staff_cannot_change_the_fiscal_start_month_alone(self) -> None:
+        """On a fiscal basis the start month is part of the rule, so it alone is a change."""
+        configure_hr(self.tenant, leave_year={"basis": "fiscal", "start_month": 7})
+
+        response = self.client_as("hr_staff").patch(
+            SETTINGS, {"leave_year": {"start_month": 1}}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        with tenant_context(self.tenant.id):
+            row = TenantSettings.objects.get(tenant=self.tenant)
+        self.assertEqual(row.hr["leave_year"], {"basis": "fiscal", "start_month": 7})
+
     def test_it_admin_changes_the_chain_with_the_school_key(self) -> None:
         response = self.client_as("it_admin").patch(
             SETTINGS, {"default_leave_approval_chain": CHAIN}, format="json"
@@ -339,9 +361,10 @@ class ModuleGateTests(HrAPITestCase):
         self.assertEqual(disable_refusal("module.attendance", self.tenant.id), ATTENDANCE_NEEDED)
 
     def test_the_guard_reads_the_target_school_whatever_is_bound(self) -> None:
-        """The console binds the target school today; the guard must not depend on it. The HR
-        override is RLS-protected, so the guard binds the school it asks about (L130), and
-        hands back the caller's binding unchanged."""
+        """Callers differ: `set_override` binds the target school, but `remove_override` and the
+        plan change path (`plan_change_refusal`) call the guard unbound. The HR override is
+        RLS-protected, so the guard binds the school it asks about itself (L130); do not remove
+        that binding as redundant. It hands back the caller's binding unchanged."""
         other = TenantFactory()
         invalidate_feature_cache()
 
