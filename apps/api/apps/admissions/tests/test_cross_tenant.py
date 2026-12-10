@@ -13,6 +13,7 @@ RLS policy and not the manager is the boundary.
 from __future__ import annotations
 
 import datetime
+import uuid
 
 from django.db import InternalError, ProgrammingError, transaction
 from django.utils import timezone
@@ -45,6 +46,9 @@ from apps.admissions.tests.factories import (
     enable_feature,
 )
 from apps.admissions.views import FEATURE
+from apps.school_organization.tests.factories import SectionFactory
+from apps.student_management.models import Student, StudentGuardian
+from apps.student_management.tests.factories import GuardianFactory
 from core.tenancy.context import tenant_context
 
 
@@ -645,3 +649,98 @@ class DecisionRouteIsolationTests(AdmissionsCrossTenantTestCase):
                 Application.objects.get(pk=self.foreign.application_id).status,
                 "decision_pending",
             )
+
+
+class EnrollRouteIsolationTests(AdmissionsCrossTenantTestCase):
+    """`:enroll` and `/guardian-candidates`: a foreign decision is 404, a foreign body id 400."""
+
+    URL = "/api/v1/admission-decisions"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow("students.student.create", "students.guardian.view")
+        self.own = self.own_rows[AdmissionDecision]
+        self.foreign = self.other_rows[AdmissionDecision]
+        own_application = self.own_rows[Application]
+        for tenant, decision in ((self.tenant, self.own), (self.other, self.foreign)):
+            with tenant_context(tenant.id):
+                AdmissionDecision.objects.filter(pk=decision.pk).update(
+                    status="approved",
+                    offer_confirmed_at=timezone.now(),
+                    decided_by=uuid.uuid4(),
+                    decided_at=timezone.now(),
+                )
+                Application.objects.filter(pk=decision.application_id).update(status="accepted")
+        with tenant_context(self.tenant.id):
+            self.section = SectionFactory(
+                tenant=self.tenant,
+                school_class=own_application.school_class,
+                campus=own_application.campus,
+            )
+        with tenant_context(self.other.id):
+            foreign_application = self.other_rows[Application]
+            self.foreign_section = SectionFactory(
+                tenant=self.other,
+                school_class=foreign_application.school_class,
+                campus=foreign_application.campus,
+            )
+            self.foreign_guardian = GuardianFactory(
+                tenant=self.other, phone=foreign_application.guardian_phone
+            )
+
+    def body(self, **overrides) -> dict:
+        body = {
+            "first_name": "Ali",
+            "last_name": "Khan",
+            "gender": "male",
+            "section_id": str(self.section.pk),
+            "admission_date": "2026-12-01",
+            "relationship": "father",
+            "new_guardian": {"first_name": "Omar", "last_name": "Khan", "phone": "+923001112233"},
+        }
+        body.update(overrides)
+        return body
+
+    def test_enrolling_or_listing_candidates_on_a_foreign_decision_is_404(self) -> None:
+        enroll = self.client.post(
+            f"{self.URL}/{self.foreign.pk}:enroll",
+            self.body(section_id=str(self.foreign_section.pk)),
+            format="json",
+        )
+        candidates = self.client.get(f"{self.URL}/{self.foreign.pk}/guardian-candidates")
+
+        self.assertEqual(enroll.status_code, 404)
+        self.assertEqual(candidates.status_code, 404)
+        with tenant_context(self.other.id):
+            self.assertEqual(Student.objects.count(), 0)
+            self.assertEqual(
+                Application.objects.get(pk=self.foreign.application_id).status, "accepted"
+            )
+
+    def test_candidates_never_list_another_tenants_guardian(self) -> None:
+        with tenant_context(self.tenant.id):
+            Application.objects.filter(pk=self.own.application_id).update(
+                guardian_phone=self.foreign_guardian.phone
+            )
+
+        response = self.client.get(f"{self.URL}/{self.own.pk}/guardian-candidates")
+
+        self.assertEqual(response.status_code, 200, response.json())
+        self.assertEqual(response.json()["data"], [])
+
+    def test_enrolling_with_a_foreign_guardian_section_or_campus_is_rejected(self) -> None:
+        foreign_campus = self.other_rows[AdmissionCampaign].campus_id
+        for overrides in (
+            {"new_guardian": None, "guardian_id": str(self.foreign_guardian.pk)},
+            {"section_id": str(self.foreign_section.pk)},
+            {"campus_id": str(foreign_campus)},
+        ):
+            with self.subTest(overrides=overrides):
+                response = self.client.post(
+                    f"{self.URL}/{self.own.pk}:enroll", self.body(**overrides), format="json"
+                )
+                self.assertEqual(response.status_code, 400, response.json())
+        with tenant_context(self.tenant.id):
+            self.assertEqual(Student.objects.count(), 0)
+        with tenant_context(self.other.id):
+            self.assertEqual(StudentGuardian.objects.count(), 0)
