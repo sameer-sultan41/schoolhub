@@ -58,6 +58,7 @@ CLIENT_KNOWN_SERVER_CODES = {
     "impersonation_ended",
     "impersonation_forbidden",
     "captcha_failed",
+    "seat_target_exceeded",
 }
 
 
@@ -161,6 +162,7 @@ class OffsetEnvelopeTests(APITestCase):
 
 class ErrorCodeContractTests(APITestCase):
     def test_the_client_knows_every_code_the_server_can_emit(self):
+        from apps.admissions.admission_decisions.services import SeatTargetExceeded
         from apps.examinations.processing import MarksOutstanding
         from apps.platform_admin.flags.services import ToggleRefused
         from apps.platform_admin.plans.services import PlanInUse
@@ -232,6 +234,8 @@ class ErrorCodeContractTests(APITestCase):
             ImpersonationForbidden.default_code,
             # A public form's missing or refused CAPTCHA token (ADR-0041).
             CaptchaFailed.default_code,
+            # An accept past an admission campaign's seat target, with no override reason.
+            SeatTargetExceeded.default_code,
         }
         self.assertEqual(
             emitted - CLIENT_KNOWN_SERVER_CODES,

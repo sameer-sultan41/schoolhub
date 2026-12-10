@@ -90,10 +90,12 @@ class ApprovalRaceTestCase(TransactionTestCase):
             time.sleep(LOCK_POLL_SECONDS)
         self.fail("the second approval never waited on the first")
 
-    def race(self, first: AdmissionDecision, second: AdmissionDecision) -> object:
+    def race(
+        self, first: AdmissionDecision, second: AdmissionDecision
+    ) -> AdmissionDecision | APIException:
         """Approve ``first`` and hold it open while another approver takes ``second``."""
 
-        def contender() -> object:
+        def contender() -> AdmissionDecision | APIException:
             try:
                 with tenant_atomic(self.tenant.id):
                     return self.approve(second, uuid.uuid4())
@@ -122,7 +124,7 @@ class SameDecisionRaceTests(ApprovalRaceTestCase):
     def test_concurrent_approve_second_is_conflict(self) -> None:
         second = self.race(self.first, self.first)
 
-        self.assertIsInstance(second, APIException)
+        assert isinstance(second, APIException)
         self.assertEqual(second.status_code, 409)
         self.assertEqual(self.approved(), [self.first.pk])
         with tenant_atomic(self.tenant.id):
@@ -138,7 +140,7 @@ class LastSeatRaceTests(ApprovalRaceTestCase):
     def test_two_approvers_last_seat_one_needs_override(self) -> None:
         second = self.race(self.first, self.second)
 
-        self.assertIsInstance(second, APIException)
+        assert isinstance(second, APIException)
         self.assertEqual(second.status_code, 400)
         self.assertEqual(second.get_codes(), "seat_target_exceeded")
         self.assertEqual(self.approved(), [self.first.pk])

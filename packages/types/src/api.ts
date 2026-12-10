@@ -195,6 +195,10 @@ export const API_ERROR_CODES = [
   // A public form's CAPTCHA token was missing, invalid, spent, or issued for another site or
   // action (400; apps/api/core/integrations/captcha/base.py `CaptchaFailed`, ADR-0041).
   "captcha_failed",
+  // Approving an accept past an admission campaign's seat target without a
+  // `seat_override_reason` (400; apps/api/apps/admissions/admission_decisions/services/approve.py
+  // `SeatTargetExceeded`, `meta` is `{seats_target, seats_filled}`).
+  "seat_target_exceeded",
   // Synthesised by this client when the request never produced an envelope.
   "network_error",
   "server_error",

@@ -34,6 +34,7 @@ from apps.admissions.contacts import required_phone
 from apps.admissions.form_schema import validate_form_data
 from apps.admissions.models import (
     AdmissionCampaign,
+    AdmissionDecision,
     Application,
     ApplicationDocument,
     ApplicationStatus,
@@ -43,7 +44,12 @@ from apps.admissions.models import (
     LeadStage,
     VerificationStatus,
 )
-from apps.admissions.notifications import APPLICATION_SOURCE, DOCUMENT_SOURCE, INTERVIEW_SOURCE
+from apps.admissions.notifications import (
+    APPLICATION_SOURCE,
+    DECISION_SOURCE,
+    DOCUMENT_SOURCE,
+    INTERVIEW_SOURCE,
+)
 from apps.admissions.numbering import allocate_application_number
 from apps.admissions.tasks import notify_application_submitted
 from core.api.exceptions import DomainRuleViolation
@@ -370,8 +376,9 @@ def review_application(
 def soft_delete_application(*, application: Application, actor_id: uuid.UUID | None) -> None:
     """Soft-delete the application, its documents, its interviews and its applicant notifications.
 
-    The applicant's notifications are stamped with the application, a document or an
-    interview, so all three sources are swept.
+    The applicant's notifications are stamped with the application, a document, an
+    interview or a decision, so all four sources are swept. Decisions stay: the list
+    hides those of a deleted application, and they are the school's record.
 
     ADR-0042 §8: an applicant's address lives only as long as the application, so the
     external notification rows go with it. Staff rows are the school's own record and
@@ -399,10 +406,14 @@ def soft_delete_application(*, application: Application, actor_id: uuid.UUID | N
     Interview.objects.alive().filter(application=application).update(
         deleted_at=now, updated_by=actor_id, updated_at=now
     )
+    decision_ids = list(
+        AdmissionDecision.objects.filter(application=application).values_list("pk", flat=True)
+    )
     stamped = (
         Q(source_type=APPLICATION_SOURCE, source_id=application.pk)
         | Q(source_type=DOCUMENT_SOURCE, source_id__in=document_ids)
         | Q(source_type=INTERVIEW_SOURCE, source_id__in=interview_ids)
+        | Q(source_type=DECISION_SOURCE, source_id__in=decision_ids)
     )
     Notification.objects.filter(
         stamped, recipient_email__isnull=False, deleted_at__isnull=True

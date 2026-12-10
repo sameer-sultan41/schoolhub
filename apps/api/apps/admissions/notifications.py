@@ -18,13 +18,27 @@ already ran.
 `admissions.interview-scheduled` is the one trigger §12 gives both the applicant and the
 interviewer. Each gets its own `notify()` call, and the context holds only the interview's
 own facts, so neither render carries anything the other should not see.
+
+Decision messages are stamped `admission_decision` with the decision's id: a waitlisted
+applicant can get a second outcome, and each is sent once. `admissions.decision-pending`
+goes to the users holding the roles that approve by default (`permissions.APPROVERS`),
+never to the drafter, who cannot approve it anyway (D7).
 """
 
 from __future__ import annotations
 
 from zoneinfo import ZoneInfo
 
-from apps.admissions.models import Application, ApplicationDocument, Enquiry, Interview, Lead
+from apps.admissions.models import (
+    AdmissionDecision,
+    Application,
+    ApplicationDocument,
+    DecisionOutcome,
+    Enquiry,
+    Interview,
+    Lead,
+)
+from apps.admissions.permissions import APPROVERS
 from core.notifications.catalog import registry as catalog
 from core.notifications.models import Notification, NotificationCategory, NotificationChannel
 from core.notifications.services import Recipient, notify, role_recipients
@@ -37,6 +51,8 @@ APPLICATION_SUBMITTED = "admissions.application-submitted"
 APPLICATION_RECEIVED = "admissions.application-received"
 DOCUMENT_REJECTED = "admissions.document-rejected"
 INTERVIEW_SCHEDULED = "admissions.interview-scheduled"
+DECISION_PENDING = "admissions.decision-pending"
+DECISION_OUTCOME = "admissions.decision-outcome"
 
 ENQUIRY_SOURCE = "enquiry"
 LEAD_SOURCE = "lead"
@@ -45,6 +61,8 @@ APPLICATION_SOURCE = "application"
 DOCUMENT_SOURCE = "application_document"
 # Per interview, not per application: a rescheduled interview is announced again.
 INTERVIEW_SOURCE = "interview"
+# Per decision: a waitlisted application can be decided again.
+DECISION_SOURCE = "admission_decision"
 #: Who hears about an enquiry or a follow-up nobody owns (§12: `admission_staff`/`reception`).
 UNOWNED_RECIPIENT_ROLES = ("admission_staff", "reception")
 #: Who hears about a submitted application (§12).
@@ -71,6 +89,21 @@ _INTERVIEW_VARS = {
     "interview.at",
     "interview.mode",
     "interview.location",
+    "school.name",
+}
+_DECISION_PENDING_VARS = {
+    "application.number",
+    "applicant.name",
+    "campaign.name",
+    "decision.outcome",
+    "school.name",
+}
+_DECISION_OUTCOME_VARS = {
+    "application.number",
+    "applicant.name",
+    "campaign.name",
+    "decision.outcome",
+    "decision.next_step",
     "school.name",
 }
 
@@ -198,6 +231,50 @@ for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
             "{{ interview.mode }}. Location: {{ interview.location }}."
         ),
         variables=_INTERVIEW_VARS,
+    )
+
+
+catalog.register(
+    DECISION_PENDING,
+    template_code=DECISION_PENDING,
+    category=NotificationCategory.GENERAL,
+    channels={NotificationChannel.EMAIL},
+    variables=_DECISION_PENDING_VARS,
+    description="A drafted admission decision is waiting for an approver.",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
+    templates.register(
+        DECISION_PENDING,
+        channel=_channel,
+        subject="Decision to approve: {{ applicant.name }} ({{ decision.outcome }})",
+        body=(
+            "A decision to mark {{ applicant.name }} (application {{ application.number }}, "
+            "{{ campaign.name }}) as {{ decision.outcome }} is waiting for approval at "
+            "{{ school.name }}. Open the decisions queue to approve or return it."
+        ),
+        variables=_DECISION_PENDING_VARS,
+    )
+
+# Email only for now: SMS is §12's second applicant channel and has no adapter yet.
+catalog.register(
+    DECISION_OUTCOME,
+    template_code=DECISION_OUTCOME,
+    category=NotificationCategory.GENERAL,
+    channels={NotificationChannel.EMAIL},
+    variables=_DECISION_OUTCOME_VARS,
+    description="Tells the applicant the school's decision: an offer, a waitlist place or a no.",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
+    templates.register(
+        DECISION_OUTCOME,
+        channel=_channel,
+        subject="Admission decision for {{ applicant.name }}",
+        body=(
+            "{{ school.name }} has decided on the application for {{ applicant.name }} "
+            "({{ campaign.name }}, application {{ application.number }}): "
+            "{{ decision.outcome }}. {{ decision.next_step }}"
+        ),
+        variables=_DECISION_OUTCOME_VARS,
     )
 
 
@@ -375,3 +452,71 @@ def notify_interview_scheduled(interview: Interview) -> None:
                 source_type=INTERVIEW_SOURCE,
                 source_id=interview.pk,
             )
+
+
+def _decision_context(decision: AdmissionDecision) -> dict[str, object]:
+    application = decision.application
+    return {
+        "application.number": application.application_no,
+        "applicant.name": application.applicant_name,
+        "campaign.name": application.admission_campaign.name,
+        "decision.outcome": decision.get_decision_display().lower(),
+        "school.name": application.tenant.name,
+    }
+
+
+def decision_already_notified(decision: AdmissionDecision, event_key: str) -> bool:
+    """As `interview_already_notified`, per decision and trigger."""
+    return Notification.objects.filter(
+        event_key=event_key, source_type=DECISION_SOURCE, source_id=decision.pk
+    ).exists()
+
+
+def notify_decision_pending(decision: AdmissionDecision) -> None:
+    """Every user holding an approving role, except the drafter (D7)."""
+    recipients = [
+        recipient
+        for recipient in role_recipients(decision.tenant_id, APPROVERS)
+        if recipient.user_id != decision.created_by
+    ]
+    if not recipients:
+        return
+    notify(
+        DECISION_PENDING,
+        tenant_id=decision.tenant_id,
+        recipients=recipients,
+        context=_decision_context(decision),
+        source_type=DECISION_SOURCE,
+        source_id=decision.pk,
+    )
+
+
+def _next_step(decision: AdmissionDecision) -> str:
+    """What the applicant does now; dates in the school's timezone. Never a token (D5)."""
+    if decision.decision == DecisionOutcome.ACCEPTED and decision.offer_expires_at is not None:
+        tenant = decision.application.tenant
+        expires = decision.offer_expires_at.astimezone(ZoneInfo(tenant.timezone))
+        return (
+            f"Please confirm the offer by {expires:%d %b %Y %H:%M} ({tenant.timezone}) from "
+            "the school's admissions tracking page."
+        )
+    if decision.decision == DecisionOutcome.WAITLISTED and decision.waitlist_position:
+        return f"The application is number {decision.waitlist_position} on the waitlist."
+    return ""
+
+
+def notify_decision_outcome(decision: AdmissionDecision) -> None:
+    """The applicant's email (skipped without one); no rejection reason is shared."""
+    applicant = _applicant(decision.application)
+    if not applicant:
+        return
+    context = _decision_context(decision)
+    context["decision.next_step"] = _next_step(decision)
+    notify(
+        DECISION_OUTCOME,
+        tenant_id=decision.tenant_id,
+        recipients=applicant,
+        context=context,
+        source_type=DECISION_SOURCE,
+        source_id=decision.pk,
+    )

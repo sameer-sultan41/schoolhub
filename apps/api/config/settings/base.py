@@ -516,6 +516,9 @@ SPECTACULAR_SETTINGS = {
         "ApplicationStatusEnum": "apps.admissions.models.ApplicationStatus",
         # An interview's `status`, on `/interviews` and in the `:record-result` body.
         "InterviewStatusEnum": "apps.admissions.models.InterviewStatus",
+        # A decision's `status` and outcome, on `/admission-decisions`.
+        "AdmissionDecisionStatusEnum": "apps.admissions.models.DecisionStatus",
+        "AdmissionDecisionOutcomeEnum": "apps.admissions.models.DecisionOutcome",
     },
 }
 
@@ -654,6 +657,8 @@ CELERY_TASK_ROUTES = {
     "apps.admissions.tasks.notify_application_submitted": {"queue": "transactional"},
     "apps.admissions.tasks.notify_document_rejected": {"queue": "transactional"},
     "apps.admissions.tasks.notify_interview_scheduled": {"queue": "transactional"},
+    "apps.admissions.tasks.notify_decision_pending": {"queue": "transactional"},
+    "apps.admissions.tasks.notify_decision_outcome": {"queue": "transactional"},
 }
 # An unrouted task goes to a queue the workers consume. Celery's own default, "celery",
 # is consumed by nothing here, so an unrouted task would wait on it forever.

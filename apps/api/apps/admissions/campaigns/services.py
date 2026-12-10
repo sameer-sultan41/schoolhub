@@ -28,6 +28,7 @@ from apps.admissions.models import (
 )
 from apps.school_organization.models import AcademicSession, Class
 from core.api.exceptions import Conflict, DomainRuleViolation
+from core.tenancy.locks import AdvisoryLockNamespace, advisory_xact_lock
 
 #: Fields a write may set; status and publishing move only through the actions below.
 EDITABLE_FIELDS = (
@@ -46,8 +47,8 @@ EDITABLE_FIELDS = (
 _FROZEN_STATUSES = (CampaignStatus.CLOSED, CampaignStatus.ARCHIVED)
 
 
-def seats_filled_expression() -> Coalesce:
-    """Seats taken per campaign, as a correlated subquery for `annotate` (no N+1).
+def seat_holders() -> QuerySet[Application]:
+    """Live applications holding a seat: the one definition of "filled" (§6, D9).
 
     An application holds a seat once it is enrolled, or while it is `accepted` on an
     approved accept. Counting applications rather than decisions keeps an enrolled
@@ -60,18 +61,37 @@ def seats_filled_expression() -> Coalesce:
         decision=DecisionOutcome.ACCEPTED,
         deleted_at__isnull=True,
     )
+    return Application.objects.filter(deleted_at__isnull=True).filter(
+        Q(status=ApplicationStatus.ENROLLED)
+        | (Q(status=ApplicationStatus.ACCEPTED) & Q(Exists(approved_accept)))
+    )
+
+
+def seats_filled_expression() -> Coalesce:
+    """`seat_holders` per campaign, as a correlated subquery for `annotate` (no N+1)."""
     holding = (
-        Application.objects.filter(admission_campaign=OuterRef("pk"), deleted_at__isnull=True)
-        .filter(
-            Q(status=ApplicationStatus.ENROLLED)
-            | (Q(status=ApplicationStatus.ACCEPTED) & Q(Exists(approved_accept)))
-        )
+        seat_holders()
+        .filter(admission_campaign=OuterRef("pk"))
         .order_by()
         .values("admission_campaign")
         .annotate(filled=Count("pk"))
         .values("filled")
     )
     return Coalesce(Subquery(holding, output_field=IntegerField()), 0)
+
+
+def seats_filled(campaign_id: uuid.UUID) -> int:
+    """Seats taken in one campaign; read it under `lock_campaign_seats` to act on it."""
+    return seat_holders().filter(admission_campaign_id=campaign_id).count()
+
+
+def lock_campaign_seats(campaign_id: uuid.UUID) -> None:
+    """Serialise every write that fills or orders a campaign's seats, until commit.
+
+    Approving a decision and enrolling (D11) both take it before counting seats or
+    waitlist places, so two approvers cannot both take the last seat.
+    """
+    advisory_xact_lock(AdvisoryLockNamespace.ADMISSION_SEATS, campaign_id)
 
 
 def with_seats_filled(queryset: QuerySet[AdmissionCampaign]) -> QuerySet[AdmissionCampaign]:

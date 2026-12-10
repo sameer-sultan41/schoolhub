@@ -98,6 +98,53 @@ def notify_interview_scheduled(*, tenant_id: str, interview_id: str) -> None:
         notifications.notify_interview_scheduled(interview)
 
 
+def _decision(decision_id: str, status: str):
+    from apps.admissions.models import AdmissionDecision
+
+    return (
+        AdmissionDecision.objects.alive()
+        .select_related("application__tenant", "application__admission_campaign")
+        .filter(pk=decision_id, status=status, application__deleted_at__isnull=True)
+        .first()
+    )
+
+
+@shared_task(base=TenantAwareTask)
+def notify_decision_pending(*, tenant_id: str, decision_id: str) -> None:
+    """`admissions.decision-pending`, queued on commit by `draft_decision`.
+
+    Only a decision still waiting is announced: one approved or returned first is not.
+    """
+    from apps.admissions import notifications
+    from apps.admissions.models import DecisionStatus
+
+    with tenant_atomic(uuid.UUID(tenant_id)):
+        decision = _decision(decision_id, DecisionStatus.PENDING_APPROVAL)
+        if decision is None or notifications.decision_already_notified(
+            decision, notifications.DECISION_PENDING
+        ):
+            return
+        notifications.notify_decision_pending(decision)
+
+
+@shared_task(base=TenantAwareTask)
+def notify_decision_outcome(*, tenant_id: str, decision_id: str) -> None:
+    """`admissions.decision-outcome`, queued on commit by `approve_decision`.
+
+    Only the decision still standing is announced: one superseded first is not.
+    """
+    from apps.admissions import notifications
+    from apps.admissions.models import DecisionStatus
+
+    with tenant_atomic(uuid.UUID(tenant_id)):
+        decision = _decision(decision_id, DecisionStatus.APPROVED)
+        if decision is None or notifications.decision_already_notified(
+            decision, notifications.DECISION_OUTCOME
+        ):
+            return
+        notifications.notify_decision_outcome(decision)
+
+
 @shared_task(base=TenantAwareTask, bind=True)
 def import_leads_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
     """`POST /leads:import`'s job: one lead per row, a row-level error report at the end."""

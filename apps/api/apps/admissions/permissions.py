@@ -10,6 +10,9 @@ seat-fill progress serve both the campaign managers and the report readers.
 `admissions.interview.view` is the interview list's read key, also left implicit: the
 interview roles and the report readers (the principal reviews scores before approving).
 
+`admissions.decision.view` is the decision list's read key, also left implicit: the
+drafters, the approvers (it is their queue) and the report readers.
+
 `admissions.decision.approve` defaults to the roles that do not draft: the CHECK on
 `admission_decisions` refuses an approver who drafted the decision anyway.
 """
@@ -24,6 +27,7 @@ ENROLLERS = ("school_admin", "admission_staff")
 REPORT_READERS = ("admission_staff", "school_admin", "school_owner", "principal")
 CAMPAIGN_READERS = tuple(dict.fromkeys(CAMPAIGN_MANAGERS + REPORT_READERS))
 INTERVIEW_READERS = tuple(dict.fromkeys(ADMISSION_STAFF + REPORT_READERS))
+DECISION_READERS = tuple(dict.fromkeys(ADMISSION_STAFF + APPROVERS + REPORT_READERS))
 
 registry.register(
     "admissions.campaign.view", "View admission campaigns and seat fill.", CAMPAIGN_READERS
@@ -73,6 +77,9 @@ registry.register(
     "admissions.interview.update", "Reschedule an interview or record its result.", ADMISSION_STAFF
 )
 
+registry.register(
+    "admissions.decision.view", "View admission decisions and the approval queue.", DECISION_READERS
+)
 registry.register("admissions.decision.create", "Draft an admission decision.", ADMISSION_STAFF)
 registry.register(
     "admissions.decision.approve",

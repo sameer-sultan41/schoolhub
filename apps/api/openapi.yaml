@@ -662,6 +662,302 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdmissionCampaign'
           description: ''
+  /api/v1/admission-decisions:
+    get:
+      operationId: admission_decisions_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: query
+        name: application
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: campaign
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: decision
+        schema:
+          type: string
+          enum:
+          - accepted
+          - rejected
+          - waitlisted
+        description: |-
+          * `accepted` - Accepted
+          * `rejected` - Rejected
+          * `waitlisted` - Waitlisted
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - approved
+          - pending_approval
+          - returned
+          - superseded
+        description: |-
+          * `pending_approval` - Pending approval
+          * `approved` - Approved
+          * `returned` - Returned
+          * `superseded` - Superseded
+      tags:
+      - admission-decisions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAdmissionDecisionList'
+          description: ''
+    post:
+      operationId: admission_decisions_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      tags:
+      - admission-decisions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftDecision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DraftDecision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DraftDecision'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdmissionDecision'
+          description: ''
+  /api/v1/admission-decisions/{id}:
+    get:
+      operationId: admission_decisions_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this admission decision.
+        required: true
+      tags:
+      - admission-decisions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdmissionDecision'
+          description: ''
+  /api/v1/admission-decisions/{id}:approve:
+    post:
+      operationId: admission_decisions_:approve_create
+      description: '`POST /admission-decisions/{id}:approve` — never by the decision''s
+        drafter.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admission-decisions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveDecision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ApproveDecision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ApproveDecision'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdmissionDecision'
+          description: ''
+  /api/v1/admission-decisions/{id}:return:
+    post:
+      operationId: admission_decisions_:return_create
+      description: '`POST /admission-decisions/{id}:return` — back to the drafter,
+        with a comment.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admission-decisions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnDecision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReturnDecision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReturnDecision'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdmissionDecision'
+          description: ''
   /api/v1/admit-cards:
     get:
       operationId: admit_cards_list
@@ -21636,6 +21932,138 @@ components:
         * `open` - Open
         * `closed` - Closed
         * `archived` - Archived
+    AdmissionDecision:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        application_id:
+          type: string
+          format: uuid
+          readOnly: true
+        application_no:
+          type: string
+          readOnly: true
+        applicant_name:
+          type: string
+          readOnly: true
+        admission_campaign_id:
+          type: string
+          format: uuid
+          readOnly: true
+        class_id:
+          type: string
+          format: uuid
+          readOnly: true
+        decision:
+          allOf:
+          - $ref: '#/components/schemas/AdmissionDecisionOutcomeEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AdmissionDecisionStatusEnum'
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        offer_expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        offer_confirmed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        seat_override_reason:
+          type: string
+          readOnly: true
+          description: Why an accept beyond seats_target was approved.
+        waitlist_position:
+          type: integer
+          readOnly: true
+          nullable: true
+          description: Ordered within (campaign, class) when waitlisted.
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        decided_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id); the approver, never created_by.
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        enrolled_student_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        enrolled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - admission_campaign_id
+      - applicant_name
+      - application_id
+      - application_no
+      - class_id
+      - created_at
+      - created_by
+      - decided_at
+      - decided_by
+      - decision
+      - enrolled_at
+      - enrolled_student_id
+      - id
+      - offer_confirmed_at
+      - offer_expires_at
+      - reason
+      - seat_override_reason
+      - status
+      - updated_at
+      - waitlist_position
+    AdmissionDecisionOutcomeEnum:
+      enum:
+      - accepted
+      - rejected
+      - waitlisted
+      type: string
+      description: |-
+        * `accepted` - Accepted
+        * `rejected` - Rejected
+        * `waitlisted` - Waitlisted
+    AdmissionDecisionStatusEnum:
+      enum:
+      - pending_approval
+      - approved
+      - returned
+      - superseded
+      type: string
+      description: |-
+        * `pending_approval` - Pending approval
+        * `approved` - Approved
+        * `returned` - Returned
+        * `superseded` - Superseded
     AdmitCard:
       type: object
       description: |-
@@ -22069,6 +22497,13 @@ components:
         * `staff` - Staff
         * `student` - Student
         * `both` - Both
+    ApproveDecision:
+      type: object
+      description: '`POST /admission-decisions/{id}:approve`.'
+      properties:
+        seat_override_reason:
+          type: string
+          default: ''
     AssemblePaper:
       type: object
       description: The body of `POST /question-banks/{id}:assemble-paper` (§16).
@@ -24128,6 +24563,25 @@ components:
         decision:
           $ref: '#/components/schemas/DocumentVerificationDecisionEnum'
       required:
+      - decision
+    DraftDecision:
+      type: object
+      description: '`POST /admission-decisions`.'
+      properties:
+        application_id:
+          type: string
+          format: uuid
+        decision:
+          $ref: '#/components/schemas/AdmissionDecisionOutcomeEnum'
+        reason:
+          type: string
+          default: ''
+        offer_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - application_id
       - decision
     EffectiveSlot:
       type: object
@@ -29231,6 +29685,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AdmissionCampaign'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedAdmissionDecisionList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdmissionDecision'
         meta:
           type: object
           properties:
@@ -36917,6 +37392,15 @@ components:
       required:
       - reason
       - reopened
+    ReturnDecision:
+      type: object
+      description: '`POST /admission-decisions/{id}:return`.'
+      properties:
+        comment:
+          type: string
+          maxLength: 2000
+      required:
+      - comment
     ReviewApplication:
       type: object
       properties:

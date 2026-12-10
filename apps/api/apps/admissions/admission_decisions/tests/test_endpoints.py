@@ -384,7 +384,7 @@ class ReturnTests(DecisionsTestCase):
         self.assertIsNone(self.reload(decision).decided_by)
         self.assertEqual(self.reload(self.application).status, ApplicationStatus.UNDER_REVIEW)
         entry = self.audit_entry(action="return", resource_id=decision.pk)
-        self.assertIsNotNone(entry)
+        assert entry is not None and entry.after is not None
         self.assertEqual(entry.after["comment"], "Check the photo again.")
 
     def test_return_of_redraft_keeps_waitlisted(self) -> None:
@@ -424,6 +424,16 @@ class ReturnTests(DecisionsTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(self.reload(decision).status, DecisionStatus.APPROVED)
+
+    def test_returning_after_a_withdrawal_leaves_the_application_withdrawn(self) -> None:
+        decision = self.pending()
+        self.ready(self.application, status=ApplicationStatus.WITHDRAWN)
+
+        response = self.send_back(decision)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(self.reload(decision).status, DecisionStatus.RETURNED)
+        self.assertEqual(self.reload(self.application).status, ApplicationStatus.WITHDRAWN)
 
     def test_returning_needs_the_approve_key(self) -> None:
         decision = self.pending()

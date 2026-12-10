@@ -170,7 +170,7 @@ Drafted decisions with an approval lifecycle (D7), the offer window, waitlist or
 | offer_confirmed_at | timestamptz | yes | null | Guardian confirmation timestamp |
 | offer_reminder_stage | varchar(5) | no | `''` | Enum: `t3`, `t1`; the last offer reminder sent, so each goes once (D9) |
 | seat_override_reason | text | no | `''` | Why an accept beyond `seats_target` was approved |
-| waitlist_position | smallint | yes | null | Ordered within `(campaign, class)` when `waitlisted` |
+| waitlist_position | smallint | yes | null | Ordered within `(campaign, class)` when `waitlisted`; given on approval, under the campaign's seat lock, as one past the last approved place (a re-waitlisted application keeps its place) |
 | enrolled_student_id | uuid | yes | null | FK → `students.id` (see `people.md`); set by student-management handoff |
 | enrolled_at | timestamptz | yes | null | |
 
