@@ -1231,6 +1231,196 @@
       }
     }
   },
+  "admissions": {
+    "nav": {
+      "label": "Admissions sections",
+      "campaigns": "Campaigns"
+    },
+    "filters": {
+      "all": "All",
+      "search": "Search",
+      "clearSearch": "Clear search"
+    },
+    "status": {
+      "campaign": {
+        "draft": "Draft",
+        "open": "Open",
+        "closed": "Closed",
+        "archived": "Archived"
+      },
+      "enquiry": {
+        "new": "New",
+        "contacted": "Contacted",
+        "converted": "Converted",
+        "closed": "Closed"
+      },
+      "lead": {
+        "new": "New",
+        "contacted": "Contacted",
+        "engaged": "Engaged",
+        "application_started": "Application started",
+        "converted": "Converted",
+        "lost": "Lost"
+      },
+      "application": {
+        "draft": "Draft",
+        "submitted": "Submitted",
+        "under_review": "Under review",
+        "documents_pending": "Documents pending",
+        "interview_scheduled": "Interview scheduled",
+        "decision_pending": "Decision pending",
+        "accepted": "Accepted",
+        "rejected": "Rejected",
+        "waitlisted": "Waitlisted",
+        "withdrawn": "Withdrawn",
+        "enrolled": "Enrolled",
+        "offer_lapsed": "Offer lapsed"
+      },
+      "interview": {
+        "scheduled": "Scheduled",
+        "completed": "Completed",
+        "no_show": "No-show",
+        "canceled": "Cancelled",
+        "rescheduled": "Rescheduled"
+      },
+      "decision": {
+        "pending_approval": "Awaiting approval",
+        "approved": "Approved",
+        "returned": "Returned",
+        "superseded": "Superseded"
+      }
+    },
+    "documentTypes": {
+      "birth_certificate": "Birth certificate",
+      "photo": "Photo",
+      "transfer_certificate": "Transfer certificate",
+      "report_card": "Report card",
+      "id_document": "ID document",
+      "guardian_id": "Guardian ID",
+      "other": "Other"
+    },
+    "fieldTypes": {
+      "text": "Short text",
+      "textarea": "Long text",
+      "date": "Date",
+      "number": "Number",
+      "select": "Choice list",
+      "boolean": "Yes or no"
+    },
+    "campaigns": {
+      "title": "Campaigns",
+      "summary": "Admission drives by session: dates, classes, seats, the application form and the documents to collect.",
+      "saved": "Campaign saved.",
+      "published": "Campaign published.",
+      "closed": "Campaign closed.",
+      "cloned": "Campaign cloned as a draft.",
+      "everyCampus": "Every campus",
+      "dateRange": "{start} to {end}",
+      "seatsOfTarget": "{filled} of {target}",
+      "seatsNoTarget": "{filled} filled",
+      "onWebsite": "On the website",
+      "list": {
+        "caption": "Admission campaigns",
+        "searchPlaceholder": "Search by name",
+        "emptyTitle": "No campaigns yet",
+        "emptyDescription": "Create a campaign to start taking applications.",
+        "noMatches": "No campaigns match these filters",
+        "noMatchesDescription": "Try a different search, or clear a filter.",
+        "loadError": "The campaigns couldn't be loaded."
+      },
+      "columns": {
+        "name": "Name",
+        "session": "Session",
+        "dates": "Dates",
+        "seats": "Seats",
+        "status": "Status"
+      },
+      "filters": {
+        "status": "Status",
+        "session": "Session"
+      },
+      "actions": {
+        "create": "New campaign",
+        "editRow": "Edit {name}",
+        "publishRow": "Publish {name}",
+        "closeRow": "Close {name}",
+        "cloneRow": "Clone {name}"
+      },
+      "form": {
+        "createTitle": "New campaign",
+        "editTitle": "Edit campaign",
+        "description": "Description",
+        "name": "Name",
+        "session": "Academic session",
+        "selectSession": "Select a session",
+        "campus": "Campus",
+        "startDate": "Start date",
+        "endDate": "End date",
+        "seatsTarget": "Seat target",
+        "seatsTargetHint": "Leave blank for no target.",
+        "applicationFee": "Application fee",
+        "applicationFeeHint": "Shown on the public page only; nothing is invoiced yet.",
+        "targetClasses": "Classes admitted",
+        "targetClassesHint": "Leave all unticked to admit every class.",
+        "requiredDocuments": "Required documents",
+        "requiredDocumentsHint": "Applicants are asked to upload these.",
+        "noClasses": "No active classes yet.",
+        "errors": {
+          "endBeforeStart": "The campaign cannot end before it starts.",
+          "seatsInvalid": "Enter a whole number of at least 1.",
+          "amountInvalid": "Enter an amount such as 1500 or 1500.50.",
+          "keyInvalid": "Use lower-case letters, digits and underscores, starting with a letter (up to 40).",
+          "keyDuplicate": "Each key is used once.",
+          "labelTooLong": "Labels are at most {max} characters.",
+          "optionsRequired": "A choice list needs at least one option.",
+          "tooManyOptions": "At most {max} options.",
+          "optionTooLong": "Each option is at most {max} characters.",
+          "duplicateOption": "Options must be distinct.",
+          "tooManyFields": "At most {max} fields.",
+          "formTooLarge": "The form is too long. Shorten some labels or options."
+        }
+      },
+      "builder": {
+        "title": "Application form",
+        "hint": "Questions applicants answer besides the standard ones, up to {max} fields.",
+        "empty": "No extra questions.",
+        "add": "Add field",
+        "row": "Field {index}",
+        "key": "Key",
+        "keyName": "Field {index} key",
+        "keyHint": "Stored with each answer, e.g. previous_school.",
+        "label": "Question",
+        "labelName": "Field {index} question",
+        "type": "Type",
+        "typeName": "Field {index} type",
+        "required": "Required",
+        "requiredName": "Field {index} required",
+        "options": "Options",
+        "optionsName": "Field {index} options",
+        "optionsHint": "One option per line.",
+        "remove": "Remove field {index}"
+      },
+      "publish": {
+        "title": "Publish {name}?",
+        "description": "It goes on the school website and opens for applications.",
+        "confirm": "Publish"
+      },
+      "close": {
+        "title": "Close {name}?",
+        "description": "It stops taking applications and comes off the website. A closed campaign cannot be reopened or edited.",
+        "confirm": "Close campaign"
+      },
+      "clone": {
+        "title": "Clone {name}",
+        "description": "Copies the campaign into another session as a draft, with its dates moved into that session.",
+        "targetSession": "Into session",
+        "name": "New name",
+        "nameHint": "Leave blank to keep the same name.",
+        "confirm": "Clone",
+        "submitting": "Cloning"
+      }
+    }
+  },
   "academicSession": {
     "label": "Academic session",
     "placeholder": "Select a session",

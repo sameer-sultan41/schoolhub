@@ -18,6 +18,7 @@ import {
   ShieldUser,
   Theater,
   UserCircle,
+  UserPlus,
   Users,
   Wallet,
 } from "lucide-react";
@@ -26,6 +27,7 @@ import type { MenuConfig } from "@schoolhub/ui";
 
 import { sectionMenuItems } from "@/components/module-sections/module-sections";
 import { ACADEMICS_SECTIONS } from "@/features/academics/academics-sections";
+import { ADMISSIONS_SECTIONS } from "@/features/admissions/admissions-sections";
 import { ATTENDANCE_SECTIONS } from "@/features/attendance/attendance-sections";
 import { COMMUNICATION_SECTIONS } from "@/features/communication/communication-sections";
 import { EXAMS_SECTIONS } from "@/features/exams/exams-sections";
@@ -79,6 +81,13 @@ export const MENU_SIDEBAR: MenuConfig = [
   },
   { title: "Students", icon: GraduationCap, path: Paths.STUDENTS, module: "students" },
   { title: "Staff", icon: IdCard, path: Paths.STAFF, module: "staff" },
+  {
+    title: "Admissions",
+    icon: UserPlus,
+    module: "admissions",
+    // Shared with the Admissions tabs and landing; each child is gated on its list's read key.
+    children: sectionMenuItems(ADMISSIONS_SECTIONS),
+  },
   {
     title: "Academics",
     icon: BookOpen,

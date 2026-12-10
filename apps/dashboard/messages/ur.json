@@ -1231,6 +1231,196 @@
       }
     }
   },
+  "admissions": {
+    "nav": {
+      "label": "داخلہ کے حصے",
+      "campaigns": "مہمات"
+    },
+    "filters": {
+      "all": "سب",
+      "search": "تلاش",
+      "clearSearch": "تلاش صاف کریں"
+    },
+    "status": {
+      "campaign": {
+        "draft": "مسودہ",
+        "open": "کھلی",
+        "closed": "بند",
+        "archived": "محفوظ شدہ"
+      },
+      "enquiry": {
+        "new": "نئی",
+        "contacted": "رابطہ ہو گیا",
+        "converted": "تبدیل شدہ",
+        "closed": "بند"
+      },
+      "lead": {
+        "new": "نئی",
+        "contacted": "رابطہ ہو گیا",
+        "engaged": "دلچسپی",
+        "application_started": "درخواست شروع",
+        "converted": "تبدیل شدہ",
+        "lost": "کھو گئی"
+      },
+      "application": {
+        "draft": "مسودہ",
+        "submitted": "جمع شدہ",
+        "under_review": "زیر جائزہ",
+        "documents_pending": "دستاویزات باقی",
+        "interview_scheduled": "انٹرویو طے",
+        "decision_pending": "فیصلہ باقی",
+        "accepted": "منظور",
+        "rejected": "مسترد",
+        "waitlisted": "انتظار کی فہرست میں",
+        "withdrawn": "واپس لی گئی",
+        "enrolled": "داخل",
+        "offer_lapsed": "پیشکش ختم"
+      },
+      "interview": {
+        "scheduled": "طے شدہ",
+        "completed": "مکمل",
+        "no_show": "غیر حاضر",
+        "canceled": "منسوخ",
+        "rescheduled": "دوبارہ طے"
+      },
+      "decision": {
+        "pending_approval": "منظوری کا منتظر",
+        "approved": "منظور شدہ",
+        "returned": "واپس",
+        "superseded": "تبدیل شدہ"
+      }
+    },
+    "documentTypes": {
+      "birth_certificate": "پیدائشی سرٹیفکیٹ",
+      "photo": "تصویر",
+      "transfer_certificate": "ٹرانسفر سرٹیفکیٹ",
+      "report_card": "رپورٹ کارڈ",
+      "id_document": "شناختی دستاویز",
+      "guardian_id": "سرپرست کی شناخت",
+      "other": "دیگر"
+    },
+    "fieldTypes": {
+      "text": "مختصر متن",
+      "textarea": "طویل متن",
+      "date": "تاریخ",
+      "number": "عدد",
+      "select": "انتخاب کی فہرست",
+      "boolean": "ہاں یا نہیں"
+    },
+    "campaigns": {
+      "title": "مہمات",
+      "summary": "سیشن کے لحاظ سے داخلہ مہمات: تاریخیں، جماعتیں، نشستیں، درخواست فارم اور مطلوبہ دستاویزات۔",
+      "saved": "مہم محفوظ ہو گئی۔",
+      "published": "مہم شائع ہو گئی۔",
+      "closed": "مہم بند ہو گئی۔",
+      "cloned": "مہم مسودے کے طور پر نقل ہو گئی۔",
+      "everyCampus": "تمام کیمپس",
+      "dateRange": "{start} سے {end}",
+      "seatsOfTarget": "{target} میں سے {filled}",
+      "seatsNoTarget": "{filled} پُر",
+      "onWebsite": "ویب سائٹ پر",
+      "list": {
+        "caption": "داخلہ مہمات",
+        "searchPlaceholder": "نام سے تلاش کریں",
+        "emptyTitle": "ابھی کوئی مہم نہیں",
+        "emptyDescription": "درخواستیں لینے کے لیے مہم بنائیں۔",
+        "noMatches": "ان فلٹرز سے کوئی مہم نہیں ملی",
+        "noMatchesDescription": "کوئی اور تلاش آزمائیں، یا فلٹر صاف کریں۔",
+        "loadError": "مہمات لوڈ نہیں ہو سکیں۔"
+      },
+      "columns": {
+        "name": "نام",
+        "session": "سیشن",
+        "dates": "تاریخیں",
+        "seats": "نشستیں",
+        "status": "حیثیت"
+      },
+      "filters": {
+        "status": "حیثیت",
+        "session": "سیشن"
+      },
+      "actions": {
+        "create": "نئی مہم",
+        "editRow": "{name} میں ترمیم کریں",
+        "publishRow": "{name} شائع کریں",
+        "closeRow": "{name} بند کریں",
+        "cloneRow": "{name} کی نقل بنائیں"
+      },
+      "form": {
+        "createTitle": "نئی مہم",
+        "editTitle": "مہم میں ترمیم",
+        "description": "تفصیل",
+        "name": "نام",
+        "session": "تعلیمی سیشن",
+        "selectSession": "سیشن منتخب کریں",
+        "campus": "کیمپس",
+        "startDate": "آغاز کی تاریخ",
+        "endDate": "اختتام کی تاریخ",
+        "seatsTarget": "نشستوں کا ہدف",
+        "seatsTargetHint": "کوئی ہدف نہ ہو تو خالی چھوڑ دیں۔",
+        "applicationFee": "درخواست فیس",
+        "applicationFeeHint": "صرف عوامی صفحے پر دکھائی جاتی ہے؛ ابھی کوئی انوائس نہیں بنتی۔",
+        "targetClasses": "داخلے والی جماعتیں",
+        "targetClassesHint": "تمام جماعتوں میں داخلے کے لیے سب کو غیر منتخب چھوڑ دیں۔",
+        "requiredDocuments": "مطلوبہ دستاویزات",
+        "requiredDocumentsHint": "درخواست دہندگان سے یہ اپ لوڈ کرنے کو کہا جاتا ہے۔",
+        "noClasses": "ابھی کوئی فعال جماعت نہیں۔",
+        "errors": {
+          "endBeforeStart": "مہم شروع ہونے سے پہلے ختم نہیں ہو سکتی۔",
+          "seatsInvalid": "کم از کم 1 کا مکمل عدد درج کریں۔",
+          "amountInvalid": "رقم جیسے 1500 یا 1500.50 درج کریں۔",
+          "keyInvalid": "چھوٹے انگریزی حروف، ہندسے اور انڈر اسکور استعمال کریں، شروع میں حرف ہو (زیادہ سے زیادہ 40)۔",
+          "keyDuplicate": "ہر کلید ایک ہی بار استعمال ہو۔",
+          "labelTooLong": "سوال زیادہ سے زیادہ {max} حروف کا ہو۔",
+          "optionsRequired": "انتخاب کی فہرست میں کم از کم ایک آپشن ہو۔",
+          "tooManyOptions": "زیادہ سے زیادہ {max} آپشنز۔",
+          "optionTooLong": "ہر آپشن زیادہ سے زیادہ {max} حروف کا ہو۔",
+          "duplicateOption": "آپشنز مختلف ہوں۔",
+          "tooManyFields": "زیادہ سے زیادہ {max} خانے۔",
+          "formTooLarge": "فارم بہت طویل ہے۔ کچھ سوال یا آپشنز مختصر کریں۔"
+        }
+      },
+      "builder": {
+        "title": "درخواست فارم",
+        "hint": "معیاری سوالات کے علاوہ سوالات، زیادہ سے زیادہ {max} خانے۔",
+        "empty": "کوئی اضافی سوال نہیں۔",
+        "add": "خانہ شامل کریں",
+        "row": "خانہ {index}",
+        "key": "کلید",
+        "keyName": "خانہ {index} کی کلید",
+        "keyHint": "ہر جواب کے ساتھ محفوظ ہوتی ہے، مثلاً previous_school۔",
+        "label": "سوال",
+        "labelName": "خانہ {index} کا سوال",
+        "type": "قسم",
+        "typeName": "خانہ {index} کی قسم",
+        "required": "لازمی",
+        "requiredName": "خانہ {index} لازمی",
+        "options": "آپشنز",
+        "optionsName": "خانہ {index} کے آپشنز",
+        "optionsHint": "ہر سطر میں ایک آپشن۔",
+        "remove": "خانہ {index} ہٹائیں"
+      },
+      "publish": {
+        "title": "{name} شائع کریں؟",
+        "description": "یہ اسکول کی ویب سائٹ پر آ جائے گی اور درخواستوں کے لیے کھل جائے گی۔",
+        "confirm": "شائع کریں"
+      },
+      "close": {
+        "title": "{name} بند کریں؟",
+        "description": "یہ درخواستیں لینا بند کر دے گی اور ویب سائٹ سے ہٹ جائے گی۔ بند مہم دوبارہ نہیں کھل سکتی اور نہ اس میں ترمیم ہو سکتی ہے۔",
+        "confirm": "مہم بند کریں"
+      },
+      "clone": {
+        "title": "{name} کی نقل",
+        "description": "مہم کو دوسرے سیشن میں مسودے کے طور پر نقل کرتا ہے، اس کی تاریخیں اس سیشن میں منتقل ہو جاتی ہیں۔",
+        "targetSession": "سیشن میں",
+        "name": "نیا نام",
+        "nameHint": "وہی نام رکھنے کے لیے خالی چھوڑ دیں۔",
+        "confirm": "نقل بنائیں",
+        "submitting": "نقل بن رہی ہے"
+      }
+    }
+  },
   "academicSession": {
     "label": "تعلیمی سیشن",
     "placeholder": "سیشن منتخب کریں",
