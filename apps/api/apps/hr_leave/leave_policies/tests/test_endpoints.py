@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import uuid
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework import status
 
@@ -187,6 +189,17 @@ class CreateAndReadTests(PolicyTestCase):
 
 
 class OverlapTests(PolicyTestCase):
+    def test_the_overlap_check_takes_a_no_key_lock_on_the_leave_type(self) -> None:
+        """`FOR UPDATE` would also block every balance or request insert that references the
+        type; `FOR NO KEY UPDATE` still serialises two policy saves for it."""
+        with CaptureQueriesContext(connection) as queries:
+            response = self.post()
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        locking = [q["sql"] for q in queries if '"leave_types"' in q["sql"] and " FOR " in q["sql"]]
+        self.assertEqual(len(locking), 1, locking)
+        self.assertTrue(locking[0].rstrip().endswith("FOR NO KEY UPDATE"), locking[0])
+
     def test_overlapping_policies_refused(self) -> None:
         self.assertEqual(self.post().status_code, status.HTTP_201_CREATED)
 
