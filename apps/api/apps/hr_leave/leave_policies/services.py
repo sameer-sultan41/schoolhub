@@ -65,7 +65,7 @@ def assert_no_policy_overlap(policy: LeavePolicy) -> None:
     """
     if not policy.is_active:
         return
-    LeaveType.objects.select_for_update().filter(pk=policy.leave_type_id).first()
+    LeaveType.objects.select_for_update(no_key=True).filter(pk=policy.leave_type_id).first()
     others = (
         LeavePolicy.objects.alive()
         .filter(leave_type_id=policy.leave_type_id, is_active=True)
