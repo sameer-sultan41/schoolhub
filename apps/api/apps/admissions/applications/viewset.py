@@ -70,7 +70,7 @@ class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         a campus-scoped creator cannot reach another campus's campaign (ADR-0031).
         """
         rows = AdmissionCampaign.objects.alive()
-        for key in (AdmissionCampaignViewSet.required_permission, "admissions.application.create"):
+        for key in ("admissions.campaign.view", "admissions.application.create"):
             rows = scope_queryset(
                 rows, self.request.user, permission=key, **AdmissionCampaignViewSet.scope_kwargs()
             )

@@ -30,6 +30,8 @@ from core.tenancy.context import tenant_context
 
 # Creating needs the campaign to be readable too: it is resolved under the caller's scope.
 CREATE = ("admissions.application.create", "admissions.campaign.view")
+# An action finds its row under the read key and its own (ADR-0031 decision 3).
+UPDATE = ("admissions.application.view", "admissions.application.update")
 
 FORM = {
     "fields": [
@@ -179,7 +181,7 @@ class ApplicationFormDataTests(ApplicationsTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.set_campaign(form_schema=FORM)
-        self.allow(*CREATE, "admissions.application.update")
+        self.allow(*CREATE, *UPDATE)
 
     def test_form_data_errors_are_keyed_under_form_data(self) -> None:
         response = self.client.post(
@@ -211,7 +213,7 @@ class ApplicationFormDataTests(ApplicationsTestCase):
 
 class ApplicationLifecycleTests(ApplicationsTestCase):
     def test_submit_sets_submitted_at_and_converts_the_lead(self) -> None:
-        self.allow("admissions.application.update")
+        self.allow(*UPDATE)
         lead = self.make_lead(stage=LeadStage.APPLICATION_STARTED)
         application = self.make_application(lead=lead)
 
@@ -223,7 +225,7 @@ class ApplicationLifecycleTests(ApplicationsTestCase):
         self.assertEqual(self.reload(lead).stage, LeadStage.CONVERTED)
 
     def test_submitting_twice_is_409_invalid_transition(self) -> None:
-        self.allow("admissions.application.update")
+        self.allow(*UPDATE)
         application = self.make_application(status=ApplicationStatus.SUBMITTED)
 
         response = self.client.post(f"{URL}/{application.pk}:submit", format="json")
@@ -241,7 +243,7 @@ class ApplicationLifecycleTests(ApplicationsTestCase):
                 self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_review_sets_reviewer_and_notes(self) -> None:
-        self.allow("admissions.application.update")
+        self.allow(*UPDATE)
         application = self.make_application(status=ApplicationStatus.SUBMITTED)
 
         response = self.client.post(
@@ -255,7 +257,7 @@ class ApplicationLifecycleTests(ApplicationsTestCase):
         self.assertEqual(application.review_notes, "Looks fine.")
 
     def test_withdraw_requires_a_reason_and_is_audited(self) -> None:
-        self.allow("admissions.application.update")
+        self.allow(*UPDATE)
         application = self.make_application(status=ApplicationStatus.UNDER_REVIEW)
 
         refused = self.client.post(f"{URL}/{application.pk}:withdraw", {}, format="json")
@@ -272,7 +274,7 @@ class ApplicationLifecycleTests(ApplicationsTestCase):
         self.assertEqual(entry.after["reason"], "Moving city.")
 
     def test_withdrawing_an_enrolled_application_is_409(self) -> None:
-        self.allow("admissions.application.update")
+        self.allow(*UPDATE)
         application = self.make_application(status=ApplicationStatus.ENROLLED)
 
         response = self.client.post(
@@ -282,7 +284,7 @@ class ApplicationLifecycleTests(ApplicationsTestCase):
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
 
     def test_a_decided_application_refuses_edits(self) -> None:
-        self.allow("admissions.application.update")
+        self.allow(*UPDATE)
         application = self.make_application(status=ApplicationStatus.ACCEPTED)
 
         response = self.client.patch(
@@ -301,7 +303,7 @@ class ApplicationLifecycleTests(ApplicationsTestCase):
 
 class DuplicateApplicantTests(ApplicationsTestCase):
     def test_duplicate_applicant_flagged(self) -> None:
-        self.allow("admissions.application.update")
+        self.allow(*UPDATE)
         dob = datetime.date(2020, 5, 1)
         earlier = self.make_application(
             applicant_name="Ali Khan",
@@ -333,7 +335,7 @@ class DuplicateApplicantTests(ApplicationsTestCase):
         self.assertNotIn(str(elsewhere.pk), duplicates)
 
     def test_no_duplicate_gives_an_empty_list(self) -> None:
-        self.allow("admissions.application.update")
+        self.allow(*UPDATE)
 
         response = self.client.post(f"{URL}/{self.application.pk}:submit", format="json")
 
@@ -352,7 +354,7 @@ class ApplicationListTests(ApplicationsTestCase):
         self.assertIn("page", rows.json()["meta"]["pagination"])
 
     def test_reissue_token_returns_it_once_and_stores_only_its_hash(self) -> None:
-        self.allow("admissions.application.update")
+        self.allow(*UPDATE)
 
         response = self.client.post(f"{URL}/{self.application.pk}:reissue-token", format="json")
 
