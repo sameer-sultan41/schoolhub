@@ -37,6 +37,40 @@ def notify_enquiry_received(*, tenant_id: str, enquiry_id: str) -> None:
             notifications.notify_enquiry_received(enquiry)
 
 
+@shared_task(base=TenantAwareTask)
+def notify_application_submitted(*, tenant_id: str, application_id: str) -> None:
+    """`admissions.application-submitted` and `-received`, queued on commit by the submit."""
+    from apps.admissions import notifications
+    from apps.admissions.models import Application
+
+    with tenant_atomic(uuid.UUID(tenant_id)):
+        application = (
+            Application.objects.alive()
+            .select_related("tenant", "admission_campaign")
+            .filter(pk=application_id)
+            .first()
+        )
+        if application is not None and not notifications.application_already_notified(application):
+            notifications.notify_application_submitted(application)
+
+
+@shared_task(base=TenantAwareTask)
+def notify_document_rejected(*, tenant_id: str, document_id: str) -> None:
+    """`admissions.document-rejected`, queued on commit by `reject_document`."""
+    from apps.admissions import notifications
+    from apps.admissions.models import ApplicationDocument
+
+    with tenant_atomic(uuid.UUID(tenant_id)):
+        document = (
+            ApplicationDocument.objects.alive()
+            .select_related("application__tenant")
+            .filter(pk=document_id, application__deleted_at__isnull=True)
+            .first()
+        )
+        if document is not None:
+            notifications.notify_document_rejected(document)
+
+
 @shared_task(base=TenantAwareTask, bind=True)
 def import_leads_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
     """`POST /leads:import`'s job: one lead per row, a row-level error report at the end."""

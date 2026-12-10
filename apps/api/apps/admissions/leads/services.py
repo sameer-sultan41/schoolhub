@@ -14,7 +14,7 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from apps.admissions.campaigns.services import campaign_is_open
+from apps.admissions.campaigns.services import campaign_is_open, class_admission_error
 from apps.admissions.contacts import assert_staff_user, normalize_phone
 from apps.admissions.models import (
     AdmissionCampaign,
@@ -161,12 +161,8 @@ def convert_lead(
         errors["applicant_dob"] = "The lead has no date of birth; give one."
     if target_class is None:
         errors["class_id"] = "The lead has no class; give one."
-    elif target_class.deleted_at is not None or not target_class.is_active:
-        errors["class_id"] = "This class is no longer active."
-    elif campaign.target_class_ids and str(target_class.pk) not in {
-        str(pk) for pk in campaign.target_class_ids
-    }:
-        errors["class_id"] = "The campaign does not admit into this class."
+    elif (problem := class_admission_error(campaign, target_class)) is not None:
+        errors["class_id"] = problem
     if errors:
         raise ValidationError(errors)
 

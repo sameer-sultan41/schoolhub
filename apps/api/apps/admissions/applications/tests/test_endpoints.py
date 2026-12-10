@@ -320,7 +320,7 @@ class ApplicationListTests(ApplicationsTestCase):
 
         self.assertEqual(rows.status_code, status.HTTP_200_OK)
         self.assertEqual([row["id"] for row in rows.json()["data"]], [str(submitted.pk)])
-        self.assertIn("page", rows.json()["meta"])
+        self.assertIn("page", rows.json()["meta"]["pagination"])
 
     def test_reissue_token_returns_it_once_and_stores_only_its_hash(self) -> None:
         self.allow("admissions.application.update")

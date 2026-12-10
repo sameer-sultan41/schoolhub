@@ -1105,6 +1105,717 @@ paths:
               schema:
                 $ref: '#/components/schemas/Announcement'
           description: ''
+  /api/v1/application-documents:
+    get:
+      operationId: application_documents_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: query
+        name: application
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: document_type
+        schema:
+          type: string
+          enum:
+          - birth_certificate
+          - guardian_id
+          - id_document
+          - other
+          - photo
+          - report_card
+          - transfer_certificate
+        description: |-
+          * `birth_certificate` - Birth certificate
+          * `photo` - Photo
+          * `transfer_certificate` - Transfer certificate
+          * `report_card` - Report card
+          * `id_document` - ID document
+          * `guardian_id` - Guardian ID
+          * `other` - Other
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: verification_status
+        schema:
+          type: string
+          enum:
+          - pending
+          - rejected
+          - verified
+        description: |-
+          * `pending` - Pending
+          * `verified` - Verified
+          * `rejected` - Rejected
+      tags:
+      - application-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedApplicationDocumentList'
+          description: ''
+    post:
+      operationId: application_documents_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      tags:
+      - application-documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachDocument'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AttachDocument'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AttachDocument'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDocument'
+          description: ''
+  /api/v1/application-documents/{id}:
+    get:
+      operationId: application_documents_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this application document.
+        required: true
+      tags:
+      - application-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDocument'
+          description: ''
+  /api/v1/application-documents/{id}:reject:
+    post:
+      operationId: application_documents_:reject_create
+      description: '`POST /application-documents/{id}:reject` — with a reason the
+        applicant is sent.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - application-documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectDocument'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RejectDocument'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RejectDocument'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDocument'
+          description: ''
+  /api/v1/application-documents/{id}:verify:
+    post:
+      operationId: application_documents_:verify_create
+      description: '`POST /application-documents/{id}:verify`.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - application-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationDocument'
+          description: ''
+  /api/v1/applications:
+    get:
+      operationId: applications_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: query
+        name: campaign
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - accepted
+          - decision_pending
+          - documents_pending
+          - draft
+          - enrolled
+          - interview_scheduled
+          - offer_lapsed
+          - rejected
+          - submitted
+          - under_review
+          - waitlisted
+          - withdrawn
+        description: |-
+          * `draft` - Draft
+          * `submitted` - Submitted
+          * `under_review` - Under review
+          * `documents_pending` - Documents pending
+          * `interview_scheduled` - Interview scheduled
+          * `decision_pending` - Decision pending
+          * `accepted` - Accepted
+          * `rejected` - Rejected
+          * `waitlisted` - Waitlisted
+          * `withdrawn` - Withdrawn
+          * `enrolled` - Enrolled
+          * `offer_lapsed` - Offer lapsed
+      - in: query
+        name: submitted_via
+        schema:
+          type: string
+          enum:
+          - dashboard
+          - public_website
+        description: |-
+          * `public_website` - Public website
+          * `dashboard` - Dashboard
+      tags:
+      - applications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedApplicationList'
+          description: ''
+    post:
+      operationId: applications_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      tags:
+      - applications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Application'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Application'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Application'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+          description: ''
+  /api/v1/applications/{id}:
+    get:
+      operationId: applications_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this application.
+        required: true
+      tags:
+      - applications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+          description: ''
+    patch:
+      operationId: applications_partial_update
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this application.
+        required: true
+      tags:
+      - applications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedApplication'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedApplication'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedApplication'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+          description: ''
+  /api/v1/applications/{id}:reissue-token:
+    post:
+      operationId: applications_:reissue_token_create
+      description: |-
+        `POST /applications/{id}:reissue-token` — a new tracking token, shown once (D5).
+
+        The previous token stops working. The desk hands this one to a parent with no
+        email (a link or QR code); it is never stored or logged.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - applications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedToken'
+          description: ''
+  /api/v1/applications/{id}:review:
+    post:
+      operationId: applications_:review_create
+      description: '`POST /applications/{id}:review` — into `under_review`, recording
+        the reviewer.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - applications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewApplication'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReviewApplication'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReviewApplication'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+          description: ''
+  /api/v1/applications/{id}:submit:
+    post:
+      operationId: applications_:submit_create
+      description: '`POST /applications/{id}:submit` — `draft → submitted`; duplicates
+        in `meta`.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - applications
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmittedApplication'
+          description: ''
+  /api/v1/applications/{id}:withdraw:
+    post:
+      operationId: applications_:withdraw_create
+      description: '`POST /applications/{id}:withdraw` — any state up to `accepted`,
+        with a reason.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - applications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WithdrawApplication'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WithdrawApplication'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WithdrawApplication'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+          description: ''
   /api/v1/attendance-corrections:
     get:
       operationId: attendance_corrections_list
@@ -20812,6 +21523,203 @@ components:
         * `scheduled` - Scheduled
         * `published` - Published
         * `archived` - Archived
+    Application:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        application_no:
+          type: string
+          readOnly: true
+          description: From the tenant sequence.
+        admission_campaign_id:
+          type: string
+          format: uuid
+        lead_id:
+          type: string
+          format: uuid
+          readOnly: true
+        applicant_name:
+          type: string
+          maxLength: 160
+        applicant_dob:
+          type: string
+          format: date
+        applicant_gender:
+          type: string
+          maxLength: 20
+        guardian_name:
+          type: string
+          maxLength: 160
+        guardian_phone:
+          type: string
+          maxLength: 30
+        guardian_email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 160
+          - type: string
+            maxLength: 0
+        class_id:
+          type: string
+          format: uuid
+        campus_id:
+          type: string
+          format: uuid
+          nullable: true
+        form_data: {}
+        submitted_via:
+          allOf:
+          - $ref: '#/components/schemas/SubmittedViaEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ApplicationStatusEnum'
+          readOnly: true
+        submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        reviewed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id).
+        review_notes:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - admission_campaign_id
+      - applicant_dob
+      - applicant_name
+      - application_no
+      - class_id
+      - created_at
+      - guardian_name
+      - guardian_phone
+      - id
+      - lead_id
+      - review_notes
+      - reviewed_by
+      - status
+      - submitted_at
+      - submitted_via
+      - updated_at
+    ApplicationDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        application_id:
+          type: string
+          format: uuid
+          readOnly: true
+        document_type:
+          allOf:
+          - $ref: '#/components/schemas/DocumentTypeEnum'
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+          description: Names an `other` document; enrollment keeps it on the student's
+            copy (D11).
+        file_id:
+          type: string
+          format: uuid
+          readOnly: true
+        file_name:
+          type: string
+          readOnly: true
+        mime_type:
+          type: string
+          readOnly: true
+        size_bytes:
+          type: integer
+          readOnly: true
+        verification_status:
+          allOf:
+          - $ref: '#/components/schemas/VerificationStatusEnum'
+          readOnly: true
+        verified_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id).
+        verified_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        rejection_reason:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - application_id
+      - created_at
+      - document_type
+      - file_id
+      - file_name
+      - id
+      - mime_type
+      - rejection_reason
+      - size_bytes
+      - title
+      - updated_at
+      - verification_status
+      - verified_at
+      - verified_by
+    ApplicationStatusEnum:
+      enum:
+      - draft
+      - submitted
+      - under_review
+      - documents_pending
+      - interview_scheduled
+      - decision_pending
+      - accepted
+      - rejected
+      - waitlisted
+      - withdrawn
+      - enrolled
+      - offer_lapsed
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `submitted` - Submitted
+        * `under_review` - Under review
+        * `documents_pending` - Documents pending
+        * `interview_scheduled` - Interview scheduled
+        * `decision_pending` - Decision pending
+        * `accepted` - Accepted
+        * `rejected` - Rejected
+        * `waitlisted` - Waitlisted
+        * `withdrawn` - Withdrawn
+        * `enrolled` - Enrolled
+        * `offer_lapsed` - Offer lapsed
     AppliesToEnum:
       enum:
       - staff
@@ -20836,6 +21744,27 @@ components:
       required:
       - sections
       - title
+    AttachDocument:
+      type: object
+      description: '`POST /application-documents`: a confirmed upload attached to
+        an application.'
+      properties:
+        application_id:
+          type: string
+          format: uuid
+        document_type:
+          $ref: '#/components/schemas/DocumentTypeEnum'
+        title:
+          type: string
+          default: ''
+          maxLength: 160
+        file_id:
+          type: string
+          format: uuid
+      required:
+      - application_id
+      - document_type
+      - file_id
     AttachmentDownload:
       type: object
       description: 'A file''s short-lived signed link: every `:download` action answers
@@ -22027,7 +22956,7 @@ components:
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/ConvertedApplicationStatusEnum'
+          - $ref: '#/components/schemas/ApplicationStatusEnum'
           readOnly: true
         submitted_via:
           allOf:
@@ -22047,34 +22976,6 @@ components:
       - lead_id
       - status
       - submitted_via
-    ConvertedApplicationStatusEnum:
-      enum:
-      - draft
-      - submitted
-      - under_review
-      - documents_pending
-      - interview_scheduled
-      - decision_pending
-      - accepted
-      - rejected
-      - waitlisted
-      - withdrawn
-      - enrolled
-      - offer_lapsed
-      type: string
-      description: |-
-        * `draft` - Draft
-        * `submitted` - Submitted
-        * `under_review` - Under review
-        * `documents_pending` - Documents pending
-        * `interview_scheduled` - Interview scheduled
-        * `decision_pending` - Decision pending
-        * `accepted` - Accepted
-        * `rejected` - Rejected
-        * `waitlisted` - Waitlisted
-        * `withdrawn` - Withdrawn
-        * `enrolled` - Enrolled
-        * `offer_lapsed` - Offer lapsed
     CorrectionDecision:
       type: object
       description: |-
@@ -22847,6 +23748,24 @@ components:
       - name
       - type
       - value
+    DocumentTypeEnum:
+      enum:
+      - birth_certificate
+      - photo
+      - transfer_certificate
+      - report_card
+      - id_document
+      - guardian_id
+      - other
+      type: string
+      description: |-
+        * `birth_certificate` - Birth certificate
+        * `photo` - Photo
+        * `transfer_certificate` - Transfer certificate
+        * `report_card` - Report card
+        * `id_document` - ID document
+        * `guardian_id` - Guardian ID
+        * `other` - Other
     DocumentVerificationDecisionEnum:
       enum:
       - verified
@@ -25739,6 +26658,15 @@ components:
           minimum: 1
       required:
       - provider
+    IssuedToken:
+      type: object
+      description: '`:reissue-token` → the raw token, shown once (D5).'
+      properties:
+        token:
+          type: string
+          readOnly: true
+      required:
+      - token
     LatestResultCard:
       type: object
       properties:
@@ -27900,6 +28828,48 @@ components:
                   nullable: true
                 page_size:
                   type: integer
+    PaginatedApplicationDocumentList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApplicationDocument'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedApplicationList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Application'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedAttendanceCorrectionList:
       type: object
       properties:
@@ -29857,6 +30827,84 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedApplication:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        application_no:
+          type: string
+          readOnly: true
+          description: From the tenant sequence.
+        admission_campaign_id:
+          type: string
+          format: uuid
+        lead_id:
+          type: string
+          format: uuid
+          readOnly: true
+        applicant_name:
+          type: string
+          maxLength: 160
+        applicant_dob:
+          type: string
+          format: date
+        applicant_gender:
+          type: string
+          maxLength: 20
+        guardian_name:
+          type: string
+          maxLength: 160
+        guardian_phone:
+          type: string
+          maxLength: 30
+        guardian_email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 160
+          - type: string
+            maxLength: 0
+        class_id:
+          type: string
+          format: uuid
+        campus_id:
+          type: string
+          format: uuid
+          nullable: true
+        form_data: {}
+        submitted_via:
+          allOf:
+          - $ref: '#/components/schemas/SubmittedViaEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ApplicationStatusEnum'
+          readOnly: true
+        submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        reviewed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id).
+        review_notes:
+          type: string
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -34798,6 +35846,14 @@ components:
           type: string
           default: ''
           maxLength: 500
+    RejectDocument:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 255
+      required:
+      - reason
     RelationshipEnum:
       enum:
       - father
@@ -35332,6 +36388,11 @@ components:
       required:
       - reason
       - reopened
+    ReviewApplication:
+      type: object
+      properties:
+        review_notes:
+          type: string
     Room:
       type: object
       description: '`rooms` — physical rooms, labs and halls (§5.4).'
@@ -37482,6 +38543,19 @@ components:
         * `core` - Core
         * `elective` - Elective
         * `co_curricular` - Co-curricular
+    SubmittedApplication:
+      type: object
+      description: '`:submit`''s envelope: the application, and same-applicant applications
+        in `meta`.'
+      properties:
+        data:
+          $ref: '#/components/schemas/Application'
+        meta:
+          type: object
+          additionalProperties: {}
+      required:
+      - data
+      - meta
     SubmittedViaEnum:
       enum:
       - public_website
@@ -39126,6 +40200,14 @@ components:
         * `live` - Live
         * `maintenance` - Maintenance
         * `unpublished` - Unpublished
+    WithdrawApplication:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - reason
     WithdrawRequest:
       type: object
       properties:

@@ -585,6 +585,429 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/application-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["application_documents_list"];
+        put?: never;
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["application_documents_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/application-documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["application_documents_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/application-documents/{id}:reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST /application-documents/{id}:reject` — with a reason the applicant is sent. */
+        post: operations["application_documents_:reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/application-documents/{id}:verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST /application-documents/{id}:verify`. */
+        post: operations["application_documents_:verify_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["applications_list"];
+        put?: never;
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["applications_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["applications_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        patch: operations["applications_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/applications/{id}:reissue-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description `POST /applications/{id}:reissue-token` — a new tracking token, shown once (D5).
+         *
+         *     The previous token stops working. The desk hands this one to a parent with no
+         *     email (a link or QR code); it is never stored or logged.
+         */
+        post: operations["applications_:reissue_token_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/{id}:review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST /applications/{id}:review` — into `under_review`, recording the reviewer. */
+        post: operations["applications_:review_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/{id}:submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST /applications/{id}:submit` — `draft → submitted`; duplicates in `meta`. */
+        post: operations["applications_:submit_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/applications/{id}:withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST /applications/{id}:withdraw` — any state up to `accepted`, with a reason. */
+        post: operations["applications_:withdraw_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attendance-corrections": {
         parameters: {
             query?: never;
@@ -9626,6 +10049,85 @@ export interface components {
          * @enum {string}
          */
         AnnouncementStatusEnum: "draft" | "scheduled" | "published" | "archived";
+        Application: {
+            /** Format: uuid */
+            readonly id: string;
+            /** @description From the tenant sequence. */
+            readonly application_no: string;
+            /** Format: uuid */
+            admission_campaign_id: string;
+            /** Format: uuid */
+            readonly lead_id: string;
+            applicant_name: string;
+            /** Format: date */
+            applicant_dob: string;
+            applicant_gender?: string;
+            guardian_name: string;
+            guardian_phone: string;
+            guardian_email?: string;
+            /** Format: uuid */
+            class_id: string;
+            /** Format: uuid */
+            campus_id?: string | null;
+            form_data?: unknown;
+            readonly submitted_via: components["schemas"]["SubmittedViaEnum"];
+            readonly status: components["schemas"]["ApplicationStatusEnum"];
+            /** Format: date-time */
+            readonly submitted_at: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly reviewed_by: string | null;
+            readonly review_notes: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        ApplicationDocument: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly application_id: string;
+            readonly document_type: components["schemas"]["DocumentTypeEnum"];
+            /** @description Names an `other` document; enrollment keeps it on the student's copy (D11). */
+            readonly title: string;
+            /** Format: uuid */
+            readonly file_id: string;
+            readonly file_name: string;
+            readonly mime_type: string;
+            readonly size_bytes: number;
+            readonly verification_status: components["schemas"]["VerificationStatusEnum"];
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly verified_by: string | null;
+            /** Format: date-time */
+            readonly verified_at: string | null;
+            readonly rejection_reason: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `draft` - Draft
+         *     * `submitted` - Submitted
+         *     * `under_review` - Under review
+         *     * `documents_pending` - Documents pending
+         *     * `interview_scheduled` - Interview scheduled
+         *     * `decision_pending` - Decision pending
+         *     * `accepted` - Accepted
+         *     * `rejected` - Rejected
+         *     * `waitlisted` - Waitlisted
+         *     * `withdrawn` - Withdrawn
+         *     * `enrolled` - Enrolled
+         *     * `offer_lapsed` - Offer lapsed
+         * @enum {string}
+         */
+        ApplicationStatusEnum: "draft" | "submitted" | "under_review" | "documents_pending" | "interview_scheduled" | "decision_pending" | "accepted" | "rejected" | "waitlisted" | "withdrawn" | "enrolled" | "offer_lapsed";
         /**
          * @description * `staff` - Staff
          *     * `student` - Student
@@ -9637,6 +10139,16 @@ export interface components {
         AssemblePaper: {
             title: string;
             sections: components["schemas"]["PaperSection"][];
+        };
+        /** @description `POST /application-documents`: a confirmed upload attached to an application. */
+        AttachDocument: {
+            /** Format: uuid */
+            application_id: string;
+            document_type: components["schemas"]["DocumentTypeEnum"];
+            /** @default  */
+            title: string;
+            /** Format: uuid */
+            file_id: string;
         };
         /** @description A file's short-lived signed link: every `:download` action answers with one. */
         AttachmentDownload: {
@@ -10205,27 +10717,11 @@ export interface components {
             readonly applicant_name: string;
             /** Format: uuid */
             readonly class_id: string;
-            readonly status: components["schemas"]["ConvertedApplicationStatusEnum"];
+            readonly status: components["schemas"]["ApplicationStatusEnum"];
             readonly submitted_via: components["schemas"]["SubmittedViaEnum"];
             /** Format: date-time */
             readonly created_at: string;
         };
-        /**
-         * @description * `draft` - Draft
-         *     * `submitted` - Submitted
-         *     * `under_review` - Under review
-         *     * `documents_pending` - Documents pending
-         *     * `interview_scheduled` - Interview scheduled
-         *     * `decision_pending` - Decision pending
-         *     * `accepted` - Accepted
-         *     * `rejected` - Rejected
-         *     * `waitlisted` - Waitlisted
-         *     * `withdrawn` - Withdrawn
-         *     * `enrolled` - Enrolled
-         *     * `offer_lapsed` - Offer lapsed
-         * @enum {string}
-         */
-        ConvertedApplicationStatusEnum: "draft" | "submitted" | "under_review" | "documents_pending" | "interview_scheduled" | "decision_pending" | "accepted" | "rejected" | "waitlisted" | "withdrawn" | "enrolled" | "offer_lapsed";
         /**
          * @description Body for `:approve` / `:reject` — an optional note, nothing else.
          *
@@ -10572,6 +11068,17 @@ export interface components {
             value: string;
             keep_after_verification: boolean;
         };
+        /**
+         * @description * `birth_certificate` - Birth certificate
+         *     * `photo` - Photo
+         *     * `transfer_certificate` - Transfer certificate
+         *     * `report_card` - Report card
+         *     * `id_document` - ID document
+         *     * `guardian_id` - Guardian ID
+         *     * `other` - Other
+         * @enum {string}
+         */
+        DocumentTypeEnum: "birth_certificate" | "photo" | "transfer_certificate" | "report_card" | "id_document" | "guardian_id" | "other";
         /**
          * @description * `verified` - verified
          *     * `rejected` - rejected
@@ -11949,6 +12456,10 @@ export interface components {
             provider: components["schemas"]["VoucherProviderEnum"];
             validity_days?: number;
         };
+        /** @description `:reissue-token` → the raw token, shown once (D5). */
+        IssuedToken: {
+            readonly token: string;
+        };
         LatestResultCard: {
             exam_name: string;
             /** Format: decimal */
@@ -12912,6 +13423,28 @@ export interface components {
                 };
             };
         };
+        PaginatedApplicationDocumentList: {
+            data?: components["schemas"]["ApplicationDocument"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedApplicationList: {
+            data?: components["schemas"]["Application"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedAttendanceCorrectionList: {
             data?: components["schemas"]["AttendanceCorrection"][];
             meta?: {
@@ -13869,6 +14402,42 @@ export interface components {
             readonly published_by?: string | null;
             /** Format: date-time */
             readonly published_at?: string | null;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        PatchedApplication: {
+            /** Format: uuid */
+            readonly id?: string;
+            /** @description From the tenant sequence. */
+            readonly application_no?: string;
+            /** Format: uuid */
+            admission_campaign_id?: string;
+            /** Format: uuid */
+            readonly lead_id?: string;
+            applicant_name?: string;
+            /** Format: date */
+            applicant_dob?: string;
+            applicant_gender?: string;
+            guardian_name?: string;
+            guardian_phone?: string;
+            guardian_email?: string;
+            /** Format: uuid */
+            class_id?: string;
+            /** Format: uuid */
+            campus_id?: string | null;
+            form_data?: unknown;
+            readonly submitted_via?: components["schemas"]["SubmittedViaEnum"];
+            readonly status?: components["schemas"]["ApplicationStatusEnum"];
+            /** Format: date-time */
+            readonly submitted_at?: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly reviewed_by?: string | null;
+            readonly review_notes?: string;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -16243,6 +16812,9 @@ export interface components {
             /** @default  */
             reason: string;
         };
+        RejectDocument: {
+            reason: string;
+        };
         /**
          * @description * `father` - Father
          *     * `mother` - Mother
@@ -16461,6 +17033,9 @@ export interface components {
         ResultsSentBack: {
             reopened: number;
             reason: string;
+        };
+        ReviewApplication: {
+            review_notes?: string;
         };
         /** @description `rooms` — physical rooms, labs and halls (§5.4). */
         Room: {
@@ -17446,6 +18021,13 @@ export interface components {
          * @enum {string}
          */
         SubjectSubjectTypeEnum: "core" | "elective" | "co_curricular";
+        /** @description `:submit`'s envelope: the application, and same-applicant applications in `meta`. */
+        SubmittedApplication: {
+            data: components["schemas"]["Application"];
+            meta: {
+                [key: string]: unknown;
+            };
+        };
         /**
          * @description * `public_website` - Public website
          *     * `dashboard` - Dashboard
@@ -18204,6 +18786,9 @@ export interface components {
          * @enum {string}
          */
         WebsiteStatusEnum: "live" | "maintenance" | "unpublished";
+        WithdrawApplication: {
+            reason: string;
+        };
         WithdrawRequest: {
             reason: string;
             /** Format: date */
@@ -18931,6 +19516,367 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Announcement"];
+                };
+            };
+        };
+    };
+    application_documents_list: {
+        parameters: {
+            query?: {
+                application?: string;
+                /**
+                 * @description * `birth_certificate` - Birth certificate
+                 *     * `photo` - Photo
+                 *     * `transfer_certificate` - Transfer certificate
+                 *     * `report_card` - Report card
+                 *     * `id_document` - ID document
+                 *     * `guardian_id` - Guardian ID
+                 *     * `other` - Other
+                 */
+                document_type?: "birth_certificate" | "guardian_id" | "id_document" | "other" | "photo" | "report_card" | "transfer_certificate";
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `pending` - Pending
+                 *     * `verified` - Verified
+                 *     * `rejected` - Rejected
+                 */
+                verification_status?: "pending" | "rejected" | "verified";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedApplicationDocumentList"];
+                };
+            };
+        };
+    };
+    application_documents_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachDocument"];
+                "application/x-www-form-urlencoded": components["schemas"]["AttachDocument"];
+                "multipart/form-data": components["schemas"]["AttachDocument"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDocument"];
+                };
+            };
+        };
+    };
+    application_documents_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this application document. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDocument"];
+                };
+            };
+        };
+    };
+    "application_documents_:reject_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectDocument"];
+                "application/x-www-form-urlencoded": components["schemas"]["RejectDocument"];
+                "multipart/form-data": components["schemas"]["RejectDocument"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDocument"];
+                };
+            };
+        };
+    };
+    "application_documents_:verify_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationDocument"];
+                };
+            };
+        };
+    };
+    applications_list: {
+        parameters: {
+            query?: {
+                campaign?: string;
+                class_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `draft` - Draft
+                 *     * `submitted` - Submitted
+                 *     * `under_review` - Under review
+                 *     * `documents_pending` - Documents pending
+                 *     * `interview_scheduled` - Interview scheduled
+                 *     * `decision_pending` - Decision pending
+                 *     * `accepted` - Accepted
+                 *     * `rejected` - Rejected
+                 *     * `waitlisted` - Waitlisted
+                 *     * `withdrawn` - Withdrawn
+                 *     * `enrolled` - Enrolled
+                 *     * `offer_lapsed` - Offer lapsed
+                 */
+                status?: "accepted" | "decision_pending" | "documents_pending" | "draft" | "enrolled" | "interview_scheduled" | "offer_lapsed" | "rejected" | "submitted" | "under_review" | "waitlisted" | "withdrawn";
+                /**
+                 * @description * `public_website` - Public website
+                 *     * `dashboard` - Dashboard
+                 */
+                submitted_via?: "dashboard" | "public_website";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedApplicationList"];
+                };
+            };
+        };
+    };
+    applications_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Application"];
+                "application/x-www-form-urlencoded": components["schemas"]["Application"];
+                "multipart/form-data": components["schemas"]["Application"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Application"];
+                };
+            };
+        };
+    };
+    applications_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this application. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Application"];
+                };
+            };
+        };
+    };
+    applications_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this application. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedApplication"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedApplication"];
+                "multipart/form-data": components["schemas"]["PatchedApplication"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Application"];
+                };
+            };
+        };
+    };
+    "applications_:reissue_token_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedToken"];
+                };
+            };
+        };
+    };
+    "applications_:review_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReviewApplication"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReviewApplication"];
+                "multipart/form-data": components["schemas"]["ReviewApplication"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Application"];
+                };
+            };
+        };
+    };
+    "applications_:submit_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmittedApplication"];
+                };
+            };
+        };
+    };
+    "applications_:withdraw_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawApplication"];
+                "application/x-www-form-urlencoded": components["schemas"]["WithdrawApplication"];
+                "multipart/form-data": components["schemas"]["WithdrawApplication"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Application"];
                 };
             };
         };

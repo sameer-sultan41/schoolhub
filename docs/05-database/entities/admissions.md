@@ -120,10 +120,11 @@ Uploaded applicant documents with verification state and OCR extraction.
 | ------ | ---- | ---- | ------- | ----- |
 | application_id | uuid | no | — | FK → `applications.id` |
 | document_type | varchar(30) | no | — | Enum: `birth_certificate`, `photo`, `transfer_certificate`, `report_card`, `id_document`, `guardian_id`, `other` |
+| title | varchar(160) | no | `''` | Names the document; required when `document_type = 'other'`, and kept on the student's copy at enrollment (D11) |
 | file_id | uuid | no | — | FK → `files.id` (tenant-scoped object storage; purpose `admissions.application-document`) |
 | verification_status | varchar(15) | no | `'pending'` | Enum: `pending`, `verified`, `rejected` |
-| verified_by | uuid | yes | null | `users.id`; requires `admissions.application-document.verify` |
-| verified_at | timestamptz | yes | null | |
+| verified_by | uuid | yes | null | `users.id`; who verified or rejected it; requires `admissions.application-document.verify` |
+| verified_at | timestamptz | yes | null | When it was verified or rejected |
 | rejection_reason | varchar(255) | no | `''` | Required when status = `rejected` |
 | extracted_data | jsonb | yes | null | OCR field extraction from `AI-ADM-03` (advisory only; deferred, D4) |
 

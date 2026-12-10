@@ -1,0 +1,184 @@
+"""`ApplicationViewSet` — `/applications` (module doc §6, §11, §16; D3, D5, D8).
+
+Thin: every rule lives in `services.py`. Status moves only through the colon-actions,
+each checked against the D8 matrix. A late create or submit needs
+`admissions.campaign.update` on that campaign, and is audited as `late_override`.
+"""
+
+from __future__ import annotations
+
+from drf_spectacular.utils import extend_schema
+from rest_framework import status, viewsets
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from apps.admissions.applications import services
+from apps.admissions.applications.filters import ApplicationFilterSet
+from apps.admissions.applications.serializers import (
+    ApplicationSerializer,
+    IssuedTokenSerializer,
+    ReviewApplicationSerializer,
+    SubmittedApplicationSerializer,
+    WithdrawApplicationSerializer,
+)
+from apps.admissions.campaigns.viewset import AdmissionCampaignViewSet
+from apps.admissions.models import AdmissionCampaign, Application, SubmittedVia
+from apps.admissions.views import FEATURE, STAFF_PERMISSIONS
+from core.api.pagination import PageNumberPagination
+from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
+from core.audit.services import record_audit
+from core.rbac.permissions import holds_key_for
+
+#: Holding this on the campaign lets staff take an application outside its window (§11).
+LATE_OVERRIDE_KEY = "admissions.campaign.update"
+
+
+class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
+    permission_classes = STAFF_PERMISSIONS
+    queryset = Application.objects.select_related("admission_campaign")
+    serializer_class = ApplicationSerializer
+    filterset_class = ApplicationFilterSet
+    search_fields = ["application_no", "applicant_name", "guardian_name", "guardian_phone"]
+    pagination_class = PageNumberPagination
+    ordering_fields = ["created_at", "submitted_at", "status", "applicant_name", "application_no"]
+    ordering = ["-created_at"]
+    # Null campus = the campaign spans every campus, so a campus-scoped reader still sees it.
+    scope_campus_field = "campus_id"
+    scope_campus_allows_null = True
+    required_feature = FEATURE
+    required_permission = "admissions.application.view"
+    required_permission_map = {
+        "create": "admissions.application.create",
+        "partial_update": "admissions.application.update",
+        "submit": "admissions.application.update",
+        "withdraw": "admissions.application.update",
+        "review": "admissions.application.update",
+        "reissue_token": "admissions.application.update",
+    }
+    http_method_names = ["get", "post", "patch", "head", "options"]
+
+    # ---- the late override ------------------------------------------------
+
+    def _late_override(self, campaign: AdmissionCampaign) -> tuple[bool, bool]:
+        """(late, override held): whether the window is shut, and whether the actor may pass."""
+        late = services.needs_late_override(campaign, on=self.request.tenant.local_date())
+        # Held on this campaign, under the campaign list's own scope (ADR-0031).
+        held = late and holds_key_for(
+            self.request.user,
+            LATE_OVERRIDE_KEY,
+            campaign,
+            **AdmissionCampaignViewSet.scope_kwargs(),
+        )
+        return late, held
+
+    def _audit_late(self, application: Application, step: str) -> None:
+        record_audit(
+            self.request,
+            "late_override",
+            application,
+            after={
+                "step": step,
+                "admission_campaign_id": str(application.admission_campaign_id),
+                "on": self.request.tenant.local_date().isoformat(),
+            },
+        )
+
+    # ---- CRUD -------------------------------------------------------------
+
+    def create(self, request: Request, *args, **kwargs) -> Response:
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        campaign = serializer.validated_data["admission_campaign"]
+        late, held = self._late_override(campaign)
+        application = services.create_application(
+            campaign=campaign,
+            data=serializer.validated_data,
+            submitted_via=SubmittedVia.DASHBOARD,
+            actor_id=request.user.pk,
+            tenant_id=request.tenant.pk,
+            actor_has_late_override=held,
+        )
+        data = self.get_serializer(application).data
+        record_audit(request, "create", application, after=data)
+        if late:
+            self._audit_late(application, "create")
+        return Response({"data": data}, status=status.HTTP_201_CREATED)
+
+    def perform_update(self, serializer) -> None:
+        before = self.get_serializer(serializer.instance).data
+        application = services.update_application(
+            application=serializer.instance,
+            data=serializer.validated_data,
+            actor_id=self.request.user.pk,
+        )
+        serializer.instance = application
+        record_audit(self.request, "update", application, before=before, after=serializer.data)
+
+    # ---- colon-actions ----------------------------------------------------
+
+    @extend_schema(request=None, responses={200: SubmittedApplicationSerializer})
+    def submit(self, request: Request, pk: str | None = None) -> Response:
+        """`POST /applications/{id}:submit` — `draft → submitted`; duplicates in `meta`."""
+        application = self.get_object()
+        late, held = self._late_override(application.admission_campaign)
+        application = services.submit_application(
+            application=application, actor_id=request.user.pk, actor_has_late_override=held
+        )
+        data = self.get_serializer(application).data
+        record_audit(request, "submit", application, after=data)
+        if late:
+            self._audit_late(application, "submit")
+        duplicates = [str(row.pk) for row in services.find_duplicates(application)]
+        return Response(
+            {"data": data, "meta": {"message": "Application submitted.", "duplicates": duplicates}}
+        )
+
+    @extend_schema(request=WithdrawApplicationSerializer, responses={200: ApplicationSerializer})
+    def withdraw(self, request: Request, pk: str | None = None) -> Response:
+        """`POST /applications/{id}:withdraw` — any state up to `accepted`, with a reason."""
+        application = self.get_object()
+        body = WithdrawApplicationSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        reason = body.validated_data["reason"]
+        before = self.get_serializer(application).data
+        application = services.withdraw_application(
+            application=application, reason=reason, actor_id=request.user.pk
+        )
+        after = self.get_serializer(application).data
+        record_audit(
+            request, "withdraw", application, before=before, after={**after, "reason": reason}
+        )
+        return ActionResponse.ok(after, message="Application withdrawn.")
+
+    @extend_schema(request=ReviewApplicationSerializer, responses={200: ApplicationSerializer})
+    def review(self, request: Request, pk: str | None = None) -> Response:
+        """`POST /applications/{id}:review` — into `under_review`, recording the reviewer."""
+        application = self.get_object()
+        body = ReviewApplicationSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        before = self.get_serializer(application).data
+        application = services.review_application(
+            application=application,
+            review_notes=body.validated_data.get("review_notes"),
+            actor_id=request.user.pk,
+        )
+        after = self.get_serializer(application).data
+        record_audit(request, "review", application, before=before, after=after)
+        return ActionResponse.ok(after, message="Application under review.")
+
+    @extend_schema(request=None, responses={200: IssuedTokenSerializer})
+    def reissue_token(self, request: Request, pk: str | None = None) -> Response:
+        """`POST /applications/{id}:reissue-token` — a new tracking token, shown once (D5).
+
+        The previous token stops working. The desk hands this one to a parent with no
+        email (a link or QR code); it is never stored or logged.
+        """
+        application = self.get_object()
+        raw = services.issue_public_token(application)
+        record_audit(
+            request,
+            "reissue_token",
+            application,
+            after={"application_no": application.application_no},
+        )
+        return ActionResponse.ok({"token": raw}, message="Tracking token reissued.")

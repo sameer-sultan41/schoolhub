@@ -87,6 +87,16 @@ def campaign_is_open(campaign: AdmissionCampaign, *, on: datetime.date) -> bool:
     )
 
 
+def class_admission_error(campaign: AdmissionCampaign, school_class: Class) -> str | None:
+    """Why ``campaign`` cannot admit into ``school_class``, or None when it can (§11)."""
+    if school_class.deleted_at is not None or not school_class.is_active:
+        return "This class is no longer active."
+    targets = {str(pk) for pk in campaign.target_class_ids}
+    if targets and str(school_class.pk) not in targets:
+        return "The campaign does not admit into this class."
+    return None
+
+
 def _assert_dates(session: AcademicSession, start: datetime.date, end: datetime.date) -> None:
     errors: dict[str, str] = {}
     if start < session.start_date or start > session.end_date:

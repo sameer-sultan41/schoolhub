@@ -6,13 +6,19 @@ template never exists without a sender. Every trigger carries an in-app template
 
 Staff messages go to a named owner (`handled_by`, `assigned_to`) when there is one,
 otherwise to every holder of the front-desk roles.
+
+Applicant messages go to `Recipient(email=application.guardian_email)` (ADR-0042) and
+are skipped when the application has no email. They use triggers of their own, never
+shared with staff, so a staff render never sees the applicant's context (D3), and no
+context ever carries an applicant token (D5). Every one is stamped
+`source_type="application"`, so `soft_delete_application` can find them (ADR-0042 §8).
 """
 
 from __future__ import annotations
 
 from zoneinfo import ZoneInfo
 
-from apps.admissions.models import Enquiry, Lead
+from apps.admissions.models import Application, ApplicationDocument, Enquiry, Lead
 from core.notifications.catalog import registry as catalog
 from core.notifications.models import Notification, NotificationCategory, NotificationChannel
 from core.notifications.services import Recipient, notify, role_recipients
@@ -21,13 +27,33 @@ from core.notifications.templates import registry as templates
 ENQUIRY_RECEIVED = "admissions.enquiry-received"
 FOLLOWUP_DUE = "admissions.followup-due"
 
+APPLICATION_SUBMITTED = "admissions.application-submitted"
+APPLICATION_RECEIVED = "admissions.application-received"
+DOCUMENT_REJECTED = "admissions.document-rejected"
+
 ENQUIRY_SOURCE = "enquiry"
 LEAD_SOURCE = "lead"
+APPLICATION_SOURCE = "application"
 #: Who hears about an enquiry or a follow-up nobody owns (§12: `admission_staff`/`reception`).
 UNOWNED_RECIPIENT_ROLES = ("admission_staff", "reception")
+#: Who hears about a submitted application (§12).
+APPLICATION_STAFF_ROLES = ("admission_staff",)
 
 _ENQUIRY_VARS = {"enquiry.name", "enquiry.source", "school.name"}
 _FOLLOWUP_VARS = {"lead.student_name", "lead.guardian_name", "lead.due_at", "school.name"}
+_APPLICATION_VARS = {
+    "application.number",
+    "applicant.name",
+    "campaign.name",
+    "school.name",
+}
+_DOCUMENT_VARS = {
+    "application.number",
+    "applicant.name",
+    "document.type",
+    "document.reason",
+    "school.name",
+}
 
 catalog.register(
     ENQUIRY_RECEIVED,
@@ -68,6 +94,70 @@ templates.register(
     ),
     variables=_FOLLOWUP_VARS,
 )
+
+
+# Email only for now: SMS is §12's second applicant channel and has no adapter yet.
+catalog.register(
+    APPLICATION_SUBMITTED,
+    template_code=APPLICATION_SUBMITTED,
+    category=NotificationCategory.GENERAL,
+    channels={NotificationChannel.EMAIL},
+    variables=_APPLICATION_VARS,
+    description="Tells the applicant their application reached the school.",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
+    templates.register(
+        APPLICATION_SUBMITTED,
+        channel=_channel,
+        subject="{{ school.name }} received application {{ application.number }}",
+        body=(
+            "Thank you. {{ school.name }} received the application for {{ applicant.name }} "
+            "({{ campaign.name }}), number {{ application.number }}. Keep this number: the "
+            "school's admissions page can email you a link to track it."
+        ),
+        variables=_APPLICATION_VARS,
+    )
+
+catalog.register(
+    APPLICATION_RECEIVED,
+    template_code=APPLICATION_RECEIVED,
+    category=NotificationCategory.GENERAL,
+    channels={NotificationChannel.EMAIL},
+    variables=_APPLICATION_VARS,
+    description="A submitted application is waiting for admission staff to review it.",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
+    templates.register(
+        APPLICATION_RECEIVED,
+        channel=_channel,
+        subject="New application {{ application.number }}: {{ applicant.name }}",
+        body=(
+            "{{ applicant.name }} applied to {{ campaign.name }} at {{ school.name }} "
+            "(application {{ application.number }}). Open the applications list to review it."
+        ),
+        variables=_APPLICATION_VARS,
+    )
+
+catalog.register(
+    DOCUMENT_REJECTED,
+    template_code=DOCUMENT_REJECTED,
+    category=NotificationCategory.GENERAL,
+    channels={NotificationChannel.EMAIL},
+    variables=_DOCUMENT_VARS,
+    description="Asks the applicant to upload a rejected document again.",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
+    templates.register(
+        DOCUMENT_REJECTED,
+        channel=_channel,
+        subject="Please upload the {{ document.type }} again",
+        body=(
+            "{{ school.name }} could not accept the {{ document.type }} for {{ applicant.name }} "
+            "(application {{ application.number }}): {{ document.reason }} Please upload it "
+            "again from the school's admissions tracking page."
+        ),
+        variables=_DOCUMENT_VARS,
+    )
 
 
 def _owner_or_front_desk(tenant_id, owner_id) -> list[Recipient]:
@@ -119,4 +209,74 @@ def notify_follow_up_due(lead: Lead) -> None:
         },
         source_type=LEAD_SOURCE,
         source_id=lead.pk,
+    )
+
+
+def _applicant(application: Application) -> list[Recipient]:
+    """The applicant's email as an external recipient; none when the application has none."""
+    email = application.guardian_email.strip()
+    return [Recipient(email=email)] if email else []
+
+
+def _application_context(application: Application) -> dict[str, object]:
+    return {
+        "application.number": application.application_no,
+        "applicant.name": application.applicant_name,
+        "campaign.name": application.admission_campaign.name,
+        "school.name": application.tenant.name,
+    }
+
+
+def application_already_notified(application: Application) -> bool:
+    """A redelivered task must not notify twice: `notify()` stamps the source on every row."""
+    return Notification.objects.filter(
+        event_key__in=(APPLICATION_SUBMITTED, APPLICATION_RECEIVED),
+        source_type=APPLICATION_SOURCE,
+        source_id=application.pk,
+    ).exists()
+
+
+def notify_application_submitted(application: Application) -> None:
+    """Two triggers, two contexts: the applicant's email and the staff notice (D3)."""
+    context = _application_context(application)
+    applicant = _applicant(application)
+    if applicant:
+        notify(
+            APPLICATION_SUBMITTED,
+            tenant_id=application.tenant_id,
+            recipients=applicant,
+            context=context,
+            source_type=APPLICATION_SOURCE,
+            source_id=application.pk,
+        )
+    staff = role_recipients(application.tenant_id, APPLICATION_STAFF_ROLES)
+    if staff:
+        notify(
+            APPLICATION_RECEIVED,
+            tenant_id=application.tenant_id,
+            recipients=staff,
+            context=dict(context),
+            source_type=APPLICATION_SOURCE,
+            source_id=application.pk,
+        )
+
+
+def notify_document_rejected(document: ApplicationDocument) -> None:
+    application = document.application
+    applicant = _applicant(application)
+    if not applicant:
+        return
+    notify(
+        DOCUMENT_REJECTED,
+        tenant_id=application.tenant_id,
+        recipients=applicant,
+        context={
+            "application.number": application.application_no,
+            "applicant.name": application.applicant_name,
+            "document.type": document.get_document_type_display(),
+            "document.reason": document.rejection_reason,
+            "school.name": application.tenant.name,
+        },
+        source_type=APPLICATION_SOURCE,
+        source_id=application.pk,
     )

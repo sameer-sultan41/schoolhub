@@ -434,6 +434,12 @@ class ApplicationDocument(TenantOwnedModel):
 
     application = models.ForeignKey(Application, on_delete=models.PROTECT, related_name="documents")
     document_type = models.CharField(max_length=30, choices=DocumentType.choices)
+    title = models.CharField(
+        max_length=160,
+        blank=True,
+        default="",
+        help_text="Names an `other` document; enrollment keeps it on the student's copy (D11).",
+    )
     file = models.ForeignKey(
         "files.File", on_delete=models.PROTECT, related_name="+", db_column="file_id"
     )
