@@ -72,6 +72,32 @@ def notify_document_rejected(*, tenant_id: str, document_id: str) -> None:
         notifications.notify_document_rejected(document)
 
 
+@shared_task(base=TenantAwareTask)
+def notify_interview_scheduled(*, tenant_id: str, interview_id: str) -> None:
+    """`admissions.interview-scheduled`, queued on commit by a schedule or reschedule.
+
+    Only a booking still `scheduled` on a live application is announced: one cancelled or
+    moved before the task ran is not.
+    """
+    from apps.admissions import notifications
+    from apps.admissions.models import Interview, InterviewStatus
+
+    with tenant_atomic(uuid.UUID(tenant_id)):
+        interview = (
+            Interview.objects.alive()
+            .select_related("application__tenant", "interviewer")
+            .filter(
+                pk=interview_id,
+                status=InterviewStatus.SCHEDULED,
+                application__deleted_at__isnull=True,
+            )
+            .first()
+        )
+        if interview is None or notifications.interview_already_notified(interview):
+            return
+        notifications.notify_interview_scheduled(interview)
+
+
 @shared_task(base=TenantAwareTask, bind=True)
 def import_leads_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
     """`POST /leads:import`'s job: one lead per row, a row-level error report at the end."""

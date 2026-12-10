@@ -38,10 +38,11 @@ from apps.admissions.models import (
     ApplicationDocument,
     ApplicationStatus,
     CampaignStatus,
+    Interview,
     LeadStage,
     VerificationStatus,
 )
-from apps.admissions.notifications import APPLICATION_SOURCE, DOCUMENT_SOURCE
+from apps.admissions.notifications import APPLICATION_SOURCE, DOCUMENT_SOURCE, INTERVIEW_SOURCE
 from apps.admissions.numbering import allocate_application_number
 from apps.admissions.tasks import notify_application_submitted
 from core.api.exceptions import DomainRuleViolation
@@ -355,6 +356,9 @@ def review_application(
 def soft_delete_application(*, application: Application, actor_id: uuid.UUID | None) -> None:
     """Soft-delete the application, its documents and its applicant notifications.
 
+    The applicant's notifications are stamped with the application, a document or an
+    interview, so all three sources are swept.
+
     ADR-0042 §8: an applicant's address lives only as long as the application, so the
     external notification rows go with it. Staff rows are the school's own record and
     stay. The tokens are cleared with "" so the partial uniques keep excluding them.
@@ -373,8 +377,13 @@ def soft_delete_application(*, application: Application, actor_id: uuid.UUID | N
     ApplicationDocument.objects.alive().filter(application=application).update(
         deleted_at=now, updated_by=actor_id, updated_at=now
     )
-    stamped = Q(source_type=APPLICATION_SOURCE, source_id=application.pk) | Q(
-        source_type=DOCUMENT_SOURCE, source_id__in=document_ids
+    interview_ids = list(
+        Interview.objects.filter(application=application).values_list("pk", flat=True)
+    )
+    stamped = (
+        Q(source_type=APPLICATION_SOURCE, source_id=application.pk)
+        | Q(source_type=DOCUMENT_SOURCE, source_id__in=document_ids)
+        | Q(source_type=INTERVIEW_SOURCE, source_id__in=interview_ids)
     )
     Notification.objects.filter(
         stamped, recipient_email__isnull=False, deleted_at__isnull=True

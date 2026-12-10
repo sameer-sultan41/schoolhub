@@ -7,6 +7,9 @@ acting user's own permissions, so it needs a key of its own (D11).
 `admissions.campaign.view` is the read key §4 left implicit: the campaign list and
 seat-fill progress serve both the campaign managers and the report readers.
 
+`admissions.interview.view` is the interview list's read key, also left implicit: the
+interview roles and the report readers (the principal reviews scores before approving).
+
 `admissions.decision.approve` defaults to the roles that do not draft: the CHECK on
 `admission_decisions` refuses an approver who drafted the decision anyway.
 """
@@ -20,6 +23,7 @@ APPROVERS = ("principal", "school_admin")
 ENROLLERS = ("school_admin", "admission_staff")
 REPORT_READERS = ("admission_staff", "school_admin", "school_owner", "principal")
 CAMPAIGN_READERS = tuple(dict.fromkeys(CAMPAIGN_MANAGERS + REPORT_READERS))
+INTERVIEW_READERS = tuple(dict.fromkeys(ADMISSION_STAFF + REPORT_READERS))
 
 registry.register(
     "admissions.campaign.view", "View admission campaigns and seat fill.", CAMPAIGN_READERS
@@ -61,6 +65,9 @@ registry.register(
     ADMISSION_STAFF,
 )
 
+registry.register(
+    "admissions.interview.view", "View interviews and their results.", INTERVIEW_READERS
+)
 registry.register("admissions.interview.create", "Schedule an interview.", ADMISSION_STAFF)
 registry.register(
     "admissions.interview.update", "Reschedule an interview or record its result.", ADMISSION_STAFF

@@ -514,6 +514,8 @@ SPECTACULAR_SETTINGS = {
         "TextDirectionEnum": "apps.website_cms.constants.TextDirection",
         # An application's `status`, on `/applications` and on the draft a lead `:convert` returns.
         "ApplicationStatusEnum": "apps.admissions.models.ApplicationStatus",
+        # An interview's `status`, on `/interviews` and in the `:record-result` body.
+        "InterviewStatusEnum": "apps.admissions.models.InterviewStatus",
     },
 }
 
@@ -651,6 +653,7 @@ CELERY_TASK_ROUTES = {
     "apps.admissions.tasks.notify_enquiry_received": {"queue": "transactional"},
     "apps.admissions.tasks.notify_application_submitted": {"queue": "transactional"},
     "apps.admissions.tasks.notify_document_rejected": {"queue": "transactional"},
+    "apps.admissions.tasks.notify_interview_scheduled": {"queue": "transactional"},
 }
 # An unrouted task goes to a queue the workers consume. Celery's own default, "celery",
 # is consumed by nothing here, so an unrouted task would wait on it forever.

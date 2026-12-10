@@ -8711,6 +8711,319 @@ paths:
       responses:
         '202':
           description: '{''data'': {''job_id'': str, ''status'': ''queued''}}'
+  /api/v1/interviews:
+    get:
+      operationId: interviews_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: query
+        name: application
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: interviewer
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - canceled
+          - completed
+          - no_show
+          - rescheduled
+          - scheduled
+        description: |-
+          * `scheduled` - Scheduled
+          * `completed` - Completed
+          * `no_show` - No-show
+          * `canceled` - Canceled
+          * `rescheduled` - Rescheduled
+      tags:
+      - interviews
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInterviewList'
+          description: ''
+    post:
+      operationId: interviews_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      tags:
+      - interviews
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleInterview'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ScheduleInterview'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ScheduleInterview'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Interview'
+          description: ''
+  /api/v1/interviews/{id}:
+    get:
+      operationId: interviews_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this interview.
+        required: true
+      tags:
+      - interviews
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Interview'
+          description: ''
+  /api/v1/interviews/{id}:cancel:
+    post:
+      operationId: interviews_:cancel_create
+      description: '`POST /interviews/{id}:cancel`.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - interviews
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Interview'
+          description: ''
+  /api/v1/interviews/{id}:record-result:
+    post:
+      operationId: interviews_:record_result_create
+      description: '`POST /interviews/{id}:record-result` — `completed` or `no_show`.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - interviews
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordResult'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RecordResult'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RecordResult'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Interview'
+          description: ''
+  /api/v1/interviews/{id}:reschedule:
+    post:
+      operationId: interviews_:reschedule_create
+      description: '`POST /interviews/{id}:reschedule` — the old booking is kept as
+        `rescheduled`.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - interviews
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RescheduleInterview'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RescheduleInterview'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RescheduleInterview'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Interview'
+          description: ''
   /api/v1/jobs/{id}:
     get:
       operationId: jobs_retrieve
@@ -26614,6 +26927,107 @@ components:
       required:
       - payment_id
       - redirect_url
+    Interview:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        application_id:
+          type: string
+          format: uuid
+          readOnly: true
+        application_no:
+          type: string
+          readOnly: true
+        applicant_name:
+          type: string
+          readOnly: true
+        scheduled_at:
+          type: string
+          format: date-time
+          readOnly: true
+        duration_minutes:
+          type: integer
+          readOnly: true
+        mode:
+          allOf:
+          - $ref: '#/components/schemas/ModeEnum'
+          readOnly: true
+        location:
+          type: string
+          readOnly: true
+          description: Room name or meeting URL.
+        interviewer_id:
+          type: string
+          format: uuid
+          readOnly: true
+        interviewer_name:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/InterviewStatusEnum'
+          readOnly: true
+        score:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        recommendation:
+          allOf:
+          - $ref: '#/components/schemas/RecommendationEnum'
+          readOnly: true
+        remarks:
+          type: string
+          readOnly: true
+        rescheduled_from_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - applicant_name
+      - application_id
+      - application_no
+      - created_at
+      - duration_minutes
+      - id
+      - interviewer_id
+      - interviewer_name
+      - location
+      - mode
+      - recommendation
+      - remarks
+      - rescheduled_from_id
+      - scheduled_at
+      - score
+      - status
+      - updated_at
+    InterviewStatusEnum:
+      enum:
+      - scheduled
+      - completed
+      - no_show
+      - canceled
+      - rescheduled
+      type: string
+      description: |-
+        * `scheduled` - Scheduled
+        * `completed` - Completed
+        * `no_show` - No-show
+        * `canceled` - Canceled
+        * `rescheduled` - Rescheduled
     InvitationAccept:
       type: object
       properties:
@@ -28020,6 +28434,14 @@ components:
           maxLength: 64
       required:
       - mfa_token
+    ModeEnum:
+      enum:
+      - in_person
+      - online
+      type: string
+      description: |-
+        * `in_person` - In person
+        * `online` - Online
     MyRegister:
       type: object
       description: One register the caller marks on a date. The period fields are
@@ -29556,6 +29978,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/House'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedInterviewList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Interview'
         meta:
           type: object
           properties:
@@ -35693,6 +36136,16 @@ components:
       - pdf_file
       - receipt_no
       - student_name
+    RecommendationEnum:
+      enum:
+      - recommend
+      - hold
+      - reject
+      type: string
+      description: |-
+        * `recommend` - Recommend
+        * `hold` - Hold
+        * `reject` - Reject
     RecordPayment:
       type: object
       description: ⚿ `POST /payments` — money in, at a counter or by bank transfer.
@@ -35714,6 +36167,23 @@ components:
       - amount
       - fee_invoice
       - method
+    RecordResult:
+      type: object
+      description: '`POST /interviews/{id}:record-result`.'
+      properties:
+        status:
+          $ref: '#/components/schemas/InterviewStatusEnum'
+        score:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        recommendation:
+          $ref: '#/components/schemas/RecommendationEnum'
+        remarks:
+          type: string
+      required:
+      - status
     RefreshResponse:
       type: object
       description: |-
@@ -36070,6 +36540,28 @@ components:
       - amount
       - payment
       - reason
+    RescheduleInterview:
+      type: object
+      description: '`POST /interviews/{id}:reschedule`: a new time; anything left
+        out is carried over.'
+      properties:
+        scheduled_at:
+          type: string
+          format: date-time
+        interviewer_id:
+          type: string
+          format: uuid
+        duration_minutes:
+          type: integer
+          maximum: 480
+          minimum: 5
+        mode:
+          $ref: '#/components/schemas/ModeEnum'
+        location:
+          type: string
+          maxLength: 160
+      required:
+      - scheduled_at
     ResolveGatewayIssue:
       type: object
       properties:
@@ -36514,6 +37006,36 @@ components:
           default: true
       required:
       - provider
+    ScheduleInterview:
+      type: object
+      description: '`POST /interviews`.'
+      properties:
+        application_id:
+          type: string
+          format: uuid
+        interviewer_id:
+          type: string
+          format: uuid
+        scheduled_at:
+          type: string
+          format: date-time
+        duration_minutes:
+          type: integer
+          maximum: 480
+          minimum: 5
+          default: 30
+        mode:
+          allOf:
+          - $ref: '#/components/schemas/ModeEnum'
+          default: in_person
+        location:
+          type: string
+          default: ''
+          maxLength: 160
+      required:
+      - application_id
+      - interviewer_id
+      - scheduled_at
     Scholarship:
       type: object
       description: An award whose `status` follows `SCHOLARSHIP_TRANSITIONS`.

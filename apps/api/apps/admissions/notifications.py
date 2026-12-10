@@ -11,15 +11,20 @@ Applicant messages go to `Recipient(email=application.guardian_email)` (ADR-0042
 are skipped when the application has no email. They use triggers of their own, never
 shared with staff, so a staff render never sees the applicant's context (D3), and no
 context ever carries an applicant token (D5). Each is stamped with its source
-(`application`, or `application_document` for a rejection), so `soft_delete_application`
-can find them (ADR-0042 §8) and a redelivered task can tell it already ran.
+(`application`, `application_document` for a rejection, `interview` for an interview), so
+`soft_delete_application` can find them (ADR-0042 §8) and a redelivered task can tell it
+already ran.
+
+`admissions.interview-scheduled` is the one trigger §12 gives both the applicant and the
+interviewer. Each gets its own `notify()` call, and the context holds only the interview's
+own facts, so neither render carries anything the other should not see.
 """
 
 from __future__ import annotations
 
 from zoneinfo import ZoneInfo
 
-from apps.admissions.models import Application, ApplicationDocument, Enquiry, Lead
+from apps.admissions.models import Application, ApplicationDocument, Enquiry, Interview, Lead
 from core.notifications.catalog import registry as catalog
 from core.notifications.models import Notification, NotificationCategory, NotificationChannel
 from core.notifications.services import Recipient, notify, role_recipients
@@ -31,12 +36,15 @@ FOLLOWUP_DUE = "admissions.followup-due"
 APPLICATION_SUBMITTED = "admissions.application-submitted"
 APPLICATION_RECEIVED = "admissions.application-received"
 DOCUMENT_REJECTED = "admissions.document-rejected"
+INTERVIEW_SCHEDULED = "admissions.interview-scheduled"
 
 ENQUIRY_SOURCE = "enquiry"
 LEAD_SOURCE = "lead"
 APPLICATION_SOURCE = "application"
 # A rejection is stamped with its document, so a redelivered task notifies once per document.
 DOCUMENT_SOURCE = "application_document"
+# Per interview, not per application: a rescheduled interview is announced again.
+INTERVIEW_SOURCE = "interview"
 #: Who hears about an enquiry or a follow-up nobody owns (§12: `admission_staff`/`reception`).
 UNOWNED_RECIPIENT_ROLES = ("admission_staff", "reception")
 #: Who hears about a submitted application (§12).
@@ -55,6 +63,14 @@ _DOCUMENT_VARS = {
     "applicant.name",
     "document.type",
     "document.reason",
+    "school.name",
+}
+_INTERVIEW_VARS = {
+    "application.number",
+    "applicant.name",
+    "interview.at",
+    "interview.mode",
+    "interview.location",
     "school.name",
 }
 
@@ -160,6 +176,28 @@ for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
             "again from the school's admissions tracking page."
         ),
         variables=_DOCUMENT_VARS,
+    )
+
+# Email (and in-app for the interviewer); SMS is §12's third channel and has no adapter yet.
+catalog.register(
+    INTERVIEW_SCHEDULED,
+    template_code=INTERVIEW_SCHEDULED,
+    category=NotificationCategory.GENERAL,
+    channels={NotificationChannel.EMAIL},
+    variables=_INTERVIEW_VARS,
+    description="An admission interview was booked, for the applicant and the interviewer.",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
+    templates.register(
+        INTERVIEW_SCHEDULED,
+        channel=_channel,
+        subject="Admission interview for {{ applicant.name }}: {{ interview.at }}",
+        body=(
+            "{{ school.name }} has booked an admission interview for {{ applicant.name }} "
+            "(application {{ application.number }}) on {{ interview.at }}, "
+            "{{ interview.mode }}. Location: {{ interview.location }}."
+        ),
+        variables=_INTERVIEW_VARS,
     )
 
 
@@ -299,3 +337,41 @@ def notify_document_rejected(document: ApplicationDocument) -> None:
         source_type=DOCUMENT_SOURCE,
         source_id=document.pk,
     )
+
+
+def interview_already_notified(interview: Interview) -> bool:
+    """As `document_rejection_already_notified`, per interview: a booking is announced once."""
+    return Notification.objects.filter(
+        event_key=INTERVIEW_SCHEDULED, source_type=INTERVIEW_SOURCE, source_id=interview.pk
+    ).exists()
+
+
+def notify_interview_scheduled(interview: Interview) -> None:
+    """The applicant by email (skipped without one), the interviewer in-app and by email.
+
+    The time is rendered in the school's timezone; no context carries a token (D5).
+    """
+    application = interview.application
+    tenant = application.tenant
+    at = interview.scheduled_at.astimezone(ZoneInfo(tenant.timezone))
+    context = {
+        "application.number": application.application_no,
+        "applicant.name": application.applicant_name,
+        "interview.at": f"{at:%d %b %Y %H:%M} ({tenant.timezone})",
+        "interview.mode": interview.get_mode_display(),
+        "interview.location": interview.location or "to be confirmed",
+        "school.name": tenant.name,
+    }
+    audiences = [_applicant(application)]
+    if interview.interviewer.user_id is not None:
+        audiences.append([Recipient(user_id=interview.interviewer.user_id)])
+    for recipients in audiences:
+        if recipients:
+            notify(
+                INTERVIEW_SCHEDULED,
+                tenant_id=application.tenant_id,
+                recipients=recipients,
+                context=dict(context),
+                source_type=INTERVIEW_SOURCE,
+                source_id=interview.pk,
+            )

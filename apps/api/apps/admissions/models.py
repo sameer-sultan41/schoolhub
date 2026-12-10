@@ -509,10 +509,31 @@ class Interview(TenantOwnedModel):
     recommendation = models.CharField(
         max_length=15, choices=Recommendation.choices, blank=True, default=""
     )
+    rescheduled_from = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="The `rescheduled` row this one replaced; null for a first booking.",
+    )
 
     class Meta:
         db_table = "interviews"
         ordering = ["scheduled_at"]
+        constraints = [
+            # One live booking per application: a new time goes through `:reschedule`.
+            models.UniqueConstraint(
+                fields=["application"],
+                condition=models.Q(status=InterviewStatus.SCHEDULED, deleted_at__isnull=True),
+                name="interviews_one_scheduled_per_application",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(status=InterviewStatus.COMPLETED)
+                | (models.Q(score__isnull=False) & _reason_given("recommendation")),
+                name="interviews_completed_has_score_and_recommendation",
+            ),
+        ]
         indexes = [
             models.Index(fields=["tenant", "application"], name="interviews_application_idx"),
             models.Index(
