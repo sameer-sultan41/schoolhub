@@ -299,6 +299,25 @@ class LateResolutionTests(StaffLeaveAPITestCase):
         self.assertEqual(self.balance(year=self.old_year).pending_days, Decimal("2.0"))
         self.assertEqual(self.carried(), Decimal("10.0"))
 
+    def test_notice_failure_does_not_fail_the_late_decision(self) -> None:
+        """The close is part of the decision (ruling 29); its notice is not. A real database
+        error (L131), so only a savepoint keeps the decision's transaction usable."""
+        self.close()
+
+        def division_by_zero(*args, **kwargs):
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1/0")
+
+        with mock.patch(
+            "apps.hr_leave.leave_balances.year_close._announce", side_effect=division_by_zero
+        ) as announce:
+            response = self.act(self.approver, self.request, "reject")
+
+        announce.assert_called_once()
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(self.reload(self.request.pk).status, LeaveStatus.REJECTED)
+        self.assertEqual(self.carried(), Decimal("12.0"))
+
     def test_decision_in_an_open_year_does_not_close(self) -> None:
         current = self.submitted()
         with mock.patch("apps.hr_leave.leave_requests.services.close_year_for_balance") as close:

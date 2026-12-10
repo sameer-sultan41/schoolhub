@@ -1403,14 +1403,17 @@ def decide_leave_step(
 ) -> LeaveRequest:
     """One step of §7.2's chain. Approving the last step approves the request.
 
-    Three rules hold here rather than in the viewset, because the same three have
+    Four rules hold here rather than in the viewset, because the same four have
     to hold when hr-leave decides a staff request through its own endpoint:
 
     1. **The approver is not the submitter** (§11, RBAC §2.4).
-    2. **No approver decides two levels of the same request.** Without this the
+    2. **The approver is not the subject.** HR may file a staff request on someone's
+       behalf, so the submitter rule alone would let that person decide their own
+       leave (hr-leave §11, lesson L25).
+    3. **No approver decides two levels of the same request.** Without this the
        escalation threshold means nothing — the class teacher who approved level
        1 could approve level 2 and the second opinion would be their own.
-    3. **A rejection ends the request outright**, at whatever level it happens.
+    4. **A rejection ends the request outright**, at whatever level it happens.
        §7.2's flowchart has one arrow out of a rejection and it goes to
        "Rejected + notification"; there is no partial rejection to represent.
 

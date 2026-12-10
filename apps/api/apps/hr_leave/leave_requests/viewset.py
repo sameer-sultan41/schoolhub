@@ -316,11 +316,19 @@ class StaffLeaveRequestViewSet(
                 requests=found, actor_id=request.user.pk, note=body.validated_data.get("note")
             )
         }
+        note = body.validated_data.get("note")
         for leave_request in found:
             outcome = outcomes[leave_request.pk]["outcome"]
             if outcome in (LeaveStatus.APPROVED, LeaveStatus.PENDING):
                 record_audit(
-                    request, "approve", leave_request, after={"status": outcome, "bulk": True}
+                    request,
+                    "approve",
+                    leave_request,
+                    before={
+                        "status": leave_request.status,
+                        "current_approval_level": leave_request.current_approval_level,
+                    },
+                    after={"status": outcome, "note": note, "bulk": True},
                 )
         results = [
             outcomes.get(pk) or {"id": pk, "outcome": "not_found", "code": None, "message": None}

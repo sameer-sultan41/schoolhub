@@ -53,6 +53,8 @@ from core.rbac.models import RecordScope
 from core.rbac.registry import registry
 from core.tenancy.context import tenant_context
 
+ELIGIBILITY = "apps.hr_leave.leave_requests.eligibility.staff_step_eligibility"
+
 
 class SubmitTests(StaffLeaveAPITestCase):
     def test_insufficient_balance_refused(self) -> None:
@@ -351,6 +353,36 @@ class QueueTests(StaffLeaveAPITestCase):
         self.assertEqual(len(rows), 4)
         self.assertEqual(with_four, with_three)
 
+    def test_awaiting_me_narrows_by_the_approve_scope_in_sql(self) -> None:
+        """Only rows the caller's approve scope can reach are checked one by one; a caller with
+        no approve key is checked only against steps assigned to them."""
+        with tenant_context(self.tenant.id):
+            other_campus = CampusFactory(tenant=self.tenant)
+        far_user = self.make_user(CREATE)
+        self.make_staff(far_user, campus=other_campus)
+        here = self.submitted()
+        self.submitted(far_user)
+        campus_approver = self.make_user(
+            APPROVE, CREATE, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk
+        )
+        keyless = self.make_user(CREATE)
+
+        with (
+            tenant_context(self.tenant.id),
+            mock.patch(ELIGIBILITY, wraps=eligibility.staff_step_eligibility) as checked,
+        ):
+            campus_queue = eligibility.decidable_request_ids(
+                services.staff_requests(), campus_approver.pk
+            )
+            examined = {call.args[1].pk for call in checked.call_args_list}
+            checked.reset_mock()
+            keyless_queue = eligibility.decidable_request_ids(services.staff_requests(), keyless.pk)
+
+        self.assertEqual(campus_queue, [here.pk])
+        self.assertEqual(examined, {here.pk})
+        self.assertEqual(keyless_queue, [])
+        checked.assert_not_called()
+
     def test_bulk_approve_reports_per_item(self) -> None:
         approver_staff_user = self.make_user(APPROVE, CREATE)
         self.make_staff(approver_staff_user)
@@ -374,6 +406,11 @@ class QueueTests(StaffLeaveAPITestCase):
         self.assertEqual(self.reload(theirs.pk).status, LeaveStatus.APPROVED)
         self.assertEqual(self.reload(own.pk).status, LeaveStatus.PENDING)
         self.assertEqual(self.balance().used_days, Decimal("3.0"))
+        with tenant_context(self.tenant.id):
+            audit = AuditLog.objects.get(action="approve", resource_id=theirs.pk)
+            self.assertFalse(AuditLog.objects.filter(action="approve", resource_id=own.pk).exists())
+        self.assertEqual(audit.before, {"status": "pending", "current_approval_level": 1})
+        self.assertEqual(audit.after, {"status": "approved", "note": "Fine.", "bulk": True})
 
     def test_bulk_approve_locks_in_staff_id_order(self) -> None:
         """Decision 7: two bulk approvals over the same people cannot deadlock, because each
@@ -385,21 +422,22 @@ class QueueTests(StaffLeaveAPITestCase):
             requests.append(self.submitted(user))
         newest_first = sorted(requests, key=lambda row: row.staff_id, reverse=True)
 
-        self.as_user(self.approver)
-        with mock.patch(
-            "apps.hr_leave.leave_requests.services.staff_leave_lock", wraps=staff_leave_lock
-        ) as lock:
-            response = self.client.post(
-                f"{URL}:bulk-approve",
-                {"ids": [str(row.pk) for row in newest_first]},
-                format="json",
+        # The service, not the endpoint: the endpoint reads the rows back in its own order,
+        # which could match `staff_id` order by chance and hide a missing sort.
+        with (
+            tenant_context(self.tenant.id),
+            mock.patch(
+                "apps.hr_leave.leave_requests.services.staff_leave_lock", wraps=staff_leave_lock
+            ) as lock,
+        ):
+            outcomes = services.bulk_approve(
+                requests=newest_first, actor_id=self.approver.pk, note=None
             )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         locked = [call.args[0] for call in lock.call_args_list]
         self.assertEqual(locked, sorted(row.staff_id for row in requests))
-        outcomes = {row["outcome"] for row in response.json()["data"]["results"]}
-        self.assertEqual(outcomes, {LeaveStatus.APPROVED})
+        self.assertNotEqual(locked, [row.staff_id for row in newest_first])
+        self.assertEqual({row["outcome"] for row in outcomes}, {LeaveStatus.APPROVED})
 
     def test_bulk_approve_takes_at_most_fifty(self) -> None:
         self.as_user(self.approver)
