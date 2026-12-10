@@ -591,7 +591,8 @@ class NotificationTests(StaffLeaveAPITestCase):
 
         request = self.submitted(self.hr, staff_id=str(principal_staff.pk))
 
-        self.assertEqual(self.steps(request), [(1, "any", "pending")])
+        # The chain's own step skips (no one); the fallback `any` step has no one either.
+        self.assertEqual(self.steps(request), [(1, "any", "skipped"), (2, "any", "pending")])
         self.assertEqual(self.recipients(LEAVE_SUBMITTED, request), set())
         told = self.recipients(LEAVE_UNASSIGNED, request)
         self.assertEqual(told, {other_hr.pk})
