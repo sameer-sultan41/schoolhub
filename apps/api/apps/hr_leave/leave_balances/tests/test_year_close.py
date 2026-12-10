@@ -227,7 +227,8 @@ class FailureIsolationTests(YearCloseTestCase):
                 period_end=YEAR.end,
             )
             # The order `close_year` processes them in.
-            self.first, self.second = LeaveBalance.objects.order_by("pk")
+            ended = LeaveBalance.objects.filter(period_start=YEAR.start)
+            self.first, self.second = ended.order_by("pk")
 
     def close_failing(self, *failing):
         real = year_close._close_balance
