@@ -41,7 +41,8 @@ class LeaveTypeViewSet(TenantModelViewSet):
     filterset_class = LeaveTypeFilterSet
     search_fields = ["name", "code"]
     ordering_fields = ["name", "code"]
-    # School-wide configuration with no campus dimension, like `/classes`.
+    # School-wide configuration with no campus dimension, like `/classes`. Left at the mixin's
+    # `campus_id` default, a campus-scoped caller would get a `FieldError` (no such column).
     scope_campus_field = None
     # Reads and writes alike: the leave tables are attendance's, so attendance must be on.
     # The per-action gate adds HR for a type that serves staff.

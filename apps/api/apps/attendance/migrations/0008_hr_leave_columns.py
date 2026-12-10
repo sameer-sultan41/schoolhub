@@ -1,4 +1,4 @@
-"""Columns `hr_leave` needs on the leave tables (hr-leave.md §15, ADR-0041).
+"""Columns `hr_leave` needs on the leave tables (hr-leave.md §15, ADR-0044).
 
 No new table, so no new RLS. Four changes:
 

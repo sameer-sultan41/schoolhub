@@ -2946,7 +2946,7 @@ def build_report_rows(
     carries a `campus_id` of its own — an invoice's campus is its student's, an
     expense's is on the row. Left at `scope_queryset`'s default, every
     campus-scoped caller would get a `FieldError`, which is the bug
-    `LeaveTypeViewSet` documents.
+    `apps/hr_leave/leave_types/viewset.py` documents.
 
     `income-vs-expense` and `trial-balance` go through `_ledger_report_queryset`
     below rather than a bare `scope_queryset` call — see its docstring for why
