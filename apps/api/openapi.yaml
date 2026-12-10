@@ -26805,8 +26805,10 @@ components:
       - username
     MergeEnquiry:
       type: object
-      description: '`POST /enquiries/{id}:merge` body: the duplicate to fold into
-        this enquiry.'
+      description: |-
+        `POST /enquiries/{id}:merge` body: the duplicate to fold into this enquiry.
+
+        The view resolves `drop_id` through its own record-scoped queryset (ADR-0031).
       properties:
         drop_id:
           type: string

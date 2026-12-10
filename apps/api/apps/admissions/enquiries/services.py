@@ -13,11 +13,12 @@ from django.db import transaction
 from django.db.models import Q
 from rest_framework.exceptions import ValidationError
 
-from apps.admissions.contacts import assert_staff_user, normalize_phone
+from apps.admissions.contacts import assert_staff_user
 from apps.admissions.leads.services import create_lead
 from apps.admissions.models import Enquiry, EnquiryStatus, Lead
 from apps.admissions.tasks import notify_enquiry_received
 from core.api.exceptions import Conflict, DomainRuleViolation
+from core.contacts.phones import normalize_phone
 
 EDITABLE_FIELDS = (
     "admission_campaign",

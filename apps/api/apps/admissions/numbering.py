@@ -3,13 +3,22 @@
 The pattern is the school's `TenantSettings.academic["application_number_pattern"]`,
 rendered by the shared `core.tenancy.numbering` helpers, with its own sequence scope so
 application numbers never share a counter with student admission numbers.
+
+No settings endpoint validates this key yet, so the generator does. An unknown token, a
+pattern with no `{seq}` (every number would be the same) and a number longer than
+`applications.application_no` are each a 422 on the setting.
 """
 
 from __future__ import annotations
 
 import datetime
+import re
 import uuid
 
+from django.db.models import Field
+
+from apps.admissions.models import Application
+from core.api.exceptions import DomainRuleViolation
 from core.tenancy.models import TenantSettings
 from core.tenancy.numbering import assert_pattern_tokens_valid, render_pattern, render_series
 from core.tenancy.sequences import allocate_number
@@ -18,13 +27,35 @@ PATTERN_SETTING = "application_number_pattern"
 DEFAULT_PATTERN = "APP-{year}-{seq:05d}"
 SEQUENCE_SCOPE = "application_number"
 
+_SEQ_TOKEN = re.compile(r"\{seq(?::0\d+d)?\}")
 
-def allocate_application_number(*, tenant_id: uuid.UUID, on_date: datetime.date) -> str:
-    """Reserve the next number. Runs inside the transaction that inserts the application."""
+
+def application_number_pattern(*, tenant_id: uuid.UUID) -> str:
+    """The school's pattern, checked; the default when it set none."""
     row = TenantSettings.all_tenants.filter(tenant_id=tenant_id).first()
     academic = (row.academic or {}) if row else {}
     pattern = str(academic.get(PATTERN_SETTING) or "").strip() or DEFAULT_PATTERN
     assert_pattern_tokens_valid(pattern, field=PATTERN_SETTING)
+    if not _SEQ_TOKEN.search(pattern):
+        raise DomainRuleViolation(
+            {PATTERN_SETTING: "The pattern needs a {seq} token, or every number is the same."}
+        )
+    return pattern
+
+
+def allocate_application_number(*, tenant_id: uuid.UUID, on_date: datetime.date) -> str:
+    """Reserve the next number, inside the transaction that inserts the application.
+
+    A refused number rolls its counter back with that transaction.
+    """
+    pattern = application_number_pattern(tenant_id=tenant_id)
     series = render_series(pattern, on_date=on_date)
     sequence = allocate_number(scope=SEQUENCE_SCOPE, series=series, tenant_id=tenant_id)
-    return render_pattern(pattern, seq=sequence, on_date=on_date)
+    number = render_pattern(pattern, seq=sequence, on_date=on_date)
+    column = Application._meta.get_field("application_no")
+    limit = column.max_length if isinstance(column, Field) else None
+    if limit is not None and len(number) > limit:
+        raise DomainRuleViolation(
+            {PATTERN_SETTING: f"The pattern renders numbers longer than {limit} characters."}
+        )
+    return number

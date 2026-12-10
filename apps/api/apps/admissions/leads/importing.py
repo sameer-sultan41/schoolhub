@@ -4,8 +4,8 @@ The file is parsed by the shared `core.imports.tabular`. Each row is created on 
 by `import_lead_row`, so one bad row never aborts the batch, and every refusal is
 reported as `{"row", "field", "issue"}` with the row number the user's file shows.
 
-Rows dedupe on the normalized phone: against the school's open leads, and against
-earlier rows of the same file.
+Rows dedupe on the E.164 phone (`core.contacts.phones`): against the school's open
+leads, and against earlier rows of the same file.
 """
 
 from __future__ import annotations
@@ -19,9 +19,9 @@ from django.db import DataError, IntegrityError
 from django.db.models import Field
 from rest_framework.exceptions import ValidationError
 
-from apps.admissions.contacts import normalize_phone
 from apps.admissions.leads.services import OPEN_STAGES, create_lead
 from apps.admissions.models import Lead
+from core.contacts.phones import normalize_phone
 from core.imports.tabular import ROW_NUMBER_KEY
 from core.tenancy.context import tenant_atomic
 
@@ -58,6 +58,8 @@ def import_lead_row(
     if missing:
         return error(missing[0], f"Missing required value for '{missing[0]}'.")
 
+    # Normalized first, so the length checked is the length stored.
+    values["phone"] = phone = normalize_phone(values["phone"])
     for column in _LENGTH_CHECKED_COLUMNS:
         model_field = Lead._meta.get_field(column)
         # get_field()'s return type also covers reverse relations, which have no max_length.
@@ -65,7 +67,6 @@ def import_lead_row(
         if limit is not None and len(values[column]) > limit:
             return error(column, f"Must be at most {limit} characters.")
 
-    phone = normalize_phone(values["phone"])
     if phone in seen_phones:
         return error("phone", "A lead with this phone number already exists.")
 

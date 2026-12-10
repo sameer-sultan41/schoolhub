@@ -12446,7 +12446,11 @@ export interface components {
             readonly is_restricted_principal: boolean;
             readonly impersonation: components["schemas"]["ImpersonationSummary"] | null;
         };
-        /** @description `POST /enquiries/{id}:merge` body: the duplicate to fold into this enquiry. */
+        /**
+         * @description `POST /enquiries/{id}:merge` body: the duplicate to fold into this enquiry.
+         *
+         *     The view resolves `drop_id` through its own record-scoped queryset (ADR-0031).
+         */
         MergeEnquiry: {
             /** Format: uuid */
             drop_id: string;

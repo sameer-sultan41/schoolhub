@@ -94,12 +94,11 @@ from apps.student_management.tasks import (
     generate_id_cards_task,
     import_students_task,
 )
-from core.api.exceptions import DomainRuleViolation
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantModelViewSet, TenantScopedViewSetMixin
 from core.files.serializers import AttachmentDownloadSerializer
 from core.idempotency.services import replay_or_execute
-from core.imports.tabular import count_rows
+from core.imports.tabular import count_rows, read_import_file
 from core.jobs.services import create_job, enqueue_job
 from core.rbac.permissions import holds_key_for, route_permission, scope_queryset
 from core.tenancy.quotas import QUOTA_EXCEEDED_RESPONSE, assert_room
@@ -950,12 +949,6 @@ class StudentTransferViewSet(
         )
 
 
-# A CSV/.xlsx import file, read once into a job payload rather than served
-# back out — see StudentImportRequestSerializer's docstring. 5 MB comfortably
-# covers a multi-thousand-row spreadsheet.
-_MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024
-
-
 class StudentImportViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
     """`POST /student-imports` -> `202` + job (module doc §16, §8's migration
 
@@ -983,11 +976,7 @@ class StudentImportViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
         payload.is_valid(raise_exception=True)
         upload = payload.validated_data["file"]
 
-        content = upload.read()
-        if len(content) > _MAX_IMPORT_FILE_BYTES:
-            raise DomainRuleViolation(
-                {"file": f"Import file exceeds the {_MAX_IMPORT_FILE_BYTES}-byte limit."}
-            )
+        content = read_import_file(upload)
 
         rows = count_rows(filename=upload.name, data=content)
         if rows:
