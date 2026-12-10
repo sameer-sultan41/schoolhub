@@ -47,9 +47,12 @@ class EnquirySerializer(serializers.ModelSerializer):
 
 
 class MergeEnquirySerializer(serializers.Serializer):
-    """`POST /enquiries/{id}:merge` body: the duplicate to fold into this enquiry."""
+    """`POST /enquiries/{id}:merge` body: the duplicate to fold into this enquiry.
 
-    drop_id = serializers.PrimaryKeyRelatedField(queryset=Enquiry.objects, source="drop")
+    The view resolves `drop_id` through its own record-scoped queryset (ADR-0031).
+    """
+
+    drop_id = serializers.UUIDField()
 
 
 class ConvertEnquirySerializer(serializers.Serializer):

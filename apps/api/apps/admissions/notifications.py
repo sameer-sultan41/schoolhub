@@ -163,7 +163,7 @@ for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
 def _owner_or_front_desk(tenant_id, owner_id) -> list[Recipient]:
     if owner_id is not None:
         return [Recipient(user_id=owner_id)]
-    return role_recipients(tenant_id, UNOWNED_RECIPIENT_ROLES)
+    return front_desk_recipients(tenant_id)
 
 
 def enquiry_already_notified(enquiry: Enquiry) -> bool:
@@ -191,9 +191,18 @@ def notify_enquiry_received(enquiry: Enquiry) -> None:
     )
 
 
-def notify_follow_up_due(lead: Lead) -> None:
-    """One reminder for the lead's current `next_follow_up_at`; the sweep stamps it (D10)."""
-    recipients = _owner_or_front_desk(lead.tenant_id, lead.assigned_to)
+def front_desk_recipients(tenant_id) -> list[Recipient]:
+    """Who hears about an unowned enquiry or lead; a sweep reads it once per tenant."""
+    return role_recipients(tenant_id, UNOWNED_RECIPIENT_ROLES)
+
+
+def notify_follow_up_due(lead: Lead, *, front_desk: list[Recipient]) -> None:
+    """One reminder for the lead's current `next_follow_up_at`; the sweep stamps it (D10).
+
+    ``front_desk`` is `front_desk_recipients(tenant)`, used when the lead has no owner.
+    """
+    owner = lead.assigned_to
+    recipients = [Recipient(user_id=owner)] if owner is not None else front_desk
     if not recipients or lead.next_follow_up_at is None:
         return
     due = lead.next_follow_up_at.astimezone(ZoneInfo(lead.tenant.timezone))

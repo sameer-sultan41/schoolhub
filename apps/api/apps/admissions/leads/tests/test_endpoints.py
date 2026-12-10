@@ -237,6 +237,23 @@ class LeadConversionTests(LeadTestCase):
         self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
         self.assertEqual(self.error_fields(response), {"application_number_pattern"})
 
+    def test_an_application_number_pattern_needs_a_seq_token_and_must_fit(self) -> None:
+        from core.tenancy.models import TenantSettings
+
+        for pattern in ("APP-{year}", "APPLICATION-NUMBER-{year}-{seq:020d}"):
+            with self.subTest(pattern=pattern):
+                TenantSettings.all_tenants.update_or_create(
+                    tenant=self.tenant,
+                    defaults={"academic": {"application_number_pattern": pattern}},
+                )
+                lead = self.make_convertible_lead()
+
+                response = self.convert(lead)
+
+                self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+                self.assertEqual(self.error_fields(response), {"application_number_pattern"})
+                self.assertEqual(self.reload(lead).stage, LeadStage.NEW)
+
     def test_convert_twice_is_409(self) -> None:
         lead = self.make_convertible_lead()
 

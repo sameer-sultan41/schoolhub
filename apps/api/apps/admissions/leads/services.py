@@ -7,6 +7,7 @@ application's submission (PR C), so staff never set either directly.
 
 from __future__ import annotations
 
+import logging
 import uuid
 
 from django.db import transaction
@@ -15,7 +16,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.admissions.campaigns.services import campaign_is_open, class_admission_error
-from apps.admissions.contacts import assert_staff_user, normalize_phone
+from apps.admissions.contacts import assert_staff_user
 from apps.admissions.models import (
     AdmissionCampaign,
     Application,
@@ -28,6 +29,9 @@ from apps.admissions.models import (
 from apps.admissions.numbering import allocate_application_number
 from apps.school_organization.models import Class
 from core.api.exceptions import Conflict, DomainRuleViolation
+from core.contacts.phones import normalize_phone
+
+logger = logging.getLogger(__name__)
 
 #: Fields a write may set; `stage` and `lost_reason` follow their own rules below.
 EDITABLE_FIELDS = (
@@ -197,9 +201,10 @@ def remind_tenant_follow_ups(tenant_id: uuid.UUID) -> int:
     `follow_up_reminded_at` is stamped in the same transaction as the notification, and
     `update_lead` clears it when `next_follow_up_at` moves, so each due time is reminded
     exactly once (D10). Locked rows are skipped: an overlapping sweep leaves them to the
-    one holding them.
+    one holding them. A lead whose reminder fails is logged and left unstamped, so the
+    next sweep retries it; the rest are still reminded.
     """
-    from apps.admissions.notifications import notify_follow_up_due
+    from apps.admissions.notifications import front_desk_recipients, notify_follow_up_due
 
     now = timezone.now()
     due = (
@@ -214,10 +219,17 @@ def remind_tenant_follow_ups(tenant_id: uuid.UUID) -> int:
         .select_for_update(of=("self",), skip_locked=True)
         .order_by("next_follow_up_at")
     )
+    front_desk = front_desk_recipients(tenant_id)
     reminded = 0
     for lead in due:
-        notify_follow_up_due(lead)
-        lead.follow_up_reminded_at = now
-        lead.save(update_fields=["follow_up_reminded_at"])
+        try:
+            # A savepoint per lead: one failure rolls back only its own reminder.
+            with transaction.atomic():
+                notify_follow_up_due(lead, front_desk=front_desk)
+                lead.follow_up_reminded_at = now
+                lead.save(update_fields=["follow_up_reminded_at"])
+        except Exception:
+            logger.exception("Follow-up reminder failed for lead %s", lead.pk)
+            continue
         reminded += 1
     return reminded

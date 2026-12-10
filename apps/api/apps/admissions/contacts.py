@@ -1,23 +1,14 @@
-"""Contact details and staff owners shared by enquiries and leads.
+"""Staff owners shared by enquiries and leads.
 
-Both resources dedupe on a phone number and name a staff owner (`handled_by`,
-`assigned_to`) as a bare `users(id)`, so the two rules live here once.
+Both resources name a staff owner (`handled_by`, `assigned_to`) as a bare `users(id)`,
+so the check lives here once. Phones are normalized by `core.contacts.phones`.
 """
 
 from __future__ import annotations
 
-import re
 import uuid
 
 from rest_framework.exceptions import ValidationError
-
-# Spaces, dots, hyphens and brackets people type into a number; a leading `+` stays.
-_PHONE_PUNCTUATION = re.compile(r"[\s.()\-]")
-
-
-def normalize_phone(phone: str) -> str:
-    """The number as stored and compared, so "+92 300-1234567" matches "+923001234567"."""
-    return _PHONE_PUNCTUATION.sub("", phone)
 
 
 def assert_staff_user(user_id: uuid.UUID | None, *, tenant_id: uuid.UUID, field: str) -> None:

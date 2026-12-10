@@ -6,6 +6,7 @@ enquiry still succeeds, and names that enquiry in `meta.duplicate_of`.
 
 from __future__ import annotations
 
+from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
 from rest_framework.request import Request
@@ -81,7 +82,8 @@ class EnquiryViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         keep = self.get_object()
         body = MergeEnquirySerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        drop = body.validated_data["drop"]
+        # The same record scope as `keep`: an enquiry the caller cannot see is a 404.
+        drop = get_object_or_404(self.get_queryset(), pk=body.validated_data["drop_id"])
         before = self.get_serializer(keep).data
         keep = services.merge_enquiries(keep=keep, drop=drop, actor_id=request.user.pk)
         after = self.get_serializer(keep).data

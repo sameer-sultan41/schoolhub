@@ -863,6 +863,10 @@ E2E_SEED_ALLOWED = env.bool("E2E_SEED_ALLOWED", default=False)
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
+# The region a phone number written without a country code belongs to (ISO 3166-1
+# alpha-2), for `core.contacts.phones.normalize_phone`. Tenants carry no country yet,
+# and every school today is in Pakistan; a per-tenant country replaces this when one ships.
+PHONE_DEFAULT_REGION = "PK"
 USE_I18N = True
 USE_TZ = True
 

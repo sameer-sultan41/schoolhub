@@ -25,14 +25,11 @@ from apps.admissions.leads.serializers import (
 from apps.admissions.models import Lead
 from apps.admissions.tasks import import_leads_task
 from apps.admissions.views import FEATURE, STAFF_PERMISSIONS
-from core.api.exceptions import DomainRuleViolation
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
+from core.imports.tabular import read_import_file
 from core.jobs.services import create_job, enqueue_job
-
-# The same ceiling as the student import: a multi-thousand-row spreadsheet fits.
-MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024
 
 
 class LeadViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
@@ -119,11 +116,7 @@ class LeadImportViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
         payload = LeadImportRequestSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         upload = payload.validated_data["file"]
-        content = upload.read()
-        if len(content) > MAX_IMPORT_FILE_BYTES:
-            raise DomainRuleViolation(
-                {"file": f"Import file exceeds the {MAX_IMPORT_FILE_BYTES}-byte limit."}
-            )
+        content = read_import_file(upload)
 
         job = create_job(
             tenant_id=request.tenant.pk,
