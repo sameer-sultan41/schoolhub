@@ -7309,12 +7309,6 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PatchedHrSettingsUpdate'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PatchedHrSettingsUpdate'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PatchedHrSettingsUpdate'
       security:
       - jwtAuth: []
       responses:
@@ -24721,12 +24715,17 @@ components:
           allOf:
           - $ref: '#/components/schemas/AnomalyRules'
           readOnly: true
+        leave_year_locked:
+          type: boolean
+          readOnly: true
+          description: 'True once any balance exists: the leave year rule is fixed.'
       required:
       - anomaly_rules
       - coverage_min_ratio
       - default_leave_approval_chain
       - escalation_days
       - leave_year
+      - leave_year_locked
     IdCardGenerateRequest:
       type: object
       properties:

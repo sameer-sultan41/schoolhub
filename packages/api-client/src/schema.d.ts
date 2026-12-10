@@ -11338,6 +11338,8 @@ export interface components {
             /** Format: double */
             readonly coverage_min_ratio: number;
             readonly anomaly_rules: components["schemas"]["AnomalyRules"];
+            /** @description True once any balance exists: the leave year rule is fixed. */
+            readonly leave_year_locked: boolean;
         };
         IdCardGenerateRequest: {
             student_ids: string[];
@@ -23186,8 +23188,6 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": components["schemas"]["PatchedHrSettingsUpdate"];
-                "application/x-www-form-urlencoded": components["schemas"]["PatchedHrSettingsUpdate"];
-                "multipart/form-data": components["schemas"]["PatchedHrSettingsUpdate"];
             };
         };
         responses: {

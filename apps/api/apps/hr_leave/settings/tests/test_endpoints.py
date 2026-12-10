@@ -6,7 +6,7 @@ import datetime
 import uuid
 from decimal import Decimal
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import F
 from django.utils import timezone
 from rest_framework import status
@@ -30,7 +30,7 @@ from apps.hr_leave.tests.factories import (
 )
 from core.rbac.models import Role
 from core.rbac.registry import registry
-from core.tenancy.context import tenant_context
+from core.tenancy.context import TENANT_GUC, tenant_context
 from core.tenancy.features import (
     disable_refusal,
     invalidate_feature_cache,
@@ -66,6 +66,7 @@ class HrSettingsTests(HrAPITestCase):
                 "escalation_days": services.DEFAULT_ESCALATION_DAYS,
                 "coverage_min_ratio": services.DEFAULT_COVERAGE_MIN_RATIO,
                 "anomaly_rules": {},
+                "leave_year_locked": False,
             },
         )
 
@@ -200,6 +201,24 @@ class HrSettingsTests(HrAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         self.assertEqual(self.stored()["escalation_days"], 6)
 
+    def test_a_start_month_on_the_session_basis_is_no_rule_change(self) -> None:
+        """On the session basis the start month decides nothing, so it is not locked."""
+        self.make_balance_ending(timezone.localdate() + datetime.timedelta(days=30))
+
+        response = self.client.patch(
+            SETTINGS, {"leave_year": {"basis": "session", "start_month": 3}}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+
+    def test_the_read_says_whether_the_leave_year_is_locked(self) -> None:
+        before = self.client.get(SETTINGS).json()["data"]["leave_year_locked"]
+        self.make_balance_ending(timezone.localdate() + datetime.timedelta(days=30))
+
+        after = self.client.get(SETTINGS).json()["data"]["leave_year_locked"]
+
+        self.assertEqual((before, after), (False, True))
+
     def test_a_view_only_caller_cannot_patch(self) -> None:
         viewer = self.client_with(VIEW)
 
@@ -249,6 +268,37 @@ class RoleTests(HrAPITestCase):
             row = TenantSettings.objects.filter(tenant=self.tenant).first()
         self.assertNotIn("escalation_days", row.hr if row is not None else {})
 
+    def test_hr_staff_cannot_change_the_leave_year_with_a_form_body(self) -> None:
+        """A form body has no `leave_year` key, yet a nested serializer could parse one: the
+        route takes JSON only, and the check reads validated data (L132)."""
+        response = self.client_as("hr_staff").patch(
+            SETTINGS,
+            "leave_year.basis=fiscal&leave_year.start_month=1",
+            content_type="application/x-www-form-urlencoded",
+        )
+
+        self.assertIn(
+            response.status_code,
+            (status.HTTP_403_FORBIDDEN, status.HTTP_415_UNSUPPORTED_MEDIA_TYPE),
+        )
+        with tenant_context(self.tenant.id):
+            row = TenantSettings.objects.filter(tenant=self.tenant).first()
+        self.assertNotIn("leave_year", row.hr if row is not None else {})
+
+    def test_hr_staff_may_send_the_unchanged_leave_year_with_a_chain(self) -> None:
+        """A whole-object PATCH repeats the stored leave year; only a change needs the key."""
+        response = self.client_as("hr_staff").patch(
+            SETTINGS,
+            {
+                "leave_year": {"basis": "session", "start_month": 7},
+                "default_leave_approval_chain": CHAIN,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(response.json()["data"]["default_leave_approval_chain"], CHAIN)
+
     def test_it_admin_changes_the_chain_with_the_school_key(self) -> None:
         response = self.client_as("it_admin").patch(
             SETTINGS, {"default_leave_approval_chain": CHAIN}, format="json"
@@ -289,15 +339,20 @@ class ModuleGateTests(HrAPITestCase):
         self.assertEqual(disable_refusal("module.attendance", self.tenant.id), ATTENDANCE_NEEDED)
 
     def test_the_guard_reads_the_target_school_whatever_is_bound(self) -> None:
-        """The console may call the guard bound to no school or another one; the HR override
-        is RLS-protected, so the guard must bind the school it asks about (L130)."""
+        """The console binds the target school today; the guard must not depend on it. The HR
+        override is RLS-protected, so the guard binds the school it asks about (L130), and
+        hands back the caller's binding unchanged."""
         other = TenantFactory()
         invalidate_feature_cache()
 
         with tenant_context(other.pk):
             reason = attendance_disable_refusal(self.tenant.id)
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT current_setting(%s, true)", [TENANT_GUC])
+                bound = cursor.fetchone()[0]
 
         self.assertEqual(reason, ATTENDANCE_NEEDED)
+        self.assertEqual(bound, str(other.pk))
 
     def test_disabling_attendance_with_hr_off_is_allowed(self) -> None:
         disable_feature(self.tenant, "module.hr")

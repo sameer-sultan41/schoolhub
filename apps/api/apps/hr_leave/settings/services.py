@@ -14,6 +14,7 @@ import uuid
 from dataclasses import dataclass, field
 
 from django.db import models
+from rest_framework.exceptions import PermissionDenied
 
 from apps.attendance.models import LeaveBalance
 from apps.school_organization.tenant_settings import lock_settings_row
@@ -38,6 +39,9 @@ STEP_ROLE = StepKind.ROLE.value
 STEP_ANY = StepKind.ANY.value
 STEP_KINDS = tuple(StepKind.values)
 
+LEAVE_YEAR_NEEDS_SCHOOL_KEY = (
+    "Changing the leave year needs the school settings permission (school.settings.update)."
+)
 LEAVE_YEAR_LOCKED = (
     "The leave year rule is fixed once leave balances exist. Contact support to change it."
 )
@@ -127,8 +131,9 @@ def hr_settings() -> HrSettings:
     return hr_settings_from(row.hr if row is not None and isinstance(row.hr, dict) else {})
 
 
-def settings_payload(config: HrSettings) -> dict:
-    """The `/hr-settings` shape: effective values, read the way they are enforced."""
+def settings_payload(config: HrSettings, *, leave_year_locked: bool) -> dict:
+    """The `/hr-settings` shape: effective values, read the way they are enforced, and
+    whether the leave year rule can still change (`leave_year_locked`)."""
     return {
         "leave_year": {
             "basis": config.leave_year_basis,
@@ -138,37 +143,53 @@ def settings_payload(config: HrSettings) -> dict:
         "escalation_days": config.escalation_days,
         "coverage_min_ratio": config.coverage_min_ratio,
         "anomaly_rules": config.anomaly_rules,
+        "leave_year_locked": leave_year_locked,
     }
 
 
-def _leave_year_rule(config: HrSettings) -> tuple[str, int]:
-    return config.leave_year_basis, config.leave_year_start_month
+def _leave_year_rule(config: HrSettings) -> tuple[str, int | None]:
+    """What decides the leave year: the start month only counts on a fiscal basis."""
+    if config.leave_year_basis == BASIS_FISCAL:
+        return config.leave_year_basis, config.leave_year_start_month
+    return config.leave_year_basis, None
 
 
-def assert_leave_year_change_allowed(before: dict, after: dict) -> None:
-    """Refuse a new leave year rule once the school has any balance (422).
+def leave_year_rule_changes(before: dict, after: dict) -> bool:
+    """Whether the effective leave year rule of ``after`` differs from ``before``'s.
+
+    The one comparison the 403 (who may change it) and the 422 (whether it may change)
+    share, so an unchanged value sent in a whole-object PATCH passes both.
+    """
+    return _leave_year_rule(hr_settings_from(before)) != _leave_year_rule(hr_settings_from(after))
+
+
+def leave_year_locked() -> bool:
+    """True once the school has any balance: the leave year rule is then fixed.
 
     The rule is set once, before the first balance opens. Balances are keyed by
     `period_start`, so a new rule would open a second balance per staff and type with the
     full quota, and the carries of the two periods would overwrite each other. A dated switch
     that takes effect from the next year start is deferred work. The caller binds the tenant.
     """
-    if _leave_year_rule(hr_settings_from(before)) == _leave_year_rule(hr_settings_from(after)):
-        return
-    if LeaveBalance.objects.alive().exists():
-        raise DomainRuleViolation({LEAVE_YEAR_KEY: LEAVE_YEAR_LOCKED})
+    return LeaveBalance.objects.alive().exists()
 
 
 def update_hr_settings(
-    *, tenant_id: uuid.UUID, changes: dict, actor_id: uuid.UUID
+    *,
+    tenant_id: uuid.UUID,
+    changes: dict,
+    actor_id: uuid.UUID,
+    may_change_leave_year: bool,
 ) -> tuple[TenantSettings, dict, dict]:
     """Merge ``changes`` into the settings row's `hr` JSON; returns (row, before, after).
 
     Fetch-or-create under the row lock (`lock_settings_row`; provisioning may not have made
     the row yet). Only the changed keys are written, so sibling keys, including
     staff-management's, survive; the nested `leave_year` and `anomaly_rules` dicts are merged
-    rather than replaced. A leave year change is refused once the school has any balance
-    (`assert_leave_year_change_allowed`). The caller holds the transaction.
+    rather than replaced. A change to the effective leave year rule needs
+    ``may_change_leave_year`` (the caller holds `school.settings.update`; else 403) and no
+    balance yet (`leave_year_locked`; else 422). Both are decided on the locked row, after
+    validation, so no body encoding can skip them. The caller holds the transaction.
     """
     locked = lock_settings_row(tenant_id=tenant_id, actor_id=actor_id)
     before = dict(locked.hr) if isinstance(locked.hr, dict) else {}
@@ -196,7 +217,11 @@ def update_hr_settings(
             **changes[ANOMALY_KEY],
         }
 
-    assert_leave_year_change_allowed(before, after)
+    if leave_year_rule_changes(before, after):
+        if not may_change_leave_year:
+            raise PermissionDenied(LEAVE_YEAR_NEEDS_SCHOOL_KEY)
+        if leave_year_locked():
+            raise DomainRuleViolation({LEAVE_YEAR_KEY: LEAVE_YEAR_LOCKED})
     locked.hr = after
     locked.updated_by = actor_id
     locked.save(update_fields=["hr", "updated_by", "updated_at"])

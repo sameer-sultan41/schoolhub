@@ -3,8 +3,8 @@
 The `AttendanceSettingsView` pattern: a projection that writes only its own keys, under the
 row lock, and merges nested dicts. Read under `school.settings.view`, as every settings
 projection is. A write takes `school.settings.update` or `hr.settings.update` (HR's own
-fields); a write that touches `leave_year` needs `school.settings.update`, because the leave
-year is the school's calendar, set once.
+fields); a write that changes the effective leave year rule needs `school.settings.update`
+(`services.update_hr_settings` decides it on validated data, so no body encoding skips it).
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 from django.db import transaction
 from drf_spectacular.utils import extend_schema
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -46,9 +46,6 @@ def _as_stored(changes: dict) -> dict:
 
 
 SCHOOL_SETTINGS_UPDATE = "school.settings.update"
-LEAVE_YEAR_NEEDS_SCHOOL_KEY = (
-    "Changing the leave year needs the school settings permission (school.settings.update)."
-)
 
 
 class HrSettingsView(TenantScopedViewSetMixin, APIView):
@@ -58,10 +55,16 @@ class HrSettingsView(TenantScopedViewSetMixin, APIView):
     required_permission = "school.settings.view"
     required_permission_map = {"patch": AnyOf(SCHOOL_SETTINGS_UPDATE, "hr.settings.update")}
     serializer_class = HrSettingsSerializer
+    # JSON only: the leave year check reads validated data, and a form body adds nothing.
+    parser_classes = [JSONParser]
 
     @extend_schema(summary="Read the HR settings", responses={200: HrSettingsSerializer})
     def get(self, request: Request) -> Response:
-        return ActionResponse.ok(services.settings_payload(services.hr_settings()))
+        return ActionResponse.ok(
+            services.settings_payload(
+                services.hr_settings(), leave_year_locked=services.leave_year_locked()
+            )
+        )
 
     @extend_schema(
         summary="Change the HR settings",
@@ -69,10 +72,6 @@ class HrSettingsView(TenantScopedViewSetMixin, APIView):
         responses={200: HrSettingsSerializer},
     )
     def patch(self, request: Request) -> Response:
-        if services.LEAVE_YEAR_KEY in request.data and SCHOOL_SETTINGS_UPDATE not in (
-            effective_permission_keys(request.user)
-        ):
-            raise PermissionDenied(LEAVE_YEAR_NEEDS_SCHOOL_KEY)
         body = HrSettingsUpdateSerializer(
             data=request.data, context={"tenant_id": request.tenant.pk}
         )
@@ -83,16 +82,24 @@ class HrSettingsView(TenantScopedViewSetMixin, APIView):
                 tenant_id=request.tenant.pk,
                 changes=_as_stored(body.validated_data),
                 actor_id=request.user.pk,
+                may_change_leave_year=(
+                    SCHOOL_SETTINGS_UPDATE in effective_permission_keys(request.user)
+                ),
             )
+            locked = services.leave_year_locked()
 
         record_audit(
             request,
             "update",
             row,
-            before=services.settings_payload(services.hr_settings_from(before)),
-            after=services.settings_payload(services.hr_settings_from(after)),
+            before=services.settings_payload(
+                services.hr_settings_from(before), leave_year_locked=locked
+            ),
+            after=services.settings_payload(
+                services.hr_settings_from(after), leave_year_locked=locked
+            ),
         )
         return ActionResponse.ok(
-            services.settings_payload(services.hr_settings_from(after)),
+            services.settings_payload(services.hr_settings_from(after), leave_year_locked=locked),
             message="HR settings updated.",
         )

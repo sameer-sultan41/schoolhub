@@ -46,6 +46,9 @@ class HrSettingsSerializer(serializers.Serializer):
     escalation_days = serializers.IntegerField(read_only=True)
     coverage_min_ratio = serializers.FloatField(read_only=True)
     anomaly_rules = AnomalyRulesSerializer(read_only=True)
+    leave_year_locked = serializers.BooleanField(
+        read_only=True, help_text="True once any balance exists: the leave year rule is fixed."
+    )
 
 
 class HrSettingsUpdateSerializer(serializers.Serializer):
