@@ -157,6 +157,7 @@ MODULE_APPS = [
     "apps.academics",
     "apps.timetable",
     "apps.attendance",
+    "apps.hr_leave",
     "apps.examinations",
     "apps.fees_finance",
     "apps.communication",
@@ -366,6 +367,14 @@ SPECTACULAR_SETTINGS = {
         # `confirm`/`skip`/`unskip`; named so it never takes a bare `KeyEnum`.
         "OnboardingStepKeyEnum": "apps.platform_admin.onboarding.services.OnboardingStepKey",
         "PromotionDecisionEnum": "apps.academics.models.PromotionDecision",
+        # An approval step's `kind`: report and import bodies elsewhere also have a `kind`.
+        "LeaveApprovalStepKindEnum": "apps.hr_leave.settings.services.StepKind",
+        # A leave policy's `accrual_frequency` has the same choices (annual, monthly) as a
+        # subscription's billing period, and one choice set gets one component. Pinned to the
+        # name the platform schemas already carry, so they are not renamed in the client.
+        "BillingPeriodEnum": "apps.platform_admin.models.BillingPeriod",
+        # `staff_type` on a staff member and `staff_types` in a policy's applicability.
+        "StaffTypeEnum": "apps.staff_management.models.StaffType",
         # A job's `status`, in `GET /jobs/{id}` and the console's job poll alike: pinned to
         # the name the first component gave it, so a second one does not rename it.
         "BackgroundJobStatusEnum": "core.jobs.models.JobStatus",
@@ -603,6 +612,8 @@ CELERY_TASK_ROUTES = {
     "apps.examinations.tasks.notify_report_cards_ready": {"queue": "transactional"},
     "apps.examinations.tasks.assemble_paper_task": {"queue": "bulk"},
     "apps.examinations.tasks.export_exam_report_task": {"queue": "bulk"},
+    # Opening and recomputing every staff member's leave balances: nobody is waiting on it.
+    "apps.hr_leave.tasks.*": {"queue": "bulk"},
     "core.idempotency.tasks.*": {"queue": "bulk"},
     "core.jobs.tasks.*": {"queue": "bulk"},
     # notifications.md §5 names three lanes (emergency / transactional / bulk);
@@ -673,6 +684,21 @@ CELERY_BEAT_SCHEDULE = {
         # marking service never trusts on its own (it recomputes from the date),
         # so a late or skipped tick degrades what a client shows, never the rule.
         "schedule": crontab(hour="4", minute="10"),
+    },
+    # Daily, UTC (beat has no per-school clock). The entitlement is computed from the policy,
+    # the joining date and the adjustment, so a repeated tick changes nothing. A missed tick on
+    # a year's last day leaves a monthly balance a month short until year close recomputes it.
+    # It commits per staff member, so one bad record never stalls the school.
+    "hr-leave-accrue-balances": {
+        "task": "apps.hr_leave.tasks.accrue_leave_balances",
+        "schedule": crontab(hour="4", minute="30"),
+    },
+    # After accrual, so the year it closes into already has its balances. Catches up every
+    # ended, unclosed leave year; closing is idempotent, so a school that failed one night is
+    # closed on the next. Sets the carry, so repeating it changes nothing.
+    "hr-leave-close-years": {
+        "task": "apps.hr_leave.tasks.close_leave_years",
+        "schedule": crontab(hour="4", minute="50"),
     },
     # Early morning, so a teacher meets §12's reminder at the start of a working
     # day rather than the end of one. The lead time is

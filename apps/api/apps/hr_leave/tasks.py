@@ -1,0 +1,95 @@
+"""Background work for hr_leave.
+
+`accrue_leave_balances` is the daily beat sweep: tenant by tenant through `for_each_tenant`
+(an unbound query under RLS matches nothing, so the sweep shape is what makes it work), each
+tenant committing per staff member. `accrue_leave_balances_task` is the same work for one
+school, for a caller that already knows which. Both sweeps skip a school whose `module.hr`
+is off.
+
+`close_leave_years` is the daily catch-up for year close (every ended, unclosed year, school by
+school); `close_leave_year_task` is HR's on-demand `:year-close`, run as a job.
+"""
+
+from __future__ import annotations
+
+import datetime
+import logging
+import uuid
+from collections.abc import Callable
+
+from celery import shared_task
+
+from apps.hr_leave.features import HR_FEATURE
+from apps.hr_leave.leave_balances.services import accrue_tenant_balances
+from apps.hr_leave.leave_balances.year_close import close_tenant_ended_years, close_year
+from apps.hr_leave.leave_year import leave_year_for
+from core.jobs.services import claim_queued_job, mark_failed, mark_succeeded
+from core.tenancy.context import tenant_atomic
+from core.tenancy.features import is_feature_enabled
+from core.tenancy.maintenance import for_each_tenant
+from core.tenancy.tasks import TenantAwareTask
+
+logger = logging.getLogger(__name__)
+
+
+def _when_hr_on(step: Callable[..., int]) -> Callable[[uuid.UUID], int]:
+    """``step`` for one school, or nothing when its `module.hr` is off."""
+
+    def run(tenant_id: uuid.UUID) -> int:
+        # Bound: RLS hides the school's feature override from an unbound read.
+        with tenant_atomic(tenant_id):
+            enabled = is_feature_enabled(HR_FEATURE, tenant_id=tenant_id)
+        return step(tenant_id=tenant_id) if enabled else 0
+
+    return run
+
+
+@shared_task
+def accrue_leave_balances() -> dict[str, int]:
+    """Daily: open and recompute the current leave year's balances in every school."""
+    return for_each_tenant(
+        _when_hr_on(accrue_tenant_balances),
+        job="hr-leave-accrue-balances",
+        atomic=False,
+    )
+
+
+@shared_task(base=TenantAwareTask)
+def accrue_leave_balances_task(*, tenant_id: str) -> int:
+    """One school's accrual, the unit the sweep repeats."""
+    return accrue_tenant_balances(tenant_id=uuid.UUID(tenant_id))
+
+
+@shared_task
+def close_leave_years() -> dict[str, int]:
+    """Daily, after accrual: close every ended leave year that is not closed, in every school."""
+    return for_each_tenant(
+        _when_hr_on(close_tenant_ended_years),
+        job="hr-leave-close-years",
+        atomic=False,
+    )
+
+
+@shared_task(base=TenantAwareTask, bind=True)
+def close_leave_year_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
+    """HR's `:year-close`: close the leave year ending on the job's `year_end`.
+
+    The result is on the job (`closed`, `carried_total`, `deferred_reason`, `overdrawn`), which
+    is what a client polling `GET /jobs/{id}` shows.
+    """
+    tenant = uuid.UUID(tenant_id)
+    job = claim_queued_job(tenant_id=tenant, job_id=job_id)
+    if job is None:
+        return
+    try:
+        year_end = datetime.date.fromisoformat(job.payload["year_end"])
+        with tenant_atomic(tenant):
+            year = leave_year_for(year_end)
+        if year.end != year_end:
+            raise ValueError("year_end is not the last day of a leave year.")
+        result = close_year(tenant_id=tenant, year=year, actor_id=uuid.UUID(actor_id))
+        mark_succeeded(job=job, result=result.as_payload())
+    except Exception as exc:
+        # The job row is the only place a poller can learn this failed (as the exports do).
+        logger.exception("year close job %s failed for tenant %s", job_id, tenant_id)
+        mark_failed(job=job, error=str(exc))

@@ -11,6 +11,7 @@ export const NOTIFICATION_CATEGORY_LABEL_KEY: Record<
   library: "categories.library",
   transport: "categories.transport",
   academic: "categories.academic",
+  hr: "categories.hr",
   general: "categories.general",
   emergency: "categories.emergency",
 };

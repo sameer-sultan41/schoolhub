@@ -1,0 +1,279 @@
+"""Cross-tenant isolation on every hr_leave route (ADR-0004).
+
+`/hr-settings` has no path id: it is one row per school, resolved from the caller's tenant, so
+the leak to rule out is reading or writing the *other* school's row, or naming the other
+school's rows (a role, a leave type) inside one's own settings. Every route added later gets
+its entry here.
+"""
+
+from __future__ import annotations
+
+import datetime
+import uuid
+from decimal import Decimal
+
+from rest_framework import status
+
+from apps.attendance.models import LeaveBalance
+from apps.hr_leave.tests.base import HrAPITestCase
+from apps.hr_leave.tests.factories import (
+    CampusFactory,
+    LeaveBalanceFactory,
+    LeavePolicyFactory,
+    LeaveTypeFactory,
+    StaffFactory,
+    TenantFactory,
+    configure_hr,
+    enable_feature,
+)
+from apps.school_organization.tests.factories import DepartmentFactory
+from core.jobs.tests.base import run_on_commit
+from core.rbac.models import Role
+from core.tenancy.context import tenant_context
+from core.tenancy.models import TenantSettings
+
+SETTINGS = "/api/v1/hr-settings"
+LEAVE_TYPES = "/api/v1/leave-types"
+LEAVE_POLICIES = "/api/v1/leave-policies"
+LEAVE_BALANCES = "/api/v1/leave-balances"
+
+
+class HrCrossTenantTestCase(HrAPITestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        self.other = TenantFactory()
+        enable_feature(self.other, "module.hr")
+        enable_feature(self.other, "module.attendance")
+        configure_hr(
+            self.other,
+            leave_year={"basis": "fiscal", "start_month": 1},
+            escalation_days=9,
+            coverage_min_ratio=0.2,
+        )
+        with tenant_context(self.other.id):
+            self.other_type = LeaveTypeFactory(tenant=self.other)
+            self.other_policy = LeavePolicyFactory(
+                tenant=self.other, leave_type=self.other_type, name="Theirs"
+            )
+            self.other_department = DepartmentFactory(tenant=self.other)
+        self.other_role = Role.objects.create(tenant=self.other, slug="other-role", name="Other")
+
+    def other_hr(self) -> dict:
+        with tenant_context(self.other.id):
+            return dict(TenantSettings.objects.get(tenant=self.other).hr)
+
+
+class HrSettingsCrossTenantTests(HrCrossTenantTestCase):
+    def test_hr_settings_cross_tenant_404(self) -> None:
+        """The route has no id to 404 on, so this asserts isolation: the caller reads their own
+        defaults, never the other school's settings. (The name comes from the task brief.)"""
+        data = self.client.get(SETTINGS).json()["data"]
+
+        self.assertEqual(data["leave_year"], {"basis": "session", "start_month": 7})
+        self.assertEqual(data["escalation_days"], 3)
+
+    def test_a_patch_never_touches_another_schools_row(self) -> None:
+        before = self.other_hr()
+
+        response = self.client.patch(
+            SETTINGS, {"escalation_days": 2, "leave_year": {"basis": "fiscal"}}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(self.other_hr(), before)
+
+    def test_another_schools_role_cannot_be_named_in_a_chain(self) -> None:
+        chain = [{"kind": "role", "role_id": str(self.other_role.pk)}]
+
+        response = self.client.patch(
+            SETTINGS, {"default_leave_approval_chain": chain}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.json()["error"]["code"], "validation_error")
+
+    def test_another_schools_leave_type_cannot_be_a_sick_type(self) -> None:
+        for leave_type_id in (self.other_type.pk, uuid.uuid4()):
+            with self.subTest(leave_type_id=leave_type_id):
+                response = self.client.patch(
+                    SETTINGS,
+                    {"anomaly_rules": {"sick_leave_type_ids": [str(leave_type_id)]}},
+                    format="json",
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class LeaveTypeCrossTenantTests(HrCrossTenantTestCase):
+    def test_leave_types_cross_tenant_404(self) -> None:
+        url = f"{LEAVE_TYPES}/{self.other_type.pk}"
+
+        for method, body in (("get", None), ("patch", {"name": "Hijacked"}), ("delete", None)):
+            with self.subTest(method=method):
+                response = getattr(self.client, method)(url, body, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        with tenant_context(self.other.id):
+            self.other_type.refresh_from_db()
+            self.assertNotEqual(self.other_type.name, "Hijacked")
+            self.assertIsNone(self.other_type.deleted_at)
+
+    def test_the_list_holds_only_this_schools_types(self) -> None:
+        with tenant_context(self.tenant.id):
+            LeaveTypeFactory(tenant=self.tenant, code="MINE")
+
+        codes = [row["code"] for row in self.client.get(LEAVE_TYPES).json()["data"]]
+
+        self.assertEqual(codes, ["MINE"])
+
+    def test_a_code_taken_in_another_school_is_free_here(self) -> None:
+        with tenant_context(self.other.id):
+            code = LeaveTypeFactory(tenant=self.other).code
+
+        response = self.client.post(LEAVE_TYPES, {"name": "Mine", "code": code}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+
+
+class LeavePolicyCrossTenantTests(HrCrossTenantTestCase):
+    def test_leave_policies_cross_tenant_404(self) -> None:
+        url = f"{LEAVE_POLICIES}/{self.other_policy.pk}"
+
+        for method, body in (("get", None), ("patch", {"name": "Hijacked"})):
+            with self.subTest(method=method):
+                response = getattr(self.client, method)(url, body, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        with tenant_context(self.other.id):
+            self.other_policy.refresh_from_db()
+            self.assertEqual(self.other_policy.name, "Theirs")
+
+    def test_the_list_holds_only_this_schools_policies(self) -> None:
+        self.assertEqual(self.client.get(LEAVE_POLICIES).json()["data"], [])
+        self.assertEqual(
+            self.client.get(LEAVE_POLICIES, {"leave_type_id": str(self.other_type.pk)}).json()[
+                "data"
+            ],
+            [],
+        )
+
+    def test_another_schools_type_department_or_role_cannot_be_named(self) -> None:
+        body = {
+            "leave_type_id": str(self.other_type.pk),
+            "name": "Stolen",
+            "annual_quota_days": "5.0",
+            "effective_from": "2026-01-01",
+        }
+        with tenant_context(self.tenant.id):
+            mine = LeaveTypeFactory(tenant=self.tenant)
+        attempts = {
+            "leave_type_id": body,
+            "applicability": {
+                **body,
+                "leave_type_id": str(mine.pk),
+                "applicability": {"department_ids": [str(self.other_department.pk)]},
+            },
+            "approval_chain": {
+                **body,
+                "leave_type_id": str(mine.pk),
+                "approval_chain": [{"kind": "role", "role_id": str(self.other_role.pk)}],
+            },
+        }
+        for field, payload in attempts.items():
+            with self.subTest(field=field):
+                response = self.client.post(LEAVE_POLICIES, payload, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn(field, self.field_errors(response))
+
+    def test_a_policy_in_another_school_never_collides_with_mine(self) -> None:
+        with tenant_context(self.tenant.id):
+            mine = LeaveTypeFactory(tenant=self.tenant)
+
+        response = self.client.post(
+            LEAVE_POLICIES,
+            {
+                "leave_type_id": str(mine.pk),
+                "name": "Mine",
+                "annual_quota_days": "5.0",
+                "effective_from": "2020-01-01",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+
+
+class LeaveBalanceCrossTenantTests(HrCrossTenantTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        with tenant_context(self.other.id):
+            campus = CampusFactory(tenant=self.other)
+            self.other_staff = StaffFactory(tenant=self.other, campus=campus)
+            self.other_balance = LeaveBalanceFactory(
+                tenant=self.other,
+                staff=self.other_staff,
+                leave_type=self.other_type,
+                leave_policy=self.other_policy,
+            )
+
+    def test_leave_balances_cross_tenant_404(self) -> None:
+        url = f"{LEAVE_BALANCES}/{self.other_balance.pk}"
+
+        for method, path, body in (
+            ("get", url, None),
+            ("post", f"{url}:adjust", {"delta": "1.0", "reason": "Hijack"}),
+        ):
+            with self.subTest(method=method, path=path):
+                response = getattr(self.client, method)(path, body, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        with tenant_context(self.other.id):
+            self.assertEqual(LeaveBalance.objects.get(pk=self.other_balance.pk).adjustment_days, 0)
+
+    def test_the_list_holds_only_this_schools_balances(self) -> None:
+        self.assertEqual(self.client.get(LEAVE_BALANCES).json()["data"], [])
+        for query in (
+            {"staff": str(self.other_staff.pk)},
+            {"leave_type": str(self.other_type.pk)},
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.get(LEAVE_BALANCES, query).json()["data"], [])
+
+    def test_year_close_cross_tenant_404(self) -> None:
+        """`:year-close` has no path id to 404 on, so this asserts isolation: closing this
+        school's year touches only this school, and the other school's ended balance (a
+        carry owed, no next-year row) is left exactly as it was."""
+        configure_hr(self.tenant, leave_year={"basis": "fiscal", "start_month": 7})
+        with tenant_context(self.other.id):
+            self.other_policy.carry_forward_max_days = Decimal("5.0")
+            self.other_policy.save(update_fields=["carry_forward_max_days", "updated_at"])
+            ended = LeaveBalanceFactory(
+                tenant=self.other,
+                staff=self.other_staff,
+                leave_type=self.other_type,
+                leave_policy=self.other_policy,
+                period_start=datetime.date(2025, 7, 1),
+                period_end=datetime.date(2026, 6, 30),
+                used_days=Decimal("4.0"),
+            )
+
+        response = run_on_commit(
+            self,
+            lambda: self.client.post(
+                f"{LEAVE_BALANCES}:year-close", {"year_end": "2026-06-30"}, format="json"
+            ),
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.json())
+        with tenant_context(self.other.id):
+            self.assertEqual(LeaveBalance.objects.alive().count(), 2)
+            self.assertEqual(
+                list(
+                    LeaveBalance.objects.exclude(pk=ended.pk).values_list(
+                        "carried_forward_days", flat=True
+                    )
+                ),
+                [Decimal("0.0")],
+            )

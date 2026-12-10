@@ -27,6 +27,9 @@ class AdvisoryLockNamespace(IntEnum):
     QUOTA = 2
     # Every custom-domain write in one school: the limit, the primary flag, activation (website).
     CUSTOM_DOMAINS = 3
+    # Everything that touches one staff member's leave: submit, decide, cancel, adjust, accrue,
+    # year close (hr_leave). The key is the staff member's id.
+    HR_LEAVE = 4
 
 
 def advisory_lock_key(key: uuid.UUID) -> int:

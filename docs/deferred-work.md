@@ -2784,3 +2784,23 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
 - **The generate dialog has its own job hook.** `use-generate-invoices.ts` exists because
   `features/exams/use-exam-job.ts` keeps one idempotency key across form edits; a generic `hooks/`
   job-start hook would serve both.
+
+## hr-leave
+
+Deliberately not built in the hr-leave plan (decision 16; [`03-modules/hr-leave.md`](03-modules/hr-leave.md) §19 and §20).
+
+- **Negative balance.** Paid leave without enough balance is refused; borrowing against future accrual is not offered.
+- **Probation rules.** No per-policy probation period before leave accrues or may be taken.
+- **Delegation.** No out-of-office routing of approvals; HR's `:reassign` is the way out when an assignee is away or gone.
+- **Encashment.** No paying out unused leave.
+- **Compensatory off.** Not automated; HR credits it with `:adjust`.
+- **The "certificate beyond N days" threshold.** A medical certificate is not required automatically after a number of days.
+- **Partial approval.** An approver cannot trim a request's dates.
+- **Editing a pending request.** The requester cancels and resubmits.
+- **Opening-balance CSV import.** HR sets opening balances with `:adjust`.
+- **AI-HRL-02 forecasting.** The high-absence-day forecast is deferred; only the per-request coverage warning ships.
+- **`hr.lop-notice` and the LOP freeze.** Freezing at the payroll run and the LOP notice wait for payroll.
+- **Year close beyond 800 days.** The daily sweep looks back 800 days; an older unclosed year is closed by hand with `POST /leave-balances:year-close`.
+- **Guarding a session date edit that moves a leave year.** On the `session` basis, editing an academic session's dates after balances exist moves the leave year; the next accrual then opens a second balance for the new `period_start` with the full quota, and the carries of the two periods overwrite each other. `PATCH /hr-settings` refuses a leave year rule change once any balance exists, but a session edit is not guarded: that guard belongs in academics (refuse moving a session's start or end while `leave_balances` hold its period), through a hook hr_leave registers, as the attendance disable guard does.
+- **Effective-dated leave-year switch.** The leave year rule is set once, before the first balance opens; after that `PATCH /hr-settings` refuses a change (422) and support changes it by hand. A switch that takes effect from the next year start (stored with its effective date, the current year closing under the old rule) is not built.
+- **The first-balance race on the leave year lock (out of scope).** The lock checks that no balance exists without locking against accrual, so a `PATCH /hr-settings` that changes the rule can commit in the same moment the first accrual opens a balance under the old rule. The window is one accrual run on the day a school is set up; closing it would mean taking the settings row lock in accrual too.

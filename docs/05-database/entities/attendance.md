@@ -44,7 +44,7 @@ One row per staff member (including teachers) per date with check-in/out times.
 | late_minutes | INTEGER | yes | NULL | Computed vs tenant work-day window |
 | early_departure_minutes | INTEGER | yes | NULL | Computed |
 | leave_request_id | UUID | yes | NULL | FK → leave_requests; set when status = `on_leave` |
-| source | VARCHAR(20) | no | `manual` | Enum: `manual`, `self`, `import`, `device` (reserved) |
+| source | VARCHAR(20) | no | `manual` | Enum: `manual`, `self`, `import`, `device` (reserved), `system` (written by approved leave) |
 | marked_by | UUID | no | — | FK → users |
 | is_locked | BOOLEAN | no | false | |
 | remarks | VARCHAR(255) | yes | NULL | |
@@ -102,9 +102,10 @@ Quota and accrual rules for a leave type applied to a staff population. Business
 | accrual_frequency | VARCHAR(20) | no | `annual` | Enum: `annual`, `monthly` |
 | carry_forward_max_days | NUMERIC(5,1) | no | 0 | |
 | min_notice_days | INTEGER | no | 0 | |
-| applicability | JSONB | yes | NULL | Optional filter: departments/designations/employment types (recommendation) |
+| applicability | JSONB | yes | NULL | Who the policy covers: `{campus_ids, department_ids, designation_ids, staff_types}`. A key that is null or missing means "all" for that dimension; NULL means everyone |
 | effective_from | DATE | no | — | |
 | effective_to | DATE | yes | NULL | NULL = open-ended |
+| approval_chain | JSONB | yes | NULL | Staff leave: 1-5 approval steps (`reports_to`, `role` by role id, `any`); NULL = the school's default chain |
 | is_active | BOOLEAN | no | true | |
 
 Indexes: `(tenant_id, leave_type_id, is_active)`.
@@ -112,21 +113,23 @@ Relationships: N:1 leave_types; 1:N leave_balances.
 
 ### leave_balances
 
-Per-staff entitlement and usage for one policy in one balance period; maintained by hr-leave accrual jobs and consumed by payroll.
+Per-staff entitlement and usage for one leave type in one leave year; maintained by hr-leave (accrual, holds, adjustments) and consumed by payroll. `leave_policy_id` is the policy governing the row now: a policy change re-points it and usage carries over.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | staff_id | UUID | no | — | FK → staff |
-| leave_policy_id | UUID | no | — | FK → leave_policies |
+| leave_type_id | UUID | no | — | FK → leave_types |
+| leave_policy_id | UUID | no | — | FK → leave_policies; the policy governing the row now |
 | period_start | DATE | no | — | Balance cycle start (session/calendar year per tenant) |
 | period_end | DATE | no | — | |
-| entitled_days | NUMERIC(5,1) | no | — | Quota + adjustments |
-| carried_forward_days | NUMERIC(5,1) | no | 0 | |
-| used_days | NUMERIC(5,1) | no | 0 | Incremented on approval, decremented on cancellation |
-| pending_days | NUMERIC(5,1) | no | 0 | Days in pending requests (soft hold) |
+| entitled_days | NUMERIC(5,1) | no | — | Computed accrual plus `adjustment_days`; never incremented |
+| carried_forward_days | NUMERIC(5,1) | no | 0 | Set (never added to) by hr-leave's year close from the ended year's unused days, capped by the policy's `carry_forward_max_days` |
+| adjustment_days | NUMERIC(5,1) | no | 0 | HR's signed manual correction, with a reason in the audit log |
+| used_days | NUMERIC(5,1) | no | 0 | Incremented on approval, decremented on cancellation; CHECK >= 0 |
+| pending_days | NUMERIC(5,1) | no | 0 | Days in pending requests (soft hold); CHECK >= 0 |
 
-Indexes: unique `(tenant_id, staff_id, leave_policy_id, period_start)`.
-Relationships: N:1 staff, leave_policies.
+Indexes: unique `(tenant_id, staff_id, leave_type_id, period_start)`.
+Relationships: N:1 staff, leave_types, leave_policies; 1:N leave_requests.
 
 ### leave_requests
 
@@ -146,6 +149,7 @@ A leave application by (or on behalf of) a staff member or student.
 | reason | VARCHAR(1000) | no | — | |
 | attachment_file_id | UUID | yes | NULL | FK → files |
 | status | VARCHAR(20) | no | `pending` | Enum: `pending`, `approved`, `rejected`, `cancelled` |
+| leave_balance_id | UUID | yes | NULL | FK → leave_balances; staff requests only, the row holds and usage move against |
 | current_approval_level | INTEGER | no | 1 | Step pointer into the tenant's approval chain |
 | decided_at | TIMESTAMPTZ | yes | NULL | Terminal decision timestamp |
 
@@ -161,12 +165,15 @@ One row per approval step per leave request (tenant-configurable chains).
 | leave_request_id | UUID | no | — | FK → leave_requests |
 | level | INTEGER | no | — | 1-based step order |
 | required_permission | VARCHAR(100) | no | — | e.g. `attendance.leave-request.approve`, `hr.leave-request.approve` |
+| step_kind | VARCHAR(20) | yes | NULL | Staff leave: `reports_to`, `role`, `any`; NULL on a student step |
+| assignee_role_id | UUID | yes | NULL | roles(id) for a `role` step, copied from the chain at submission |
+| assignee_user_id | UUID | yes | NULL | users(id); filled when the step becomes current (the manager for `reports_to`) |
 | approver_id | UUID | yes | NULL | FK → users; set on decision; must differ from submitted_by |
-| decision | VARCHAR(20) | no | `pending` | Enum: `pending`, `approved`, `rejected`, `skipped` |
+| decision | VARCHAR(20) | no | `pending` | Enum: `pending`, `approved`, `rejected`, `skipped` (staff leave: a step with no eligible person) |
 | decided_at | TIMESTAMPTZ | yes | NULL | |
 | note | VARCHAR(500) | yes | NULL | |
 
-Indexes: unique `(tenant_id, leave_request_id, level)`; `(tenant_id, approver_id, decision)`.
+Indexes: unique `(tenant_id, leave_request_id, level)`; `(tenant_id, approver_id, decision)`; `(tenant_id, assignee_user_id, decision)`.
 Relationships: N:1 leave_requests, users.
 
 ## Relationship Overview
@@ -179,6 +186,8 @@ erDiagram
     staff_attendance ||--o{ attendance_corrections : "corrected by"
     leave_types ||--o{ leave_policies : governs
     leave_policies ||--o{ leave_balances : accrues
+    leave_types ||--o{ leave_balances : "balance per type"
+    leave_balances ||--o{ leave_requests : "holds against"
     staff ||--o{ leave_balances : holds
     leave_types ||--o{ leave_requests : categorizes
     leave_requests ||--o{ leave_approvals : "decided via"

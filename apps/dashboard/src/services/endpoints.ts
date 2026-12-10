@@ -211,7 +211,7 @@ export const endpoints = {
     attachmentDownload: (id: string) => `/leave-requests/${id}/attachment:download`,
     action: (id: string, action: "approve" | "reject") => `/leave-requests/${id}:${action}`,
   },
-  /** `GET /leave-types`: the read-only catalogue, keyed `attendance.leave-request.view`. */
+  /** `/leave-types`: the catalogue. Read by anyone who works with leave; written by HR (`hr.leave-type.*`). */
   leaveTypes: {
     list: "/leave-types",
   },

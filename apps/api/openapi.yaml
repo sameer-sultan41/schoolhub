@@ -7214,6 +7214,110 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/hr-settings:
+    get:
+      operationId: hr_settings_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Read the HR settings
+      tags:
+      - hr-settings
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrSettings'
+          description: ''
+    patch:
+      operationId: hr_settings_partial_update
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Change the HR settings
+      tags:
+      - hr-settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedHrSettingsUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrSettings'
+          description: ''
   /api/v1/id-cards:generate:
     post:
       operationId: id_cards:generate_create
@@ -7266,6 +7370,379 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BackgroundJob'
+          description: ''
+  /api/v1/leave-balances:
+    get:
+      operationId: leave_balances_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: query
+        name: leave_type
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: staff
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: year
+        schema:
+          type: number
+      tags:
+      - leave-balances
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLeaveBalanceList'
+          description: ''
+  /api/v1/leave-balances/{id}:
+    get:
+      operationId: leave_balances_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this leave balance.
+        required: true
+      tags:
+      - leave-balances
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveBalance'
+          description: ''
+  /api/v1/leave-balances/{id}:adjust:
+    post:
+      operationId: leave_balances_:adjust_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Adjust a leave balance by hand
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - leave-balances
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveBalanceAdjust'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LeaveBalanceAdjust'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LeaveBalanceAdjust'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveBalance'
+          description: ''
+  /api/v1/leave-balances:year-close:
+    post:
+      operationId: leave_balances:year_close_create
+      description: |-
+        Queue the close of the leave year ending on `year_end` (decision 8).
+
+        Always a job: it walks every balance of the year. It stops and tells HR when the next
+        leave year has no session yet, and re-running it changes nothing.
+      summary: Close a leave year, carrying unused leave into the next
+      tags:
+      - leave-balances:year-close
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/YearClose'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/YearClose'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/YearClose'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/leave-policies:
+    get:
+      operationId: leave_policies_list
+      description: Full CRUD for a tenant-owned resource.
+      parameters:
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: leave_type_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - leave-policies
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLeavePolicyList'
+          description: ''
+    post:
+      operationId: leave_policies_create
+      description: Full CRUD for a tenant-owned resource.
+      tags:
+      - leave-policies
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeavePolicy'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LeavePolicy'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LeavePolicy'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeavePolicy'
+          description: ''
+  /api/v1/leave-policies/{id}:
+    get:
+      operationId: leave_policies_retrieve
+      description: Full CRUD for a tenant-owned resource.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this leave policy.
+        required: true
+      tags:
+      - leave-policies
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeavePolicy'
+          description: ''
+    patch:
+      operationId: leave_policies_partial_update
+      description: Full CRUD for a tenant-owned resource.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this leave policy.
+        required: true
+      tags:
+      - leave-policies
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedLeavePolicy'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedLeavePolicy'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedLeavePolicy'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeavePolicy'
           description: ''
   /api/v1/leave-requests:
     get:
@@ -7634,37 +8111,7 @@ paths:
   /api/v1/leave-types:
     get:
       operationId: leave_types_list
-      description: |-
-        `leave_types` — **read-only here**, and the reason is a spec conflict worth stating.
-
-        §16 of this module lists `GET/POST/PATCH /api/v1/leave-types` (and
-        `/leave-policies`, `/leave-balances`). §4 of this module declares **no
-        permission key for any of them** — its table has keys for attendance,
-        corrections, leave *requests* and reports, and nothing else. The keys that do
-        govern them are `hr.leave-type.*`, `hr.leave-policy.*` and
-        `hr.leave-balance.*`, declared by `hr-leave.md` §4.
-
-        Registering another module's `hr.*` keys from this app would break the
-        registry the day hr-leave ships its own `permissions.py` (duplicate key), and
-        inventing `attendance.leave-type.*` would put keys in the registry that no
-        module doc declares — the thing `timetable/views.py`'s docstring explicitly
-        refuses to do. So the split is by *what §4 can key*:
-
-        - **Reading** the catalogue is part of working with leave requests, so this
-          list takes `attendance.leave-request.view`. That is exactly the move
-          `timetable` makes for `/periods` and `/rooms`, which §4 there also leaves
-          unkeyed: reading the scaffolding falls under the key for the thing it is
-          scaffolding for. `.view` rather than `.create`, because §4 grants `.view`
-          to requesters *and* approvers — an approver reading a request needs the
-          type's name, and a key only requesters hold would have hidden it from the
-          one person who has to decide.
-        - **Writing** leave types, and the whole of `/leave-policies` and
-          `/leave-balances`, is HR configuration and ships with hr-leave (Tier 6),
-          which "adds no tables" precisely because this module's migration created
-          them.
-
-        The consequence is real and recorded in the module doc's §20: until hr-leave
-        lands, a tenant's leave types come from the seeds rather than from the API.
+      description: Full CRUD for a tenant-owned resource.
       parameters:
       - in: query
         name: applies_to
@@ -7717,40 +8164,36 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedLeaveTypeList'
           description: ''
+    post:
+      operationId: leave_types_create
+      description: Full CRUD for a tenant-owned resource.
+      tags:
+      - leave-types
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveType'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LeaveType'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LeaveType'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveType'
+          description: ''
   /api/v1/leave-types/{id}:
     get:
       operationId: leave_types_retrieve
-      description: |-
-        `leave_types` — **read-only here**, and the reason is a spec conflict worth stating.
-
-        §16 of this module lists `GET/POST/PATCH /api/v1/leave-types` (and
-        `/leave-policies`, `/leave-balances`). §4 of this module declares **no
-        permission key for any of them** — its table has keys for attendance,
-        corrections, leave *requests* and reports, and nothing else. The keys that do
-        govern them are `hr.leave-type.*`, `hr.leave-policy.*` and
-        `hr.leave-balance.*`, declared by `hr-leave.md` §4.
-
-        Registering another module's `hr.*` keys from this app would break the
-        registry the day hr-leave ships its own `permissions.py` (duplicate key), and
-        inventing `attendance.leave-type.*` would put keys in the registry that no
-        module doc declares — the thing `timetable/views.py`'s docstring explicitly
-        refuses to do. So the split is by *what §4 can key*:
-
-        - **Reading** the catalogue is part of working with leave requests, so this
-          list takes `attendance.leave-request.view`. That is exactly the move
-          `timetable` makes for `/periods` and `/rooms`, which §4 there also leaves
-          unkeyed: reading the scaffolding falls under the key for the thing it is
-          scaffolding for. `.view` rather than `.create`, because §4 grants `.view`
-          to requesters *and* approvers — an approver reading a request needs the
-          type's name, and a key only requesters hold would have hidden it from the
-          one person who has to decide.
-        - **Writing** leave types, and the whole of `/leave-policies` and
-          `/leave-balances`, is HR configuration and ships with hr-leave (Tier 6),
-          which "adds no tables" precisely because this module's migration created
-          them.
-
-        The consequence is real and recorded in the module doc's §20: until hr-leave
-        lands, a tenant's leave types come from the seeds rather than from the API.
+      description: Full CRUD for a tenant-owned resource.
       parameters:
       - in: path
         name: id
@@ -7770,6 +8213,57 @@ paths:
               schema:
                 $ref: '#/components/schemas/LeaveType'
           description: ''
+    patch:
+      operationId: leave_types_partial_update
+      description: Full CRUD for a tenant-owned resource.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this leave type.
+        required: true
+      tags:
+      - leave-types
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedLeaveType'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedLeaveType'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedLeaveType'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveType'
+          description: ''
+    delete:
+      operationId: leave_types_destroy
+      description: Full CRUD for a tenant-owned resource.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this leave type.
+        required: true
+      tags:
+      - leave-types
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/ledger-accounts:
     get:
       operationId: ledger_accounts_list
@@ -9686,6 +10180,7 @@ paths:
           - exams
           - fees
           - general
+          - hr
           - library
           - transport
         description: |-
@@ -9695,6 +10190,7 @@ paths:
           * `library` - Library
           * `transport` - Transport
           * `academic` - Academic
+          * `hr` - HR
           * `general` - General
           * `emergency` - Emergency
       - name: cursor
@@ -14836,11 +15332,13 @@ paths:
           - import
           - manual
           - self
+          - system
         description: |-
           * `manual` - Manual
           * `self` - Self check-in
           * `import` - Import
           * `device` - Device
+          * `system` - System
       - in: query
         name: staff_id
         schema:
@@ -19638,6 +20136,50 @@ components:
         * `scheduled` - Scheduled
         * `published` - Published
         * `archived` - Archived
+    AnomalyRules:
+      type: object
+      properties:
+        sick_leave_type_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+    AnomalyRulesWrite:
+      type: object
+      properties:
+        sick_leave_type_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+    Applicability:
+      type: object
+      description: Who a policy covers. A key that is null or missing means "all"
+        for that dimension.
+      properties:
+        campus_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          nullable: true
+        department_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          nullable: true
+        designation_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          nullable: true
+        staff_types:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffTypeEnum'
+          nullable: true
     AppliesToEnum:
       enum:
       - staff
@@ -20094,6 +20636,14 @@ components:
         * `running` - Running
         * `succeeded` - Succeeded
         * `failed` - Failed
+    BasisEnum:
+      enum:
+      - session
+      - fiscal
+      type: string
+      description: |-
+        * `session` - session
+        * `fiscal` - fiscal
     BillingEventReceived:
       type: object
       properties:
@@ -20118,12 +20668,12 @@ components:
         * `no_subscription` - No live subscription
     BillingPeriodEnum:
       enum:
-      - monthly
       - annual
+      - monthly
       type: string
       description: |-
-        * `monthly` - Monthly
         * `annual` - Annual
+        * `monthly` - Monthly
     BroadcastPreview:
       type: object
       description: What a send would do right now.
@@ -20548,6 +21098,16 @@ components:
           type: string
       required:
       - download_url
+    ChainStep:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/LeaveApprovalStepKindEnum'
+        role_id:
+          type: string
+          format: uuid
+      required:
+      - kind
     ChangePassword:
       type: object
       properties:
@@ -24131,6 +24691,41 @@ components:
       - id
       - name
       - updated_at
+    HrSettings:
+      type: object
+      description: '`GET /hr-settings`: the effective values, defaults applied.'
+      properties:
+        leave_year:
+          allOf:
+          - $ref: '#/components/schemas/LeaveYear'
+          readOnly: true
+        default_leave_approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          readOnly: true
+        escalation_days:
+          type: integer
+          readOnly: true
+        coverage_min_ratio:
+          type: number
+          format: double
+          readOnly: true
+        anomaly_rules:
+          allOf:
+          - $ref: '#/components/schemas/AnomalyRules'
+          readOnly: true
+        leave_year_locked:
+          type: boolean
+          readOnly: true
+          description: 'True once any balance exists: the leave year rule is fixed.'
+      required:
+      - anomaly_rules
+      - coverage_min_ratio
+      - default_leave_approval_chain
+      - escalation_days
+      - leave_year
+      - leave_year_locked
     IdCardGenerateRequest:
       type: object
       properties:
@@ -24436,6 +25031,111 @@ components:
         * `approved` - Approved
         * `rejected` - Rejected
         * `skipped` - Skipped
+    LeaveApprovalStepKindEnum:
+      enum:
+      - reports_to
+      - role
+      - any
+      type: string
+      description: |-
+        * `reports_to` - The subject's manager
+        * `role` - A holder of a role
+        * `any` - Any holder of the approve key
+    LeaveBalance:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+        staff_name:
+          type: string
+          readOnly: true
+        leave_type_id:
+          type: string
+          format: uuid
+          readOnly: true
+        leave_type_name:
+          type: string
+          readOnly: true
+        leave_policy_id:
+          type: string
+          format: uuid
+          readOnly: true
+        period_start:
+          type: string
+          format: date
+          description: Balance cycle start (session or calendar year).
+        period_end:
+          type: string
+          format: date
+        entitled_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+        carried_forward_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+        adjustment_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+          description: HR's manual correction, signed; entitlement is computed plus
+            this.
+        used_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+        pending_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+          description: Soft hold for pending requests.
+        available_days:
+          type: number
+          format: double
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - available_days
+      - created_at
+      - entitled_days
+      - id
+      - leave_policy_id
+      - leave_type_id
+      - leave_type_name
+      - period_end
+      - period_start
+      - staff_id
+      - staff_name
+      - updated_at
+    LeaveBalanceAdjust:
+      type: object
+      description: 'The body of `:adjust`: a signed change in half-day steps, and
+        why.'
+      properties:
+        delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - delta
+      - reason
     LeaveDecision:
       type: object
       description: |-
@@ -24449,6 +25149,79 @@ components:
           type: string
           nullable: true
           maxLength: 500
+    LeavePolicy:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        leave_type_id:
+          type: string
+          format: uuid
+        leave_type_name:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        annual_quota_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+          description: Entitlement per cycle; half-days supported.
+        accrual_frequency:
+          $ref: '#/components/schemas/BillingPeriodEnum'
+        carry_forward_max_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+        min_notice_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        applicability:
+          allOf:
+          - $ref: '#/components/schemas/Applicability'
+          nullable: true
+        effective_from:
+          type: string
+          format: date
+        effective_to:
+          type: string
+          format: date
+          nullable: true
+          description: Null = open-ended.
+        approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          nullable: true
+        effective_approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          readOnly: true
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - annual_quota_days
+      - created_at
+      - effective_approval_chain
+      - effective_from
+      - id
+      - leave_type_id
+      - leave_type_name
+      - name
+      - updated_at
     LeaveReportRow:
       type: object
       description: '`reports.leave_report`: one student leave request overlapping
@@ -24639,8 +25412,6 @@ components:
       - updated_at
     LeaveType:
       type: object
-      description: '`leave_types` — read-only here. See views.py for why writes are
-        hr-leave''s.'
       properties:
         id:
           type: string
@@ -24648,31 +25419,27 @@ components:
           readOnly: true
         name:
           type: string
-          readOnly: true
           description: e.g. "Sick Leave".
+          maxLength: 100
         code:
           type: string
-          readOnly: true
+          maxLength: 20
         applies_to:
-          allOf:
-          - $ref: '#/components/schemas/AppliesToEnum'
-          readOnly: true
+          $ref: '#/components/schemas/AppliesToEnum'
         is_paid:
           type: boolean
-          readOnly: true
           description: Staff payroll relevance only; meaningless for a student.
         requires_attachment:
           type: boolean
-          readOnly: true
           description: e.g. a medical note (§6).
         max_consecutive_days:
           type: integer
-          readOnly: true
+          maximum: 32767
+          minimum: 1
           nullable: true
           description: Null = unlimited.
         is_active:
           type: boolean
-          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -24682,16 +25449,32 @@ components:
           format: date-time
           readOnly: true
       required:
-      - applies_to
       - code
       - created_at
       - id
-      - is_active
-      - is_paid
-      - max_consecutive_days
       - name
-      - requires_attachment
       - updated_at
+    LeaveYear:
+      type: object
+      properties:
+        basis:
+          $ref: '#/components/schemas/BasisEnum'
+        start_month:
+          type: integer
+          maximum: 12
+          minimum: 1
+      required:
+      - basis
+      - start_month
+    LeaveYearUpdate:
+      type: object
+      properties:
+        basis:
+          $ref: '#/components/schemas/BasisEnum'
+        start_month:
+          type: integer
+          maximum: 12
+          minimum: 1
     LedgerAccount:
       type: object
       properties:
@@ -26011,6 +26794,7 @@ components:
       - library
       - transport
       - academic
+      - hr
       - general
       - emergency
       type: string
@@ -26021,6 +26805,7 @@ components:
         * `library` - Library
         * `transport` - Transport
         * `academic` - Academic
+        * `hr` - HR
         * `general` - General
         * `emergency` - Emergency
     NotificationChannelEnum:
@@ -27020,6 +27805,48 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/House'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedLeaveBalanceList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeaveBalance'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedLeavePolicyList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeavePolicy'
         meta:
           type: object
           properties:
@@ -29454,6 +30281,133 @@ components:
           format: uuid
           nullable: true
           description: staff(id).
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedHrSettingsUpdate:
+      type: object
+      description: |-
+        `PATCH /hr-settings`: any subset of the keys.
+
+        A null chain clears the school default, so policies without a chain fall back to
+        "any approver". Bounds: a chain of 1-5 steps, an escalation after at least one day, a
+        coverage ratio above 0 and at most 1.
+      properties:
+        leave_year:
+          $ref: '#/components/schemas/LeaveYearUpdate'
+        default_leave_approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          nullable: true
+        escalation_days:
+          type: integer
+          minimum: 1
+        coverage_min_ratio:
+          type: number
+          format: double
+          maximum: 1
+          minimum: 0
+        anomaly_rules:
+          $ref: '#/components/schemas/AnomalyRulesWrite'
+    PatchedLeavePolicy:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        leave_type_id:
+          type: string
+          format: uuid
+        leave_type_name:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        annual_quota_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+          description: Entitlement per cycle; half-days supported.
+        accrual_frequency:
+          $ref: '#/components/schemas/BillingPeriodEnum'
+        carry_forward_max_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+        min_notice_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        applicability:
+          allOf:
+          - $ref: '#/components/schemas/Applicability'
+          nullable: true
+        effective_from:
+          type: string
+          format: date
+        effective_to:
+          type: string
+          format: date
+          nullable: true
+          description: Null = open-ended.
+        approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          nullable: true
+        effective_approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          readOnly: true
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedLeaveType:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          description: e.g. "Sick Leave".
+          maxLength: 100
+        code:
+          type: string
+          maxLength: 20
+        applies_to:
+          $ref: '#/components/schemas/AppliesToEnum'
+        is_paid:
+          type: boolean
+          description: Staff payroll relevance only; meaningless for a student.
+        requires_attachment:
+          type: boolean
+          description: e.g. a medical note (§6).
+        max_consecutive_days:
+          type: integer
+          maximum: 32767
+          minimum: 1
+          nullable: true
+          description: Null = unlimited.
         is_active:
           type: boolean
         created_at:
@@ -34472,12 +35426,14 @@ components:
       - self
       - import
       - device
+      - system
       type: string
       description: |-
         * `manual` - Manual
         * `self` - Self check-in
         * `import` - Import
         * `device` - Device
+        * `system` - System
     StaffAttendanceStatusEnum:
       enum:
       - present
@@ -37354,6 +38310,15 @@ components:
       required:
       - effective_date
       - reason
+    YearClose:
+      type: object
+      description: 'The body of `:year-close`: the last day of the leave year to close.'
+      properties:
+        year_end:
+          type: string
+          format: date
+      required:
+      - year_end
   securitySchemes:
     jwtAuth:
       type: http

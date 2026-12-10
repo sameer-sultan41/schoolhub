@@ -3063,6 +3063,96 @@ export interface paths {
         patch: operations["houses_partial_update"];
         trace?: never;
     };
+    "/api/v1/hr-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the HR settings
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["hr_settings_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the HR settings
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        patch: operations["hr_settings_partial_update"];
+        trace?: never;
+    };
     "/api/v1/id-cards:generate": {
         parameters: {
             query?: never;
@@ -3105,6 +3195,222 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["leave_balances_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-balances/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["leave_balances_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-balances/{id}:adjust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adjust a leave balance by hand
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["leave_balances_:adjust_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-balances:year-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a leave year, carrying unused leave into the next
+         * @description Queue the close of the leave year ending on `year_end` (decision 8).
+         *
+         *     Always a job: it walks every balance of the year. It stops and tells HR when the next
+         *     leave year has no session yet, and re-running it changes nothing.
+         */
+        post: operations["leave_balances:year_close_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Full CRUD for a tenant-owned resource. */
+        get: operations["leave_policies_list"];
+        put?: never;
+        /** @description Full CRUD for a tenant-owned resource. */
+        post: operations["leave_policies_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leave-policies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Full CRUD for a tenant-owned resource. */
+        get: operations["leave_policies_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Full CRUD for a tenant-owned resource. */
+        patch: operations["leave_policies_partial_update"];
         trace?: never;
     };
     "/api/v1/leave-requests": {
@@ -3343,41 +3649,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * @description `leave_types` — **read-only here**, and the reason is a spec conflict worth stating.
-         *
-         *     §16 of this module lists `GET/POST/PATCH /api/v1/leave-types` (and
-         *     `/leave-policies`, `/leave-balances`). §4 of this module declares **no
-         *     permission key for any of them** — its table has keys for attendance,
-         *     corrections, leave *requests* and reports, and nothing else. The keys that do
-         *     govern them are `hr.leave-type.*`, `hr.leave-policy.*` and
-         *     `hr.leave-balance.*`, declared by `hr-leave.md` §4.
-         *
-         *     Registering another module's `hr.*` keys from this app would break the
-         *     registry the day hr-leave ships its own `permissions.py` (duplicate key), and
-         *     inventing `attendance.leave-type.*` would put keys in the registry that no
-         *     module doc declares — the thing `timetable/views.py`'s docstring explicitly
-         *     refuses to do. So the split is by *what §4 can key*:
-         *
-         *     - **Reading** the catalogue is part of working with leave requests, so this
-         *       list takes `attendance.leave-request.view`. That is exactly the move
-         *       `timetable` makes for `/periods` and `/rooms`, which §4 there also leaves
-         *       unkeyed: reading the scaffolding falls under the key for the thing it is
-         *       scaffolding for. `.view` rather than `.create`, because §4 grants `.view`
-         *       to requesters *and* approvers — an approver reading a request needs the
-         *       type's name, and a key only requesters hold would have hidden it from the
-         *       one person who has to decide.
-         *     - **Writing** leave types, and the whole of `/leave-policies` and
-         *       `/leave-balances`, is HR configuration and ships with hr-leave (Tier 6),
-         *       which "adds no tables" precisely because this module's migration created
-         *       them.
-         *
-         *     The consequence is real and recorded in the module doc's §20: until hr-leave
-         *     lands, a tenant's leave types come from the seeds rather than from the API.
-         */
+        /** @description Full CRUD for a tenant-owned resource. */
         get: operations["leave_types_list"];
         put?: never;
-        post?: never;
+        /** @description Full CRUD for a tenant-owned resource. */
+        post: operations["leave_types_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3391,45 +3667,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * @description `leave_types` — **read-only here**, and the reason is a spec conflict worth stating.
-         *
-         *     §16 of this module lists `GET/POST/PATCH /api/v1/leave-types` (and
-         *     `/leave-policies`, `/leave-balances`). §4 of this module declares **no
-         *     permission key for any of them** — its table has keys for attendance,
-         *     corrections, leave *requests* and reports, and nothing else. The keys that do
-         *     govern them are `hr.leave-type.*`, `hr.leave-policy.*` and
-         *     `hr.leave-balance.*`, declared by `hr-leave.md` §4.
-         *
-         *     Registering another module's `hr.*` keys from this app would break the
-         *     registry the day hr-leave ships its own `permissions.py` (duplicate key), and
-         *     inventing `attendance.leave-type.*` would put keys in the registry that no
-         *     module doc declares — the thing `timetable/views.py`'s docstring explicitly
-         *     refuses to do. So the split is by *what §4 can key*:
-         *
-         *     - **Reading** the catalogue is part of working with leave requests, so this
-         *       list takes `attendance.leave-request.view`. That is exactly the move
-         *       `timetable` makes for `/periods` and `/rooms`, which §4 there also leaves
-         *       unkeyed: reading the scaffolding falls under the key for the thing it is
-         *       scaffolding for. `.view` rather than `.create`, because §4 grants `.view`
-         *       to requesters *and* approvers — an approver reading a request needs the
-         *       type's name, and a key only requesters hold would have hidden it from the
-         *       one person who has to decide.
-         *     - **Writing** leave types, and the whole of `/leave-policies` and
-         *       `/leave-balances`, is HR configuration and ships with hr-leave (Tier 6),
-         *       which "adds no tables" precisely because this module's migration created
-         *       them.
-         *
-         *     The consequence is real and recorded in the module doc's §20: until hr-leave
-         *     lands, a tenant's leave types come from the seeds rather than from the API.
-         */
+        /** @description Full CRUD for a tenant-owned resource. */
         get: operations["leave_types_retrieve"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** @description Full CRUD for a tenant-owned resource. */
+        delete: operations["leave_types_destroy"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** @description Full CRUD for a tenant-owned resource. */
+        patch: operations["leave_types_partial_update"];
         trace?: never;
     };
     "/api/v1/ledger-accounts": {
@@ -8936,6 +9183,19 @@ export interface components {
          * @enum {string}
          */
         AnnouncementStatusEnum: "draft" | "scheduled" | "published" | "archived";
+        AnomalyRules: {
+            sick_leave_type_ids?: string[];
+        };
+        AnomalyRulesWrite: {
+            sick_leave_type_ids?: string[];
+        };
+        /** @description Who a policy covers. A key that is null or missing means "all" for that dimension. */
+        Applicability: {
+            campus_ids?: string[] | null;
+            department_ids?: string[] | null;
+            designation_ids?: string[] | null;
+            staff_types?: components["schemas"]["StaffTypeEnum"][] | null;
+        };
         /**
          * @description * `staff` - Staff
          *     * `student` - Student
@@ -9152,6 +9412,12 @@ export interface components {
          * @enum {string}
          */
         BackgroundJobStatusEnum: "queued" | "running" | "succeeded" | "failed";
+        /**
+         * @description * `session` - session
+         *     * `fiscal` - fiscal
+         * @enum {string}
+         */
+        BasisEnum: "session" | "fiscal";
         BillingEventReceived: {
             received: boolean;
             outcome: components["schemas"]["BillingOutcomeEnum"];
@@ -9165,11 +9431,11 @@ export interface components {
          */
         BillingOutcomeEnum: "applied" | "ignored" | "unknown_ref" | "no_subscription";
         /**
-         * @description * `monthly` - Monthly
-         *     * `annual` - Annual
+         * @description * `annual` - Annual
+         *     * `monthly` - Monthly
          * @enum {string}
          */
-        BillingPeriodEnum: "monthly" | "annual";
+        BillingPeriodEnum: "annual" | "monthly";
         /** @description What a send would do right now. */
         BroadcastPreview: {
             recipient_count: number;
@@ -9368,6 +9634,11 @@ export interface components {
         /** @description A short-lived signed link to a card's PDF. */
         CardDownload: {
             download_url: string;
+        };
+        ChainStep: {
+            kind: components["schemas"]["LeaveApprovalStepKindEnum"];
+            /** Format: uuid */
+            role_id?: string;
         };
         ChangePassword: {
             current_password: string;
@@ -11059,6 +11330,17 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /** @description `GET /hr-settings`: the effective values, defaults applied. */
+        HrSettings: {
+            readonly leave_year: components["schemas"]["LeaveYear"];
+            readonly default_leave_approval_chain: components["schemas"]["ChainStep"][];
+            readonly escalation_days: number;
+            /** Format: double */
+            readonly coverage_min_ratio: number;
+            readonly anomaly_rules: components["schemas"]["AnomalyRules"];
+            /** @description True once any balance exists: the leave year rule is fixed. */
+            readonly leave_year_locked: boolean;
+        };
         IdCardGenerateRequest: {
             student_ids: string[];
         };
@@ -11195,6 +11477,60 @@ export interface components {
          */
         LeaveApprovalDecisionEnum: "pending" | "approved" | "rejected" | "skipped";
         /**
+         * @description * `reports_to` - The subject's manager
+         *     * `role` - A holder of a role
+         *     * `any` - Any holder of the approve key
+         * @enum {string}
+         */
+        LeaveApprovalStepKindEnum: "reports_to" | "role" | "any";
+        LeaveBalance: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly staff_id: string;
+            readonly staff_name: string;
+            /** Format: uuid */
+            readonly leave_type_id: string;
+            readonly leave_type_name: string;
+            /** Format: uuid */
+            readonly leave_policy_id: string;
+            /**
+             * Format: date
+             * @description Balance cycle start (session or calendar year).
+             */
+            period_start: string;
+            /** Format: date */
+            period_end: string;
+            /** Format: decimal */
+            entitled_days: string;
+            /** Format: decimal */
+            carried_forward_days?: string;
+            /**
+             * Format: decimal
+             * @description HR's manual correction, signed; entitlement is computed plus this.
+             */
+            adjustment_days?: string;
+            /** Format: decimal */
+            used_days?: string;
+            /**
+             * Format: decimal
+             * @description Soft hold for pending requests.
+             */
+            pending_days?: string;
+            /** Format: double */
+            readonly available_days: number;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description The body of `:adjust`: a signed change in half-day steps, and why. */
+        LeaveBalanceAdjust: {
+            /** Format: decimal */
+            delta: string;
+            reason: string;
+        };
+        /**
          * @description Body for `:approve` / `:reject` — an optional note, nothing else.
          *
          *     The decision is the route rather than a field, for the reason
@@ -11203,6 +11539,38 @@ export interface components {
          */
         LeaveDecision: {
             note?: string | null;
+        };
+        LeavePolicy: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            leave_type_id: string;
+            readonly leave_type_name: string;
+            name: string;
+            /**
+             * Format: decimal
+             * @description Entitlement per cycle; half-days supported.
+             */
+            annual_quota_days: string;
+            accrual_frequency?: components["schemas"]["BillingPeriodEnum"];
+            /** Format: decimal */
+            carry_forward_max_days?: string;
+            min_notice_days?: number;
+            applicability?: components["schemas"]["Applicability"] | null;
+            /** Format: date */
+            effective_from: string;
+            /**
+             * Format: date
+             * @description Null = open-ended.
+             */
+            effective_to?: string | null;
+            approval_chain?: components["schemas"]["ChainStep"][] | null;
+            readonly effective_approval_chain: components["schemas"]["ChainStep"][];
+            is_active?: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
         };
         /** @description `reports.leave_report`: one student leave request overlapping the range. */
         LeaveReportRow: {
@@ -11289,25 +11657,32 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
-        /** @description `leave_types` — read-only here. See views.py for why writes are hr-leave's. */
         LeaveType: {
             /** Format: uuid */
             readonly id: string;
             /** @description e.g. "Sick Leave". */
-            readonly name: string;
-            readonly code: string;
-            readonly applies_to: components["schemas"]["AppliesToEnum"];
+            name: string;
+            code: string;
+            applies_to?: components["schemas"]["AppliesToEnum"];
             /** @description Staff payroll relevance only; meaningless for a student. */
-            readonly is_paid: boolean;
+            is_paid?: boolean;
             /** @description e.g. a medical note (§6). */
-            readonly requires_attachment: boolean;
+            requires_attachment?: boolean;
             /** @description Null = unlimited. */
-            readonly max_consecutive_days: number | null;
-            readonly is_active: boolean;
+            max_consecutive_days?: number | null;
+            is_active?: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        LeaveYear: {
+            basis: components["schemas"]["BasisEnum"];
+            start_month: number;
+        };
+        LeaveYearUpdate: {
+            basis?: components["schemas"]["BasisEnum"];
+            start_month?: number;
         };
         LedgerAccount: {
             /** Format: uuid */
@@ -11899,11 +12274,12 @@ export interface components {
          *     * `library` - Library
          *     * `transport` - Transport
          *     * `academic` - Academic
+         *     * `hr` - HR
          *     * `general` - General
          *     * `emergency` - Emergency
          * @enum {string}
          */
-        NotificationCategoryEnum: "attendance" | "fees" | "exams" | "library" | "transport" | "academic" | "general" | "emergency";
+        NotificationCategoryEnum: "attendance" | "fees" | "exams" | "library" | "transport" | "academic" | "hr" | "general" | "emergency";
         /**
          * @description * `email` - Email
          *     * `sms` - SMS
@@ -12375,6 +12751,28 @@ export interface components {
         };
         PaginatedHouseList: {
             data?: components["schemas"]["House"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedLeaveBalanceList: {
+            data?: components["schemas"]["LeaveBalance"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedLeavePolicyList: {
+            data?: components["schemas"]["LeavePolicy"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -13611,6 +14009,72 @@ export interface components {
              * @description staff(id).
              */
             house_master_staff_id?: string | null;
+            is_active?: boolean;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        /**
+         * @description `PATCH /hr-settings`: any subset of the keys.
+         *
+         *     A null chain clears the school default, so policies without a chain fall back to
+         *     "any approver". Bounds: a chain of 1-5 steps, an escalation after at least one day, a
+         *     coverage ratio above 0 and at most 1.
+         */
+        PatchedHrSettingsUpdate: {
+            leave_year?: components["schemas"]["LeaveYearUpdate"];
+            default_leave_approval_chain?: components["schemas"]["ChainStep"][] | null;
+            escalation_days?: number;
+            /** Format: double */
+            coverage_min_ratio?: number;
+            anomaly_rules?: components["schemas"]["AnomalyRulesWrite"];
+        };
+        PatchedLeavePolicy: {
+            /** Format: uuid */
+            readonly id?: string;
+            /** Format: uuid */
+            leave_type_id?: string;
+            readonly leave_type_name?: string;
+            name?: string;
+            /**
+             * Format: decimal
+             * @description Entitlement per cycle; half-days supported.
+             */
+            annual_quota_days?: string;
+            accrual_frequency?: components["schemas"]["BillingPeriodEnum"];
+            /** Format: decimal */
+            carry_forward_max_days?: string;
+            min_notice_days?: number;
+            applicability?: components["schemas"]["Applicability"] | null;
+            /** Format: date */
+            effective_from?: string;
+            /**
+             * Format: date
+             * @description Null = open-ended.
+             */
+            effective_to?: string | null;
+            approval_chain?: components["schemas"]["ChainStep"][] | null;
+            readonly effective_approval_chain?: components["schemas"]["ChainStep"][];
+            is_active?: boolean;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        PatchedLeaveType: {
+            /** Format: uuid */
+            readonly id?: string;
+            /** @description e.g. "Sick Leave". */
+            name?: string;
+            code?: string;
+            applies_to?: components["schemas"]["AppliesToEnum"];
+            /** @description Staff payroll relevance only; meaningless for a student. */
+            is_paid?: boolean;
+            /** @description e.g. a medical note (§6). */
+            requires_attachment?: boolean;
+            /** @description Null = unlimited. */
+            max_consecutive_days?: number | null;
             is_active?: boolean;
             /** Format: date-time */
             readonly created_at?: string;
@@ -15909,9 +16373,10 @@ export interface components {
          *     * `self` - Self check-in
          *     * `import` - Import
          *     * `device` - Device
+         *     * `system` - System
          * @enum {string}
          */
-        StaffAttendanceSourceEnum: "manual" | "self" | "import" | "device";
+        StaffAttendanceSourceEnum: "manual" | "self" | "import" | "device" | "system";
         /**
          * @description * `present` - Present
          *     * `absent` - Absent
@@ -17224,6 +17689,11 @@ export interface components {
             effective_date: string;
             /** @default false */
             waive_clearance: boolean;
+        };
+        /** @description The body of `:year-close`: the last day of the leave year to close. */
+        YearClose: {
+            /** Format: date */
+            year_end: string;
         };
     };
     responses: never;
@@ -22689,6 +23159,48 @@ export interface operations {
             };
         };
     };
+    hr_settings_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrSettings"];
+                };
+            };
+        };
+    };
+    hr_settings_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedHrSettingsUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrSettings"];
+                };
+            };
+        };
+    };
     "id_cards:generate_create": {
         parameters: {
             query?: never;
@@ -22731,6 +23243,215 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackgroundJob"];
+                };
+            };
+        };
+    };
+    leave_balances_list: {
+        parameters: {
+            query?: {
+                leave_type?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                staff?: string;
+                year?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedLeaveBalanceList"];
+                };
+            };
+        };
+    };
+    leave_balances_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this leave balance. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveBalance"];
+                };
+            };
+        };
+    };
+    "leave_balances_:adjust_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveBalanceAdjust"];
+                "application/x-www-form-urlencoded": components["schemas"]["LeaveBalanceAdjust"];
+                "multipart/form-data": components["schemas"]["LeaveBalanceAdjust"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveBalance"];
+                };
+            };
+        };
+    };
+    "leave_balances:year_close_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearClose"];
+                "application/x-www-form-urlencoded": components["schemas"]["YearClose"];
+                "multipart/form-data": components["schemas"]["YearClose"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    leave_policies_list: {
+        parameters: {
+            query?: {
+                is_active?: boolean;
+                leave_type_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedLeavePolicyList"];
+                };
+            };
+        };
+    };
+    leave_policies_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeavePolicy"];
+                "application/x-www-form-urlencoded": components["schemas"]["LeavePolicy"];
+                "multipart/form-data": components["schemas"]["LeavePolicy"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavePolicy"];
+                };
+            };
+        };
+    };
+    leave_policies_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this leave policy. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavePolicy"];
+                };
+            };
+        };
+    };
+    leave_policies_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this leave policy. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedLeavePolicy"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedLeavePolicy"];
+                "multipart/form-data": components["schemas"]["PatchedLeavePolicy"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeavePolicy"];
                 };
             };
         };
@@ -22964,6 +23685,31 @@ export interface operations {
             };
         };
     };
+    leave_types_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveType"];
+                "application/x-www-form-urlencoded": components["schemas"]["LeaveType"];
+                "multipart/form-data": components["schemas"]["LeaveType"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveType"];
+                };
+            };
+        };
+    };
     leave_types_retrieve: {
         parameters: {
             query?: never;
@@ -22975,6 +23721,55 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeaveType"];
+                };
+            };
+        };
+    };
+    leave_types_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this leave type. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    leave_types_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this leave type. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedLeaveType"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedLeaveType"];
+                "multipart/form-data": components["schemas"]["PatchedLeaveType"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -24358,10 +25153,11 @@ export interface operations {
                  *     * `library` - Library
                  *     * `transport` - Transport
                  *     * `academic` - Academic
+                 *     * `hr` - HR
                  *     * `general` - General
                  *     * `emergency` - Emergency
                  */
-                category?: "academic" | "attendance" | "emergency" | "exams" | "fees" | "general" | "library" | "transport";
+                category?: "academic" | "attendance" | "emergency" | "exams" | "fees" | "general" | "hr" | "library" | "transport";
                 /** @description The pagination cursor value. */
                 cursor?: string;
                 /** @description Number of results to return per page. */
@@ -28232,8 +29028,9 @@ export interface operations {
                  *     * `self` - Self check-in
                  *     * `import` - Import
                  *     * `device` - Device
+                 *     * `system` - System
                  */
-                source?: "device" | "import" | "manual" | "self";
+                source?: "device" | "import" | "manual" | "self" | "system";
                 staff_id?: string;
                 /**
                  * @description * `present` - Present

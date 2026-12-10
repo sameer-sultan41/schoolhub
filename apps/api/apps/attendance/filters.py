@@ -19,7 +19,6 @@ import django_filters
 from apps.attendance.models import (
     AttendanceCorrection,
     LeaveRequest,
-    LeaveType,
     StaffAttendance,
     StudentAttendance,
 )
@@ -86,12 +85,6 @@ class LeaveRequestFilterSet(django_filters.FilterSet):
     class Meta:
         model = LeaveRequest
         fields = {"status": ["exact"], "requester_type": ["exact"]}
-
-
-class LeaveTypeFilterSet(django_filters.FilterSet):
-    class Meta:
-        model = LeaveType
-        fields = {"applies_to": ["exact"], "is_active": ["exact"]}
 
 
 class StaffAttendanceFilterSet(django_filters.FilterSet):
