@@ -153,28 +153,36 @@ class HrSettingsTests(HrAPITestCase):
                 period_end=period_end,
             )
 
-    def test_the_leave_year_cannot_change_while_the_current_year_has_balances(self) -> None:
-        self.make_balance_ending(timezone.localdate() + datetime.timedelta(days=30))
-
-        response = self.client.patch(
+    def change_leave_year(self):
+        return self.client.patch(
             SETTINGS, {"leave_year": {"basis": "fiscal", "start_month": 1}}, format="json"
         )
+
+    def test_the_leave_year_is_locked_once_a_current_balance_exists(self) -> None:
+        self.make_balance_ending(timezone.localdate() + datetime.timedelta(days=30))
+
+        response = self.change_leave_year()
 
         self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
         self.assertIn("leave_year", self.field_errors(response))
+        self.assertIn("Contact support", response.json()["error"]["message"])
         self.assertNotIn("leave_year", self.stored())
 
-    def test_the_leave_year_can_change_once_every_balance_year_has_ended(self) -> None:
+    def test_the_leave_year_stays_locked_after_every_balance_year_has_ended(self) -> None:
         self.make_balance_ending(timezone.localdate() - datetime.timedelta(days=1))
 
-        response = self.client.patch(
-            SETTINGS, {"leave_year": {"basis": "fiscal", "start_month": 1}}, format="json"
-        )
+        response = self.change_leave_year()
+
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertNotIn("leave_year", self.stored())
+
+    def test_the_leave_year_can_be_set_before_the_first_balance_opens(self) -> None:
+        response = self.change_leave_year()
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         self.assertEqual(self.stored()["leave_year"], {"basis": "fiscal", "start_month": 1})
 
-    def test_other_keys_still_change_while_the_current_year_has_balances(self) -> None:
+    def test_other_keys_still_change_once_balances_exist(self) -> None:
         self.make_balance_ending(timezone.localdate() + datetime.timedelta(days=30))
 
         response = self.client.patch(

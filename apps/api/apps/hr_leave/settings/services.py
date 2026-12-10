@@ -14,7 +14,6 @@ import uuid
 from dataclasses import dataclass, field
 
 from django.db import models
-from django.utils import timezone
 
 from apps.attendance.models import LeaveBalance
 from apps.school_organization.tenant_settings import lock_settings_row
@@ -40,8 +39,7 @@ STEP_ANY = StepKind.ANY.value
 STEP_KINDS = tuple(StepKind.values)
 
 LEAVE_YEAR_LOCKED = (
-    "Balances exist for the current leave year, so the leave year basis can change only "
-    "once that year has closed. Change it after the year ends, before the next one opens."
+    "The leave year rule is fixed once leave balances exist. Contact support to change it."
 )
 
 DEFAULT_LEAVE_YEAR_BASIS = BASIS_SESSION
@@ -143,23 +141,21 @@ def settings_payload(config: HrSettings) -> dict:
     }
 
 
-def _leave_year_rule(config: HrSettings) -> tuple[str, int | None]:
-    """What decides the leave year: the start month only counts on a fiscal basis."""
-    if config.leave_year_basis == BASIS_FISCAL:
-        return config.leave_year_basis, config.leave_year_start_month
-    return config.leave_year_basis, None
+def _leave_year_rule(config: HrSettings) -> tuple[str, int]:
+    return config.leave_year_basis, config.leave_year_start_month
 
 
 def assert_leave_year_change_allowed(before: dict, after: dict) -> None:
-    """Refuse a new leave year rule while a balance of the current year exists (422).
+    """Refuse a new leave year rule once the school has any balance (422).
 
-    Balances are keyed by `period_start`, so a new rule mid-year would open a second balance
-    per staff and type with the full quota, and the two years' carries would overwrite each
-    other. The caller binds the tenant.
+    The rule is set once, before the first balance opens. Balances are keyed by
+    `period_start`, so a new rule would open a second balance per staff and type with the
+    full quota, and the carries of the two periods would overwrite each other. A dated switch
+    that takes effect from the next year start is deferred work. The caller binds the tenant.
     """
     if _leave_year_rule(hr_settings_from(before)) == _leave_year_rule(hr_settings_from(after)):
         return
-    if LeaveBalance.objects.alive().filter(period_end__gte=timezone.localdate()).exists():
+    if LeaveBalance.objects.alive().exists():
         raise DomainRuleViolation({LEAVE_YEAR_KEY: LEAVE_YEAR_LOCKED})
 
 
@@ -171,7 +167,7 @@ def update_hr_settings(
     Fetch-or-create under the row lock (`lock_settings_row`; provisioning may not have made
     the row yet). Only the changed keys are written, so sibling keys, including
     staff-management's, survive; the nested `leave_year` and `anomaly_rules` dicts are merged
-    rather than replaced. A leave year change is refused while the current year has balances
+    rather than replaced. A leave year change is refused once the school has any balance
     (`assert_leave_year_change_allowed`). The caller holds the transaction.
     """
     locked = lock_settings_row(tenant_id=tenant_id, actor_id=actor_id)
