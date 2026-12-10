@@ -131,8 +131,10 @@ class StaffLeaveRequestDetailSerializer(StaffLeaveRequestSerializer):
 
     coverage_risk = CoverageRiskSerializer(required=False, allow_null=True)
 
-    class Meta(StaffLeaveRequestSerializer.Meta):
-        fields = (*StaffLeaveRequestSerializer.Meta.fields, "coverage_risk")
+    class Meta:
+        model = LeaveRequest
+        list_serializer_class = UserNamesListSerializer
+        fields = [*StaffLeaveRequestSerializer.Meta.fields, "coverage_risk"]
         read_only_fields = StaffLeaveRequestSerializer.Meta.fields
 
 
