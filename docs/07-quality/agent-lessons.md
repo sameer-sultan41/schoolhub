@@ -709,6 +709,16 @@
 - **Mistake.** The year-close job caught `Exception` with `# noqa: BLE001`. Repo-hygiene's "Lint baselines only shrink" job (`.github/scripts/check_baselines_shrink.py`) rejected the grown backend baseline (hr-leave PR A, Task A4, fixed in `e2b8926d`).
 - **Check.** Never add a `noqa`, `eslint-disable` or baseline entry to pass a rule (stop rule 2). Satisfy the rule instead: here, `logger.exception(...)` plus `mark_failed(...)` makes the broad catch a handled, logged failure.
 
+### L129. A serializer field's queryset on a tenant-scoped manager is built per request
+
+- **Mistake.** `LeavePolicySerializer` declared `PrimaryKeyRelatedField(queryset=LeaveType.objects.alive())`. `.alive()` runs the scoped manager's `get_queryset` at import, with no tenant bound, so the field held `.none()` and every policy create was a 400 (hr-leave PR A final fix, CI on `9edbf24e`). A bare `LeaveType.objects` works only because DRF calls `.all()` on a Manager per request.
+- **Check.** Never call `.alive()`, `.filter()` or any QuerySet method on a tenant-scoped manager in a class body. To narrow a related field, subclass it and override `get_queryset()` (`leave_policies/serializers.py` `_AliveLeaveTypeField`).
+
+### L130. `is_feature_enabled` in a sweep runs under `tenant_atomic`
+
+- **Mistake.** The hr-leave sweeps checked `module.hr` with `is_feature_enabled` before binding the tenant. `tenant_feature_overrides` has RLS, so the override was invisible and every school looked off; the sweeps did nothing (hr-leave PR A final fix, `test_tasks.py` on `9edbf24e`). The request path hides this: the middleware binds the tenant first.
+- **Check.** Outside a request, call `is_feature_enabled` inside `tenant_atomic(tenant_id)`, as `website_cms/custom_domains/services.py` does. A test grants the flag through an override, so an unbound read fails it.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
