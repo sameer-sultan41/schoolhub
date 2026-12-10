@@ -249,15 +249,25 @@ templates.register(
 def notify_leave_escalation(
     *, request, approval, recipient_ids: list[uuid.UUID], days_waiting: int
 ) -> int:
-    """Remind the step's deciders and HR; returns how many were told."""
-    if not recipient_ids:
+    """Remind the step's deciders and HR; returns how many were told.
+
+    The source type carries the wait (`leave_approval:6`), so a redelivered or re-run sweep
+    sends nothing twice while day 6 still follows day 3.
+    """
+    source_type = f"{APPROVAL_SOURCE}:{days_waiting}"
+    if (
+        not recipient_ids
+        or Notification.objects.filter(
+            event_key=LEAVE_ESCALATION, source_type=source_type, source_id=approval.pk
+        ).exists()
+    ):
         return 0
     notify(
         LEAVE_ESCALATION,
         tenant_id=request.tenant_id,
         recipients=[Recipient(user_id=user_id) for user_id in recipient_ids],
         context={**_leave_context(request), "days_waiting": str(days_waiting)},
-        source_type=APPROVAL_SOURCE,
+        source_type=source_type,
         source_id=approval.pk,
     )
     return len(recipient_ids)
