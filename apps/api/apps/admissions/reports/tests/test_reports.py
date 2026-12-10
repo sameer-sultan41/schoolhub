@@ -331,7 +331,7 @@ class PermissionTests(ReportTestCase):
             entry = AuditLog.objects.filter(
                 tenant=self.tenant, action="export", resource_id=job_id
             ).first()
-        self.assertIsNotNone(entry, "an export of the application register is audited")
+        assert entry is not None, "an export of the application register is audited"
         self.assertEqual(entry.actor_id, self.user.pk)
 
     def test_an_unknown_kind_is_404(self) -> None:

@@ -298,7 +298,7 @@ def funnel(filters: AdmissionReportFilters, *, user, permission: str | AnyOf) ->
         ("accepted", applications["accepted"]),
         ("enrolled", applications["enrolled"]),
     ]
-    rows = []
+    rows: list[dict] = []
     previous: int | None = None
     for stage, count in stages:
         rows.append(
@@ -329,8 +329,16 @@ def campaign_performance(
             CAMPAIGN,
             dates=False,
         )
-        .select_related("academic_session", "campus")
         .order_by("name", "pk")
+        .values(
+            "pk",
+            "name",
+            "academic_session__name",
+            "campus__name",
+            "status",
+            "seats_target",
+            "seats_filled",
+        )
     )
     campaign_ids = _narrow(
         reader.rows(AdmissionCampaign.objects.alive(), CAMPAIGN), filters, CAMPAIGN, dates=False
@@ -355,27 +363,27 @@ def campaign_performance(
         **_application_counts(),
     )
 
-    rows = []
+    rows: list[dict] = []
     for campaign in campaigns:
-        counts = applications.get(campaign.pk, {})
+        counts = applications.get(campaign["pk"], {})
         submitted = counts.get("applications", 0)
         rows.append(
             {
-                "campaign_id": campaign.pk,
-                "campaign_name": campaign.name,
-                "academic_session": campaign.academic_session.name,
-                "campus": campaign.campus.name if campaign.campus else "",
-                "status": campaign.status,
-                "enquiries": enquiries.get(campaign.pk, {}).get("n", 0),
-                "leads": leads.get(campaign.pk, {}).get("n", 0),
+                "campaign_id": campaign["pk"],
+                "campaign_name": campaign["name"],
+                "academic_session": campaign["academic_session__name"],
+                "campus": campaign["campus__name"] or "",
+                "status": campaign["status"],
+                "enquiries": enquiries.get(campaign["pk"], {}).get("n", 0),
+                "leads": leads.get(campaign["pk"], {}).get("n", 0),
                 "applications": submitted,
                 "interviewed": counts.get("interviewed", 0),
                 "accepted": counts.get("accepted", 0),
                 "enrolled": counts.get("enrolled", 0),
                 "conversion_rate": _rate(counts.get("enrolled", 0), submitted),
-                "seats_target": campaign.seats_target,
-                "seats_filled": campaign.seats_filled,
-                "seat_fill_rate": _rate(campaign.seats_filled, campaign.seats_target),
+                "seats_target": campaign["seats_target"],
+                "seats_filled": campaign["seats_filled"],
+                "seat_fill_rate": _rate(campaign["seats_filled"], campaign["seats_target"]),
             }
         )
     return rows
@@ -461,7 +469,6 @@ def application_register(
     )
     queryset = (
         _narrow(reader.rows(_live_applications(), APPLICATION), filters, APPLICATION)
-        .select_related("admission_campaign", "school_class", "campus")
         .annotate(
             documents_verified=_count_of(
                 documents.filter(verification_status=VerificationStatus.VERIFIED)
@@ -479,31 +486,51 @@ def application_register(
             offer_expires_at=_latest(decisions, "offer_expires_at", "-created_at"),
         )
         .order_by("application_no", "pk")
+        .values(
+            "pk",
+            "application_no",
+            "applicant_name",
+            "guardian_name",
+            "guardian_phone",
+            "admission_campaign__name",
+            "school_class__name",
+            "campus__name",
+            "status",
+            "submitted_at",
+            "documents_verified",
+            "documents_pending",
+            "documents_rejected",
+            "interview_status",
+            "interview_score",
+            "decision_outcome",
+            "decision_status",
+            "offer_expires_at",
+        )
     )
     if limit is not None:
         queryset = queryset[:limit]
     return [
         {
-            "application_id": application.pk,
-            "application_no": application.application_no,
-            "applicant_name": application.applicant_name,
-            "guardian_name": application.guardian_name,
-            "guardian_phone": application.guardian_phone,
-            "campaign_name": application.admission_campaign.name,
-            "class_name": application.school_class.name,
-            "campus": application.campus.name if application.campus else "",
-            "status": application.status,
-            "submitted_at": application.submitted_at,
-            "documents_verified": application.documents_verified,
-            "documents_pending": application.documents_pending,
-            "documents_rejected": application.documents_rejected,
-            "interview_status": application.interview_status or "",
-            "interview_score": application.interview_score,
-            "decision": application.decision_outcome or "",
-            "decision_status": application.decision_status or "",
-            "offer_expires_at": application.offer_expires_at,
+            "application_id": row["pk"],
+            "application_no": row["application_no"],
+            "applicant_name": row["applicant_name"],
+            "guardian_name": row["guardian_name"],
+            "guardian_phone": row["guardian_phone"],
+            "campaign_name": row["admission_campaign__name"],
+            "class_name": row["school_class__name"],
+            "campus": row["campus__name"] or "",
+            "status": row["status"],
+            "submitted_at": row["submitted_at"],
+            "documents_verified": row["documents_verified"],
+            "documents_pending": row["documents_pending"],
+            "documents_rejected": row["documents_rejected"],
+            "interview_status": row["interview_status"] or "",
+            "interview_score": row["interview_score"],
+            "decision": row["decision_outcome"] or "",
+            "decision_status": row["decision_status"] or "",
+            "offer_expires_at": row["offer_expires_at"],
         }
-        for application in queryset
+        for row in queryset
     ]
 
 
@@ -626,7 +653,7 @@ def waitlist(
             ),
         )
     }
-    rows = []
+    rows: list[dict] = []
     for place in places:
         application = place.application
         lapse = lapses.get((application.admission_campaign_id, application.school_class_id), {})
