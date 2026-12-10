@@ -102,7 +102,7 @@ Quota and accrual rules for a leave type applied to a staff population. Business
 | accrual_frequency | VARCHAR(20) | no | `annual` | Enum: `annual`, `monthly` |
 | carry_forward_max_days | NUMERIC(5,1) | no | 0 | |
 | min_notice_days | INTEGER | no | 0 | |
-| applicability | JSONB | yes | NULL | Optional filter: departments/designations/employment types (recommendation) |
+| applicability | JSONB | yes | NULL | Who the policy covers: `{campus_ids, department_ids, designation_ids, staff_types}`. A key that is null or missing means "all" for that dimension; NULL means everyone |
 | effective_from | DATE | no | — | |
 | effective_to | DATE | yes | NULL | NULL = open-ended |
 | approval_chain | JSONB | yes | NULL | Staff leave: 1-5 approval steps (`reports_to`, `role` by role id, `any`); NULL = the school's default chain |

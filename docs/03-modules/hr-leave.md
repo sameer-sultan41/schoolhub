@@ -190,8 +190,8 @@ Referenced (owned elsewhere, never redefined here): `staff`, `designations`, `st
 Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
 - `GET/PATCH /api/v1/hr-settings` — the school's HR settings (leave year basis and start month, default approval chain, escalation days, coverage ratio, anomaly rules)
-- `GET/POST/PATCH /api/v1/leave-types` · `GET/POST/PATCH /api/v1/leave-policies`
-- `GET /api/v1/leave-balances?staff=&leave_type=&year=` — `year` is the calendar year the leave year starts in (`2026` for a 2026-27 session) · `POST /api/v1/leave-balances/{id}:adjust` (signed `delta` in half days, reason required, never on one's own balance, audited with before and after)
+- `GET/POST/PATCH/DELETE /api/v1/leave-types` (`DELETE /leave-types/{id}` soft-deletes, under `hr.leave-type.delete`) · `GET/POST/PATCH /api/v1/leave-policies`
+- `GET /api/v1/leave-balances?staff=&leave_type=&year=` — `year` is the calendar year the leave year starts in (`2026` for a 2026-27 session) · `GET /api/v1/leave-balances/{id}` (the same read scope as the list) · `POST /api/v1/leave-balances/{id}:adjust` (signed `delta` in half days, reason required, never on one's own balance, audited with before and after)
 - `POST /api/v1/leave-balances:year-close` — body `{year_end}`, the last day of an ended leave year; key `hr.leave-balance.update`; answers **202 + job** whose result is `{closed, carried_total, deferred_reason, failed, overdrawn}`
 - `GET/POST /api/v1/leave-requests?status=&staff=&date__gte=` · `POST /api/v1/leave-requests/{id}:approve` · `POST /api/v1/leave-requests/{id}:reject` · `POST /api/v1/leave-requests/{id}:cancel`
 - `GET /api/v1/leave-requests/{id}/approvals` — step history
@@ -226,10 +226,10 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
 ### Built (PR A: foundation, leave year, policies, balances, year close)
 
-`apps/api/apps/hr_leave/` (decision record: [ADR-0044](../decisions/0044-hr-leave-approval-chains-balances-and-detectors.md); plan `docs/superpowers/plans/2026-12-09-hr-leave.md`). Request submission and approval are PR B; reports and the AI features are PR C.
+`apps/api/apps/hr_leave/` (decision record: [ADR-0044](../decisions/0044-hr-leave-approval-chains-balances-and-detectors.md); plan `docs/superpowers/plans/2026-12-09-hr-leave.md`). Next: PR B is staff requests and approvals; PR C is ops (reminders, LOP, staff history, reports); PR D is the AI features; PRs E to G are the dashboard.
 
 - **Gates.** Every hr route needs `module.hr` and `module.attendance` (403 `module_disabled`), except `/leave-types`. Turning attendance off while HR is on is refused by a disable guard.
-- **`/hr-settings`, the leave year.** `tenant_settings.hr.leave_year` is `session` (the academic session containing the date; a date in a gap between sessions is refused) or `fiscal` (12 months from day 1 of `start_month`, default July).
+- **`/hr-settings`, the leave year.** `tenant_settings.hr.leave_year` is `session` (the academic session containing the date; a date in a gap between sessions is refused) or `fiscal` (12 months from day 1 of `start_month`, default July). A change to the leave year rule is refused (422) while any balance's year has not ended (`period_end >= today`): balances are keyed by `period_start`, so a mid-year change would open a second balance per staff member and type with the full quota. The basis changes only once the current year has closed.
 - **`/leave-types`** moved here from attendance. Its read keys are `AnyOf(attendance.leave-request.create, attendance.leave-request.approve, hr.leave-request.create, hr.leave-type.create)`. The repo's endpoint contract forbids a `.view` key inside an `AnyOf`, so the reads are keyed on the keys of the people who work with leave, not on a view key. Writes are `hr.leave-type.create/.update/.delete`, gated per `applies_to` (`module.attendance` for student types, `module.hr` for staff and both).
 - **`/leave-policies`** hold the quota, accrual (`annual` or `monthly`), carry-forward cap and the optional approval chain.
 - **`/leave-balances`.** One balance per staff member, leave type and leave year; `entitled_days` is computed (`accrued + adjustment_days`), never incremented, and rounded down to half a day. Reads: a holder of `hr.leave-balance.update` gets the wide read (scoped by that key's role scope on the staff member's campus); everyone else sees only the balances of the staff record linked to their user, whatever scope their role carries. Because `.update` holders get the wide read, the one declared read key is `hr.leave-balance.view`, which every default role holding `.update` also holds.
@@ -242,7 +242,9 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
   - A balance is **closed** when the next year's `carried_forward_days` equals the carry the rule gives now (a missing next-year balance counts as 0), or when it needs no carry (the person left, or no policy covers them next year); the daily beat (`hr-leave-close-years`, 04:50 UTC, after accrual) re-runs every ended year with a balance that is not. It looks back 800 days, and always re-runs a year that ended in the last 35.
   - `close_year_for_balance` re-runs the rule for one balance; PR B calls it when a request of a closed year is decided late.
 - **Scope.** Year close is school-wide and idempotent: a campus-scoped holder of `hr.leave-balance.update` closes the whole school's year.
-- **Notification.** `hr.year-close` (category `hr`) goes to the holders of `hr.leave-balance.update`. A routine run tells HR only of a deferral, overdrawn balances or balances that failed, once each.
+- **Notification.** `hr.year-close` (category `hr`) goes to the holders of `hr.leave-balance.update`. It carries counts (closed, days carried, failed, overdrawn) or the deferral reason, and a link to the dashboard's balances list (`/hr/balances`), never staff names: a campus-scoped holder must not learn of staff outside their scope. A routine run tells HR only of a deferral, overdrawn balances or balances that failed, once for each distinct outcome.
+
+**Known gap.** Editing an academic session's dates after balances exist (session basis) moves the leave year, so the next accrual opens a second balance for the new `period_start`. The `/hr-settings` guard does not cover it; the guard belongs in academics. Listed in [`deferred-work.md`](../deferred-work.md) under "hr-leave".
 
 **Known behaviour.** Monthly accrual (`quota x completed months / 12`) on a session shorter than 12 months never reaches the full quota. The plan mandates it; HR tops the balance up with `:adjust`.
 
