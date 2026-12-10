@@ -4,6 +4,9 @@
 accepted applicant is a student-management handoff, and §17 runs it under the
 acting user's own permissions, so it needs a key of its own (D11).
 
+`admissions.campaign.view` is the read key §4 left implicit: the campaign list and
+seat-fill progress serve both the campaign managers and the report readers.
+
 `admissions.decision.approve` defaults to the roles that do not draft: the CHECK on
 `admission_decisions` refuses an approver who drafted the decision anyway.
 """
@@ -16,6 +19,11 @@ ADMISSION_STAFF = ("admission_staff",)
 APPROVERS = ("principal", "school_admin")
 ENROLLERS = ("school_admin", "admission_staff")
 REPORT_READERS = ("admission_staff", "school_admin", "school_owner", "principal")
+CAMPAIGN_READERS = tuple(dict.fromkeys(CAMPAIGN_MANAGERS + REPORT_READERS))
+
+registry.register(
+    "admissions.campaign.view", "View admission campaigns and seat fill.", CAMPAIGN_READERS
+)
 
 registry.register("admissions.campaign.create", "Create admission campaigns.", CAMPAIGN_MANAGERS)
 registry.register("admissions.campaign.update", "Edit or close a campaign.", CAMPAIGN_MANAGERS)

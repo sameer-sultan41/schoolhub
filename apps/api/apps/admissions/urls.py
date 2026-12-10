@@ -4,6 +4,8 @@ Pure aggregator: each resource declares its routes in its own package's ``urls.p
 and is included here as it ships.
 """
 
-from django.urls import URLPattern, URLResolver
+from django.urls import include, path
 
-urlpatterns: list[URLPattern | URLResolver] = []
+urlpatterns = [
+    path("", include("apps.admissions.campaigns.urls")),
+]

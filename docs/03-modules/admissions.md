@@ -33,7 +33,8 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 
 | Permission key | Description | Default roles |
 | -------------- | ----------- | ------------- |
-| `admissions.campaign.create` / `.update` / `.publish` | Manage campaigns; publish to the public website | `school_admin`, `admission_staff` |
+| `admissions.campaign.view` | Read campaigns and their seat-fill progress | `school_admin`, `admission_staff`, `school_owner`, `principal` |
+| `admissions.campaign.create` / `.update` / `.publish` | Manage campaigns (`:clone` takes `.create`, `:close` takes `.update`); publish to the public website | `school_admin`, `admission_staff` |
 | `admissions.enquiry.create` / `.view` / `.update` | Capture and work enquiries | `reception`, `admission_staff` |
 | `admissions.lead.create` / `.view` / `.update` | Manage leads, stages, follow-ups | `admission_staff`, `reception` (view/create) |
 | `admissions.lead.convert` | Convert a lead to an application | `admission_staff` |
@@ -187,7 +188,7 @@ Referenced (owned elsewhere, never redefined here): `academic_sessions`, `classe
 
 Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
-- `GET/POST/PATCH /api/v1/admission-campaigns` · `POST /api/v1/admission-campaigns/{id}:publish`
+- `GET/POST/PATCH /api/v1/admission-campaigns?academic_session_id=&campus_id=&status=` · `POST /api/v1/admission-campaigns/{id}:publish` · `POST /api/v1/admission-campaigns/{id}:close` · `POST /api/v1/admission-campaigns/{id}:clone` (a `draft` copy into another session, §6)
 - `GET/POST/PATCH /api/v1/enquiries?source=&status=` · `POST /api/v1/enquiries/{id}:convert-to-lead`
 - `GET/POST/PATCH /api/v1/leads?stage=&owner=&score__gte=` · `POST /api/v1/leads/{id}:convert` · `POST /api/v1/leads:import` (202 + job)
 - `GET/POST/PATCH /api/v1/applications?campaign=&status=` · `POST /api/v1/applications/{id}:submit` · `POST /api/v1/applications/{id}:withdraw`
@@ -219,3 +220,10 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - **Seat overbooking policy** (hard block vs. warned override) needs client confirmation; warned override recommended.
 - **Entrance tests** beyond interviews are not in the scope list; if needed, model as an interview mode in a later phase.
 - Lead-source attribution depth (UTM capture, marketing ROI) and sibling-priority/staff-ward rules are recommendations pending client confirmation; the latter as decision-support flags, not automated rules.
+
+## 20. Implementation notes
+
+- **Campaigns** live in `apps/api/apps/admissions/campaigns/` (ADR-0010 resource package). A new campaign is always a `draft` off the website; `:publish` sets `is_published_on_website` and opens a draft; `:close` closes it and takes it off the website. A closed or archived campaign refuses edits, publishing and closing (422).
+- **Target classes and sessions.** Classes are tenant-structural, not session-scoped (`classes` has no session), so §11's "target classes of the session" means live, active classes of the school. `:clone` keeps a target class that is still live, remaps one that was replaced to the live class now carrying its `classes.code`, and drops the rest. Its dates move by the gap between the two sessions' start dates, clamped into the target session.
+- **Seat fill** (`seats_filled`, §6) counts the campaign's applications that are `enrolled`, or `accepted` on an approved accept decision, as one correlated subquery per list. An enrolled applicant keeps its approved accept, so applications, not decisions, are counted; a lapsed or withdrawn offer frees its seat (D9).
+- **`form_schema`** is validated by `apps/admissions/form_schema.py` (D12): `validate_form_schema` on campaign writes, `validate_form_data` for application answers. Errors are keyed by path (`form_schema.fields.3.key`) with stable codes (`too_many_fields`, `invalid_key`, `duplicate_key`, `invalid_type`, `label_too_long`, `options_required`, `too_many_options`, `option_too_long`, `too_large`, `required`, `too_long`, `invalid_choice`, `invalid_date`, `invalid_number`, `invalid_boolean`, `unknown_field`).
