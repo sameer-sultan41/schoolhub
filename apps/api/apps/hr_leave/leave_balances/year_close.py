@@ -10,8 +10,9 @@ For each balance of the ended year, under that staff member's leave lock:
    the carry, never added to, so re-running changes nothing and keeps HR's adjustments.
 
 A next-year balance already spent past its entitlement is **flagged, never clamped**: the carry
-stays ``min(unused, cap)``, the balance is named in the `hr.year-close` notice, and HR fixes it
-with `:adjust`.
+stays ``min(unused, cap)``, the balance is counted in the `hr.year-close` notice (counts and a
+link to the balances list, never names: a campus-scoped HR reader must not learn of staff
+outside their scope), and HR fixes it with `:adjust`.
 
 **Closed, without a column.** A balance counts as closed when the next year's
 `carried_forward_days` equals the carry the rule gives now (a missing next-year balance counts
@@ -55,8 +56,6 @@ NO_NEXT_SESSION = "no_next_session"
 CATCH_UP_WINDOW = datetime.timedelta(days=800)
 # A year this recent is re-run whether or not it looks closed (see the module docstring).
 RECHECK_DAYS = datetime.timedelta(days=35)
-# Names listed in a notice before it says "and N more".
-NOTICE_NAME_LIMIT = 10
 
 logger = logging.getLogger(__name__)
 
@@ -221,7 +220,7 @@ def close_year(
             result.failed += len(balance_ids)
             continue
         for outcome in outcomes:
-            if outcome is _FAILED:
+            if isinstance(outcome, _Failed):
                 result.failed += 1
             elif outcome is not None:
                 carry, overdrawn = outcome
@@ -233,7 +232,11 @@ def close_year(
     return result
 
 
-_FAILED = object()
+class _Failed:
+    """The outcome of a balance whose close raised; `_close_in_savepoint` logged it."""
+
+
+_FAILED = _Failed()
 
 
 def _close_in_savepoint(
@@ -242,7 +245,8 @@ def _close_in_savepoint(
     following: LeaveYear,
     actor_id: uuid.UUID | None,
     tenant_id: uuid.UUID,
-):
+) -> tuple[Decimal, OverdrawnBalance | None] | _Failed | None:
+    """`_close_balance` in a savepoint; `_FAILED` when it raised."""
     try:
         with transaction.atomic():
             return _close_balance(balance_id, following=following, actor_id=actor_id)
@@ -368,11 +372,8 @@ def _closed_outcome(result: YearCloseResult) -> str:
     if result.failed:
         parts.append(f"{result.failed} could not be closed and will be retried.")
     if result.overdrawn:
-        shown = [
-            f"{row.staff_name} ({row.leave_type_name}, {row.shortfall} over)"
-            for row in result.overdrawn[:NOTICE_NAME_LIMIT]
-        ]
-        more = len(result.overdrawn) - len(shown)
-        tail = f" and {more} more" if more > 0 else ""
-        parts.append("Overdrawn in the new year, adjust by hand: " + "; ".join(shown) + tail + ".")
+        parts.append(
+            f"{len(result.overdrawn)} balance(s) in the new year are overdrawn; "
+            "adjust them by hand."
+        )
     return " ".join(parts)

@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import datetime
 from decimal import Decimal
+from unittest import mock
 
 from django.db import transaction
 from rest_framework import status
 
 from apps.attendance.models import LeaveBalance
-from apps.hr_leave.leave_balances import services
+from apps.hr_leave.leave_balances import services, year_close
 from apps.hr_leave.leave_balances.year_close import (
     NO_NEXT_SESSION,
     close_tenant_ended_years,
@@ -167,7 +168,8 @@ class CarryRuleTests(YearCloseTestCase):
         (flag,) = result.overdrawn
         self.assertEqual((flag.balance_id, flag.shortfall), (new.pk, Decimal("3.0")))
         (notice,) = self.notices()
-        self.assertIn(self.person.full_name, notice.body)
+        self.assertIn("1 balance(s) in the new year are overdrawn", notice.body)
+        self.assertNotIn(self.person.full_name, notice.body)
 
     def test_late_rejection_of_old_year_request_reruns_close_for_that_balance(self) -> None:
         """Request endpoints arrive in PR B, so the rejection is simulated: the hold is
@@ -188,6 +190,54 @@ class CarryRuleTests(YearCloseTestCase):
         (new,) = self.next_balances()
         self.assertEqual(new.carried_forward_days, Decimal("10.0"))
         self.assertEqual((result.closed, result.carried_total), (1, Decimal("10.0")))
+
+
+class FailureIsolationTests(YearCloseTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.good = self.make_balance(self.make_policy(cap="5.0"), used_days=Decimal("4.0"))
+        with tenant_context(self.tenant.id):
+            other_type = LeaveTypeFactory(tenant=self.tenant)
+            self.bad = LeaveBalanceFactory(
+                tenant=self.tenant,
+                staff=self.person,
+                leave_type=other_type,
+                leave_policy=LeavePolicyFactory(tenant=self.tenant, leave_type=other_type),
+                period_start=YEAR.start,
+                period_end=YEAR.end,
+            )
+
+    def close_failing(self, *failing_ids):
+        real = year_close._close_balance
+
+        def close_balance(balance_id, **kwargs):
+            if balance_id in failing_ids:
+                raise RuntimeError("simulated failure")
+            return real(balance_id, **kwargs)
+
+        with mock.patch.object(year_close, "_close_balance", side_effect=close_balance):
+            return self.close(routine=True)
+
+    def test_one_failing_balance_does_not_stop_the_persons_other_balance(self) -> None:
+        result = self.close_failing(self.bad.pk)
+
+        self.assertEqual((result.closed, result.failed), (1, 1))
+        (new,) = self.next_balances()
+        self.assertEqual(
+            (new.leave_type_id, new.carried_forward_days),
+            (self.good.leave_type_id, Decimal("5.0")),
+        )
+
+    def test_the_routine_notice_repeats_only_when_the_failed_count_changes(self) -> None:
+        self.close_failing(self.bad.pk)
+        self.close_failing(self.bad.pk)
+        self.assertEqual(len(self.notices()), 1)
+
+        self.close_failing(self.bad.pk, self.good.pk)
+
+        notices = self.notices()
+        self.assertEqual(len(notices), 2)
+        self.assertTrue(any("2 could not be closed" in notice.body for notice in notices))
 
 
 class DeferralTests(HrAPITestCase):
@@ -323,6 +373,7 @@ class YearCloseEndpointTests(YearCloseTestCase):
         (notice,) = self.notices()
         self.assertEqual(notice.category, "hr")
         self.assertIn("5.0 day(s) carried forward", notice.body)
+        self.assertIn("/hr/balances", notice.body)
         self.assertEqual(self.notices(reader), [])
 
     def test_a_date_that_is_not_a_year_end_is_refused(self) -> None:

@@ -1,7 +1,9 @@
 """Notification triggers and platform default templates for hr_leave (hr-leave.md §12).
 
 `hr.year-close` goes to the holders of `hr.leave-balance.update` (HR staff): the year was closed,
-could not be (no next session yet), or left balances overdrawn that need an `:adjust`.
+could not be (no next session yet), or left balances overdrawn that need an `:adjust`. The
+notice carries counts and a link to the balances list, never staff names: every holder of the
+key gets it, and a campus-scoped one must not learn of staff outside their scope.
 """
 
 from __future__ import annotations
@@ -18,14 +20,18 @@ from core.notifications.models import (
 from core.notifications.services import Recipient, notify
 from core.notifications.templates import registry as templates
 from core.rbac.permissions import holders_of_permission
+from core.tenancy.models import Tenant
+from core.tenancy.urls import tenant_app_url
 
 logger = logging.getLogger(__name__)
 
 YEAR_CLOSE = "hr.year-close"
 YEAR_CLOSE_SOURCE = "leave_year"
 YEAR_CLOSE_RECIPIENT_KEY = "hr.leave-balance.update"
+# The dashboard's HR balances list, where HR finds and adjusts them.
+BALANCES_PATH = "/hr/balances"
 
-_VARS = {"year_start", "year_end", "outcome"}
+_VARS = {"year_start", "year_end", "outcome", "balances_url"}
 
 catalog.register(
     YEAR_CLOSE,
@@ -40,7 +46,7 @@ for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
         YEAR_CLOSE,
         channel=_channel,
         subject="Leave year {{ year_start }} to {{ year_end }}: year close",
-        body="{{ outcome }}",
+        body="{{ outcome }} Review the balances: {{ balances_url }}",
         variables=_VARS,
     )
 
@@ -79,7 +85,12 @@ def notify_year_close(
         YEAR_CLOSE,
         tenant_id=tenant_id,
         recipients=[Recipient(user_id=user_id) for user_id in user_ids],
-        context={"year_start": year_start, "year_end": year_end, "outcome": outcome},
+        context={
+            "year_start": year_start,
+            "year_end": year_end,
+            "outcome": outcome,
+            "balances_url": tenant_app_url(Tenant.objects.get(pk=tenant_id), BALANCES_PATH),
+        },
         source_type=YEAR_CLOSE_SOURCE,
         source_id=source_id,
     )
