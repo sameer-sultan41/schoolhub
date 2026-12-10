@@ -12,6 +12,8 @@ RLS policy and not the manager is the boundary.
 
 from __future__ import annotations
 
+import datetime
+
 from django.db import InternalError, ProgrammingError, transaction
 from django.utils import timezone
 
@@ -502,3 +504,77 @@ class ApplicationDocumentRouteIsolationTests(AdmissionsCrossTenantTestCase):
                 self.assertEqual(response.status_code, 404)
         with tenant_context(self.other.id):
             self.assertEqual(ApplicationDocument.objects.count(), 1)
+
+
+class InterviewRouteIsolationTests(AdmissionsCrossTenantTestCase):
+    """Every `/interviews` route: a foreign interview is 404, never 403."""
+
+    URL = "/api/v1/interviews"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.foreign = self.other_rows[Interview]
+        self.own = self.own_rows[Interview]
+
+    def test_the_list_never_contains_another_tenants_interview(self) -> None:
+        everything = {row["id"] for row in self.client.get(self.URL).json()["data"]}
+        by_foreign_interviewer = self.client.get(
+            self.URL, {"interviewer": str(self.foreign.interviewer_id)}
+        ).json()["data"]
+        by_foreign_application = self.client.get(
+            self.URL, {"application": str(self.foreign.application_id)}
+        ).json()["data"]
+
+        self.assertIn(str(self.own.pk), everything)
+        self.assertNotIn(str(self.foreign.pk), everything)
+        self.assertEqual(by_foreign_interviewer, [])
+        self.assertEqual(by_foreign_application, [])
+
+    def test_reading_another_tenants_interview_is_404(self) -> None:
+        self.assertEqual(self.client.get(f"{self.URL}/{self.foreign.pk}").status_code, 404)
+
+    def test_every_colon_action_on_another_tenants_interview_is_404(self) -> None:
+        later = (self.foreign.scheduled_at + datetime.timedelta(days=1)).isoformat()
+        for verb, body in (
+            ("record-result", {"status": "no_show"}),
+            ("reschedule", {"scheduled_at": later}),
+            ("cancel", {}),
+        ):
+            with self.subTest(verb=verb):
+                response = self.client.post(
+                    f"{self.URL}/{self.foreign.pk}:{verb}", body, format="json"
+                )
+                self.assertEqual(response.status_code, 404)
+        with tenant_context(self.other.id):
+            self.foreign.refresh_from_db()
+            self.assertEqual(Interview.objects.count(), 1)
+        self.assertEqual(self.foreign.status, "scheduled")
+
+    def test_scheduling_for_a_foreign_application_or_interviewer_is_rejected(self) -> None:
+        own_application = self.own_rows[Application]
+        with tenant_context(self.tenant.id):
+            own_application.status = "under_review"
+            own_application.save()
+            Interview.objects.filter(pk=self.own.pk).update(status="canceled")
+            own_interviewer = self.own.interviewer
+            own_interviewer.user_id = self.user.pk
+            own_interviewer.save()
+        base = {
+            "application_id": str(own_application.pk),
+            "interviewer_id": str(own_interviewer.pk),
+            "scheduled_at": (self.own.scheduled_at + datetime.timedelta(days=3)).isoformat(),
+        }
+
+        foreign_application = self.client.post(
+            self.URL, {**base, "application_id": str(self.foreign.application_id)}, format="json"
+        )
+        foreign_interviewer = self.client.post(
+            self.URL, {**base, "interviewer_id": str(self.foreign.interviewer_id)}, format="json"
+        )
+        own = self.client.post(self.URL, base, format="json")
+
+        self.assertEqual(foreign_application.status_code, 404)
+        self.assertEqual(foreign_interviewer.status_code, 400)
+        self.assertEqual(own.status_code, 201, own.json())
+        with tenant_context(self.other.id):
+            self.assertEqual(Interview.objects.count(), 1)

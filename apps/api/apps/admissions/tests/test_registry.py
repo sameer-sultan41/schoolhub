@@ -13,7 +13,8 @@ from core.rbac.registry import registry as permission_registry
 from core.tenancy.features import registry as feature_registry
 
 # docs/03-modules/admissions.md §4, with the "a / b / c" shorthand expanded, plus
-# `admissions.application.enroll` (D11) and the campaign read key `admissions.campaign.view`.
+# `admissions.application.enroll` (D11) and the read keys `admissions.campaign.view` and
+# `admissions.interview.view`.
 SECTION_4_KEYS = {
     "admissions.campaign.view",
     "admissions.campaign.create",
@@ -31,6 +32,7 @@ SECTION_4_KEYS = {
     "admissions.application.update",
     "admissions.application.enroll",
     "admissions.application-document.verify",
+    "admissions.interview.view",
     "admissions.interview.create",
     "admissions.interview.update",
     "admissions.decision.create",
@@ -71,6 +73,18 @@ class PermissionKeyTests(SimpleTestCase):
             with self.subTest(key=key):
                 self.assertTrue(_roles(key))
                 self.assertLessEqual(_roles(key), readers)
+
+    def test_every_interview_or_report_role_can_read_interviews(self) -> None:
+        expected = (
+            _roles("admissions.interview.create")
+            | _roles("admissions.interview.update")
+            | _roles("admissions.report.view")
+        )
+        self.assertEqual(_roles("admissions.interview.view"), expected)
+        self.assertEqual(
+            _roles("admissions.interview.view"),
+            {"admission_staff", "school_admin", "school_owner", "principal"},
+        )
 
     def test_reception_can_create_and_view_leads_but_not_update_them(self) -> None:
         self.assertIn("reception", _roles("admissions.lead.create"))
