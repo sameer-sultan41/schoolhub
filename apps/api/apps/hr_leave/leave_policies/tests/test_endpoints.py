@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 
+from django.utils import timezone
 from rest_framework import status
 
 from apps.attendance.models import LeaveAppliesTo, LeavePolicy
@@ -60,6 +61,19 @@ class CreateAndReadTests(PolicyTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("leave_type_id", self.field_errors(response))
+
+    def test_a_deleted_leave_type_cannot_get_a_policy(self) -> None:
+        with tenant_context(self.tenant.id):
+            deleted = LeaveTypeFactory(
+                tenant=self.tenant, applies_to=LeaveAppliesTo.BOTH, deleted_at=timezone.now()
+            )
+
+        response = self.post(leave_type_id=str(deleted.pk))
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("leave_type_id", self.field_errors(response))
+        with tenant_context(self.tenant.id):
+            self.assertFalse(LeavePolicy.objects.filter(leave_type=deleted).exists())
 
     def test_create_read_and_patch_round_trip(self) -> None:
         created = self.post(

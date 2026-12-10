@@ -52,7 +52,7 @@ def _known_ids(model, ids: list) -> set:
 
 class LeavePolicySerializer(serializers.ModelSerializer):
     leave_type_id = serializers.PrimaryKeyRelatedField(
-        queryset=LeaveType.objects, source="leave_type"
+        queryset=LeaveType.objects.alive(), source="leave_type"
     )
     leave_type_name = serializers.CharField(source="leave_type.name", read_only=True)
     applicability = ApplicabilitySerializer(required=False, allow_null=True)
