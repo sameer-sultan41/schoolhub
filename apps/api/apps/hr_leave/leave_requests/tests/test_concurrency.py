@@ -44,9 +44,9 @@ class SubmissionLockTests(TransactionTestCase):
         self.tenant = TenantFactory()
         self.user = UserFactory(tenant=self.tenant)
         start_month = mid_year_start_month(timezone.localdate())
-        configure_hr(self.tenant, leave_year={"basis": "fiscal", "start_month": start_month})
-        open_all_week(self.tenant)
         with tenant_atomic(self.tenant.id):
+            configure_hr(self.tenant, leave_year={"basis": "fiscal", "start_month": start_month})
+            open_all_week(self.tenant)
             self.staff = StaffFactory(
                 tenant=self.tenant,
                 campus=CampusFactory(tenant=self.tenant),

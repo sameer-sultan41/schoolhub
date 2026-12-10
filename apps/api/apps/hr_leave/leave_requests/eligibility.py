@@ -177,6 +177,7 @@ def decidable_request_ids(queryset: QuerySet[LeaveRequest], user_id: uuid.UUID) 
     candidates: Iterable[LeaveRequest] = (
         queryset.filter(Exists(candidate_step), status=LeaveStatus.PENDING)
         .select_related("staff")
+        .prefetch_related(None)  # the caller's queryset may carry its own approvals prefetch
         .prefetch_related(alive_approvals())
     )
     decidable = []
