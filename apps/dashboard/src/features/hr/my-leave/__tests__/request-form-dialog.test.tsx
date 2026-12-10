@@ -75,10 +75,7 @@ describe("RequestFormDialog", () => {
         message: "Invalid input.",
         status: 422,
         url: "/staff-leave-requests",
-        details: [
-          { field: "end_date", issue: "Annual leave allows at most 5 consecutive days." },
-          { field: "non_field", issue: "No leave year covers 2099-09-01." },
-        ],
+        details: [{ field: "end_date", issue: "Annual leave allows at most 5 consecutive days." }],
       }),
     );
     const { user } = await renderForm();
@@ -95,8 +92,27 @@ describe("RequestFormDialog", () => {
     expect(screen.getByLabelText("To")).toHaveAccessibleDescription(
       "Annual leave allows at most 5 consecutive days.",
     );
-    // A refusal that names no input is the form's own message.
-    expect(screen.getByText("No leave year covers 2099-09-01.")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("shows a refusal that names no input as the form's own message", async () => {
+    create.mockRejectedValue(
+      new ApiError({
+        code: "domain_rule_violation",
+        message: "No leave year covers 2099-09-01.",
+        status: 422,
+        url: "/staff-leave-requests",
+        details: [{ field: "non_field", issue: "No leave year covers 2099-09-01." }],
+      }),
+    );
+    const { user } = await renderForm();
+    await pick(user, "Leave type", "Annual leave");
+    fillDates("2099-09-01", "2099-09-02");
+    await user.type(screen.getByLabelText("Reason"), "Travel");
+
+    await user.click(screen.getByRole("button", { name: "Submit request" }));
+
+    expect(await screen.findByText("No leave year covers 2099-09-01.")).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 

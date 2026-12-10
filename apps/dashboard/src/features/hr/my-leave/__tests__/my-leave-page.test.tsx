@@ -108,7 +108,8 @@ describe("MyLeavePage", () => {
   it("names who the request waits on", async () => {
     await renderPage();
 
-    expect(await screen.findByText("Step 1 of 1: Imran Siddiqui")).toBeInTheDocument();
+    const row = await screen.findByRole("row", { name: /^Annual leave/ });
+    expect(within(row).getByText("Step 1 of 1: Imran Siddiqui")).toBeInTheDocument();
   });
 
   it("cancel hidden on started requests", async () => {
@@ -153,7 +154,7 @@ describe("MyLeavePage", () => {
     asUser(["hr.leave-request.create"]);
     await renderPage();
 
-    await screen.findByText("Step 1 of 1: Imran Siddiqui");
+    await screen.findByRole("row", { name: /^Annual leave/ });
     expect(screen.queryByRole("button", { name: /^Cancel the/ })).not.toBeInTheDocument();
   });
 
