@@ -653,6 +653,8 @@ CELERY_TASK_ROUTES = {
     # prospective family waiting on a call back, so its notice is transactional.
     "apps.admissions.tasks.import_leads_task": {"queue": "bulk"},
     "apps.admissions.tasks.remind_follow_ups": {"queue": "bulk"},
+    "apps.admissions.tasks.sweep_offers": {"queue": "bulk"},
+    "apps.admissions.tasks.remind_interviews": {"queue": "bulk"},
     "apps.admissions.tasks.notify_enquiry_received": {"queue": "transactional"},
     "apps.admissions.tasks.notify_application_submitted": {"queue": "transactional"},
     "apps.admissions.tasks.notify_document_rejected": {"queue": "transactional"},
@@ -801,6 +803,17 @@ CELERY_BEAT_SCHEDULE = {
     "admissions-follow-ups": {
         "task": "apps.admissions.tasks.remind_follow_ups",
         "schedule": crontab(minute="5"),
+    },
+    # Daily, UTC: lapse unconfirmed offers past their expiry and send the T-3/T-1
+    # reminders (D9). Day boundaries are each school's own timezone, read in the sweep.
+    "admissions-offers": {
+        "task": "apps.admissions.tasks.sweep_offers",
+        "schedule": crontab(hour=6, minute=30),
+    },
+    # Daily, UTC: remind tomorrow's interviews (tomorrow in each school's timezone).
+    "admissions-interview-reminders": {
+        "task": "apps.admissions.tasks.remind_interviews",
+        "schedule": crontab(hour=7, minute=0),
     },
 }
 

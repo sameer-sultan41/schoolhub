@@ -26,6 +26,11 @@ urlpatterns = [
         name="admission-decisions-return",
     ),
     path(
+        "admission-decisions/<uuid:pk>:confirm-offer",
+        AdmissionDecisionViewSet.as_view({"post": "confirm_offer"}),
+        name="admission-decisions-confirm-offer",
+    ),
+    path(
         "admission-decisions/<uuid:pk>:enroll",
         AdmissionDecisionViewSet.as_view({"post": "enroll"}),
         name="admission-decisions-enroll",

@@ -212,6 +212,12 @@ export const API_ERROR_CODES = [
   // any write (409; the same file's `DocumentUnavailable`, `meta` is
   // `{document_id, document_type}`).
   "document_unavailable",
+  // Confirming an offer after its `offer_expires_at` (409;
+  // apps/api/apps/admissions/admission_decisions/services/offers.py `OfferExpired`).
+  "offer_expired",
+  // Confirming an offer a second time (409; the same file's `OfferAlreadyConfirmed`,
+  // `meta` is `{offer_confirmed_at}` so a retry after a lost response can treat it as done).
+  "offer_already_confirmed",
   // Synthesised by this client when the request never produced an envelope.
   "network_error",
   "server_error",

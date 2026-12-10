@@ -63,6 +63,8 @@ CLIENT_KNOWN_SERVER_CODES = {
     "duplicate_student",
     "already_enrolled",
     "document_unavailable",
+    "offer_expired",
+    "offer_already_confirmed",
 }
 
 
@@ -170,6 +172,8 @@ class ErrorCodeContractTests(APITestCase):
             AlreadyEnrolled,
             DocumentUnavailable,
             DuplicateStudent,
+            OfferAlreadyConfirmed,
+            OfferExpired,
             OfferNotConfirmed,
             SeatTargetExceeded,
         )
@@ -251,6 +255,9 @@ class ErrorCodeContractTests(APITestCase):
             DuplicateStudent.default_code,
             AlreadyEnrolled.default_code,
             DocumentUnavailable.default_code,
+            # The offer after approval (D9).
+            OfferExpired.default_code,
+            OfferAlreadyConfirmed.default_code,
         }
         self.assertEqual(
             emitted - CLIENT_KNOWN_SERVER_CODES,
