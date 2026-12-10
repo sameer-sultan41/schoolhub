@@ -222,7 +222,9 @@ class VerifyRejectTests(DocumentTestCase):
         with tenant_context(self.tenant.id):
             self.application.guardian_email = "parent@example.com"
             self.application.save()
-        document = self.make_document(verification_status=VerificationStatus.REJECTED)
+        document = self.make_document(
+            verification_status=VerificationStatus.REJECTED, rejection_reason="Blurred."
+        )
 
         for _ in range(2):
             notify_document_rejected.delay(
