@@ -178,6 +178,37 @@ class DraftNotificationTests(DecisionsTestCase):
             self.assertEqual(row.source_type, "admission_decision")
             self.assertEqual(str(row.source_id), response.json()["data"]["id"])
 
+    def notified_after_drafting(self) -> set:
+        self.allow(VIEW, CREATE)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(URL, self.draft_body(), format="json")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        with tenant_context(self.tenant.id):
+            return set(
+                Notification.objects.filter(event_key=PENDING_EVENT).values_list(
+                    "user_id", flat=True
+                )
+            )
+
+    def test_a_campus_approver_hears_only_of_their_own_campus(self) -> None:
+        with tenant_context(self.tenant.id):
+            campus_b = CampusFactory(tenant=self.tenant)
+        self.ready(self.application, campus=self.campus)
+        school_wide = self.make_staff("principal")
+        campus_a = self.make_staff("principal", campus=self.campus)
+        self.make_staff("principal", campus=campus_b)
+
+        self.assertEqual(self.notified_after_drafting(), {school_wide.pk, campus_a.pk})
+
+    def test_a_school_wide_application_reaches_every_approver(self) -> None:
+        with tenant_context(self.tenant.id):
+            campus_b = CampusFactory(tenant=self.tenant)
+        self.ready(self.application, campus=None)
+        school_wide = self.make_staff("principal")
+        on_b = self.make_staff("principal", campus=campus_b)
+
+        self.assertEqual(self.notified_after_drafting(), {school_wide.pk, on_b.pk})
+
 
 class ApproveTests(DecisionsTestCase):
     def setUp(self) -> None:
@@ -285,6 +316,9 @@ class ApproveTests(DecisionsTestCase):
         decision = self.reload(decision)
         self.assertEqual(decision.status, DecisionStatus.APPROVED)
         self.assertEqual(decision.seat_override_reason, "Sibling of a current student.")
+        approval = self.audit_entry(action="approve", resource_id=decision.pk)
+        assert approval is not None and approval.after is not None
+        self.assertEqual(approval.after["seat_override_reason"], "Sibling of a current student.")
 
     def test_a_seat_left_needs_no_reason_and_a_lapsed_offer_frees_its_seat(self) -> None:
         self.set_campaign(seats_target=1)
@@ -319,6 +353,24 @@ class ApproveTests(DecisionsTestCase):
                 application=self.application, status=DecisionStatus.APPROVED
             )
             self.assertEqual(list(approved), [decision])
+        approval = self.audit_entry(action="approve", resource_id=decision.pk)
+        assert approval is not None and approval.after is not None
+        self.assertEqual(approval.after["superseded_id"], str(standing.pk))
+        supersede = self.audit_entry(action="supersede", resource_id=standing.pk)
+        assert supersede is not None and supersede.after is not None
+        self.assertEqual(
+            supersede.after, {"status": "superseded", "superseded_by": str(decision.pk)}
+        )
+
+    def test_a_first_decision_supersedes_nothing(self) -> None:
+        decision = self.pending()
+
+        self.approve(decision)
+
+        approval = self.audit_entry(action="approve", resource_id=decision.pk)
+        assert approval is not None and approval.after is not None
+        self.assertIsNone(approval.after["superseded_id"])
+        self.assertIsNone(self.audit_entry(action="supersede"))
 
     def test_a_second_waitlist_decision_keeps_the_place(self) -> None:
         standing = self.approved_waitlist(self.application, position=2)
@@ -339,7 +391,7 @@ class WaitlistPositionTests(DecisionsTestCase):
         with tenant_context(self.tenant.id):
             return approve_decision(
                 decision=decision, actor_id=self.user.pk, seat_override_reason=None
-            )
+            ).decision
 
     def test_waitlist_positions_append_per_class(self) -> None:
         with tenant_context(self.tenant.id):

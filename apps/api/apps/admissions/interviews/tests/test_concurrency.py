@@ -10,10 +10,9 @@ first is not committed yet) and both succeed.
 from __future__ import annotations
 
 import datetime
-import time
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 
-from django.db import connection, connections
+from django.db import connections
 from django.test import TransactionTestCase
 from rest_framework.exceptions import ValidationError
 
@@ -28,10 +27,9 @@ from apps.admissions.tests.factories import (
     TenantFactory,
     UserFactory,
 )
+from apps.admissions.tests.races import LOCK_WAIT_SECONDS, ContenderPid, wait_until_blocked
 from core.tenancy.context import tenant_atomic
 
-LOCK_WAIT_SECONDS = 10
-LOCK_POLL_SECONDS = 0.05
 AT = datetime.datetime(2031, 3, 4, 5, 0, tzinfo=datetime.UTC)
 
 
@@ -75,22 +73,13 @@ class DoubleBookingRaceTests(TransactionTestCase):
             actor_id=None,
         )
 
-    def wait_until_blocked(self, contending: Future) -> None:
-        deadline = time.monotonic() + LOCK_WAIT_SECONDS
-        while time.monotonic() < deadline:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
-                (waiting,) = cursor.fetchone()
-            if waiting:
-                return
-            self.assertFalse(contending.done(), "the second booking returned without waiting")
-            time.sleep(LOCK_POLL_SECONDS)
-        self.fail("the second booking never waited on the interviewer")
-
     def test_two_concurrent_overlapping_bookings_yield_one_interview(self) -> None:
+        pid = ContenderPid()
+
         def contender() -> object:
             try:
                 with tenant_atomic(self.tenant.id):
+                    pid.record()
                     return self.schedule(self.second, AT + datetime.timedelta(minutes=15))
             except ValidationError as exc:
                 return exc
@@ -101,7 +90,7 @@ class DoubleBookingRaceTests(TransactionTestCase):
             with tenant_atomic(self.tenant.id):
                 self.schedule(self.first, AT)
                 contending = pool.submit(contender)
-                self.wait_until_blocked(contending)
+                wait_until_blocked(self, contending, pid, "second booking")
             second = contending.result(timeout=LOCK_WAIT_SECONDS)
 
         self.assertIsInstance(second, ValidationError)

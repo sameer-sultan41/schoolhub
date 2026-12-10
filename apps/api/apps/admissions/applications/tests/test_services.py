@@ -9,6 +9,7 @@ from apps.admissions import notifications
 from apps.admissions.applications import services
 from apps.admissions.applications.tests.base import ApplicationsTestCase
 from apps.admissions.models import Application, DocumentType, VerificationStatus
+from apps.admissions.tests.factories import CampusFactory
 from core.notifications.models import DeliveryLog, Notification
 from core.tenancy.context import tenant_context
 
@@ -139,6 +140,19 @@ class SubmitNotificationTests(ApplicationsTestCase):
         self.assertTrue(stored.strip())
         self.assertNotIn(self.raw_token, stored)
         self.assertNotIn(self.token_hash, stored)
+
+    def test_received_goes_only_to_staff_who_reach_the_applications_campus(self) -> None:
+        with tenant_context(self.tenant.id):
+            campus_b = CampusFactory(tenant=self.tenant)
+            self.application.campus = self.campus
+            self.application.save()
+        on_a = self.make_staff("admission_staff", campus=self.campus)
+        self.make_staff("admission_staff", campus=campus_b)
+
+        spy = self._submit()
+
+        (call,) = self._calls(spy, "admissions.application-received")
+        self.assertEqual({r.user_id for r in call.kwargs["recipients"]}, {self.staff.pk, on_a.pk})
 
     def test_nothing_is_sent_before_commit(self) -> None:
         with (

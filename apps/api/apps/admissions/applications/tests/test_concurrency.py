@@ -8,10 +8,9 @@ lock the second exchange reads the still-committed hash and also gets a session 
 
 from __future__ import annotations
 
-import time
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 
-from django.db import connection, connections
+from django.db import connections
 from django.test import TransactionTestCase
 from rest_framework.exceptions import NotFound
 
@@ -24,10 +23,8 @@ from apps.admissions.tests.factories import (
     ClassFactory,
     TenantFactory,
 )
+from apps.admissions.tests.races import LOCK_WAIT_SECONDS, ContenderPid, wait_until_blocked
 from core.tenancy.context import tenant_atomic
-
-LOCK_WAIT_SECONDS = 10
-LOCK_POLL_SECONDS = 0.05
 
 
 class TrackingLinkRaceTests(TransactionTestCase):
@@ -46,22 +43,13 @@ class TrackingLinkRaceTests(TransactionTestCase):
             )
             self.raw_link = services.issue_tracking_link(self.application)
 
-    def wait_until_blocked(self, contending: Future) -> None:
-        deadline = time.monotonic() + LOCK_WAIT_SECONDS
-        while time.monotonic() < deadline:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
-                (waiting,) = cursor.fetchone()
-            if waiting:
-                return
-            self.assertFalse(contending.done(), "the second exchange returned without waiting")
-            time.sleep(LOCK_POLL_SECONDS)
-        self.fail("the second exchange never waited on the application row")
-
     def test_two_concurrent_exchanges_of_one_link_yield_one_session(self) -> None:
+        pid = ContenderPid()
+
         def contender() -> str | type[Exception]:
             try:
                 with tenant_atomic(self.tenant.id):
+                    pid.record()
                     _, token = services.exchange_tracking_link(
                         tenant=self.tenant, raw_link=self.raw_link
                     )
@@ -77,7 +65,7 @@ class TrackingLinkRaceTests(TransactionTestCase):
                     tenant=self.tenant, raw_link=self.raw_link
                 )
                 contending = pool.submit(contender)
-                self.wait_until_blocked(contending)
+                wait_until_blocked(self, contending, pid, "second exchange")
             second = contending.result(timeout=LOCK_WAIT_SECONDS)
 
         self.assertIs(second, NotFound)

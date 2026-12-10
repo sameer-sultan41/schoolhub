@@ -10,11 +10,10 @@ free, and both accepts go through without an override.
 from __future__ import annotations
 
 import datetime
-import time
 import uuid
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 
-from django.db import connection, connections
+from django.db import connections
 from django.test import TransactionTestCase
 from django.utils import timezone
 from rest_framework.exceptions import APIException
@@ -34,10 +33,8 @@ from apps.admissions.tests.factories import (
     ClassFactory,
     TenantFactory,
 )
+from apps.admissions.tests.races import LOCK_WAIT_SECONDS, ContenderPid, wait_until_blocked
 from core.tenancy.context import tenant_atomic
-
-LOCK_WAIT_SECONDS = 10
-LOCK_POLL_SECONDS = 0.05
 
 
 class ApprovalRaceTestCase(TransactionTestCase):
@@ -76,28 +73,21 @@ class ApprovalRaceTestCase(TransactionTestCase):
     def approve(self, decision: AdmissionDecision, actor_id: uuid.UUID) -> AdmissionDecision:
         from apps.admissions.admission_decisions.services.approve import approve_decision
 
-        return approve_decision(decision=decision, actor_id=actor_id, seat_override_reason=None)
-
-    def wait_until_blocked(self, contending: Future) -> None:
-        deadline = time.monotonic() + LOCK_WAIT_SECONDS
-        while time.monotonic() < deadline:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
-                (waiting,) = cursor.fetchone()
-            if waiting:
-                return
-            self.assertFalse(contending.done(), "the second approval returned without waiting")
-            time.sleep(LOCK_POLL_SECONDS)
-        self.fail("the second approval never waited on the first")
+        return approve_decision(
+            decision=decision, actor_id=actor_id, seat_override_reason=None
+        ).decision
 
     def race(
         self, first: AdmissionDecision, second: AdmissionDecision
     ) -> AdmissionDecision | APIException:
         """Approve ``first`` and hold it open while another approver takes ``second``."""
 
+        pid = ContenderPid()
+
         def contender() -> AdmissionDecision | APIException:
             try:
                 with tenant_atomic(self.tenant.id):
+                    pid.record()
                     return self.approve(second, uuid.uuid4())
             except APIException as exc:
                 return exc
@@ -108,7 +98,7 @@ class ApprovalRaceTestCase(TransactionTestCase):
             with tenant_atomic(self.tenant.id):
                 self.approve(first, uuid.uuid4())
                 contending = pool.submit(contender)
-                self.wait_until_blocked(contending)
+                wait_until_blocked(self, contending, pid, "second approval")
             return contending.result(timeout=LOCK_WAIT_SECONDS)
 
     def approved(self) -> list[uuid.UUID]:
