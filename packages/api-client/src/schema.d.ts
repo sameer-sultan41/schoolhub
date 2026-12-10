@@ -502,6 +502,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admission-decisions/{id}/guardian-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description `GET /admission-decisions/{id}/guardian-candidates` — same phone, staff choose.
+         *
+         *     Guardian phones are stored as typed, so both sides are compared in E.164
+         *     (`normalize_phone`): SQL narrows by the number's last digits, Python confirms.
+         */
+        get: operations["admission_decisions_guardian_candidates_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admission-decisions/{id}:approve": {
         parameters: {
             query?: never;
@@ -513,6 +535,23 @@ export interface paths {
         put?: never;
         /** @description `POST /admission-decisions/{id}:approve` — never by the decision's drafter. */
         post: operations["admission_decisions_:approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admission-decisions/{id}:enroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST /admission-decisions/{id}:enroll` — the accepted applicant becomes a student. */
+        post: operations["admission_decisions_:enroll_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11669,6 +11708,28 @@ export interface components {
          * @enum {string}
          */
         EnquiryStatusEnum: "new" | "contacted" | "converted" | "closed";
+        /** @description `POST /admission-decisions/{id}:enroll` (D11). Ids resolve in the viewset's scope. */
+        EnrollApplicant: {
+            first_name: string;
+            last_name: string;
+            gender: components["schemas"]["GenderEnum"];
+            /** Format: uuid */
+            campus_id?: string | null;
+            /** Format: uuid */
+            section_id: string;
+            /** Format: date */
+            admission_date: string;
+            relationship: components["schemas"]["RelationshipEnum"];
+            /** Format: uuid */
+            guardian_id?: string | null;
+            new_guardian?: components["schemas"]["NewGuardian"] | null;
+            /** @default  */
+            roll_number: string;
+            /** @default  */
+            duplicate_override_reason: string;
+            /** @default  */
+            capacity_override_reason: string;
+        };
         EnrollRequest: {
             /** Format: uuid */
             academic_session_id: string;
@@ -12761,6 +12822,16 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /** @description One guardian whose phone matches the application's (D11); a PII surface, kept small. */
+        GuardianCandidate: {
+            /** Format: uuid */
+            id: string;
+            first_name: string;
+            last_name: string;
+            phone: string;
+            readonly email: string;
+            children_count: number;
+        };
         /**
          * @description ``GET/PUT /api/v1/holiday-calendar`` (§16).
          *
@@ -13629,6 +13700,12 @@ export interface components {
          * @enum {string}
          */
         NavigationTargetTypeEnum: "page" | "url" | "news_index" | "events_index" | "gallery_index";
+        NewGuardian: {
+            first_name: string;
+            last_name: string;
+            phone: string;
+            email?: string;
+        };
         NewsPostDetail: {
             /** Format: uuid */
             readonly id: string;
@@ -19873,6 +19950,27 @@ export interface operations {
             };
         };
     };
+    admission_decisions_guardian_candidates_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardianCandidate"][];
+                };
+            };
+        };
+    };
     "admission_decisions_:approve_create": {
         parameters: {
             query?: never;
@@ -19891,6 +19989,33 @@ export interface operations {
         };
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdmissionDecision"];
+                };
+            };
+        };
+    };
+    "admission_decisions_:enroll_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollApplicant"];
+                "application/x-www-form-urlencoded": components["schemas"]["EnrollApplicant"];
+                "multipart/form-data": components["schemas"]["EnrollApplicant"];
+            };
+        };
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -25,5 +25,18 @@ urlpatterns = [
         AdmissionDecisionViewSet.as_view({"post": "return_decision"}),
         name="admission-decisions-return",
     ),
+    path(
+        "admission-decisions/<uuid:pk>:enroll",
+        AdmissionDecisionViewSet.as_view({"post": "enroll"}),
+        name="admission-decisions-enroll",
+    ),
+    path(
+        "admission-decisions/<uuid:pk>/guardian-candidates",
+        # A short capped list, not a page: no paginator and no list filters.
+        AdmissionDecisionViewSet.as_view(
+            {"get": "guardian_candidates"}, pagination_class=None, filter_backends=[]
+        ),
+        name="admission-decisions-guardian-candidates",
+    ),
     *router.urls,
 ]

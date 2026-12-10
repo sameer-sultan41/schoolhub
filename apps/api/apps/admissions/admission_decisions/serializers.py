@@ -9,6 +9,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.admissions.models import AdmissionDecision, DecisionOutcome
+from apps.student_management.models import Gender, Guardian, Relationship
 
 
 class AdmissionDecisionSerializer(serializers.ModelSerializer):
@@ -67,3 +68,52 @@ class ReturnDecisionSerializer(serializers.Serializer):
     """`POST /admission-decisions/{id}:return`."""
 
     comment = serializers.CharField(allow_blank=True, max_length=2000)
+
+
+class NewGuardianSerializer(serializers.Serializer):
+    first_name = serializers.CharField(max_length=100)
+    last_name = serializers.CharField(max_length=100)
+    phone = serializers.CharField(max_length=32)
+    email = serializers.EmailField(max_length=254, required=False, allow_blank=True, default="")
+
+
+class EnrollApplicantSerializer(serializers.Serializer):
+    """`POST /admission-decisions/{id}:enroll` (D11). Ids resolve in the viewset's scope."""
+
+    first_name = serializers.CharField(max_length=100)
+    last_name = serializers.CharField(max_length=100)
+    gender = serializers.ChoiceField(choices=Gender.choices)
+    campus_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    section_id = serializers.UUIDField()
+    admission_date = serializers.DateField()
+    relationship = serializers.ChoiceField(choices=Relationship.choices)
+    guardian_id = serializers.UUIDField(required=False, allow_null=True, default=None)
+    new_guardian = NewGuardianSerializer(required=False, allow_null=True, default=None)
+    roll_number = serializers.CharField(max_length=16, required=False, allow_blank=True, default="")
+    duplicate_override_reason = serializers.CharField(
+        max_length=500, required=False, allow_blank=True, default=""
+    )
+    capacity_override_reason = serializers.CharField(
+        max_length=500, required=False, allow_blank=True, default=""
+    )
+
+    def validate(self, attrs: dict) -> dict:
+        if (attrs["guardian_id"] is None) == (attrs["new_guardian"] is None):
+            raise serializers.ValidationError(
+                {"guardian_id": "Give either guardian_id or new_guardian, not both or neither."}
+            )
+        return attrs
+
+
+class GuardianCandidateSerializer(serializers.Serializer):
+    """One guardian whose phone matches the application's (D11); a PII surface, kept small."""
+
+    id = serializers.UUIDField()
+    first_name = serializers.CharField()
+    last_name = serializers.CharField()
+    phone = serializers.CharField()
+    email = serializers.SerializerMethodField()
+    children_count = serializers.IntegerField()
+
+    def get_email(self, guardian: Guardian) -> str:
+        return guardian.email or ""

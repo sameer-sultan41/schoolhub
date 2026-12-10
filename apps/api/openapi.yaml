@@ -889,6 +889,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdmissionDecision'
           description: ''
+  /api/v1/admission-decisions/{id}/guardian-candidates:
+    get:
+      operationId: admission_decisions_guardian_candidates_list
+      description: |-
+        `GET /admission-decisions/{id}/guardian-candidates` — same phone, staff choose.
+
+        Guardian phones are stored as typed, so both sides are compared in E.164
+        (`normalize_phone`): SQL narrows by the number's last digits, Python confirms.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admission-decisions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GuardianCandidate'
+          description: ''
   /api/v1/admission-decisions/{id}:approve:
     post:
       operationId: admission_decisions_:approve_create
@@ -918,6 +946,41 @@ paths:
       - jwtAuth: []
       responses:
         '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdmissionDecision'
+          description: ''
+  /api/v1/admission-decisions/{id}:enroll:
+    post:
+      operationId: admission_decisions_:enroll_create
+      description: '`POST /admission-decisions/{id}:enroll` — the accepted applicant
+        becomes a student.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admission-decisions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollApplicant'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/EnrollApplicant'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/EnrollApplicant'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
           content:
             application/json:
               schema:
@@ -24852,6 +24915,58 @@ components:
         * `contacted` - Contacted
         * `converted` - Converted
         * `closed` - Closed
+    EnrollApplicant:
+      type: object
+      description: '`POST /admission-decisions/{id}:enroll` (D11). Ids resolve in
+        the viewset''s scope.'
+      properties:
+        first_name:
+          type: string
+          maxLength: 100
+        last_name:
+          type: string
+          maxLength: 100
+        gender:
+          $ref: '#/components/schemas/GenderEnum'
+        campus_id:
+          type: string
+          format: uuid
+          nullable: true
+        section_id:
+          type: string
+          format: uuid
+        admission_date:
+          type: string
+          format: date
+        relationship:
+          $ref: '#/components/schemas/RelationshipEnum'
+        guardian_id:
+          type: string
+          format: uuid
+          nullable: true
+        new_guardian:
+          allOf:
+          - $ref: '#/components/schemas/NewGuardian'
+          nullable: true
+        roll_number:
+          type: string
+          default: ''
+          maxLength: 16
+        duplicate_override_reason:
+          type: string
+          default: ''
+          maxLength: 500
+        capacity_override_reason:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - admission_date
+      - first_name
+      - gender
+      - last_name
+      - relationship
+      - section_id
     EnrollRequest:
       type: object
       properties:
@@ -27138,6 +27253,32 @@ components:
       - portal_status
       - updated_at
       - user_id
+    GuardianCandidate:
+      type: object
+      description: One guardian whose phone matches the application's (D11); a PII
+        surface, kept small.
+      properties:
+        id:
+          type: string
+          format: uuid
+        first_name:
+          type: string
+        last_name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+          readOnly: true
+        children_count:
+          type: integer
+      required:
+      - children_count
+      - email
+      - first_name
+      - id
+      - last_name
+      - phone
     HolidayCalendar:
       type: object
       description: |-
@@ -29039,6 +29180,30 @@ components:
         * `news_index` - News listing
         * `events_index` - Events listing
         * `gallery_index` - Gallery listing
+    NewGuardian:
+      type: object
+      properties:
+        first_name:
+          type: string
+          maxLength: 100
+        last_name:
+          type: string
+          maxLength: 100
+        phone:
+          type: string
+          maxLength: 32
+        email:
+          oneOf:
+          - type: string
+            format: email
+            default: ''
+            maxLength: 254
+          - type: string
+            maxLength: 0
+      required:
+      - first_name
+      - last_name
+      - phone
     NewsPostDetail:
       type: object
       properties:

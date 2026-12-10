@@ -199,6 +199,12 @@ export const API_ERROR_CODES = [
   // `seat_override_reason` (400; apps/api/apps/admissions/admission_decisions/services/approve.py
   // `SeatTargetExceeded`, `meta` is `{seats_target, seats_filled}`).
   "seat_target_exceeded",
+  // Enrolling an accepted applicant before the offer is confirmed (409;
+  // apps/api/apps/admissions/admission_decisions/services/enroll.py `OfferNotConfirmed`).
+  "offer_not_confirmed",
+  // Enrolling an applicant who matches a student by name and date of birth without a
+  // `duplicate_override_reason` (400; the same file's `DuplicateStudent`).
+  "duplicate_student",
   // Synthesised by this client when the request never produced an envelope.
   "network_error",
   "server_error",

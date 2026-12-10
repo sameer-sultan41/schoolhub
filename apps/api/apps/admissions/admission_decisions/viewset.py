@@ -2,17 +2,21 @@
 
 Read under `admissions.decision.view`; `?status=pending_approval` is the approver
 queue. Drafting takes `admissions.decision.create`; `:approve` and `:return` take
-`admissions.decision.approve`. There is no PATCH or DELETE: a wrong draft is returned
-and drafted again. Thin: every rule lives in `services/`.
+`admissions.decision.approve`. `:enroll` and `/guardian-candidates` take
+`admissions.application.enroll`, and `:enroll` also `students.student.create` (D11, §17).
+There is no PATCH or DELETE: a wrong draft is returned and drafted again. Thin: every
+rule lives in `services/`.
 """
 
 from __future__ import annotations
 
 import uuid
 
+from django.db.models import CharField, Count, F, Func, IntegerField, OuterRef, Subquery, Value
+from django.db.models.functions import Coalesce
 from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -22,23 +26,47 @@ from apps.admissions.admission_decisions.serializers import (
     AdmissionDecisionSerializer,
     ApproveDecisionSerializer,
     DraftDecisionSerializer,
+    EnrollApplicantSerializer,
+    GuardianCandidateSerializer,
     ReturnDecisionSerializer,
 )
 from apps.admissions.applications.viewset import ApplicationViewSet
 from apps.admissions.models import AdmissionDecision, Application
-from apps.admissions.views import FEATURE, STAFF_PERMISSIONS
+from apps.admissions.views import FEATURE, STAFF_PERMISSIONS, HoldsAlsoRequiredKeys
+from apps.school_organization.models import Campus, Section
+from apps.school_organization.services import SECTION_SCOPE
+from apps.student_management.guardians.services import GUARDIAN_SCOPE
+from apps.student_management.models import Guardian, StudentGuardian
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
-from core.rbac.permissions import scope_queryset
+from core.contacts.phones import normalize_phone
+from core.rbac.permissions import assert_campus_in_reach, holds_key_for, scope_queryset
 
 READ_KEY = "admissions.decision.view"
 CREATE_KEY = "admissions.decision.create"
 APPROVE_KEY = "admissions.decision.approve"
+ENROLL_KEY = "admissions.application.enroll"
+# Student-management keys the handoff runs under, the acting user's own (§17).
+STUDENT_CREATE_KEY = "students.student.create"
+STUDENT_UPDATE_KEY = "students.student.update"
+GUARDIAN_VIEW_KEY = "students.guardian.view"
+#: The most guardian candidates one lookup returns (the list carries contact details).
+CANDIDATE_LIMIT = 20
+
+
+class _Digits(Func):
+    """The column with every non-digit removed, to narrow a phone match in SQL."""
+
+    function = "regexp_replace"
+    output_field = CharField()
+
+    def __init__(self, expression: F) -> None:
+        super().__init__(expression, Value(r"\D"), Value(""), Value("g"))
 
 
 class AdmissionDecisionViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
-    permission_classes = STAFF_PERMISSIONS
+    permission_classes = [*STAFF_PERMISSIONS, HoldsAlsoRequiredKeys]
     # The manager, not a queryset: the tenant filter is applied per request (see get_queryset).
     queryset = AdmissionDecision.objects
     serializer_class = AdmissionDecisionSerializer
@@ -55,7 +83,11 @@ class AdmissionDecisionViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         "create": CREATE_KEY,
         "approve": APPROVE_KEY,
         "return_decision": APPROVE_KEY,
+        "enroll": ENROLL_KEY,
+        "guardian_candidates": ENROLL_KEY,
     }
+    # All-of, beside the route key: enrolling creates a student in the caller's name.
+    also_required_permissions = {"enroll": (STUDENT_CREATE_KEY,)}
     http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
@@ -147,3 +179,120 @@ class AdmissionDecisionViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         return ActionResponse.ok(
             self.get_serializer(decision).data, message="Decision returned to its drafter."
         )
+
+    # ---- the enrollment handoff (D11) ------------------------------------------
+
+    def _guardians(self):
+        """Guardians the caller may read, under student-management's own guardian scope."""
+        return scope_queryset(
+            Guardian.objects.alive(),
+            self.request.user,
+            permission=GUARDIAN_VIEW_KEY,
+            **GUARDIAN_SCOPE,
+        ).distinct()
+
+    def _campus(self, campus_id: uuid.UUID | None) -> Campus | None:
+        if campus_id is None:
+            return None
+        campus = Campus.objects.alive().filter(pk=campus_id).first()
+        if campus is None:
+            raise ValidationError({"campus_id": "Campus not found."})
+        return campus
+
+    def _section(self, section_id: uuid.UUID) -> Section:
+        section = Section.objects.alive().filter(pk=section_id).first()
+        if section is None:
+            raise ValidationError({"section_id": "Section not found."})
+        return section
+
+    def _guardian(self, guardian_id: uuid.UUID | None) -> Guardian | None:
+        if guardian_id is None:
+            return None
+        guardian = self._guardians().filter(pk=guardian_id).first()
+        if guardian is None:
+            raise ValidationError({"guardian_id": "Guardian not found."})
+        return guardian
+
+    @extend_schema(request=EnrollApplicantSerializer, responses={201: AdmissionDecisionSerializer})
+    def enroll(self, request: Request, pk: str | None = None) -> Response:
+        """`POST /admission-decisions/{id}:enroll` — the accepted applicant becomes a student."""
+        decision = self.get_object()
+        body = EnrollApplicantSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        values = body.validated_data
+        campus = services.enrollment_campus(decision.application, self._campus(values["campus_id"]))
+        # The student is created and enrolled on this campus, under both keys' reach.
+        for key in (ENROLL_KEY, STUDENT_CREATE_KEY):
+            assert_campus_in_reach(request.user, key, campus.pk, field="campus_id")
+        section = self._section(values["section_id"])
+        new_guardian = values["new_guardian"]
+        capacity_override_reason = values["capacity_override_reason"].strip()
+        before = self.get_serializer(decision).data
+        student = services.enroll_applicant(
+            decision=decision,
+            first_name=values["first_name"],
+            last_name=values["last_name"],
+            gender=values["gender"],
+            campus=campus,
+            section=section,
+            admission_date=values["admission_date"],
+            relationship=values["relationship"],
+            guardian=self._guardian(values["guardian_id"]),
+            new_guardian=services.NewGuardian(**new_guardian) if new_guardian else None,
+            roll_number=values["roll_number"].strip() or None,
+            duplicate_override_reason=values["duplicate_override_reason"].strip() or None,
+            capacity_override_reason=capacity_override_reason or None,
+            # As student-management's own `:enroll` reads it: only when asked for, and
+            # held for the section being overfilled.
+            actor_has_capacity_override=bool(capacity_override_reason)
+            and holds_key_for(request.user, STUDENT_UPDATE_KEY, section, **SECTION_SCOPE),
+            actor_id=request.user.pk,
+            tenant_id=request.tenant.pk,
+        )
+        decision.refresh_from_db()
+        after = self.get_serializer(decision).data
+        # §10's `admission.enrolled`: this audit entry (no event bus, no §12 notice).
+        record_audit(
+            request,
+            "enroll",
+            decision,
+            before=before,
+            after={
+                **after,
+                "student_id": str(student.pk),
+                "guardian_created": new_guardian is not None,
+                "duplicate_override_reason": values["duplicate_override_reason"].strip(),
+                "capacity_override_reason": capacity_override_reason,
+            },
+        )
+        return ActionResponse.ok(after, message="Applicant enrolled.", status=201)
+
+    @extend_schema(responses={200: GuardianCandidateSerializer(many=True)})
+    def guardian_candidates(self, request: Request, pk: str | None = None) -> Response:
+        """`GET /admission-decisions/{id}/guardian-candidates` — same phone, staff choose.
+
+        Guardian phones are stored as typed, so both sides are compared in E.164
+        (`normalize_phone`): SQL narrows by the number's last digits, Python confirms.
+        """
+        decision = self.get_object()
+        target = normalize_phone(decision.application.guardian_phone)
+        tail = "".join(ch for ch in target if ch.isdigit())[-7:]
+        if len(tail) < 7:
+            return ActionResponse.ok([])
+        children = (
+            StudentGuardian.objects.alive()
+            .filter(guardian=OuterRef("pk"), student__deleted_at__isnull=True)
+            .order_by()
+            .values("guardian")
+            .annotate(n=Count("pk"))
+            .values("n")
+        )
+        rows = (
+            self._guardians()
+            .annotate(digits=_Digits(F("phone")))
+            .filter(digits__endswith=tail)
+            .annotate(children_count=Coalesce(Subquery(children, output_field=IntegerField()), 0))
+            .order_by("last_name", "first_name", "pk")[: CANDIDATE_LIMIT * 5]
+        )
+        matches = [row for row in rows if normalize_phone(row.phone) == target][:CANDIDATE_LIMIT]
+        return ActionResponse.ok(GuardianCandidateSerializer(matches, many=True).data)
