@@ -723,6 +723,11 @@
 - **Mistake.** Two admissions C4 campus tests cleared the applicant's campus with `DecisionsTestCase.ready(application, campus=None)`. `ready()` also writes its defaults (`status=under_review`), so the accepted applicant stopped being accepted, `:enroll` answered 409, and the tests never reached the campus rule they named (CI caught it; fixed in `8255d6d4`).
 - **Check.** Before changing one field through a shared helper, read the helper: if it writes defaults, pass every field the test depends on (`ready(app, campus=None, status=ApplicationStatus.ACCEPTED)`), or use `Model.objects.filter(pk=...).update(field=...)`. Then assert the response's error `code` or field, not only its status, so a test failing for another reason shows it.
 
+### L132. Before a fix commit, the staged paths match what its message says it fixes
+
+- **Mistake.** Admissions C4's follow-up fix `a7e62651` described the fail-closed `HoldsAlsoRequiredKeys` rule, but its `apps/admissions/views.py` edit was never staged, so the test it added stayed red and needed a second fix commit, `e0899d04` (api run 48636528467). L80 is the opposite case: a path staged that should not be.
+- **Check.** Before every `fix` commit, run `git diff --cached --stat` and tick each file the message names, or the fix needs, against that list; then confirm `git status --short` shows nothing of the fix left unstaged.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

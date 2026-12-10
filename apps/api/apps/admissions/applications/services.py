@@ -46,6 +46,7 @@ from apps.admissions.models import (
 )
 from apps.admissions.notifications import (
     APPLICATION_SOURCE,
+    DECISION_REMINDER_SOURCE,
     DECISION_SOURCE,
     DOCUMENT_SOURCE,
     INTERVIEW_SOURCE,
@@ -413,7 +414,7 @@ def soft_delete_application(*, application: Application, actor_id: uuid.UUID | N
         Q(source_type=APPLICATION_SOURCE, source_id=application.pk)
         | Q(source_type=DOCUMENT_SOURCE, source_id__in=document_ids)
         | Q(source_type=INTERVIEW_SOURCE, source_id__in=interview_ids)
-        | Q(source_type=DECISION_SOURCE, source_id__in=decision_ids)
+        | Q(source_type__in=[DECISION_SOURCE, DECISION_REMINDER_SOURCE], source_id__in=decision_ids)
     )
     Notification.objects.filter(
         stamped, recipient_email__isnull=False, deleted_at__isnull=True
