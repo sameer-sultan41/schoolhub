@@ -37,7 +37,11 @@ from apps.website_cms.public.request import (
     tenant_for_request,
 )
 from core.api.client_ip import client_ip
-from core.api.throttling import PublicFormTenantThrottle, PublicFormThrottle, PublicReadThrottle
+from core.api.throttling import (
+    PublicAdmissionsTenantThrottle,
+    PublicFormThrottle,
+    PublicReadThrottle,
+)
 from core.idempotency.services import (
     IDEMPOTENCY_HEADER,
     replay_or_execute,
@@ -86,8 +90,9 @@ def captcha_hosts(tenant: Tenant) -> set[str]:
 class PublicAdmissionsView(APIView):
     """Base of the anonymous admissions routes: no authentication, per-IP throttle, JSON only.
 
-    The per-school bucket is not a `throttle_classes` entry: a write spends it only once it
-    would store something (see `PublicFormTenantThrottle`).
+    The per-school bucket (`PublicAdmissionsTenantThrottle`) is not a `throttle_classes`
+    entry: a write spends it only once it would store something (see
+    `PublicFormTenantThrottle`).
     """
 
     authentication_classes: list = []
@@ -104,8 +109,11 @@ class PublicAdmissionsView(APIView):
             yield tenant
 
     def spend_tenant_budget(self, request: Request) -> None:
-        """Count one stored submission against the school's bucket; 429 when it is spent."""
-        throttle = PublicFormTenantThrottle()
+        """Count one stored submission against the school's bucket; 429 when it is spent.
+
+        Admissions' own bucket, not the contact form's, so neither form can starve the other.
+        """
+        throttle = PublicAdmissionsTenantThrottle()
         if not throttle.allow_request(request, self):
             raise Throttled(wait=throttle.wait())
 

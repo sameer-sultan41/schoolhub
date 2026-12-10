@@ -97,6 +97,16 @@ class PublicFormTenantThrottle(SimpleRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": ident}
 
 
+class PublicAdmissionsTenantThrottle(PublicFormTenantThrottle):
+    """The admissions public writes, per school, in a bucket of their own.
+
+    Same rule and rate as the contact form's, but a separate scope, so contact-form spam at
+    a school cannot use up the budget its admissions forms need, nor the reverse.
+    """
+
+    scope = "public_admissions_tenant"
+
+
 class AIRequestThrottle(UserRateThrottle):
     """Per-user bucket for endpoints that call the AI provider (scope ``ai``).
 

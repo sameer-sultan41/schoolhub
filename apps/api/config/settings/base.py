@@ -295,6 +295,8 @@ THROTTLE_RATES: dict[str, str] = {
     "public_form": "5/min",
     # The public contact form, per school: bounds spam from many IPs at one school.
     "public_form_tenant": "200/hour",
+    # The admissions public writes, per school: the same limit in a bucket of their own.
+    "public_admissions_tenant": "200/hour",
     # Endpoints that call the AI provider (core.api.throttling.AIRequestThrottle).
     "ai": "10/min",
     # The public payment callback: per (school, callback token), and failed signatures per IP.

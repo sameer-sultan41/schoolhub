@@ -69,8 +69,10 @@ class PublicAdmissionsCase(APITestCase):
                 fields["academic_session"] = AcademicSessionFactory(tenant=tenant)
             return AdmissionCampaignFactory(**fields)
 
-    def headers(self, *, slug="greenfield", origin="default", captcha="default", key="default"):
-        headers = {"HTTP_X_TENANT_SLUG": slug}
+    def headers(
+        self, *, slug="greenfield", origin="default", captcha="default", key="default", **extra
+    ):
+        headers = {"HTTP_X_TENANT_SLUG": slug, **extra}
         if origin == "default":
             origin = self.origin
         if origin is not None:
