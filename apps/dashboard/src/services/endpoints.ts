@@ -1,3 +1,4 @@
+import { admissionsEndpoints } from "./endpoints-admissions";
 import { communicationEndpoints } from "./endpoints-communication";
 import { websiteEndpoints } from "./endpoints-website";
 
@@ -496,6 +497,8 @@ export const endpoints = {
     list: "/fee-schedules",
     detail: (id: string) => `/fee-schedules/${id}`,
   },
+  /** Admissions (`endpoints-admissions.ts`): campaigns through enrollment. */
+  admissions: admissionsEndpoints,
   /** The website CMS (`endpoints-website.ts`): pages, news, events, gallery, settings, menus,
    * SEO and the contact inbox. */
   website: websiteEndpoints,
