@@ -41,6 +41,8 @@ export const Paths = {
   ACADEMICS_CURRICULUM: "/academics/curriculum",
   ACADEMICS_ALLOCATIONS: "/academics/allocations",
   ACADEMICS_PROMOTIONS: "/academics/promotions",
+  ADMISSIONS: "/admissions",
+  ADMISSIONS_CAMPAIGNS: "/admissions/campaigns",
   TIMETABLE: "/timetable",
   TIMETABLE_GRID: "/timetable/grid",
   TIMETABLE_PERIODS: "/timetable/periods",

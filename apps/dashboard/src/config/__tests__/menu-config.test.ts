@@ -107,3 +107,21 @@ describe("MENU_SIDEBAR's Website group", () => {
     expect(websiteGroup(filterMenuByAccess(MENU_SIDEBAR, deleteOnly))).toBeUndefined();
   });
 });
+
+describe("MENU_SIDEBAR's Admissions group", () => {
+  const admissionsGroup = (menu: MenuConfig) => menu.find((item) => item.title === "Admissions");
+
+  it("menu shows Admissions only with an admissions.* key", () => {
+    const withKey = filterMenuByAccess(MENU_SIDEBAR, buildUser(["admissions.campaign.view"]));
+    const withoutKey = filterMenuByAccess(
+      MENU_SIDEBAR,
+      buildUser(["fees.invoice.view", "timetable.timetable.view"]),
+    );
+
+    expect(admissionsGroup(withKey)?.children?.map((child) => [child.title, child.path])).toEqual([
+      ["Campaigns", Paths.ADMISSIONS_CAMPAIGNS],
+    ]);
+    expect(admissionsGroup(withoutKey)).toBeUndefined();
+    expect(admissionsGroup(filterMenuByAccess(MENU_SIDEBAR, undefined))).toBeUndefined();
+  });
+});
