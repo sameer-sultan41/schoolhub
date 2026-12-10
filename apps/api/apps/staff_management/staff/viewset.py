@@ -40,16 +40,13 @@ from apps.staff_management.staff.services.invite import invite_staff
 from apps.staff_management.tasks import export_staff_task, import_staff_task
 from apps.staff_management.views import _StaffModuleViewSetMixin
 from apps.staff_management.visibility import sync_staff_photos
-from core.api.exceptions import DomainRuleViolation
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse
 from core.audit.services import record_audit
 from core.idempotency.services import replay_or_execute
-from core.imports.tabular import count_rows
+from core.imports.tabular import count_rows, read_import_file
 from core.jobs.services import create_job, enqueue_job
 from core.tenancy.quotas import QUOTA_EXCEEDED_RESPONSE, assert_room
-
-_MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024
 
 
 @extend_schema_view(
@@ -269,11 +266,7 @@ class StaffImportViewSet(_StaffModuleViewSetMixin, viewsets.GenericViewSet):
         payload.is_valid(raise_exception=True)
         upload = payload.validated_data["file"]
 
-        content = upload.read()
-        if len(content) > _MAX_IMPORT_FILE_BYTES:
-            raise DomainRuleViolation(
-                {"file": f"Import file exceeds the {_MAX_IMPORT_FILE_BYTES}-byte limit."}
-            )
+        content = read_import_file(upload)
 
         rows = count_rows(filename=upload.name, data=content)
         if rows:

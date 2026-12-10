@@ -521,6 +521,28 @@ def _narrow_by_scope(
     return queryset.none()
 
 
+def assert_campus_in_reach(
+    user: RbacUser, permission: str | AnyOf, campus_id: uuid.UUID | None, *, field: str
+) -> None:
+    """A row written with ``campus_id`` must be one ``permission`` reaches; 400 on ``field``.
+
+    The write-side twin of a `campus_allows_null` read: a null campus means "every
+    campus", so only a role holding ``permission`` at `all` may write one, and a
+    campus-scoped role may write only its own campuses. `own` and `assigned` reach no
+    campus here and fail closed.
+    """
+    scopes = scopes_for(user, permission)
+    if RecordScope.ALL in scopes:
+        return
+    campuses = {ref for ref in scopes.get(RecordScope.CAMPUS, []) if ref}
+    if campus_id is None:
+        raise exceptions.ValidationError(
+            {field: "Only a role covering every campus can leave the campus empty."}
+        )
+    if campus_id not in campuses:
+        raise exceptions.ValidationError({field: "Not a campus your role covers."})
+
+
 def holds_key_for(
     user: RbacUser,
     permission: str | AnyOf,

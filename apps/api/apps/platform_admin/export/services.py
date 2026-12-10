@@ -64,6 +64,9 @@ EXPORT_DENIED_FIELDS = frozenset(
         "callback_token",
         # website_cms's custom-domain DNS claim token: re-issued on every claim.
         "verification_token",
+        # admissions' applicant session and emailed-link token hashes (D5).
+        "public_token",
+        "tracking_link_hash",
     }
 )
 
