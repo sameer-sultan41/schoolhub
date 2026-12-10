@@ -1,0 +1,227 @@
+"""Business rules for leads (module doc §5.3, §6, §11, §12; D10).
+
+A lead moves `new → contacted → engaged` by hand and can be marked `lost` with a
+reason. `application_started` is set only by `convert_lead`, and `converted` by the
+application's submission (PR C), so staff never set either directly.
+"""
+
+from __future__ import annotations
+
+import uuid
+
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+
+from apps.admissions.campaigns.services import campaign_is_open
+from apps.admissions.contacts import assert_staff_user, normalize_phone
+from apps.admissions.models import (
+    AdmissionCampaign,
+    Application,
+    ApplicationStatus,
+    Enquiry,
+    Lead,
+    LeadStage,
+    SubmittedVia,
+)
+from apps.admissions.numbering import allocate_application_number
+from apps.school_organization.models import Class
+from core.api.exceptions import Conflict, DomainRuleViolation
+
+#: Fields a write may set; `stage` and `lost_reason` follow their own rules below.
+EDITABLE_FIELDS = (
+    "admission_campaign",
+    "guardian_name",
+    "phone",
+    "email",
+    "student_name",
+    "student_dob",
+    "school_class",
+    "assigned_to",
+    "last_contact_at",
+    "next_follow_up_at",
+    "notes",
+)
+#: Still in the pipeline: a duplicate of one of these is worth flagging, and it is reminded.
+OPEN_STAGES = (
+    LeadStage.NEW,
+    LeadStage.CONTACTED,
+    LeadStage.ENGAGED,
+    LeadStage.APPLICATION_STARTED,
+)
+#: The stages a PATCH may set.
+STAFF_STAGES = (LeadStage.NEW, LeadStage.CONTACTED, LeadStage.ENGAGED, LeadStage.LOST)
+
+
+def find_open_duplicate(lead: Lead) -> Lead | None:
+    """The oldest other open lead with the same phone, or the same email when one is given."""
+    match = Q(phone=lead.phone)
+    if lead.email:
+        match |= Q(email__iexact=lead.email)
+    rows = Lead.objects.alive().filter(match, stage__in=OPEN_STAGES).exclude(pk=lead.pk)
+    return rows.order_by("created_at").first()
+
+
+def create_lead(
+    *,
+    data: dict,
+    actor_id: uuid.UUID | None,
+    tenant_id: uuid.UUID,
+    enquiry: Enquiry | None = None,
+) -> Lead:
+    """A new lead, always at stage `new`."""
+    lead = Lead(
+        tenant_id=tenant_id,
+        enquiry=enquiry,
+        stage=LeadStage.NEW,
+        created_by=actor_id,
+        updated_by=actor_id,
+        **{field: data[field] for field in EDITABLE_FIELDS if field in data},
+    )
+    lead.phone = normalize_phone(lead.phone)
+    assert_staff_user(lead.assigned_to, tenant_id=tenant_id, field="assigned_to")
+    lead.save()
+    return lead
+
+
+def update_lead(*, lead: Lead, data: dict, actor_id: uuid.UUID) -> Lead:
+    """Apply a partial edit; moving `next_follow_up_at` re-arms its reminder (D10)."""
+    if lead.stage == LeadStage.CONVERTED:
+        raise DomainRuleViolation("A converted lead can no longer be edited.")
+    previous_follow_up = lead.next_follow_up_at
+    for field in EDITABLE_FIELDS:
+        if field in data:
+            setattr(lead, field, data[field])
+    lead.phone = normalize_phone(lead.phone)
+    if "assigned_to" in data:
+        assert_staff_user(lead.assigned_to, tenant_id=lead.tenant_id, field="assigned_to")
+    if "stage" in data:
+        _apply_stage(lead, data["stage"], data.get("lost_reason"))
+    elif "lost_reason" in data and lead.stage == LeadStage.LOST:
+        _apply_stage(lead, LeadStage.LOST, data["lost_reason"])
+    if lead.next_follow_up_at != previous_follow_up:
+        lead.follow_up_reminded_at = None
+    lead.updated_by = actor_id
+    lead.save()
+    return lead
+
+
+def _apply_stage(lead: Lead, stage: str, lost_reason: str | None) -> None:
+    if stage not in STAFF_STAGES:
+        raise ValidationError({"stage": "This stage is set by converting the lead."})
+    if lead.stage == LeadStage.APPLICATION_STARTED:
+        raise DomainRuleViolation("This lead has an application; its stage follows it.")
+    if stage == LeadStage.LOST:
+        reason = (lost_reason if lost_reason is not None else lead.lost_reason).strip()
+        if not reason:
+            raise ValidationError({"lost_reason": "Say why the lead was lost."})
+        lead.lost_reason = reason
+    else:
+        lead.lost_reason = ""
+    lead.stage = stage
+
+
+def _locked(lead: Lead) -> Lead:
+    rows = Lead.objects.select_for_update(of=("self",)).select_related("tenant")
+    return rows.get(pk=lead.pk)
+
+
+@transaction.atomic
+def convert_lead(
+    *,
+    lead: Lead,
+    campaign: AdmissionCampaign,
+    actor_id: uuid.UUID,
+    applicant_dob=None,
+    school_class: Class | None = None,
+) -> Application:
+    """A `draft` dashboard application for the lead; the lead moves to `application_started`.
+
+    The lead becomes `converted` when that application is submitted (PR C). A lead
+    converts once: a second attempt is a 409, whatever happened to the first application.
+    """
+    lead = _locked(lead)
+    if lead.stage == LeadStage.LOST:
+        raise DomainRuleViolation("A lost lead cannot be converted.")
+    if lead.stage in (LeadStage.APPLICATION_STARTED, LeadStage.CONVERTED) or (
+        Application.objects.alive().filter(lead=lead).exists()
+    ):
+        raise Conflict("This lead has already been converted to an application.")
+
+    today = lead.tenant.local_date()
+    if not campaign_is_open(campaign, on=today):
+        raise ValidationError(
+            {"admission_campaign_id": "This campaign is not taking applications."}
+        )
+    dob = applicant_dob or lead.student_dob
+    target_class = school_class or lead.school_class
+    errors: dict[str, str] = {}
+    if dob is None:
+        errors["applicant_dob"] = "The lead has no date of birth; give one."
+    if target_class is None:
+        errors["class_id"] = "The lead has no class; give one."
+    elif target_class.deleted_at is not None or not target_class.is_active:
+        errors["class_id"] = "This class is no longer active."
+    elif campaign.target_class_ids and str(target_class.pk) not in {
+        str(pk) for pk in campaign.target_class_ids
+    }:
+        errors["class_id"] = "The campaign does not admit into this class."
+    if errors:
+        raise ValidationError(errors)
+
+    application = Application.objects.create(
+        tenant_id=lead.tenant_id,
+        application_no=allocate_application_number(tenant_id=lead.tenant_id, on_date=today),
+        admission_campaign=campaign,
+        lead=lead,
+        applicant_name=lead.student_name,
+        applicant_dob=dob,
+        guardian_name=lead.guardian_name,
+        guardian_phone=lead.phone,
+        guardian_email=lead.email,
+        school_class=target_class,
+        campus_id=campaign.campus_id,
+        submitted_via=SubmittedVia.DASHBOARD,
+        status=ApplicationStatus.DRAFT,
+        created_by=actor_id,
+        updated_by=actor_id,
+    )
+    lead.stage = LeadStage.APPLICATION_STARTED
+    if lead.admission_campaign_id is None:
+        lead.admission_campaign = campaign
+    lead.updated_by = actor_id
+    lead.save(update_fields=["stage", "admission_campaign", "updated_by", "updated_at"])
+    return application
+
+
+def remind_tenant_follow_ups(tenant_id: uuid.UUID) -> int:
+    """Remind once per due follow-up; the caller binds the tenant (`for_each_tenant`).
+
+    `follow_up_reminded_at` is stamped in the same transaction as the notification, and
+    `update_lead` clears it when `next_follow_up_at` moves, so each due time is reminded
+    exactly once (D10). Locked rows are skipped: an overlapping sweep leaves them to the
+    one holding them.
+    """
+    from apps.admissions.notifications import notify_follow_up_due
+
+    now = timezone.now()
+    due = (
+        Lead.objects.alive()
+        .filter(
+            tenant_id=tenant_id,
+            stage__in=OPEN_STAGES,
+            next_follow_up_at__lte=now,
+            follow_up_reminded_at__isnull=True,
+        )
+        .select_related("tenant")
+        .select_for_update(of=("self",), skip_locked=True)
+        .order_by("next_follow_up_at")
+    )
+    reminded = 0
+    for lead in due:
+        notify_follow_up_due(lead)
+        lead.follow_up_reminded_at = now
+        lead.save(update_fields=["follow_up_reminded_at"])
+        reminded += 1
+    return reminded

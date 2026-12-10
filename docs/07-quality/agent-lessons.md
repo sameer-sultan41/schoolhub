@@ -703,6 +703,11 @@
 - **Mistake.** Admissions campaign tests called `refresh_from_db()` after a request, outside any tenant context. The tenant-scoped manager fails closed with no tenant bound, so the read raised `DoesNotExist` (admissions PR B, B2, fixed in `c0e4934c`; caught again before push in `8b116659`).
 - **Check.** Every ORM read or write in a test body after the request, `refresh_from_db()` included, goes inside `with tenant_context(<the row's tenant>.id):`. For a cross-tenant "untouched" check, that is the other tenant's id.
 
+### L128. A RED push includes the new package's `__init__.py`
+
+- **Mistake.** Admissions B3 pushed its failing tests under `enquiries/tests/` and `leads/tests/` before `enquiries/__init__.py` and `leads/__init__.py` existed. Django's runner does not descend into a directory that is not a package, so none of those tests ran and the RED run failed only on the cross-tenant module (`cf04938a`, rerun with the packages in `e27cb39e`).
+- **Check.** A RED commit for a new resource package carries `<resource>/__init__.py` as well as `<resource>/tests/__init__.py`. Before calling a run RED, find one test name from each new test module in its log.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

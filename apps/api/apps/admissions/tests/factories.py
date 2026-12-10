@@ -75,7 +75,9 @@ class ApplicationFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = Application
 
-    application_no = factory.Sequence(lambda n: f"APP-2026-{n:05d}")
+    # Not the real `APP-{year}-{seq:05d}` shape, so a factory row never takes a number the
+    # tenant's counter is about to allocate.
+    application_no = factory.Sequence(lambda n: f"FACTORY-{n:05d}")
     applicant_name = factory.Sequence(lambda n: f"Applicant {n}")
     applicant_dob = datetime.date(2020, 1, 15)
     guardian_name = factory.Sequence(lambda n: f"Guardian {n}")

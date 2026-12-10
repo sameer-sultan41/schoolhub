@@ -642,6 +642,11 @@ CELERY_TASK_ROUTES = {
     "apps.platform_admin.tasks.send_trial_expiring_notice": {"queue": "transactional"},
     "apps.platform_admin.tasks.send_payment_failed_notice": {"queue": "transactional"},
     "apps.platform_admin.tasks.send_quota_threshold_notice": {"queue": "transactional"},
+    # Admissions: the lead import and the follow-up sweep are bulk; a new enquiry is a
+    # prospective family waiting on a call back, so its notice is transactional.
+    "apps.admissions.tasks.import_leads_task": {"queue": "bulk"},
+    "apps.admissions.tasks.remind_follow_ups": {"queue": "bulk"},
+    "apps.admissions.tasks.notify_enquiry_received": {"queue": "transactional"},
 }
 # An unrouted task goes to a queue the workers consume. Celery's own default, "celery",
 # is consumed by nothing here, so an unrouted task would wait on it forever.
@@ -778,6 +783,12 @@ CELERY_BEAT_SCHEDULE = {
     "platform-close-expired-impersonations": {
         "task": "apps.platform_admin.tasks.close_expired_impersonations",
         "schedule": crontab(minute="*/5"),
+    },
+    # Hourly: a lead's follow-up is a time of day, reminded once per `next_follow_up_at`
+    # value (D10). Minute 5 keeps it off the top-of-hour ticks.
+    "admissions-follow-ups": {
+        "task": "apps.admissions.tasks.remind_follow_ups",
+        "schedule": crontab(minute="5"),
     },
 }
 

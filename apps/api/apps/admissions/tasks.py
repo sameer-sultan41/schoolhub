@@ -1,0 +1,101 @@
+"""Celery tasks for the admissions module.
+
+Thin, as student-management's are: each task loads its rows and delegates the rules to
+the resource services.
+"""
+
+from __future__ import annotations
+
+import base64
+import logging
+import uuid
+
+from celery import shared_task
+
+from core.imports.tabular import ImportFileError, parse_rows
+from core.jobs.models import BackgroundJob
+from core.jobs.services import mark_failed, mark_running, mark_succeeded, update_progress_if_due
+from core.tenancy.context import tenant_atomic
+from core.tenancy.maintenance import for_each_tenant
+from core.tenancy.tasks import TenantAwareTask
+
+logger = logging.getLogger(__name__)
+
+#: A job's error is shown to the user, so an unexpected failure's own text never is.
+IMPORT_FAILED_MESSAGE = "The import stopped unexpectedly. Rows already imported are kept."
+
+
+@shared_task(base=TenantAwareTask)
+def notify_enquiry_received(*, tenant_id: str, enquiry_id: str) -> None:
+    """`admissions.enquiry-received`, queued on commit by `create_enquiry`."""
+    from apps.admissions import notifications
+    from apps.admissions.models import Enquiry
+
+    with tenant_atomic(uuid.UUID(tenant_id)):
+        enquiry = Enquiry.objects.alive().select_related("tenant").filter(pk=enquiry_id).first()
+        if enquiry is not None and not notifications.enquiry_already_notified(enquiry):
+            notifications.notify_enquiry_received(enquiry)
+
+
+@shared_task(base=TenantAwareTask, bind=True)
+def import_leads_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
+    """`POST /leads:import`'s job: one lead per row, a row-level error report at the end."""
+    from apps.admissions.leads.importing import (
+        REQUIRED_IMPORT_COLUMNS,
+        existing_phones,
+        import_lead_row,
+    )
+
+    tenant = uuid.UUID(tenant_id)
+    with tenant_atomic(tenant):
+        job = BackgroundJob.objects.get(pk=job_id)
+    mark_running(job=job)
+    try:
+        data = base64.b64decode(job.payload["content_base64"])
+        rows = parse_rows(
+            filename=job.payload["filename"], data=data, required_columns=REQUIRED_IMPORT_COLUMNS
+        )
+        with tenant_atomic(tenant):
+            seen_phones = existing_phones()
+        errors: list[dict[str, str]] = []
+        succeeded = 0
+        last_progress = 0
+        for index, row in enumerate(rows, start=1):
+            error = import_lead_row(
+                row=row, tenant_id=tenant, actor_id=uuid.UUID(actor_id), seen_phones=seen_phones
+            )
+            if error:
+                errors.append(error)
+            else:
+                succeeded += 1
+            last_progress = update_progress_if_due(
+                job=job, done=index, total=len(rows), last_written=last_progress
+            )
+        mark_succeeded(
+            job=job,
+            result={
+                "total": len(rows),
+                "succeeded": succeeded,
+                "failed": len(errors),
+                "errors": errors,
+            },
+        )
+    except ImportFileError as exc:
+        mark_failed(job=job, error=str(exc))
+    except Exception:
+        # Not re-raised, as in student-management's import: each row and each progress
+        # write committed on its own, so a re-raise would only discard this failure state.
+        logger.exception("lead import failed for job %s", job_id)
+        mark_failed(job=job, error=IMPORT_FAILED_MESSAGE)
+
+
+@shared_task
+def remind_follow_ups() -> dict[str, int]:
+    """Hourly: one `admissions.followup-due` per due follow-up, school by school (D10).
+
+    Tenant by tenant through `for_each_tenant`: under RLS an unbound read matches no
+    rows, so a cross-tenant query would silently remind nobody.
+    """
+    from apps.admissions.leads.services import remind_tenant_follow_ups
+
+    return for_each_tenant(remind_tenant_follow_ups, job="admissions-follow-ups")

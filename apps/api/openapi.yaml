@@ -3538,6 +3538,375 @@ paths:
               schema:
                 $ref: '#/components/schemas/Discount'
           description: ''
+  /api/v1/enquiries:
+    get:
+      operationId: enquiries_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: query
+        name: admission_campaign_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: handled_by
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: source
+        schema:
+          type: string
+          enum:
+          - event
+          - other
+          - phone
+          - referral
+          - walk_in
+          - website
+        description: |-
+          * `website` - Website
+          * `walk_in` - Walk-in
+          * `phone` - Phone
+          * `referral` - Referral
+          * `event` - Event
+          * `other` - Other
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - closed
+          - contacted
+          - converted
+          - new
+        description: |-
+          * `new` - New
+          * `contacted` - Contacted
+          * `converted` - Converted
+          * `closed` - Closed
+      tags:
+      - enquiries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedEnquiryList'
+          description: ''
+    post:
+      operationId: enquiries_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      tags:
+      - enquiries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Enquiry'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Enquiry'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Enquiry'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Enquiry'
+          description: ''
+  /api/v1/enquiries/{id}:
+    get:
+      operationId: enquiries_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this enquiry.
+        required: true
+      tags:
+      - enquiries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Enquiry'
+          description: ''
+    patch:
+      operationId: enquiries_partial_update
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this enquiry.
+        required: true
+      tags:
+      - enquiries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedEnquiry'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedEnquiry'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedEnquiry'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Enquiry'
+          description: ''
+  /api/v1/enquiries/{id}:convert-to-lead:
+    post:
+      operationId: enquiries_:convert_to_lead_create
+      description: '`POST /enquiries/{id}:convert-to-lead` — a lead carrying the enquiry''s
+        contact.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - enquiries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConvertEnquiry'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConvertEnquiry'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConvertEnquiry'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lead'
+          description: ''
+  /api/v1/enquiries/{id}:merge:
+    post:
+      operationId: enquiries_:merge_create
+      description: '`POST /enquiries/{id}:merge` — fold a duplicate into this enquiry
+        and close it.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - enquiries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeEnquiry'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MergeEnquiry'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MergeEnquiry'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Enquiry'
+          description: ''
   /api/v1/exam-schedules:
     get:
       operationId: exam_schedules_list
@@ -7634,6 +8003,357 @@ paths:
               schema:
                 $ref: '#/components/schemas/BackgroundJob'
           description: ''
+  /api/v1/leads:
+    get:
+      operationId: leads_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: query
+        name: admission_campaign_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: next_follow_up_at__lte
+        schema:
+          type: string
+          format: date-time
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - in: query
+        name: owner
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: score__gte
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: stage
+        schema:
+          type: string
+          enum:
+          - application_started
+          - contacted
+          - converted
+          - engaged
+          - lost
+          - new
+        description: |-
+          * `new` - New
+          * `contacted` - Contacted
+          * `engaged` - Engaged
+          * `application_started` - Application started
+          * `converted` - Converted
+          * `lost` - Lost
+      tags:
+      - leads
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLeadList'
+          description: ''
+    post:
+      operationId: leads_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      tags:
+      - leads
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Lead'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Lead'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Lead'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lead'
+          description: ''
+  /api/v1/leads/{id}:
+    get:
+      operationId: leads_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this lead.
+        required: true
+      tags:
+      - leads
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lead'
+          description: ''
+    patch:
+      operationId: leads_partial_update
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this lead.
+        required: true
+      tags:
+      - leads
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedLead'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedLead'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedLead'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lead'
+          description: ''
+  /api/v1/leads/{id}:convert:
+    post:
+      operationId: leads_:convert_create
+      description: '`POST /leads/{id}:convert` — a draft dashboard application for
+        the lead.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - leads
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConvertLead'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConvertLead'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConvertLead'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConvertedApplication'
+          description: ''
+  /api/v1/leads:import:
+    post:
+      operationId: leads:import_create
+      description: |-
+        `POST /leads:import` -> `202` + job, as `StudentImportViewSet`.
+
+        `GET /jobs/{id}` (core.jobs) carries the progress and the row-level error report.
+      summary: Bulk-import leads from a CSV or .xlsx file
+      tags:
+      - leads:import
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LeadImportRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: '{''data'': {''job_id'': str, ''status'': ''queued''}}'
   /api/v1/leave-requests:
     get:
       operationId: leave_requests_list
@@ -21249,6 +21969,112 @@ components:
         * `read` - Read
         * `responded` - Responded
         * `spam` - Spam
+    ConvertEnquiry:
+      type: object
+      description: '`POST /enquiries/{id}:convert-to-lead` body; both default from
+        the enquiry.'
+      properties:
+        assigned_to:
+          type: string
+          format: uuid
+          nullable: true
+        student_name:
+          type: string
+          maxLength: 160
+    ConvertLead:
+      type: object
+      description: '`POST /leads/{id}:convert` body. The date of birth and class fill
+        the lead''s gaps.'
+      properties:
+        admission_campaign_id:
+          type: string
+          format: uuid
+        applicant_dob:
+          type: string
+          format: date
+        class_id:
+          type: string
+          format: uuid
+      required:
+      - admission_campaign_id
+    ConvertedApplication:
+      type: object
+      description: The draft application `:convert` creates; the full application
+        resource is PR C's.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        application_no:
+          type: string
+          readOnly: true
+          description: From the tenant sequence.
+        admission_campaign_id:
+          type: string
+          format: uuid
+          readOnly: true
+        lead_id:
+          type: string
+          format: uuid
+          readOnly: true
+        applicant_name:
+          type: string
+          readOnly: true
+        class_id:
+          type: string
+          format: uuid
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ConvertedApplicationStatusEnum'
+          readOnly: true
+        submitted_via:
+          allOf:
+          - $ref: '#/components/schemas/SubmittedViaEnum'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - admission_campaign_id
+      - applicant_name
+      - application_no
+      - class_id
+      - created_at
+      - id
+      - lead_id
+      - status
+      - submitted_via
+    ConvertedApplicationStatusEnum:
+      enum:
+      - draft
+      - submitted
+      - under_review
+      - documents_pending
+      - interview_scheduled
+      - decision_pending
+      - accepted
+      - rejected
+      - waitlisted
+      - withdrawn
+      - enrolled
+      - offer_lapsed
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `submitted` - Submitted
+        * `under_review` - Under review
+        * `documents_pending` - Documents pending
+        * `interview_scheduled` - Interview scheduled
+        * `decision_pending` - Decision pending
+        * `accepted` - Accepted
+        * `rejected` - Rejected
+        * `waitlisted` - Waitlisted
+        * `withdrawn` - Withdrawn
+        * `enrolled` - Enrolled
+        * `offer_lapsed` - Offer lapsed
     CorrectionDecision:
       type: object
       description: |-
@@ -22214,6 +23040,97 @@ components:
         * `part_time` - Part time
         * `contract` - Contract
         * `visiting` - Visiting
+    Enquiry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        admission_campaign_id:
+          type: string
+          format: uuid
+          nullable: true
+        source:
+          $ref: '#/components/schemas/EnquirySourceEnum'
+        enquirer_name:
+          type: string
+          maxLength: 160
+        phone:
+          type: string
+          maxLength: 30
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 160
+          - type: string
+            maxLength: 0
+        child_name:
+          type: string
+          maxLength: 160
+        child_dob:
+          type: string
+          format: date
+          nullable: true
+        class_id:
+          type: string
+          format: uuid
+          nullable: true
+        message:
+          type: string
+        status:
+          $ref: '#/components/schemas/EnquiryStatusEnum'
+        closed_reason:
+          type: string
+          maxLength: 160
+        handled_by:
+          type: string
+          format: uuid
+          nullable: true
+          description: users(id); the owner.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - enquirer_name
+      - id
+      - phone
+      - updated_at
+    EnquirySourceEnum:
+      enum:
+      - website
+      - walk_in
+      - phone
+      - referral
+      - event
+      - other
+      type: string
+      description: |-
+        * `website` - Website
+        * `walk_in` - Walk-in
+        * `phone` - Phone
+        * `referral` - Referral
+        * `event` - Event
+        * `other` - Other
+    EnquiryStatusEnum:
+      enum:
+      - new
+      - contacted
+      - converted
+      - closed
+      type: string
+      description: |-
+        * `new` - New
+        * `contacted` - Contacted
+        * `converted` - Converted
+        * `closed` - Closed
     EnrollRequest:
       type: object
       properties:
@@ -24842,6 +25759,109 @@ components:
       - grade
       - percentage
       - published_at
+    Lead:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        enquiry_id:
+          type: string
+          format: uuid
+          readOnly: true
+        admission_campaign_id:
+          type: string
+          format: uuid
+          nullable: true
+        guardian_name:
+          type: string
+          maxLength: 160
+        phone:
+          type: string
+          maxLength: 30
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 160
+          - type: string
+            maxLength: 0
+        student_name:
+          type: string
+          maxLength: 160
+        student_dob:
+          type: string
+          format: date
+          nullable: true
+        class_id:
+          type: string
+          format: uuid
+          nullable: true
+        stage:
+          $ref: '#/components/schemas/StageEnum'
+        lost_reason:
+          type: string
+          maxLength: 160
+        assigned_to:
+          type: string
+          format: uuid
+          nullable: true
+          description: users(id); the owner.
+        lead_score:
+          type: integer
+          readOnly: true
+          nullable: true
+          description: 0-100 from AI-ADM-01; null until scored (deferred, D4).
+        score_factors:
+          readOnly: true
+          nullable: true
+        last_contact_at:
+          type: string
+          format: date-time
+          nullable: true
+        next_follow_up_at:
+          type: string
+          format: date-time
+          nullable: true
+        follow_up_reminded_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: When the reminder for the current next_follow_up_at went out
+            (D10).
+        notes:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - enquiry_id
+      - follow_up_reminded_at
+      - guardian_name
+      - id
+      - lead_score
+      - phone
+      - score_factors
+      - student_name
+      - updated_at
+    LeadImportRequest:
+      type: object
+      description: '`POST /leads:import` (multipart): the file rides in the job payload
+        (as students'').'
+      properties:
+        file:
+          type: string
+          format: uri
+      required:
+      - file
     LeaveApproval:
       type: object
       description: One step of §7.2's chain, nested on the request it belongs to.
@@ -25783,6 +26803,16 @@ components:
       - tenant
       - tenant_summary
       - username
+    MergeEnquiry:
+      type: object
+      description: '`POST /enquiries/{id}:merge` body: the duplicate to fold into
+        this enquiry.'
+      properties:
+        drop_id:
+          type: string
+          format: uuid
+      required:
+      - drop_id
     Message:
       type: object
       description: One message in a thread, as its participants read it.
@@ -27122,6 +28152,27 @@ components:
                   nullable: true
                 page_size:
                   type: integer
+    PaginatedEnquiryList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Enquiry'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedExamList:
       type: object
       properties:
@@ -27507,6 +28558,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/House'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedLeadList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Lead'
         meta:
           type: object
           properties:
@@ -29162,6 +30234,63 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedEnquiry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        admission_campaign_id:
+          type: string
+          format: uuid
+          nullable: true
+        source:
+          $ref: '#/components/schemas/EnquirySourceEnum'
+        enquirer_name:
+          type: string
+          maxLength: 160
+        phone:
+          type: string
+          maxLength: 30
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 160
+          - type: string
+            maxLength: 0
+        child_name:
+          type: string
+          maxLength: 160
+        child_dob:
+          type: string
+          format: date
+          nullable: true
+        class_id:
+          type: string
+          format: uuid
+          nullable: true
+        message:
+          type: string
+        status:
+          $ref: '#/components/schemas/EnquiryStatusEnum'
+        closed_reason:
+          type: string
+          maxLength: 160
+        handled_by:
+          type: string
+          format: uuid
+          nullable: true
+          description: users(id); the owner.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
     PatchedExam:
       type: object
       description: An examination event within an academic session (§5.1).
@@ -30007,6 +31136,88 @@ components:
           description: staff(id).
         is_active:
           type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedLead:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        enquiry_id:
+          type: string
+          format: uuid
+          readOnly: true
+        admission_campaign_id:
+          type: string
+          format: uuid
+          nullable: true
+        guardian_name:
+          type: string
+          maxLength: 160
+        phone:
+          type: string
+          maxLength: 30
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 160
+          - type: string
+            maxLength: 0
+        student_name:
+          type: string
+          maxLength: 160
+        student_dob:
+          type: string
+          format: date
+          nullable: true
+        class_id:
+          type: string
+          format: uuid
+          nullable: true
+        stage:
+          $ref: '#/components/schemas/StageEnum'
+        lost_reason:
+          type: string
+          maxLength: 160
+        assigned_to:
+          type: string
+          format: uuid
+          nullable: true
+          description: users(id); the owner.
+        lead_score:
+          type: integer
+          readOnly: true
+          nullable: true
+          description: 0-100 from AI-ADM-01; null until scored (deferred, D4).
+        score_factors:
+          readOnly: true
+          nullable: true
+        last_contact_at:
+          type: string
+          format: date-time
+          nullable: true
+        next_follow_up_at:
+          type: string
+          format: date-time
+          nullable: true
+        follow_up_reminded_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: When the reminder for the current next_follow_up_at went out
+            (D10).
+        notes:
+          type: string
         created_at:
           type: string
           format: date-time
@@ -35308,6 +36519,22 @@ components:
       description: |-
         * `teaching` - Teaching
         * `non_teaching` - Non-teaching
+    StageEnum:
+      enum:
+      - new
+      - contacted
+      - engaged
+      - application_started
+      - converted
+      - lost
+      type: string
+      description: |-
+        * `new` - New
+        * `contacted` - Contacted
+        * `engaged` - Engaged
+        * `application_started` - Application started
+        * `converted` - Converted
+        * `lost` - Lost
     Student:
       type: object
       properties:
@@ -36255,6 +37482,14 @@ components:
         * `core` - Core
         * `elective` - Elective
         * `co_curricular` - Co-curricular
+    SubmittedViaEnum:
+      enum:
+      - public_website
+      - dashboard
+      type: string
+      description: |-
+        * `public_website` - Public website
+        * `dashboard` - Dashboard
     Subscription:
       type: object
       properties:

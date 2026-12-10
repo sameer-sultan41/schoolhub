@@ -9,15 +9,12 @@ as the floor.
 
 from __future__ import annotations
 
-from uuid import UUID
-
 from apps.website_cms.models import ContactSubmission
 from apps.website_cms.permissions import INBOX_STAFF
 from core.notifications.catalog import registry as catalog
 from core.notifications.models import Notification, NotificationCategory, NotificationChannel
-from core.notifications.services import Recipient, notify
+from core.notifications.services import notify, role_recipients
 from core.notifications.templates import registry as templates
-from core.rbac.models import UserRole
 
 CONTACT_RECEIVED = "website.contact-received"
 DOMAIN_ACTIVE = "website.domain-active"
@@ -105,23 +102,6 @@ def one_line(text: str, limit: int) -> str:
     """Whitespace collapsed to single spaces and cut to `limit` characters, ellipsis included."""
     flat = " ".join(text.split())
     return flat if len(flat) <= limit else f"{flat[: limit - 1]}…"
-
-
-def role_recipients(tenant_id: UUID, role_slugs: tuple[str, ...]) -> list[Recipient]:
-    """The tenant's users holding any of the roles, once each."""
-    user_ids = (
-        UserRole.objects.filter(
-            role__slug__in=role_slugs,
-            role__deleted_at__isnull=True,
-            deleted_at__isnull=True,
-            user__tenant_id=tenant_id,
-            user__is_active=True,
-            user__deleted_at__isnull=True,
-        )
-        .values_list("user_id", flat=True)
-        .distinct()
-    )
-    return [Recipient(user_id=user_id) for user_id in user_ids]
 
 
 def already_notified(submission: ContactSubmission) -> bool:

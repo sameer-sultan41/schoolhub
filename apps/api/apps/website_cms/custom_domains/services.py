@@ -61,11 +61,10 @@ from apps.website_cms.notifications import (
     DOMAIN_RECIPIENT_ROLES,
     TLS_ISSUED_NOTE,
     TLS_PENDING_NOTE,
-    role_recipients,
 )
 from apps.website_cms.revalidation import host_tag, host_tags, queue_revalidation
 from core.api.exceptions import DomainRuleViolation
-from core.notifications.services import notify
+from core.notifications.services import notify, role_recipients
 from core.tenancy.access import operational_tenant
 from core.tenancy.context import tenant_atomic
 from core.tenancy.features import is_feature_enabled
