@@ -72,8 +72,10 @@ class AdmissionCampaignViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         record_audit(self.request, "create", campaign, after=serializer.data)
 
     def perform_update(self, serializer) -> None:
+        # Both the campus the campaign is on and the one it ends up on: claiming a
+        # school-wide campaign for one campus would take it from every other.
+        self._assert_campus_in_reach(serializer.instance.campus, action="partial_update")
         campus = serializer.validated_data.get("campus", serializer.instance.campus)
-        # The campus the campaign ends up on, so a campus role cannot edit a school-wide one.
         self._assert_campus_in_reach(campus, action="partial_update")
         before = self.get_serializer(serializer.instance).data
         campaign = services.update_campaign(
@@ -86,6 +88,7 @@ class AdmissionCampaignViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 
     def _lifecycle(self, request: Request, verb: str, message: str) -> Response:
         campaign = self.get_object()
+        self._assert_campus_in_reach(campaign.campus, action=verb)
         before = self.get_serializer(campaign).data
         change = services.publish_campaign if verb == "publish" else services.close_campaign
         campaign = change(campaign=campaign, actor_id=request.user.pk)
