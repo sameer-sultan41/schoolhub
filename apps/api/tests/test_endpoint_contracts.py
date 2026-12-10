@@ -687,6 +687,29 @@ PUBLIC_ANONYMOUS_ROUTES = {
         "the admissions enquiry form; CAPTCHA, Idempotency-Key, throttled per IP and per "
         "school, honeypot, Origin check"
     ),
+    "api/v1/public/admissions/applications": (
+        "the apply form; CAPTCHA, Idempotency-Key, throttled per IP and per school, honeypot, "
+        "Origin check; returns the session token once"
+    ),
+    "api/v1/public/admissions/application": (
+        "the applicant's own application by its hashed X-Application-Token; throttled per IP "
+        "and per token hash, Origin check"
+    ),
+    "api/v1/public/admissions/application:submit": (
+        "submit by session token; CAPTCHA, Idempotency-Key, throttled per IP and per token"
+    ),
+    "api/v1/public/admissions/application:confirm-offer": (
+        "confirm an offer by session token; Idempotency-Key, throttled per IP and per token"
+    ),
+    "api/v1/public/admissions/application:withdraw": (
+        "withdraw by session token; Idempotency-Key, throttled per IP and per token"
+    ),
+    "api/v1/public/admissions/application:request-link": (
+        "email a single-use tracking link; CAPTCHA, throttled per IP, always 202"
+    ),
+    "api/v1/public/admissions/application:exchange-link": (
+        "spend a single-use emailed link for a session token; throttled per IP"
+    ),
 }
 
 

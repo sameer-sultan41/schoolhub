@@ -7,6 +7,7 @@ the resource services.
 from __future__ import annotations
 
 import base64
+import hmac
 import logging
 import uuid
 
@@ -96,6 +97,39 @@ def notify_interview_scheduled(*, tenant_id: str, interview_id: str) -> None:
         if interview is None or notifications.interview_already_notified(interview):
             return
         notifications.notify_interview_scheduled(interview)
+
+
+@shared_task(base=TenantAwareTask)
+def send_tracking_link(*, tenant_id: str, application_no: str, email_digest: str) -> None:
+    """`admissions.tracking-link`, when ``email_digest`` is the application's email (D5).
+
+    `POST application:request-link` queues this for every request, matched or not, so its
+    response time says nothing about whether the application exists. The arguments carry a
+    keyed digest of the address, never the address or a token; the single-use link token is
+    minted here.
+    """
+    from apps.admissions import notifications
+    from apps.admissions.applications.services import guardian_email_digest, issue_tracking_link
+    from apps.admissions.constants import TRACKING_LINK_TTL
+    from apps.admissions.models import Application
+    from apps.website_cms.urls_builder import platform_site_url
+
+    with tenant_atomic(uuid.UUID(tenant_id)):
+        application = (
+            Application.objects.alive()
+            .select_related("tenant")
+            .filter(application_no=application_no)
+            .first()
+        )
+        if application is None or not application.guardian_email.strip():
+            return
+        expected = guardian_email_digest(application.guardian_email)
+        if not hmac.compare_digest(expected, email_digest):
+            return
+        raw = issue_tracking_link(application)
+        link = platform_site_url(application.tenant, f"/admissions/track#l={raw}")
+        minutes = int(TRACKING_LINK_TTL.total_seconds() // 60)
+        notifications.notify_tracking_link(application, link=link, minutes=minutes)
 
 
 def _decision(decision_id: str, status: str):

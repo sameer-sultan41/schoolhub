@@ -297,6 +297,8 @@ THROTTLE_RATES: dict[str, str] = {
     "public_form_tenant": "200/hour",
     # The admissions public writes, per school: the same limit in a bucket of their own.
     "public_admissions_tenant": "200/hour",
+    # The applicant's token routes, per session token hash (admissions D5).
+    "public_application_token": "60/min",
     # Endpoints that call the AI provider (core.api.throttling.AIRequestThrottle).
     "ai": "10/min",
     # The public payment callback: per (school, callback token), and failed signatures per IP.
@@ -674,6 +676,7 @@ CELERY_TASK_ROUTES = {
     "apps.admissions.tasks.notify_interview_scheduled": {"queue": "transactional"},
     "apps.admissions.tasks.notify_decision_pending": {"queue": "transactional"},
     "apps.admissions.tasks.notify_decision_outcome": {"queue": "transactional"},
+    "apps.admissions.tasks.send_tracking_link": {"queue": "transactional"},
 }
 # An unrouted task goes to a queue the workers consume. Celery's own default, "celery",
 # is consumed by nothing here, so an unrouted task would wait on it forever.

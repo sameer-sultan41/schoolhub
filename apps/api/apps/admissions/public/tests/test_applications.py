@@ -499,7 +499,7 @@ class PublicTrackingLinkTests(PublicApplicationCase):
             "match": {"application_no": number, "guardian_email": " Sara@Example.test "},
         }
         responses = {}
-        with mock.patch("apps.admissions.public.views.send_tracking_link") as send:
+        with mock.patch("apps.admissions.public.application_views.send_tracking_link") as send:
             for n, (label, body) in enumerate(cases.items()):
                 responses[label] = self.request_link(
                     body, HTTP_X_REQUEST_ID=REQUEST_ID, REMOTE_ADDR=f"10.0.1.{n}"

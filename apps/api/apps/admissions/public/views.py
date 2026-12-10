@@ -12,7 +12,6 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from django.conf import settings
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.exceptions import NotFound, Throttled
 from rest_framework.parsers import JSONParser
@@ -36,6 +35,7 @@ from apps.website_cms.public.request import (
     json_body,
     tenant_for_request,
 )
+from apps.website_cms.urls_builder import platform_site_host
 from core.api.client_ip import client_ip
 from core.api.throttling import (
     PublicAdmissionsTenantThrottle,
@@ -84,7 +84,7 @@ NOT_FOUND = OpenApiResponse(
 def captcha_hosts(tenant: Tenant) -> set[str]:
     """Where a genuine token was solved: always the platform subdomain, even for a school on a
     custom domain, whose apply form links there (D2b, ADR-0041)."""
-    return {f"{tenant.slug}.{settings.PLATFORM_DOMAIN}"}
+    return {platform_site_host(tenant)}
 
 
 class PublicAdmissionsView(APIView):

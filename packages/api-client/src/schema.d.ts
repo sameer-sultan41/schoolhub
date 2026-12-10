@@ -6799,6 +6799,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/admissions/application": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET application` (track it) and `PATCH application` (edit a draft). */
+        get: operations["public_admissions_application_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description `GET application` (track it) and `PATCH application` (edit a draft). */
+        patch: operations["public_admissions_application_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/public/admissions/application:confirm-offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST application:confirm-offer`: accept the approved offer before it expires. */
+        post: operations["public_admissions_application_confirm_offer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/admissions/application:exchange-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST application:exchange-link`: spend an emailed link for a fresh session token. */
+        post: operations["public_admissions_application_exchange_link"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/admissions/application:request-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description `POST application:request-link`: email a single-use tracking link; always 202.
+         *
+         *     The match is made by `tasks.send_tracking_link`, which every request queues, so neither
+         *     the answer nor its timing says whether the application or the address exists.
+         */
+        post: operations["public_admissions_application_request_link"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/admissions/application:submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST application:submit`: `draft → submitted`. */
+        post: operations["public_admissions_application_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/admissions/application:withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST application:withdraw`: any state up to `accepted`, with a reason. */
+        post: operations["public_admissions_application_withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/admissions/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST applications`: a draft, or a submitted application, and its session token. */
+        post: operations["public_admissions_applications_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/admissions/campaigns": {
         parameters: {
             query?: never;
@@ -16020,6 +16145,19 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
+        /** @description Shape of `PATCH application`; every field optional. */
+        PatchedPublicApplicationWrite: {
+            applicant_name?: string;
+            /** Format: date */
+            applicant_dob?: string;
+            applicant_gender?: string;
+            guardian_name?: string;
+            guardian_phone?: string;
+            guardian_email?: string;
+            /** Format: uuid */
+            class_id?: string;
+            form_data?: unknown;
+        };
         /**
          * @description `questions` — §5.8, with §7.2's approval gate on the wire.
          *
@@ -16988,6 +17126,52 @@ export interface components {
             /** @description Classes the campaign admits into; empty means any class. */
             classes: components["schemas"]["PublicCampaignClass"][];
         };
+        /** @description Shape of `POST applications`: a draft, or a submitted application with `submit`. */
+        PublicApplicationCreate: {
+            /** Format: uuid */
+            campaign_id: string;
+            applicant_name: string;
+            /** Format: date */
+            applicant_dob: string;
+            applicant_gender?: string;
+            guardian_name: string;
+            guardian_phone: string;
+            guardian_email?: string;
+            /** Format: uuid */
+            class_id: string;
+            form_data?: unknown;
+            /** @default false */
+            submit: boolean;
+            company_website?: string | null;
+        };
+        /** @description `POST applications` → the number, the status and the session token, shown once (D5). */
+        PublicApplicationIssued: {
+            application_no: string;
+            status: components["schemas"]["ApplicationStatusEnum"];
+            /** @description The session token: send it as `X-Application-Token`. Shown only here. */
+            token: string;
+        };
+        /** @description The applicant's tracking view: an explicit allow-list, never the staff serializer. */
+        PublicApplicationStatus: {
+            application_no: string;
+            status: components["schemas"]["ApplicationStatusEnum"];
+            /** Format: date-time */
+            submitted_at: string | null;
+            campaign: components["schemas"]["PublicCampaignClass"];
+            applicant_name: string;
+            /** Format: date */
+            applicant_dob: string;
+            applicant_gender: string;
+            guardian_name: string;
+            guardian_phone: string;
+            guardian_email: string;
+            form_data: unknown;
+            required_documents: string[];
+            documents: components["schemas"]["PublicDocument"][];
+            next_interview: components["schemas"]["PublicInterview"] | null;
+            decision: components["schemas"]["PublicDecision"] | null;
+            class: components["schemas"]["PublicCampaignClass"];
+        };
         /** @description The renderer's `TenantBranding` keys; a value failing its pattern is null. */
         PublicBranding: {
             primary_color: string | null;
@@ -17024,11 +17208,26 @@ export interface components {
             source_page_id?: string | null;
             company_website?: string | null;
         };
+        PublicDecision: {
+            outcome: components["schemas"]["AdmissionDecisionOutcomeEnum"];
+            /** Format: date-time */
+            offer_expires_at: string | null;
+            /** Format: date-time */
+            offer_confirmed_at: string | null;
+        };
         PublicDepartment: {
             /** Format: uuid */
             id: string;
             name: string;
             description: string;
+        };
+        PublicDocument: {
+            /** Format: uuid */
+            id: string;
+            document_type: components["schemas"]["DocumentTypeEnum"];
+            title: string;
+            verification_status: components["schemas"]["VerificationStatusEnum"];
+            rejection_reason: string;
         };
         PublicEnquiry: {
             /** Format: uuid */
@@ -17043,6 +17242,9 @@ export interface components {
             child_dob?: string | null;
             message?: string;
             company_website?: string | null;
+        };
+        PublicExchangeLink: {
+            link_token: string;
         };
         /**
          * @description * `received` - received
@@ -17093,6 +17295,13 @@ export interface components {
             caption: string;
             alt_text: string;
             position: number;
+        };
+        PublicInterview: {
+            /** Format: date-time */
+            scheduled_at: string;
+            duration_minutes: number;
+            mode: components["schemas"]["ModeEnum"];
+            location: string;
         };
         PublicNavItem: {
             label: string;
@@ -17174,6 +17383,11 @@ export interface components {
         PublicReceived: {
             status: components["schemas"]["PublicFormReceivedStatusEnum"];
         };
+        PublicRequestLink: {
+            application_no: string;
+            /** Format: email */
+            guardian_email: string;
+        };
         PublicSchoolEvent: {
             /** Format: uuid */
             id: string;
@@ -17223,6 +17437,10 @@ export interface components {
             og_image_url: string | null;
             robots: string | null;
             noindex: boolean;
+        };
+        PublicSessionToken: {
+            /** @description A fresh session token; the previous one stops working. Shown only here. */
+            token: string;
         };
         PublicSite: {
             theme: components["schemas"]["PublicSiteTheme"];
@@ -17288,6 +17506,9 @@ export interface components {
             enabled_locales: string[];
             timezone: string;
             direction: components["schemas"]["TextDirectionEnum"];
+        };
+        PublicWithdraw: {
+            reason: string;
         };
         /**
          * @description * `degree` - Degree
@@ -29447,6 +29668,436 @@ export interface operations {
             };
             /** @description invalid_transition: the tenant's status does not allow this action. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_admissions_application_retrieve: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The session token from `POST applications` or `:exchange-link` (D5). */
+                "X-Application-Token": string;
+                /** @description The school's slug; an `Origin` of another school is refused. */
+                "X-Tenant-Slug": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicApplicationStatus"];
+                };
+            };
+            /** @description No application for this token at this school (the same for every refusal). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_admissions_application_partial_update: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The session token from `POST applications` or `:exchange-link` (D5). */
+                "X-Application-Token": string;
+                /** @description The school's slug; an `Origin` of another school is refused. */
+                "X-Tenant-Slug": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPublicApplicationWrite"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicApplicationStatus"];
+                };
+            };
+            /** @description A field is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No application for this token at this school (the same for every refusal). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The application is no longer a draft. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is over 8 KB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_admissions_application_confirm_offer: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Random per form fill; a retry with the same key and body replays the answer. */
+                "Idempotency-Key": string;
+                /** @description The session token from `POST applications` or `:exchange-link` (D5). */
+                "X-Application-Token": string;
+                /** @description The school's slug; an `Origin` of another school is refused. */
+                "X-Tenant-Slug": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicApplicationStatus"];
+                };
+            };
+            /** @description `idempotency_key_required`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No application for this token at this school (the same for every refusal). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `offer_expired`, or no offer to confirm. Already confirmed is 200. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_admissions_application_exchange_link: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The school's slug; an `Origin` of another school is refused. */
+                "X-Tenant-Slug": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicExchangeLink"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSessionToken"];
+                };
+            };
+            /** @description The link is unknown, used or expired. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_admissions_application_request_link: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The Turnstile token, solved on `<slug>.<PLATFORM_DOMAIN>` (D2b). */
+                "CF-Turnstile-Response": string;
+                /** @description The school's slug; an `Origin` of another school is refused. */
+                "X-Tenant-Slug": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicRequestLink"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicReceived"];
+                };
+            };
+            /** @description A field is invalid, or `captcha_failed`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No live site with admissions for this school (the same for every refusal). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_admissions_application_submit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The Turnstile token, solved on `<slug>.<PLATFORM_DOMAIN>` (D2b). */
+                "CF-Turnstile-Response": string;
+                /** @description Random per form fill; a retry with the same key and body replays the answer. */
+                "Idempotency-Key": string;
+                /** @description The session token from `POST applications` or `:exchange-link` (D5). */
+                "X-Application-Token": string;
+                /** @description The school's slug; an `Origin` of another school is refused. */
+                "X-Tenant-Slug": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicApplicationStatus"];
+                };
+            };
+            /** @description An answer is missing, or `captcha_failed`, or `idempotency_key_required`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No application for this token at this school (the same for every refusal). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_transition`: not a draft. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_admissions_application_withdraw: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Random per form fill; a retry with the same key and body replays the answer. */
+                "Idempotency-Key": string;
+                /** @description The session token from `POST applications` or `:exchange-link` (D5). */
+                "X-Application-Token": string;
+                /** @description The school's slug; an `Origin` of another school is refused. */
+                "X-Tenant-Slug": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicWithdraw"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicApplicationStatus"];
+                };
+            };
+            /** @description No reason, or `idempotency_key_required`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No application for this token at this school (the same for every refusal). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_transition`: already closed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_admissions_applications_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The Turnstile token, solved on `<slug>.<PLATFORM_DOMAIN>` (D2b). */
+                "CF-Turnstile-Response": string;
+                /** @description Random per form fill; a retry with the same key and body replays the answer. */
+                "Idempotency-Key": string;
+                /** @description The school's slug; an `Origin` of another school is refused. */
+                "X-Tenant-Slug": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicApplicationCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicApplicationIssued"];
+                };
+            };
+            /** @description A field is invalid, or `captcha_failed`, or `idempotency_key_required`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No live site with admissions for this school (the same for every refusal). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is over 8 KB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is not JSON. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The key was used with another body. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many submissions. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,7 +1,9 @@
-"""Rules for the anonymous admissions API (module doc §16, D2).
+"""Rules for the anonymous admissions API (module doc §16, D2, D3, D5).
 
 Called inside `bound_website_tenant`, so every query below is the bound school's alone:
 another school's campaign or class id finds nothing, and is refused like an unknown one.
+The applicant's routes reuse `applications.services` and C5's `confirm_offer`; only the
+public rules (an open campaign, draft-only edits, the allow-listed view) live here.
 """
 
 from __future__ import annotations
@@ -11,13 +13,39 @@ import uuid
 from dataclasses import dataclass
 from decimal import Decimal
 
+from django.db import transaction
 from django.db.models import QuerySet
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.admissions.admission_decisions.services import OfferAlreadyConfirmed, confirm_offer
+from apps.admissions.applications.services import (
+    clean_form_data,
+    create_application,
+    submit_application,
+    update_application,
+    withdraw_application,
+)
 from apps.admissions.campaigns.services import class_admission_error
 from apps.admissions.enquiries.services import create_enquiry
-from apps.admissions.models import AdmissionCampaign, CampaignStatus, Enquiry, EnquirySource
+from apps.admissions.models import (
+    AdmissionCampaign,
+    AdmissionDecision,
+    Application,
+    ApplicationDocument,
+    ApplicationStatus,
+    CampaignStatus,
+    DecisionOutcome,
+    DecisionStatus,
+    Enquiry,
+    EnquirySource,
+    Interview,
+    InterviewStatus,
+    SubmittedVia,
+)
 from apps.school_organization.models import Class
+from core.api.exceptions import Conflict
+from core.audit.services import record_system_audit
 from core.tenancy.models import Tenant
 
 #: The enquiry fields the public form may set; the rest are staff-only.
@@ -111,3 +139,231 @@ def create_public_enquiry(*, tenant: Tenant, data: dict) -> Enquiry:
         actor_id=None,
         tenant_id=tenant.pk,
     )
+
+
+# ---- the applicant's own application (D3, D5) ------------------------------------------
+
+#: The application fields the public form may set; the rest are staff-only.
+APPLICATION_FIELDS = (
+    "applicant_name",
+    "applicant_dob",
+    "applicant_gender",
+    "guardian_name",
+    "guardian_phone",
+    "guardian_email",
+)
+
+
+@dataclass(frozen=True)
+class PublicDocument:
+    id: uuid.UUID
+    document_type: str
+    title: str
+    verification_status: str
+    rejection_reason: str
+
+
+@dataclass(frozen=True)
+class PublicInterview:
+    scheduled_at: datetime.datetime
+    duration_minutes: int
+    mode: str
+    location: str
+
+
+@dataclass(frozen=True)
+class PublicDecision:
+    outcome: str
+    offer_expires_at: datetime.datetime | None
+    offer_confirmed_at: datetime.datetime | None
+
+
+@dataclass(frozen=True)
+class PublicApplication:
+    """What the applicant sees: an allow-list, built field by field, never a staff shape."""
+
+    application_no: str
+    status: str
+    submitted_at: datetime.datetime | None
+    campaign: PublicClass
+    school_class: PublicClass
+    applicant_name: str
+    applicant_dob: datetime.date
+    applicant_gender: str
+    guardian_name: str
+    guardian_phone: str
+    guardian_email: str
+    form_data: dict
+    required_documents: list[str]
+    documents: list[PublicDocument]
+    next_interview: PublicInterview | None
+    decision: PublicDecision | None
+
+
+def application_status(application: Application) -> PublicApplication:
+    """The applicant's view of ``application``: documents with their states, the next booked
+    interview and the approved decision only. No reviewer, notes, scores, remarks, waitlist
+    place or staff names; a decision still waiting for approval is not shown."""
+    campaign = application.admission_campaign
+    school_class = application.school_class
+    documents = [
+        PublicDocument(
+            id=row.pk,
+            document_type=row.document_type,
+            title=row.title,
+            verification_status=row.verification_status,
+            rejection_reason=row.rejection_reason,
+        )
+        for row in ApplicationDocument.objects.alive()
+        .filter(application=application)
+        .order_by("created_at")
+    ]
+    interview = (
+        Interview.objects.alive()
+        .filter(
+            application=application,
+            status=InterviewStatus.SCHEDULED,
+            scheduled_at__gte=timezone.now(),
+        )
+        .order_by("scheduled_at")
+        .first()
+    )
+    decision = (
+        AdmissionDecision.objects.alive()
+        .filter(application=application, status=DecisionStatus.APPROVED)
+        .first()
+    )
+    return PublicApplication(
+        application_no=application.application_no,
+        status=application.status,
+        submitted_at=application.submitted_at,
+        campaign=PublicClass(id=campaign.pk, name=campaign.name),
+        school_class=PublicClass(id=school_class.pk, name=school_class.name),
+        applicant_name=application.applicant_name,
+        applicant_dob=application.applicant_dob,
+        applicant_gender=application.applicant_gender,
+        guardian_name=application.guardian_name,
+        guardian_phone=application.guardian_phone,
+        guardian_email=application.guardian_email,
+        form_data=application.form_data,
+        required_documents=list(campaign.required_documents or []),
+        documents=documents,
+        next_interview=None
+        if interview is None
+        else PublicInterview(
+            scheduled_at=interview.scheduled_at,
+            duration_minutes=interview.duration_minutes,
+            mode=interview.mode,
+            location=interview.location,
+        ),
+        decision=None
+        if decision is None
+        else PublicDecision(
+            outcome=decision.decision,
+            offer_expires_at=decision.offer_expires_at,
+            offer_confirmed_at=decision.offer_confirmed_at,
+        ),
+    )
+
+
+def _public_class(class_id: uuid.UUID) -> Class:
+    school_class = Class.objects.alive().filter(pk=class_id, is_active=True).first()
+    if school_class is None:
+        raise ValidationError({"class_id": "Not an active class of this school."})
+    return school_class
+
+
+def _fields(data: dict) -> dict:
+    return {field: data[field] for field in APPLICATION_FIELDS if field in data}
+
+
+def create_public_application(*, tenant: Tenant, data: dict, submit: bool) -> Application:
+    """A `public_website` draft in a campaign open on the site, submitted too when asked.
+
+    Placement, numbering, the phone and the submit rules are `applications.services`'; a
+    failed submit rolls the draft back with it, so nothing half-made is stored.
+    """
+    campaign = (
+        open_campaigns_queryset(today=tenant.local_date()).filter(pk=data["campaign_id"]).first()
+    )
+    if campaign is None:
+        raise ValidationError({"campaign_id": "This campaign is not taking applications."})
+    fields = {
+        **_fields(data),
+        "school_class": _public_class(data["class_id"]),
+        "form_data": clean_form_data(
+            campaign.form_schema, data.get("form_data") or {}, required=False
+        ),
+    }
+    application = create_application(
+        campaign=campaign,
+        data=fields,
+        submitted_via=SubmittedVia.PUBLIC_WEBSITE,
+        actor_id=None,
+        tenant_id=tenant.pk,
+    )
+    record_system_audit(tenant.pk, "create", application, context={"via": "public_website"})
+    if submit:
+        application = submit_public_application(application)
+    return application
+
+
+@transaction.atomic
+def update_public_application(*, application: Application, data: dict) -> Application:
+    """The applicant may edit only a draft; after submitting, the school corrects it."""
+    locked = Application.objects.select_for_update(of=("self",)).get(pk=application.pk)
+    if locked.status != ApplicationStatus.DRAFT:
+        raise Conflict("Only a draft can be changed here. Ask the school to correct it.")
+    fields = _fields(data)
+    if "class_id" in data:
+        fields["school_class"] = _public_class(data["class_id"])
+    if "form_data" in data:
+        fields["form_data"] = clean_form_data(
+            locked.admission_campaign.form_schema, data["form_data"] or {}, required=False
+        )
+    return update_application(application=locked, data=fields, actor_id=None)
+
+
+def submit_public_application(application: Application) -> Application:
+    """`draft → submitted`. Duplicates are flagged to staff only, so none are listed here."""
+    submitted = submit_application(
+        application=application, actor_id=None, duplicates_among=Application.objects.none()
+    )
+    record_system_audit(
+        application.tenant_id, "submit", submitted.application, context={"via": "public_website"}
+    )
+    return submitted.application
+
+
+def confirm_public_offer(application: Application) -> None:
+    """Confirm the approved accept through C5's `confirm_offer`; one already confirmed is
+    done, not an error, so a retry after a lost response reads as success."""
+    decision = (
+        AdmissionDecision.objects.alive()
+        .filter(
+            application=application,
+            status=DecisionStatus.APPROVED,
+            decision=DecisionOutcome.ACCEPTED,
+        )
+        .first()
+    )
+    if decision is None:
+        raise Conflict("There is no offer to confirm.")
+    try:
+        confirm_offer(decision=decision, actor_id=None)
+    except OfferAlreadyConfirmed:
+        return
+    record_system_audit(
+        application.tenant_id, "confirm_offer", decision, context={"via": "public_website"}
+    )
+
+
+def withdraw_public_application(*, application: Application, reason: str) -> Application:
+    application = withdraw_application(application=application, reason=reason, actor_id=None)
+    record_system_audit(
+        application.tenant_id,
+        "withdraw",
+        application,
+        context={"via": "public_website", "reason": reason},
+    )
+    return application

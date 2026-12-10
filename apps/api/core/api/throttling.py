@@ -107,6 +107,25 @@ class PublicAdmissionsTenantThrottle(PublicFormTenantThrottle):
     scope = "public_admissions_tenant"
 
 
+class PublicApplicationTokenThrottle(SimpleRateThrottle):
+    """The applicant's token routes, per session token (admissions D5).
+
+    Keyed on the token's sha256, never the raw value, so the cache holds nothing that opens
+    an application. A request without a token has no bucket here; the per-IP throttle beside
+    it still applies, and the view answers it 404.
+    """
+
+    scope = "public_application_token"
+    header = "X-Application-Token"
+
+    def get_cache_key(self, request, view):
+        raw = request.headers.get(self.header, "")
+        if not raw:
+            return None
+        ident = hashlib.sha256(raw.encode()).hexdigest()
+        return self.cache_format % {"scope": self.scope, "ident": ident}
+
+
 class AIRequestThrottle(UserRateThrottle):
     """Per-user bucket for endpoints that call the AI provider (scope ``ai``).
 
