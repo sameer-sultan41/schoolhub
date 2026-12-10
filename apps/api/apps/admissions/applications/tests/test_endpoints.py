@@ -18,8 +18,18 @@ from apps.admissions.models import (
     LeadStage,
     SubmittedVia,
 )
-from apps.admissions.tests.factories import AdmissionCampaignFactory
+from apps.admissions.tests.factories import (
+    AdmissionCampaignFactory,
+    CampusFactory,
+    UserFactory,
+    authenticate,
+    grant,
+)
+from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
+
+# Creating needs the campaign to be readable too: it is resolved under the caller's scope.
+CREATE = ("admissions.application.create", "admissions.campaign.view")
 
 FORM = {
     "fields": [
@@ -37,7 +47,7 @@ class ApplicationCreateTests(ApplicationsTestCase):
             status.HTTP_403_FORBIDDEN,
         )
 
-        self.allow("admissions.application.create")
+        self.allow(*CREATE)
         response = self.client.post(URL, self.payload(status="accepted"), format="json")
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
@@ -48,7 +58,7 @@ class ApplicationCreateTests(ApplicationsTestCase):
         self.assertNotIn("tracking_link_hash", data)
 
     def test_a_draft_gets_its_number_at_creation(self) -> None:
-        self.allow("admissions.application.create")
+        self.allow(*CREATE)
         year = self.tenant.local_date().year
 
         first = self.client.post(URL, self.payload(), format="json").json()["data"]
@@ -58,7 +68,7 @@ class ApplicationCreateTests(ApplicationsTestCase):
         self.assertEqual(second["application_no"], f"APP-{year}-00002")
 
     def test_closed_campaign_refuses_without_override(self) -> None:
-        self.allow("admissions.application.create")
+        self.allow(*CREATE)
         self.set_campaign(status=CampaignStatus.CLOSED)
 
         response = self.client.post(URL, self.payload(), format="json")
@@ -67,7 +77,7 @@ class ApplicationCreateTests(ApplicationsTestCase):
         self.assertIn("admission_campaign_id", self.error_fields(response))
 
     def test_an_ended_campaign_refuses_without_override(self) -> None:
-        self.allow("admissions.application.create")
+        self.allow(*CREATE)
         yesterday = self.tenant.local_date() - datetime.timedelta(days=1)
         self.set_campaign(start_date=yesterday - datetime.timedelta(days=30), end_date=yesterday)
 
@@ -77,7 +87,7 @@ class ApplicationCreateTests(ApplicationsTestCase):
         self.assertIn("admission_campaign_id", self.error_fields(response))
 
     def test_late_override_needs_campaign_update_key_and_is_audited(self) -> None:
-        self.allow("admissions.application.create", "admissions.campaign.view")
+        self.allow(*CREATE)
         self.set_campaign(status=CampaignStatus.CLOSED)
         self.assertEqual(
             self.client.post(URL, self.payload(), format="json").status_code,
@@ -94,7 +104,7 @@ class ApplicationCreateTests(ApplicationsTestCase):
         self.assertEqual(entry.after["admission_campaign_id"], str(self.campaign.pk))
 
     def test_an_open_campaign_writes_no_late_override_entry(self) -> None:
-        self.allow("admissions.application.create", "admissions.campaign.update")
+        self.allow(*CREATE, "admissions.campaign.update")
 
         response = self.client.post(URL, self.payload(), format="json")
 
@@ -102,7 +112,7 @@ class ApplicationCreateTests(ApplicationsTestCase):
         self.assertIsNone(self.audit_entry(action="late_override"))
 
     def test_a_draft_campaign_refuses_even_with_override(self) -> None:
-        self.allow("admissions.application.create", "admissions.campaign.update")
+        self.allow(*CREATE, "admissions.campaign.update")
         self.set_campaign(status=CampaignStatus.DRAFT)
 
         response = self.client.post(URL, self.payload(), format="json")
@@ -110,7 +120,7 @@ class ApplicationCreateTests(ApplicationsTestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_the_class_must_be_one_the_campaign_targets(self) -> None:
-        self.allow("admissions.application.create")
+        self.allow(*CREATE)
         with tenant_context(self.tenant.id):
             from apps.admissions.tests.factories import ClassFactory
 
@@ -122,11 +132,9 @@ class ApplicationCreateTests(ApplicationsTestCase):
         self.assertIn("class_id", self.error_fields(response))
 
     def test_a_campaign_campus_wins_and_a_different_campus_is_refused(self) -> None:
-        self.allow("admissions.application.create")
+        self.allow(*CREATE)
         self.set_campaign(campus=self.campus)
         with tenant_context(self.tenant.id):
-            from apps.admissions.tests.factories import CampusFactory
-
             elsewhere = CampusFactory(tenant=self.tenant)
 
         refused = self.client.post(URL, self.payload(campus_id=str(elsewhere.pk)), format="json")
@@ -136,8 +144,29 @@ class ApplicationCreateTests(ApplicationsTestCase):
         self.assertIn("campus_id", self.error_fields(refused))
         self.assertEqual(created.json()["data"]["campus_id"], str(self.campus.pk))
 
+    def test_a_campaign_outside_the_callers_campus_scope_is_404(self) -> None:
+        self.set_campaign(campus=self.campus)
+        with tenant_context(self.tenant.id):
+            elsewhere = AdmissionCampaignFactory(
+                tenant=self.tenant,
+                academic_session=self.session,
+                campus=CampusFactory(tenant=self.tenant),
+                target_class_ids=[str(self.school_class.pk)],
+            )
+        scoped = UserFactory(tenant=self.tenant)
+        grant(scoped, *CREATE, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+        authenticate(self.client, scoped)
+
+        refused = self.client.post(
+            URL, self.payload(admission_campaign_id=str(elsewhere.pk)), format="json"
+        )
+        created = self.client.post(URL, self.payload(), format="json")
+
+        self.assertEqual(refused.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.json())
+
     def test_the_guardian_phone_is_normalized(self) -> None:
-        self.allow("admissions.application.create")
+        self.allow(*CREATE)
 
         response = self.client.post(
             URL, self.payload(guardian_phone="+92 300-111 2233"), format="json"
@@ -150,7 +179,7 @@ class ApplicationFormDataTests(ApplicationsTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.set_campaign(form_schema=FORM)
-        self.allow("admissions.application.create", "admissions.application.update")
+        self.allow(*CREATE, "admissions.application.update")
 
     def test_form_data_errors_are_keyed_under_form_data(self) -> None:
         response = self.client.post(

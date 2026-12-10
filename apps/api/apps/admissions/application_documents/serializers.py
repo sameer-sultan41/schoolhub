@@ -1,7 +1,7 @@
 """Serializers for `/application-documents` (module doc §7.2, §16).
 
 Shape only. The application and file named in an attach body are resolved by the
-viewset, the application under the caller's record scope (ADR-0031 decision 3).
+viewset under the caller's record scope; an id outside it is a 404 (ADR-0031).
 """
 
 from __future__ import annotations

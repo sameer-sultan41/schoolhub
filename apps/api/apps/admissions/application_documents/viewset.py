@@ -11,7 +11,7 @@ import uuid
 
 from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -56,7 +56,7 @@ class ApplicationDocumentViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet
     http_method_names = ["get", "post", "head", "options"]
 
     def _application(self, pk: uuid.UUID) -> Application:
-        """The application, only if the caller may both read it and act on its documents.
+        """The application, only if the caller may both read it and act on its documents; else 404.
 
         Resolved under `ApplicationViewSet`'s own scope settings, never `Model.objects`
         alone, so a campus-scoped verifier cannot attach to another campus's applicant
@@ -69,14 +69,21 @@ class ApplicationDocumentViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet
             )
         application = rows.first()
         if application is None:
-            raise ValidationError({"application_id": "Application not found."})
+            raise NotFound("Application not found.")
         return application
 
     def _file(self, pk: uuid.UUID) -> File:
-        """A live file of this school; another school's id is "not found", like any FK."""
-        file = File.objects.alive().filter(pk=pk).first()
+        """A live file of this school that is not already on a document the caller cannot see.
+
+        Files carry no record scope of their own; once attached they take their document's.
+        So a file on another campus's applicant is a 404 here, not a 400 "already attached"
+        that would confirm it exists (ADR-0031).
+        """
+        visible = self.get_queryset().values("pk")
+        hidden = ApplicationDocument.objects.alive().exclude(pk__in=visible).values("file_id")
+        file = File.objects.alive().filter(pk=pk).exclude(pk__in=hidden).first()
         if file is None:
-            raise ValidationError({"file_id": "File not found."})
+            raise NotFound("File not found.")
         return file
 
     @extend_schema(request=AttachDocumentSerializer, responses={201: ApplicationDocumentSerializer})

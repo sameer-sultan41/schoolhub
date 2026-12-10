@@ -420,14 +420,14 @@ class ApplicationRouteIsolationTests(AdmissionsCrossTenantTestCase):
             "guardian_phone": "+923001112233",
             "class_id": str(self.own.school_class_id),
         }
-        for body in (
-            {**base, "admission_campaign_id": str(self.other_rows[AdmissionCampaign].pk)},
-            {**base, "class_id": str(self.foreign.school_class_id)},
-            {**base, "campus_id": str(self.foreign.campus_id)},
+        for body, expected in (
+            ({**base, "admission_campaign_id": str(self.other_rows[AdmissionCampaign].pk)}, 404),
+            ({**base, "class_id": str(self.foreign.school_class_id)}, 400),
+            ({**base, "campus_id": str(self.foreign.campus_id)}, 400),
         ):
             with self.subTest(body=body):
                 response = self.client.post(self.URL, body, format="json")
-                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.status_code, expected)
         with tenant_context(self.other.id):
             self.assertEqual(Application.objects.count(), 1)
 
@@ -493,6 +493,6 @@ class ApplicationDocumentRouteIsolationTests(AdmissionsCrossTenantTestCase):
         ):
             with self.subTest(body=body):
                 response = self.client.post(self.URL, body, format="json")
-                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.status_code, 404)
         with tenant_context(self.other.id):
             self.assertEqual(ApplicationDocument.objects.count(), 1)

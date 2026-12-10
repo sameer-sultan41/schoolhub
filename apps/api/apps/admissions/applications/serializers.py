@@ -1,14 +1,17 @@
 """Serializers for `/applications` (module doc §6, §11, §16).
 
 Shape only: placement, the campaign window and the state machine live in
-`services.py`. Foreign keys resolve through the tenant-scoped default manager, so
-another school's id is a 400 "does not exist", never a lookup. The token columns
-are never serialized (D5).
+`services.py`. The campaign resolves through the caller's record-scoped campaigns,
+which the view passes in, so a campaign the caller cannot read (another campus's,
+another school's) is a 404 (ADR-0031). Class and campus resolve through the
+tenant-scoped default manager (400 "does not exist"). The token columns are never
+serialized (D5).
 """
 
 from __future__ import annotations
 
 from rest_framework import serializers
+from rest_framework.exceptions import NotFound
 
 from apps.admissions.applications.services import clean_form_data
 from apps.admissions.models import AdmissionCampaign, Application, ApplicationStatus
@@ -16,9 +19,7 @@ from apps.school_organization.models import Campus, Class
 
 
 class ApplicationSerializer(serializers.ModelSerializer):
-    admission_campaign_id = serializers.PrimaryKeyRelatedField(
-        queryset=AdmissionCampaign.objects, source="admission_campaign"
-    )
+    admission_campaign_id = serializers.UUIDField()
     lead_id = serializers.UUIDField(read_only=True)
     class_id = serializers.PrimaryKeyRelatedField(queryset=Class.objects, source="school_class")
     campus_id = serializers.PrimaryKeyRelatedField(
@@ -62,17 +63,28 @@ class ApplicationSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
-    def validate(self, attrs: dict) -> dict:
-        """Answers are checked against the campaign form; a draft may leave required ones out."""
-        if "form_data" in attrs:
-            campaign = attrs.get("admission_campaign") or getattr(
-                self.instance, "admission_campaign", None
-            )
-            if campaign is not None:
-                is_draft = self.instance is None or self.instance.status == ApplicationStatus.DRAFT
-                attrs["form_data"] = clean_form_data(
-                    campaign.form_schema, attrs["form_data"], required=not is_draft
+    def _campaign(self, campaign_id) -> AdmissionCampaign:
+        if self.instance is not None:
+            if campaign_id is not None and campaign_id != self.instance.admission_campaign_id:
+                raise serializers.ValidationError(
+                    {"admission_campaign_id": "An application cannot move to another campaign."}
                 )
+            return self.instance.admission_campaign
+        campaign = self.context["campaigns"]().filter(pk=campaign_id).first()
+        if campaign is None:
+            raise NotFound("Campaign not found.")
+        return campaign
+
+    def validate(self, attrs: dict) -> dict:
+        """Resolve the campaign; check answers against its form (a draft may leave some out)."""
+        campaign = self._campaign(attrs.pop("admission_campaign_id", None))
+        if self.instance is None:
+            attrs["admission_campaign"] = campaign
+        if "form_data" in attrs:
+            is_draft = self.instance is None or self.instance.status == ApplicationStatus.DRAFT
+            attrs["form_data"] = clean_form_data(
+                campaign.form_schema, attrs["form_data"], required=not is_draft
+            )
         return attrs
 
 

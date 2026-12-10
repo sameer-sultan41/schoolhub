@@ -119,9 +119,33 @@ class AttachDocumentTests(DocumentTestCase):
             URL, self.attach_body(application_id=str(own_campus.pk)), format="json"
         )
 
-        self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("application_id", self.error_fields(refused))
+        self.assertEqual(refused.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(accepted.status_code, status.HTTP_201_CREATED, accepted.json())
+
+    def test_a_file_on_another_campus_applicant_is_404_not_already_attached(self) -> None:
+        with tenant_context(self.tenant.id):
+            elsewhere = CampusFactory(tenant=self.tenant)
+        foreign_document = self.make_document(self.make_application(campus=elsewhere))
+        own_document = self.make_document(self.make_application(campus=self.campus))
+        scoped = UserFactory(tenant=self.tenant)
+        grant(scoped, VIEW, VERIFY, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+        authenticate(self.client, scoped)
+        target = self.make_application(campus=self.campus)
+
+        hidden = self.client.post(
+            URL,
+            self.attach_body(application_id=str(target.pk), file_id=str(foreign_document.file_id)),
+            format="json",
+        )
+        visible = self.client.post(
+            URL,
+            self.attach_body(application_id=str(target.pk), file_id=str(own_document.file_id)),
+            format="json",
+        )
+
+        self.assertEqual(hidden.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(visible.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("file_id", self.error_fields(visible))
 
 
 class VerifyRejectTests(DocumentTestCase):

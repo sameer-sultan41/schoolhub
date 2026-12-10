@@ -27,7 +27,7 @@ from apps.admissions.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
-from core.rbac.permissions import holds_key_for
+from core.rbac.permissions import holds_key_for, scope_queryset
 
 #: Holding this on the campaign lets staff take an application outside its window (§11).
 LATE_OVERRIDE_KEY = "admissions.campaign.update"
@@ -56,6 +56,27 @@ class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         "reissue_token": "admissions.application.update",
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
+
+    # ---- the campaign named in a create -------------------------------------
+
+    def _campaigns(self):
+        """Campaigns the caller may read and apply into, under the campaign list's scope.
+
+        A campaign id from the body resolves only here, never through `Model.objects`, so
+        a campus-scoped creator cannot reach another campus's campaign (ADR-0031).
+        """
+        rows = AdmissionCampaign.objects.alive()
+        for key in (AdmissionCampaignViewSet.required_permission, "admissions.application.create"):
+            rows = scope_queryset(
+                rows, self.request.user, permission=key, **AdmissionCampaignViewSet.scope_kwargs()
+            )
+        return rows
+
+    def get_serializer_context(self) -> dict:
+        context = super().get_serializer_context()
+        # A callable, so nothing is resolved until a create validates its body.
+        context["campaigns"] = self._campaigns
+        return context
 
     # ---- the late override ------------------------------------------------
 
