@@ -12,7 +12,7 @@ import datetime
 from decimal import Decimal
 from unittest import mock
 
-from django.db import transaction
+from django.db import connection, transaction
 from rest_framework import status
 
 from apps.attendance.models import LeaveBalance
@@ -167,6 +167,17 @@ class CarryRuleTests(YearCloseTestCase):
         self.assertEqual(new.carried_forward_days, Decimal("5.0"))
         (flag,) = result.overdrawn
         self.assertEqual((flag.balance_id, flag.shortfall), (new.pk, Decimal("3.0")))
+        # The job result carries ids and counts, never a name (a campus-scoped caller reads it).
+        self.assertEqual(
+            result.as_payload()["overdrawn"],
+            [
+                {
+                    "balance_id": str(new.pk),
+                    "leave_type_name": self.leave_type.name,
+                    "shortfall": str(flag.shortfall),
+                }
+            ],
+        )
         (notice,) = self.notices()
         self.assertIn("1 balance(s) in the new year are overdrawn", notice.body)
         self.assertNotIn(self.person.full_name, notice.body)
@@ -193,47 +204,63 @@ class CarryRuleTests(YearCloseTestCase):
 
 
 class FailureIsolationTests(YearCloseTestCase):
+    """One person, two balances; a real database error on one of them.
+
+    The error is raised by Postgres, not Python, so it aborts the transaction: only the
+    per-balance savepoint lets the other balance still close. Without it the person's whole
+    transaction fails and the result is (closed 0, failed 2), whichever balance runs first.
+    """
+
     def setUp(self) -> None:
         super().setUp()
-        self.good = self.make_balance(self.make_policy(cap="5.0"), used_days=Decimal("4.0"))
+        self.make_balance(self.make_policy(cap="5.0"), used_days=Decimal("4.0"))
         with tenant_context(self.tenant.id):
             other_type = LeaveTypeFactory(tenant=self.tenant)
-            self.bad = LeaveBalanceFactory(
+            LeaveBalanceFactory(
                 tenant=self.tenant,
                 staff=self.person,
                 leave_type=other_type,
-                leave_policy=LeavePolicyFactory(tenant=self.tenant, leave_type=other_type),
+                leave_policy=LeavePolicyFactory(
+                    tenant=self.tenant, leave_type=other_type, carry_forward_max_days=Decimal("5")
+                ),
                 period_start=YEAR.start,
                 period_end=YEAR.end,
             )
+            # The order `close_year` processes them in.
+            self.first, self.second = LeaveBalance.objects.order_by("pk")
 
-    def close_failing(self, *failing_ids):
+    def close_failing(self, *failing):
         real = year_close._close_balance
+        failing_ids = {balance.pk for balance in failing}
 
         def close_balance(balance_id, **kwargs):
             if balance_id in failing_ids:
-                raise RuntimeError("simulated failure")
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT 1/0")
             return real(balance_id, **kwargs)
 
         with mock.patch.object(year_close, "_close_balance", side_effect=close_balance):
             return self.close(routine=True)
 
-    def test_one_failing_balance_does_not_stop_the_persons_other_balance(self) -> None:
-        result = self.close_failing(self.bad.pk)
-
+    def assert_only_closed(self, balance: LeaveBalance, result) -> None:
         self.assertEqual((result.closed, result.failed), (1, 1))
         (new,) = self.next_balances()
         self.assertEqual(
-            (new.leave_type_id, new.carried_forward_days),
-            (self.good.leave_type_id, Decimal("5.0")),
+            (new.leave_type_id, new.carried_forward_days), (balance.leave_type_id, Decimal("5.0"))
         )
 
+    def test_a_failure_on_the_first_balance_still_closes_the_second(self) -> None:
+        self.assert_only_closed(self.second, self.close_failing(self.first))
+
+    def test_a_failure_on_the_second_balance_keeps_the_first_closed(self) -> None:
+        self.assert_only_closed(self.first, self.close_failing(self.second))
+
     def test_the_routine_notice_repeats_only_when_the_failed_count_changes(self) -> None:
-        self.close_failing(self.bad.pk)
-        self.close_failing(self.bad.pk)
+        self.close_failing(self.first)
+        self.close_failing(self.first)
         self.assertEqual(len(self.notices()), 1)
 
-        self.close_failing(self.bad.pk, self.good.pk)
+        self.close_failing(self.first, self.second)
 
         notices = self.notices()
         self.assertEqual(len(notices), 2)

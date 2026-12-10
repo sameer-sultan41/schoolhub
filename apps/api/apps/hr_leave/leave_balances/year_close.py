@@ -62,8 +62,9 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class OverdrawnBalance:
+    """No staff name: a campus-scoped caller reads the job result, so it carries ids only."""
+
     balance_id: uuid.UUID
-    staff_name: str
     leave_type_name: str
     shortfall: Decimal
 
@@ -86,7 +87,6 @@ class YearCloseResult:
             "overdrawn": [
                 {
                     "balance_id": str(row.balance_id),
-                    "staff_name": row.staff_name,
                     "leave_type_name": row.leave_type_name,
                     "shortfall": str(row.shortfall),
                 }
@@ -163,7 +163,6 @@ def _close_balance(
     if shortfall > 0:
         overdrawn = OverdrawnBalance(
             balance_id=new.pk,
-            staff_name=staff.full_name,
             leave_type_name=old.leave_type.name,
             shortfall=shortfall,
         )
