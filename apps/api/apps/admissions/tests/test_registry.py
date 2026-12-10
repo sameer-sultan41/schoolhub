@@ -13,8 +13,8 @@ from core.rbac.registry import registry as permission_registry
 from core.tenancy.features import registry as feature_registry
 
 # docs/03-modules/admissions.md §4, with the "a / b / c" shorthand expanded, plus
-# `admissions.application.enroll` (D11) and the read keys `admissions.campaign.view` and
-# `admissions.interview.view`.
+# `admissions.application.enroll` (D11) and the read keys `admissions.campaign.view`,
+# `admissions.interview.view` and `admissions.decision.view`.
 SECTION_4_KEYS = {
     "admissions.campaign.view",
     "admissions.campaign.create",
@@ -35,6 +35,7 @@ SECTION_4_KEYS = {
     "admissions.interview.view",
     "admissions.interview.create",
     "admissions.interview.update",
+    "admissions.decision.view",
     "admissions.decision.create",
     "admissions.decision.approve",
     "admissions.report.view",
@@ -90,6 +91,18 @@ class PermissionKeyTests(SimpleTestCase):
         self.assertEqual(_roles("admissions.interview.view"), expected)
         self.assertEqual(
             _roles("admissions.interview.view"),
+            {"admission_staff", "school_admin", "school_owner", "principal"},
+        )
+
+    def test_every_decision_or_report_role_can_read_decisions(self) -> None:
+        expected = (
+            _roles("admissions.decision.create")
+            | _roles("admissions.decision.approve")
+            | _roles("admissions.report.view")
+        )
+        self.assertEqual(_roles("admissions.decision.view"), expected)
+        self.assertEqual(
+            _roles("admissions.decision.view"),
             {"admission_staff", "school_admin", "school_owner", "principal"},
         )
 

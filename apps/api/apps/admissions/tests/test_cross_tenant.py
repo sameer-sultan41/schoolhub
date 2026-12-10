@@ -578,3 +578,70 @@ class InterviewRouteIsolationTests(AdmissionsCrossTenantTestCase):
         self.assertEqual(own.status_code, 201, own.json())
         with tenant_context(self.other.id):
             self.assertEqual(Interview.objects.count(), 1)
+
+
+class DecisionRouteIsolationTests(AdmissionsCrossTenantTestCase):
+    """Every `/admission-decisions` route: a foreign decision is 404, never 403."""
+
+    URL = "/api/v1/admission-decisions"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.foreign = self.other_rows[AdmissionDecision]
+        self.own = self.own_rows[AdmissionDecision]
+        with tenant_context(self.other.id):
+            Application.objects.filter(pk=self.foreign.application_id).update(
+                status="decision_pending"
+            )
+
+    def test_the_list_never_contains_another_tenants_decision(self) -> None:
+        everything = {row["id"] for row in self.client.get(self.URL).json()["data"]}
+        by_foreign_campaign = self.client.get(
+            self.URL, {"campaign": str(self.other_rows[AdmissionCampaign].pk)}
+        ).json()["data"]
+
+        self.assertIn(str(self.own.pk), everything)
+        self.assertNotIn(str(self.foreign.pk), everything)
+        self.assertEqual(by_foreign_campaign, [])
+
+    def test_reading_another_tenants_decision_is_404(self) -> None:
+        self.assertEqual(self.client.get(f"{self.URL}/{self.foreign.pk}").status_code, 404)
+
+    def test_every_colon_action_on_another_tenants_decision_is_404(self) -> None:
+        for verb, body in (("approve", {}), ("return", {"comment": "Recheck."})):
+            with self.subTest(verb=verb):
+                response = self.client.post(
+                    f"{self.URL}/{self.foreign.pk}:{verb}", body, format="json"
+                )
+                self.assertEqual(response.status_code, 404)
+        with tenant_context(self.other.id):
+            self.foreign.refresh_from_db()
+        self.assertEqual(self.foreign.status, "pending_approval")
+        self.assertIsNone(self.foreign.decided_by)
+
+    def test_drafting_for_a_foreign_application_is_404(self) -> None:
+        own_application = self.own_rows[Application]
+        with tenant_context(self.tenant.id):
+            AdmissionDecision.objects.filter(pk=self.own.pk).update(status="returned")
+            own_application.status = "under_review"
+            own_application.save()
+        expires = (timezone.now() + datetime.timedelta(days=7)).isoformat()
+        base = {"decision": "accepted", "offer_expires_at": expires}
+
+        foreign = self.client.post(
+            self.URL,
+            {**base, "application_id": str(self.foreign.application_id)},
+            format="json",
+        )
+        own = self.client.post(
+            self.URL, {**base, "application_id": str(own_application.pk)}, format="json"
+        )
+
+        self.assertEqual(foreign.status_code, 404)
+        self.assertEqual(own.status_code, 201, own.json())
+        with tenant_context(self.other.id):
+            self.assertEqual(AdmissionDecision.objects.count(), 1)
+            self.assertEqual(
+                Application.objects.get(pk=self.foreign.application_id).status,
+                "decision_pending",
+            )
