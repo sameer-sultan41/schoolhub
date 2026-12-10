@@ -1,5 +1,10 @@
 """Notification triggers and platform default templates for hr_leave (hr-leave.md §12).
 
+`hr.leave-submitted` goes to whoever may decide a staff leave request's current step, and
+`hr.leave-decided` to the requester and HR once it is approved or rejected. The caller works
+out the recipients (`leave_requests.services`), because who may decide is the approval rule's
+question, not this module's.
+
 `hr.year-close` goes to the holders of `hr.leave-balance.update` (HR staff): the year was closed,
 could not be (no next session yet), or left balances overdrawn that need an `:adjust`. The
 notice carries counts and a link to the balances list, never staff names: every holder of the
@@ -95,3 +100,91 @@ def notify_year_close(
         source_id=source_id,
     )
     return len(user_ids)
+
+
+LEAVE_SUBMITTED = "hr.leave-submitted"
+LEAVE_DECIDED = "hr.leave-decided"
+LEAVE_SOURCE = "leave_request"
+
+_SUBMITTED_VARS = {"staff_name", "leave_type", "start_date", "end_date", "days_count"}
+_DECIDED_VARS = {"staff_name", "leave_type", "start_date", "end_date", "decision"}
+
+catalog.register(
+    LEAVE_SUBMITTED,
+    template_code=LEAVE_SUBMITTED,
+    category=NotificationCategory.HR,
+    channels={NotificationChannel.EMAIL},
+    variables=_SUBMITTED_VARS,
+    description="A staff leave request is waiting on you at its current approval step.",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
+    templates.register(
+        LEAVE_SUBMITTED,
+        channel=_channel,
+        subject="Leave request from {{ staff_name }}",
+        body=(
+            "{{ staff_name }} has requested {{ leave_type }} from {{ start_date }} to "
+            "{{ end_date }} ({{ days_count }} day(s)) and is waiting on your decision."
+        ),
+        variables=_SUBMITTED_VARS,
+    )
+
+catalog.register(
+    LEAVE_DECIDED,
+    template_code=LEAVE_DECIDED,
+    category=NotificationCategory.HR,
+    channels={NotificationChannel.EMAIL, NotificationChannel.PUSH},
+    variables=_DECIDED_VARS,
+    description="A staff leave request was approved or rejected.",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL, NotificationChannel.PUSH):
+    templates.register(
+        LEAVE_DECIDED,
+        channel=_channel,
+        subject="Leave for {{ staff_name }} was {{ decision }}",
+        body=(
+            "The {{ leave_type }} request for {{ staff_name }} from {{ start_date }} to "
+            "{{ end_date }} was {{ decision }}."
+        ),
+        variables=_DECIDED_VARS,
+    )
+
+
+def _leave_context(request) -> dict[str, object]:
+    return {
+        "staff_name": request.staff.full_name,
+        "leave_type": request.leave_type.name,
+        "start_date": request.start_date.isoformat(),
+        "end_date": request.end_date.isoformat(),
+    }
+
+
+def notify_leave_submitted(*, request, recipient_ids: list[uuid.UUID]) -> int:
+    """Tell the people who may decide the current step; returns how many were told."""
+    if not recipient_ids:
+        logger.warning("staff leave request %s has no one to decide its current step", request.pk)
+        return 0
+    notify(
+        LEAVE_SUBMITTED,
+        tenant_id=request.tenant_id,
+        recipients=[Recipient(user_id=user_id) for user_id in recipient_ids],
+        context={**_leave_context(request), "days_count": str(request.days_count)},
+        source_type=LEAVE_SOURCE,
+        source_id=request.pk,
+    )
+    return len(recipient_ids)
+
+
+def notify_leave_decided(*, request, recipient_ids: list[uuid.UUID]) -> int:
+    """Tell the requester and HR of the final decision; returns how many were told."""
+    if not recipient_ids:
+        return 0
+    notify(
+        LEAVE_DECIDED,
+        tenant_id=request.tenant_id,
+        recipients=[Recipient(user_id=user_id) for user_id in recipient_ids],
+        context={**_leave_context(request), "decision": request.status},
+        source_type=LEAVE_SOURCE,
+        source_id=request.pk,
+    )
+    return len(recipient_ids)
