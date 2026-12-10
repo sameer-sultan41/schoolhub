@@ -19,6 +19,7 @@ from apps.hr_leave.leave_requests.eligibility import (
     APPROVE_KEY,
     alive_approvals,
     staff_step_eligibility,
+    subject_of,
 )
 from apps.hr_leave.settings.services import STEP_ANY, STEP_REPORTS_TO, STEP_ROLE
 from apps.staff_management.models import EmploymentStatus, Staff
@@ -89,7 +90,8 @@ def on_step_current(step: LeaveApproval, request: LeaveRequest) -> None:
     """
     if step.step_kind == STEP_REPORTS_TO and step.assignee_user_id is None:
         manager = manager_user_id(request)
-        if manager is not None and manager not in (request.staff.user_id, request.submitted_by):
+        excluded = (subject_of(request).user_id, request.submitted_by)
+        if manager is not None and manager not in excluded:
             step.assignee_user_id = manager
             step.save(update_fields=["assignee_user_id", "updated_at"])
     if not eligible_user_ids(step, request):

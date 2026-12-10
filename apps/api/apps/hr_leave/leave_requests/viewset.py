@@ -28,7 +28,7 @@ from rest_framework.response import Response
 from apps.attendance.models import DayPart, LeaveRequest, LeaveStatus
 from apps.attendance.services import staff_leave_attachment_download_url
 from apps.hr_leave.leave_requests import services
-from apps.hr_leave.leave_requests.eligibility import APPROVE_KEY, alive_approvals
+from apps.hr_leave.leave_requests.eligibility import APPROVE_KEY, alive_approvals, subject_of
 from apps.hr_leave.leave_requests.filters import StaffLeaveRequestFilterSet
 from apps.hr_leave.leave_requests.serializers import (
     StaffLeaveAdminDecisionSerializer,
@@ -209,7 +209,7 @@ class StaffLeaveRequestViewSet(
     )
     def cancel(self, request: Request, pk) -> Response:
         leave_request = get_object_or_404(self.get_queryset(), pk=pk)
-        own = leave_request.staff.user_id == request.user.pk
+        own = subject_of(leave_request).user_id == request.user.pk
         if not own and not self.holds_key_for_row(request.user, MANAGE_KEY, leave_request):
             raise PermissionDenied("Only the requester or HR may cancel this request.")
         before = self.get_serializer(leave_request).data

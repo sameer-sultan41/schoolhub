@@ -63,6 +63,7 @@ from apps.hr_leave.leave_requests.eligibility import (
     decidable_request_ids,
     scope_reaches_campus,
     step_refusal,
+    subject_of,
 )
 from apps.hr_leave.leave_year import leave_year_for
 from apps.hr_leave.locks import staff_leave_lock
@@ -303,7 +304,7 @@ def decide_staff_leave(
     caller has checked `hr.leave-request.manage` for the row.
     """
     with transaction.atomic():
-        staff_leave_lock(request.staff_id)
+        staff_leave_lock(subject_of(request).pk)
         decided = decide_leave_step(
             request=request,
             approve=approve,
@@ -324,7 +325,7 @@ def decide_staff_leave(
 def cancel_staff_leave(*, request: LeaveRequest, actor_id: uuid.UUID) -> LeaveRequest:
     """Withdraw a request before it starts (§6); the hold or the usage is released."""
     with transaction.atomic():
-        staff_leave_lock(request.staff_id)
+        staff_leave_lock(subject_of(request).pk)
         previous = LeaveRequest.objects.values_list("status", flat=True).get(pk=request.pk)
         cancelled = cancel_leave_request(request=request, actor_id=actor_id)
         _settle(cancelled, previous_status=previous, actor_id=actor_id)
@@ -334,8 +335,9 @@ def cancel_staff_leave(*, request: LeaveRequest, actor_id: uuid.UUID) -> LeaveRe
 def revoke_staff_leave(*, request: LeaveRequest, actor_id: uuid.UUID, reason: str) -> RevokedLeave:
     """HR undoes a request, after its start too (decision 9); never on one's own request."""
     with transaction.atomic():
-        staff_leave_lock(request.staff_id)
-        if request.staff.user_id == actor_id:
+        staff = subject_of(request)
+        staff_leave_lock(staff.pk)
+        if staff.user_id == actor_id:
             raise DomainRuleViolation({"reason": "You cannot revoke your own leave request."})
         revoked = revoke_leave_request(request=request, actor_id=actor_id, reason=reason)
         _settle(revoked.request, previous_status=revoked.previous_status, actor_id=actor_id)
@@ -352,11 +354,12 @@ def reassign_step(
     `any` step the approve key reaching the campus), and must be an active user of the school.
     """
     with transaction.atomic():
-        staff_leave_lock(request.staff_id)
+        staff = subject_of(request)
+        staff_leave_lock(staff.pk)
         request = LeaveRequest.objects.select_for_update().get(pk=request.pk)
         if request.status != LeaveStatus.PENDING:
             raise Conflict(f"This request was already {request.status}.")
-        if request.staff.user_id == actor_id:
+        if staff.user_id == actor_id:
             raise DomainRuleViolation(
                 {"assignee_user_id": "You cannot reassign your own leave request."}
             )
@@ -419,12 +422,10 @@ def _outcome(pk, outcome: str, code: str | None, message: str | None) -> dict:
 
 def _message(exc: APIException) -> str:
     """The first human-readable line of an API error's detail."""
-    detail = exc.detail
-    while isinstance(detail, dict | list):
-        if not detail:
-            return str(exc.default_detail)
+    detail: object = exc.detail
+    while isinstance(detail, dict | list) and detail:
         detail = next(iter(detail.values())) if isinstance(detail, dict) else detail[0]
-    return str(detail)
+    return str(detail) if detail else str(exc.default_detail)
 
 
 # ---------------------------------------------------------------------------
@@ -457,19 +458,20 @@ def _settle(request: LeaveRequest, *, previous_status: str, actor_id: uuid.UUID)
         return
     days = request.days_count
     status = request.status
+    pending = used = Decimal(0)
     if previous_status == LeaveStatus.PENDING and status == LeaveStatus.APPROVED:
-        change = {"pending": -days, "used": days}
+        pending, used = -days, days
     elif previous_status == LeaveStatus.PENDING and status in (
         LeaveStatus.REJECTED,
         LeaveStatus.CANCELLED,
     ):
-        change = {"pending": -days}
+        pending = -days
     elif previous_status == LeaveStatus.APPROVED and status == LeaveStatus.CANCELLED:
-        change = {"used": -days}
+        used = -days
     else:
         return
     balance = lock_balance(request.leave_balance_id)
-    _move(balance.pk, actor_id=actor_id, **change)
+    _move(balance.pk, pending=pending, used=used, actor_id=actor_id)
     if balance.period_end < timezone.localdate():
         balance.refresh_from_db()
         close_year_for_balance(balance=balance, actor_id=actor_id)
@@ -503,8 +505,9 @@ def _notify_decided(request: LeaveRequest) -> None:
 def decision_recipients(request: LeaveRequest) -> list[uuid.UUID]:
     """The requester, and HR: holders of `hr.leave-request.manage` whose scope reaches the
     staff member's campus (a campus-scoped HR user is not told of other campuses' staff)."""
-    recipients = [request.staff.user_id] if request.staff.user_id else []
-    campus_id = request.staff.campus_id
+    staff = subject_of(request)
+    recipients = [staff.user_id] if staff.user_id is not None else []
+    campus_id = staff.campus_id
     for user in holders_of_permission(MANAGE_KEY, tenant_id=request.tenant_id).order_by("pk"):
         reaches = scope_reaches_campus(scopes_for(user, MANAGE_KEY), campus_id)
         if reaches and user.pk not in recipients:

@@ -24,6 +24,7 @@ from django.db.models import Exists, OuterRef, Prefetch, Q, QuerySet
 
 from apps.attendance.models import ApprovalDecision, LeaveApproval, LeaveRequest, LeaveStatus
 from apps.hr_leave.settings.services import STEP_ANY, STEP_REPORTS_TO, STEP_ROLE
+from apps.staff_management.models import Staff
 from core.api.exceptions import DomainRuleViolation
 from core.rbac.models import RecordScope, User, UserRole
 from core.rbac.permissions import scopes_for
@@ -38,6 +39,14 @@ NEEDS_ROLE = "This step needs a holder of its role."
 NEEDS_SCOPE = (
     "This step needs hr.leave-request.approve with a scope that reaches the staff member's campus."
 )
+
+
+def subject_of(request: LeaveRequest) -> Staff:
+    """The staff member a staff request is for; every request this module serves has one."""
+    staff = request.staff
+    if staff is None:
+        raise ValueError(f"Leave request {request.pk} is not a staff request.")
+    return staff
 
 
 @dataclass(frozen=True)
@@ -83,7 +92,8 @@ def step_refusal(
 
     Reads ``request.approvals.all()``, so a caller looping over requests prefetches them.
     """
-    if user_id in (request.submitted_by, request.staff.user_id):
+    staff = subject_of(request)
+    if user_id in (request.submitted_by, staff.user_id):
         return OWN_OR_SUBMITTED
     if any(
         other.approver_id == user_id for other in request.approvals.all() if other.pk != step.pk
@@ -103,7 +113,7 @@ def step_refusal(
         and step.assignee_role_id not in approver.role_ids
     ):
         return NEEDS_ROLE
-    if not approver.reaches_campus(request.staff.campus_id):
+    if not approver.reaches_campus(staff.campus_id):
         return NEEDS_SCOPE
     return None
 
