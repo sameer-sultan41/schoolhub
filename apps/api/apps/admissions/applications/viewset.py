@@ -35,7 +35,8 @@ LATE_OVERRIDE_KEY = "admissions.campaign.update"
 
 class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     permission_classes = STAFF_PERMISSIONS
-    queryset = Application.objects.select_related("admission_campaign")
+    # The manager, not a queryset: the tenant filter is applied per request (see get_queryset).
+    queryset = Application.objects
     serializer_class = ApplicationSerializer
     filterset_class = ApplicationFilterSet
     search_fields = ["application_no", "applicant_name", "guardian_name", "guardian_phone"]
@@ -56,6 +57,9 @@ class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         "reissue_token": "admissions.application.update",
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def get_queryset(self):
+        return super().get_queryset().select_related("admission_campaign")
 
     # ---- the campaign named in a create -------------------------------------
 

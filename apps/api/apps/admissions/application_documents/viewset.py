@@ -37,7 +37,8 @@ VERIFY_KEY = "admissions.application-document.verify"
 
 class ApplicationDocumentViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     permission_classes = STAFF_PERMISSIONS
-    queryset = ApplicationDocument.objects.select_related("file")
+    # The manager, not a queryset: the tenant filter is applied per request (see get_queryset).
+    queryset = ApplicationDocument.objects
     serializer_class = ApplicationDocumentSerializer
     filterset_class = ApplicationDocumentFilterSet
     pagination_class = PageNumberPagination
@@ -54,6 +55,9 @@ class ApplicationDocumentViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet
         "reject": VERIFY_KEY,
     }
     http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        return super().get_queryset().select_related("file")
 
     def _application(self, pk: uuid.UUID) -> Application:
         """The application, only if the caller may both read it and act on its documents; else 404.
