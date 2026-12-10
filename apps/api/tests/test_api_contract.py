@@ -60,6 +60,12 @@ CLIENT_KNOWN_SERVER_CODES = {
     "captcha_failed",
     "idempotency_key_required",
     "seat_target_exceeded",
+    "offer_not_confirmed",
+    "duplicate_student",
+    "already_enrolled",
+    "document_unavailable",
+    "offer_expired",
+    "offer_already_confirmed",
 }
 
 
@@ -163,7 +169,15 @@ class OffsetEnvelopeTests(APITestCase):
 
 class ErrorCodeContractTests(APITestCase):
     def test_the_client_knows_every_code_the_server_can_emit(self):
-        from apps.admissions.admission_decisions.services import SeatTargetExceeded
+        from apps.admissions.admission_decisions.services import (
+            AlreadyEnrolled,
+            DocumentUnavailable,
+            DuplicateStudent,
+            OfferAlreadyConfirmed,
+            OfferExpired,
+            OfferNotConfirmed,
+            SeatTargetExceeded,
+        )
         from apps.examinations.processing import MarksOutstanding
         from apps.platform_admin.flags.services import ToggleRefused
         from apps.platform_admin.plans.services import PlanInUse
@@ -240,6 +254,14 @@ class ErrorCodeContractTests(APITestCase):
             IdempotencyKeyRequired.default_code,
             # An accept past an admission campaign's seat target, with no override reason.
             SeatTargetExceeded.default_code,
+            # The enrollment handoff (D11).
+            OfferNotConfirmed.default_code,
+            DuplicateStudent.default_code,
+            AlreadyEnrolled.default_code,
+            DocumentUnavailable.default_code,
+            # The offer after approval (D9).
+            OfferExpired.default_code,
+            OfferAlreadyConfirmed.default_code,
         }
         self.assertEqual(
             emitted - CLIENT_KNOWN_SERVER_CODES,

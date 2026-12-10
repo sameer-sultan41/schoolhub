@@ -35,13 +35,20 @@ class HoldsAlsoRequiredKeys(BasePermission):
     The RBAC layer's declarations are one key or `AnyOf`; this adds all-of for the few
     actions that act in another module's name (§17), checked with the route key before
     the handler runs, so a refusal never follows a side effect.
+
+    Fails closed when the action has no route key in ``required_permission_map``: the
+    route check would then fall back to the view key, and the extra keys alone would
+    stand in for the action's own.
     """
 
     message = "You do not have permission to perform this action."
 
     def has_permission(self, request, view) -> bool:
-        extra = getattr(view, "also_required_permissions", {}).get(getattr(view, "action", None))
+        action = getattr(view, "action", None)
+        extra = getattr(view, "also_required_permissions", {}).get(action)
         if not extra:
             return True
+        if action not in getattr(view, "required_permission_map", {}):
+            return False
         held = effective_permission_keys(request.user)
         return all(key in held for key in extra)

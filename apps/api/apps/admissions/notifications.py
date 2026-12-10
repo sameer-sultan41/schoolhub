@@ -24,6 +24,13 @@ applicant can get a second outcome, and each is sent once. `admissions.decision-
 goes to the users holding the roles that approve by default (`permissions.APPROVERS`)
 on the application's campus or school-wide, never to the drafter, who cannot approve it
 anyway (D7). `admissions.application-received` is scoped to the campus the same way.
+
+Reminders reuse the trigger §12 names for them: the T-3 and T-1 offer reminders are
+`admissions.decision-outcome` with a reminder sentence as `decision.next_step`, and the
+day-before interview reminder is `admissions.interview-scheduled`. Their sweeps dedupe on a
+column (`offer_reminder_stage`, `interviews.reminder_sent_at`), not on the notification
+source, which the first announcement already carries. `admissions.offer-lapsed` (D9) goes
+to the approving roles on the campus, stamped with the lapsed decision.
 """
 
 from __future__ import annotations
@@ -54,6 +61,7 @@ DOCUMENT_REJECTED = "admissions.document-rejected"
 INTERVIEW_SCHEDULED = "admissions.interview-scheduled"
 DECISION_PENDING = "admissions.decision-pending"
 DECISION_OUTCOME = "admissions.decision-outcome"
+OFFER_LAPSED = "admissions.offer-lapsed"
 
 ENQUIRY_SOURCE = "enquiry"
 LEAD_SOURCE = "lead"
@@ -97,6 +105,14 @@ _DECISION_PENDING_VARS = {
     "applicant.name",
     "campaign.name",
     "decision.outcome",
+    "school.name",
+}
+_OFFER_LAPSED_VARS = {
+    "application.number",
+    "applicant.name",
+    "campaign.name",
+    "class.name",
+    "waitlist.next",
     "school.name",
 }
 _DECISION_OUTCOME_VARS = {
@@ -226,9 +242,10 @@ for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
         INTERVIEW_SCHEDULED,
         channel=_channel,
         subject="Admission interview for {{ applicant.name }}: {{ interview.at }}",
+        # Worded for both the booking and the day-before reminder, which share it (§12).
         body=(
-            "{{ school.name }} has booked an admission interview for {{ applicant.name }} "
-            "(application {{ application.number }}) on {{ interview.at }}, "
+            "The admission interview for {{ applicant.name }} (application "
+            "{{ application.number }}) at {{ school.name }} is on {{ interview.at }}, "
             "{{ interview.mode }}. Location: {{ interview.location }}."
         ),
         variables=_INTERVIEW_VARS,
@@ -276,6 +293,28 @@ for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
             "{{ decision.outcome }}. {{ decision.next_step }}"
         ),
         variables=_DECISION_OUTCOME_VARS,
+    )
+
+catalog.register(
+    OFFER_LAPSED,
+    template_code=OFFER_LAPSED,
+    category=NotificationCategory.GENERAL,
+    channels={NotificationChannel.EMAIL},
+    variables=_OFFER_LAPSED_VARS,
+    description="An unconfirmed offer lapsed; approvers see who is first on the waitlist (D9).",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
+    templates.register(
+        OFFER_LAPSED,
+        channel=_channel,
+        subject="Offer lapsed: {{ applicant.name }} ({{ campaign.name }})",
+        body=(
+            "The offer to {{ applicant.name }} (application {{ application.number }}, "
+            "{{ campaign.name }}, {{ class.name }}) at {{ school.name }} lapsed without being "
+            "confirmed. {{ waitlist.next }} A new accept is drafted and approved as usual; "
+            "nobody is accepted automatically."
+        ),
+        variables=_OFFER_LAPSED_VARS,
     )
 
 
@@ -522,6 +561,78 @@ def notify_decision_outcome(decision: AdmissionDecision) -> None:
         tenant_id=decision.tenant_id,
         recipients=applicant,
         context=context,
+        source_type=DECISION_SOURCE,
+        source_id=decision.pk,
+    )
+
+
+def offer_reminder_next_step(decision: AdmissionDecision, *, zone: ZoneInfo) -> str:
+    """The reminder's sentence in `decision.next_step`: the deadline, in the school's timezone."""
+    assert decision.offer_expires_at is not None
+    expires = decision.offer_expires_at.astimezone(zone)
+    return (
+        f"Reminder: the offer expires on {expires:%d %b %Y %H:%M} ({zone.key}). Please confirm "
+        "it before then from the school's admissions tracking page."
+    )
+
+
+def notify_offer_reminder(decision: AdmissionDecision, *, zone: ZoneInfo) -> None:
+    """T-3 or T-1 (D9): `admissions.decision-outcome` again, as §12 names it, to the applicant.
+
+    Skipped without an email; the sweep still records the stage, so it is not retried daily.
+    """
+    applicant = _applicant(decision.application)
+    if not applicant:
+        return
+    context = _decision_context(decision)
+    context["decision.next_step"] = offer_reminder_next_step(decision, zone=zone)
+    notify(
+        DECISION_OUTCOME,
+        tenant_id=decision.tenant_id,
+        recipients=applicant,
+        context=context,
+        source_type=DECISION_SOURCE,
+        source_id=decision.pk,
+    )
+
+
+def offer_lapse_recipients(tenant_id, campus_id) -> list[Recipient]:
+    """The approving roles reaching ``campus_id``; the sweep reads it once per campus."""
+    return role_recipients(tenant_id, APPROVERS, campus_id=campus_id)
+
+
+def _waitlist_next(next_in_line: AdmissionDecision | None) -> str:
+    if next_in_line is None:
+        return "No applicant is on the waitlist for this class."
+    waiting = next_in_line.application
+    return (
+        f"First on the waitlist: {waiting.applicant_name} (application "
+        f"{waiting.application_no}, place {next_in_line.waitlist_position})."
+    )
+
+
+def notify_offer_lapsed(
+    decision: AdmissionDecision,
+    *,
+    next_in_line: AdmissionDecision | None,
+    recipients: list[Recipient],
+) -> None:
+    """`admissions.offer-lapsed` to the approvers (D9), stamped with the lapsed decision."""
+    if not recipients:
+        return
+    application = decision.application
+    notify(
+        OFFER_LAPSED,
+        tenant_id=decision.tenant_id,
+        recipients=recipients,
+        context={
+            "application.number": application.application_no,
+            "applicant.name": application.applicant_name,
+            "campaign.name": application.admission_campaign.name,
+            "class.name": application.school_class.name,
+            "waitlist.next": _waitlist_next(next_in_line),
+            "school.name": application.tenant.name,
+        },
         source_type=DECISION_SOURCE,
         source_id=decision.pk,
     )

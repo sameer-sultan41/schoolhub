@@ -55,7 +55,7 @@ from apps.student_management.services import (
     link_guardian,
 )
 from core.api.exceptions import CodedAPIException, Conflict, DomainRuleViolation
-from core.files.services import copy_file, discard_copies
+from core.files.services import copy_file, discard_copies, servable_file
 
 #: Admissions document type -> (student document type, fixed title or None) (D11).
 #: None keeps the application document's title, else its type's label.
@@ -95,6 +95,21 @@ class DuplicateStudent(CodedAPIException):
     default_code = "duplicate_student"
 
 
+class AlreadyEnrolled(CodedAPIException):
+    """`meta` is `{enrolled_student_id}`, so a retry after a lost response can treat it as done."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "This applicant is already enrolled."
+    default_code = "already_enrolled"
+
+
+class DocumentUnavailable(CodedAPIException):
+    """A verified document whose file can no longer be copied; `meta` names the document."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "document_unavailable"
+
+
 def enrollment_campus(application: Application, given: Campus | None) -> Campus:
     """The campus the student joins: the application's, else the campaign's, else ``given``.
 
@@ -115,7 +130,7 @@ def _assert_can_enroll(decision: AdmissionDecision, application: Application) ->
     if decision.status != DecisionStatus.APPROVED or decision.decision != DecisionOutcome.ACCEPTED:
         raise Conflict("Only an approved accept can be enrolled.")
     if decision.enrolled_student_id is not None:
-        raise Conflict("This applicant is already enrolled.")
+        raise AlreadyEnrolled(meta={"enrolled_student_id": str(decision.enrolled_student_id)})
     if decision.offer_confirmed_at is None:
         raise OfferNotConfirmed()
     if application.status != ApplicationStatus.ACCEPTED:
@@ -140,16 +155,29 @@ def _verified_documents(application: Application) -> list[ApplicationDocument]:
     )
 
 
+def _assert_documents_servable(documents: list[ApplicationDocument]) -> None:
+    """409 `document_unavailable` before any write, rather than a 500 from `copy_file`."""
+    labels = dict(DocumentType.choices)
+    for document in documents:
+        if servable_file(document.file) is None:
+            label = document.title or labels[document.document_type]
+            raise DocumentUnavailable(
+                f"The verified document '{label}' has no usable file. "
+                "Reject it or upload it again before enrolling.",
+                meta={"document_id": str(document.pk), "document_type": document.document_type},
+            )
+
+
 def _copy_documents(
     *,
-    application: Application,
+    documents: list[ApplicationDocument],
     student: Student,
     copied_keys: list[str],
     actor_id: uuid.UUID,
     tenant_id: uuid.UUID,
 ) -> None:
     labels = dict(DocumentType.choices)
-    for document in _verified_documents(application):
+    for document in documents:
         student_type, fixed_title = DOCUMENT_TYPE_MAP[document.document_type]
         title = fixed_title or document.title or labels[document.document_type]
         copy = copy_file(
@@ -188,8 +216,10 @@ def enroll_applicant(
 ) -> Student:
     """Run D11's six steps for an approved, confirmed accept; returns the new student.
 
-    409 unless the decision is an approved accept, not yet enrolled, on an `accepted`
-    application, and 409 `offer_not_confirmed` before the applicant confirms. Exactly
+    409 unless the decision is an approved accept on an `accepted` application; 409
+    `already_enrolled` (naming the student) once enrolled, `offer_not_confirmed` before the
+    applicant confirms, and `document_unavailable` when a verified document's file is not
+    ready or is deleted, all before any write. Exactly
     one of ``guardian`` and ``new_guardian`` (400 otherwise). A name + date-of-birth
     match is a 400 `duplicate_student` unless a ``duplicate_override_reason`` is given.
     """
@@ -205,6 +235,8 @@ def enroll_applicant(
     decision = locked_decision(decision.pk)
     _assert_can_enroll(decision, application)
     _assert_section(section, application=application, campus=campus)
+    documents = _verified_documents(application)
+    _assert_documents_servable(documents)
     campaign = application.admission_campaign
 
     try:
@@ -271,7 +303,7 @@ def enroll_applicant(
     copied_keys: list[str] = []
     try:
         _copy_documents(
-            application=application,
+            documents=documents,
             student=student,
             copied_keys=copied_keys,
             actor_id=actor_id,

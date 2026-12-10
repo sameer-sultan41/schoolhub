@@ -149,6 +149,7 @@ Scheduled interviews with outcome scoring and recommendation.
 | remarks | text | no | `''` | |
 | recommendation | varchar(15) | no | `''` | Enum: `recommend`, `hold`, `reject`; set on completion |
 | rescheduled_from_id | uuid | yes | null | FK → `interviews.id`; the `rescheduled` row this booking replaced |
+| reminder_sent_at | timestamptz | yes | null | When the day-before reminder was sent; the daily sweep sends it once |
 
 Indexes: `(tenant_id, application_id)`; `(tenant_id, interviewer_id, scheduled_at)`; `(tenant_id, status, scheduled_at)`; unique partial `(application_id)` where `status = 'scheduled' AND deleted_at IS NULL` (one live booking per application).
 Checks: a `completed` interview has a `score` and a non-empty `recommendation`.

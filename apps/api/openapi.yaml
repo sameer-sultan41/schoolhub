@@ -951,6 +951,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdmissionDecision'
           description: ''
+  /api/v1/admission-decisions/{id}:confirm-offer:
+    post:
+      operationId: admission_decisions_:confirm_offer_create
+      description: '`POST /admission-decisions/{id}:confirm-offer` — the parent accepts
+        at the desk.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admission-decisions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdmissionDecision'
+          description: ''
   /api/v1/admission-decisions/{id}:enroll:
     post:
       operationId: admission_decisions_:enroll_create

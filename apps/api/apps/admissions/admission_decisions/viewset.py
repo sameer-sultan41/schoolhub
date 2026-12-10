@@ -2,7 +2,8 @@
 
 Read under `admissions.decision.view`; `?status=pending_approval` is the approver
 queue. Drafting takes `admissions.decision.create`; `:approve` and `:return` take
-`admissions.decision.approve`. `:enroll` and `/guardian-candidates` take
+`admissions.decision.approve`. `:confirm-offer` takes `admissions.application.update`
+(staff recording the parent's acceptance at the desk). `:enroll` and `/guardian-candidates` take
 `admissions.application.enroll`, and `:enroll` also `students.student.create` (D11, §17).
 There is no PATCH or DELETE: a wrong draft is returned and drafted again. Thin: every
 rule lives in `services/`.
@@ -47,6 +48,7 @@ READ_KEY = "admissions.decision.view"
 CREATE_KEY = "admissions.decision.create"
 APPROVE_KEY = "admissions.decision.approve"
 ENROLL_KEY = "admissions.application.enroll"
+APPLICATION_UPDATE_KEY = "admissions.application.update"
 # Student-management keys the handoff runs under, the acting user's own (§17).
 STUDENT_CREATE_KEY = "students.student.create"
 STUDENT_UPDATE_KEY = "students.student.update"
@@ -83,6 +85,7 @@ class AdmissionDecisionViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         "create": CREATE_KEY,
         "approve": APPROVE_KEY,
         "return_decision": APPROVE_KEY,
+        "confirm_offer": APPLICATION_UPDATE_KEY,
         "enroll": ENROLL_KEY,
         "guardian_candidates": ENROLL_KEY,
     }
@@ -179,6 +182,16 @@ class AdmissionDecisionViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         return ActionResponse.ok(
             self.get_serializer(decision).data, message="Decision returned to its drafter."
         )
+
+    @extend_schema(request=None, responses={200: AdmissionDecisionSerializer})
+    def confirm_offer(self, request: Request, pk: str | None = None) -> Response:
+        """`POST /admission-decisions/{id}:confirm-offer` — the parent accepts at the desk."""
+        decision = self.get_object()
+        before = self.get_serializer(decision).data
+        decision = services.confirm_offer(decision=decision, actor_id=request.user.pk)
+        after = self.get_serializer(decision).data
+        record_audit(request, "confirm_offer", decision, before=before, after=after)
+        return ActionResponse.ok(after, message="Offer confirmed.")
 
     # ---- the enrollment handoff (D11) ------------------------------------------
 

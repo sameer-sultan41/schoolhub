@@ -517,6 +517,11 @@ class Interview(TenantOwnedModel):
         related_name="+",
         help_text="The `rescheduled` row this one replaced; null for a first booking.",
     )
+    reminder_sent_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When the day-before reminder was sent; it is sent once.",
+    )
 
     class Meta:
         db_table = "interviews"

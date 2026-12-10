@@ -208,6 +208,19 @@ export const API_ERROR_CODES = [
   // Enrolling an applicant who matches a student by name and date of birth without a
   // `duplicate_override_reason` (400; the same file's `DuplicateStudent`).
   "duplicate_student",
+  // Enrolling an applicant who is already enrolled (409; the same file's `AlreadyEnrolled`,
+  // `meta` is `{enrolled_student_id}` so a retry after a lost response can treat it as done).
+  "already_enrolled",
+  // A verified application document whose file is not ready or is deleted, refused before
+  // any write (409; the same file's `DocumentUnavailable`, `meta` is
+  // `{document_id, document_type}`).
+  "document_unavailable",
+  // Confirming an offer after its `offer_expires_at` (409;
+  // apps/api/apps/admissions/admission_decisions/services/offers.py `OfferExpired`).
+  "offer_expired",
+  // Confirming an offer a second time (409; the same file's `OfferAlreadyConfirmed`,
+  // `meta` is `{offer_confirmed_at}` so a retry after a lost response can treat it as done).
+  "offer_already_confirmed",
   // Synthesised by this client when the request never produced an envelope.
   "network_error",
   "server_error",

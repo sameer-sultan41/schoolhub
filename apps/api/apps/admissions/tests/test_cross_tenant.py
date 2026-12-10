@@ -625,6 +625,22 @@ class DecisionRouteIsolationTests(AdmissionsCrossTenantTestCase):
         self.assertEqual(self.foreign.status, "pending_approval")
         self.assertIsNone(self.foreign.decided_by)
 
+    def test_confirming_another_tenants_offer_is_404(self) -> None:
+        with tenant_context(self.other.id):
+            AdmissionDecision.objects.filter(pk=self.foreign.pk).update(
+                status="approved", decided_by=uuid.uuid4(), decided_at=timezone.now()
+            )
+            Application.objects.filter(pk=self.foreign.application_id).update(status="accepted")
+
+        response = self.client.post(
+            f"{self.URL}/{self.foreign.pk}:confirm-offer", {}, format="json"
+        )
+
+        self.assertEqual(response.status_code, 404)
+        with tenant_context(self.other.id):
+            self.foreign.refresh_from_db()
+        self.assertIsNone(self.foreign.offer_confirmed_at)
+
     def test_drafting_for_a_foreign_application_is_404(self) -> None:
         own_application = self.own_rows[Application]
         with tenant_context(self.tenant.id):

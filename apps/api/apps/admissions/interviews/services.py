@@ -18,13 +18,16 @@ Locks are taken in one order everywhere: application, then interview, then staff
 from __future__ import annotations
 
 import datetime
+import logging
 import uuid
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.admissions import notifications
 from apps.admissions.applications.state import assert_transition
 from apps.admissions.contacts import assert_staff_user
 from apps.admissions.models import (
@@ -36,6 +39,9 @@ from apps.admissions.models import (
 from apps.admissions.tasks import notify_interview_scheduled
 from apps.staff_management.models import EmploymentStatus, Staff
 from core.api.exceptions import DomainRuleViolation
+from core.tenancy.models import Tenant
+
+logger = logging.getLogger(__name__)
 
 #: The longest booking `duration_minutes` accepts; bounds the overlap search.
 MAX_DURATION_MINUTES = 480
@@ -307,3 +313,51 @@ def cancel_interview(*, interview: Interview, actor_id: uuid.UUID | None) -> Int
     interview.updated_by = actor_id
     interview.save(update_fields=["status", "updated_by", "updated_at"])
     return interview
+
+
+def remind_interviews(tenant_id: uuid.UUID) -> int:
+    """Remind the day before (§12): every booking on tomorrow's date in the school's timezone.
+
+    The caller binds the tenant (`for_each_tenant`). The applicant (skipped without an email)
+    and the interviewer get `admissions.interview-scheduled` again. `reminder_sent_at` is
+    stamped in the same savepoint as the notification, so each booking is reminded once; a
+    rescheduled interview is a new row and is reminded for its new day. Deduping on the
+    notification source would not work: the booking announcement already carries it. Locked
+    rows are skipped. A failing reminder is logged and not retried: by the next run its
+    interview is no longer tomorrow's.
+    """
+    tenant = Tenant.objects.get(pk=tenant_id)
+    zone = ZoneInfo(tenant.timezone)
+    tomorrow = tenant.local_date() + datetime.timedelta(days=1)
+    start = datetime.datetime.combine(tomorrow, datetime.time.min, tzinfo=zone)
+    end = datetime.datetime.combine(
+        tomorrow + datetime.timedelta(days=1), datetime.time.min, tzinfo=zone
+    )
+    due = (
+        Interview.objects.alive()
+        .filter(
+            tenant_id=tenant_id,
+            status=InterviewStatus.SCHEDULED,
+            reminder_sent_at__isnull=True,
+            scheduled_at__gte=start,
+            scheduled_at__lt=end,
+            application__deleted_at__isnull=True,
+        )
+        .select_related("application__tenant", "interviewer")
+        .select_for_update(of=("self",), skip_locked=True)
+        .order_by("scheduled_at", "pk")
+    )
+    reminded = 0
+    now = timezone.now()
+    for interview in due:
+        try:
+            # A savepoint per booking: one failure rolls back only its own reminder.
+            with transaction.atomic():
+                notifications.notify_interview_scheduled(interview)
+                interview.reminder_sent_at = now
+                interview.save(update_fields=["reminder_sent_at", "updated_at"])
+        except Exception:
+            logger.exception("Interview reminder failed for interview %s", interview.pk)
+            continue
+        reminded += 1
+    return reminded
