@@ -26,6 +26,7 @@
 11. A viewset you edited is the one `config/api_v1.py` routes to (L40), and every fixture of a type the regenerated contract changed was updated in the same commit (L41).
 12. Every value Terraform passes to an app is read by that app, under that name, at that port or path (L91).
 13. A service that must never run twice has `deployment_maximum_percent` ≤ 100 in code, with a test (L95).
+14. No `AnyOf` you add or plan lists a `.view` key; a wider reader is widened in `get_queryset` (L127).
 
 ## 3. Lessons
 
@@ -697,6 +698,16 @@
 
 - **Mistake.** The public form throttle used DRF's `get_ident`, which trusts `X-Forwarded-For` unless `NUM_PROXIES` is set, so a client could rotate the header to escape its limit (website CMS PR C, fixed in `07446368`).
 - **Check.** Every throttle and stored IP reads `core.api.client_ip.client_ip`. A throttle test sends two requests with different `X-Forwarded-For` values from one address and expects the second refused, with `NUM_PROXIES` unset and set.
+
+### L127. An `AnyOf` never lists a `.view` key
+
+- **Mistake.** The hr-leave plan keyed `/leave-types` reads on `AnyOf("attendance.leave-request.view", …)` and `/leave-balances` reads on `AnyOf("hr.leave-balance.view", "hr.leave-balance.update")`. `test_an_any_of_never_lists_a_read_key` (`apps/api/tests/test_endpoint_contracts.py:185`) failed the build both times (hr-leave PR A, Tasks A2 `f3537e8e` and A3 `276de2cf`).
+- **Check.** Before a plan or viewset names an `AnyOf`, confirm no key in it ends in `.view`. To let a wider key read too, declare the narrower key as the read key and widen the rows in `get_queryset` by the wider key's scope (`apps/hr_leave/leave_balances/viewset.py`); for reads several roles share, list their non-view keys (`/leave-types`).
+
+### L128. A new `# noqa` grows the lint baseline: fix the cause
+
+- **Mistake.** The year-close job caught `Exception` with `# noqa: BLE001`. Repo-hygiene's "Lint baselines only shrink" job (`.github/scripts/check_baselines_shrink.py`) rejected the grown backend baseline (hr-leave PR A, Task A4, fixed in `e2b8926d`).
+- **Check.** Never add a `noqa`, `eslint-disable` or baseline entry to pass a rule (stop rule 2). Satisfy the rule instead: here, `logger.exception(...)` plus `mark_failed(...)` makes the broad catch a handled, logged failure.
 
 ## 4. Adding a lesson
 
