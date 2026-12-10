@@ -216,3 +216,153 @@ class CampaignRouteIsolationTests(AdmissionsCrossTenantTestCase):
         )
 
         self.assertEqual(response.status_code, 400)
+
+
+class EnquiryRouteIsolationTests(AdmissionsCrossTenantTestCase):
+    """Every `/enquiries` route: a foreign enquiry is 404, never 403."""
+
+    URL = "/api/v1/enquiries"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.foreign = self.other_rows[Enquiry]
+        self.own = self.own_rows[Enquiry]
+
+    def test_the_list_never_contains_another_tenants_enquiry(self) -> None:
+        ids = {row["id"] for row in self.client.get(self.URL).json()["data"]}
+
+        self.assertIn(str(self.own.pk), ids)
+        self.assertNotIn(str(self.foreign.pk), ids)
+
+    def test_reading_or_patching_another_tenants_enquiry_is_404(self) -> None:
+        url = f"{self.URL}/{self.foreign.pk}"
+
+        self.assertEqual(self.client.get(url).status_code, 404)
+        response = self.client.patch(url, {"enquirer_name": "Leaked"}, format="json")
+        self.assertEqual(response.status_code, 404)
+
+    def test_every_colon_action_on_another_tenants_enquiry_is_404(self) -> None:
+        for verb, body in (
+            ("convert-to-lead", {"student_name": "Leaked"}),
+            ("merge", {"drop_id": str(self.own.pk)}),
+        ):
+            with self.subTest(verb=verb):
+                response = self.client.post(
+                    f"{self.URL}/{self.foreign.pk}:{verb}", body, format="json"
+                )
+                self.assertEqual(response.status_code, 404)
+        with tenant_context(self.other.id):
+            self.foreign.refresh_from_db()
+            self.assertEqual(Lead.objects.filter(enquiry=self.foreign).count(), 1)
+        self.assertEqual(self.foreign.status, "new")
+
+    def test_merging_another_tenants_enquiry_into_an_own_one_is_rejected(self) -> None:
+        response = self.client.post(
+            f"{self.URL}/{self.own.pk}:merge", {"drop_id": str(self.foreign.pk)}, format="json"
+        )
+
+        self.assertEqual(response.status_code, 400)
+        with tenant_context(self.other.id):
+            self.foreign.refresh_from_db()
+        self.assertEqual(self.foreign.status, "new")
+
+    def test_creating_against_another_tenants_campaign_or_class_is_rejected(self) -> None:
+        base = {"enquirer_name": "Sara", "phone": "+923001112233"}
+        for body in (
+            {**base, "admission_campaign_id": str(self.other_rows[AdmissionCampaign].pk)},
+            {**base, "class_id": str(self.other_rows[Application].school_class_id)},
+        ):
+            with self.subTest(body=body):
+                response = self.client.post(self.URL, body, format="json")
+                self.assertEqual(response.status_code, 400)
+
+    def test_a_foreign_enquiry_with_the_same_phone_is_not_a_duplicate(self) -> None:
+        response = self.client.post(
+            self.URL,
+            {"enquirer_name": "Sara", "phone": self.foreign.phone},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201, response.json())
+        self.assertNotIn("duplicate_of", response.json().get("meta", {}))
+
+
+class LeadRouteIsolationTests(AdmissionsCrossTenantTestCase):
+    """Every `/leads` route: a foreign lead is 404, never 403."""
+
+    URL = "/api/v1/leads"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.foreign = self.other_rows[Lead]
+        self.own = self.own_rows[Lead]
+
+    def test_the_list_never_contains_another_tenants_lead(self) -> None:
+        ids = {row["id"] for row in self.client.get(self.URL).json()["data"]}
+
+        self.assertIn(str(self.own.pk), ids)
+        self.assertNotIn(str(self.foreign.pk), ids)
+
+    def test_reading_or_patching_another_tenants_lead_is_404(self) -> None:
+        url = f"{self.URL}/{self.foreign.pk}"
+
+        self.assertEqual(self.client.get(url).status_code, 404)
+        response = self.client.patch(url, {"notes": "Leaked"}, format="json")
+        self.assertEqual(response.status_code, 404)
+
+    def test_converting_another_tenants_lead_is_404(self) -> None:
+        response = self.client.post(
+            f"{self.URL}/{self.foreign.pk}:convert",
+            {"admission_campaign_id": str(self.own_rows[AdmissionCampaign].pk)},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 404)
+        with tenant_context(self.other.id):
+            self.assertEqual(Application.objects.filter(lead=self.foreign).count(), 1)
+
+    def test_converting_into_another_tenants_campaign_is_rejected(self) -> None:
+        response = self.client.post(
+            f"{self.URL}/{self.own.pk}:convert",
+            {"admission_campaign_id": str(self.other_rows[AdmissionCampaign].pk)},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_creating_against_another_tenants_rows_or_users_is_rejected(self) -> None:
+        from apps.admissions.tests.factories import UserFactory
+
+        stranger = UserFactory(tenant=self.other)
+        base = {"guardian_name": "Sara", "phone": "+923001112233", "student_name": "Ali"}
+        for body in (
+            {**base, "admission_campaign_id": str(self.other_rows[AdmissionCampaign].pk)},
+            {**base, "class_id": str(self.other_rows[Application].school_class_id)},
+            {**base, "assigned_to": str(stranger.pk)},
+        ):
+            with self.subTest(body=body):
+                response = self.client.post(self.URL, body, format="json")
+                self.assertEqual(response.status_code, 400)
+
+    def test_an_import_neither_sees_nor_writes_another_tenants_leads(self) -> None:
+        import io
+
+        from core.jobs.models import BackgroundJob
+        from core.jobs.tests.base import run_on_commit
+
+        file = io.BytesIO(
+            f"guardian_name,phone,student_name\nSara,{self.foreign.phone},Ali\n".encode()
+        )
+        file.name = "leads.csv"
+        response = run_on_commit(
+            self,
+            lambda: self.client.post(f"{self.URL}:import", {"file": file}, format="multipart"),
+        )
+
+        self.assertEqual(response.status_code, 202, response.json())
+        with tenant_context(self.tenant.id):
+            job = BackgroundJob.objects.get(pk=response.json()["data"]["job_id"])
+            self.assertEqual(job.result["succeeded"], 1, job.result)
+            self.assertTrue(Lead.objects.filter(phone=self.foreign.phone).exists())
+        with tenant_context(self.other.id):
+            self.assertEqual(Lead.objects.filter(phone=self.foreign.phone).count(), 1)

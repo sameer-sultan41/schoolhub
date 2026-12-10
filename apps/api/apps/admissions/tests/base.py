@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from rest_framework.test import APITestCase
 
-from apps.admissions.models import AdmissionDecision, Application
+from apps.admissions.models import AdmissionDecision, Application, Enquiry, Lead
 from apps.admissions.tests.factories import (
     AcademicSessionFactory,
     AdmissionCampaignFactory,
@@ -17,6 +17,8 @@ from apps.admissions.tests.factories import (
     ApplicationFactory,
     CampusFactory,
     ClassFactory,
+    EnquiryFactory,
+    LeadFactory,
     TenantFactory,
     UserFactory,
     authenticate,
@@ -24,6 +26,8 @@ from apps.admissions.tests.factories import (
     grant,
 )
 from apps.admissions.views import FEATURE
+from apps.school_organization.tests.factories import grant_default_role
+from core.rbac.models import User
 from core.tenancy.context import tenant_context
 
 
@@ -74,3 +78,17 @@ class AdmissionsAPITestCase(APITestCase):
         fields.update(overrides)
         with tenant_context(self.tenant.id):
             return AdmissionDecisionFactory(**fields)
+
+    def make_enquiry(self, **overrides) -> Enquiry:
+        with tenant_context(self.tenant.id):
+            return EnquiryFactory(tenant=self.tenant, **overrides)
+
+    def make_lead(self, **overrides) -> Lead:
+        with tenant_context(self.tenant.id):
+            return LeadFactory(tenant=self.tenant, **overrides)
+
+    def make_staff(self, slug: str) -> User:
+        """A user of this school holding the default role ``slug``."""
+        user = UserFactory(tenant=self.tenant)
+        grant_default_role(user, slug)
+        return user
