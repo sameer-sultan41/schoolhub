@@ -16,6 +16,8 @@ from apps.admissions.admission_decisions.services.approve import (
 from apps.admissions.admission_decisions.services.draft import draft_decision
 from apps.admissions.admission_decisions.services.enroll import (
     DOCUMENT_TYPE_MAP,
+    AlreadyEnrolled,
+    DocumentUnavailable,
     DuplicateStudent,
     NewGuardian,
     OfferNotConfirmed,
@@ -25,7 +27,9 @@ from apps.admissions.admission_decisions.services.enroll import (
 
 __all__ = [
     "DOCUMENT_TYPE_MAP",
+    "AlreadyEnrolled",
     "Approved",
+    "DocumentUnavailable",
     "DrafterCannotApprove",
     "DuplicateStudent",
     "NewGuardian",

@@ -59,6 +59,10 @@ CLIENT_KNOWN_SERVER_CODES = {
     "impersonation_forbidden",
     "captcha_failed",
     "seat_target_exceeded",
+    "offer_not_confirmed",
+    "duplicate_student",
+    "already_enrolled",
+    "document_unavailable",
 }
 
 
@@ -162,7 +166,13 @@ class OffsetEnvelopeTests(APITestCase):
 
 class ErrorCodeContractTests(APITestCase):
     def test_the_client_knows_every_code_the_server_can_emit(self):
-        from apps.admissions.admission_decisions.services import SeatTargetExceeded
+        from apps.admissions.admission_decisions.services import (
+            AlreadyEnrolled,
+            DocumentUnavailable,
+            DuplicateStudent,
+            OfferNotConfirmed,
+            SeatTargetExceeded,
+        )
         from apps.examinations.processing import MarksOutstanding
         from apps.platform_admin.flags.services import ToggleRefused
         from apps.platform_admin.plans.services import PlanInUse
@@ -236,6 +246,11 @@ class ErrorCodeContractTests(APITestCase):
             CaptchaFailed.default_code,
             # An accept past an admission campaign's seat target, with no override reason.
             SeatTargetExceeded.default_code,
+            # The enrollment handoff (D11).
+            OfferNotConfirmed.default_code,
+            DuplicateStudent.default_code,
+            AlreadyEnrolled.default_code,
+            DocumentUnavailable.default_code,
         }
         self.assertEqual(
             emitted - CLIENT_KNOWN_SERVER_CODES,
