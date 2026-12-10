@@ -12,7 +12,7 @@ from rest_framework import status
 
 from apps.admissions.applications.tests.base import APPLICATIONS_URL as URL
 from apps.admissions.applications.tests.base import ApplicationsTestCase
-from apps.admissions.models import ApplicationStatus, CampaignStatus
+from apps.admissions.models import Application, ApplicationStatus, CampaignStatus
 from apps.admissions.tests.factories import CampusFactory, UserFactory, authenticate, grant
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
@@ -52,12 +52,41 @@ class CampusScopeTests(ApplicationsTestCase):
         detail = f"{URL}/{application.pk}"
 
         refused = self.client.patch(detail, {"campus_id": str(self.elsewhere.pk)}, format="json")
+        after_refusal = self.reload(application).campus_id
         kept = self.client.patch(detail, {"campus_id": str(self.campus.pk)}, format="json")
 
         self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(self.error_fields(refused), {"campus_id"})
+        self.assertEqual(after_refusal, self.campus.pk)
         self.assertEqual(kept.status_code, status.HTTP_200_OK, kept.json())
         self.assertEqual(self.reload(application).campus_id, self.campus.pk)
+
+    def test_a_patch_clearing_the_campus_is_refused_below_all(self) -> None:
+        # A null campus on a school-wide campaign is readable on every campus.
+        self.on_own_campus(*UPDATE)
+        application = self.make_application(campus=self.campus)
+        detail = f"{URL}/{application.pk}"
+
+        refused = self.client.patch(detail, {"campus_id": None}, format="json")
+
+        self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.error_fields(refused), {"campus_id"})
+        self.assertEqual(self.reload(application).campus_id, self.campus.pk)
+
+    def test_a_create_with_no_campus_on_a_school_wide_campaign_is_refused_below_all(self) -> None:
+        self.on_own_campus(*CREATE)
+        with tenant_context(self.tenant.id):
+            before = Application.objects.count()
+
+        refused = self.client.post(URL, self.payload(), format="json")
+        with tenant_context(self.tenant.id):
+            after = Application.objects.count()
+        created = self.client.post(URL, self.payload(campus_id=str(self.campus.pk)), format="json")
+
+        self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.error_fields(refused), {"campus_id"})
+        self.assertEqual(after, before)
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED, created.json())
 
     def test_a_deleted_campus_is_refused(self) -> None:
         self.allow(*CREATE)

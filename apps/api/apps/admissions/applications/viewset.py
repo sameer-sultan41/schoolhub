@@ -76,17 +76,24 @@ class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         return context
 
     def _assert_campus_in_reach(self, serializer, action: str) -> None:
-        """A campus named in the body must be one the route's key reaches; 400 on `campus_id`.
+        """The application's campus must be one the route's key reaches; 400 on `campus_id`.
 
-        The same check campaign writes make (`assert_campus_in_reach`). A null campus is
-        left to placement: the campaign's own campus fills it, or it spans every campus.
+        The same check campaign writes make (`assert_campus_in_reach`). A null campus counts
+        too: it makes the application readable on every campus, so only a role holding the
+        key at `all` may leave it empty. An empty campus takes the campaign's, as placement
+        does.
         """
-        campus = serializer.validated_data.get("campus")
+        data = serializer.validated_data
+        if action != "create" and "campus" not in data:
+            return
+        campaign = data.get("admission_campaign") or serializer.instance.admission_campaign
+        # Placement fills an empty campus from the campaign's own, when it has one.
+        campus = data.get("campus") or campaign.campus
         if campus is not None and campus.deleted_at is not None:
             raise ValidationError({"campus_id": "This campus no longer exists."})
-        if campus is not None:
-            key = self.required_permission_map[action]
-            assert_campus_in_reach(self.request.user, key, campus.pk, field="campus_id")
+        key = self.required_permission_map[action]
+        campus_id = campus.pk if campus is not None else None
+        assert_campus_in_reach(self.request.user, key, campus_id, field="campus_id")
 
     # ---- the late override ------------------------------------------------
 
