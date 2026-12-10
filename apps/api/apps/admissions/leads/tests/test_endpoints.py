@@ -90,7 +90,7 @@ class LeadCrudTests(LeadTestCase):
         self.assertEqual(data["lost_reason"], "")
 
     def test_duplicate_phone_is_flagged_in_meta_not_blocked(self) -> None:
-        self.allow("admissions.lead.create")
+        self.allow("admissions.lead.view", "admissions.lead.create")
         existing = self.make_lead(phone="+923001112233")
 
         response = self.client.post(URL, self.payload(), format="json")
@@ -316,13 +316,14 @@ class LeadCampaignScopeTests(LeadTestCase):
             self.user,
             "admissions.lead.view",
             "admissions.lead.create",
+            "admissions.lead.update",
             "admissions.lead.convert",
             scope=RecordScope.CAMPUS,
             scope_ref=self.campus.pk,
         )
         today = self.tenant.local_date()
         with tenant_context(self.tenant.id):
-            other_campus = CampusFactory(tenant=self.tenant)
+            self.other_campus = CampusFactory(tenant=self.tenant)
             self.own_campaign, self.other_campaign = (
                 AdmissionCampaignFactory(
                     tenant=self.tenant,
@@ -332,7 +333,7 @@ class LeadCampaignScopeTests(LeadTestCase):
                     end_date=today + datetime.timedelta(days=30),
                     target_class_ids=[str(self.school_class.pk)],
                 )
-                for campus in (self.campus, other_campus)
+                for campus in (self.campus, self.other_campus)
             )
 
     def convert(self, lead: Lead, campaign_id) -> object:
@@ -367,6 +368,19 @@ class LeadCampaignScopeTests(LeadTestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(self.error_fields(response), {"admission_campaign_id"})
 
+    def test_a_lead_cannot_be_moved_onto_another_campus_campaign(self) -> None:
+        lead = self.make_lead(admission_campaign=self.own_campaign)
+
+        response = self.client.patch(
+            f"{URL}/{lead.pk}",
+            {"admission_campaign_id": str(self.other_campaign.pk)},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.error_fields(response), {"admission_campaign_id"})
+        self.assertEqual(self.reload(lead).admission_campaign_id, self.own_campaign.pk)
+
     def test_campus_numbers_count_per_campus_and_need_a_campus(self) -> None:
         from core.tenancy.models import TenantSettings
 
@@ -393,3 +407,23 @@ class LeadCampaignScopeTests(LeadTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
         self.assertEqual(self.error_fields(response), {"application_number_pattern"})
+
+    def test_each_campus_counts_its_own_series(self) -> None:
+        from core.tenancy.models import TenantSettings
+
+        self.allow("admissions.campaign.view")
+        TenantSettings.all_tenants.update_or_create(
+            tenant=self.tenant,
+            defaults={"academic": {"application_number_pattern": "{campus}-{seq:03d}"}},
+        )
+        numbers = []
+        for campaign in (self.own_campaign, self.other_campaign, self.own_campaign):
+            lead = self.make_lead(
+                student_dob=datetime.date(2019, 3, 4), school_class=self.school_class
+            )
+            response = self.convert(lead, campaign.pk)
+            self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+            numbers.append(response.json()["data"]["application_no"])
+
+        own, other = self.campus.code, self.other_campus.code
+        self.assertEqual(numbers, [f"{own}-001", f"{other}-001", f"{own}-002"])
