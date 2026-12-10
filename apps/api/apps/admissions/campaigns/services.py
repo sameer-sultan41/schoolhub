@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Exists, IntegerField, OuterRef, Q, QuerySet, Subquery
 from django.db.models.functions import Coalesce
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import ErrorDetail, ValidationError
 
 from apps.admissions.models import (
     AdmissionCampaign,
@@ -145,21 +145,40 @@ def create_campaign(*, data: dict, actor_id: uuid.UUID, tenant_id: uuid.UUID) ->
 def update_campaign(
     *, campaign: AdmissionCampaign, data: dict, actor_id: uuid.UUID
 ) -> AdmissionCampaign:
-    """Apply a partial edit; dates and classes are rechecked against the merged values."""
+    """Apply a partial edit, rechecking only the rules the edit touches.
+
+    A class deactivated or a session moved after the campaign was set up must not
+    block an unrelated edit such as the seat target.
+    """
     if campaign.status in _FROZEN_STATUSES:
         raise DomainRuleViolation("A closed or archived campaign can no longer be edited.")
     for field in EDITABLE_FIELDS:
         if field in data:
             setattr(campaign, field, data[field])
     campaign.updated_by = actor_id
-    _validate(campaign)
+    if data.keys() & {"academic_session", "start_date", "end_date"}:
+        _assert_dates(campaign.academic_session, campaign.start_date, campaign.end_date)
+    if "target_class_ids" in data:
+        _assert_target_classes(campaign.target_class_ids)
     return _save(campaign)
 
 
+def _locked(campaign: AdmissionCampaign) -> AdmissionCampaign:
+    """The row under `SELECT ... FOR UPDATE`, so two lifecycle actions cannot interleave."""
+    rows = AdmissionCampaign.objects.select_for_update(of=("self",)).select_related("tenant")
+    return rows.get(pk=campaign.pk)
+
+
+@transaction.atomic
 def publish_campaign(*, campaign: AdmissionCampaign, actor_id: uuid.UUID) -> AdmissionCampaign:
     """Put the campaign on the website; a draft opens at the same time."""
+    campaign = _locked(campaign)
     if campaign.status in _FROZEN_STATUSES:
         raise DomainRuleViolation("A closed or archived campaign cannot be published.")
+    if campaign.end_date < campaign.tenant.local_date():
+        raise ValidationError(
+            {"end_date": ErrorDetail("This campaign has already ended.", code="campaign_ended")}
+        )
     campaign.status = CampaignStatus.OPEN
     campaign.is_published_on_website = True
     campaign.updated_by = actor_id
@@ -167,8 +186,10 @@ def publish_campaign(*, campaign: AdmissionCampaign, actor_id: uuid.UUID) -> Adm
     return campaign
 
 
+@transaction.atomic
 def close_campaign(*, campaign: AdmissionCampaign, actor_id: uuid.UUID) -> AdmissionCampaign:
     """Stop taking applications and take the campaign off the website."""
+    campaign = _locked(campaign)
     if campaign.status in _FROZEN_STATUSES:
         raise DomainRuleViolation("This campaign is already closed.")
     campaign.status = CampaignStatus.CLOSED

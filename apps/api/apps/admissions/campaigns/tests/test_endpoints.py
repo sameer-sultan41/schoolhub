@@ -10,8 +10,9 @@ import datetime
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 
-from apps.admissions.campaigns.services import campaign_is_open
+from apps.admissions.campaigns.services import campaign_is_open, publish_campaign
 from apps.admissions.models import (
     AdmissionCampaign,
     ApplicationStatus,
@@ -24,6 +25,7 @@ from apps.admissions.tests.factories import (
     AcademicSessionFactory,
     AdmissionCampaignFactory,
     ClassFactory,
+    TenantFactory,
 )
 from apps.school_organization.tests.factories import SESSION_END, SESSION_START
 from core.tenancy.context import tenant_context
@@ -147,6 +149,43 @@ class CampaignCrudTests(CampaignTestCase):
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.error_fields(response), {"target_class_ids"})
+
+    def test_patching_in_another_schools_class_is_rejected(self) -> None:
+        self.allow("admissions.campaign.view", "admissions.campaign.update")
+        campaign = self.make_campaign(status=CampaignStatus.DRAFT)
+        other = TenantFactory()
+        with tenant_context(other.id):
+            foreign_class = ClassFactory(tenant=other)
+
+        response = self.client.patch(
+            f"{URL}/{campaign.pk}", {"target_class_ids": [str(foreign_class.pk)]}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.error_fields(response), {"target_class_ids"})
+
+    def test_an_unrelated_patch_ignores_a_target_class_deactivated_since(self) -> None:
+        """Only the rules an edit touches are rechecked, so a stale class cannot block it."""
+        self.allow("admissions.campaign.view", "admissions.campaign.update")
+        with tenant_context(self.tenant.id):
+            retired = ClassFactory(tenant=self.tenant)
+        campaign = self.make_campaign(
+            status=CampaignStatus.DRAFT, target_class_ids=[str(retired.pk)]
+        )
+        with tenant_context(self.tenant.id):
+            retired.is_active = False
+            retired.save(update_fields=["is_active"])
+
+        response = self.client.patch(f"{URL}/{campaign.pk}", {"seats_target": 12}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(response.json()["data"]["seats_target"], 12)
+        # Naming the classes again does recheck them.
+        response = self.client.patch(
+            f"{URL}/{campaign.pk}", {"target_class_ids": [str(retired.pk)]}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_form_schema_and_documents_are_validated_on_write(self) -> None:
         self.allow("admissions.campaign.create")
@@ -256,7 +295,10 @@ class SeatsFilledTests(CampaignTestCase):
 
 class PublishAndCloseTests(CampaignTestCase):
     def test_publish_requires_publish_key(self) -> None:
-        campaign = self.make_campaign(status=CampaignStatus.DRAFT)
+        campaign = self.make_campaign(
+            status=CampaignStatus.DRAFT,
+            end_date=self.tenant.local_date() + datetime.timedelta(days=30),
+        )
         self.allow("admissions.campaign.view", "admissions.campaign.update")
 
         response = self.client.post(f"{URL}/{campaign.pk}:publish", {}, format="json")
@@ -268,6 +310,26 @@ class PublishAndCloseTests(CampaignTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         self.assertEqual(response.json()["data"]["status"], CampaignStatus.OPEN)
         self.assertIs(response.json()["data"]["is_published_on_website"], True)
+
+    def test_a_campaign_that_has_ended_cannot_be_published(self) -> None:
+        self.allow("admissions.campaign.view", "admissions.campaign.publish")
+        ended = self.tenant.local_date() - datetime.timedelta(days=1)
+        campaign = self.make_campaign(
+            status=CampaignStatus.DRAFT,
+            start_date=ended - datetime.timedelta(days=30),
+            end_date=ended,
+        )
+
+        response = self.client.post(f"{URL}/{campaign.pk}:publish", {}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.error_fields(response), {"end_date"})
+        with tenant_context(self.tenant.id), self.assertRaises(ValidationError) as caught:
+            publish_campaign(campaign=campaign, actor_id=self.user.pk)
+        self.assertEqual(caught.exception.get_codes(), {"end_date": ["campaign_ended"]})
+        with tenant_context(self.tenant.id):
+            campaign.refresh_from_db()
+        self.assertEqual(campaign.status, CampaignStatus.DRAFT)
 
     def test_a_closed_campaign_cannot_be_published(self) -> None:
         self.allow("admissions.campaign.view", "admissions.campaign.publish")

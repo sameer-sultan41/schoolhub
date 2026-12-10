@@ -20,6 +20,7 @@ from apps.admissions.models import (
     AdmissionDecision,
     Application,
     ApplicationDocument,
+    CampaignStatus,
     Enquiry,
     Interview,
     Lead,
@@ -163,6 +164,7 @@ class CampaignRouteIsolationTests(AdmissionsCrossTenantTestCase):
 
     def test_every_colon_action_on_another_tenants_campaign_is_404(self) -> None:
         own_session = self.own_rows[AdmissionCampaign].academic_session_id
+        counts_before = self._campaign_counts()
         for verb, body in (
             ("publish", {}),
             ("close", {}),
@@ -175,7 +177,17 @@ class CampaignRouteIsolationTests(AdmissionsCrossTenantTestCase):
                 self.assertEqual(response.status_code, 404)
         with tenant_context(self.other.id):
             self.foreign.refresh_from_db()
+        # Status and the flag together: a leaked publish then close would net to unpublished.
+        self.assertEqual(self.foreign.status, CampaignStatus.OPEN)
         self.assertFalse(self.foreign.is_published_on_website)
+        self.assertEqual(self._campaign_counts(), counts_before, "a clone was created")
+
+    def _campaign_counts(self) -> tuple[int, int]:
+        counts = []
+        for tenant in (self.tenant, self.other):
+            with tenant_context(tenant.id):
+                counts.append(AdmissionCampaign.objects.count())
+        return counts[0], counts[1]
 
     def test_creating_in_another_tenants_session_or_class_is_rejected(self) -> None:
         own = self.own_rows[AdmissionCampaign]
