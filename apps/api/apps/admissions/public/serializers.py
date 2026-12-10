@@ -75,6 +75,18 @@ class PublicReceivedSerializer(serializers.Serializer):
 # ---- the applicant's own application -------------------------------------------------------
 
 
+APPLICATION_WRITE_FIELDS: tuple[str, ...] = (
+    "applicant_name",
+    "applicant_dob",
+    "applicant_gender",
+    "guardian_name",
+    "guardian_phone",
+    "guardian_email",
+    "class_id",
+    "form_data",
+)
+
+
 # Lengths come from the model; which campaign and class may be named is the service's rule.
 class PublicApplicationWriteSerializer(serializers.ModelSerializer):
     """Shape of `PATCH application`; every field optional."""
@@ -84,16 +96,7 @@ class PublicApplicationWriteSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Application
-        fields = (
-            "applicant_name",
-            "applicant_dob",
-            "applicant_gender",
-            "guardian_name",
-            "guardian_phone",
-            "guardian_email",
-            "class_id",
-            "form_data",
-        )
+        fields = APPLICATION_WRITE_FIELDS
 
 
 class PublicApplicationCreateSerializer(PublicApplicationWriteSerializer):
@@ -105,13 +108,9 @@ class PublicApplicationCreateSerializer(PublicApplicationWriteSerializer):
     # Honeypot (`request.HONEYPOT_FIELD`): hidden in the form, so a human leaves it empty.
     company_website = serializers.CharField(required=False, allow_blank=True, allow_null=True)
 
-    class Meta(PublicApplicationWriteSerializer.Meta):
-        fields = (
-            "campaign_id",
-            *PublicApplicationWriteSerializer.Meta.fields,
-            "submit",
-            "company_website",
-        )
+    class Meta:
+        model = Application
+        fields = ("campaign_id", *APPLICATION_WRITE_FIELDS, "submit", "company_website")
 
 
 class PublicApplicationIssuedSerializer(serializers.Serializer):

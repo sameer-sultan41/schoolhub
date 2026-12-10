@@ -18,6 +18,7 @@ from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView
 
 from apps.admissions.constants import PUBLIC_BODY_MAX_BYTES
@@ -98,7 +99,7 @@ class PublicAdmissionsView(APIView):
     authentication_classes: list = []
     permission_classes = [AllowAny]
     parser_classes = [JSONParser]
-    throttle_classes = [PublicFormThrottle]
+    throttle_classes: list[type[BaseThrottle]] = [PublicFormThrottle]
 
     @contextmanager
     def bound(self, tenant: Tenant, *, require_live: bool = True) -> Iterator[Tenant]:
