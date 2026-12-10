@@ -177,7 +177,7 @@ def publish_campaign(*, campaign: AdmissionCampaign, actor_id: uuid.UUID) -> Adm
         raise DomainRuleViolation("A closed or archived campaign cannot be published.")
     if campaign.end_date < campaign.tenant.local_date():
         raise ValidationError(
-            {"end_date": ErrorDetail("This campaign has already ended.", code="campaign_ended")}
+            {"end_date": [ErrorDetail("This campaign has already ended.", code="campaign_ended")]}
         )
     campaign.status = CampaignStatus.OPEN
     campaign.is_published_on_website = True
