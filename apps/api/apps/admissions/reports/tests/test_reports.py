@@ -243,7 +243,9 @@ class LeadPipelineTests(ReportTestCase):
         past = timezone.now() - datetime.timedelta(hours=2)
         self.make_lead(assigned_to=owner.pk, stage="contacted", next_follow_up_at=past)
         self.make_lead(assigned_to=owner.pk, stage="contacted")
-        self.make_lead(assigned_to=owner.pk, stage="lost", next_follow_up_at=past)
+        self.make_lead(
+            assigned_to=owner.pk, stage="lost", lost_reason="Moved city.", next_follow_up_at=past
+        )
 
         rows = self.rows("lead-pipeline", stage="contacted")
 
