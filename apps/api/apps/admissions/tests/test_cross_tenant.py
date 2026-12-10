@@ -173,7 +173,8 @@ class CampaignRouteIsolationTests(AdmissionsCrossTenantTestCase):
                     f"{self.URL}/{self.foreign.pk}:{verb}", body, format="json"
                 )
                 self.assertEqual(response.status_code, 404)
-        self.foreign.refresh_from_db()
+        with tenant_context(self.other.id):
+            self.foreign.refresh_from_db()
         self.assertFalse(self.foreign.is_published_on_website)
 
     def test_creating_in_another_tenants_session_or_class_is_rejected(self) -> None:
