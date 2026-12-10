@@ -66,9 +66,10 @@ def assert_file_usable(
 ) -> File:
     """Check a resolved File instance matches the caller's intended purpose and is ready.
 
-    ``uploaded_by`` is set for a guardian or student, who may attach only a file they
-    uploaded themselves; staff leave it ``None``. ``field`` names the request field
-    the error lands on.
+    ``uploaded_by`` limits the caller to a file they uploaded themselves. Pass it unless
+    every file of ``purpose`` is one the caller may read anyway: ``None`` accepts any
+    user's upload of the purpose, so attaching it can expose someone else's document
+    (lesson L133). ``field`` names the request field the error lands on.
 
     Tenant scoping and existence are already handled by the serializer's `_fk()`
     field (a `PrimaryKeyRelatedField` bound to the tenant-scoped manager) before

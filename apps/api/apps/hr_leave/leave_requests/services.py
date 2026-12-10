@@ -29,10 +29,10 @@ from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import Exists, F, OuterRef, Q, QuerySet
+from django.http import Http404
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
-from apps.attendance import uploads
 from apps.attendance.models import (
     ApprovalDecision,
     LeaveBalance,
@@ -51,7 +51,7 @@ from apps.attendance.services import (
     leave_days_between,
     revoke_leave_request,
 )
-from apps.hr_leave import notifications
+from apps.hr_leave import notifications, uploads
 from apps.hr_leave.leave_balances.services import available_days, get_or_open_balance, lock_balance
 from apps.hr_leave.leave_balances.year_close import close_year_for_balance
 from apps.hr_leave.leave_policies.chain import effective_chain
@@ -67,9 +67,10 @@ from apps.hr_leave.leave_requests.eligibility import (
 )
 from apps.hr_leave.leave_year import leave_year_for
 from apps.hr_leave.locks import staff_leave_lock
-from apps.staff_management.models import Staff
+from apps.staff_management.models import EmploymentStatus, Staff
 from core.api.exceptions import Conflict, DomainRuleViolation
-from core.files.services import assert_file_usable
+from core.files.models import File, FileStatus
+from core.files.services import assert_file_usable, get_download_url
 from core.rbac.models import User
 from core.rbac.permissions import (
     ScopeKwargs,
@@ -142,7 +143,10 @@ def own_staff(user) -> Staff:
 
 
 def assert_may_file_for(*, user, staff: Staff) -> None:
-    """On-behalf filing needs `hr.leave-request.manage` with a scope reaching the person."""
+    """On-behalf filing needs `hr.leave-request.manage` with a scope reaching the person.
+
+    A person outside that scope is a 404, as a foreign row is (ADR-0004).
+    """
     reachable = scope_queryset(
         Staff.objects.alive().filter(pk=staff.pk),
         user,
@@ -150,9 +154,7 @@ def assert_may_file_for(*, user, staff: Staff) -> None:
         campus_field="campus_id",
     )
     if not reachable.exists():
-        raise DomainRuleViolation(
-            {"staff_id": "You may file leave only for yourself or staff in your HR scope."}
-        )
+        raise Http404("No such staff member.")
 
 
 def submit_staff_leave(
@@ -228,10 +230,10 @@ def submit_staff_leave(
                 {"attachment_file_id": f"'{leave_type.name}' requires a supporting document."}
             )
         if attachment_file is not None:
-            # Only one's own upload: on behalf, the HR filer's.
+            # Only one's own upload of the staff purpose: on behalf, the HR filer's.
             assert_file_usable(
                 file=attachment_file,
-                purpose=uploads.LEAVE_ATTACHMENT.key,
+                purpose=uploads.STAFF_LEAVE_ATTACHMENT.key,
                 uploaded_by=requesting_user.pk,
                 field="attachment_file_id",
             )
@@ -285,6 +287,25 @@ def _assert_notice(start_date: datetime.date, notice_days: int) -> None:
         raise DomainRuleViolation(
             {"start_date": f"This leave needs {notice_days} day(s) of notice."}
         )
+
+
+def staff_leave_attachment_download_url(request: LeaveRequest) -> str:
+    """A signed link to the request's document; 404 when there is no ready staff-purpose file.
+
+    The caller found ``request`` through the visible set, so who may read is settled.
+    """
+    file = (
+        File.objects.alive()
+        .filter(
+            pk=request.attachment_file_id,
+            purpose=uploads.STAFF_LEAVE_ATTACHMENT.key,
+            status=FileStatus.READY,
+        )
+        .first()
+    )
+    if file is None:
+        raise Http404("No such attachment.")
+    return get_download_url(file)
 
 
 # ---------------------------------------------------------------------------
@@ -354,7 +375,8 @@ def reassign_step(
 
     The way out when an assignee leaves or is deactivated mid-step. The new assignee is held
     to the step's rule (not the subject or the submitter, no second step, and for a `role` or
-    `any` step the approve key reaching the campus), and must be an active user of the school.
+    `any` step the approve key reaching the campus), and must be an active user with an
+    active staff record: a guardian or student account never decides staff leave.
     """
     with transaction.atomic():
         staff = subject_of(request)
@@ -373,13 +395,21 @@ def reassign_step(
         )
         if step is None:
             raise Conflict("This request has no pending approval step.")
-        if not User.objects.filter(
+        is_active_user = User.objects.filter(
             pk=assignee_user_id,
             tenant_id=request.tenant_id,
             is_active=True,
             deleted_at__isnull=True,
-        ).exists():
-            raise DomainRuleViolation({"assignee_user_id": "Choose an active user of this school."})
+        ).exists()
+        is_staff = (
+            Staff.objects.alive()
+            .filter(user_id=assignee_user_id, employment_status=EmploymentStatus.ACTIVE)
+            .exists()
+        )
+        if not (is_active_user and is_staff):
+            raise DomainRuleViolation(
+                {"assignee_user_id": "Choose an active staff member of this school."}
+            )
         step.assignee_user_id = assignee_user_id
         refusal = step_refusal(step, request, assignee_user_id)
         if refusal is not None:

@@ -1645,17 +1645,6 @@ def leave_attachment_download_url(leave_request: LeaveRequest) -> str:
     may read is settled. This only refuses a file that is missing, not yet confirmed,
     deleted, or of another purpose: the same 404 as no attachment at all.
     """
-    return _leave_attachment_url(leave_request)
-
-
-def staff_leave_attachment_download_url(leave_request: LeaveRequest) -> str:
-    """``leave_attachment_download_url`` for a staff request; a student request is a 404."""
-    if leave_request.requester_type != RequesterType.STAFF:
-        raise Http404("No such attachment.")
-    return _leave_attachment_url(leave_request)
-
-
-def _leave_attachment_url(leave_request: LeaveRequest) -> str:
     file = (
         File.objects.alive()
         .filter(

@@ -26,7 +26,6 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from apps.attendance.models import DayPart, LeaveRequest, LeaveStatus
-from apps.attendance.services import staff_leave_attachment_download_url
 from apps.hr_leave.leave_requests import services
 from apps.hr_leave.leave_requests.eligibility import APPROVE_KEY, alive_approvals, subject_of
 from apps.hr_leave.leave_requests.filters import StaffLeaveRequestFilterSet
@@ -290,7 +289,7 @@ class StaffLeaveRequestViewSet(
         """Found through the visible set, so a colleague's document is a 404. Not audited, as
         no download is."""
         leave_request = get_object_or_404(self.get_queryset(), pk=pk)
-        url = staff_leave_attachment_download_url(leave_request)
+        url = services.staff_leave_attachment_download_url(leave_request)
         return ActionResponse.ok({"download_url": url})
 
     @extend_schema(

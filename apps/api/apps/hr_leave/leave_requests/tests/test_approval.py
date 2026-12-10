@@ -98,9 +98,17 @@ class ChainTests(StaffLeaveAPITestCase):
         manager_user.is_active = False
         manager_user.save(update_fields=["is_active"])
         stand_in = self.make_user(CREATE)
+        self.make_staff(stand_in)
+        no_staff_record = self.make_user(APPROVE, CREATE)
 
         to_subject = self.act(
             self.hr, request, "reassign", {"assignee_user_id": str(self.user.pk), "reason": "x"}
+        )
+        to_non_staff = self.act(
+            self.hr,
+            request,
+            "reassign",
+            {"assignee_user_id": str(no_staff_record.pk), "reason": "x"},
         )
         reassigned = self.act(
             self.hr,
@@ -110,6 +118,8 @@ class ChainTests(StaffLeaveAPITestCase):
         )
 
         self.assertEqual(to_subject.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(to_non_staff.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(self.field_errors(to_non_staff), {"assignee_user_id"})
         self.assertEqual(reassigned.status_code, status.HTTP_200_OK, reassigned.json())
         with tenant_context(self.tenant.id):
             self.assertEqual(request.approvals.alive().get().assignee_user_id, stand_in.pk)
