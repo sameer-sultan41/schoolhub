@@ -31,7 +31,11 @@ from apps.hr_leave.tests.factories import (
 from core.rbac.models import Role
 from core.rbac.registry import registry
 from core.tenancy.context import tenant_context
-from core.tenancy.features import disable_refusal, is_feature_enabled
+from core.tenancy.features import (
+    disable_refusal,
+    invalidate_feature_cache,
+    is_feature_enabled,
+)
 from core.tenancy.models import TenantSettings
 
 SETTINGS = "/api/v1/hr-settings"
@@ -283,6 +287,17 @@ class ModuleGateTests(HrAPITestCase):
 
     def test_disabling_attendance_with_hr_on_refused(self) -> None:
         self.assertEqual(disable_refusal("module.attendance", self.tenant.id), ATTENDANCE_NEEDED)
+
+    def test_the_guard_reads_the_target_school_whatever_is_bound(self) -> None:
+        """The console may call the guard bound to no school or another one; the HR override
+        is RLS-protected, so the guard must bind the school it asks about (L130)."""
+        other = TenantFactory()
+        invalidate_feature_cache()
+
+        with tenant_context(other.pk):
+            reason = attendance_disable_refusal(self.tenant.id)
+
+        self.assertEqual(reason, ATTENDANCE_NEEDED)
 
     def test_disabling_attendance_with_hr_off_is_allowed(self) -> None:
         disable_feature(self.tenant, "module.hr")

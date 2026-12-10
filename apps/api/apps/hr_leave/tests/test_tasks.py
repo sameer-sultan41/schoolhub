@@ -7,11 +7,14 @@ from unittest import mock
 from apps.hr_leave import tasks
 from apps.hr_leave.tests.base import HrAPITestCase
 from apps.hr_leave.tests.factories import TenantFactory, enable_feature
+from core.tenancy.features import invalidate_feature_cache
 
 
 class SweepFeatureGateTests(HrAPITestCase):
     def setUp(self) -> None:
         super().setUp()
+        # A flag resolved by an earlier test must not answer for this one.
+        invalidate_feature_cache()
         self.hr_off = TenantFactory()
         enable_feature(self.hr_off, "module.attendance")
 

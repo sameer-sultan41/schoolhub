@@ -1,5 +1,6 @@
 import uuid
 
+from core.tenancy.context import tenant_atomic
 from core.tenancy.features import is_feature_enabled, registry
 
 HR_FEATURE = "module.hr"
@@ -24,6 +25,7 @@ def attendance_disable_refusal(tenant_id: uuid.UUID) -> str | None:
     behind HR's back, every hr route needs both flags (`views.HrModulesEnabled`) and the
     console refuses to switch attendance off while HR is on.
     """
-    if is_feature_enabled(HR_FEATURE, tenant_id=tenant_id):
-        return ATTENDANCE_NEEDED
-    return None
+    # Bound to the target school: RLS hides its override from a read bound to none or another.
+    with tenant_atomic(tenant_id):
+        hr_on = is_feature_enabled(HR_FEATURE, tenant_id=tenant_id)
+    return ATTENDANCE_NEEDED if hr_on else None
