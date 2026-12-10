@@ -366,6 +366,21 @@ class PublicCorsTests(ContactPostCase):
 
         self.assertNotIn("Access-Control-Allow-Origin", self.preflight(self.origin))
 
+    def test_cors_allows_admissions_prefix_for_tenant_origin_only(self) -> None:
+        for path in (
+            "/api/v1/public/admissions/campaigns",
+            "/api/v1/public/admissions/enquiries",
+            "/api/v1/public/admissions/application",
+        ):
+            with self.subTest(path=path):
+                allowed = self.preflight(self.origin, path)
+                denied = self.preflight("https://evil.example", path)
+                self.assertEqual(allowed["Access-Control-Allow-Origin"], self.origin)
+                self.assertNotIn("Access-Control-Allow-Origin", denied)
+        # A prefix, not a substring: a look-alike path gets nothing.
+        lookalike = self.preflight(self.origin, "/api/v1/public/admissions-campaigns")
+        self.assertNotIn("Access-Control-Allow-Origin", lookalike)
+
     def test_cms_and_other_public_paths_are_unaffected(self) -> None:
         for path in ("/api/v1/contact-submissions", "/api/v1/public/site"):
             with self.subTest(path=path):

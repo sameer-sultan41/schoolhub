@@ -28,6 +28,8 @@ from apps.admissions.models import (
     Interview,
     Lead,
 )
+from apps.admissions.public.tests.base import PLATFORM as PUBLIC_PLATFORM
+from apps.admissions.public.tests.base import PublicAdmissionsCase, make_school
 from apps.admissions.tests.base import AdmissionsAPITestCase
 from apps.admissions.tests.factories import (
     AcademicSessionFactory,
@@ -744,3 +746,44 @@ class EnrollRouteIsolationTests(AdmissionsCrossTenantTestCase):
             self.assertEqual(Student.objects.count(), 0)
         with tenant_context(self.other.id):
             self.assertEqual(StudentGuardian.objects.count(), 0)
+
+
+class PublicRouteIsolationTests(PublicAdmissionsCase):
+    """The anonymous routes: the school is `X-Tenant-Slug`, and an `Origin` of another
+    school is the public form of a cross-tenant request, refused as 404."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.other = make_school("other")
+        self.other_origin = f"https://other.{PUBLIC_PLATFORM}"
+        self.other_campaign = self.make_campaign(tenant=self.other, name="Other intake")
+        with tenant_context(self.other.id):
+            self.other_class = ClassFactory(tenant=self.other)
+
+    def test_the_campaign_list_never_contains_another_schools_campaign(self) -> None:
+        names = [row["name"] for row in self.list_campaigns().json()["data"]]
+
+        self.assertEqual(names, ["Open intake"])
+
+    def test_listing_campaigns_with_another_schools_origin_is_404(self) -> None:
+        self.assertEqual(self.list_campaigns(origin=self.other_origin).status_code, 404)
+
+    def test_an_enquiry_with_another_schools_origin_is_404(self) -> None:
+        response = self.post_enquiry(origin=self.other_origin)
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual((self.stored(), self.stored(self.other)), (0, 0))
+
+    def test_an_enquiry_naming_another_schools_campaign_or_class_is_rejected(self) -> None:
+        for field, value in (
+            ("admission_campaign_id", self.other_campaign.pk),
+            ("class_id", self.other_class.pk),
+        ):
+            with self.subTest(field):
+                body = self.body(**{field: str(value)})
+                if field == "admission_campaign_id":
+                    body.pop("class_id")
+                response = self.post_enquiry(body)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(field, [row["field"] for row in response.json()["error"]["details"]])
+        self.assertEqual((self.stored(), self.stored(self.other)), (0, 0))
