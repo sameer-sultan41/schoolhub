@@ -234,5 +234,6 @@ test.describe("student leave (live API)", () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).status).toBe(403);
+    expect((error as ApiError).code).toBe("module_disabled");
   });
 });
