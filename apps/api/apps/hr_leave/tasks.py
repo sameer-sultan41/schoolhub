@@ -36,9 +36,10 @@ def _when_hr_on(step: Callable[..., int]) -> Callable[[uuid.UUID], int]:
     """``step`` for one school, or nothing when its `module.hr` is off."""
 
     def run(tenant_id: uuid.UUID) -> int:
-        if not is_feature_enabled(HR_FEATURE, tenant_id=tenant_id):
-            return 0
-        return step(tenant_id=tenant_id)
+        # Bound: RLS hides the school's feature override from an unbound read.
+        with tenant_atomic(tenant_id):
+            enabled = is_feature_enabled(HR_FEATURE, tenant_id=tenant_id)
+        return step(tenant_id=tenant_id) if enabled else 0
 
     return run
 
