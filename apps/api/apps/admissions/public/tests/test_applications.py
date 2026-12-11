@@ -13,6 +13,7 @@ import re
 import uuid
 from unittest import mock
 
+from django.core.cache import cache
 from django.db import connection
 from django.utils import timezone
 from psycopg import sql
@@ -49,14 +50,21 @@ from apps.admissions.tests.factories import (
     StaffFactory,
 )
 from apps.website_cms.models import WebsiteSettings
-from core.notifications.models import Notification
+from core.notifications.models import Notification, NotificationChannel
+from core.notifications.templates import registry as templates
 from core.tenancy.context import tenant_context
 
 TRACKING_LINK_EVENT = "admissions.tracking-link"
 TOKEN_BUCKET = "core.api.throttling.PublicApplicationTokenThrottle"
 REQUEST_ID = str(uuid.UUID(int=7))
 #: The tables D5 says never hold a raw session token.
-TOKEN_FREE_TABLES = ("applications", "idempotency_records", "notifications", "delivery_logs")
+TOKEN_FREE_TABLES = (
+    "applications",
+    "idempotency_records",
+    "notifications",
+    "delivery_logs",
+    "audit_logs",
+)
 
 
 def sha256(raw: str) -> str:
@@ -204,6 +212,12 @@ class PublicApplyTests(PublicApplicationCase):
         self.assertEqual(response.status_code, 201)
         with tenant_context(self.tenant.id):
             self.assertEqual(Application.objects.count(), 0)
+        # The decoy looks like a real answer: a number in the school's pattern and a token.
+        data = response.json()["data"]
+        self.assertRegex(data["application_no"], rf"^APP-{self.today.year}-\d{{5}}$")
+        self.assertEqual(data["status"], "draft")
+        self.assertGreaterEqual(len(data["token"]), 43)
+        self.assertEqual(self.status_of(data["token"]).status_code, 404)
 
     def test_unset_strings_are_stored_empty(self) -> None:
         body = self.apply_body()
@@ -258,33 +272,119 @@ class PublicApplyTests(PublicApplicationCase):
 
 
 class PublicTokenTests(PublicApplicationCase):
-    def test_token_from_other_tenant_is_404_and_indistinguishable(self) -> None:
+    def refusal_setup(self) -> tuple[str, dict[str, tuple[str, str | None]]]:
+        """This school's good token, and each refusal as `(slug, token)`.
+
+        Every refusal must read alike: a missing, wrong or malformed token, another school's,
+        this one at another school, a deleted application's, the module off and an unknown
+        school.
+        """
         token = self.applied_token()
-        other = make_school("other")
-        _, other_token = self.seeded(other)
+        make_school("other")
+        _, other_token = self.seeded(make_school("third"))
         nomodule = make_school("nomodule", admissions=False)
         _, nomodule_token = self.seeded(nomodule)
         deleted, deleted_token = self.seeded(self.tenant)
         with tenant_context(self.tenant.id):
             application_services.soft_delete_application(application=deleted, actor_id=None)
-
-        same_id = {"HTTP_X_REQUEST_ID": REQUEST_ID}
-        refusals = {
-            "missing": self.status_of(None, **same_id),
-            "wrong": self.status_of("x" * 43, **same_id),
-            "other school's token": self.status_of(other_token, **same_id),
-            "this token at another school": self.status_of(
-                token, slug="other", origin=f"https://other.{PLATFORM}", **same_id
-            ),
-            "deleted": self.status_of(deleted_token, **same_id),
-            "module off": self.status_of(nomodule_token, slug="nomodule", origin=None, **same_id),
+        return token, {
+            "missing": ("greenfield", None),
+            "wrong": ("greenfield", "x" * 43),
+            "non-ascii": ("greenfield", "\u00e9" * 43),
+            "over 4 KB": ("greenfield", "a" * 5000),
+            "other school's token": ("greenfield", other_token),
+            "this token at another school": ("other", token),
+            "deleted": ("greenfield", deleted_token),
+            "module off": ("nomodule", nomodule_token),
+            "unknown school": ("no-such-school", token),
         }
 
-        for label, response in refusals.items():
+    def refusal_headers(self, slug: str, token: str | None) -> dict:
+        """The same request headers in every case but the slug and the token.
+
+        No `Origin` in any case (a mobile client sends none), so every refusal reaches the
+        check it names rather than the `Origin` cross-check, and the CORS headers match.
+        """
+        headers = {
+            "HTTP_X_TENANT_SLUG": slug,
+            "HTTP_X_REQUEST_ID": REQUEST_ID,
+            "HTTP_IDEMPOTENCY_KEY": "refusal-key",
+            "HTTP_CF_TURNSTILE_RESPONSE": "refusal-captcha",
+        }
+        if token is not None:
+            headers["HTTP_X_APPLICATION_TOKEN"] = token
+        return headers
+
+    def assert_refused_alike(self, responses: dict) -> None:
+        for label, response in responses.items():
             with self.subTest(label):
-                self.assertEqual(response.status_code, 404)
-        self.assertEqual(len({response.content for response in refusals.values()}), 1)
+                self.assertEqual(response.status_code, 404, response.content)
+        self.assertEqual(len({response.content for response in responses.values()}), 1)
+        header_sets = {
+            label: {(k, v) for k, v in response.headers.items() if k.lower() != "date"}
+            for label, response in responses.items()
+        }
+        first = next(iter(header_sets.values()))
+        for label, headers in header_sets.items():
+            with self.subTest(f"headers: {label}"):
+                self.assertEqual(headers, first)
+
+    def test_token_from_other_tenant_is_404_and_indistinguishable(self) -> None:
+        token, cases = self.refusal_setup()
+
+        refusals = {}
+        for label, (slug, raw) in cases.items():
+            cache.clear()  # each case on a fresh per-IP bucket
+            refusals[label] = self.client.get(APPLICATION_URL, **self.refusal_headers(slug, raw))
+
+        self.assert_refused_alike(refusals)
         self.assertEqual(self.status_of(token).status_code, 200)
+
+    def test_every_token_route_refuses_alike(self) -> None:
+        token, cases = self.refusal_setup()
+        routes = {
+            "GET application": lambda h: self.client.get(APPLICATION_URL, **h),
+            "PATCH application": lambda h: self.client.patch(
+                APPLICATION_URL, {"applicant_name": "Changed"}, format="json", **h
+            ),
+            ":submit": lambda h: self.client.post(
+                f"{APPLICATION_URL}:submit", {}, format="json", **h
+            ),
+            ":withdraw": lambda h: self.client.post(
+                f"{APPLICATION_URL}:withdraw", {"reason": "Moved away"}, format="json", **h
+            ),
+            ":confirm-offer": lambda h: self.client.post(
+                f"{APPLICATION_URL}:confirm-offer", {}, format="json", **h
+            ),
+        }
+        bodies = set()
+        for route, send in routes.items():
+            refusals = {}
+            for label, (slug, raw) in cases.items():
+                cache.clear()
+                refusals[label] = send(self.refusal_headers(slug, raw))
+            with self.subTest(route):
+                self.assert_refused_alike(refusals)
+            bodies |= {response.content for response in refusals.values()}
+
+        # `:request-link` takes no token: only the school-level refusals apply to it.
+        link_refusals = {}
+        for label in ("module off", "unknown school"):
+            cache.clear()
+            slug, _ = cases[label]
+            link_refusals[label] = self.client.post(
+                f"{APPLICATION_URL}:request-link",
+                {"application_no": "APP-2026-00001", "guardian_email": "sara@example.test"},
+                format="json",
+                **self.refusal_headers(slug, None),
+            )
+        self.assert_refused_alike(link_refusals)
+        bodies |= {response.content for response in link_refusals.values()}
+
+        self.assertEqual(len(bodies), 1)
+        with tenant_context(self.tenant.id):
+            mine = application_services.application_for_token(tenant=self.tenant, raw_token=token)
+        self.assertEqual(mine.status, ApplicationStatus.DRAFT)
 
     def test_status_payload_hides_staff_fields(self) -> None:
         token = self.applied_token()
@@ -523,6 +623,10 @@ class PublicTrackingLinkTests(PublicApplicationCase):
         self.assertEqual(emails[0].recipient_email, "sara@example.test")
         self.assertIn(f"https://greenfield.{PLATFORM}/admissions/track#l=", emails[0].body)
 
+    def test_tracking_link_template_is_email_only(self) -> None:
+        self.assertIsNotNone(templates.get(TRACKING_LINK_EVENT, NotificationChannel.EMAIL))
+        self.assertIsNone(templates.get(TRACKING_LINK_EVENT, NotificationChannel.IN_APP))
+
     def test_request_link_needs_captcha(self) -> None:
         response = self.request_link(
             {"application_no": "APP-0000-00001", "guardian_email": "a@example.test"}, captcha=None
@@ -608,6 +712,7 @@ class RawTokenStorageTests(PublicApplicationCase):
         # The scan reads real rows: the number and the emailed link are found where expected.
         self.assertIn("applications", self.tables_holding(number))
         self.assertIn("notifications", self.tables_holding(link))
+        self.assertIn("audit_logs", self.tables_holding("public_website"))
         with tenant_context(self.tenant.id):
             outcome = Notification.objects.filter(event_key="admissions.decision-outcome")
             self.assertTrue(outcome.exists())
