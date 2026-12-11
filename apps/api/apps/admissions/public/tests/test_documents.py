@@ -7,11 +7,14 @@ the `NullPresigner`, so where the object's presence matters `get_presigner` is p
 
 from __future__ import annotations
 
+import base64
 import datetime
+import json
 import uuid
 from unittest import mock
 
 from django.core.cache import cache
+from django.test import override_settings
 from django.utils import timezone
 
 from apps.admissions.application_documents.services import (
@@ -31,6 +34,7 @@ from apps.admissions.public.tests.test_applications import REQUEST_ID, PublicApp
 from core.files.models import File, FileStatus
 from core.files.storage import NullPresigner
 from core.files.tasks import expire_tenant_pending_uploads
+from core.files.tests.test_storage import STORAGE
 from core.tenancy.context import tenant_context
 
 DOCUMENTS_URL = f"{APPLICATION_URL}/documents"
@@ -140,6 +144,22 @@ class PresignTests(PublicDocumentCase):
         )
         self.assertEqual(data["upload"]["fields"]["key"], file.storage_key)
         self.assertEqual(data["upload"]["fields"]["Content-Type"], "application/pdf")
+
+    @override_settings(**STORAGE, S3_PUBLIC_ENDPOINT_URL="")
+    def test_a_crafted_name_cannot_widen_the_policy_to_a_key_prefix(self) -> None:
+        # boto3 turns a key ending in `${filename}` into `starts-with $key`: any number of
+        # objects under the tenant's prefix for 15 minutes. The real signer, offline.
+        response = self.presign(original_name="x${filename}")
+
+        self.assertEqual(response.status_code, 201, response.content)
+        fields = response.json()["data"]["upload"]["fields"]
+        policy = json.loads(base64.b64decode(fields["policy"]))
+        file = self.file_of(response.json()["data"]["upload_id"])
+        self.assertIn({"key": file.storage_key}, policy["conditions"])
+        self.assertNotIn("starts-with", json.dumps(policy))
+        self.assertNotIn("${", json.dumps(policy))
+        self.assertEqual(fields["key"], file.storage_key)
+        self.assertEqual(file.original_name, "x${filename}")
 
     def test_type_and_size_follow_the_upload_purpose(self) -> None:
         for label, overrides in (
@@ -302,6 +322,21 @@ class ConfirmTests(PublicDocumentCase):
         with tenant_context(self.tenant.id):
             self.assertEqual(ApplicationDocument.objects.count(), 1)
 
+    def test_a_retried_confirm_after_a_decision_returns_the_same_document(self) -> None:
+        # The first response was lost, and staff decided before the applicant retried.
+        for status in (ApplicationStatus.DECISION_PENDING, ApplicationStatus.ACCEPTED):
+            with self.subTest(status):
+                self.set_status(self.application(), ApplicationStatus.SUBMITTED)
+                upload_id = self.slot()
+                first = self.confirm(upload_id)
+                self.assertEqual(first.status_code, 200, first.content)
+                self.set_status(self.application(), status)
+
+                retry = self.confirm(upload_id)
+
+                self.assertEqual(retry.status_code, 200, retry.content)
+                self.assertEqual(retry.json()["data"], first.json()["data"])
+
     def test_confirm_without_object_is_409_and_slot_stays_open(self) -> None:
         upload_id = self.slot()
 
@@ -382,12 +417,27 @@ class ConfirmTests(PublicDocumentCase):
 
     def test_deleting_the_application_retires_its_slots(self) -> None:
         upload_id = self.slot()
-        with tenant_context(self.tenant.id):
+        pending = self.file_of(upload_id)
+        kept_id = self.confirmed(document_type="photo").file_id
+        presigner = presigner_finding(None)
+        with (
+            mock.patch(PRESIGNER, return_value=presigner),
+            self.captureOnCommitCallbacks(execute=True),
+            tenant_context(self.tenant.id),
+        ):
             application_services.soft_delete_application(
                 application=self.application(), actor_id=None
             )
+        with tenant_context(self.tenant.id):
             slot = ApplicationDocumentUpload.objects.get(pk=upload_id)
+            pending.refresh_from_db()
+            kept = File.objects.get(pk=kept_id)
         self.assertIsNotNone(slot.deleted_at)
+        # The sweep takes only live rows, so the pending object goes with the row.
+        self.assertIsNotNone(pending.deleted_at)
+        presigner.delete.assert_called_once_with(storage_key=pending.storage_key)
+        # A confirmed document's file is the school's record, kept as before.
+        self.assertIsNone(kept.deleted_at)
 
 
 class DocumentRouteRefusalTests(PublicDocumentCase):
