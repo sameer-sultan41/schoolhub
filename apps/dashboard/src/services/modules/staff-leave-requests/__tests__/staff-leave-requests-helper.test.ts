@@ -4,6 +4,7 @@ import {
   canOverrideStaffLeave,
   currentStaffLeaveStep,
   isBulkItemDecided,
+  isOwnStaffLeave,
   toCoverageRisk,
 } from "../staff-leave-requests-helper";
 import {
@@ -22,6 +23,13 @@ describe("staff-leave-requests-helper", () => {
     expect(canOverrideStaffLeave(staffLeaveRecord({ status: "approved" }), hr, true)).toBe(false);
     expect(canOverrideStaffLeave(staffLeaveRecord({ submitted_by: hr.id }), hr, true)).toBe(false);
     expect(canOverrideStaffLeave(staffLeaveRecord(), undefined, true)).toBe(false);
+  });
+
+  it("offers no override on a request filed on HR's own behalf", () => {
+    const onBehalf = staffLeaveRecord({ subject_user_id: hr.id });
+    expect(canOverrideStaffLeave(onBehalf, hr, true)).toBe(false);
+    expect(isOwnStaffLeave(onBehalf, hr)).toBe(true);
+    expect(isOwnStaffLeave(staffLeaveRecord({ subject_user_id: null }), hr)).toBe(false);
   });
 
   it("finds the step the pointer is on", () => {

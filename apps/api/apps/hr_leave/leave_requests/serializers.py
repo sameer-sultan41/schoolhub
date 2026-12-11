@@ -68,6 +68,7 @@ class StaffLeaveRequestSerializer(UserNamesModelSerializer):
     staff_name = serializers.CharField(source="staff.full_name", read_only=True)
     employee_number = serializers.CharField(source="staff.employee_number", read_only=True)
     campus_id = serializers.UUIDField(source="staff.campus_id", read_only=True)
+    subject_user_id = serializers.UUIDField(source="staff.user_id", read_only=True, allow_null=True)
     leave_type_id = serializers.UUIDField(read_only=True)
     leave_type_name = serializers.CharField(source="leave_type.name", read_only=True)
     leave_balance_id = serializers.UUIDField(read_only=True, allow_null=True)
@@ -84,6 +85,7 @@ class StaffLeaveRequestSerializer(UserNamesModelSerializer):
             "staff_name",
             "employee_number",
             "campus_id",
+            "subject_user_id",
             "submitted_by",
             "submitted_by_name",
             "leave_type_id",
@@ -150,9 +152,15 @@ class StaffLeaveRequestCreateSerializer(serializers.Serializer):
 
 
 class StaffLeaveDecisionSerializer(serializers.Serializer):
-    """The body of `:approve` and `:reject`: an optional note."""
+    """The body of `:approve`: an optional note."""
 
     note = serializers.CharField(max_length=REASON_MAX_LENGTH, required=False, allow_null=True)
+
+
+class StaffLeaveRejectSerializer(serializers.Serializer):
+    """The body of `:reject`: a note saying why (required, never blank)."""
+
+    note = serializers.CharField(max_length=REASON_MAX_LENGTH)
 
 
 class StaffLeaveAdminDecisionSerializer(serializers.Serializer):

@@ -26,6 +26,7 @@ import {
   STAFF_LEAVE_QUERY_MODULE,
   STAFF_LEAVE_REASSIGN_ERROR_FIELDS,
 } from "@/services/modules/staff-leave-requests/staff-leave-requests-constant";
+import { staffLeaveSelfIds } from "@/services/modules/staff-leave-requests/staff-leave-requests-helper";
 import {
   createStaffLeaveReassignSchema,
   type StaffLeaveReassignFormValues,
@@ -108,7 +109,7 @@ export function ReassignDialog({ request, open, onOpenChange }: ReassignDialogPr
             <FormLabel>{t("approvals.reassign.assignee")}</FormLabel>
             <AssigneePicker
               value={picked}
-              excludeUserIds={[request.submitted_by]}
+              excludeUserIds={staffLeaveSelfIds(request)}
               onChange={(assignee) => {
                 setPicked(assignee);
                 field.onChange(assignee?.userId ?? "");

@@ -16005,13 +16005,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/StaffLeaveDecision'
+              $ref: '#/components/schemas/StaffLeaveReject'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/StaffLeaveDecision'
+              $ref: '#/components/schemas/StaffLeaveReject'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/StaffLeaveDecision'
+              $ref: '#/components/schemas/StaffLeaveReject'
+        required: true
       security:
       - jwtAuth: []
       responses:
@@ -36136,7 +36137,7 @@ components:
         * `failed` - failed
     StaffLeaveDecision:
       type: object
-      description: 'The body of `:approve` and `:reject`: an optional note.'
+      description: 'The body of `:approve`: an optional note.'
       properties:
         note:
           type: string
@@ -36154,6 +36155,15 @@ components:
       required:
       - assignee_user_id
       - reason
+    StaffLeaveReject:
+      type: object
+      description: 'The body of `:reject`: a note saying why (required, never blank).'
+      properties:
+        note:
+          type: string
+          maxLength: 500
+      required:
+      - note
     StaffLeaveRequest:
       type: object
       description: |-
@@ -36182,6 +36192,11 @@ components:
           type: string
           format: uuid
           readOnly: true
+        subject_user_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
         submitted_by:
           type: string
           format: uuid
@@ -36275,6 +36290,7 @@ components:
       - staff_name
       - start_date
       - status
+      - subject_user_id
       - submitted_by
       - submitted_by_name
       - updated_at

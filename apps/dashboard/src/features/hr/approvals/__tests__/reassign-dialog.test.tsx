@@ -77,6 +77,28 @@ describe("ReassignDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it("never offers the request's subject when someone else filed it", async () => {
+    searchAccounts.mockResolvedValue([
+      { userId: NEW_ASSIGNEE_USER_ID, name: "Omar Raza", employeeNumber: "EMP-0007" },
+      { userId: request.submitted_by, name: "Hina Aslam", employeeNumber: "EMP-0042" },
+      {
+        userId: "55555555-aaaa-4bbb-8ccc-000000000077",
+        name: "Sara Malik",
+        employeeNumber: "EMP-0077",
+      },
+    ]);
+    // Omar filed it on Hina's behalf: the server refuses both, so neither is offered.
+    const onBehalf = staffLeaveRecord({ submitted_by: NEW_ASSIGNEE_USER_ID });
+    renderWithProviders(<ReassignDialog open onOpenChange={jest.fn()} request={onBehalf} />);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: "Choose a person" }));
+
+    expect(await screen.findByRole("button", { name: /Sara Malik/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Hina Aslam/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Omar Raza/ })).not.toBeInTheDocument();
+  });
+
   it("shows the server's refusal of an assignee under the picker", async () => {
     const refusal = "You cannot reassign your own leave request.";
     reassign.mockRejectedValue(

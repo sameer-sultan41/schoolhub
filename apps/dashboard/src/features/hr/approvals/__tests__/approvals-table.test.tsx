@@ -317,6 +317,22 @@ describe("ApprovalsTable, as HR", () => {
     expect(screen.queryByRole("button", { name: /^HR actions/ })).not.toBeInTheDocument();
   });
 
+  it("offers no decision or override on a request the viewer is the subject of", async () => {
+    asUser(HR_KEYS);
+    // Filed on the viewer's behalf by someone else: only `subject_user_id` says it is theirs.
+    fetchPage.mockResolvedValue(staffLeavePage([staffLeaveRecord({ subject_user_id: "user-1" })]));
+    await renderApprovals();
+
+    await screen.findByText("Hina Aslam");
+    expect(
+      screen.queryByRole("button", { name: "Approve the leave request for Hina Aslam" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Reject the leave request for Hina Aslam" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^HR actions/ })).not.toBeInTheDocument();
+  });
+
   it("decides as administrator only with a reason", async () => {
     setUrl("/hr/approvals?queue=all");
     decideAsAdmin.mockResolvedValue(staffLeaveRecord({ status: "rejected" }));

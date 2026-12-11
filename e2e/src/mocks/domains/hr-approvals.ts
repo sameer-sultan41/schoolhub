@@ -68,13 +68,15 @@ export function buildStaffLeaveStep(
 export function buildStaffLeaveRequest(
   overrides: Partial<StaffLeaveRequestRecord> = {},
 ): StaffLeaveRequestRecord {
+  const userId = uuid();
   return {
     id: uuid(),
     staff_id: uuid(),
     staff_name: "Hina Aslam",
     employee_number: "EMP-0042",
     campus_id: uuid(),
-    submitted_by: uuid(),
+    subject_user_id: userId,
+    submitted_by: userId,
     submitted_by_name: "Hina Aslam",
     leave_type_id: uuid(),
     leave_type_name: "Casual leave",

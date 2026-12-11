@@ -16741,7 +16741,7 @@ export interface components {
          * @enum {string}
          */
         StaffLeaveBulkOutcomeEnum: "approved" | "pending" | "refused" | "not_found" | "failed";
-        /** @description The body of `:approve` and `:reject`: an optional note. */
+        /** @description The body of `:approve`: an optional note. */
         StaffLeaveDecision: {
             note?: string | null;
         };
@@ -16749,6 +16749,10 @@ export interface components {
             /** Format: uuid */
             assignee_user_id: string;
             reason: string;
+        };
+        /** @description The body of `:reject`: a note saying why (required, never blank). */
+        StaffLeaveReject: {
+            note: string;
         };
         /**
          * @description `*_name` fields for `users(id)` columns: first and last name, never the email.
@@ -16767,6 +16771,8 @@ export interface components {
             readonly employee_number: string;
             /** Format: uuid */
             readonly campus_id: string;
+            /** Format: uuid */
+            readonly subject_user_id: string | null;
             /**
              * Format: uuid
              * @description users(id); a guardian may submit for a student.
@@ -29923,11 +29929,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["StaffLeaveDecision"];
-                "application/x-www-form-urlencoded": components["schemas"]["StaffLeaveDecision"];
-                "multipart/form-data": components["schemas"]["StaffLeaveDecision"];
+                "application/json": components["schemas"]["StaffLeaveReject"];
+                "application/x-www-form-urlencoded": components["schemas"]["StaffLeaveReject"];
+                "multipart/form-data": components["schemas"]["StaffLeaveReject"];
             };
         };
         responses: {

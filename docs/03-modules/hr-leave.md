@@ -127,6 +127,7 @@ For each payroll period, fees-finance requests the LOP summary: approved unpaid-
 - Request dates within the active leave year; no overlap with existing approved/pending requests; date range respects notice period and max-consecutive-days policy.
 - Balance sufficiency for paid types (unless policy allows negative up to a cap — configuration); required documents present (e.g. medical certificate beyond N sick days).
 - Approver ≠ requester at every step; approver holds the step's permission and scope (e.g. campus).
+- A rejection carries a note saying why: `:reject` without a non-blank `note` is a 400 on that field. Approving takes an optional note.
 - Balance adjustments require a reason and are audit-logged with before/after values.
 - Leave days counted excluding tenant holidays/weekends per academic calendar configuration.
 
@@ -198,7 +199,8 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - Staff leave requests live at `/api/v1/staff-leave-requests` (attendance keeps `/leave-requests` for students). Every row lookup resolves through one visible set: one's own requests, the requests one may decide now, and for `hr.leave-request.view` holders that key's campus scope.
   - `GET /staff-leave-requests?staff=&leave_type=&status=&date__gte=&date__lte=&awaiting_me=` · `GET /staff-leave-requests/{id}` — key `hr.leave-request.create`. `awaiting_me=true` lists only the requests whose current step the caller may decide.
   - `POST /staff-leave-requests` — key `.create`. `staff_id` names someone else only with `hr.leave-request.manage` over their campus (on behalf: past dates allowed, no notice period).
-  - `POST /staff-leave-requests/{id}:approve` · `:reject` — `AnyOf(hr.leave-request.approve, hr.leave-request.create)`; the step rule decides (§7).
+  - `POST /staff-leave-requests/{id}:approve` (`{note}`, optional) · `:reject` (`{note}`, required, never blank) — `AnyOf(hr.leave-request.approve, hr.leave-request.create)`; the step rule decides (§7).
+  - A request body carries `subject_user_id`: the user linked to the request's staff member (null when there is none), so a client can hide the decision on the viewer's own leave and keep the subject out of an assignee picker.
   - `POST /staff-leave-requests:bulk-approve` — `{ids (at most 50), note}`; per-item outcomes `approved`, `pending`, `refused`, `failed` or `not_found`.
   - `POST /staff-leave-requests/{id}:cancel` — key `.update`; the requester, or a `.manage` holder over the row.
   - `POST /staff-leave-requests/{id}:reassign` (`{assignee_user_id, reason}`) · `:decide-as-admin` (`{approve, note}`) · `:revoke` (`{reason}`, an approved request only — a pending one is cancelled instead (422); audited with before and after) — key `.manage`.
@@ -277,9 +279,9 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
 `apps/dashboard/src/features/hr/approvals/`, route `/hr/approvals`, on the `staff-leave-requests` and `leave-balances` service modules. The list and the single decisions go through `src/services/approval-queue.ts`.
 
-- **Queue.** "Awaiting me" lists `?status=pending&awaiting_me=true`, soonest start first, page-numbered. A holder of `hr.leave-request.view` can switch to "All pending" (no `awaiting_me`), which offers HR's override but no Approve, Reject or selection, since the step rule decides who may approve. The sidebar entry shows for `hr.leave-request.create`, `.approve` or `.manage`: any staff member may be someone's `reports_to` manager. The server decides; the client hides the decision only on a request the viewer submitted.
-- **Decisions.** Approve takes an optional comment. Reject requires one; the client asks for it, the serializer does not. A decision refreshes the queue and the balances.
+- **Queue.** "Awaiting me" lists `?status=pending&awaiting_me=true`, soonest start first, page-numbered. A holder of `hr.leave-request.view` can switch to "All pending" (no `awaiting_me`), which offers HR's override but no Approve, Reject or selection, since the step rule decides who may approve. The sidebar entry shows for `hr.leave-request.create`, `.approve` or `.manage`: any staff member may be someone's `reports_to` manager. The server decides; the client hides Approve and Reject on a request the viewer submitted or is the subject of (`subject_user_id`).
+- **Decisions.** Approve takes an optional comment. Reject requires one, and so does the server (400 on `note`). A decision refreshes the queue and the balances.
 - **Bulk approve.** Selected rows of the own queue, at most 50 (the serializer's limit), with an optional comment. When every item is decided, a toast closes the dialog. Otherwise the dialog stays open on one line per request (its outcome, and the server's sentence for a refusal), and the queue refreshes.
-- **HR overrides** (`hr.leave-request.manage`, never on a request the viewer submitted). "Reassign step" picks an active staff member with a sign-in (`/staff?search=`) and requires a reason. "Approve/Reject as administrator" requires a reason (`note`).
+- **HR overrides** (`hr.leave-request.manage`, never on a request the viewer submitted or is the subject of). "Reassign step" picks an active staff member with a sign-in (`/staff?search=`), never the subject or the submitter, and requires a reason. "Approve/Reject as administrator" requires a reason (`note`).
 - **Context.** A row opens a sheet with the reason, the chain and, when the detail carries `coverage_risk`, a coverage warning; the field is read optionally and shown only when present. The balance shows only to holders of `hr.leave-balance.update`, since everyone else gets a 404 for another person's balance.
 - Tests: Jest `features/hr/approvals/__tests__/` and the service tests; mocked journey `e2e/tests/dashboard/hr-approvals.spec.ts`.

@@ -21,18 +21,25 @@ export function toStaffLeaveQueryParams(
   return params as Record<string, string | number | boolean | undefined>;
 }
 
-/** Whether `user` filed the request: the server refuses the submitter every decision. */
+/** Whether `user` filed the request or is its subject: the server refuses both every decision. */
 export function isOwnStaffLeave(
   request: StaffLeaveRequestRecord,
   user: AuthenticatedUser | undefined,
 ): boolean {
-  return isViewer(request.submitted_by, user);
+  return staffLeaveSelfIds(request).some((id) => isViewer(id, user));
+}
+
+/** The users who may never decide the request: its submitter and its subject (when linked). */
+export function staffLeaveSelfIds(request: StaffLeaveRequestRecord): string[] {
+  return request.subject_user_id
+    ? [request.submitted_by, request.subject_user_id]
+    : [request.submitted_by];
 }
 
 /**
- * Whether Reassign and Decide as administrator are offered: a pending request the viewer did not
- * file, to a holder of `hr.leave-request.manage`. The server also refuses the subject and a
- * second step by one person, which the record cannot show.
+ * Whether Reassign and Decide as administrator are offered: a pending request the viewer neither
+ * filed nor is the subject of, to a holder of `hr.leave-request.manage`. The server also refuses
+ * a second step by one person, which the record cannot show.
  */
 export function canOverrideStaffLeave(
   request: StaffLeaveRequestRecord,
