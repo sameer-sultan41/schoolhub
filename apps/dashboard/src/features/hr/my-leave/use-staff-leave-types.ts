@@ -8,9 +8,7 @@ import {
   LEAVE_TYPES_LIST_RESOURCE,
   LEAVE_TYPES_QUERY_MODULE,
 } from "@/services/modules/leave-requests/leave-requests-constant";
-
-/** A type no staff request can use (`AppliesTo.STUDENT`). */
-const STUDENT_ONLY = "student";
+import { isStaffApplicable } from "@/services/modules/staff-leave-requests/staff-leave-requests-helper";
 
 /**
  * The leave types a staff request can use, by name. Shares the catalogue's cache entry with the
@@ -22,6 +20,6 @@ export function useStaffLeaveTypes({ activeOnly }: { activeOnly: boolean }) {
     queryKey: queryKeys.list(LEAVE_TYPES_QUERY_MODULE, LEAVE_TYPES_LIST_RESOURCE),
     queryFn: () => Services.leaveRequests.fetchLeaveTypes(),
     select: (all) =>
-      all.filter((type) => type.applies_to !== STUDENT_ONLY && (!activeOnly || type.is_active)),
+      all.filter((type) => isStaffApplicable(type) && (!activeOnly || type.is_active)),
   });
 }

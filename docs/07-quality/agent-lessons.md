@@ -28,6 +28,8 @@
 13. A service that must never run twice has `deployment_maximum_percent` ≤ 100 in code, with a test (L95).
 14. No `AnyOf` you add or plan lists a `.view` key; a wider reader is widened in `get_queryset` (L127).
 15. Every attach checks who uploaded the file, or its purpose is private to the record kind (L133).
+16. Every `useQuery` whose request carries a filter names that filter in its key (L134).
+17. A "my X" screen sends `mine=true` when its endpoint returns more than the caller's own rows (L135).
 
 ## 3. Lessons
 
@@ -48,6 +50,7 @@
 - **Mistake (again, per-role record scope PR B).** The marks import was deferred because "the job carries no user". The payload already held `requested_by` and the task received `actor_id`, so the export-job fix applied as-is; the re-review reversed the deferral (plan, ruling 14).
 - **Mistake (again, communication dashboard PR D).** `7e7c74a0` cut a conversation back to its first page after every write, on the premise that TanStack Query replays stored cursors on refetch. The installed `infiniteQueryBehavior.js` recomputes each later cursor from the fresh pages, so the trim only threw away history the user had loaded.
 - **Recurred in platform-admin PR A (Task 2).** The TOTP brute-force gap was deferred because "`AuthEndpointThrottle` and the five-minute challenge lifetime still bound guessing". Neither does: the throttle is per IP and spoofable while `NUM_PROXIES` is unset, and a password holder mints a fresh challenge per login. The review reversed the deferral and the per-account lockout was built.
+- **Mistake (again, hr-leave PR E).** A My leave form test expected a field error and a `non_field` refusal to show together, without reading `useFormDialogSubmit`: `applyServerFieldErrors` sets the form message only when no field matched, so CI failed (`e4879399`).
 - **Check.** For each ruling or decision, write down the premise it rests on, and verify that premise on the real path before ruling a related defect minor. When an action lives on a screen, check that every role §4 grants the action can open that screen. A premise about a library's behaviour is checked in its installed source under `node_modules`, not from memory.
 
 ### L4. Trace what the user can do after a failure
@@ -735,6 +738,16 @@
 
 - **Mistake.** Staff leave attachments shared `attendance.leave-attachment` with student leave. The student submit path calls `assert_file_usable(uploaded_by=None)` for any non-portal caller, so a staff document of that purpose could be attached to a student request and read through it (hr-leave PR B final review, finding 1). `uploaded_by=None` accepts anyone's upload: it fails open.
 - **Check.** Pass `uploaded_by` on every attach unless every file of the purpose is one the caller may read anyway. Give each record kind whose readers differ its own upload purpose, and filter the download on that purpose. Test that a file of the other purpose is a 422 on the field.
+
+### L134. A list read with a narrowing filter carries the filter in its query key
+
+- **Mistake.** `balance-cards.tsx` fetched `/leave-balances` with `{ mine: true }` under `queryKeys.list("leave-balances", "list")`, the key an unfiltered balances list would use, so HR's list and My leave would have shared one cache entry (hr-leave PR E review; fixed in `9dba583d`).
+- **Check.** For every `useQuery` whose `queryFn` passes a filter, the key's resource (`…_MINE_RESOURCE`) or its params name that filter. Test that the key differs from the unfiltered list's.
+
+### L135. A "my X" screen narrows explicitly when the endpoint's visible set is wider than own
+
+- **Mistake.** My leave listed `/staff-leave-requests` and `/leave-balances` as returned. Their `get_queryset` also unions the requests whose step the caller decides and, for HR, every row in scope, so a manager saw their reports' requests and HR saw everyone's (hr-leave PR E, ruling 38).
+- **Check.** Before building a "my" screen, read the endpoint's `get_queryset`. If it returns more than the caller's own rows, send `mine=true`; if the filter does not exist, add it with backend tests (a manager, scoped HR, and a plain user's own row) and regenerate the contract.
 
 ## 4. Adding a lesson
 

@@ -1,6 +1,7 @@
 import { statusesOf } from "@/lib/approval-queue";
 import { FILTER_ALL } from "@/lib/constants";
 import { isUuid } from "@/lib/helpers";
+import type { LeaveTypeRecord } from "@/services/modules/leave-requests/leave-requests-type";
 import type { StaffLeavePageQuery, StaffLeaveStatus } from "./staff-leave-requests-type";
 
 /** The staff leave requests module's constants. */
@@ -14,6 +15,9 @@ export const STAFF_LEAVE_REASON_MAX_LENGTH = 1000;
 
 /** The upload purpose of a staff leave document (`hr_leave/uploads.py`): never attendance's. */
 export const STAFF_LEAVE_ATTACHMENT_PURPOSE = "hr.leave-attachment";
+
+/** The audience no staff request can use (`AppliesTo.STUDENT`). */
+export const STUDENT_ONLY: NonNullable<LeaveTypeRecord["applies_to"]> = "student";
 
 /** The statuses `:cancel` accepts (`cancel_leave_request`): a rejected or cancelled one is a 409. */
 export const STAFF_LEAVE_CANCELLABLE_STATUSES: readonly StaffLeaveStatus[] = [

@@ -3,6 +3,7 @@ import { staffLeaveRecord, staffStep } from "@/test-fixtures/hr-leave";
 import {
   currentStep,
   isCancellable,
+  isStaffApplicable,
   statusFilterToStaffStatus,
 } from "../staff-leave-requests-helper";
 
@@ -42,5 +43,15 @@ describe("statusFilterToStaffStatus", () => {
   it("reads all as no filter", () => {
     expect(statusFilterToStaffStatus("all")).toBeUndefined();
     expect(statusFilterToStaffStatus("pending")).toBe("pending");
+  });
+});
+
+describe("isStaffApplicable", () => {
+  it.each([
+    ["staff", true],
+    ["both", true],
+    ["student", false],
+  ] as const)("reads a %s type as %s", (appliesTo, expected) => {
+    expect(isStaffApplicable({ applies_to: appliesTo })).toBe(expected);
   });
 });

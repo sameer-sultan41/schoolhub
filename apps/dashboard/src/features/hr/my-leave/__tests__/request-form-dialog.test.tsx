@@ -169,8 +169,11 @@ describe("RequestFormDialog", () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
-  it("says how many working days the server counted, then closes", async () => {
-    create.mockResolvedValue(staffLeaveRecord({ days_count: "1.5" }));
+  it.each([
+    ["1.5", "Leave requested: 1.5 working days counted."],
+    ["1.0", "Leave requested: 1 working day counted."],
+  ])("says the server counted %s working days, then closes", async (daysCount, message) => {
+    create.mockResolvedValue(staffLeaveRecord({ days_count: daysCount }));
     const { user, onOpenChange } = await renderForm();
     await pick(user, "Leave type", "Annual leave");
     fillDates("2099-03-10", "2099-03-11");
@@ -179,7 +182,7 @@ describe("RequestFormDialog", () => {
     await user.click(screen.getByRole("button", { name: "Submit request" }));
 
     await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith("Leave requested: 1.5 working days counted.");
+      expect(toast.success).toHaveBeenCalledWith(message);
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });

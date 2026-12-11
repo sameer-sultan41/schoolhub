@@ -2951,7 +2951,7 @@
         "attachment": "Supporting document (PDF, JPEG or PNG)",
         "submit": "Submit request",
         "submitting": "Submitting",
-        "done": "Leave requested: {days} working days counted.",
+        "done": "Leave requested: {count, plural, one {# working day} other {# working days}} counted.",
         "failed": "We couldn't submit the request. Please try again.",
         "errors": {
           "typeRequired": "Choose a leave type.",

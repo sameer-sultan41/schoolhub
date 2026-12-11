@@ -20,6 +20,7 @@ import {
   LEAVE_BALANCES_LIST_RESOURCE,
   LEAVE_BALANCES_QUERY_MODULE,
 } from "@/services/modules/leave-balances/leave-balances-constant";
+import { STAFF_LEAVE_QUERY_MODULE } from "@/services/modules/staff-leave-requests/staff-leave-requests-constant";
 import { buildUser, renderWithClient, renderWithProviders, setUrl } from "@/test-utils";
 
 import { BalanceCards } from "../balance-cards";
@@ -160,7 +161,40 @@ describe("MyLeavePage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("cancels once confirmed, and shows a refusal inline", async () => {
+  it("cancels once confirmed, refreshes the requests and balances, and closes", async () => {
+    mocked(Services.staffLeaveRequests.cancelStaffLeave).mockResolvedValueOnce({
+      ...upcoming,
+      status: "cancelled",
+    });
+    const { queryClient } = renderWithClient(
+      <>
+        <UserLoaded />
+        <MyLeavePage />
+      </>,
+    );
+    const invalidate = jest.spyOn(queryClient, "invalidateQueries");
+    await screen.findByText(USER_LOADED);
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole("button", { name: cancelName("Annual leave", "March 10th, 2099") }),
+    );
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel request" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+    expect(Services.staffLeaveRequests.cancelStaffLeave).toHaveBeenCalledWith(upcoming.id);
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: queryKeys.module(STAFF_LEAVE_QUERY_MODULE),
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: queryKeys.module(LEAVE_BALANCES_QUERY_MODULE),
+    });
+  });
+
+  it("shows a cancel refusal inline, in the open dialog", async () => {
     mocked(Services.staffLeaveRequests.cancelStaffLeave).mockRejectedValueOnce(
       new ApiError({
         code: "domain_rule_violation",

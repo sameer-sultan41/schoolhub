@@ -1,8 +1,10 @@
 import { statusFilterValue } from "@/lib/approval-queue";
 import { copyMappedFields } from "@/lib/helpers";
+import type { LeaveTypeRecord } from "@/services/modules/leave-requests/leave-requests-type";
 import {
   STAFF_LEAVE_CANCELLABLE_STATUSES,
   STAFF_LEAVE_QUERY_FIELDS,
+  STUDENT_ONLY,
 } from "./staff-leave-requests-constant";
 import type {
   StaffLeaveApprovalRecord,
@@ -57,4 +59,9 @@ export function isCancellable(request: StaffLeaveRequestRecord, today: string): 
 export function currentStep(request: StaffLeaveRequestRecord): StaffLeaveApprovalRecord | null {
   if (request.status !== "pending") return null;
   return request.approvals.find((step) => step.level === request.current_approval_level) ?? null;
+}
+
+/** Whether a staff request may name `type`: a staff or both-audience type. */
+export function isStaffApplicable(type: Pick<LeaveTypeRecord, "applies_to">): boolean {
+  return type.applies_to !== STUDENT_ONLY;
 }

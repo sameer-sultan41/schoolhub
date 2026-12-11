@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import {
@@ -25,7 +25,6 @@ import {
   LEAVE_DAY_PARTS,
   LEAVE_DEFAULT_DAY_PART,
 } from "@/services/modules/leave-requests/leave-requests-constant";
-import { formatLeaveDays } from "@/services/modules/leave-requests/leave-requests-helper";
 import {
   STAFF_LEAVE_ATTACHMENT_PURPOSE,
   STAFF_LEAVE_REASON_MAX_LENGTH,
@@ -66,7 +65,6 @@ export interface RequestFormDialogProps {
 export function RequestFormDialog({ open, onOpenChange }: RequestFormDialogProps) {
   const t = useTranslations("hr.myLeave.form");
   const tAttendance = useTranslations("attendance.leave");
-  const locale = useLocale();
   const invalidate = useInvalidateMyLeave();
   const [attachment, setAttachment] = useState<UploadedAttachment[]>([]);
   const [isUploading, setIsUploading] = useState(false);
@@ -128,7 +126,8 @@ export function RequestFormDialog({ open, onOpenChange }: RequestFormDialogProps
     ],
     onSuccess: (created) => {
       invalidate();
-      toast.success(t("done", { days: formatLeaveDays(created.days_count, locale) }));
+      // `days_count` is a decimal string ("1.5"); the plural formats the number for the locale.
+      toast.success(t("done", { count: Number(created.days_count) }));
       onOpenChange(false);
     },
     fallbackMessage: t("failed"),

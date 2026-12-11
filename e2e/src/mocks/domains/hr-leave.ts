@@ -170,6 +170,16 @@ interface StaffLeaveBody {
   attachment_file_id?: string | null;
 }
 
+/**
+ * The stub serves only the caller's own rows, so a read without `mine=true` would pass here and
+ * show a manager's or HR's wider set against the real API (L135): refuse it loudly instead.
+ */
+const NOT_MINE = "The stub serves My leave's reads only: send mine=true.";
+
+function asksForOwn(searchParams: URLSearchParams): boolean {
+  return searchParams.get("mine") === "true";
+}
+
 /** A DomainRuleViolation naming its field, as the services send it. */
 function refused(field: string, issue: string): MockResponse {
   return fail(422, issue, { code: "domain_rule_violation", details: [{ field, issue }] });
@@ -198,9 +208,13 @@ export function hrLeaveModule(store: HrLeaveStore): MockModule {
   return (api) => {
     api.get("/leave-types", (request) => cursorPageOf(store.types, request.searchParams));
 
-    api.get("/leave-balances", (request) => pageOf(store.balances, request.searchParams));
+    api.get("/leave-balances", (request) => {
+      if (!asksForOwn(request.searchParams)) return fail(400, NOT_MINE);
+      return pageOf(store.balances, request.searchParams);
+    });
 
     api.get("/staff-leave-requests", (request) => {
+      if (!asksForOwn(request.searchParams)) return fail(400, NOT_MINE);
       const status = request.searchParams.get("status");
       const type = request.searchParams.get("leave_type");
       const rows = store.requests.filter(
@@ -246,13 +260,16 @@ export function hrLeaveModule(store: HrLeaveStore): MockModule {
         return fail(409, HR_LEAVE_MESSAGES.decided(row.status));
       }
       if (row.start_date <= todayUtc()) return refused("start_date", HR_LEAVE_MESSAGES.started);
+      const wasApproved = row.status === "approved";
       row.status = "cancelled";
       const balance = store.balances.find(
         (candidate) => candidate.leave_type_id === row.leave_type_id,
       );
       if (balance) {
+        // An approved request's days were used; a pending one's only held.
         const days = Number(row.days_count);
-        balance.pending_days = (Number(balance.pending_days) - days).toFixed(1);
+        if (wasApproved) balance.used_days = (Number(balance.used_days) - days).toFixed(1);
+        else balance.pending_days = (Number(balance.pending_days) - days).toFixed(1);
         balance.available_days += days;
       }
       return ok(row);
