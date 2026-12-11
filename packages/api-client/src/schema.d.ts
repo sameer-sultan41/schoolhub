@@ -3063,6 +3063,46 @@ export interface paths {
         patch: operations["houses_partial_update"];
         trace?: never;
     };
+    "/api/v1/hr-reports/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Run an HR report
+         * @description One §13 report's rows, covering only the staff the caller reaches under this key.
+         */
+        get: operations["hr_reports_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hr-reports/{kind}:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export an HR report as CSV, XLSX or PDF
+         * @description Always a job, however small: §4 keys export separately from reading.
+         */
+        post: operations["hr_reports_:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hr-settings": {
         parameters: {
             query?: never;
@@ -9398,6 +9438,38 @@ export interface components {
             monthly_limit: number;
             by_feature: components["schemas"]["AIFeatureUsage"][];
         };
+        AbsenceCalendarReportRow: {
+            /** Format: uuid */
+            readonly staff_id: string;
+            readonly employee_number: string;
+            readonly staff_name: string;
+            readonly department_name: string | null;
+            readonly designation_name: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "absence-calendar";
+            /**
+             * Format: date
+             * @description The day, or the week's Monday.
+             */
+            readonly date_from: string;
+            /**
+             * Format: date
+             * @description The day, or the week's Sunday.
+             */
+            readonly date_to: string;
+            /** Format: decimal */
+            readonly days_out: string;
+            /** @description Comma-separated type names. */
+            readonly leave_types: string;
+        };
+        /**
+         * @description * `absence-calendar` - absence-calendar
+         * @enum {string}
+         */
+        AbsenceCalendarReportRowKindEnum: "absence-calendar";
         AcademicSession: {
             /** Format: uuid */
             readonly id: string;
@@ -9638,6 +9710,33 @@ export interface components {
          * @enum {string}
          */
         AttendanceCorrectionSubjectTypeEnum: "student" | "staff";
+        AttendanceExceptionReportRow: {
+            /** Format: uuid */
+            readonly staff_id: string;
+            readonly employee_number: string;
+            readonly staff_name: string;
+            readonly department_name: string | null;
+            readonly designation_name: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "attendance-exceptions";
+            /** Format: date */
+            readonly date: string;
+            readonly exception: components["schemas"]["HrReportExceptionEnum"];
+            /** @description Minutes late or early; null for an absence. */
+            readonly minutes: number | null;
+            /** Format: time */
+            readonly check_in_time: string | null;
+            /** Format: time */
+            readonly check_out_time: string | null;
+        };
+        /**
+         * @description * `attendance-exceptions` - attendance-exceptions
+         * @enum {string}
+         */
+        AttendanceExceptionReportRowKindEnum: "attendance-exceptions";
         /**
          * @description `POST /student-attendance-imports` (multipart) — §9's onboarding migration.
          *
@@ -11715,6 +11814,80 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /**
+         * @description * `daily` - daily
+         *     * `weekly` - weekly
+         * @enum {string}
+         */
+        HrReportCalendarViewEnum: "daily" | "weekly";
+        /**
+         * @description * `late` - late
+         *     * `early_departure` - early_departure
+         *     * `uninformed_absence` - uninformed_absence
+         * @enum {string}
+         */
+        HrReportExceptionEnum: "late" | "early_departure" | "uninformed_absence";
+        /** @description `POST /hr-reports/{kind}:export`: the same filters, and the file format. */
+        HrReportExport: {
+            /**
+             * Format: date
+             * @description Required, except for staff-history.
+             */
+            start_date?: string;
+            /**
+             * Format: date
+             * @description Required, except for staff-history.
+             */
+            end_date?: string;
+            /**
+             * Format: uuid
+             * @description Only staff of this campus.
+             */
+            campus?: string;
+            /**
+             * Format: uuid
+             * @description Only staff of this department.
+             */
+            department?: string;
+            /**
+             * Format: uuid
+             * @description Only staff with this designation.
+             */
+            designation?: string;
+            /**
+             * Format: uuid
+             * @description Only this leave type (the leave and LOP kinds).
+             */
+            leave_type?: string;
+            /**
+             * Format: uuid
+             * @description staff-history only, and required there: the person.
+             */
+            staff?: string;
+            /**
+             * @description absence-calendar only: one row per person per day, or per Monday-Sunday week.
+             *
+             *     * `daily` - daily
+             *     * `weekly` - weekly
+             * @default daily
+             */
+            view: components["schemas"]["HrReportCalendarViewEnum"];
+            /** @default csv */
+            format: components["schemas"]["FormatEnum"];
+        };
+        /**
+         * @description * `joined` - joined
+         *     * `designation_changed` - designation_changed
+         *     * `department_changed` - department_changed
+         *     * `qualification_added` - qualification_added
+         *     * `document_added` - document_added
+         *     * `leave_approved` - leave_approved
+         *     * `attendance_month` - attendance_month
+         *     * `exited` - exited
+         * @enum {string}
+         */
+        HrReportHistoryEventEnum: "joined" | "designation_changed" | "department_changed" | "qualification_added" | "document_added" | "leave_approved" | "attendance_month" | "exited";
+        HrReportRow: components["schemas"]["LeaveBalanceReportRow"] | components["schemas"]["LeaveRegisterReportRow"] | components["schemas"]["AbsenceCalendarReportRow"] | components["schemas"]["AttendanceExceptionReportRow"] | components["schemas"]["LopReportRow"] | components["schemas"]["StaffHistoryReportRow"];
         /** @description `GET /hr-settings`: the effective values, defaults applied. */
         HrSettings: {
             readonly leave_year: components["schemas"]["LeaveYear"];
@@ -11918,6 +12091,47 @@ export interface components {
             delta: string;
             reason: string;
         };
+        LeaveBalanceReportRow: {
+            /** Format: uuid */
+            readonly staff_id: string;
+            readonly employee_number: string;
+            readonly staff_name: string;
+            readonly department_name: string | null;
+            readonly designation_name: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "leave-balance";
+            /** Format: uuid */
+            readonly balance_id: string;
+            /** Format: uuid */
+            readonly leave_type_id: string;
+            readonly leave_type_name: string;
+            /** Format: date */
+            readonly period_start: string;
+            /** Format: date */
+            readonly period_end: string;
+            /** Format: decimal */
+            readonly entitled_days: string;
+            /** Format: decimal */
+            readonly carried_forward_days: string;
+            /** Format: decimal */
+            readonly adjustment_days: string;
+            /** Format: decimal */
+            readonly used_days: string;
+            /** Format: decimal */
+            readonly pending_days: string;
+            /** Format: decimal */
+            readonly available_days: string;
+            /** @description Used and held days exceed the entitlement and carry. */
+            readonly overdrawn: boolean;
+        };
+        /**
+         * @description * `leave-balance` - leave-balance
+         * @enum {string}
+         */
+        LeaveBalanceReportRowKindEnum: "leave-balance";
         /**
          * @description Body for `:approve` / `:reject` — an optional note, nothing else.
          *
@@ -11973,6 +12187,52 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        LeaveRegisterApproval: {
+            readonly level: number;
+            readonly decision: components["schemas"]["LeaveApprovalDecisionEnum"];
+            /** Format: uuid */
+            readonly approver_id: string | null;
+            readonly approver_name: string | null;
+            /** Format: date-time */
+            readonly decided_at: string | null;
+        };
+        LeaveRegisterReportRow: {
+            /** Format: uuid */
+            readonly staff_id: string;
+            readonly employee_number: string;
+            readonly staff_name: string;
+            readonly department_name: string | null;
+            readonly designation_name: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "leave-register";
+            /** Format: uuid */
+            readonly leave_request_id: string;
+            /** Format: uuid */
+            readonly leave_type_id: string;
+            readonly leave_type_name: string;
+            readonly is_paid: boolean;
+            /** Format: date */
+            readonly start_date: string;
+            /** Format: date */
+            readonly end_date: string;
+            readonly day_part: components["schemas"]["DayPartEnum"];
+            /** Format: decimal */
+            readonly days_count: string;
+            readonly status: components["schemas"]["AttendanceCorrectionStatusEnum"];
+            /** Format: date-time */
+            readonly submitted_at: string;
+            /** Format: date-time */
+            readonly decided_at: string | null;
+            readonly approvals: components["schemas"]["LeaveRegisterApproval"][];
+        };
+        /**
+         * @description * `leave-register` - leave-register
+         * @enum {string}
+         */
+        LeaveRegisterReportRowKindEnum: "leave-register";
         /** @description `reports.leave_report`: one student leave request overlapping the range. */
         LeaveReportRow: {
             /**
@@ -12195,6 +12455,25 @@ export interface components {
             school?: string;
         };
         LoginResponse: components["schemas"]["SignedInResponse"] | components["schemas"]["MfaChallengeResponse"];
+        LopReportRow: {
+            /** Format: uuid */
+            staff_id: string;
+            employee_number: string;
+            full_name: string;
+            /** Format: decimal */
+            unpaid_days: string;
+            request_ids: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "lop";
+        };
+        /**
+         * @description * `lop` - lop
+         * @enum {string}
+         */
+        LopReportRowKindEnum: "lop";
         LopRow: {
             /** Format: uuid */
             staff_id: string;
@@ -16926,6 +17205,23 @@ export interface components {
          */
         StaffExitedEventKindEnum: "exited";
         StaffHistoryEvent: components["schemas"]["StaffJoinedEvent"] | components["schemas"]["StaffDesignationChangedEvent"] | components["schemas"]["StaffDepartmentChangedEvent"] | components["schemas"]["StaffQualificationAddedEvent"] | components["schemas"]["StaffDocumentAddedEvent"] | components["schemas"]["StaffLeaveApprovedEvent"] | components["schemas"]["StaffAttendanceMonthEvent"] | components["schemas"]["StaffExitedEvent"];
+        StaffHistoryReportRow: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "staff-history";
+            /** Format: date */
+            readonly date: string;
+            readonly event: components["schemas"]["HrReportHistoryEventEnum"];
+            /** @description The event's detail, typed per event in `GET /staff/{id}/history`. */
+            readonly detail: unknown;
+        };
+        /**
+         * @description * `staff-history` - staff-history
+         * @enum {string}
+         */
+        StaffHistoryReportRowKindEnum: "staff-history";
         /**
          * @description `POST /staff-imports` (multipart) — mirrors StudentImportRequestSerializer:
          *
@@ -23851,6 +24147,81 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["House"];
                 };
+            };
+        };
+    };
+    hr_reports_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only staff of this campus. */
+                campus?: string;
+                /** @description Only staff of this department. */
+                department?: string;
+                /** @description Only staff with this designation. */
+                designation?: string;
+                /** @description Required, except for staff-history. */
+                end_date?: string;
+                /** @description Only this leave type (the leave and LOP kinds). */
+                leave_type?: string;
+                /** @description staff-history only, and required there: the person. */
+                staff?: string;
+                /** @description Required, except for staff-history. */
+                start_date?: string;
+                /**
+                 * @description absence-calendar only: one row per person per day, or per Monday-Sunday week.
+                 *
+                 *     * `daily` - daily
+                 *     * `weekly` - weekly
+                 */
+                view?: "daily" | "weekly";
+            };
+            header?: never;
+            path: {
+                kind: "absence-calendar" | "attendance-exceptions" | "leave-balance" | "leave-register" | "lop" | "staff-history";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows, each carrying the report's `kind`; `meta.kind` and `meta.row_count`. Over the inline ceiling, a 202 and a CSV job instead. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrReportRow"][];
+                };
+            };
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "hr_reports_:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "absence-calendar" | "attendance-exceptions" | "leave-balance" | "leave-register" | "lop" | "staff-history";
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HrReportExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

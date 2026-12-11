@@ -53,6 +53,8 @@ def url(staff) -> str:
 class StaffHistoryTestCase(HrAPITestCase):
     def setUp(self) -> None:
         super().setUp()
+        # Qualification and document events also need staff-management on.
+        enable_feature(self.tenant, "module.staff")
         self.allow(HISTORY, STAFF_VIEW, QUALIFICATION_VIEW, DOCUMENT_VIEW)
         with tenant_context(self.tenant.id):
             self.leave_type = LeaveTypeFactory(tenant=self.tenant, name="Casual")
@@ -256,6 +258,22 @@ class HistoryAccessTests(StaffHistoryTestCase):
         self.assertNotIn("qualification_added", kinds)
         self.assertNotIn("document_added", kinds)
         self.assertIn("leave_approved", kinds)
+
+    def test_qualifications_and_documents_hidden_while_staff_module_off(self) -> None:
+        """Staff-management answers 403 `module_disabled` for both records while it is off,
+        so the timeline drops them too, whatever keys the caller holds."""
+        self.add_events(self.staff, count=1)
+        disable_feature(self.tenant, "module.staff")
+
+        kinds = self.kinds(self.client.get(url(self.staff)))
+
+        self.assertNotIn("qualification_added", kinds)
+        self.assertNotIn("document_added", kinds)
+        self.assertIn("leave_approved", kinds)
+        enable_feature(self.tenant, "module.staff")
+        kinds = self.kinds(self.client.get(url(self.staff)))
+        self.assertIn("qualification_added", kinds)
+        self.assertIn("document_added", kinds)
 
     def test_both_modules_must_be_on(self) -> None:
         for flag in ("module.hr", "module.attendance"):

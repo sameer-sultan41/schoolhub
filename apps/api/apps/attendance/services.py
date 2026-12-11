@@ -21,6 +21,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Literal, NamedTuple, TypedDict
 
 from django.db import IntegrityError, transaction
+from django.db.models import Exists, OuterRef, Q
 from django.http import Http404
 from django.utils import timezone
 
@@ -1233,6 +1234,82 @@ def leave_days_inside(
         whole = _leave_days(len(working), span.day_part)
         shares.append(whole * inside / len(working) if working else Decimal(0))
     return shares
+
+
+# The three §5.3 exceptions hr-leave's attendance-exception report lists (hr-leave.md §13).
+STAFF_EXCEPTION_LATE = "late"
+STAFF_EXCEPTION_EARLY_DEPARTURE = "early_departure"
+STAFF_EXCEPTION_UNINFORMED_ABSENCE = "uninformed_absence"
+STAFF_EXCEPTION_KINDS = (
+    STAFF_EXCEPTION_LATE,
+    STAFF_EXCEPTION_EARLY_DEPARTURE,
+    STAFF_EXCEPTION_UNINFORMED_ABSENCE,
+)
+
+
+class StaffException(NamedTuple):
+    staff_id: uuid.UUID
+    date: datetime.date
+    exception: str
+    minutes: int | None
+    check_in_time: datetime.time | None
+    check_out_time: datetime.time | None
+
+
+def staff_exceptions(
+    *, staff: QuerySet[Staff], start: datetime.date, end: datetime.date
+) -> list[StaffException]:
+    """Late arrivals, early departures and uninformed absences of `staff`, `start` to `end`.
+
+    Read-only, for hr-leave's exception report (ADR-0013: it reads through this service, never
+    `reports`). `staff` is the caller's scoped queryset. A day marked both late and early
+    gives two rows. An absence is uninformed when no pending or approved staff leave covers
+    the date. Ordered by date, then staff member, then exception.
+    """
+    covered = LeaveRequest.objects.alive().filter(
+        requester_type=RequesterType.STAFF,
+        staff_id=OuterRef("staff_id"),
+        status__in=LIVE_LEAVE_STATUSES,
+        start_date__lte=OuterRef("attendance_date"),
+        end_date__gte=OuterRef("attendance_date"),
+    )
+    rows = (
+        StaffAttendance.objects.alive()
+        .filter(staff__in=staff, attendance_date__gte=start, attendance_date__lte=end)
+        .filter(
+            Q(status=StaffAttendanceStatus.LATE)
+            | Q(late_minutes__gt=0)
+            | Q(early_departure_minutes__gt=0)
+            | Q(status=StaffAttendanceStatus.ABSENT)
+        )
+        .annotate(covered=Exists(covered))
+        .order_by("attendance_date", "staff_id")
+        .values(
+            "staff_id",
+            "attendance_date",
+            "status",
+            "late_minutes",
+            "early_departure_minutes",
+            "check_in_time",
+            "check_out_time",
+            "covered",
+        )
+    )
+    found: list[StaffException] = []
+    for row in rows:
+        times = (row["check_in_time"], row["check_out_time"])
+        day = (row["staff_id"], row["attendance_date"])
+        if row["status"] == StaffAttendanceStatus.LATE or (row["late_minutes"] or 0) > 0:
+            found.append(StaffException(*day, STAFF_EXCEPTION_LATE, row["late_minutes"], *times))
+        if (row["early_departure_minutes"] or 0) > 0:
+            found.append(
+                StaffException(
+                    *day, STAFF_EXCEPTION_EARLY_DEPARTURE, row["early_departure_minutes"], *times
+                )
+            )
+        if row["status"] == StaffAttendanceStatus.ABSENT and not row["covered"]:
+            found.append(StaffException(*day, STAFF_EXCEPTION_UNINFORMED_ABSENCE, None, *times))
+    return found
 
 
 def assert_may_request_for_student(*, user, student: Student) -> None:

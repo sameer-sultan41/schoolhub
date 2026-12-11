@@ -2,8 +2,9 @@
 
 The staff row must be reachable under `staff.staff.view` and under `hr.staff-history.view`,
 each by its own role scope (ADR-0031 decision 3, L36); otherwise 404. Qualification and
-document events are shown only when the caller also holds that record's own view key for
-this staff member, so the timeline never discloses more than staff-management would.
+document events are shown only while `module.staff` is on and the caller also holds that
+record's own view key for this staff member (`services.visible_kinds`), so the timeline never
+discloses more than staff-management would.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from apps.hr_leave.views import FEATURE, STAFF_PERMISSIONS
 from apps.staff_management.models import Staff
 from apps.staff_management.services import STAFF_SCOPE
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
-from core.rbac.permissions import holds_key_for, scope_queryset
+from core.rbac.permissions import scope_queryset
 
 if TYPE_CHECKING:
     from rest_framework.request import Request
@@ -28,8 +29,6 @@ if TYPE_CHECKING:
 
 HISTORY_VIEW = "hr.staff-history.view"
 STAFF_VIEW = "staff.staff.view"
-QUALIFICATION_VIEW = "staff.qualification.view"
-DOCUMENT_VIEW = "staff.document.view"
 
 
 class StaffHistoryView(TenantScopedViewSetMixin, APIView):
@@ -53,11 +52,6 @@ class StaffHistoryView(TenantScopedViewSetMixin, APIView):
         rows = scope_queryset(rows, user, permission=HISTORY_VIEW, **STAFF_SCOPE)
         staff = get_object_or_404(rows, pk=pk)
 
-        kinds = set(services.KINDS)
-        if not holds_key_for(user, QUALIFICATION_VIEW, staff, **STAFF_SCOPE):
-            kinds.discard("qualification_added")
-        if not holds_key_for(user, DOCUMENT_VIEW, staff, **STAFF_SCOPE):
-            kinds.discard("document_added")
-        events = services.timeline(staff, kinds=frozenset(kinds))
+        events = services.timeline(staff, kinds=services.visible_kinds(user, staff))
         # PolymorphicProxySerializer documents the events; this dict serializes them (ADR-0022).
         return ActionResponse.ok([EVENT_SERIALIZERS[event["kind"]](event).data for event in events])

@@ -11,6 +11,8 @@ reminder sweeps over the same schools, with the same gate.
 
 `close_leave_years` is the daily catch-up for year close (every ended, unclosed year, school by
 school); `close_leave_year_task` is HR's on-demand `:year-close`, run as a job.
+
+`export_hr_report_task` builds a §13 report file for `/hr-reports/{kind}:export`.
 """
 
 from __future__ import annotations
@@ -22,12 +24,17 @@ from collections.abc import Callable
 
 from celery import shared_task
 
-from apps.hr_leave import reminders
+from apps.hr_leave import reminders, uploads
 from apps.hr_leave.features import HR_FEATURE
 from apps.hr_leave.leave_balances.services import accrue_tenant_balances
 from apps.hr_leave.leave_balances.year_close import close_tenant_ended_years, close_year
 from apps.hr_leave.leave_year import leave_year_for
+from apps.hr_leave.reports import builders
+from core.exports import tabular
+from core.exports.scope import MISSING_SCOPE_PERMISSION, job_scope_permission
+from core.files.services import create_ready_file
 from core.jobs.services import claim_queued_job, mark_failed, mark_succeeded
+from core.rbac.models import User
 from core.tenancy.context import tenant_atomic
 from core.tenancy.features import is_feature_enabled
 from core.tenancy.maintenance import for_each_tenant
@@ -116,4 +123,52 @@ def close_leave_year_task(self, *, tenant_id: str, job_id: str, actor_id: str) -
     except Exception as exc:
         # The job row is the only place a poller can learn this failed (as the exports do).
         logger.exception("year close job %s failed for tenant %s", job_id, tenant_id)
+        mark_failed(job=job, error=str(exc))
+
+
+@shared_task(base=TenantAwareTask, bind=True)
+def export_hr_report_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
+    """One §13 report as a file: the rows `GET /hr-reports/{kind}` builds, rebuilt here.
+
+    The scope is rebuilt too, from the requester under the key the enqueuing request was
+    admitted on (`scope_permission`, core/exports/scope.py), by the same builder, so the file
+    never covers more staff than the requester could read. A job without that key fails.
+    """
+    tenant = uuid.UUID(tenant_id)
+    job = claim_queued_job(tenant_id=tenant, job_id=job_id)
+    if job is None:
+        return
+    permission = job_scope_permission(job.payload)
+    if permission is None:
+        mark_failed(job=job, error=MISSING_SCOPE_PERMISSION)
+        return
+    try:
+        payload = job.payload
+        kind = payload["kind"]
+        fmt = payload["format"]
+        with tenant_atomic(tenant):
+            requester = User.objects.get(pk=payload["requested_by"])
+            rows = builders.build_rows(
+                kind,
+                filters=builders.ReportFilters.from_payload(payload["filters"]),
+                user=requester,
+                permission=permission,
+            )
+            data, mime_type, extension = tabular.render(
+                builders.tabular_rows(rows), fmt=fmt, title=builders.TITLES[kind]
+            )
+            file = create_ready_file(
+                tenant_id=tenant,
+                purpose=uploads.REPORT_EXPORT.key,
+                original_name=f"hr-{kind}.{extension}",
+                mime_type=mime_type,
+                data=data,
+                actor_id=uuid.UUID(actor_id),
+            )
+        mark_succeeded(
+            job=job, result={"result_file_id": str(file.pk), "rows": len(rows), "format": fmt}
+        )
+    except Exception as exc:
+        # The job row is the only place a poller can learn this failed.
+        logger.exception("HR report export job %s failed for tenant %s", job_id, tenant_id)
         mark_failed(job=job, error=str(exc))

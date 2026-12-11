@@ -30,12 +30,19 @@ from apps.attendance.models import (
     StaffAttendanceStatus,
 )
 from apps.staff_management.models import StaffDocument, StaffQualification
+from apps.staff_management.services import STAFF_SCOPE
 from core.audit.models import AuditLog
+from core.rbac.permissions import holds_key_for
+from core.tenancy.features import is_feature_enabled
 
 if TYPE_CHECKING:
     from apps.staff_management.models import Staff
 
 HistoryEvent = dict[str, Any]
+
+STAFF_FEATURE = "module.staff"
+QUALIFICATION_VIEW = "staff.qualification.view"
+DOCUMENT_VIEW = "staff.document.view"
 
 ATTENDANCE_MONTHS = 12
 
@@ -83,6 +90,23 @@ def timeline(staff: Staff, *, kinds: frozenset[str] = frozenset(KINDS)) -> list[
             )
         )
     return sorted(events, key=lambda event: (event["date"], KINDS.index(event["kind"])))
+
+
+def visible_kinds(user, staff: Staff) -> frozenset[str]:
+    """The kinds `user` may see for `staff`: never more than staff-management would show.
+
+    Qualification and document events need `module.staff` on and that record's own view key
+    for this staff member; with the module off, its endpoints answer 403 `module_disabled`.
+    Call it with the staff member's tenant bound (a request, or `tenant_atomic`), since the
+    flag's override is read under RLS (L130).
+    """
+    kinds = set(KINDS)
+    staff_on = is_feature_enabled(STAFF_FEATURE, tenant_id=staff.tenant_id)
+    if not staff_on or not holds_key_for(user, QUALIFICATION_VIEW, staff, **STAFF_SCOPE):
+        kinds.discard("qualification_added")
+    if not staff_on or not holds_key_for(user, DOCUMENT_VIEW, staff, **STAFF_SCOPE):
+        kinds.discard("document_added")
+    return frozenset(kinds)
 
 
 def _event(kind: str, date: datetime.date, **detail) -> HistoryEvent:

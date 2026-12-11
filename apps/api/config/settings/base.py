@@ -432,6 +432,10 @@ SPECTACULAR_SETTINGS = {
         "LeaveApprovalDecisionEnum": "apps.attendance.models.ApprovalDecision",
         # A staff leave `:bulk-approve` item's `outcome`, distinct from the two above.
         "StaffLeaveBulkOutcomeEnum": "apps.hr_leave.leave_requests.serializers.BULK_OUTCOMES",
+        # HR reports' generic field names (`view`, `exception`, `event`), named for their owner.
+        "HrReportCalendarViewEnum": "apps.hr_leave.reports.serializers.CALENDAR_VIEW_CHOICES",
+        "HrReportExceptionEnum": "apps.hr_leave.reports.serializers.EXCEPTION_CHOICES",
+        "HrReportHistoryEventEnum": "apps.hr_leave.reports.serializers.HISTORY_EVENT_CHOICES",
         "ReportCardStatusEnum": "apps.examinations.models.ReportCardStatus",
         "QuestionBankStatusEnum": "apps.examinations.models.QuestionBankStatus",
         "QuestionTypeEnum": "apps.examinations.models.QuestionType",

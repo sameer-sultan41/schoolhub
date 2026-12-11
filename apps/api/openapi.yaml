@@ -7214,6 +7214,127 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/hr-reports/{kind}:
+    get:
+      operationId: hr_reports_retrieve
+      description: One §13 report's rows, covering only the staff the caller reaches
+        under this key.
+      summary: Run an HR report
+      parameters:
+      - in: query
+        name: campus
+        schema:
+          type: string
+          format: uuid
+        description: Only staff of this campus.
+      - in: query
+        name: department
+        schema:
+          type: string
+          format: uuid
+        description: Only staff of this department.
+      - in: query
+        name: designation
+        schema:
+          type: string
+          format: uuid
+        description: Only staff with this designation.
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+        description: Required, except for staff-history.
+      - in: path
+        name: kind
+        schema:
+          type: string
+          enum:
+          - absence-calendar
+          - attendance-exceptions
+          - leave-balance
+          - leave-register
+          - lop
+          - staff-history
+        required: true
+      - in: query
+        name: leave_type
+        schema:
+          type: string
+          format: uuid
+        description: Only this leave type (the leave and LOP kinds).
+      - in: query
+        name: staff
+        schema:
+          type: string
+          format: uuid
+        description: 'staff-history only, and required there: the person.'
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: Required, except for staff-history.
+      - in: query
+        name: view
+        schema:
+          enum:
+          - daily
+          - weekly
+          type: string
+          default: daily
+          minLength: 1
+        description: |-
+          absence-calendar only: one row per person per day, or per Monday-Sunday week.
+
+          * `daily` - daily
+          * `weekly` - weekly
+      tags:
+      - hr-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HrReportRow'
+          description: The report's rows, each carrying the report's `kind`; `meta.kind`
+            and `meta.row_count`. Over the inline ceiling, a 202 and a CSV job instead.
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/hr-reports/{kind}:export:
+    post:
+      operationId: hr_reports_:export_create
+      description: 'Always a job, however small: §4 keys export separately from reading.'
+      summary: Export an HR report as CSV, XLSX or PDF
+      parameters:
+      - in: path
+        name: kind
+        schema:
+          type: string
+          enum:
+          - absence-calendar
+          - attendance-exceptions
+          - leave-balance
+          - leave-register
+          - lop
+          - staff-history
+        required: true
+      tags:
+      - hr-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrReportExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
   /api/v1/hr-settings:
     get:
       operationId: hr_settings_retrieve
@@ -20424,6 +20545,66 @@ components:
       - by_feature
       - month_tokens
       - monthly_limit
+    AbsenceCalendarReportRow:
+      type: object
+      properties:
+        staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+        employee_number:
+          type: string
+          readOnly: true
+        staff_name:
+          type: string
+          readOnly: true
+        department_name:
+          type: string
+          readOnly: true
+          nullable: true
+        designation_name:
+          type: string
+          readOnly: true
+          nullable: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/AbsenceCalendarReportRowKindEnum'
+          readOnly: true
+        date_from:
+          type: string
+          format: date
+          readOnly: true
+          description: The day, or the week's Monday.
+        date_to:
+          type: string
+          format: date
+          readOnly: true
+          description: The day, or the week's Sunday.
+        days_out:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          readOnly: true
+        leave_types:
+          type: string
+          readOnly: true
+          description: Comma-separated type names.
+      required:
+      - date_from
+      - date_to
+      - days_out
+      - department_name
+      - designation_name
+      - employee_number
+      - kind
+      - leave_types
+      - staff_id
+      - staff_name
+    AbsenceCalendarReportRowKindEnum:
+      enum:
+      - absence-calendar
+      type: string
+      description: '* `absence-calendar` - absence-calendar'
     AcademicSession:
       type: object
       properties:
@@ -20951,6 +21132,71 @@ components:
       description: |-
         * `student` - Student
         * `staff` - Staff
+    AttendanceExceptionReportRow:
+      type: object
+      properties:
+        staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+        employee_number:
+          type: string
+          readOnly: true
+        staff_name:
+          type: string
+          readOnly: true
+        department_name:
+          type: string
+          readOnly: true
+          nullable: true
+        designation_name:
+          type: string
+          readOnly: true
+          nullable: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/AttendanceExceptionReportRowKindEnum'
+          readOnly: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+        exception:
+          allOf:
+          - $ref: '#/components/schemas/HrReportExceptionEnum'
+          readOnly: true
+        minutes:
+          type: integer
+          readOnly: true
+          nullable: true
+          description: Minutes late or early; null for an absence.
+        check_in_time:
+          type: string
+          format: time
+          readOnly: true
+          nullable: true
+        check_out_time:
+          type: string
+          format: time
+          readOnly: true
+          nullable: true
+      required:
+      - check_in_time
+      - check_out_time
+      - date
+      - department_name
+      - designation_name
+      - employee_number
+      - exception
+      - kind
+      - minutes
+      - staff_id
+      - staff_name
+    AttendanceExceptionReportRowKindEnum:
+      enum:
+      - attendance-exceptions
+      type: string
+      description: '* `attendance-exceptions` - attendance-exceptions'
     AttendanceImportRequest:
       type: object
       description: |-
@@ -25342,6 +25588,107 @@ components:
       - id
       - name
       - updated_at
+    HrReportCalendarViewEnum:
+      enum:
+      - daily
+      - weekly
+      type: string
+      description: |-
+        * `daily` - daily
+        * `weekly` - weekly
+    HrReportExceptionEnum:
+      enum:
+      - late
+      - early_departure
+      - uninformed_absence
+      type: string
+      description: |-
+        * `late` - late
+        * `early_departure` - early_departure
+        * `uninformed_absence` - uninformed_absence
+    HrReportExport:
+      type: object
+      description: '`POST /hr-reports/{kind}:export`: the same filters, and the file
+        format.'
+      properties:
+        start_date:
+          type: string
+          format: date
+          description: Required, except for staff-history.
+        end_date:
+          type: string
+          format: date
+          description: Required, except for staff-history.
+        campus:
+          type: string
+          format: uuid
+          description: Only staff of this campus.
+        department:
+          type: string
+          format: uuid
+          description: Only staff of this department.
+        designation:
+          type: string
+          format: uuid
+          description: Only staff with this designation.
+        leave_type:
+          type: string
+          format: uuid
+          description: Only this leave type (the leave and LOP kinds).
+        staff:
+          type: string
+          format: uuid
+          description: 'staff-history only, and required there: the person.'
+        view:
+          allOf:
+          - $ref: '#/components/schemas/HrReportCalendarViewEnum'
+          default: daily
+          description: |-
+            absence-calendar only: one row per person per day, or per Monday-Sunday week.
+
+            * `daily` - daily
+            * `weekly` - weekly
+        format:
+          allOf:
+          - $ref: '#/components/schemas/FormatEnum'
+          default: csv
+    HrReportHistoryEventEnum:
+      enum:
+      - joined
+      - designation_changed
+      - department_changed
+      - qualification_added
+      - document_added
+      - leave_approved
+      - attendance_month
+      - exited
+      type: string
+      description: |-
+        * `joined` - joined
+        * `designation_changed` - designation_changed
+        * `department_changed` - department_changed
+        * `qualification_added` - qualification_added
+        * `document_added` - document_added
+        * `leave_approved` - leave_approved
+        * `attendance_month` - attendance_month
+        * `exited` - exited
+    HrReportRow:
+      oneOf:
+      - $ref: '#/components/schemas/LeaveBalanceReportRow'
+      - $ref: '#/components/schemas/LeaveRegisterReportRow'
+      - $ref: '#/components/schemas/AbsenceCalendarReportRow'
+      - $ref: '#/components/schemas/AttendanceExceptionReportRow'
+      - $ref: '#/components/schemas/LopReportRow'
+      - $ref: '#/components/schemas/StaffHistoryReportRow'
+      discriminator:
+        propertyName: kind
+        mapping:
+          leave-balance: '#/components/schemas/LeaveBalanceReportRow'
+          leave-register: '#/components/schemas/LeaveRegisterReportRow'
+          absence-calendar: '#/components/schemas/AbsenceCalendarReportRow'
+          attendance-exceptions: '#/components/schemas/AttendanceExceptionReportRow'
+          lop: '#/components/schemas/LopReportRow'
+          staff-history: '#/components/schemas/StaffHistoryReportRow'
     HrSettings:
       type: object
       description: '`GET /hr-settings`: the effective values, defaults applied.'
@@ -25794,6 +26141,108 @@ components:
       required:
       - delta
       - reason
+    LeaveBalanceReportRow:
+      type: object
+      properties:
+        staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+        employee_number:
+          type: string
+          readOnly: true
+        staff_name:
+          type: string
+          readOnly: true
+        department_name:
+          type: string
+          readOnly: true
+          nullable: true
+        designation_name:
+          type: string
+          readOnly: true
+          nullable: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/LeaveBalanceReportRowKindEnum'
+          readOnly: true
+        balance_id:
+          type: string
+          format: uuid
+          readOnly: true
+        leave_type_id:
+          type: string
+          format: uuid
+          readOnly: true
+        leave_type_name:
+          type: string
+          readOnly: true
+        period_start:
+          type: string
+          format: date
+          readOnly: true
+        period_end:
+          type: string
+          format: date
+          readOnly: true
+        entitled_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          readOnly: true
+        carried_forward_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          readOnly: true
+        adjustment_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          readOnly: true
+        used_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          readOnly: true
+        pending_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          readOnly: true
+        available_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          readOnly: true
+        overdrawn:
+          type: boolean
+          readOnly: true
+          description: Used and held days exceed the entitlement and carry.
+      required:
+      - adjustment_days
+      - available_days
+      - balance_id
+      - carried_forward_days
+      - department_name
+      - designation_name
+      - employee_number
+      - entitled_days
+      - kind
+      - leave_type_id
+      - leave_type_name
+      - overdrawn
+      - pending_days
+      - period_end
+      - period_start
+      - staff_id
+      - staff_name
+      - used_days
+    LeaveBalanceReportRowKindEnum:
+      enum:
+      - leave-balance
+      type: string
+      description: '* `leave-balance` - leave-balance'
     LeaveDecision:
       type: object
       description: |-
@@ -25908,6 +26357,134 @@ components:
       - leave_type_name
       - name
       - updated_at
+    LeaveRegisterApproval:
+      type: object
+      properties:
+        level:
+          type: integer
+          readOnly: true
+        decision:
+          allOf:
+          - $ref: '#/components/schemas/LeaveApprovalDecisionEnum'
+          readOnly: true
+        approver_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        approver_name:
+          type: string
+          readOnly: true
+          nullable: true
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - approver_id
+      - approver_name
+      - decided_at
+      - decision
+      - level
+    LeaveRegisterReportRow:
+      type: object
+      properties:
+        staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+        employee_number:
+          type: string
+          readOnly: true
+        staff_name:
+          type: string
+          readOnly: true
+        department_name:
+          type: string
+          readOnly: true
+          nullable: true
+        designation_name:
+          type: string
+          readOnly: true
+          nullable: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/LeaveRegisterReportRowKindEnum'
+          readOnly: true
+        leave_request_id:
+          type: string
+          format: uuid
+          readOnly: true
+        leave_type_id:
+          type: string
+          format: uuid
+          readOnly: true
+        leave_type_name:
+          type: string
+          readOnly: true
+        is_paid:
+          type: boolean
+          readOnly: true
+        start_date:
+          type: string
+          format: date
+          readOnly: true
+        end_date:
+          type: string
+          format: date
+          readOnly: true
+        day_part:
+          allOf:
+          - $ref: '#/components/schemas/DayPartEnum'
+          readOnly: true
+        days_count:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,1})?$
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AttendanceCorrectionStatusEnum'
+          readOnly: true
+        submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        approvals:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeaveRegisterApproval'
+          readOnly: true
+      required:
+      - approvals
+      - day_part
+      - days_count
+      - decided_at
+      - department_name
+      - designation_name
+      - employee_number
+      - end_date
+      - is_paid
+      - kind
+      - leave_request_id
+      - leave_type_id
+      - leave_type_name
+      - staff_id
+      - staff_name
+      - start_date
+      - status
+      - submitted_at
+    LeaveRegisterReportRowKindEnum:
+      enum:
+      - leave-register
+      type: string
+      description: '* `leave-register` - leave-register'
     LeaveReportRow:
       type: object
       description: '`reports.leave_report`: one student leave request overlapping
@@ -26369,6 +26946,41 @@ components:
       oneOf:
       - $ref: '#/components/schemas/SignedInResponse'
       - $ref: '#/components/schemas/MfaChallengeResponse'
+    LopReportRow:
+      type: object
+      properties:
+        staff_id:
+          type: string
+          format: uuid
+        employee_number:
+          type: string
+        full_name:
+          type: string
+        unpaid_days:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+        request_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/LopReportRowKindEnum'
+          readOnly: true
+      required:
+      - employee_number
+      - full_name
+      - kind
+      - request_ids
+      - staff_id
+      - unpaid_days
+    LopReportRowKindEnum:
+      enum:
+      - lop
+      type: string
+      description: '* `lop` - lop'
     LopRow:
       type: object
       properties:
@@ -36394,6 +37006,34 @@ components:
           leave_approved: '#/components/schemas/StaffLeaveApprovedEvent'
           attendance_month: '#/components/schemas/StaffAttendanceMonthEvent'
           exited: '#/components/schemas/StaffExitedEvent'
+    StaffHistoryReportRow:
+      type: object
+      properties:
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/StaffHistoryReportRowKindEnum'
+          readOnly: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+        event:
+          allOf:
+          - $ref: '#/components/schemas/HrReportHistoryEventEnum'
+          readOnly: true
+        detail:
+          readOnly: true
+          description: The event's detail, typed per event in `GET /staff/{id}/history`.
+      required:
+      - date
+      - detail
+      - event
+      - kind
+    StaffHistoryReportRowKindEnum:
+      enum:
+      - staff-history
+      type: string
+      description: '* `staff-history` - staff-history'
     StaffImportRequest:
       type: object
       description: |-
