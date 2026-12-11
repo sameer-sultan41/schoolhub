@@ -121,7 +121,9 @@ class HrReportTestCase(HrAPITestCase):
         response = self.client.get(url(kind), {**JANUARY, **params})
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         body = response.json()
-        self.assertEqual(body["meta"], {"kind": kind, "row_count": len(body["data"])})
+        # The renderer also adds `meta.request_id`; these two are the report's own.
+        self.assertEqual(body["meta"]["kind"], kind)
+        self.assertEqual(body["meta"]["row_count"], len(body["data"]))
         for row in body["data"]:
             self.assertEqual(row["kind"], kind)
         return body["data"]
