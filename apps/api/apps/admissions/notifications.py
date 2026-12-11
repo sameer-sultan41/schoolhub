@@ -336,19 +336,18 @@ catalog.register(
     variables=_TRACKING_LINK_VARS,
     description="Emails the applicant a single-use link back to their tracking page (D5).",
 )
-for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
-    templates.register(
-        TRACKING_LINK,
-        channel=_channel,
-        subject="Your link to application {{ application.number }}",
-        body=(
-            "Open this link to see the application for {{ applicant.name }} "
-            "(application {{ application.number }}) at {{ school.name }}: "
-            "{{ tracking.link }} It works once, for {{ tracking.minutes }} minutes. If you did "
-            "not ask for it, ignore this email."
-        ),
-        variables=_TRACKING_LINK_VARS,
-    )
+templates.register(
+    TRACKING_LINK,
+    channel=NotificationChannel.EMAIL,
+    subject="Your link to application {{ application.number }}",
+    body=(
+        "Open this link to see the application for {{ applicant.name }} "
+        "(application {{ application.number }}) at {{ school.name }}: "
+        "{{ tracking.link }} It works once, for {{ tracking.minutes }} minutes. If you did "
+        "not ask for it, ignore this email."
+    ),
+    variables=_TRACKING_LINK_VARS,
+)
 
 
 def _owner_or_front_desk(tenant_id, owner_id) -> list[Recipient]:

@@ -9,6 +9,7 @@ public rules (an open campaign, draft-only edits, the allow-listed view) live he
 from __future__ import annotations
 
 import datetime
+import secrets
 import uuid
 from dataclasses import dataclass
 from decimal import Decimal
@@ -43,10 +44,12 @@ from apps.admissions.models import (
     InterviewStatus,
     SubmittedVia,
 )
+from apps.admissions.numbering import application_number_pattern
 from apps.school_organization.models import Class
 from core.api.exceptions import Conflict
 from core.audit.services import record_system_audit
 from core.tenancy.models import Tenant
+from core.tenancy.numbering import render_pattern
 
 #: The enquiry fields the public form may set; the rest are staff-only.
 ENQUIRY_FIELDS = ("enquirer_name", "phone", "email", "child_name", "child_dob", "message")
@@ -306,6 +309,18 @@ def create_public_application(*, tenant: Tenant, data: dict, submit: bool) -> Ap
     if submit:
         application = submit_public_application(application)
     return application
+
+
+def decoy_receipt(tenant: Tenant, *, submit: bool) -> tuple[dict, str]:
+    """What a bot that filled the honeypot gets: a number in the school's own pattern and a
+    random token, so the answer looks like a real one. Nothing is stored or reserved."""
+    number = render_pattern(
+        application_number_pattern(tenant_id=tenant.pk),
+        seq=secrets.randbelow(90000) + 10000,
+        on_date=tenant.local_date(),
+    )
+    status = ApplicationStatus.SUBMITTED if submit else ApplicationStatus.DRAFT
+    return {"application_no": number, "status": status}, secrets.token_urlsafe(32)
 
 
 @transaction.atomic
