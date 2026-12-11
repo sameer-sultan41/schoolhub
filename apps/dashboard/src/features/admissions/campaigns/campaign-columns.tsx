@@ -3,9 +3,8 @@
 import { useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Badge, Button, DataGridColumnHeader, Skeleton } from "@schoolhub/ui";
+import { Badge, DataGridColumnHeader, Skeleton } from "@schoolhub/ui";
 import { Ban, Copy, Globe, Pencil } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 
 import { EMPTY_VALUE } from "@/lib/constants";
 import { formatDate } from "@/lib/helpers";
@@ -17,6 +16,7 @@ import {
 } from "@/services/modules/admissions/campaigns/campaigns-helper";
 import { CAMPAIGN_STATUS_STYLE } from "@/features/admissions/admissions-labels";
 import { AdmissionsStatusBadge } from "@/features/admissions/admissions-status-badge";
+import { RowIconButton } from "@/features/admissions/row-icon-button";
 
 /** What the viewer may do, and the handlers for it; the handlers must be `useCallback`-stable,
  * since the columns are memoized on them. */
@@ -28,33 +28,6 @@ export interface CampaignRowActions {
   onPublish: (record: AdmissionCampaignRecord) => void;
   onClose: (record: AdmissionCampaignRecord) => void;
   onClone: (record: AdmissionCampaignRecord) => void;
-}
-
-/** One icon button of a row; its label names the row, so a screen-reader user tabbing down the
- * table hears which campaign it acts on. */
-function RowButton({
-  label,
-  icon: Icon,
-  onClick,
-}: {
-  label: string;
-  icon: LucideIcon;
-  onClick: () => void;
-}) {
-  return (
-    <Button
-      variant="primary"
-      appearance="light"
-      mode="icon"
-      shape="circle"
-      size="sm"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-    >
-      <Icon className="size-4" aria-hidden="true" />
-    </Button>
-  );
 }
 
 /**
@@ -149,7 +122,7 @@ export function useCampaignColumns(
           return (
             <div className="flex items-center gap-1">
               {canUpdate && live && (
-                <RowButton
+                <RowIconButton
                   label={t("actions.editRow", { name })}
                   icon={Pencil}
                   onClick={() => {
@@ -158,7 +131,7 @@ export function useCampaignColumns(
                 />
               )}
               {canPublish && canPublishCampaign(record) && (
-                <RowButton
+                <RowIconButton
                   label={t("actions.publishRow", { name })}
                   icon={Globe}
                   onClick={() => {
@@ -167,7 +140,7 @@ export function useCampaignColumns(
                 />
               )}
               {canUpdate && live && (
-                <RowButton
+                <RowIconButton
                   label={t("actions.closeRow", { name })}
                   icon={Ban}
                   onClick={() => {
@@ -176,7 +149,7 @@ export function useCampaignColumns(
                 />
               )}
               {canCreate && (
-                <RowButton
+                <RowIconButton
                   label={t("actions.cloneRow", { name })}
                   icon={Copy}
                   onClick={() => {

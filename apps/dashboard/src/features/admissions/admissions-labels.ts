@@ -3,6 +3,7 @@ import type {
   AdmissionDecisionStatus,
   AdmissionDocumentType,
   ApplicationStatus,
+  EnquirySource,
   EnquiryStatus,
   FormFieldType,
   InterviewStatus,
@@ -43,6 +44,15 @@ export const ENQUIRY_STATUS_STYLE: StatusStyle<EnquiryStatus> = {
     closed: "status.enquiry.closed",
   },
   variants: { new: "info", contacted: "primary", converted: "success", closed: "outline" },
+};
+
+export const ENQUIRY_SOURCE_LABEL_KEY: Readonly<Record<EnquirySource, string>> = {
+  website: "sources.website",
+  walk_in: "sources.walk_in",
+  phone: "sources.phone",
+  referral: "sources.referral",
+  event: "sources.event",
+  other: "sources.other",
 };
 
 export const LEAD_STAGE_STYLE: StatusStyle<LeadStage> = {

@@ -1,9 +1,16 @@
+import { MAX_PAGE_SIZE } from "@schoolhub/api-client";
 import { FILTER_ALL } from "@/lib/constants";
 import { isUuid } from "@/lib/helpers";
-import type { AdmissionCampaignStatus } from "./campaigns-type";
+import type { AdmissionCampaignQuery, AdmissionCampaignStatus } from "./campaigns-type";
 
 /** The admission campaigns' constants. Reads live under `ADMISSIONS_QUERY_MODULE`. */
 export const CAMPAIGNS_RESOURCE = "campaigns";
+
+/** The open campaigns a picker lists (convert a lead): one full page, as a school runs few. */
+export const OPEN_CAMPAIGNS_QUERY = {
+  status: "open",
+  pageSize: MAX_PAGE_SIZE,
+} as const satisfies AdmissionCampaignQuery;
 
 /** Every campaign status, keyed so the compiler checks the set against the generated enum. */
 const CAMPAIGN_STATUS_SET: Record<AdmissionCampaignStatus, true> = {

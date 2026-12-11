@@ -34,7 +34,6 @@ export const LEADS_SORT_FIELD: Readonly<Record<string, string>> = {
   student_name: "student_name",
   stage: "stage",
   next_follow_up_at: "next_follow_up_at",
-  created_at: "created_at",
 };
 export const LEADS_SORTABLE_IDS = Object.keys(LEADS_SORT_FIELD);
 /** The queue works soonest follow-up first (D4), as the API sorts by default. */
@@ -44,6 +43,17 @@ export const LEADS_DEFAULT_SORTING: { id: string; desc: boolean }[] = [
 
 /** The table's row-actions column id: hidden for a viewer with no lead action. */
 export const LEADS_ACTIONS_COLUMN_ID = "actions";
+
+/** The table's columns a viewer may hide, by id, in order. Fixed, so the list state can read
+ * them before the columns are built (those need the fetched page's time, for "overdue"). */
+export const LEAD_COLUMN_IDS = {
+  student: "student_name",
+  guardian: "guardian",
+  phone: "phone",
+  stage: "stage",
+  followUp: "next_follow_up_at",
+} as const;
+export const LEADS_HIDEABLE_IDS: readonly string[] = Object.values(LEAD_COLUMN_IDS);
 
 const LEAD_STAGE_FILTER_VALUES: readonly string[] = [FILTER_ALL, ...LEAD_STAGES];
 

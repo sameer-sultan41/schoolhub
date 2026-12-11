@@ -74,10 +74,19 @@ function renderScreen() {
   return userEvent.setup();
 }
 
+/** Opens quick capture once the viewer's keys have loaded (the button is disabled until then). */
+async function openCapture(user: ReturnType<typeof userEvent.setup>) {
+  const button = await screen.findByRole("button", { name: "New enquiry" });
+  await waitFor(() => {
+    expect(button).toBeEnabled();
+  });
+  await user.click(button);
+  return screen.findByRole("dialog", { name: "New enquiry" });
+}
+
 /** Opens quick capture and fills the two required fields. */
 async function captureWalkIn(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole("button", { name: "New enquiry" }));
-  const dialog = await screen.findByRole("dialog", { name: "New enquiry" });
+  const dialog = await openCapture(user);
   await user.type(within(dialog).getByLabelText("Parent or guardian name"), "Sara Khan");
   await user.type(within(dialog).getByLabelText("Phone"), "0300 1234567");
   return dialog;
@@ -109,8 +118,7 @@ describe("enquiry quick capture", () => {
 
   it("refuses a capture with no phone", async () => {
     const user = renderScreen();
-    await user.click(await screen.findByRole("button", { name: "New enquiry" }));
-    const dialog = await screen.findByRole("dialog", { name: "New enquiry" });
+    const dialog = await openCapture(user);
     await user.type(within(dialog).getByLabelText("Parent or guardian name"), "Sara Khan");
 
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
