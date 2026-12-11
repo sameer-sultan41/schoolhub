@@ -14,3 +14,15 @@ STAFF_LEAVE_ATTACHMENT = registry.register(
     module_gated=True,
     portal_uploadable=False,
 )
+
+# A generated §13 HR report. Server-written by the export job, never client-uploaded.
+REPORT_EXPORT = registry.register(
+    "hr.report-export",
+    "A generated §13 HR and leave report (CSV, XLSX or PDF).",
+    mime_types={
+        "text/csv",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/pdf",
+    },
+    max_size_bytes=50 * MEGABYTE,
+)

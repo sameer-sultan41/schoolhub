@@ -434,6 +434,10 @@ SPECTACULAR_SETTINGS = {
         "LeaveApprovalDecisionEnum": "apps.attendance.models.ApprovalDecision",
         # A staff leave `:bulk-approve` item's `outcome`, distinct from the two above.
         "StaffLeaveBulkOutcomeEnum": "apps.hr_leave.leave_requests.serializers.BULK_OUTCOMES",
+        # HR reports' generic field names (`view`, `exception`, `event`), named for their owner.
+        "HrReportCalendarViewEnum": "apps.hr_leave.reports.serializers.CALENDAR_VIEW_CHOICES",
+        "HrReportExceptionEnum": "apps.hr_leave.reports.serializers.EXCEPTION_CHOICES",
+        "HrReportHistoryEventEnum": "apps.hr_leave.reports.serializers.HISTORY_EVENT_CHOICES",
         "ReportCardStatusEnum": "apps.examinations.models.ReportCardStatus",
         "QuestionBankStatusEnum": "apps.examinations.models.QuestionBankStatus",
         "QuestionTypeEnum": "apps.examinations.models.QuestionType",
@@ -705,6 +709,17 @@ CELERY_BEAT_SCHEDULE = {
     "hr-leave-close-years": {
         "task": "apps.hr_leave.tasks.close_leave_years",
         "schedule": crontab(hour="4", minute="50"),
+    },
+    # Escalation and coverage notices: early, so approvers and managers see them at the start
+    # of the working day (UTC, like every entry here). Each runs once a day, so a due day
+    # notifies once.
+    "hr-leave-escalations": {
+        "task": "apps.hr_leave.tasks.remind_pending_leave",
+        "schedule": crontab(hour="5", minute="0"),
+    },
+    "hr-leave-coverage": {
+        "task": "apps.hr_leave.tasks.notify_leave_coverage",
+        "schedule": crontab(hour="5", minute="10"),
     },
     # Early morning, so a teacher meets §12's reminder at the start of a working
     # day rather than the end of one. The lead time is
