@@ -647,6 +647,7 @@
 
 - **Mistake.** The announcement and notice forms prefilled a saved class audience and sent `audience_filter` on every `PATCH`. A class deactivated since then is not in the picker's active list, and the server answers an id it cannot find with `404` (G5), so a title fix failed with an error the author could not clear (PR #210 review).
 - **Check.** When an edit form prefills ids that point at other records (classes, sections, campuses), compare them with the list the picker loads: show how many no longer resolve, drop them on any change, and send the field only when the user changed it (L72). Test it with a saved id missing from the mocked list: an unrelated edit's body omits the field, and a changed one carries only live ids.
+- **Again.** The admissions campaign form (PR #221) sent its whole body on every edit, so a campaign holding a deactivated target class refused even a seats-only change (422). For a form with many such fields, build the PATCH from `formState.dirtyFields` (read it during render: it is a proxy) and keep each saved id that no longer resolves visible, ticked, so it can be unticked (`buildCampaignUpdateInput`, `campaign-target-fields.tsx`).
 
 ### L93. A page test mocks the shell's `Container`
 

@@ -31,8 +31,12 @@ jest.mock("@schoolhub/api-client", () => {
 describe("Services", () => {
   it("aggregates every domain, each action a real function", () => {
     expect(Object.keys(Services).sort()).toEqual([
+      "admissionCampaigns",
+      "admissionDecisions",
       "admitCards",
       "announcements",
+      "applicationDocuments",
+      "applications",
       "attendanceCorrections",
       "attendanceReports",
       "attendanceSettings",
@@ -45,6 +49,7 @@ describe("Services", () => {
       "dashboard",
       "deliveryLogs",
       "discounts",
+      "enquiries",
       "examReports",
       "examResults",
       "examSchedules",
@@ -62,7 +67,9 @@ describe("Services", () => {
       "galleryAlbums",
       "gradingScales",
       "guardians",
+      "interviews",
       "jobs",
+      "leads",
       "leaveRequests",
       "ledgerAccounts",
       "ledgerEntries",

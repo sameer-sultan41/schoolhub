@@ -1,3 +1,5 @@
+import { FORM_FIELD_KEY_MAX } from "@/services/shared/admissions-form";
+
 /**
  * Every regex pattern this app uses, named and documented once — the same reasoning as
  * ADR-0014's "no hardcoded values", applied to patterns instead of strings/numbers. A
@@ -26,6 +28,11 @@ export const Regex = {
   /** A news, event or album slug: one lowercase segment of letters and digits joined by single
    * hyphens (`website_cms/constants.py::CONTENT_SLUG_PATTERN`). */
   WEBSITE_CONTENT_SLUG: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+  /** An admission form field's key: lower-case snake_case, up to `FORM_FIELD_KEY_MAX`
+   * characters (mirrors `KEY_PATTERN`, `apps/api/apps/admissions/form_schema.py`, D12). */
+  ADMISSION_FORM_FIELD_KEY: new RegExp(`^[a-z][a-z0-9_]{0,${FORM_FIELD_KEY_MAX - 1}}$`),
+  /** A money amount as a `numeric(12,2)` column takes it: up to 10 whole digits and 2 decimals. */
+  MONEY_AMOUNT: /^\d{1,10}(\.\d{1,2})?$/,
   /** A combining mark (an accent after NFKD), dropped from a slug. Global: use with `replace`. */
   COMBINING_MARKS: /\p{M}/gu,
   /** Every run of characters a slug cannot hold. Global: use with `replace`. */
