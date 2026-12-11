@@ -9,6 +9,7 @@ public rules (an open campaign, draft-only edits, the allow-listed view) live he
 from __future__ import annotations
 
 import datetime
+import secrets
 import uuid
 from dataclasses import dataclass
 from decimal import Decimal
@@ -16,9 +17,11 @@ from decimal import Decimal
 from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework import status as http_status
+from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.admissions.admission_decisions.services import OfferAlreadyConfirmed, confirm_offer
+from apps.admissions.application_documents.services import assert_upload_room, attach_document
 from apps.admissions.applications.services import (
     clean_form_data,
     create_application,
@@ -33,20 +36,27 @@ from apps.admissions.models import (
     AdmissionDecision,
     Application,
     ApplicationDocument,
+    ApplicationDocumentUpload,
     ApplicationStatus,
     CampaignStatus,
     DecisionOutcome,
     DecisionStatus,
+    DocumentType,
     Enquiry,
     EnquirySource,
     Interview,
     InterviewStatus,
     SubmittedVia,
 )
+from apps.admissions.numbering import application_number_pattern
+from apps.admissions.uploads import APPLICATION_DOCUMENT
 from apps.school_organization.models import Class
-from core.api.exceptions import Conflict
+from core.api.exceptions import CodedAPIException, Conflict, DomainRuleViolation
 from core.audit.services import record_system_audit
+from core.files.models import File
+from core.files.services import confirm_upload, create_upload
 from core.tenancy.models import Tenant
+from core.tenancy.numbering import render_pattern
 
 #: The enquiry fields the public form may set; the rest are staff-only.
 ENQUIRY_FIELDS = ("enquirer_name", "phone", "email", "child_name", "child_dob", "message")
@@ -308,6 +318,18 @@ def create_public_application(*, tenant: Tenant, data: dict, submit: bool) -> Ap
     return application
 
 
+def decoy_receipt(tenant: Tenant, *, submit: bool) -> tuple[dict, str]:
+    """What a bot that filled the honeypot gets: a number in the school's own pattern and a
+    random token, so the answer looks like a real one. Nothing is stored or reserved."""
+    number = render_pattern(
+        application_number_pattern(tenant_id=tenant.pk),
+        seq=secrets.randbelow(90000) + 10000,
+        on_date=tenant.local_date(),
+    )
+    status = ApplicationStatus.SUBMITTED if submit else ApplicationStatus.DRAFT
+    return {"application_no": number, "status": status}, secrets.token_urlsafe(32)
+
+
 @transaction.atomic
 def update_public_application(*, application: Application, data: dict) -> Application:
     """The applicant may edit only a draft; after submitting, the school corrects it."""
@@ -367,3 +389,126 @@ def withdraw_public_application(*, application: Application, reason: str) -> App
         context={"via": "public_website", "reason": reason},
     )
     return application
+
+
+# ---- document uploads (D6, ADR-0043) ---------------------------------------
+
+#: The states in which an applicant may still upload; from a decision on, the school decides.
+UPLOAD_STATUSES = frozenset(
+    {
+        ApplicationStatus.DRAFT,
+        ApplicationStatus.SUBMITTED,
+        ApplicationStatus.UNDER_REVIEW,
+        ApplicationStatus.DOCUMENTS_PENDING,
+    }
+)
+
+
+class UploadMissing(CodedAPIException):
+    """`:confirm` found no object, or not the declared one, at the slot's key: the S3 POST
+    failed or never ran. The slot stays open, so the applicant can post and confirm again."""
+
+    status_code = http_status.HTTP_409_CONFLICT
+    default_detail = "The file has not arrived yet; upload it again, then confirm."
+    default_code = "upload_missing"
+
+
+def _locked_for_upload(application: Application) -> Application:
+    """The application under `SELECT ... FOR UPDATE` (the caps' count-then-insert lock), open
+    for uploads; 409 otherwise."""
+    locked = (
+        Application.objects.select_for_update(of=("self",))
+        .select_related("admission_campaign")
+        .get(pk=application.pk)
+    )
+    if locked.status not in UPLOAD_STATUSES:
+        raise Conflict("Documents can no longer be uploaded for this application.")
+    return locked
+
+
+@transaction.atomic
+def start_document_upload(
+    *,
+    application: Application,
+    document_type: str,
+    title: str,
+    original_name: str,
+    mime_type: str,
+    size_bytes: int,
+) -> tuple[ApplicationDocumentUpload, dict]:
+    """A pending File and its slot, with the S3 POST policy for the browser.
+
+    The type must be on the campaign's checklist, or `other` with a title. Type and size are
+    core's purpose allow-list (`create_upload`); the caps count live pending slots too.
+    """
+    application = _locked_for_upload(application)
+    allowed = {*(application.admission_campaign.required_documents or []), DocumentType.OTHER}
+    if document_type not in allowed:
+        raise ValidationError(
+            {"document_type": "This campaign does not ask for that document; use `other`."}
+        )
+    title = title.strip()
+    if document_type == DocumentType.OTHER and not title:
+        raise ValidationError({"title": "Name the document."})
+    assert_upload_room(application, document_type)
+    file, upload = create_upload(
+        tenant_id=application.tenant_id,
+        purpose=APPLICATION_DOCUMENT.key,
+        original_name=original_name,
+        mime_type=mime_type,
+        size_bytes=size_bytes,
+        actor_id=None,
+        presign="post",
+    )
+    slot = ApplicationDocumentUpload.objects.create(
+        tenant_id=application.tenant_id,
+        application=application,
+        file=file,
+        document_type=document_type,
+        title=title,
+    )
+    return slot, upload
+
+
+@transaction.atomic
+def confirm_document_upload(
+    *, application: Application, upload_id: uuid.UUID
+) -> ApplicationDocument:
+    """HEAD the object (`confirm_upload`), then attach the `pending` document, together.
+
+    Another application's slot, or one of a deleted application, is 404. A slot the sweep
+    expired is 409, whether it ran before this request or between the load and the write
+    (`confirm_upload`'s conditional update). A missing object is 409 `upload_missing`,
+    mapped here from core's refusal so `confirm_upload`'s other callers are unchanged. A
+    second confirm after a lost response returns the document the first one made.
+    """
+    slot = (
+        ApplicationDocumentUpload.objects.alive()
+        .filter(pk=upload_id, application=application)
+        .first()
+    )
+    if slot is None:
+        raise NotFound
+    # Locked first, so a concurrent confirm of the same slot waits and then finds the document.
+    application = _locked_for_upload(application)
+    file = File.objects.alive().filter(pk=slot.file_id).first()
+    if file is None:
+        raise Conflict("This upload expired; start it again.")
+    done = ApplicationDocument.objects.alive().filter(file=file).first()
+    if done is not None:
+        return done
+    try:
+        file = confirm_upload(file=file, actor_id=None)
+    except DomainRuleViolation as refused:
+        raise UploadMissing from refused
+    document = attach_document(
+        application=application,
+        document_type=slot.document_type,
+        file=file,
+        actor_id=None,
+        title=slot.title,
+    )
+    record_system_audit(
+        application.tenant_id, "create", document, context={"via": "public_website"}
+    )
+    return document

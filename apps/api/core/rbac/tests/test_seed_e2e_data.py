@@ -257,6 +257,18 @@ class SeedE2EDataTests(TestCase):
             self.assertTrue(override.enabled, slug)
             self.assertEqual(website_status(tenant), WebsiteStatus.LIVE, slug)
 
+    def test_admissions_is_enabled_for_both_tenants(self) -> None:
+        """`admissions-public.spec.ts` calls the public routes, which 404 with the module off."""
+        call_command("seed_e2e_data")
+
+        for slug in (E2E_TENANT_SLUG, E2E_OTHER_TENANT_SLUG):
+            tenant = Tenant.objects.get(slug=slug)
+            with tenant_context(tenant.id):
+                override = TenantFeatureOverride.objects.get(
+                    tenant=tenant, feature_flag__key="module.admissions"
+                )
+            self.assertTrue(override.enabled, slug)
+
     def test_fees_and_online_payments_are_enabled_with_ledger_accounts(self) -> None:
         """`online-payments.spec.ts` needs both flags and a fee income account to post to."""
         call_command("seed_e2e_data")

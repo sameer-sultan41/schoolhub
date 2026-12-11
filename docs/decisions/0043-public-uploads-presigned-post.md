@@ -1,8 +1,8 @@
-# 0043. Uploads with no user account use an S3 presigned POST pinned to the exact size
+# 0043. Applicants without an account: a hashed session token, and uploads by S3 presigned POST pinned to the exact size
 
-- **Status:** Accepted (part 1: the upload transport)
+- **Status:** Accepted (part 1: the upload transport; part 2: the applicant session token and the admissions upload routes)
 - **Date:** 2026-12-10
-- **Enforced by:** `core/files/tests/test_presigned_post.py` (`test_post_presign_pins_exact_length_and_type`, `test_post_presign_uses_public_signing_endpoint`, `test_anonymous_upload_requires_public_uploadable_purpose`, `test_copy_file_creates_new_ready_row_with_new_purpose`, `test_expire_pending_uploads_frees_quota`, `test_the_sweep_deletes_the_stored_object_of_each_expired_upload`, `test_confirm_of_a_swept_row_is_a_conflict_and_stays_unready`, `test_put_mode_unchanged_for_existing_callers`)
+- **Enforced by:** `core/files/tests/test_presigned_post.py` (`test_post_presign_pins_exact_length_and_type`, `test_post_presign_uses_public_signing_endpoint`, `test_anonymous_upload_requires_public_uploadable_purpose`, `test_copy_file_creates_new_ready_row_with_new_purpose`, `test_expire_pending_uploads_frees_quota`, `test_the_sweep_deletes_the_stored_object_of_each_expired_upload`, `test_confirm_of_a_swept_row_is_a_conflict_and_stays_unready`, `test_put_mode_unchanged_for_existing_callers`); `apps/admissions/public/tests/test_applications.py` (`test_raw_token_in_no_table`, `test_replay_issues_fresh_token_and_old_one_is_404`, `test_token_from_other_tenant_is_404_and_indistinguishable`, `test_every_token_route_refuses_alike`, `test_token_throttle_keys_on_the_hash_never_the_raw_token`, `test_exchange_link_single_use`); `apps/admissions/public/tests/test_documents.py` (`test_presign_returns_post_policy_for_allowed_type`, `test_per_type_and_total_caps_count_confirmed_and_live_pending`, `test_confirm_without_object_is_409_and_slot_stays_open`, `test_confirm_of_a_swept_file_is_409`, `test_confirm_of_another_applications_file_is_404`); `test_document_races.py`
 
 ## Context
 
@@ -72,6 +72,55 @@ Two pieces of infrastructure rule out reusing that transport from a public page:
 
 The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchanged.
 
+### Part 2: the applicant's session and the admissions upload routes (admissions PR D)
+
+8. **The session token is stored hashed.** `POST applications` and `:exchange-link` return a
+   `secrets.token_urlsafe(32)` token; `applications.public_token` holds only its sha256, and a
+   lookup compares digests with `hmac.compare_digest`. The raw token is written to no row:
+   not `applications`, `idempotency_records`, `notifications`, `delivery_logs` or
+   `audit_logs` (`test_raw_token_in_no_table` scans every text and JSON column of those tables).
+   The per-token throttle is keyed on the hash too. This is the OWASP Forgot Password rule for
+   reset tokens: hashed at rest, never in server logs.
+9. **Minted after the idempotency layer.** `execute()` stores `{application_no, status}`, and
+   the view rotates the token after `replay_or_execute` returns, adding it to a copy of the
+   response. A replay therefore issues a fresh token and the previous one stops working; the
+   stored receipt never holds one. Every response carrying a token or the application is
+   `Cache-Control: no-store`.
+10. **Fragment in, header out.** The website's tracking page takes the token from the URL
+    fragment (`/admissions/track#t=…`), which no server, CDN log or `Referer` sees, and sends it
+    in `X-Application-Token`, never a path or query. Every refusal (missing, wrong or malformed
+    token, another school's, a deleted application's, an unknown school, the module off) is the
+    same 404, with the same body and headers on every token route.
+11. **Request-a-link, with an accepted 15-minute exposure.** `POST application:request-link`
+    (`{application_no, guardian_email}`, CAPTCHA) always answers 202 and does no lookup on the
+    request path; a task matches a keyed digest of the address and emails
+    `admissions.tracking-link` with a single-use link token valid for 15 minutes, stored hashed
+    (`tracking_link_hash`). `:exchange-link` spends it for a fresh session token. The link token
+    is the one secret that does appear in a stored email body (`notifications.body`, and
+    `delivery_logs.body` once delivered): the same accepted exposure as a password-reset email,
+    bounded by single use and 15 minutes. The session token never appears in an email.
+12. **Desk re-issue.** A parent with no email recovers access at the school:
+    `POST /applications/{id}:reissue-token` (`admissions.application.update`) rotates the token
+    and returns it once, for the desk to show as a link and QR code.
+13. **Upload slots.** `POST application/documents` creates the pending File with
+    `create_upload(actor_id=None, presign="post")` and records a slot
+    (`application_document_uploads`: application, file, type, title), returning
+    `{upload_id, upload}`. No `application_documents` row exists until `:confirm`, so staff can
+    never verify bytes that did not arrive, and nothing in core knows about admissions
+    (ADR-0013). `POST application/documents/{upload_id}:confirm` runs `confirm_upload` (HEAD)
+    and `attach_document` in one transaction. Core's missing-object refusal becomes 409
+    `upload_missing` in the admissions view only, so `confirm_upload`'s other callers are
+    unchanged; the slot stays open for another post and confirm.
+14. **Caps and the sweep.** At most 20 uploads per application, counting live documents
+    (rejected ones too) and live pending slots: the bound on what an anonymous caller can make
+    the school store. At most 3 per document type, not counting rejected documents, so
+    rejections never lock a parent out. The count and the insert run under the application's
+    row lock. The 15-minute sweep (point 6) soft-deletes an abandoned slot's File, which frees
+    its place; a confirm that loses to the sweep is 409.
+15. **Verification is HEAD-only** (point 4): existence and size. Magic-byte checks and AV
+    scanning are deferred (`docs/deferred-work.md`), and staff open every applicant document
+    through a signed link.
+
 ## Alternatives considered
 
 - **Proxy the upload through the API** — why not: the WAF body rule blocks it at the edge,
@@ -81,6 +130,17 @@ The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchang
   wildcard is refused by the module's own validation.
 - **A POST policy with a size range (`0..max`)** — why not: a second POST with a different
   size could overwrite the object after `:confirm` accepted the first.
+- **The session token in the URL path** (`GET /public/applications/{token}`, the spec's first
+  draft) — why not: paths land in access logs, CDN logs and `Referer`.
+- **The raw token stored, for re-display** — why not: a database read would hand out every
+  applicant's session; the desk re-issue covers recovery.
+- **Emailing the session token itself** — why not: it would sit in `notifications` and
+  `delivery_logs` for the life of the application. A 15-minute single-use link limits the
+  exposure to what a password-reset email already accepts.
+- **Creating the document row at presign** — why not: staff would see, and could verify, a
+  document whose bytes never arrived, and every reader would need to filter on file status.
+- **An owner column on core `files`** — why not: core would have to know about admissions
+  (ADR-0013).
 - **Hard-deleting abandoned rows** — why not: soft delete is the default here, and the row is
   the only record that a slot was handed out.
 

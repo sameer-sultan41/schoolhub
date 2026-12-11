@@ -188,3 +188,45 @@ class PublicSessionTokenSerializer(serializers.Serializer):
     token = serializers.CharField(
         help_text="A fresh session token; the previous one stops working. Shown only here."
     )
+
+
+class PublicDocumentUploadRequestSerializer(serializers.Serializer):
+    """`POST application/documents`: what the browser is about to post to S3 (D6).
+
+    Type and size are checked against the upload purpose's allow-list by `create_upload`,
+    the one list; this is shape only.
+    """
+
+    document_type = serializers.ChoiceField(choices=DocumentType.choices)
+    title = serializers.CharField(max_length=160, required=False, allow_blank=True, default="")
+    original_name = serializers.CharField(max_length=255)
+    mime_type = serializers.CharField(max_length=120)
+    size_bytes = serializers.IntegerField(min_value=1)
+
+
+class PublicUploadPolicySerializer(serializers.Serializer):
+    """The S3 POST policy: post a multipart form to `url` before `expires_at`."""
+
+    url = serializers.URLField()
+    expires_at = serializers.DateTimeField()
+
+    def get_fields(self):
+        # Added here: a declared attribute named `fields` would shadow `Serializer.fields`.
+        fields = super().get_fields()
+        fields["fields"] = serializers.DictField(
+            child=serializers.CharField(),
+            help_text="Send every field, then the file as the last part of the multipart form.",
+        )
+        return fields
+
+
+class PublicDocumentUploadSerializer(serializers.Serializer):
+    upload_id = serializers.UUIDField(help_text="Confirm with `documents/{upload_id}:confirm`.")
+    upload = PublicUploadPolicySerializer()
+
+
+class PublicDocumentConfirmedSerializer(serializers.Serializer):
+    document_id = serializers.UUIDField()
+    document_type = serializers.ChoiceField(choices=DocumentType.choices)
+    title = serializers.CharField()
+    verification_status = serializers.ChoiceField(choices=VerificationStatus.choices)

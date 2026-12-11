@@ -336,6 +336,8 @@ catalog.register(
     variables=_TRACKING_LINK_VARS,
     description="Emails the applicant a single-use link back to their tracking page (D5).",
 )
+# In-app too: the catalog adds it to every trigger as the mandatory floor (`MANDATORY_CHANNEL`),
+# so a trigger without an in-app template records and sends nothing.
 for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
     templates.register(
         TRACKING_LINK,

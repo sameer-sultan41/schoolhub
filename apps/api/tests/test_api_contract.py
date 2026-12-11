@@ -66,6 +66,8 @@ CLIENT_KNOWN_SERVER_CODES = {
     "document_unavailable",
     "offer_expired",
     "offer_already_confirmed",
+    "upload_limit_reached",
+    "upload_missing",
 }
 
 
@@ -178,6 +180,8 @@ class ErrorCodeContractTests(APITestCase):
             OfferNotConfirmed,
             SeatTargetExceeded,
         )
+        from apps.admissions.application_documents.services import UploadLimitReached
+        from apps.admissions.public.services import UploadMissing
         from apps.examinations.processing import MarksOutstanding
         from apps.platform_admin.flags.services import ToggleRefused
         from apps.platform_admin.plans.services import PlanInUse
@@ -262,6 +266,9 @@ class ErrorCodeContractTests(APITestCase):
             # The offer after approval (D9).
             OfferExpired.default_code,
             OfferAlreadyConfirmed.default_code,
+            # Applicant uploads (D6): the caps, and a confirm with nothing at the key.
+            UploadLimitReached.default_code,
+            UploadMissing.default_code,
         }
         self.assertEqual(
             emitted - CLIENT_KNOWN_SERVER_CODES,

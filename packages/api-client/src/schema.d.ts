@@ -6817,6 +6817,40 @@ export interface paths {
         patch: operations["public_admissions_application_partial_update"];
         trace?: never;
     };
+    "/api/v1/public/admissions/application/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST application/documents`: a slot and the S3 POST policy for one file. */
+        post: operations["public_admissions_application_documents_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/admissions/application/documents/{upload_id}:confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST application/documents/{upload_id}:confirm`: the file arrived; attach it. */
+        post: operations["public_admissions_application_documents_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/admissions/application:confirm-offer": {
         parameters: {
             query?: never;
@@ -17229,6 +17263,35 @@ export interface components {
             verification_status: components["schemas"]["VerificationStatusEnum"];
             rejection_reason: string;
         };
+        PublicDocumentConfirmed: {
+            /** Format: uuid */
+            document_id: string;
+            document_type: components["schemas"]["DocumentTypeEnum"];
+            title: string;
+            verification_status: components["schemas"]["VerificationStatusEnum"];
+        };
+        PublicDocumentUpload: {
+            /**
+             * Format: uuid
+             * @description Confirm with `documents/{upload_id}:confirm`.
+             */
+            upload_id: string;
+            upload: components["schemas"]["PublicUploadPolicy"];
+        };
+        /**
+         * @description `POST application/documents`: what the browser is about to post to S3 (D6).
+         *
+         *     Type and size are checked against the upload purpose's allow-list by `create_upload`,
+         *     the one list; this is shape only.
+         */
+        PublicDocumentUploadRequest: {
+            document_type: components["schemas"]["DocumentTypeEnum"];
+            /** @default  */
+            title: string;
+            original_name: string;
+            mime_type: string;
+            size_bytes: number;
+        };
         PublicEnquiry: {
             /** Format: uuid */
             admission_campaign_id?: string | null;
@@ -17506,6 +17569,17 @@ export interface components {
             enabled_locales: string[];
             timezone: string;
             direction: components["schemas"]["TextDirectionEnum"];
+        };
+        /** @description The S3 POST policy: post a multipart form to `url` before `expires_at`. */
+        PublicUploadPolicy: {
+            /** Format: uri */
+            url: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** @description Send every field, then the file as the last part of the multipart form. */
+            fields: {
+                [key: string]: string;
+            };
         };
         PublicWithdraw: {
             reason: string;
@@ -29762,6 +29836,123 @@ export interface operations {
             };
             /** @description The body is over 8 KB. */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_admissions_application_documents_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The session token from `POST applications` or `:exchange-link` (D5). */
+                "X-Application-Token": string;
+                /** @description The school's slug; an `Origin` of another school is refused. */
+                "X-Tenant-Slug": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicDocumentUploadRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicDocumentUpload"];
+                };
+            };
+            /** @description A field is invalid, the campaign does not ask for that document type, or an `other` document has no title. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No application for this token at this school (the same for every refusal). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `upload_limit_reached` (at most 3 per type, not counting rejected ones, and 20 per application, counting unconfirmed uploads), or the application no longer takes uploads. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The body is over 8 KB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file type or size is not allowed, or the school's storage is full. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    public_admissions_application_documents_confirm: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The session token from `POST applications` or `:exchange-link` (D5). */
+                "X-Application-Token": string;
+                /** @description The school's slug; an `Origin` of another school is refused. */
+                "X-Tenant-Slug": string;
+            };
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicDocumentConfirmed"];
+                };
+            };
+            /** @description No application for this token, or the upload is not this application's (the same for every refusal). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `upload_missing`: nothing at the upload's key yet, so post the file again and confirm; or the upload expired, or the application no longer takes uploads. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

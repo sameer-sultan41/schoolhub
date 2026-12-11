@@ -481,6 +481,35 @@ class ApplicationDocument(TenantOwnedModel):
         return f"{self.document_type} for {self.application_id}"
 
 
+class ApplicationDocumentUpload(TenantOwnedModel):
+    """A slot the public presign handed out (D6, ADR-0043): which application, type and title
+    a `pending` File is for. `:confirm` makes it an `ApplicationDocument`; until then no
+    document row exists, so staff never see bytes that may not have arrived. The row stays
+    afterwards as the record that the slot was issued."""
+
+    application = models.ForeignKey(Application, on_delete=models.PROTECT, related_name="uploads")
+    file = models.ForeignKey(
+        "files.File", on_delete=models.PROTECT, related_name="+", db_column="file_id"
+    )
+    document_type = models.CharField(max_length=30, choices=DocumentType.choices)
+    title = models.CharField(max_length=160, blank=True, default="")
+
+    class Meta:
+        db_table = "application_document_uploads"
+        ordering = ["created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["file"], name="application_document_uploads_file_uniq"),
+        ]
+        indexes = [
+            models.Index(
+                fields=["tenant", "application", "document_type"], name="app_doc_uploads_type_idx"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.document_type} upload for {self.application_id}"
+
+
 class Interview(TenantOwnedModel):
     """A scheduled interview and, once held, its outcome."""
 

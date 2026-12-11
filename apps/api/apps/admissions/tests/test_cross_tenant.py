@@ -24,6 +24,7 @@ from apps.admissions.models import (
     AdmissionDecision,
     Application,
     ApplicationDocument,
+    ApplicationDocumentUpload,
     ApplicationStatus,
     CampaignStatus,
     Enquiry,
@@ -78,6 +79,12 @@ def _build_world(tenant) -> dict:
             application=application,
             file=FileFactory(tenant=tenant, purpose="admissions.application-document"),
         )
+        upload = ApplicationDocumentUpload.objects.create(
+            tenant=tenant,
+            application=application,
+            document_type="photo",
+            file=FileFactory(tenant=tenant, purpose="admissions.application-document"),
+        )
         interview = InterviewFactory(
             tenant=tenant,
             application=application,
@@ -90,6 +97,7 @@ def _build_world(tenant) -> dict:
         Lead: lead,
         Application: application,
         ApplicationDocument: document,
+        ApplicationDocumentUpload: upload,
         Interview: interview,
         AdmissionDecision: decision,
     }
@@ -833,6 +841,21 @@ class PublicRouteIsolationTests(PublicAdmissionsCase):
             ),
             ":exchange-link": lambda: self.client.post(
                 f"{url}:exchange-link", {"link_token": link}, format="json", **headers
+            ),
+            "POST application/documents": lambda: self.client.post(
+                f"{url}/documents",
+                {
+                    "document_type": "other",
+                    "title": "Letter",
+                    "original_name": "letter.pdf",
+                    "mime_type": "application/pdf",
+                    "size_bytes": 10,
+                },
+                format="json",
+                **headers,
+            ),
+            "documents/{upload_id}:confirm": lambda: self.client.post(
+                f"{url}/documents/{uuid.uuid4()}:confirm", {}, format="json", **headers
             ),
         }
 

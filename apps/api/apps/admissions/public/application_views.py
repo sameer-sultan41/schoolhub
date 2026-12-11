@@ -130,8 +130,8 @@ class PublicApplicationCreateView(PublicAdmissionsView):
         with self.bound(tenant):
             if data.pop(HONEYPOT_FIELD, ""):
                 # A bot filled the hidden field; look like success, store nothing.
-                fake = {"application_no": "", "status": "submitted" if submit else "draft"}
-                return with_token(Response(fake, status=201), "")
+                fake, token = services.decoy_receipt(tenant, submit=submit)
+                return with_token(Response(fake, status=201), token)
 
             def execute() -> Response:
                 self.verify_captcha(request, tenant, action=APPLY_ACTION, key=key)

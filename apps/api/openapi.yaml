@@ -14103,6 +14103,100 @@ paths:
           description: The body is over 8 KB.
         '429':
           description: Too many requests.
+  /api/v1/public/admissions/application/documents:
+    post:
+      operationId: public_admissions_application_documents_create
+      description: '`POST application/documents`: a slot and the S3 POST policy for
+        one file.'
+      parameters:
+      - in: header
+        name: X-Application-Token
+        schema:
+          type: string
+        description: The session token from `POST applications` or `:exchange-link`
+          (D5).
+        required: true
+      - in: header
+        name: X-Tenant-Slug
+        schema:
+          type: string
+        description: The school's slug; an `Origin` of another school is refused.
+        required: true
+      tags:
+      - public
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicDocumentUploadRequest'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicDocumentUpload'
+          description: ''
+        '400':
+          description: A field is invalid, the campaign does not ask for that document
+            type, or an `other` document has no title.
+        '404':
+          description: No application for this token at this school (the same for
+            every refusal).
+        '409':
+          description: '`upload_limit_reached` (at most 3 per type, not counting rejected
+            ones, and 20 per application, counting unconfirmed uploads), or the application
+            no longer takes uploads.'
+        '413':
+          description: The body is over 8 KB.
+        '422':
+          description: The file type or size is not allowed, or the school's storage
+            is full.
+        '429':
+          description: Too many requests.
+  /api/v1/public/admissions/application/documents/{upload_id}:confirm:
+    post:
+      operationId: public_admissions_application_documents_confirm
+      description: '`POST application/documents/{upload_id}:confirm`: the file arrived;
+        attach it.'
+      parameters:
+      - in: header
+        name: X-Application-Token
+        schema:
+          type: string
+        description: The session token from `POST applications` or `:exchange-link`
+          (D5).
+        required: true
+      - in: header
+        name: X-Tenant-Slug
+        schema:
+          type: string
+        description: The school's slug; an `Origin` of another school is refused.
+        required: true
+      - in: path
+        name: upload_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - public
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicDocumentConfirmed'
+          description: ''
+        '404':
+          description: No application for this token, or the upload is not this application's
+            (the same for every refusal).
+        '409':
+          description: '`upload_missing`: nothing at the upload''s key yet, so post
+            the file again and confirm; or the upload expired, or the application
+            no longer takes uploads.'
+        '429':
+          description: Too many requests.
   /api/v1/public/admissions/application:confirm-offer:
     post:
       operationId: public_admissions_application_confirm_offer
@@ -36599,6 +36693,63 @@ components:
       - rejection_reason
       - title
       - verification_status
+    PublicDocumentConfirmed:
+      type: object
+      properties:
+        document_id:
+          type: string
+          format: uuid
+        document_type:
+          $ref: '#/components/schemas/DocumentTypeEnum'
+        title:
+          type: string
+        verification_status:
+          $ref: '#/components/schemas/VerificationStatusEnum'
+      required:
+      - document_id
+      - document_type
+      - title
+      - verification_status
+    PublicDocumentUpload:
+      type: object
+      properties:
+        upload_id:
+          type: string
+          format: uuid
+          description: Confirm with `documents/{upload_id}:confirm`.
+        upload:
+          $ref: '#/components/schemas/PublicUploadPolicy'
+      required:
+      - upload
+      - upload_id
+    PublicDocumentUploadRequest:
+      type: object
+      description: |-
+        `POST application/documents`: what the browser is about to post to S3 (D6).
+
+        Type and size are checked against the upload purpose's allow-list by `create_upload`,
+        the one list; this is shape only.
+      properties:
+        document_type:
+          $ref: '#/components/schemas/DocumentTypeEnum'
+        title:
+          type: string
+          default: ''
+          maxLength: 160
+        original_name:
+          type: string
+          maxLength: 255
+        mime_type:
+          type: string
+          maxLength: 120
+        size_bytes:
+          type: integer
+          minimum: 1
+      required:
+      - document_type
+      - mime_type
+      - original_name
+      - size_bytes
     PublicEnquiry:
       type: object
       properties:
@@ -37278,6 +37429,26 @@ components:
       - direction
       - enabled_locales
       - timezone
+    PublicUploadPolicy:
+      type: object
+      description: 'The S3 POST policy: post a multipart form to `url` before `expires_at`.'
+      properties:
+        url:
+          type: string
+          format: uri
+        expires_at:
+          type: string
+          format: date-time
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+          description: Send every field, then the file as the last part of the multipart
+            form.
+      required:
+      - expires_at
+      - fields
+      - url
     PublicWithdraw:
       type: object
       properties:

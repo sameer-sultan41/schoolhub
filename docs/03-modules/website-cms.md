@@ -219,6 +219,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - **Edge/DNS provider** for wildcard subdomains, CNAME verification, automated TLS.
 - **Object storage/CDN** for media; **analytics** (tenant-supplied ID, e.g. GA4/Plausible) *(recommendation)*.
 - Internal: admissions API (form hand-off), communication API (published notices feed).
+  - **Admissions.** The renderer's apply, tracking and upload pages call the anonymous `/api/v1/public/admissions/` routes ([`admissions.md`](admissions.md) §16, "Public routes") from the browser, never through the renderer's machine token. The tracking page takes the session token from the URL fragment (`/admissions/track#t=…`) and sends it as `X-Application-Token`; an emailed link arrives as `#l=…` and is exchanged once. Documents are posted straight to S3 with the returned POST policy (`mode: "no-cors"`, the file as the last form part), then confirmed; the bytes pass neither the renderer nor the WAF ([ADR-0043](../decisions/0043-public-uploads-presigned-post.md)). The CAPTCHA is solved on `<slug>.<PLATFORM_DOMAIN>`, so a school on a custom domain links its apply form there (ADR-0041).
 
 ## 18. Dependencies on Other Modules
 
