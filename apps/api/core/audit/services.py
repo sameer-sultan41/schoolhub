@@ -13,6 +13,7 @@ from typing import Any
 
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
+from django.db.models import QuerySet
 
 from core.api.client_ip import client_ip
 from core.audit.models import AuditLog
@@ -105,6 +106,19 @@ def record_audit(
     except Exception:
         logger.exception("failed to write audit log", extra={"action": action})
         return None
+
+
+def audit_trail(*, tenant_id, instance, action: str) -> QuerySet[AuditLog]:
+    """The audit rows of one ``action`` on one record of one school, newest first.
+
+    `audit_logs` has no RLS, so the school is filtered here, never left to the caller.
+    """
+    return AuditLog.objects.filter(
+        tenant_id=tenant_id,
+        resource_type=instance._meta.label_lower,
+        resource_id=instance.pk,
+        action=action,
+    ).order_by("-created_at", "-id")
 
 
 def record_system_audit(

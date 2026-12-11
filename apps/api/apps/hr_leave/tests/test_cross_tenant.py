@@ -195,6 +195,12 @@ class LeavePolicyCrossTenantTests(HrCrossTenantTestCase):
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIn(field, self.field_errors(response))
 
+    def test_approver_roles_never_lists_another_schools_role(self) -> None:
+        response = self.client.get(f"{LEAVE_POLICIES}/approver-roles", {"page_size": 100})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertNotIn(str(self.other_role.pk), {row["id"] for row in response.json()["data"]})
+
     def test_a_policy_in_another_school_never_collides_with_mine(self) -> None:
         with tenant_context(self.tenant.id):
             mine = LeaveTypeFactory(tenant=self.tenant)
@@ -232,6 +238,7 @@ class LeaveBalanceCrossTenantTests(HrCrossTenantTestCase):
         for method, path, body in (
             ("get", url, None),
             ("post", f"{url}:adjust", {"delta": "1.0", "reason": "Hijack"}),
+            ("get", f"{url}/adjustments", None),
         ):
             with self.subTest(method=method, path=path):
                 response = getattr(self.client, method)(path, body, format="json")

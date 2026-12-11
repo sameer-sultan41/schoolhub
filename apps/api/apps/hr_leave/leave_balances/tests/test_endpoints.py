@@ -144,6 +144,64 @@ class AdjustTests(BalanceTestCase):
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
 
+class AdjustmentHistoryTests(BalanceTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow(UPDATE)
+        self.balance = self.make_balance()
+
+    def history(self, balance):
+        return self.client.get(f"{URL}/{balance.pk}/adjustments")
+
+    def test_history_lists_only_this_balances_adjustments_newest_first(self) -> None:
+        other = self.make_balance(staff=self.make_staff())
+        self.adjust(self.balance, delta="2.0", reason="Opening balance")
+        self.adjust(other, delta="1.0", reason="Someone else")
+        self.adjust(self.balance, delta="-0.5", reason="Half day taken earlier")
+        with tenant_context(self.tenant.id):
+            # Another action on the same balance is not an adjustment.
+            AuditLog.objects.create(
+                tenant=self.tenant,
+                action="year-close",
+                resource_type=LeaveBalance._meta.label_lower,
+                resource_id=self.balance.pk,
+            )
+
+        response = self.history(self.balance)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        rows = response.json()["data"]
+        self.assertEqual(
+            [row["reason"] for row in rows], ["Half day taken earlier", "Opening balance"]
+        )
+        latest = rows[0]
+        self.assertEqual(Decimal(latest["delta"]), Decimal("-0.5"))
+        self.assertEqual(Decimal(latest["adjustment_days_before"]), Decimal("2.0"))
+        self.assertEqual(Decimal(latest["adjustment_days_after"]), Decimal("1.5"))
+        self.assertEqual(Decimal(latest["entitled_days_after"]), Decimal("13.5"))
+        self.assertEqual(latest["actor_id"], str(self.user.pk))
+        self.assertIsNotNone(latest["actor_name"])
+        self.assertEqual(response.json()["pagination"]["total_count"], 2)
+
+    def test_history_outside_the_hr_scope_is_404(self) -> None:
+        with tenant_context(self.tenant.id):
+            elsewhere = CampusFactory(tenant=self.tenant)
+        outsider = self.make_balance(staff=self.make_staff(campus=elsewhere))
+        hr = UserFactory(tenant=self.tenant)
+        grant(hr, UPDATE, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+        authenticate(self.client, hr)
+
+        self.assertEqual(self.history(outsider).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.history(self.balance).status_code, status.HTTP_200_OK)
+
+    def test_history_needs_the_update_key(self) -> None:
+        viewer = UserFactory(tenant=self.tenant)
+        grant(viewer, VIEW)
+        authenticate(self.client, viewer)
+
+        self.assertEqual(self.history(self.balance).status_code, status.HTTP_403_FORBIDDEN)
+
+
 class ReadScopeTests(BalanceTestCase):
     def setUp(self) -> None:
         super().setUp()

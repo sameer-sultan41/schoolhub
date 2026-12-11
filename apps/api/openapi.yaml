@@ -7516,6 +7516,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/LeaveBalance'
           description: ''
+  /api/v1/leave-balances/{id}/adjustments:
+    get:
+      operationId: leave_balances_adjustments_list
+      description: The `:adjust` audit rows of one balance, found under the same scope
+        as `:adjust`.
+      summary: A leave balance's manual adjustments, newest first
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - leave-balances
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLeaveBalanceAdjustmentList'
+          description: ''
   /api/v1/leave-balances/{id}:adjust:
     post:
       operationId: leave_balances_:adjust_create
@@ -7743,6 +7779,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LeavePolicy'
+          description: ''
+  /api/v1/leave-policies/approver-roles:
+    get:
+      operationId: leave_policies_approver_roles_list
+      description: Every role the chain validator accepts, by name, paged like every
+        list.
+      summary: The roles an approval chain's role step may name
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - leave-policies
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedApproverRoleList'
           description: ''
   /api/v1/leave-requests:
     get:
@@ -20627,6 +20693,20 @@ components:
         * `staff` - Staff
         * `student` - Student
         * `both` - Both
+    ApproverRole:
+      type: object
+      description: A role a chain's `role` step may name (`GET /leave-policies/approver-roles`).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+      required:
+      - id
+      - name
     AssemblePaper:
       type: object
       description: The body of `POST /question-banks/{id}:assemble-paper` (§16).
@@ -25573,6 +25653,73 @@ components:
       required:
       - delta
       - reason
+    LeaveBalanceAdjustment:
+      type: object
+      description: One `:adjust` of a balance, read from its audit row (before and
+        after the change).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        actor_id:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+        actor_name:
+          type: string
+          nullable: true
+          readOnly: true
+        delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+          nullable: true
+          readOnly: true
+        reason:
+          type: string
+          nullable: true
+          readOnly: true
+        adjustment_days_before:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+          nullable: true
+          readOnly: true
+        adjustment_days_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+          nullable: true
+          readOnly: true
+        entitled_days_before:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+          nullable: true
+          readOnly: true
+        entitled_days_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+          nullable: true
+          readOnly: true
+      required:
+      - actor_id
+      - actor_name
+      - adjustment_days_after
+      - adjustment_days_before
+      - created_at
+      - delta
+      - entitled_days_after
+      - entitled_days_before
+      - id
+      - reason
     LeaveDecision:
       type: object
       description: |-
@@ -27605,6 +27752,27 @@ components:
                   nullable: true
                 page_size:
                   type: integer
+    PaginatedApproverRoleList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApproverRole'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedAttendanceCorrectionList:
       type: object
       properties:
@@ -28242,6 +28410,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/House'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedLeaveBalanceAdjustmentList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeaveBalanceAdjustment'
         meta:
           type: object
           properties:
