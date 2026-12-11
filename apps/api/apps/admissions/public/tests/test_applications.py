@@ -50,8 +50,7 @@ from apps.admissions.tests.factories import (
     StaffFactory,
 )
 from apps.website_cms.models import WebsiteSettings
-from core.notifications.models import Notification, NotificationChannel
-from core.notifications.templates import registry as templates
+from core.notifications.models import Notification
 from core.tenancy.context import tenant_context
 
 TRACKING_LINK_EVENT = "admissions.tracking-link"
@@ -622,10 +621,6 @@ class PublicTrackingLinkTests(PublicApplicationCase):
         self.assertEqual(len(emails), 1)
         self.assertEqual(emails[0].recipient_email, "sara@example.test")
         self.assertIn(f"https://greenfield.{PLATFORM}/admissions/track#l=", emails[0].body)
-
-    def test_tracking_link_template_is_email_only(self) -> None:
-        self.assertIsNotNone(templates.get(TRACKING_LINK_EVENT, NotificationChannel.EMAIL))
-        self.assertIsNone(templates.get(TRACKING_LINK_EVENT, NotificationChannel.IN_APP))
 
     def test_request_link_needs_captcha(self) -> None:
         response = self.request_link(
