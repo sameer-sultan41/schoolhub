@@ -221,6 +221,13 @@ export const API_ERROR_CODES = [
   // Confirming an offer a second time (409; the same file's `OfferAlreadyConfirmed`,
   // `meta` is `{offer_confirmed_at}` so a retry after a lost response can treat it as done).
   "offer_already_confirmed",
+  // An applicant upload past the caps: per type (rejected documents not counted) or per
+  // application, counting unconfirmed uploads (409; apps/api/apps/admissions/
+  // application_documents/services.py `UploadLimitReached`).
+  "upload_limit_reached",
+  // Confirming an applicant upload with nothing at its key yet (409;
+  // apps/api/apps/admissions/public/services.py `UploadMissing`); post the file again.
+  "upload_missing",
   // Synthesised by this client when the request never produced an envelope.
   "network_error",
   "server_error",

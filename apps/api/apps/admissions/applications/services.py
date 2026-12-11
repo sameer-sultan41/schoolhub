@@ -38,6 +38,7 @@ from apps.admissions.models import (
     AdmissionDecision,
     Application,
     ApplicationDocument,
+    ApplicationDocumentUpload,
     ApplicationStatus,
     CampaignStatus,
     Interview,
@@ -379,7 +380,8 @@ def review_application(
 
 @transaction.atomic
 def soft_delete_application(*, application: Application, actor_id: uuid.UUID | None) -> None:
-    """Soft-delete the application, its documents, its interviews and its applicant notifications.
+    """Soft-delete the application, its documents and upload slots, its interviews and its
+    applicant notifications.
 
     The applicant's notifications are stamped with the application, a document, an
     interview or a decision, so all four sources are swept. Decisions stay: the list
@@ -401,6 +403,9 @@ def soft_delete_application(*, application: Application, actor_id: uuid.UUID | N
         ApplicationDocument.objects.filter(application=application).values_list("pk", flat=True)
     )
     ApplicationDocument.objects.alive().filter(application=application).update(
+        deleted_at=now, updated_by=actor_id, updated_at=now
+    )
+    ApplicationDocumentUpload.objects.alive().filter(application=application).update(
         deleted_at=now, updated_by=actor_id, updated_at=now
     )
     interview_ids = list(

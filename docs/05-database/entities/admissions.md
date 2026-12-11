@@ -1,7 +1,7 @@
 # Entities: Admissions & Lead Management
 
 > **Agent Context**
-> **Summary:** Column-level specs for the 7 tables owned by the admissions module: campaigns, enquiries, leads, applications, application documents, interviews, and decisions. Every table is tenant-owned and implicitly carries `id UUID PK`, `tenant_id FK`, `created_at`/`updated_at`, `created_by`/`updated_by`, `deleted_at` (soft delete) — exceptions stated per table. Public-website submissions create rows with `created_by = null` (unauthenticated channel; captured source retained). Monetary columns are `numeric(12,2)` in the tenant's configured currency.
+> **Summary:** Column-level specs for the 8 tables owned by the admissions module: campaigns, enquiries, leads, applications, application documents, public upload slots, interviews, and decisions. Every table is tenant-owned and implicitly carries `id UUID PK`, `tenant_id FK`, `created_at`/`updated_at`, `created_by`/`updated_by`, `deleted_at` (soft delete) — exceptions stated per table. Public-website submissions create rows with `created_by = null` (unauthenticated channel; captured source retained). Monetary columns are `numeric(12,2)` in the tenant's configured currency.
 > **Co-load with:** `../../03-modules/admissions.md` · `academics.md` (sessions, classes, campuses) · `people.md` (students) · `finance.md` (fee_invoices) · `tenancy.md` (users, files)
 
 **Unset optional strings are `""`, never NULL.** A `varchar`/`text` column marked "no" null with default `''` below is optional; the app stores `""` for "not given" (website-cms convention, so no nullable text column exists). Clear a token or hash with `""`, never `None`: the partial uniques on `public_token` and `tracking_link_hash` exclude only `''`, and a NOT NULL column rejects `None` outright. `CHECK`s that "require" a reason test `<> ''`.
@@ -110,7 +110,7 @@ Formal admission applications with configurable form data and funnel status.
 | review_notes | text | no | `''` | |
 
 Indexes: unique `(tenant_id, application_no)`; unique partial `(tenant_id, public_token)` where `public_token <> ''`; unique partial `(tenant_id, tracking_link_hash)` where `tracking_link_hash <> ''`; `(tenant_id, admission_campaign_id, status)`; `(tenant_id, guardian_phone)`; `(tenant_id, applicant_name, applicant_dob)` for duplicate flagging.
-Relationships: many→one `admission_campaigns`, `leads`, `classes`, `campuses`, `fee_invoices`, `users`; one→many `application_documents`, `interviews`, `admission_decisions`.
+Relationships: many→one `admission_campaigns`, `leads`, `classes`, `campuses`, `fee_invoices`, `users`; one→many `application_documents`, `application_document_uploads`, `interviews`, `admission_decisions`.
 
 ### application_documents
 
@@ -131,6 +131,20 @@ Uploaded applicant documents with verification state and OCR extraction.
 Indexes: `(tenant_id, application_id, document_type)`; `(tenant_id, verification_status)`.
 Checks: `verification_status <> 'rejected' OR rejection_reason <> ''`.
 Relationships: many→one `applications`, `files`, `users`.
+
+### application_document_uploads
+
+Upload slots handed out by the public presign (D6, [ADR-0043](../../decisions/0043-public-uploads-presigned-post.md)): which application, type and title a `pending` file is for. `:confirm` turns a slot into an `application_documents` row; the slot stays as the record that it was issued.
+
+| Column | Type | Null | Default | Notes |
+| ------ | ---- | ---- | ------- | ----- |
+| application_id | uuid | no | — | FK → `applications.id` |
+| file_id | uuid | no | — | FK → `files.id` (purpose `admissions.application-document`); `pending` until confirmed, soft-deleted by the pending sweep if never confirmed |
+| document_type | varchar(30) | no | — | Same enum as `application_documents.document_type` |
+| title | varchar(160) | no | `''` | Required when `document_type = 'other'`; copied to the document |
+
+Indexes: unique `(file_id)`; `(tenant_id, application_id, document_type)`.
+Relationships: many→one `applications`, `files`. Soft-deleted with its application (`soft_delete_application`).
 
 ### interviews
 
@@ -189,6 +203,7 @@ erDiagram
     enquiries |o--o| leads : promoted_to
     leads |o--o| applications : converted_to
     applications ||--o{ application_documents : uploads
+    applications ||--o{ application_document_uploads : "upload slots"
     applications ||--o{ interviews : scheduled_for
     applications ||--o{ admission_decisions : decided_by
     admission_decisions }o--|| students : enrolls_as
