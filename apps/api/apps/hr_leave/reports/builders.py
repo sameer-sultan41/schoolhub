@@ -26,7 +26,7 @@ from django.http import Http404
 from apps.attendance.models import DayPart, LeaveBalance, LeaveRequest, LeaveStatus, RequesterType
 from apps.attendance.services import staff_exceptions
 from apps.hr_leave.leave_balances.services import available_days
-from apps.hr_leave.leave_requests.eligibility import alive_approvals
+from apps.hr_leave.leave_requests.eligibility import alive_approvals, subject_of
 from apps.hr_leave.lop.services import MAX_LOP_RANGE_DAYS, lop_summary
 from apps.hr_leave.staff_history.services import timeline, visible_kinds
 from apps.school_organization import calendar
@@ -253,7 +253,7 @@ def leave_register(*, filters: ReportFilters, staff: QuerySet[Staff], user: Rbac
     return [
         {
             "leave_request_id": request.pk,
-            **_staff_columns(request.staff),
+            **_staff_columns(subject_of(request)),
             "leave_type_id": request.leave_type_id,
             "leave_type_name": request.leave_type.name,
             "is_paid": request.leave_type.is_paid,
@@ -269,7 +269,7 @@ def leave_register(*, filters: ReportFilters, staff: QuerySet[Staff], user: Rbac
                     "level": step.level,
                     "decision": step.decision,
                     "approver_id": step.approver_id,
-                    "approver_name": names.get(step.approver_id),
+                    "approver_name": names.get(step.approver_id) if step.approver_id else None,
                     "decided_at": step.decided_at,
                 }
                 for step in request.approvals.all()
@@ -302,26 +302,26 @@ def absence_calendar(
     for request in requests:
         first, last = max(request.start_date, start), min(request.end_date, end)
         days = [first + datetime.timedelta(days=n) for n in range((last - first).days + 1)]
-        spans.append((request, days))
+        spans.append((request, subject_of(request), days))
     answers = calendar.working_day_map(
-        (day, request.staff.campus_id) for request, days in spans for day in days
+        (day, person.campus_id) for _, person, days in spans for day in days
     )
 
     buckets: dict[tuple[datetime.date, uuid.UUID], Row] = {}
     leave_types: dict[tuple[datetime.date, uuid.UUID], set[str]] = defaultdict(set)
-    for request, days in spans:
+    for request, person, days in spans:
         half = request.start_date == request.end_date and request.day_part != DayPart.FULL
         for day in days:
-            if not answers[(day, request.staff.campus_id)][0]:
+            if not answers[(day, person.campus_id)][0]:
                 continue
             date_from, date_to = _bucket(day, filters.view)
-            key = (date_from, request.staff_id)
+            key = (date_from, person.pk)
             row = buckets.setdefault(
                 key,
                 {
                     "date_from": date_from,
                     "date_to": date_to,
-                    **_staff_columns(request.staff),
+                    **_staff_columns(person),
                     "days_out": Decimal(0),
                     "leave_types": "",
                 },
