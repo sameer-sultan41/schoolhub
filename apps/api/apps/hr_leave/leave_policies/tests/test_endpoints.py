@@ -188,6 +188,43 @@ class CreateAndReadTests(PolicyTestCase):
         self.assertEqual(response.json()["error"]["code"], "module_disabled")
 
 
+class ApproverRolesTests(PolicyTestCase):
+    def ids(self) -> set[str]:
+        response = self.client.get(f"{URL}/approver-roles", {"page_size": 100})
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        return {row["id"] for row in response.json()["data"]}
+
+    def test_lists_exactly_the_roles_a_role_step_accepts(self) -> None:
+        mine = Role.objects.create(tenant=self.tenant, slug="head", name="Head of section")
+        shared = Role.objects.create(tenant=None, slug="shared-default", name="Shared")
+        refused = [
+            Role.objects.create(tenant=None, slug="plat", name="Plat", is_platform=True),
+            Role.objects.create(
+                tenant=self.tenant, slug="portal", name="Portal", is_restricted_principal=True
+            ),
+            Role.objects.create(
+                tenant=self.tenant, slug="gone", name="Gone", deleted_at=timezone.now()
+            ),
+        ]
+
+        listed = self.ids()
+
+        self.assertTrue({str(mine.pk), str(shared.pk)} <= listed)
+        self.assertFalse({str(role.pk) for role in refused} & listed)
+        # Every listed role is one a chain accepts: the list and the validator share one rule.
+        chain = [{"kind": "role", "role_id": role_id} for role_id in sorted(listed)[:5]]
+        self.assertEqual(self.post(approval_chain=chain).status_code, status.HTTP_201_CREATED)
+
+    def test_listing_needs_the_chain_write_key(self) -> None:
+        reader = UserFactory(tenant=self.tenant)
+        grant(reader, "hr.leave-type.create")
+        authenticate(self.client, reader)
+
+        response = self.client.get(f"{URL}/approver-roles")
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+
 class OverlapTests(PolicyTestCase):
     def test_the_overlap_check_takes_a_no_key_lock_on_the_leave_type(self) -> None:
         """`FOR UPDATE` would also block every balance or request insert that references the

@@ -41,6 +41,7 @@ import { FilesService } from "./modules/files";
 import { GradingScalesService } from "./modules/grading-scales";
 import { GuardiansService } from "./modules/guardians";
 import { JobsService } from "./modules/jobs";
+import { LeaveBalancesService } from "./modules/leave-balances";
 import { LeaveRequestsService } from "./modules/leave-requests";
 import { MarksService } from "./modules/marks";
 import { PeriodsService } from "./modules/periods";
@@ -55,6 +56,7 @@ import { SchoolSettingsService } from "./modules/school-settings";
 import { StaffService } from "./modules/staff";
 import { MessageThreadsService } from "./modules/message-threads";
 import { StaffAttendanceService } from "./modules/staff-attendance";
+import { StaffLeaveRequestsService } from "./modules/staff-leave-requests";
 import { StudentAttendanceService } from "./modules/student-attendance";
 import { ThreadOversightService } from "./modules/thread-oversight";
 import { StudentsService } from "./modules/students";
@@ -89,6 +91,7 @@ export { FileUploadError } from "./modules/files/files-errors";
  * under the 400-line cap). */
 export * from "./types";
 export * from "./types-communication";
+export * from "./types-hr";
 
 /**
  * Every domain's API calls, aggregated behind one object. A component imports `Services`
@@ -122,6 +125,8 @@ export const Services = {
   attendanceCorrections: AttendanceCorrectionsService,
   leaveRequests: LeaveRequestsService,
   attendanceReports: AttendanceReportsService,
+  staffLeaveRequests: StaffLeaveRequestsService,
+  leaveBalances: LeaveBalancesService,
   gradingScales: GradingScalesService,
   exams: ExamsService,
   examSubjects: ExamSubjectsService,

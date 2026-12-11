@@ -7,6 +7,7 @@ import {
   fetchStaffTypeCount,
   fetchTeachingStaffOptions,
   inviteStaff,
+  searchStaffAccounts,
   triggerStaffExport,
   triggerStaffImport,
   updateStaff,
@@ -22,12 +23,14 @@ export const StaffService = {
   exitStaff,
   fetchStaffById,
   inviteStaff,
+  searchStaffAccounts,
   triggerStaffExport,
   triggerStaffImport,
 };
 export type {
   CreateStaffInput,
   ExitStaffInput,
+  StaffAccountOption,
   StaffDetailRecord,
   StaffDirectoryQuery,
   StaffDirectoryRecord,

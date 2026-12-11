@@ -2,11 +2,22 @@ import { collectNumberedPages, fetchPage, type Page } from "@schoolhub/api-clien
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
-import { MAX_PAGE_SIZE, STAFF_OPTIONS_MAX_PAGES } from "./staff-constant";
-import { toStaffCreateBody, toStaffQueryParams, toStaffUpdateBody } from "./staff-helper";
+import {
+  MAX_PAGE_SIZE,
+  STAFF_ACCOUNT_SEARCH_PAGE_SIZE,
+  STAFF_OPTIONS_MAX_PAGES,
+} from "./staff-constant";
+import {
+  toStaffAccountOptions,
+  toStaffCreateBody,
+  toStaffQueryParams,
+  toStaffUpdateBody,
+} from "./staff-helper";
 import type {
   CreateStaffInput,
   ExitStaffInput,
+  StaffAccountOption,
+  StaffAccountRecord,
   StaffDetailRecord,
   StaffDirectoryQuery,
   StaffDirectoryRecord,
@@ -16,6 +27,7 @@ import type {
 export type {
   CreateStaffInput,
   ExitStaffInput,
+  StaffAccountOption,
   StaffDetailRecord,
   StaffDirectoryQuery,
   StaffDirectoryRecord,
@@ -71,6 +83,22 @@ export async function fetchTeachingStaffOptions(): Promise<StaffDirectoryRecord[
     }),
     maxPages: STAFF_OPTIONS_MAX_PAGES,
   });
+}
+
+/**
+ * Active staff members who can sign in, matching `search` (name or employee number), for a
+ * person picker such as a leave step's reassignment. One page of
+ * `STAFF_ACCOUNT_SEARCH_PAGE_SIZE`: the picker narrows by typing.
+ */
+export async function searchStaffAccounts(search: string): Promise<StaffAccountOption[]> {
+  const { items } = await fetchPage<StaffAccountRecord>(apiClient, endpoints.dashboard.staff, {
+    query: toStaffQueryParams({
+      search,
+      employmentStatus: "active",
+      pageSize: STAFF_ACCOUNT_SEARCH_PAGE_SIZE,
+    }),
+  });
+  return toStaffAccountOptions(items);
 }
 
 /**

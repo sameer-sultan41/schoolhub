@@ -19,17 +19,22 @@ from apps.hr_leave.settings.services import (
 )
 from core.rbac.models import Role
 from core.tenancy.context import require_current_tenant_id
+from core.tenancy.managers import TenantScopedQuerySet
 
 
-def _role_is_assignable(role_id: object) -> bool:
-    """A live custom role of this school or a platform default; never a platform or portal role."""
+def assignable_roles() -> TenantScopedQuerySet:
+    """The roles a `role` step may name: a live custom role of this school or a platform default,
+    never a platform or portal role. The one rule the validator and `approver-roles` share."""
     return Role.objects.filter(
         Q(tenant_id=require_current_tenant_id()) | Q(tenant__isnull=True),
-        pk=role_id,
         deleted_at__isnull=True,
         is_platform=False,
         is_restricted_principal=False,
-    ).exists()
+    )
+
+
+def _role_is_assignable(role_id: object) -> bool:
+    return assignable_roles().filter(pk=role_id).exists()
 
 
 def _step_errors(index: int, step: object) -> tuple[dict | None, list[str]]:

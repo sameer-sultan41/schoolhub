@@ -23,6 +23,7 @@ from apps.attendance.models import LeaveBalance
 from apps.hr_leave.leave_balances import services
 from apps.hr_leave.leave_balances.filters import LeaveBalanceFilterSet
 from apps.hr_leave.leave_balances.serializers import (
+    LeaveBalanceAdjustmentSerializer,
     LeaveBalanceAdjustSerializer,
     LeaveBalanceSerializer,
     YearCloseSerializer,
@@ -34,7 +35,7 @@ from apps.hr_leave.views import FEATURE, STAFF_PERMISSIONS
 from core.api.exceptions import DomainRuleViolation
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
-from core.audit.services import record_audit
+from core.audit.services import audit_trail, record_audit
 from core.jobs.services import create_job, enqueue_job
 from core.rbac.permissions import effective_permission_keys, scope_queryset
 
@@ -44,6 +45,8 @@ if TYPE_CHECKING:
 
 VIEW_KEY = "hr.leave-balance.view"
 UPDATE_KEY = "hr.leave-balance.update"
+# The audit action of a manual change; `adjustments` reads the rows `adjust` writes.
+ADJUST_ACTION = "adjust"
 
 
 class LeaveBalanceViewSet(
@@ -65,7 +68,11 @@ class LeaveBalanceViewSet(
     # One read key: the repo's `AnyOf` contract keeps a read key out of an `AnyOf`. The update
     # key's wider reach is applied in `get_queryset`, and every default role holding it holds this.
     required_permission = VIEW_KEY
-    required_permission_map = {"adjust": UPDATE_KEY, "year_close": UPDATE_KEY}
+    required_permission_map = {
+        "adjust": UPDATE_KEY,
+        "adjustments": UPDATE_KEY,
+        "year_close": UPDATE_KEY,
+    }
     http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
@@ -104,12 +111,27 @@ class LeaveBalanceViewSet(
             after = self.get_serializer(adjusted).data
         record_audit(
             request,
-            "adjust",
+            ADJUST_ACTION,
             adjusted,
             before=before,
             after={**after, "reason": body.validated_data["reason"]},
         )
         return ActionResponse.ok(after, message="Balance adjusted.")
+
+    @extend_schema(
+        summary="A leave balance's manual adjustments, newest first",
+        responses={200: LeaveBalanceAdjustmentSerializer(many=True)},
+        filters=False,
+    )
+    def adjustments(self, request: Request, pk) -> Response:
+        """The `:adjust` audit rows of one balance, found under the same scope as `:adjust`."""
+        balance = get_object_or_404(self.get_queryset(), pk=pk)
+        rows = audit_trail(tenant_id=request.tenant.pk, instance=balance, action=ADJUST_ACTION)
+        page = self.paginate_queryset(rows)
+        serializer = LeaveBalanceAdjustmentSerializer(
+            page, many=True, context=self.get_serializer_context()
+        )
+        return self.get_paginated_response(serializer.data)
 
     @extend_schema(
         summary="Close a leave year, carrying unused leave into the next",

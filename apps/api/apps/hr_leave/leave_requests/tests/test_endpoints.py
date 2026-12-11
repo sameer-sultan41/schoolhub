@@ -509,6 +509,26 @@ class OverrideTests(StaffLeaveAPITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         self.assertEqual(self.balance().pending_days, Decimal(0))
 
+    def test_reject_requires_a_note(self) -> None:
+        request = self.submitted()
+
+        missing = self.act(self.approver, request, "reject")
+        blank = self.act(self.approver, request, "reject", {"note": "   "})
+        response = self.act(self.approver, request, "reject", {"note": "Exams week."})
+
+        for refused in (missing, blank):
+            self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertEqual(self.field_errors(refused), {"note"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(self.reload(request.pk).status, LeaveStatus.REJECTED)
+
+    def test_body_names_the_subjects_user(self) -> None:
+        request = self.submitted()
+
+        body = self.get(self.user, f"/{request.pk}").json()["data"]
+
+        self.assertEqual(body["subject_user_id"], str(self.user.pk))
+
     def test_decide_as_admin_decides_a_stuck_step(self) -> None:
         self.set_chain({"kind": "reports_to"})
         manager_user = self.make_user()
