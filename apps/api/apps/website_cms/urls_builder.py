@@ -37,9 +37,19 @@ def tenant_site_url(tenant: Tenant, path: str) -> str:
     The scheme is shared with the dashboard's links; the port is the renderer's own (empty in
     production, its dev server's in dev), as `DASHBOARD_URL_PORT` is the dashboard's.
     """
+    return _site_url(tenant_site_host(tenant), path)
+
+
+def platform_site_url(tenant: Tenant, path: str) -> str:
+    """As `tenant_site_url`, but always on the platform subdomain, even for a school with a
+    custom domain: admissions links land there, where the CAPTCHA widget is registered (D2b).
+    """
+    return _site_url(platform_site_host(tenant), path)
+
+
+def _site_url(host: str, path: str) -> str:
     if not path.startswith("/"):
         raise ValueError("path must start with '/'")
-    host = tenant_site_host(tenant)
     port = settings.WEBSITE_URL_PORT
     netloc = f"{host}:{port}" if port else host
     return f"{settings.DASHBOARD_URL_SCHEME}://{netloc}{path}"

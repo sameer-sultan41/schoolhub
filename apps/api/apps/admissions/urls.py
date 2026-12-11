@@ -14,4 +14,6 @@ urlpatterns = [
     path("", include("apps.admissions.application_documents.urls")),
     path("", include("apps.admissions.interviews.urls")),
     path("", include("apps.admissions.admission_decisions.urls")),
+    # The applicant's anonymous API; `website_cms.cors` grants its browser CORS by prefix.
+    path("public/admissions/", include("apps.admissions.public.urls")),
 ]

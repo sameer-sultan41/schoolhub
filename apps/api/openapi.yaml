@@ -14029,6 +14029,525 @@ paths:
         '409':
           description: 'invalid_transition: the tenant''s status does not allow this
             action.'
+  /api/v1/public/admissions/application:
+    get:
+      operationId: public_admissions_application_retrieve
+      description: '`GET application` (track it) and `PATCH application` (edit a draft).'
+      parameters:
+      - in: header
+        name: X-Application-Token
+        schema:
+          type: string
+        description: The session token from `POST applications` or `:exchange-link`
+          (D5).
+        required: true
+      - in: header
+        name: X-Tenant-Slug
+        schema:
+          type: string
+        description: The school's slug; an `Origin` of another school is refused.
+        required: true
+      tags:
+      - public
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicApplicationStatus'
+          description: ''
+        '404':
+          description: No application for this token at this school (the same for
+            every refusal).
+        '429':
+          description: Too many requests.
+    patch:
+      operationId: public_admissions_application_partial_update
+      description: '`GET application` (track it) and `PATCH application` (edit a draft).'
+      parameters:
+      - in: header
+        name: X-Application-Token
+        schema:
+          type: string
+        description: The session token from `POST applications` or `:exchange-link`
+          (D5).
+        required: true
+      - in: header
+        name: X-Tenant-Slug
+        schema:
+          type: string
+        description: The school's slug; an `Origin` of another school is refused.
+        required: true
+      tags:
+      - public
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPublicApplicationWrite'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicApplicationStatus'
+          description: ''
+        '400':
+          description: A field is invalid.
+        '404':
+          description: No application for this token at this school (the same for
+            every refusal).
+        '409':
+          description: The application is no longer a draft.
+        '413':
+          description: The body is over 8 KB.
+        '429':
+          description: Too many requests.
+  /api/v1/public/admissions/application/documents:
+    post:
+      operationId: public_admissions_application_documents_create
+      description: '`POST application/documents`: a slot and the S3 POST policy for
+        one file.'
+      parameters:
+      - in: header
+        name: X-Application-Token
+        schema:
+          type: string
+        description: The session token from `POST applications` or `:exchange-link`
+          (D5).
+        required: true
+      - in: header
+        name: X-Tenant-Slug
+        schema:
+          type: string
+        description: The school's slug; an `Origin` of another school is refused.
+        required: true
+      tags:
+      - public
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicDocumentUploadRequest'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicDocumentUpload'
+          description: ''
+        '400':
+          description: A field is invalid, the campaign does not ask for that document
+            type, or an `other` document has no title.
+        '404':
+          description: No application for this token at this school (the same for
+            every refusal).
+        '409':
+          description: '`upload_limit_reached` (at most 3 per type, not counting rejected
+            ones, and 20 per application, counting unconfirmed uploads), or the application
+            no longer takes uploads.'
+        '413':
+          description: The body is over 8 KB.
+        '422':
+          description: The file type or size is not allowed, or the school's storage
+            is full.
+        '429':
+          description: Too many requests.
+  /api/v1/public/admissions/application/documents/{upload_id}:confirm:
+    post:
+      operationId: public_admissions_application_documents_confirm
+      description: '`POST application/documents/{upload_id}:confirm`: the file arrived;
+        attach it.'
+      parameters:
+      - in: header
+        name: X-Application-Token
+        schema:
+          type: string
+        description: The session token from `POST applications` or `:exchange-link`
+          (D5).
+        required: true
+      - in: header
+        name: X-Tenant-Slug
+        schema:
+          type: string
+        description: The school's slug; an `Origin` of another school is refused.
+        required: true
+      - in: path
+        name: upload_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - public
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicDocumentConfirmed'
+          description: ''
+        '404':
+          description: No application for this token, or the upload is not this application's
+            (the same for every refusal).
+        '409':
+          description: '`upload_missing`: nothing at the upload''s key yet, so post
+            the file again and confirm; or the upload expired, or the application
+            no longer takes uploads.'
+        '429':
+          description: Too many requests.
+  /api/v1/public/admissions/application:confirm-offer:
+    post:
+      operationId: public_admissions_application_confirm_offer
+      description: '`POST application:confirm-offer`: accept the approved offer before
+        it expires.'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Random per form fill; a retry with the same key and body replays
+          the answer.
+        required: true
+      - in: header
+        name: X-Application-Token
+        schema:
+          type: string
+        description: The session token from `POST applications` or `:exchange-link`
+          (D5).
+        required: true
+      - in: header
+        name: X-Tenant-Slug
+        schema:
+          type: string
+        description: The school's slug; an `Origin` of another school is refused.
+        required: true
+      tags:
+      - public
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicApplicationStatus'
+          description: ''
+        '400':
+          description: '`idempotency_key_required`.'
+        '404':
+          description: No application for this token at this school (the same for
+            every refusal).
+        '409':
+          description: '`offer_expired`, or no offer to confirm. Already confirmed
+            is 200.'
+        '429':
+          description: Too many requests.
+  /api/v1/public/admissions/application:exchange-link:
+    post:
+      operationId: public_admissions_application_exchange_link
+      description: '`POST application:exchange-link`: spend an emailed link for a
+        fresh session token.'
+      parameters:
+      - in: header
+        name: X-Tenant-Slug
+        schema:
+          type: string
+        description: The school's slug; an `Origin` of another school is refused.
+        required: true
+      tags:
+      - public
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicExchangeLink'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicSessionToken'
+          description: ''
+        '404':
+          description: The link is unknown, used or expired.
+        '429':
+          description: Too many requests.
+  /api/v1/public/admissions/application:request-link:
+    post:
+      operationId: public_admissions_application_request_link
+      description: |-
+        `POST application:request-link`: email a single-use tracking link; always 202.
+
+        The match is made by `tasks.send_tracking_link`, which every request queues, so neither
+        the answer nor its timing says whether the application or the address exists.
+      parameters:
+      - in: header
+        name: CF-Turnstile-Response
+        schema:
+          type: string
+        description: The Turnstile token, solved on `<slug>.<PLATFORM_DOMAIN>` (D2b).
+        required: true
+      - in: header
+        name: X-Tenant-Slug
+        schema:
+          type: string
+        description: The school's slug; an `Origin` of another school is refused.
+        required: true
+      tags:
+      - public
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicRequestLink'
+        required: true
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReceived'
+          description: ''
+        '400':
+          description: A field is invalid, or `captcha_failed`.
+        '404':
+          description: No live site with admissions for this school (the same for
+            every refusal).
+        '429':
+          description: Too many requests.
+  /api/v1/public/admissions/application:submit:
+    post:
+      operationId: public_admissions_application_submit
+      description: '`POST application:submit`: `draft → submitted`.'
+      parameters:
+      - in: header
+        name: CF-Turnstile-Response
+        schema:
+          type: string
+        description: The Turnstile token, solved on `<slug>.<PLATFORM_DOMAIN>` (D2b).
+        required: true
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Random per form fill; a retry with the same key and body replays
+          the answer.
+        required: true
+      - in: header
+        name: X-Application-Token
+        schema:
+          type: string
+        description: The session token from `POST applications` or `:exchange-link`
+          (D5).
+        required: true
+      - in: header
+        name: X-Tenant-Slug
+        schema:
+          type: string
+        description: The school's slug; an `Origin` of another school is refused.
+        required: true
+      tags:
+      - public
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicApplicationStatus'
+          description: ''
+        '400':
+          description: An answer is missing, or `captcha_failed`, or `idempotency_key_required`.
+        '404':
+          description: No application for this token at this school (the same for
+            every refusal).
+        '409':
+          description: '`invalid_transition`: not a draft.'
+        '429':
+          description: Too many requests.
+  /api/v1/public/admissions/application:withdraw:
+    post:
+      operationId: public_admissions_application_withdraw
+      description: '`POST application:withdraw`: any state up to `accepted`, with
+        a reason.'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Random per form fill; a retry with the same key and body replays
+          the answer.
+        required: true
+      - in: header
+        name: X-Application-Token
+        schema:
+          type: string
+        description: The session token from `POST applications` or `:exchange-link`
+          (D5).
+        required: true
+      - in: header
+        name: X-Tenant-Slug
+        schema:
+          type: string
+        description: The school's slug; an `Origin` of another school is refused.
+        required: true
+      tags:
+      - public
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicWithdraw'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicApplicationStatus'
+          description: ''
+        '400':
+          description: No reason, or `idempotency_key_required`.
+        '404':
+          description: No application for this token at this school (the same for
+            every refusal).
+        '409':
+          description: '`invalid_transition`: already closed.'
+        '429':
+          description: Too many requests.
+  /api/v1/public/admissions/applications:
+    post:
+      operationId: public_admissions_applications_create
+      description: '`POST applications`: a draft, or a submitted application, and
+        its session token.'
+      parameters:
+      - in: header
+        name: CF-Turnstile-Response
+        schema:
+          type: string
+        description: The Turnstile token, solved on `<slug>.<PLATFORM_DOMAIN>` (D2b).
+        required: true
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Random per form fill; a retry with the same key and body replays
+          the answer.
+        required: true
+      - in: header
+        name: X-Tenant-Slug
+        schema:
+          type: string
+        description: The school's slug; an `Origin` of another school is refused.
+        required: true
+      tags:
+      - public
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicApplicationCreate'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicApplicationIssued'
+          description: ''
+        '400':
+          description: A field is invalid, or `captcha_failed`, or `idempotency_key_required`.
+        '404':
+          description: No live site with admissions for this school (the same for
+            every refusal).
+        '413':
+          description: The body is over 8 KB.
+        '415':
+          description: The body is not JSON.
+        '422':
+          description: The key was used with another body.
+        '429':
+          description: Too many submissions.
+  /api/v1/public/admissions/campaigns:
+    get:
+      operationId: public_admissions_campaigns_list
+      description: '`GET campaigns`: the campaigns open on the website today, public
+        fields only.'
+      parameters:
+      - in: header
+        name: X-Tenant-Slug
+        schema:
+          type: string
+        description: The school's slug; an `Origin` of another school is refused.
+        required: true
+      tags:
+      - public
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PublicAdmissionCampaign'
+          description: ''
+        '404':
+          description: No live site with admissions for this school (the same for
+            every refusal).
+        '429':
+          description: Too many requests.
+  /api/v1/public/admissions/enquiries:
+    post:
+      operationId: public_admissions_enquiries_create
+      description: '`POST enquiries`: a `website` enquiry, which staff are told about.'
+      parameters:
+      - in: header
+        name: CF-Turnstile-Response
+        schema:
+          type: string
+        description: The Turnstile token, solved on `<slug>.<PLATFORM_DOMAIN>` (D2b).
+        required: true
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Random per form fill; a retry with the same key and body replays
+          the answer.
+        required: true
+      - in: header
+        name: X-Tenant-Slug
+        schema:
+          type: string
+        description: The school's slug; an `Origin` of another school is refused.
+        required: true
+      tags:
+      - public
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicEnquiry'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicReceived'
+          description: ''
+        '400':
+          description: A field is invalid, or `captcha_failed`, or `idempotency_key_required`.
+        '404':
+          description: No live site with admissions for this school (the same for
+            every refusal).
+        '413':
+          description: The body is over 8 KB.
+        '415':
+          description: The body is not JSON.
+        '422':
+          description: The key was used with another body.
+        '429':
+          description: Too many submissions.
   /api/v1/public/classes:
     get:
       operationId: public_classes
@@ -23682,14 +24201,9 @@ components:
       type: object
       properties:
         status:
-          $ref: '#/components/schemas/ContactReceivedStatusEnum'
+          $ref: '#/components/schemas/PublicFormReceivedStatusEnum'
       required:
       - status
-    ContactReceivedStatusEnum:
-      enum:
-      - received
-      type: string
-      description: '* `received` - received'
     ContactSubmission:
       type: object
       properties:
@@ -33819,6 +34333,36 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedPublicApplicationWrite:
+      type: object
+      description: Shape of `PATCH application`; every field optional.
+      properties:
+        applicant_name:
+          type: string
+          maxLength: 160
+        applicant_dob:
+          type: string
+          format: date
+        applicant_gender:
+          type: string
+          maxLength: 20
+        guardian_name:
+          type: string
+          maxLength: 160
+        guardian_phone:
+          type: string
+          maxLength: 30
+        guardian_email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 160
+          - type: string
+            maxLength: 0
+        class_id:
+          type: string
+          format: uuid
+        form_data: {}
     PatchedQuestion:
       type: object
       description: |-
@@ -35826,6 +36370,176 @@ components:
           description: 'An active plan''s code: the school trials on it, for the plan''s
             trial length. Without one it trials with no plan. Unknown or inactive:
             422.'
+    PublicAdmissionCampaign:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        application_fee:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+          description: Information only; applying is free until fees are wired (D1).
+        form_schema: {}
+        required_documents:
+          type: array
+          items:
+            type: string
+        classes:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicCampaignClass'
+          description: Classes the campaign admits into; empty means any class.
+      required:
+      - application_fee
+      - classes
+      - description
+      - end_date
+      - form_schema
+      - id
+      - name
+      - required_documents
+      - start_date
+    PublicApplicationCreate:
+      type: object
+      description: 'Shape of `POST applications`: a draft, or a submitted application
+        with `submit`.'
+      properties:
+        campaign_id:
+          type: string
+          format: uuid
+        applicant_name:
+          type: string
+          maxLength: 160
+        applicant_dob:
+          type: string
+          format: date
+        applicant_gender:
+          type: string
+          maxLength: 20
+        guardian_name:
+          type: string
+          maxLength: 160
+        guardian_phone:
+          type: string
+          maxLength: 30
+        guardian_email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 160
+          - type: string
+            maxLength: 0
+        class_id:
+          type: string
+          format: uuid
+        form_data: {}
+        submit:
+          type: boolean
+          default: false
+        company_website:
+          type: string
+          nullable: true
+      required:
+      - applicant_dob
+      - applicant_name
+      - campaign_id
+      - class_id
+      - guardian_name
+      - guardian_phone
+    PublicApplicationIssued:
+      type: object
+      description: '`POST applications` → the number, the status and the session token,
+        shown once (D5).'
+      properties:
+        application_no:
+          type: string
+        status:
+          $ref: '#/components/schemas/ApplicationStatusEnum'
+        token:
+          type: string
+          description: 'The session token: send it as `X-Application-Token`. Shown
+            only here.'
+      required:
+      - application_no
+      - status
+      - token
+    PublicApplicationStatus:
+      type: object
+      description: 'The applicant''s tracking view: an explicit allow-list, never
+        the staff serializer.'
+      properties:
+        application_no:
+          type: string
+        status:
+          $ref: '#/components/schemas/ApplicationStatusEnum'
+        submitted_at:
+          type: string
+          format: date-time
+          nullable: true
+        campaign:
+          $ref: '#/components/schemas/PublicCampaignClass'
+        applicant_name:
+          type: string
+        applicant_dob:
+          type: string
+          format: date
+        applicant_gender:
+          type: string
+        guardian_name:
+          type: string
+        guardian_phone:
+          type: string
+        guardian_email:
+          type: string
+        form_data: {}
+        required_documents:
+          type: array
+          items:
+            type: string
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicDocument'
+        next_interview:
+          allOf:
+          - $ref: '#/components/schemas/PublicInterview'
+          nullable: true
+        decision:
+          allOf:
+          - $ref: '#/components/schemas/PublicDecision'
+          nullable: true
+        class:
+          $ref: '#/components/schemas/PublicCampaignClass'
+      required:
+      - applicant_dob
+      - applicant_gender
+      - applicant_name
+      - application_no
+      - campaign
+      - class
+      - decision
+      - documents
+      - form_data
+      - guardian_email
+      - guardian_name
+      - guardian_phone
+      - next_interview
+      - required_documents
+      - status
+      - submitted_at
     PublicBranding:
       type: object
       description: The renderer's `TenantBranding` keys; a value failing its pattern
@@ -35876,6 +36590,17 @@ components:
       - primary_color
       - radius
       - secondary_color
+    PublicCampaignClass:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+      required:
+      - id
+      - name
     PublicClass:
       type: object
       properties:
@@ -35917,6 +36642,23 @@ components:
         company_website:
           type: string
           nullable: true
+    PublicDecision:
+      type: object
+      properties:
+        outcome:
+          $ref: '#/components/schemas/AdmissionDecisionOutcomeEnum'
+        offer_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        offer_confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - offer_confirmed_at
+      - offer_expires_at
+      - outcome
     PublicDepartment:
       type: object
       properties:
@@ -35931,6 +36673,136 @@ components:
       - description
       - id
       - name
+    PublicDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        document_type:
+          $ref: '#/components/schemas/DocumentTypeEnum'
+        title:
+          type: string
+        verification_status:
+          $ref: '#/components/schemas/VerificationStatusEnum'
+        rejection_reason:
+          type: string
+      required:
+      - document_type
+      - id
+      - rejection_reason
+      - title
+      - verification_status
+    PublicDocumentConfirmed:
+      type: object
+      properties:
+        document_id:
+          type: string
+          format: uuid
+        document_type:
+          $ref: '#/components/schemas/DocumentTypeEnum'
+        title:
+          type: string
+        verification_status:
+          $ref: '#/components/schemas/VerificationStatusEnum'
+      required:
+      - document_id
+      - document_type
+      - title
+      - verification_status
+    PublicDocumentUpload:
+      type: object
+      properties:
+        upload_id:
+          type: string
+          format: uuid
+          description: Confirm with `documents/{upload_id}:confirm`.
+        upload:
+          $ref: '#/components/schemas/PublicUploadPolicy'
+      required:
+      - upload
+      - upload_id
+    PublicDocumentUploadRequest:
+      type: object
+      description: |-
+        `POST application/documents`: what the browser is about to post to S3 (D6).
+
+        Type and size are checked against the upload purpose's allow-list by `create_upload`,
+        the one list; this is shape only.
+      properties:
+        document_type:
+          $ref: '#/components/schemas/DocumentTypeEnum'
+        title:
+          type: string
+          default: ''
+          maxLength: 160
+        original_name:
+          type: string
+          maxLength: 255
+        mime_type:
+          type: string
+          maxLength: 120
+        size_bytes:
+          type: integer
+          minimum: 1
+      required:
+      - document_type
+      - mime_type
+      - original_name
+      - size_bytes
+    PublicEnquiry:
+      type: object
+      properties:
+        admission_campaign_id:
+          type: string
+          format: uuid
+          nullable: true
+        class_id:
+          type: string
+          format: uuid
+          nullable: true
+        enquirer_name:
+          type: string
+          maxLength: 160
+        phone:
+          type: string
+          maxLength: 30
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 160
+          - type: string
+            maxLength: 0
+        child_name:
+          type: string
+          maxLength: 160
+        child_dob:
+          type: string
+          format: date
+          nullable: true
+        message:
+          type: string
+          maxLength: 2000
+        company_website:
+          type: string
+          nullable: true
+      required:
+      - enquirer_name
+      - phone
+    PublicExchangeLink:
+      type: object
+      properties:
+        link_token:
+          type: string
+          maxLength: 128
+      required:
+      - link_token
+    PublicFormReceivedStatusEnum:
+      enum:
+      - received
+      type: string
+      description: '* `received` - received'
     PublicGalleryAlbum:
       type: object
       properties:
@@ -36048,6 +36920,23 @@ components:
       - image_url
       - media_type
       - position
+    PublicInterview:
+      type: object
+      properties:
+        scheduled_at:
+          type: string
+          format: date-time
+        duration_minutes:
+          type: integer
+        mode:
+          $ref: '#/components/schemas/ModeEnum'
+        location:
+          type: string
+      required:
+      - duration_minutes
+      - location
+      - mode
+      - scheduled_at
     PublicNavItem:
       type: object
       properties:
@@ -36229,6 +37118,26 @@ components:
       - status
       - title
       - updated_at
+    PublicReceived:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/PublicFormReceivedStatusEnum'
+      required:
+      - status
+    PublicRequestLink:
+      type: object
+      properties:
+        application_no:
+          type: string
+          maxLength: 30
+        guardian_email:
+          type: string
+          format: email
+          maxLength: 160
+      required:
+      - application_no
+      - guardian_email
     PublicSchoolEvent:
       type: object
       properties:
@@ -36350,6 +37259,15 @@ components:
       - og_image_url
       - robots
       - title
+    PublicSessionToken:
+      type: object
+      properties:
+        token:
+          type: string
+          description: A fresh session token; the previous one stops working. Shown
+            only here.
+      required:
+      - token
     PublicSite:
       type: object
       properties:
@@ -36511,6 +37429,34 @@ components:
       - direction
       - enabled_locales
       - timezone
+    PublicUploadPolicy:
+      type: object
+      description: 'The S3 POST policy: post a multipart form to `url` before `expires_at`.'
+      properties:
+        url:
+          type: string
+          format: uri
+        expires_at:
+          type: string
+          format: date-time
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+          description: Send every field, then the file as the last part of the multipart
+            form.
+      required:
+      - expires_at
+      - fields
+      - url
+    PublicWithdraw:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - reason
     QualificationTypeEnum:
       enum:
       - degree

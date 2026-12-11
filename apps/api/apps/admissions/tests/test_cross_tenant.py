@@ -18,16 +18,21 @@ import uuid
 from django.db import InternalError, ProgrammingError, transaction
 from django.utils import timezone
 
+from apps.admissions.applications.services import issue_public_token, issue_tracking_link
 from apps.admissions.models import (
     AdmissionCampaign,
     AdmissionDecision,
     Application,
     ApplicationDocument,
+    ApplicationDocumentUpload,
+    ApplicationStatus,
     CampaignStatus,
     Enquiry,
     Interview,
     Lead,
 )
+from apps.admissions.public.tests.base import PLATFORM as PUBLIC_PLATFORM
+from apps.admissions.public.tests.base import PublicAdmissionsCase, make_school
 from apps.admissions.tests.base import AdmissionsAPITestCase
 from apps.admissions.tests.factories import (
     AcademicSessionFactory,
@@ -74,6 +79,12 @@ def _build_world(tenant) -> dict:
             application=application,
             file=FileFactory(tenant=tenant, purpose="admissions.application-document"),
         )
+        upload = ApplicationDocumentUpload.objects.create(
+            tenant=tenant,
+            application=application,
+            document_type="photo",
+            file=FileFactory(tenant=tenant, purpose="admissions.application-document"),
+        )
         interview = InterviewFactory(
             tenant=tenant,
             application=application,
@@ -86,6 +97,7 @@ def _build_world(tenant) -> dict:
         Lead: lead,
         Application: application,
         ApplicationDocument: document,
+        ApplicationDocumentUpload: upload,
         Interview: interview,
         AdmissionDecision: decision,
     }
@@ -760,6 +772,102 @@ class EnrollRouteIsolationTests(AdmissionsCrossTenantTestCase):
             self.assertEqual(Student.objects.count(), 0)
         with tenant_context(self.other.id):
             self.assertEqual(StudentGuardian.objects.count(), 0)
+
+
+class PublicRouteIsolationTests(PublicAdmissionsCase):
+    """The anonymous routes: the school is `X-Tenant-Slug`, and an `Origin` of another
+    school is the public form of a cross-tenant request, refused as 404."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.other = make_school("other")
+        self.other_origin = f"https://other.{PUBLIC_PLATFORM}"
+        self.other_campaign = self.make_campaign(tenant=self.other, name="Other intake")
+        with tenant_context(self.other.id):
+            self.other_class = ClassFactory(tenant=self.other)
+
+    def test_the_campaign_list_never_contains_another_schools_campaign(self) -> None:
+        names = [row["name"] for row in self.list_campaigns().json()["data"]]
+
+        self.assertEqual(names, ["Open intake"])
+
+    def test_listing_campaigns_with_another_schools_origin_is_404(self) -> None:
+        self.assertEqual(self.list_campaigns(origin=self.other_origin).status_code, 404)
+
+    def test_an_enquiry_with_another_schools_origin_is_404(self) -> None:
+        response = self.post_enquiry(origin=self.other_origin)
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual((self.stored(), self.stored(self.other)), (0, 0))
+
+    def test_an_enquiry_naming_another_schools_campaign_or_class_is_rejected(self) -> None:
+        for field, value in (
+            ("admission_campaign_id", self.other_campaign.pk),
+            ("class_id", self.other_class.pk),
+        ):
+            with self.subTest(field):
+                body = self.body(**{field: str(value)})
+                if field == "admission_campaign_id":
+                    body.pop("class_id")
+                response = self.post_enquiry(body)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(field, [row["field"] for row in response.json()["error"]["details"]])
+        self.assertEqual((self.stored(), self.stored(self.other)), (0, 0))
+
+    def test_a_token_or_link_of_this_school_is_404_on_every_route_at_another(self) -> None:
+        with tenant_context(self.tenant.id):
+            application = ApplicationFactory(
+                tenant=self.tenant,
+                admission_campaign=self.campaign,
+                school_class=self.school_class,
+                status=ApplicationStatus.DRAFT,
+            )
+            token = issue_public_token(application)
+            link = issue_tracking_link(application)
+        name = application.applicant_name
+        url = "/api/v1/public/admissions/application"
+        headers = self.headers(slug="other", origin=self.other_origin, captcha=None, token=token)
+        routes = {
+            "GET application": lambda: self.client.get(url, **headers),
+            "PATCH application": lambda: self.client.patch(
+                url, {"applicant_name": "Changed"}, format="json", **headers
+            ),
+            ":submit": lambda: self.client.post(f"{url}:submit", {}, format="json", **headers),
+            ":confirm-offer": lambda: self.client.post(
+                f"{url}:confirm-offer", {}, format="json", **headers
+            ),
+            ":withdraw": lambda: self.client.post(
+                f"{url}:withdraw", {"reason": "x"}, format="json", **headers
+            ),
+            ":exchange-link": lambda: self.client.post(
+                f"{url}:exchange-link", {"link_token": link}, format="json", **headers
+            ),
+            "POST application/documents": lambda: self.client.post(
+                f"{url}/documents",
+                {
+                    "document_type": "other",
+                    "title": "Letter",
+                    "original_name": "letter.pdf",
+                    "mime_type": "application/pdf",
+                    "size_bytes": 10,
+                },
+                format="json",
+                **headers,
+            ),
+            "documents/{upload_id}:confirm": lambda: self.client.post(
+                f"{url}/documents/{uuid.uuid4()}:confirm", {}, format="json", **headers
+            ),
+        }
+
+        for label, call in routes.items():
+            with self.subTest(label):
+                self.assertEqual(call().status_code, 404)
+        with tenant_context(self.tenant.id):
+            application.refresh_from_db()
+        self.assertEqual(
+            (application.applicant_name, application.status), (name, ApplicationStatus.DRAFT)
+        )
+        self.assertNotEqual(application.tracking_link_hash, "")
 
 
 class ReportCrossTenantTests(AdmissionsCrossTenantTestCase):

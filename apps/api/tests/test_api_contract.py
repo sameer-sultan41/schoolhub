@@ -58,6 +58,7 @@ CLIENT_KNOWN_SERVER_CODES = {
     "impersonation_ended",
     "impersonation_forbidden",
     "captcha_failed",
+    "idempotency_key_required",
     "seat_target_exceeded",
     "offer_not_confirmed",
     "duplicate_student",
@@ -65,6 +66,8 @@ CLIENT_KNOWN_SERVER_CODES = {
     "document_unavailable",
     "offer_expired",
     "offer_already_confirmed",
+    "upload_limit_reached",
+    "upload_missing",
 }
 
 
@@ -177,6 +180,8 @@ class ErrorCodeContractTests(APITestCase):
             OfferNotConfirmed,
             SeatTargetExceeded,
         )
+        from apps.admissions.application_documents.services import UploadLimitReached
+        from apps.admissions.public.services import UploadMissing
         from apps.examinations.processing import MarksOutstanding
         from apps.platform_admin.flags.services import ToggleRefused
         from apps.platform_admin.plans.services import PlanInUse
@@ -197,6 +202,7 @@ class ErrorCodeContractTests(APITestCase):
             TenantNotFound,
             TenantSuspended,
         )
+        from core.idempotency.services import IdempotencyKeyRequired
         from core.integrations.captcha.base import CaptchaFailed
         from core.rbac.impersonation import ImpersonationEnded, ImpersonationForbidden
         from core.rbac.mfa import (
@@ -248,6 +254,8 @@ class ErrorCodeContractTests(APITestCase):
             ImpersonationForbidden.default_code,
             # A public form's missing or refused CAPTCHA token (ADR-0041).
             CaptchaFailed.default_code,
+            # A retry-safe public write sent without an `Idempotency-Key`.
+            IdempotencyKeyRequired.default_code,
             # An accept past an admission campaign's seat target, with no override reason.
             SeatTargetExceeded.default_code,
             # The enrollment handoff (D11).
@@ -258,6 +266,9 @@ class ErrorCodeContractTests(APITestCase):
             # The offer after approval (D9).
             OfferExpired.default_code,
             OfferAlreadyConfirmed.default_code,
+            # Applicant uploads (D6): the caps, and a confirm with nothing at the key.
+            UploadLimitReached.default_code,
+            UploadMissing.default_code,
         }
         self.assertEqual(
             emitted - CLIENT_KNOWN_SERVER_CODES,
