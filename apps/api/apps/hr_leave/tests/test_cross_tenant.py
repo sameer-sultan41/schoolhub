@@ -21,6 +21,8 @@ from apps.attendance.models import (
     LeaveRequest,
     LeaveStatus,
     RequesterType,
+    StaffAttendance,
+    StaffAttendanceStatus,
 )
 from apps.hr_leave.tests.base import HrAPITestCase
 from apps.hr_leave.tests.factories import (
@@ -382,6 +384,70 @@ class StaffLeaveRequestCrossTenantTests(HrCrossTenantTestCase):
 
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIn(field, self.field_errors(response))
+
+
+class HrAnomaliesCrossTenantTests(HrCrossTenantTestCase):
+    """`/hr-anomalies` has no id: the leak to rule out is another school's staff in the list,
+    or another school's leave type counting as this school's sick type."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        enable_feature(self.tenant, "ai.hr-anomalies")
+        enable_feature(self.other, "ai.hr-anomalies")
+        configure_hr(self.other, anomaly_rules={"sick_leave_type_ids": [str(self.other_type.pk)]})
+        monday = timezone.localdate() - datetime.timedelta(days=timezone.localdate().weekday())
+        with tenant_context(self.other.id):
+            campus = CampusFactory(tenant=self.other)
+            staff = StaffFactory(tenant=self.other, campus=campus)
+            for weeks in (1, 2, 3):
+                day = monday - datetime.timedelta(weeks=weeks)
+                LeaveRequest.objects.create(
+                    tenant=self.other,
+                    requester_type=RequesterType.STAFF,
+                    staff=staff,
+                    leave_type=self.other_type,
+                    start_date=day,
+                    end_date=day,
+                    days_count=Decimal("1.0"),
+                    reason="Theirs.",
+                    submitted_by=uuid.uuid4(),
+                    status=LeaveStatus.APPROVED,
+                    current_approval_level=1,
+                )
+            # A lateness outlier too: that rule reads no leave type, so a leak of the other
+            # school's register would show here whatever sick type this school names.
+            department = DepartmentFactory(tenant=self.other)
+            members = [
+                StaffFactory(tenant=self.other, campus=campus, department=department)
+                for _ in range(4)
+            ]
+            for member, minutes in zip(members, (60, 5, 5, 5), strict=True):
+                for offset in range(1, 13):
+                    StaffAttendance.objects.create(
+                        tenant=self.other,
+                        staff=member,
+                        attendance_date=timezone.localdate() - datetime.timedelta(days=offset),
+                        status=StaffAttendanceStatus.LATE,
+                        late_minutes=minutes + offset % 2,
+                        marked_by=uuid.uuid4(),
+                    )
+
+    def test_hr_anomalies_cross_tenant_404(self) -> None:
+        """No id to 404 on. With this school's own sick type set, the rule runs, and the other
+        school's flagged staff never appear; naming the other school's type switches the rule
+        off rather than counting its leave."""
+        with tenant_context(self.tenant.id):
+            mine = LeaveTypeFactory(tenant=self.tenant)
+        for sick_type, enabled in ((mine, True), (self.other_type, False)):
+            with self.subTest(enabled=enabled):
+                configure_hr(
+                    self.tenant, anomaly_rules={"sick_leave_type_ids": [str(sick_type.pk)]}
+                )
+
+                data = self.client.get("/api/v1/hr-anomalies").json()["data"]
+
+                self.assertEqual(data["rules"][0]["enabled"], enabled)
+                self.assertEqual(data["anomalies"], [])
 
 
 class LopSummaryCrossTenantTests(HrCrossTenantTestCase):

@@ -3063,6 +3063,29 @@ export interface paths {
         patch: operations["houses_partial_update"];
         trace?: never;
     };
+    "/api/v1/hr-anomalies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff leave and lateness anomalies for HR review (advisory)
+         * @description AI-HRL-01: staff whose leave or lateness follows a pattern worth HR's review.
+         *
+         *     Statistical rules, no model call; advisory, never a decision. `rules` says which rules
+         *     ran, and why one did not (no sick leave types configured).
+         */
+        get: operations["hr_anomalies_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hr-reports/{kind}": {
         parameters: {
             query?: never;
@@ -7272,6 +7295,7 @@ export interface paths {
             cookie?: never;
         };
         /**
+         * A staff leave request, with its coverage warning for those who decide it
          * @description Staff leave requests. A row is readable when it is the caller's own, when its current
          *     step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
          *     member's campus; any other id is a 404.
@@ -9605,11 +9629,37 @@ export interface components {
          * @enum {string}
          */
         AnnouncementStatusEnum: "draft" | "scheduled" | "published" | "archived";
+        /**
+         * @description AI-HRL-01's rules: the sick types, and overrides of its named default thresholds
+         *     (`analytics/anomalies.py`). A key left unset keeps the default.
+         */
         AnomalyRules: {
             sick_leave_type_ids?: string[];
+            adjacent_weekend_min_days?: number;
+            /** Format: double */
+            adjacent_weekend_min_share?: number;
+            pre_holiday_min_starts?: number;
+            pre_holiday_working_days?: number;
+            lateness_min_marks?: number;
+            /** Format: double */
+            lateness_sd_multiplier?: number;
+            lateness_min_peers?: number;
         };
+        /**
+         * @description AI-HRL-01's rules: the sick types, and overrides of its named default thresholds
+         *     (`analytics/anomalies.py`). A key left unset keeps the default.
+         */
         AnomalyRulesWrite: {
             sick_leave_type_ids?: string[];
+            adjacent_weekend_min_days?: number;
+            /** Format: double */
+            adjacent_weekend_min_share?: number;
+            pre_holiday_min_starts?: number;
+            pre_holiday_working_days?: number;
+            lateness_min_marks?: number;
+            /** Format: double */
+            lateness_sd_multiplier?: number;
+            lateness_min_peers?: number;
         };
         /** @description Who a policy covers. A key that is null or missing means "all" for that dimension. */
         Applicability: {
@@ -10233,6 +10283,22 @@ export interface components {
          */
         CorrectionDecision: {
             review_note?: string | null;
+        };
+        /** @description AI-HRL-02, advisory: the request's worst working day for its department. */
+        CoverageRisk: {
+            /** Format: uuid */
+            department_id: string;
+            /** Format: date */
+            day: string;
+            staff_total: number;
+            away_if_approved: number;
+            /**
+             * Format: double
+             * @description Share of the department present that day.
+             */
+            ratio: number;
+            /** @description True when `ratio` is under the school's coverage_min_ratio. */
+            below_threshold: boolean;
         };
         CreatePromotionBatch: {
             /** Format: uuid */
@@ -11813,6 +11879,39 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        /** @description `GET /hr-anomalies`: advisory flags for HR review, never a decision. */
+        HrAnomalies: {
+            /** Format: date */
+            as_of: string;
+            /** Format: date */
+            window_start: string;
+            window_days: number;
+            rules: components["schemas"]["HrAnomalyRuleState"][];
+            anomalies: components["schemas"]["HrAnomaly"][];
+        };
+        HrAnomaly: {
+            /** Format: uuid */
+            staff_id: string;
+            staff_name: string;
+            employee_number: string;
+            rule: components["schemas"]["HrAnomalyRuleEnum"];
+            /** @description The figures that tripped the rule. */
+            evidence: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * @description * `adjacent_weekend_sick` - Sick days next to weekends
+         *     * `pre_holiday_cluster` - Leave starting just before holidays
+         *     * `lateness_outlier` - Lateness far above the department's
+         * @enum {string}
+         */
+        HrAnomalyRuleEnum: "adjacent_weekend_sick" | "pre_holiday_cluster" | "lateness_outlier";
+        HrAnomalyRuleState: {
+            rule: components["schemas"]["HrAnomalyRuleEnum"];
+            enabled: boolean;
+            reason: string | null;
         };
         /**
          * @description * `daily` - daily
@@ -17401,6 +17500,58 @@ export interface components {
             reason: string;
             /** Format: uuid */
             attachment_file_id?: string | null;
+        };
+        /**
+         * @description `GET /staff-leave-requests/{id}`: the row, plus AI-HRL-02's advisory coverage warning.
+         *
+         *     Describes the response only. `coverage_risk` is present when `ai.hr-coverage-risk` is on
+         *     and the caller may decide the current step or holds `hr.leave-request.manage` for the row;
+         *     null when nothing is measured (not pending, no department). Never read by an approval.
+         */
+        StaffLeaveRequestDetail: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly staff_id: string;
+            readonly staff_name: string;
+            readonly employee_number: string;
+            /** Format: uuid */
+            readonly campus_id: string;
+            /**
+             * Format: uuid
+             * @description users(id); a guardian may submit for a student.
+             */
+            readonly submitted_by: string;
+            readonly submitted_by_name: string | null;
+            /** Format: uuid */
+            readonly leave_type_id: string;
+            readonly leave_type_name: string;
+            /** Format: uuid */
+            readonly leave_balance_id: string | null;
+            /** Format: date */
+            readonly start_date: string;
+            /** Format: date */
+            readonly end_date: string;
+            readonly day_part: components["schemas"]["DayPartEnum"];
+            /**
+             * Format: decimal
+             * @description Computed net of holidays (§11).
+             */
+            readonly days_count: string;
+            readonly reason: string;
+            /** Format: uuid */
+            readonly attachment_file_id: string | null;
+            readonly status: components["schemas"]["AttendanceCorrectionStatusEnum"];
+            /** @description Step pointer into the tenant's approval chain (§7.2). */
+            readonly current_approval_level: number;
+            /** Format: date-time */
+            readonly decided_at: string | null;
+            readonly approvals: components["schemas"]["StaffLeaveApproval"][];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            coverage_risk?: components["schemas"]["CoverageRisk"] | null;
         };
         StaffLeaveRevoke: {
             reason: string;
@@ -24150,6 +24301,29 @@ export interface operations {
             };
         };
     };
+    hr_anomalies_retrieve: {
+        parameters: {
+            query?: {
+                as_of?: string;
+                campus?: string;
+                window_days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrAnomalies"];
+                };
+            };
+        };
+    };
     hr_reports_retrieve: {
         parameters: {
             query?: {
@@ -30451,7 +30625,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StaffLeaveRequest"];
+                    "application/json": components["schemas"]["StaffLeaveRequestDetail"];
                 };
             };
         };

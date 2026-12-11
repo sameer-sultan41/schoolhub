@@ -7214,6 +7214,44 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/hr-anomalies:
+    get:
+      operationId: hr_anomalies_retrieve
+      description: |-
+        AI-HRL-01: staff whose leave or lateness follows a pattern worth HR's review.
+
+        Statistical rules, no model call; advisory, never a decision. `rules` says which rules
+        ran, and why one did not (no sick leave types configured).
+      summary: Staff leave and lateness anomalies for HR review (advisory)
+      parameters:
+      - in: query
+        name: as_of
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: campus
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: window_days
+        schema:
+          type: integer
+          maximum: 366
+          minimum: 1
+          default: 180
+      tags:
+      - hr-anomalies
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrAnomalies'
+          description: ''
   /api/v1/hr-reports/{kind}:
     get:
       operationId: hr_reports_retrieve
@@ -15964,6 +16002,8 @@ paths:
         Staff leave requests. A row is readable when it is the caller's own, when its current
         step is theirs to decide, or when `hr.leave-request.view`'s scope reaches the staff
         member's campus; any other id is a 404.
+      summary: A staff leave request, with its coverage warning for those who decide
+        it
       parameters:
       - in: path
         name: id
@@ -15981,7 +16021,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/StaffLeaveRequest'
+                $ref: '#/components/schemas/StaffLeaveRequestDetail'
           description: ''
   /api/v1/staff-leave-requests/{id}/approvals:
     get:
@@ -20886,20 +20926,76 @@ components:
         * `archived` - Archived
     AnomalyRules:
       type: object
+      description: |-
+        AI-HRL-01's rules: the sick types, and overrides of its named default thresholds
+        (`analytics/anomalies.py`). A key left unset keeps the default.
       properties:
         sick_leave_type_ids:
           type: array
           items:
             type: string
             format: uuid
+        adjacent_weekend_min_days:
+          type: integer
+          minimum: 1
+        adjacent_weekend_min_share:
+          type: number
+          format: double
+          maximum: 1
+          minimum: 0.01
+        pre_holiday_min_starts:
+          type: integer
+          minimum: 1
+        pre_holiday_working_days:
+          type: integer
+          maximum: 5
+          minimum: 1
+        lateness_min_marks:
+          type: integer
+          minimum: 2
+        lateness_sd_multiplier:
+          type: number
+          format: double
+          minimum: 0.1
+        lateness_min_peers:
+          type: integer
+          minimum: 2
     AnomalyRulesWrite:
       type: object
+      description: |-
+        AI-HRL-01's rules: the sick types, and overrides of its named default thresholds
+        (`analytics/anomalies.py`). A key left unset keeps the default.
       properties:
         sick_leave_type_ids:
           type: array
           items:
             type: string
             format: uuid
+        adjacent_weekend_min_days:
+          type: integer
+          minimum: 1
+        adjacent_weekend_min_share:
+          type: number
+          format: double
+          maximum: 1
+          minimum: 0.01
+        pre_holiday_min_starts:
+          type: integer
+          minimum: 1
+        pre_holiday_working_days:
+          type: integer
+          maximum: 5
+          minimum: 1
+        lateness_min_marks:
+          type: integer
+          minimum: 2
+        lateness_sd_multiplier:
+          type: number
+          format: double
+          minimum: 0.1
+        lateness_min_peers:
+          type: integer
+          minimum: 2
     Applicability:
       type: object
       description: Who a policy covers. A key that is null or missing means "all"
@@ -22223,6 +22319,35 @@ components:
           type: string
           nullable: true
           maxLength: 500
+    CoverageRisk:
+      type: object
+      description: 'AI-HRL-02, advisory: the request''s worst working day for its
+        department.'
+      properties:
+        department_id:
+          type: string
+          format: uuid
+        day:
+          type: string
+          format: date
+        staff_total:
+          type: integer
+        away_if_approved:
+          type: integer
+        ratio:
+          type: number
+          format: double
+          description: Share of the department present that day.
+        below_threshold:
+          type: boolean
+          description: True when `ratio` is under the school's coverage_min_ratio.
+      required:
+      - away_if_approved
+      - below_threshold
+      - day
+      - department_id
+      - ratio
+      - staff_total
     CreatePromotionBatch:
       type: object
       properties:
@@ -25588,6 +25713,78 @@ components:
       - id
       - name
       - updated_at
+    HrAnomalies:
+      type: object
+      description: '`GET /hr-anomalies`: advisory flags for HR review, never a decision.'
+      properties:
+        as_of:
+          type: string
+          format: date
+        window_start:
+          type: string
+          format: date
+        window_days:
+          type: integer
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/HrAnomalyRuleState'
+        anomalies:
+          type: array
+          items:
+            $ref: '#/components/schemas/HrAnomaly'
+      required:
+      - anomalies
+      - as_of
+      - rules
+      - window_days
+      - window_start
+    HrAnomaly:
+      type: object
+      properties:
+        staff_id:
+          type: string
+          format: uuid
+        staff_name:
+          type: string
+        employee_number:
+          type: string
+        rule:
+          $ref: '#/components/schemas/HrAnomalyRuleEnum'
+        evidence:
+          type: object
+          additionalProperties: {}
+          description: The figures that tripped the rule.
+      required:
+      - employee_number
+      - evidence
+      - rule
+      - staff_id
+      - staff_name
+    HrAnomalyRuleEnum:
+      enum:
+      - adjacent_weekend_sick
+      - pre_holiday_cluster
+      - lateness_outlier
+      type: string
+      description: |-
+        * `adjacent_weekend_sick` - Sick days next to weekends
+        * `pre_holiday_cluster` - Leave starting just before holidays
+        * `lateness_outlier` - Lateness far above the department's
+    HrAnomalyRuleState:
+      type: object
+      properties:
+        rule:
+          $ref: '#/components/schemas/HrAnomalyRuleEnum'
+        enabled:
+          type: boolean
+        reason:
+          type: string
+          nullable: true
+      required:
+      - enabled
+      - reason
+      - rule
     HrReportCalendarViewEnum:
       enum:
       - daily
@@ -37407,6 +37604,133 @@ components:
       - leave_type_id
       - reason
       - start_date
+    StaffLeaveRequestDetail:
+      type: object
+      description: |-
+        `GET /staff-leave-requests/{id}`: the row, plus AI-HRL-02's advisory coverage warning.
+
+        Describes the response only. `coverage_risk` is present when `ai.hr-coverage-risk` is on
+        and the caller may decide the current step or holds `hr.leave-request.manage` for the row;
+        null when nothing is measured (not pending, no department). Never read by an approval.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+        staff_name:
+          type: string
+          readOnly: true
+        employee_number:
+          type: string
+          readOnly: true
+        campus_id:
+          type: string
+          format: uuid
+          readOnly: true
+        submitted_by:
+          type: string
+          format: uuid
+          readOnly: true
+          description: users(id); a guardian may submit for a student.
+        submitted_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        leave_type_id:
+          type: string
+          format: uuid
+          readOnly: true
+        leave_type_name:
+          type: string
+          readOnly: true
+        leave_balance_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        start_date:
+          type: string
+          format: date
+          readOnly: true
+        end_date:
+          type: string
+          format: date
+          readOnly: true
+        day_part:
+          allOf:
+          - $ref: '#/components/schemas/DayPartEnum'
+          readOnly: true
+        days_count:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,4}(?:\.\d{0,1})?$
+          readOnly: true
+          description: Computed net of holidays (§11).
+        reason:
+          type: string
+          readOnly: true
+        attachment_file_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AttendanceCorrectionStatusEnum'
+          readOnly: true
+        current_approval_level:
+          type: integer
+          readOnly: true
+          description: Step pointer into the tenant's approval chain (§7.2).
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        approvals:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffLeaveApproval'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        coverage_risk:
+          allOf:
+          - $ref: '#/components/schemas/CoverageRisk'
+          nullable: true
+      required:
+      - approvals
+      - attachment_file_id
+      - campus_id
+      - created_at
+      - current_approval_level
+      - day_part
+      - days_count
+      - decided_at
+      - employee_number
+      - end_date
+      - id
+      - leave_balance_id
+      - leave_type_id
+      - leave_type_name
+      - reason
+      - staff_id
+      - staff_name
+      - start_date
+      - status
+      - submitted_by
+      - submitted_by_name
+      - updated_at
     StaffLeaveRevoke:
       type: object
       properties:

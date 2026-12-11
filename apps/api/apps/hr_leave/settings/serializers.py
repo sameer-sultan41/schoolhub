@@ -5,7 +5,9 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.attendance.models import LeaveType
+from apps.hr_leave.analytics import anomalies
 from apps.hr_leave.leave_policies.chain import validate_chain
+from apps.hr_leave.leave_types.services import STAFF_APPLIES_TO
 from apps.hr_leave.settings import services
 
 
@@ -25,16 +27,39 @@ class ChainStepSerializer(serializers.Serializer):
 
 
 class AnomalyRulesSerializer(serializers.Serializer):
+    """AI-HRL-01's rules: the sick types, and overrides of its named default thresholds
+    (`analytics/anomalies.py`). A key left unset keeps the default."""
+
     sick_leave_type_ids = serializers.ListField(child=serializers.UUIDField(), required=False)
+    adjacent_weekend_min_days = serializers.IntegerField(required=False, min_value=1)
+    adjacent_weekend_min_share = serializers.FloatField(required=False, min_value=0.01, max_value=1)
+    pre_holiday_min_starts = serializers.IntegerField(required=False, min_value=1)
+    pre_holiday_working_days = serializers.IntegerField(
+        required=False, min_value=1, max_value=anomalies.MAX_PRE_HOLIDAY_WORKING_DAYS
+    )
+    lateness_min_marks = serializers.IntegerField(
+        required=False, min_value=anomalies.LATENESS_MIN_PEER_MARKS
+    )
+    lateness_sd_multiplier = serializers.FloatField(required=False, min_value=0.1)
+    lateness_min_peers = serializers.IntegerField(
+        required=False, min_value=anomalies.LATENESS_PEERS_FLOOR
+    )
 
 
 class AnomalyRulesWriteSerializer(AnomalyRulesSerializer):
     def validate_sick_leave_type_ids(self, value: list) -> list:
-        # The scoped manager: another school's type id simply does not resolve.
-        found = set(LeaveType.objects.alive().filter(pk__in=value).values_list("pk", flat=True))
+        # The scoped manager: another school's type id simply does not resolve. A student-only
+        # type is refused too: the detector would read it as invalid and switch the rule off.
+        found = set(
+            LeaveType.objects.alive()
+            .filter(pk__in=value, applies_to__in=STAFF_APPLIES_TO)
+            .values_list("pk", flat=True)
+        )
         missing = [str(pk) for pk in value if pk not in found]
         if missing:
-            raise serializers.ValidationError(f"Unknown leave type: {', '.join(missing)}.")
+            raise serializers.ValidationError(
+                f"Not a staff leave type of this school: {', '.join(missing)}."
+            )
         return value
 
 

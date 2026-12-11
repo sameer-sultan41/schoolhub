@@ -5,6 +5,9 @@ from __future__ import annotations
 from apps.attendance.models import LeaveAppliesTo, LeavePolicy, LeaveRequest, LeaveType
 from core.api.exceptions import DomainRuleViolation
 
+# The `applies_to` values of a type staff can take.
+STAFF_APPLIES_TO = (LeaveAppliesTo.STAFF, LeaveAppliesTo.BOTH)
+
 
 def assert_deletable(leave_type: LeaveType) -> None:
     """Refuse to delete a type that policies or requests still point at (422).
