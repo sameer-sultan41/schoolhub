@@ -15,8 +15,14 @@ import {
 } from "@/test-fixtures/hr-leave";
 import { lastArg, mocked } from "@/test-fixtures/list-screen";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
-import { buildUser, renderWithProviders, setUrl } from "@/test-utils";
+import { queryKeys } from "@/lib/query-client";
+import {
+  LEAVE_BALANCES_LIST_RESOURCE,
+  LEAVE_BALANCES_QUERY_MODULE,
+} from "@/services/modules/leave-balances/leave-balances-constant";
+import { buildUser, renderWithClient, renderWithProviders, setUrl } from "@/test-utils";
 
+import { BalanceCards } from "../balance-cards";
 import { MyLeavePage } from "../my-leave-page";
 
 jest.mock("next/navigation", () => {
@@ -84,6 +90,23 @@ describe("MyLeavePage", () => {
     fetchPage.mockResolvedValue(staffLeavePage([upcoming, started, rejected]));
     mocked(Services.leaveBalances.fetchLeaveBalances).mockResolvedValue([leaveBalance()]);
     mocked(Services.leaveRequests.fetchLeaveTypes).mockResolvedValue([staffLeaveType()]);
+  });
+
+  it("caches the caller's own balances apart from an unfiltered balances list", async () => {
+    const { queryClient } = renderWithClient(<BalanceCards />);
+
+    await screen.findByRole("region", { name: "Balances" });
+    await waitFor(() => {
+      expect(Services.leaveBalances.fetchLeaveBalances).toHaveBeenCalledWith({ mine: true });
+    });
+    const keys = queryClient
+      .getQueryCache()
+      .findAll({ queryKey: queryKeys.module(LEAVE_BALANCES_QUERY_MODULE) })
+      .map((query) => query.queryKey);
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).not.toEqual(
+      queryKeys.list(LEAVE_BALANCES_QUERY_MODULE, LEAVE_BALANCES_LIST_RESOURCE),
+    );
   });
 
   it("shows each balance's available days, and the figures behind them", async () => {

@@ -142,7 +142,7 @@ describe("RequestFormDialog", () => {
     });
   });
 
-  it("offers the half day only before both dates are the same date", async () => {
+  it("offers the half day only once both dates are the same date", async () => {
     await renderForm();
 
     expect(screen.queryByRole("combobox", { name: "Day part" })).not.toBeInTheDocument();

@@ -12,7 +12,7 @@ import { formatDate, todayIsoDate } from "@/lib/helpers";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type LeaveBalanceRecord } from "@/services";
 import {
-  LEAVE_BALANCES_LIST_RESOURCE,
+  LEAVE_BALANCES_MINE_RESOURCE,
   LEAVE_BALANCES_QUERY_MODULE,
 } from "@/services/modules/leave-balances/leave-balances-constant";
 import { currentYearBalances } from "@/services/modules/leave-balances/leave-balances-helper";
@@ -61,7 +61,7 @@ export function BalanceCards() {
   const locale = useLocale();
   const headingId = useId();
   const query = useQuery({
-    queryKey: queryKeys.list(LEAVE_BALANCES_QUERY_MODULE, LEAVE_BALANCES_LIST_RESOURCE),
+    queryKey: queryKeys.list(LEAVE_BALANCES_QUERY_MODULE, LEAVE_BALANCES_MINE_RESOURCE),
     // HR may read everyone's balances; these cards are the caller's own.
     queryFn: () => Services.leaveBalances.fetchLeaveBalances({ mine: true }),
     select: (rows) => currentYearBalances(rows, todayIsoDate()),

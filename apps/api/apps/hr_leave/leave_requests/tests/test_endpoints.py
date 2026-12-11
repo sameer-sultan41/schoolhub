@@ -321,9 +321,15 @@ class VisibilityTests(StaffLeaveAPITestCase):
         self.assertEqual(everyone, {str(self.colleague_request.pk), str(own.pk)})
         self.assertEqual(mine, [str(own.pk)])
 
-    def test_mine_never_widens_a_teachers_set(self) -> None:
-        self.assertEqual(self.get(self.teacher, mine="true").json()["data"], [])
-        self.assertEqual(self.get(self.teacher, mine="false").json()["data"], [])
+    def test_mine_keeps_a_teacher_to_their_own_request(self) -> None:
+        """`mine=true` returns the teacher's request and never the colleague's they cannot read."""
+        own = self.submitted(self.teacher)
+
+        mine = [row["id"] for row in self.get(self.teacher, mine="true").json()["data"]]
+        others = self.get(self.teacher, mine="false").json()["data"]
+
+        self.assertEqual(mine, [str(own.pk)])
+        self.assertEqual(others, [])
 
     def test_attachment_download_scoped(self) -> None:
         with tenant_context(self.tenant.id):

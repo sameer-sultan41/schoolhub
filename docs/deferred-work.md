@@ -2819,3 +2819,4 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 ### PR E (dashboard, My leave)
 
 - **`Services.hrSettings` has no screen yet.** The read is in place for the configuration screens (PR F).
+- **`useFormDialogSubmit` hides a `non_field` refusal when a field error also matched.** `applyServerFieldErrors` sets the form message only when no field matched, so a 422 carrying both shows the field error alone. Showing both is a change to the shared hook and every form dialog's tests, not to My leave.

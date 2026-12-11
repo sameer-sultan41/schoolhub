@@ -218,13 +218,17 @@ class ReadScopeTests(BalanceTestCase):
             self.staff.save(update_fields=["user_id", "updated_at"])
         grant(self.user, VIEW, UPDATE, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
 
+        # The class's names are the teacher's view: here the HR caller is `self.staff`, so
+        # `other_balance` is the caller's own row and `own_balance` the teacher's.
+        hr_own, teachers = self.other_balance, self.own_balance
+
         everyone = self.ids(self.client.get(URL))
         mine = self.ids(self.client.get(URL, {"mine": "true"}))
         others = self.ids(self.client.get(URL, {"mine": "false"}))
 
-        self.assertEqual(everyone, {str(self.own_balance.pk), str(self.other_balance.pk)})
-        self.assertEqual(mine, {str(self.other_balance.pk)})
-        self.assertEqual(others, {str(self.own_balance.pk)})
+        self.assertEqual(everyone, {str(hr_own.pk), str(teachers.pk)})
+        self.assertEqual(mine, {str(hr_own.pk)})
+        self.assertEqual(others, {str(teachers.pk)})
 
     def test_mine_never_widens_a_teachers_set(self) -> None:
         grant_default_role(self.teacher, "teacher", scope=RecordScope.ALL)
