@@ -289,6 +289,42 @@ class VisibilityTests(StaffLeaveAPITestCase):
         approved = self.act(principal, reported, "approve")
         self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.json())
 
+    def test_mine_narrows_a_manager_to_their_own_requests(self) -> None:
+        """My leave: a manager lists a report's pending request (their step) without `mine`."""
+        manager = self.make_user(APPROVE, CREATE)
+        manager_record = self.make_staff(manager)
+        report_user = self.make_user(CREATE)
+        self.make_staff(report_user, reports_to=manager_record)
+        self.set_chain({"kind": "reports_to"})
+        reported = self.submitted(report_user)
+        own = self.submitted(manager)
+
+        everyone = {row["id"] for row in self.get(manager).json()["data"]}
+        mine = [row["id"] for row in self.get(manager, mine="true").json()["data"]]
+        others = {row["id"] for row in self.get(manager, mine="false").json()["data"]}
+
+        self.assertIn(str(reported.pk), everyone)
+        self.assertIn(str(own.pk), everyone)
+        self.assertEqual(mine, [str(own.pk)])
+        self.assertEqual(others, everyone - {str(own.pk)})
+
+    def test_mine_narrows_campus_hr_to_their_own_requests(self) -> None:
+        hr = self.make_user(
+            *registry.keys_for_role("hr_staff"), scope=RecordScope.CAMPUS, scope_ref=self.campus.pk
+        )
+        self.make_staff(hr)
+        own = self.submitted(hr)
+
+        everyone = {row["id"] for row in self.get(hr).json()["data"]}
+        mine = [row["id"] for row in self.get(hr, mine="true").json()["data"]]
+
+        self.assertEqual(everyone, {str(self.colleague_request.pk), str(own.pk)})
+        self.assertEqual(mine, [str(own.pk)])
+
+    def test_mine_never_widens_a_teachers_set(self) -> None:
+        self.assertEqual(self.get(self.teacher, mine="true").json()["data"], [])
+        self.assertEqual(self.get(self.teacher, mine="false").json()["data"], [])
+
     def test_attachment_download_scoped(self) -> None:
         with tenant_context(self.tenant.id):
             note = FileFactory(

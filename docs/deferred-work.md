@@ -2818,5 +2818,4 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 
 ### PR E (dashboard, My leave)
 
-- **No "only mine" filter on `/staff-leave-requests` and `/leave-balances`.** My leave lists what the API serves the caller. A staff member without a wide key sees their own requests plus the ones whose current step they may decide (a manager's reports), and only their own balances; a holder of `hr.leave-request.view` or `hr.leave-balance.update` sees every row in scope. The fix is a `mine` filter on both filter sets (`staff__user_id = request.user`, as attendance's `AttendanceCorrectionFilterSet.mine` does), after which the screen sends `mine=true`.
 - **`Services.hrSettings` has no screen yet.** The read is in place for the configuration screens (PR F).

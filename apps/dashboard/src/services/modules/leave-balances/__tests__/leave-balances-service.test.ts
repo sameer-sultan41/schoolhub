@@ -35,6 +35,7 @@ describe("leave-balances-service", () => {
       staffId: STAFF_ID,
       leaveTypeId: ANNUAL_TYPE_ID,
       year: 2026,
+      mine: true,
     });
 
     expect(rows).toEqual([leaveBalance()]);
@@ -44,6 +45,7 @@ describe("leave-balances-service", () => {
       staff: STAFF_ID,
       leave_type: ANNUAL_TYPE_ID,
       year: 2026,
+      mine: "true",
       ordering: "-period_start",
       page_size: 100,
     });

@@ -18,6 +18,8 @@ export type StaffLeavePageQuery = {
   ordering?: string;
   status?: StaffLeaveStatus;
   leaveTypeId?: string;
+  /** Only the caller's own requests (`mine=true`), as My leave lists them. */
+  mine?: boolean;
 };
 
 /** A staff member's own submission: the wire body, minus what the server derives. */

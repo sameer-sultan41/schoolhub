@@ -46,6 +46,7 @@ describe("staff-leave-requests-service", () => {
       ordering: "-start_date",
       status: "pending",
       leaveTypeId: ANNUAL_TYPE_ID,
+      mine: true,
     });
 
     expect(page.items).toEqual([staffLeaveRecord()]);
@@ -58,6 +59,7 @@ describe("staff-leave-requests-service", () => {
       ordering: "-start_date",
       status: "pending",
       leave_type: ANNUAL_TYPE_ID,
+      mine: "true",
     });
   });
 

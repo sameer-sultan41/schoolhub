@@ -32,6 +32,8 @@ function toFilterQuery(filters: { status: string; type: string }) {
   return {
     status: statusFilterToStaffStatus(filters.status),
     leaveTypeId: filters.type || undefined,
+    // The endpoint also serves an approver's and HR's rows; My leave is the caller's own.
+    mine: true,
   };
 }
 

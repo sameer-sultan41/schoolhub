@@ -10,4 +10,6 @@ export interface LeaveBalancesQuery {
   leaveTypeId?: string;
   /** The calendar year the leave year starts in (2026 for a 2026-27 session). */
   year?: number;
+  /** Only the caller's own balances (`mine=true`), as My leave shows them. */
+  mine?: boolean;
 }

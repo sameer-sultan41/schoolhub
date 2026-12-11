@@ -105,6 +105,17 @@ describe("MyLeavePage", () => {
     expect(lastArg(fetchPage)).toMatchObject({ status: undefined, leaveTypeId: undefined });
   });
 
+  it("asks for the caller's own requests and balances only", async () => {
+    await renderPage();
+
+    await screen.findByRole("table", { name: "My leave requests" });
+    // Without `mine` the endpoints also return an approver's and HR's rows.
+    expect(lastArg(fetchPage)).toMatchObject({ mine: true });
+    await waitFor(() => {
+      expect(Services.leaveBalances.fetchLeaveBalances).toHaveBeenCalledWith({ mine: true });
+    });
+  });
+
   it("names who the request waits on", async () => {
     await renderPage();
 

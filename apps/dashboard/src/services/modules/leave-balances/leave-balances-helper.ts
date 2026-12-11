@@ -14,6 +14,7 @@ export function toLeaveBalancesQueryParams(
     (value) => value !== undefined && value !== "",
     params,
   );
+  if (query.mine !== undefined) params["mine"] = String(query.mine);
   return params as Record<string, string | number | undefined>;
 }
 

@@ -62,7 +62,8 @@ export function BalanceCards() {
   const headingId = useId();
   const query = useQuery({
     queryKey: queryKeys.list(LEAVE_BALANCES_QUERY_MODULE, LEAVE_BALANCES_LIST_RESOURCE),
-    queryFn: () => Services.leaveBalances.fetchLeaveBalances(),
+    // HR may read everyone's balances; these cards are the caller's own.
+    queryFn: () => Services.leaveBalances.fetchLeaveBalances({ mine: true }),
     select: (rows) => currentYearBalances(rows, todayIsoDate()),
   });
 
