@@ -2815,3 +2815,9 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **No test of the `IntegrityError` retry in `_apply_approved_staff_leave`.** It needs a real conflicting insert between the read and the write (L131), which a `TestCase` cannot stage without a second connection.
 - **No test of an `on_step_current` callback that writes with `.update()`.** `move_to_next_pending_step` re-reads `decision` after the callback, so it would work, but nothing proves it.
 - **The student submit path reads `days_count` twice.** Harmless; folding the two reads is a cleanup.
+
+### PR E (dashboard, My leave)
+
+- **`Services.hrSettings` has no screen yet.** The read is in place for the configuration screens (PR F).
+- **`useFormDialogSubmit` hides a `non_field` refusal when a field error also matched.** `applyServerFieldErrors` sets the form message only when no field matched, so a 422 carrying both shows the field error alone. Showing both is a change to the shared hook and every form dialog's tests, not to My leave.
+- **`TimelineStep` nearly copies attendance's `LeaveChainStep`.** `features/hr/my-leave/request-timeline-sheet.tsx`'s step and `features/attendance/leave/leave-chain.tsx`'s differ in the line under the level (the step's kind and assignee versus the required key), their message namespace, and the staff step's "waiting" line also requiring `decision === "pending"` (a skipped step). Extract one shared step with a `subtitle` prop when PR F's approvals sheet needs a third.

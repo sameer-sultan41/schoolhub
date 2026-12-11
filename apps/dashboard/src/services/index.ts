@@ -41,7 +41,10 @@ import { FilesService } from "./modules/files";
 import { GradingScalesService } from "./modules/grading-scales";
 import { GuardiansService } from "./modules/guardians";
 import { JobsService } from "./modules/jobs";
+import { HrSettingsService } from "./modules/hr-settings";
+import { LeaveBalancesService } from "./modules/leave-balances";
 import { LeaveRequestsService } from "./modules/leave-requests";
+import { StaffLeaveRequestsService } from "./modules/staff-leave-requests";
 import { MarksService } from "./modules/marks";
 import { PeriodsService } from "./modules/periods";
 import { PromotionsService } from "./modules/promotions";
@@ -85,10 +88,11 @@ export { ApiError } from "@schoolhub/api-client";
 /** A failed upload, by the step that failed, for the same `instanceof` checks. */
 export { FileUploadError } from "./modules/files/files-errors";
 
-/** Every module's public types live in `./types` and `./types-communication` (this file stays
- * under the 400-line cap). */
+/** Every module's public types live in `./types`, `./types-communication` and `./types-hr`
+ * (this file stays under the 400-line cap). */
 export * from "./types";
 export * from "./types-communication";
+export * from "./types-hr";
 
 /**
  * Every domain's API calls, aggregated behind one object. A component imports `Services`
@@ -121,6 +125,9 @@ export const Services = {
   staffAttendance: StaffAttendanceService,
   attendanceCorrections: AttendanceCorrectionsService,
   leaveRequests: LeaveRequestsService,
+  hrSettings: HrSettingsService,
+  leaveBalances: LeaveBalancesService,
+  staffLeaveRequests: StaffLeaveRequestsService,
   attendanceReports: AttendanceReportsService,
   gradingScales: GradingScalesService,
   exams: ExamsService,

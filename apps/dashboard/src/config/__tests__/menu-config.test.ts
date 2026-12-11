@@ -107,3 +107,21 @@ describe("MENU_SIDEBAR's Website group", () => {
     expect(websiteGroup(filterMenuByAccess(MENU_SIDEBAR, deleteOnly))).toBeUndefined();
   });
 });
+
+describe("MENU_SIDEBAR's HR group", () => {
+  const hrGroup = (menu: MenuConfig) => menu.find((item) => item.title === "HR");
+
+  it("shows My leave to a staff member who may request leave", () => {
+    const group = hrGroup(filterMenuByAccess(MENU_SIDEBAR, buildUser(["hr.leave-request.create"])));
+
+    expect(group?.children?.map((child) => [child.title, child.path])).toEqual([
+      ["My leave", Paths.HR_MY_LEAVE],
+    ]);
+  });
+
+  it("shows no HR group to a user with no hr key", () => {
+    expect(
+      hrGroup(filterMenuByAccess(MENU_SIDEBAR, buildUser(["attendance.leave-request.view"]))),
+    ).toBeUndefined();
+  });
+});

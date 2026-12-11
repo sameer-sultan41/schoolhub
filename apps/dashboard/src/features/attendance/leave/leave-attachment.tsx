@@ -8,26 +8,25 @@ import { Paperclip } from "lucide-react";
 
 import { resolveErrorMessage } from "@/lib/error-message";
 import { downloadFile } from "@/lib/helpers";
-import { Services } from "@/services";
 
 /**
- * A request's supporting file. The download is the request's own
- * `/leave-requests/{id}/attachment:download`, under the same scope that let the viewer open the
- * request, so whoever sees the request may open its document; `/files` never signs a leave
- * attachment. A fresh signed URL is fetched per click: it expires.
+ * A request's supporting file, a student's or a staff member's. `fetchUrl` is the request's own
+ * `attachment:download` (`/leave-requests/…` or `/staff-leave-requests/…`), under the same scope
+ * that let the viewer open the request, so whoever sees the request may open its document;
+ * `/files` never signs a leave attachment. A fresh signed URL is fetched per click: it expires.
  */
 export function LeaveAttachment({
-  requestId,
+  fetchUrl,
   hasAttachment,
 }: {
-  requestId: string;
+  fetchUrl: () => Promise<string>;
   hasAttachment: boolean;
 }) {
   const t = useTranslations("attendance");
   const tErrors = useTranslations("errors");
 
   const download = useMutation({
-    mutationFn: () => Services.leaveRequests.fetchLeaveAttachmentUrl(requestId),
+    mutationFn: fetchUrl,
     onSuccess: (url) => {
       downloadFile(url);
     },

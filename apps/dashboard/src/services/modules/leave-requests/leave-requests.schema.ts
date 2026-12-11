@@ -16,21 +16,25 @@ export function createLeaveDecisionSchema(messages: { noteTooLong: string }) {
 export type LeaveDecisionFormValues = z.infer<ReturnType<typeof createLeaveDecisionSchema>>;
 
 /**
- * A guardian's new request. Mirrors the server (§11): a type, dates in order, a half day only
- * on one date, a reason, and an attachment when the type asks for one (`attachmentRequired` is
- * decided by the chosen type, so the schema is built per attempt).
+ * A new leave request, a guardian's or a staff member's own. Mirrors the server (§11): a type,
+ * dates in order, a half day only on one date, a reason, and an attachment when the type asks
+ * for one (`attachmentRequired` is decided by the chosen type, so the schema is built per
+ * attempt). `reasonMaxLength` is the serializer's: students' 500, staff's 1000.
  */
-export function createNewLeaveSchema(messages: {
-  typeRequired: string;
-  startRequired: string;
-  endRequired: string;
-  endBeforeStart: string;
-  halfDaySingleDay: string;
-  reasonRequired: string;
-  reasonTooLong: string;
-  attachmentRequired: string;
-  requiresAttachment: (leaveTypeId: string) => boolean;
-}) {
+export function createNewLeaveSchema(
+  messages: {
+    typeRequired: string;
+    startRequired: string;
+    endRequired: string;
+    endBeforeStart: string;
+    halfDaySingleDay: string;
+    reasonRequired: string;
+    reasonTooLong: string;
+    attachmentRequired: string;
+    requiresAttachment: (leaveTypeId: string) => boolean;
+  },
+  reasonMaxLength = LEAVE_REASON_MAX_LENGTH,
+) {
   return z
     .object({
       leave_type_id: z.string().min(1, messages.typeRequired),
@@ -41,7 +45,7 @@ export function createNewLeaveSchema(messages: {
         .string()
         .trim()
         .min(1, messages.reasonRequired)
-        .max(LEAVE_REASON_MAX_LENGTH, messages.reasonTooLong),
+        .max(reasonMaxLength, messages.reasonTooLong),
       attachment_file_id: z.string(),
     })
     .superRefine((values, ctx) => {
