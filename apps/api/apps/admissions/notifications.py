@@ -62,6 +62,7 @@ INTERVIEW_SCHEDULED = "admissions.interview-scheduled"
 DECISION_PENDING = "admissions.decision-pending"
 DECISION_OUTCOME = "admissions.decision-outcome"
 OFFER_LAPSED = "admissions.offer-lapsed"
+TRACKING_LINK = "admissions.tracking-link"
 
 ENQUIRY_SOURCE = "enquiry"
 LEAD_SOURCE = "lead"
@@ -113,6 +114,13 @@ _OFFER_LAPSED_VARS = {
     "campaign.name",
     "class.name",
     "waitlist.next",
+    "school.name",
+}
+_TRACKING_LINK_VARS = {
+    "application.number",
+    "applicant.name",
+    "tracking.link",
+    "tracking.minutes",
     "school.name",
 }
 _DECISION_OUTCOME_VARS = {
@@ -315,6 +323,31 @@ for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
             "nobody is accepted automatically."
         ),
         variables=_OFFER_LAPSED_VARS,
+    )
+
+
+# Email only: the link is the one applicant message that must reach the address it was
+# asked for, never an inbox of a user account (D5).
+catalog.register(
+    TRACKING_LINK,
+    template_code=TRACKING_LINK,
+    category=NotificationCategory.GENERAL,
+    channels={NotificationChannel.EMAIL},
+    variables=_TRACKING_LINK_VARS,
+    description="Emails the applicant a single-use link back to their tracking page (D5).",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
+    templates.register(
+        TRACKING_LINK,
+        channel=_channel,
+        subject="Your link to application {{ application.number }}",
+        body=(
+            "Open this link to see the application for {{ applicant.name }} "
+            "(application {{ application.number }}) at {{ school.name }}: "
+            "{{ tracking.link }} It works once, for {{ tracking.minutes }} minutes. If you did "
+            "not ask for it, ignore this email."
+        ),
+        variables=_TRACKING_LINK_VARS,
     )
 
 
@@ -635,4 +668,27 @@ def notify_offer_lapsed(
         },
         source_type=DECISION_SOURCE,
         source_id=decision.pk,
+    )
+
+
+def notify_tracking_link(application: Application, *, link: str, minutes: int) -> None:
+    """`admissions.tracking-link` to the application's email; ``link`` holds the single-use
+    link token, never the session token (D5). Stamped with the application, so
+    `soft_delete_application` sweeps it."""
+    applicant = _applicant(application)
+    if not applicant:
+        return
+    notify(
+        TRACKING_LINK,
+        tenant_id=application.tenant_id,
+        recipients=applicant,
+        context={
+            "application.number": application.application_no,
+            "applicant.name": application.applicant_name,
+            "tracking.link": link,
+            "tracking.minutes": str(minutes),
+            "school.name": application.tenant.name,
+        },
+        source_type=APPLICATION_SOURCE,
+        source_id=application.pk,
     )

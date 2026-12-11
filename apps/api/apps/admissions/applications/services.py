@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from rest_framework.exceptions import ErrorDetail, NotFound, ValidationError
 
 from apps.admissions.applications.state import (
@@ -221,8 +222,12 @@ def create_application(
 
 
 @transaction.atomic
-def update_application(*, application: Application, data: dict, actor_id: uuid.UUID) -> Application:
+def update_application(
+    *, application: Application, data: dict, actor_id: uuid.UUID | None
+) -> Application:
     """Apply a partial edit while the application is still before a decision.
+
+    ``actor_id`` is None for the applicant's own route, which also allows only a draft.
 
     The status is re-read on the locked row, so an edit cannot land on an application a
     concurrent action has just decided.
@@ -324,7 +329,7 @@ def find_duplicates(application: Application, *, among: QuerySet[Application]) -
 
 @transaction.atomic
 def withdraw_application(
-    *, application: Application, reason: str, actor_id: uuid.UUID
+    *, application: Application, reason: str, actor_id: uuid.UUID | None
 ) -> Application:
     """Any state up to `accepted` may be withdrawn; the reason goes to the audit trail.
 
@@ -471,6 +476,12 @@ def application_for_token(*, tenant, raw_token: str) -> Application | None:
     if row is None or not hmac.compare_digest(row.public_token, digest):
         return None
     return row
+
+
+def guardian_email_digest(email: str) -> str:
+    """A keyed digest of the address as typed in any case or spacing, so "email me my link"
+    can be matched off the request path without the address leaving it (D5)."""
+    return salted_hmac("admissions.tracking-link", email.strip().lower()).hexdigest()
 
 
 def issue_tracking_link(application: Application) -> str:

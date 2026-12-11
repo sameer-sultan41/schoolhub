@@ -8,7 +8,15 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from apps.admissions.models import Enquiry
+from apps.admissions.models import (
+    Application,
+    ApplicationStatus,
+    DecisionOutcome,
+    DocumentType,
+    Enquiry,
+    InterviewMode,
+    VerificationStatus,
+)
 
 MESSAGE_MAX = 2000
 
@@ -62,3 +70,121 @@ class PublicEnquirySerializer(serializers.ModelSerializer):
 
 class PublicReceivedSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=["received"])
+
+
+# ---- the applicant's own application -------------------------------------------------------
+
+
+APPLICATION_WRITE_FIELDS: tuple[str, ...] = (
+    "applicant_name",
+    "applicant_dob",
+    "applicant_gender",
+    "guardian_name",
+    "guardian_phone",
+    "guardian_email",
+    "class_id",
+    "form_data",
+)
+
+
+# Lengths come from the model; which campaign and class may be named is the service's rule.
+class PublicApplicationWriteSerializer(serializers.ModelSerializer):
+    """Shape of `PATCH application`; every field optional."""
+
+    class_id = serializers.UUIDField(required=False)
+    form_data = serializers.JSONField(required=False)
+
+    class Meta:
+        model = Application
+        fields = APPLICATION_WRITE_FIELDS
+
+
+class PublicApplicationCreateSerializer(PublicApplicationWriteSerializer):
+    """Shape of `POST applications`: a draft, or a submitted application with `submit`."""
+
+    campaign_id = serializers.UUIDField()
+    class_id = serializers.UUIDField()
+    submit = serializers.BooleanField(default=False)
+    # Honeypot (`request.HONEYPOT_FIELD`): hidden in the form, so a human leaves it empty.
+    company_website = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+
+    class Meta:
+        model = Application
+        fields = ("campaign_id", *APPLICATION_WRITE_FIELDS, "submit", "company_website")
+
+
+class PublicApplicationIssuedSerializer(serializers.Serializer):
+    """`POST applications` → the number, the status and the session token, shown once (D5)."""
+
+    application_no = serializers.CharField()
+    status = serializers.ChoiceField(choices=ApplicationStatus.choices)
+    token = serializers.CharField(
+        help_text="The session token: send it as `X-Application-Token`. Shown only here."
+    )
+
+
+class PublicDocumentSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    document_type = serializers.ChoiceField(choices=DocumentType.choices)
+    title = serializers.CharField()
+    verification_status = serializers.ChoiceField(choices=VerificationStatus.choices)
+    rejection_reason = serializers.CharField()
+
+
+class PublicInterviewSerializer(serializers.Serializer):
+    scheduled_at = serializers.DateTimeField()
+    duration_minutes = serializers.IntegerField()
+    mode = serializers.ChoiceField(choices=InterviewMode.choices)
+    location = serializers.CharField()
+
+
+class PublicDecisionSerializer(serializers.Serializer):
+    outcome = serializers.ChoiceField(choices=DecisionOutcome.choices)
+    offer_expires_at = serializers.DateTimeField(allow_null=True)
+    offer_confirmed_at = serializers.DateTimeField(allow_null=True)
+
+
+class PublicApplicationStatusSerializer(serializers.Serializer):
+    """The applicant's tracking view: an explicit allow-list, never the staff serializer."""
+
+    application_no = serializers.CharField()
+    status = serializers.ChoiceField(choices=ApplicationStatus.choices)
+    submitted_at = serializers.DateTimeField(allow_null=True)
+    campaign = PublicCampaignClassSerializer()
+    # Published as `class` (see `get_fields`), which Python cannot use as an attribute name.
+    school_class = PublicCampaignClassSerializer(source="school_class")
+    applicant_name = serializers.CharField()
+    applicant_dob = serializers.DateField()
+    applicant_gender = serializers.CharField()
+    guardian_name = serializers.CharField()
+    guardian_phone = serializers.CharField()
+    guardian_email = serializers.CharField()
+    form_data = serializers.JSONField()
+    required_documents = serializers.ListField(child=serializers.CharField())
+    documents = PublicDocumentSerializer(many=True)
+    next_interview = PublicInterviewSerializer(allow_null=True)
+    decision = PublicDecisionSerializer(allow_null=True)
+
+    def get_fields(self):
+        fields = super().get_fields()
+        fields["class"] = fields.pop("school_class")
+        return fields
+
+
+class PublicWithdrawSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=500)
+
+
+class PublicRequestLinkSerializer(serializers.Serializer):
+    application_no = serializers.CharField(max_length=30)
+    guardian_email = serializers.EmailField(max_length=160)
+
+
+class PublicExchangeLinkSerializer(serializers.Serializer):
+    link_token = serializers.CharField(max_length=128)
+
+
+class PublicSessionTokenSerializer(serializers.Serializer):
+    token = serializers.CharField(
+        help_text="A fresh session token; the previous one stops working. Shown only here."
+    )

@@ -10,6 +10,8 @@ from __future__ import annotations
 import datetime
 from unittest import mock
 
+from rest_framework.test import APIRequestFactory
+
 from apps.admissions.constants import PUBLIC_BODY_MAX_BYTES
 from apps.admissions.models import CampaignStatus, Enquiry, EnquirySource
 from apps.admissions.public.tests.base import (
@@ -23,9 +25,12 @@ from apps.admissions.tests.factories import ClassFactory
 from apps.admissions.views import FEATURE
 from apps.website_cms.models import CustomDomainStatus
 from apps.website_cms.tests.factories import TenantFactory, enable_feature, make_custom_domain
+from core.api.throttling import PublicFormTenantThrottle
 from core.integrations.captcha.fake import FakeCaptchaVerifier
 from core.integrations.captcha.testing import fake_captcha_token
 from core.tenancy.context import tenant_context
+
+ADMISSIONS_BUCKET = "core.api.throttling.PublicAdmissionsTenantThrottle"
 
 
 class PublicCampaignListTests(PublicAdmissionsCase):
@@ -141,13 +146,22 @@ class PublicEnquiryCreateTests(PublicAdmissionsCase):
         self.assertEqual(self.stored(), 0)
 
     def test_honeypot_returns_201_and_stores_nothing(self) -> None:
-        with mock.patch(NOTIFY) as notify, self.captureOnCommitCallbacks(execute=True):
+        original = FakeCaptchaVerifier.verify
+        with (
+            mock.patch(NOTIFY) as notify,
+            mock.patch.object(
+                FakeCaptchaVerifier, "verify", autospec=True, side_effect=original
+            ) as verify,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             response = self.post_enquiry(self.body(company_website="http://spam.example"))
 
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.json()["data"], {"status": "received"})
         self.assertEqual(self.stored(), 0)
         notify.delay.assert_not_called()
+        # A bot is answered before the CAPTCHA, so it never spends a siteverify call.
+        self.assertEqual(verify.call_count, 0)
 
     def test_body_over_8kb_is_413(self) -> None:
         response = self.post_enquiry(self.body(message="x" * (PUBLIC_BODY_MAX_BYTES + 1)))
@@ -233,3 +247,34 @@ class PublicEnquiryCreateTests(PublicAdmissionsCase):
         statuses = [self.post_enquiry().status_code for _ in range(6)]
 
         self.assertEqual(statuses, [201] * 5 + [429])
+
+    def test_tenant_throttle_429(self) -> None:
+        with mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="2/hour"):
+            statuses = [self.post_enquiry(REMOTE_ADDR=f"10.0.0.{n}").status_code for n in range(3)]
+
+        self.assertEqual(statuses, [201, 201, 429])
+
+    def test_a_refused_request_stores_and_notifies_nothing(self) -> None:
+        with (
+            mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="1/hour"),
+            mock.patch(NOTIFY) as notify,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.post_enquiry(REMOTE_ADDR="10.0.0.1")
+            refused = self.post_enquiry(REMOTE_ADDR="10.0.0.2")
+
+        self.assertEqual(refused.status_code, 429)
+        self.assertEqual(self.stored(), 1)
+        notify.delay.assert_called_once()
+
+    def test_an_exhausted_contact_bucket_still_takes_an_enquiry(self) -> None:
+        contact_request = APIRequestFactory().post("/", HTTP_X_TENANT_SLUG="greenfield")
+        # Patched on the contact class, so both buckets get the same one-per-hour rate.
+        with mock.patch.object(PublicFormTenantThrottle, "get_rate", return_value="1/hour"):
+            self.assertTrue(PublicFormTenantThrottle().allow_request(contact_request, None))
+            self.assertFalse(PublicFormTenantThrottle().allow_request(contact_request, None))
+
+            response = self.post_enquiry()
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(self.stored(), 1)

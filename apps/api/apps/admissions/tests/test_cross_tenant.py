@@ -18,11 +18,13 @@ import uuid
 from django.db import InternalError, ProgrammingError, transaction
 from django.utils import timezone
 
+from apps.admissions.applications.services import issue_public_token, issue_tracking_link
 from apps.admissions.models import (
     AdmissionCampaign,
     AdmissionDecision,
     Application,
     ApplicationDocument,
+    ApplicationStatus,
     CampaignStatus,
     Enquiry,
     Interview,
@@ -803,3 +805,102 @@ class PublicRouteIsolationTests(PublicAdmissionsCase):
                 self.assertEqual(response.status_code, 400)
                 self.assertIn(field, [row["field"] for row in response.json()["error"]["details"]])
         self.assertEqual((self.stored(), self.stored(self.other)), (0, 0))
+
+    def test_a_token_or_link_of_this_school_is_404_on_every_route_at_another(self) -> None:
+        with tenant_context(self.tenant.id):
+            application = ApplicationFactory(
+                tenant=self.tenant,
+                admission_campaign=self.campaign,
+                school_class=self.school_class,
+                status=ApplicationStatus.DRAFT,
+            )
+            token = issue_public_token(application)
+            link = issue_tracking_link(application)
+        name = application.applicant_name
+        url = "/api/v1/public/admissions/application"
+        headers = self.headers(slug="other", origin=self.other_origin, captcha=None, token=token)
+        routes = {
+            "GET application": lambda: self.client.get(url, **headers),
+            "PATCH application": lambda: self.client.patch(
+                url, {"applicant_name": "Changed"}, format="json", **headers
+            ),
+            ":submit": lambda: self.client.post(f"{url}:submit", {}, format="json", **headers),
+            ":confirm-offer": lambda: self.client.post(
+                f"{url}:confirm-offer", {}, format="json", **headers
+            ),
+            ":withdraw": lambda: self.client.post(
+                f"{url}:withdraw", {"reason": "x"}, format="json", **headers
+            ),
+            ":exchange-link": lambda: self.client.post(
+                f"{url}:exchange-link", {"link_token": link}, format="json", **headers
+            ),
+        }
+
+        for label, call in routes.items():
+            with self.subTest(label):
+                self.assertEqual(call().status_code, 404)
+        with tenant_context(self.tenant.id):
+            application.refresh_from_db()
+        self.assertEqual(
+            (application.applicant_name, application.status), (name, ApplicationStatus.DRAFT)
+        )
+        self.assertNotEqual(application.tracking_link_hash, "")
+
+
+class ReportCrossTenantTests(AdmissionsCrossTenantTestCase):
+    """A report is a list, so another school's rows are absent and its ids match nothing."""
+
+    KINDS = (
+        "funnel",
+        "campaign-performance",
+        "lead-pipeline",
+        "application-register",
+        "interview-outcomes",
+        "waitlist",
+    )
+
+    def test_no_report_contains_another_tenants_rows(self) -> None:
+        foreign = {str(row.pk) for row in self.other_rows.values()}
+        foreign.add(self.other_rows[Application].application_no)
+        for kind in self.KINDS:
+            with self.subTest(kind=kind):
+                response = self.client.get(f"/api/v1/reports/admissions-{kind}")
+                self.assertEqual(response.status_code, 200, response.json())
+                values = {str(value) for row in response.json()["data"] for value in row.values()}
+                self.assertFalse(values & foreign, kind)
+
+    def test_filtering_by_another_tenants_ids_matches_nothing(self) -> None:
+        campaign = self.other_rows[AdmissionCampaign]
+        params = {
+            "campaign_id": str(campaign.pk),
+            "campus_id": str(campaign.campus_id),
+            "academic_session_id": str(campaign.academic_session_id),
+        }
+        for kind in self.KINDS:
+            with self.subTest(kind=kind):
+                response = self.client.get(f"/api/v1/reports/admissions-{kind}", params)
+                self.assertEqual(response.status_code, 200, response.json())
+                rows = response.json()["data"]
+                if kind == "funnel":
+                    self.assertEqual([row["count"] for row in rows], [0] * 6)
+                else:
+                    self.assertEqual(rows, [])
+
+    def test_exporting_with_another_tenants_campaign_exports_nothing(self) -> None:
+        from unittest import mock
+
+        from core.files.storage import NullPresigner
+
+        presigner = mock.Mock(spec=NullPresigner)
+        with (
+            mock.patch("core.files.services.get_presigner", return_value=presigner),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            response = self.client.post(
+                "/api/v1/reports/admissions-application-register",
+                {"format": "csv", "campaign_id": str(self.other_rows[AdmissionCampaign].pk)},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, 202, response.json())
+        self.assertEqual(presigner.put.call_args.kwargs["data"], b"no rows matched this report\n")
