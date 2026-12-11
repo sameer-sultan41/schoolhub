@@ -12,4 +12,7 @@ urlpatterns = [
     path("", include("apps.hr_leave.leave_policies.urls")),
     path("", include("apps.hr_leave.leave_balances.urls")),
     path("", include("apps.hr_leave.leave_requests.urls")),
+    path("", include("apps.hr_leave.lop.urls")),
+    path("", include("apps.hr_leave.staff_history.urls")),
+    path("", include("apps.hr_leave.reports.urls")),
 ]

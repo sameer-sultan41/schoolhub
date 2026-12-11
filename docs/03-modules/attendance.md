@@ -472,5 +472,6 @@ module never imports `hr_leave` (ADR-0013).
 | Attachments | A staff request's document has its own purpose, `hr.leave-attachment`, declared and signed by `hr_leave`. `attendance.leave-attachment` stays the student purpose, so a staff document can never be attached to a student request |
 | Scope hooks | `LeaveRequest.filter_owned_by_user` adds the user's own staff requests; `filter_assigned_to_user` adds the requests of staff who report to the user. The student endpoints still filter to `requester_type = student`, so their lists do not change |
 | Notifications | `attendance.leave-submitted` and `attendance.leave-decision` return early for a staff request; `hr_leave` sends its own (hr-leave decision 14) |
-| Tests | `tests/test_staff_leave.py` |
+| Read services for hr_leave's reports | `leave_days_inside(spans, *, start, end)` gives each `LeaveSpan`'s share of `leave_days_between` that falls inside a range, reading the calendar once for the whole list (hr-leave's LOP summary). `staff_exceptions(*, staff, start, end)` lists `StaffException(staff_id, date, exception, minutes, check_in_time, check_out_time)` for the given staff queryset: `late` (status late or `late_minutes > 0`), `early_departure` (`early_departure_minutes > 0`) and `uninformed_absence` (absent with no pending or approved staff leave covering the date). Both are read-only; hr_leave calls them instead of `reports` (ADR-0013) |
+| Tests | `tests/test_staff_leave.py`; `staff_exceptions` through hr_leave's `reports/tests/test_reports.py` |
 
