@@ -58,4 +58,18 @@ describe("enquiries-service", () => {
     expect(mockPost).toHaveBeenCalledWith(`/enquiries/${ID}:convert-to-lead`, {});
     expect(mockPost).toHaveBeenCalledWith(`/enquiries/${ID}:merge`, { drop_id: ID });
   });
+
+  it("returns the open duplicate meta.duplicate_of names, and none when it names none", async () => {
+    const { createEnquiry } = await import("../enquiries-service");
+    const input = { enquirer_name: "Sara Khan", phone: "0300 1234567" };
+    const DUPLICATE = "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f";
+
+    mockPost.mockResolvedValueOnce({ data: { id: ID }, meta: { duplicate_of: DUPLICATE } });
+    const flagged = await createEnquiry(input);
+    mockPost.mockResolvedValueOnce({ data: { id: ID }, meta: {} });
+    const clean = await createEnquiry(input);
+
+    expect(flagged).toEqual({ record: { id: ID }, duplicateOf: DUPLICATE });
+    expect(clean).toEqual({ record: { id: ID }, duplicateOf: null });
+  });
 });

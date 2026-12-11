@@ -76,4 +76,18 @@ describe("leads-service", () => {
     expect(path).toBe("/leads:import");
     expect(body.get("file")).toBe(file);
   });
+
+  it("returns the open duplicate meta.duplicate_of names, and none when it names none", async () => {
+    const { createLead } = await import("../leads-service");
+    const input = { guardian_name: "Sara Khan", phone: "0300 1234567", student_name: "Ali" };
+    const DUPLICATE = "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f";
+
+    mockPost.mockResolvedValueOnce({ data: { id: ID }, meta: { duplicate_of: DUPLICATE } });
+    const flagged = await createLead(input);
+    mockPost.mockResolvedValueOnce({ data: { id: ID }, meta: {} });
+    const clean = await createLead(input);
+
+    expect(flagged).toEqual({ record: { id: ID }, duplicateOf: DUPLICATE });
+    expect(clean).toEqual({ record: { id: ID }, duplicateOf: null });
+  });
 });

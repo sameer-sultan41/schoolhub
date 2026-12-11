@@ -1234,7 +1234,9 @@
   "admissions": {
     "nav": {
       "label": "Admissions sections",
-      "campaigns": "Campaigns"
+      "campaigns": "Campaigns",
+      "enquiries": "Enquiries",
+      "leads": "Leads"
     },
     "filters": {
       "all": "All",
@@ -1419,6 +1421,154 @@
         "nameHint": "Leave blank to keep the same name.",
         "confirm": "Clone",
         "submitting": "Cloning"
+      }
+    },
+    "sources": {
+      "website": "Website",
+      "walk_in": "Walk-in",
+      "phone": "Phone call",
+      "referral": "Referral",
+      "event": "Event",
+      "other": "Other"
+    },
+    "formErrors": {
+      "tooLong": "This is too long.",
+      "emailInvalid": "Enter a valid email address."
+    },
+    "enquiries": {
+      "title": "Enquiries",
+      "summary": "Walk-ins, calls, referrals and website enquiries, from first contact to a lead.",
+      "list": {
+        "caption": "Admission enquiries",
+        "searchPlaceholder": "Search by name, phone or email",
+        "emptyTitle": "No enquiries yet",
+        "emptyDescription": "Enquiries from the website and the front desk show here.",
+        "noMatches": "No enquiries match these filters",
+        "noMatchesDescription": "Try a different search, or clear a filter.",
+        "loadError": "The enquiries couldn't be loaded."
+      },
+      "columns": {
+        "enquirer": "Enquirer",
+        "phone": "Phone",
+        "child": "Child",
+        "source": "Source",
+        "status": "Status",
+        "received": "Received"
+      },
+      "filters": {
+        "status": "Status",
+        "source": "Source"
+      },
+      "actions": {
+        "create": "New enquiry",
+        "viewRow": "View {name}",
+        "convertRow": "Convert {name} to a lead",
+        "closeRow": "Close {name}"
+      },
+      "capture": {
+        "title": "New enquiry",
+        "description": "Take the parent's details now; the rest can follow.",
+        "enquirerName": "Parent or guardian name",
+        "phone": "Phone",
+        "phoneHint": "Type it as given, such as 0300 1234567. It is saved in international form.",
+        "email": "Email",
+        "childName": "Child's name",
+        "class": "Class",
+        "noClass": "No class yet",
+        "source": "Source",
+        "message": "Notes",
+        "saved": "Enquiry saved."
+      },
+      "duplicate": {
+        "title": "Possible duplicate",
+        "description": "The enquiry is saved. An open enquiry with the same phone or email already exists.",
+        "open": "Open the existing enquiry",
+        "merge": "Merge into the existing enquiry",
+        "merged": "Merged into the existing enquiry.",
+        "done": "Done"
+      },
+      "convert": {
+        "title": "Convert {name} to a lead",
+        "description": "The lead takes the enquiry's contact details, class and campaign.",
+        "studentName": "Child's name",
+        "studentNameHint": "The enquiry has no child's name, and a lead needs one.",
+        "confirm": "Convert",
+        "submitting": "Converting",
+        "converted": "Lead created."
+      },
+      "close": {
+        "title": "Close {name}",
+        "description": "A closed enquiry can no longer be edited or converted.",
+        "reason": "Reason",
+        "confirm": "Close enquiry",
+        "closed": "Enquiry closed."
+      },
+      "detail": {
+        "title": "Enquiry",
+        "notFound": "This enquiry isn't available to you.",
+        "loadError": "The enquiry couldn't be loaded.",
+        "email": "Email",
+        "class": "Class",
+        "message": "Notes",
+        "closedReason": "Reason closed"
+      }
+    },
+    "leads": {
+      "title": "Leads",
+      "summary": "The follow-up queue: soonest follow-up first, overdue ones marked.",
+      "overdue": "Overdue",
+      "noFollowUp": "Not set",
+      "list": {
+        "caption": "Admission leads",
+        "searchPlaceholder": "Search by name, phone or email",
+        "emptyTitle": "No leads yet",
+        "emptyDescription": "Convert an enquiry, or import leads from a spreadsheet.",
+        "noMatches": "No leads match these filters",
+        "noMatchesDescription": "Try a different search, or clear a filter.",
+        "loadError": "The leads couldn't be loaded."
+      },
+      "columns": {
+        "student": "Child",
+        "guardian": "Guardian",
+        "phone": "Phone",
+        "stage": "Stage",
+        "followUp": "Next follow-up"
+      },
+      "filters": {
+        "stage": "Stage"
+      },
+      "actions": {
+        "import": "Import",
+        "stageRow": "Update stage for {name}",
+        "convertRow": "Convert {name} to an application"
+      },
+      "import": {
+        "title": "Import leads",
+        "description": "Bring leads over from a spreadsheet. Each row becomes a lead; a row whose phone matches an open lead is skipped and listed."
+      },
+      "stage": {
+        "title": "Update {name}",
+        "stage": "Stage",
+        "lostReason": "Reason lost",
+        "lostReasonRequired": "Give a reason for losing this lead.",
+        "nextFollowUp": "Next follow-up",
+        "saved": "Lead updated."
+      },
+      "convert": {
+        "title": "Convert {name} to an application",
+        "description": "Starts a draft application in the campaign you pick.",
+        "campaign": "Campaign",
+        "selectCampaign": "Select an open campaign",
+        "noCampaigns": "No campaign is open.",
+        "campus": "Campus",
+        "selectCampus": "Select a campus",
+        "campusHint": "This campaign is for every campus. Pick the campus the application belongs to.",
+        "class": "Class",
+        "selectClass": "Select a class",
+        "applicantDob": "Date of birth",
+        "confirm": "Start application",
+        "submitting": "Starting",
+        "converted": "Draft application {number} started."
       }
     }
   },

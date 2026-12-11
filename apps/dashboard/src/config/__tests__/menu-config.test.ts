@@ -124,4 +124,18 @@ describe("MENU_SIDEBAR's Admissions group", () => {
     expect(admissionsGroup(withoutKey)).toBeUndefined();
     expect(admissionsGroup(filterMenuByAccess(MENU_SIDEBAR, undefined))).toBeUndefined();
   });
+
+  it("gives the front desk Enquiries and Leads, without Campaigns", () => {
+    const reception = filterMenuByAccess(
+      MENU_SIDEBAR,
+      buildUser(["admissions.enquiry.view", "admissions.lead.view"]),
+    );
+
+    expect(admissionsGroup(reception)?.children?.map((child) => [child.title, child.path])).toEqual(
+      [
+        ["Enquiries", Paths.ADMISSIONS_ENQUIRIES],
+        ["Leads", Paths.ADMISSIONS_LEADS],
+      ],
+    );
+  });
 });

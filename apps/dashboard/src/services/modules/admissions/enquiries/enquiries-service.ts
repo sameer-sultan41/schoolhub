@@ -3,6 +3,7 @@ import type { Page } from "@schoolhub/types";
 
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
+import { readDuplicateOf, type CreatedWithDuplicate } from "@/services/shared/admissions";
 import type { LeadRecord } from "@/services/modules/admissions/leads/leads-type";
 import { toEnquiryQueryParams } from "./enquiries-helper";
 import type {
@@ -27,9 +28,12 @@ export async function fetchEnquiry(id: string): Promise<EnquiryRecord> {
   return data;
 }
 
-export async function createEnquiry(input: EnquiryInput): Promise<EnquiryRecord> {
-  const { data } = await apiClient.post<EnquiryRecord>(paths.list, input);
-  return data;
+/** The new record, and the open duplicate `meta.duplicate_of` names (if any). */
+export async function createEnquiry(
+  input: EnquiryInput,
+): Promise<CreatedWithDuplicate<EnquiryRecord>> {
+  const { data, meta } = await apiClient.post<EnquiryRecord>(paths.list, input);
+  return { record: data, duplicateOf: readDuplicateOf(meta) };
 }
 
 export async function updateEnquiry(id: string, input: EnquiryUpdateInput): Promise<EnquiryRecord> {

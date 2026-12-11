@@ -3,6 +3,7 @@ import type { Page } from "@schoolhub/types";
 
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
+import { readDuplicateOf, type CreatedWithDuplicate } from "@/services/shared/admissions";
 import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
 import { toLeadQueryParams } from "./leads-helper";
 import type {
@@ -28,9 +29,10 @@ export async function fetchLead(id: string): Promise<LeadRecord> {
   return data;
 }
 
-export async function createLead(input: LeadInput): Promise<LeadRecord> {
-  const { data } = await apiClient.post<LeadRecord>(paths.list, input);
-  return data;
+/** The new record, and the open duplicate `meta.duplicate_of` names (if any). */
+export async function createLead(input: LeadInput): Promise<CreatedWithDuplicate<LeadRecord>> {
+  const { data, meta } = await apiClient.post<LeadRecord>(paths.list, input);
+  return { record: data, duplicateOf: readDuplicateOf(meta) };
 }
 
 export async function updateLead(id: string, input: LeadUpdateInput): Promise<LeadRecord> {
