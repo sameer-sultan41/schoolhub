@@ -159,6 +159,63 @@ class PublicApplicationCase(PublicAdmissionsCase):
         with tenant_context(self.tenant.id):
             return AdmissionDecisionFactory(**values)
 
+    def refusal_setup(self) -> tuple[str, dict[str, tuple[str, str | None]]]:
+        """This school's good token, and each refusal as `(slug, token)`.
+
+        Every refusal must read alike: a missing, wrong or malformed token, another school's,
+        this one at another school, a deleted application's, the module off and an unknown
+        school.
+        """
+        token = self.applied_token()
+        make_school("other")
+        _, other_token = self.seeded(make_school("third"))
+        nomodule = make_school("nomodule", admissions=False)
+        _, nomodule_token = self.seeded(nomodule)
+        deleted, deleted_token = self.seeded(self.tenant)
+        with tenant_context(self.tenant.id):
+            application_services.soft_delete_application(application=deleted, actor_id=None)
+        return token, {
+            "missing": ("greenfield", None),
+            "wrong": ("greenfield", "x" * 43),
+            "non-ascii": ("greenfield", "\u00e9" * 43),
+            "over 4 KB": ("greenfield", "a" * 5000),
+            "other school's token": ("greenfield", other_token),
+            "this token at another school": ("other", token),
+            "deleted": ("greenfield", deleted_token),
+            "module off": ("nomodule", nomodule_token),
+            "unknown school": ("no-such-school", token),
+        }
+
+    def refusal_headers(self, slug: str, token: str | None) -> dict:
+        """The same request headers in every case but the slug and the token.
+
+        No `Origin` in any case (a mobile client sends none), so every refusal reaches the
+        check it names rather than the `Origin` cross-check, and the CORS headers match.
+        """
+        headers = {
+            "HTTP_X_TENANT_SLUG": slug,
+            "HTTP_X_REQUEST_ID": REQUEST_ID,
+            "HTTP_IDEMPOTENCY_KEY": "refusal-key",
+            "HTTP_CF_TURNSTILE_RESPONSE": "refusal-captcha",
+        }
+        if token is not None:
+            headers["HTTP_X_APPLICATION_TOKEN"] = token
+        return headers
+
+    def assert_refused_alike(self, responses: dict) -> None:
+        for label, response in responses.items():
+            with self.subTest(label):
+                self.assertEqual(response.status_code, 404, response.content)
+        self.assertEqual(len({response.content for response in responses.values()}), 1)
+        header_sets = {
+            label: {(k, v) for k, v in response.headers.items() if k.lower() != "date"}
+            for label, response in responses.items()
+        }
+        first = next(iter(header_sets.values()))
+        for label, headers in header_sets.items():
+            with self.subTest(f"headers: {label}"):
+                self.assertEqual(headers, first)
+
 
 class PublicApplyTests(PublicApplicationCase):
     def test_create_returns_token_once_and_get_never_returns_it(self) -> None:
@@ -272,63 +329,6 @@ class PublicApplyTests(PublicApplicationCase):
 
 
 class PublicTokenTests(PublicApplicationCase):
-    def refusal_setup(self) -> tuple[str, dict[str, tuple[str, str | None]]]:
-        """This school's good token, and each refusal as `(slug, token)`.
-
-        Every refusal must read alike: a missing, wrong or malformed token, another school's,
-        this one at another school, a deleted application's, the module off and an unknown
-        school.
-        """
-        token = self.applied_token()
-        make_school("other")
-        _, other_token = self.seeded(make_school("third"))
-        nomodule = make_school("nomodule", admissions=False)
-        _, nomodule_token = self.seeded(nomodule)
-        deleted, deleted_token = self.seeded(self.tenant)
-        with tenant_context(self.tenant.id):
-            application_services.soft_delete_application(application=deleted, actor_id=None)
-        return token, {
-            "missing": ("greenfield", None),
-            "wrong": ("greenfield", "x" * 43),
-            "non-ascii": ("greenfield", "\u00e9" * 43),
-            "over 4 KB": ("greenfield", "a" * 5000),
-            "other school's token": ("greenfield", other_token),
-            "this token at another school": ("other", token),
-            "deleted": ("greenfield", deleted_token),
-            "module off": ("nomodule", nomodule_token),
-            "unknown school": ("no-such-school", token),
-        }
-
-    def refusal_headers(self, slug: str, token: str | None) -> dict:
-        """The same request headers in every case but the slug and the token.
-
-        No `Origin` in any case (a mobile client sends none), so every refusal reaches the
-        check it names rather than the `Origin` cross-check, and the CORS headers match.
-        """
-        headers = {
-            "HTTP_X_TENANT_SLUG": slug,
-            "HTTP_X_REQUEST_ID": REQUEST_ID,
-            "HTTP_IDEMPOTENCY_KEY": "refusal-key",
-            "HTTP_CF_TURNSTILE_RESPONSE": "refusal-captcha",
-        }
-        if token is not None:
-            headers["HTTP_X_APPLICATION_TOKEN"] = token
-        return headers
-
-    def assert_refused_alike(self, responses: dict) -> None:
-        for label, response in responses.items():
-            with self.subTest(label):
-                self.assertEqual(response.status_code, 404, response.content)
-        self.assertEqual(len({response.content for response in responses.values()}), 1)
-        header_sets = {
-            label: {(k, v) for k, v in response.headers.items() if k.lower() != "date"}
-            for label, response in responses.items()
-        }
-        first = next(iter(header_sets.values()))
-        for label, headers in header_sets.items():
-            with self.subTest(f"headers: {label}"):
-                self.assertEqual(headers, first)
-
     def test_token_from_other_tenant_is_404_and_indistinguishable(self) -> None:
         token, cases = self.refusal_setup()
 

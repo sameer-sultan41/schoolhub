@@ -710,6 +710,14 @@ PUBLIC_ANONYMOUS_ROUTES = {
     "api/v1/public/admissions/application:exchange-link": (
         "spend a single-use emailed link for a session token; throttled per IP"
     ),
+    "api/v1/public/admissions/application/documents": (
+        "an upload slot and S3 POST policy by session token; throttled per IP and per token, "
+        "capped per type and per application"
+    ),
+    "api/v1/public/admissions/application/documents/<uuid:upload_id>:confirm": (
+        "confirm an uploaded document by session token; the slot must be this application's; "
+        "throttled per IP and per token"
+    ),
 }
 
 
