@@ -32,6 +32,7 @@ from apps.hr_leave.staff_history.services import readable_staff, timeline, visib
 from apps.school_organization import calendar
 from apps.staff_management.models import Staff
 from apps.staff_management.services import STAFF_SCOPE
+from core.exports.tabular import PDF_ROW_LIMIT
 from core.rbac.models import User
 from core.rbac.permissions import RbacUser, scope_queryset
 
@@ -65,8 +66,9 @@ CALENDAR_VIEWS = (DAILY, WEEKLY)
 MAX_REPORT_RANGE_DAYS = 366
 RANGE_LIMITS = {LOP: MAX_LOP_RANGE_DAYS}
 
-# Over this many rows the inline report answers 202 and builds the file instead.
-SYNCHRONOUS_ROW_LIMIT = 2000
+# Over this many rows the inline report answers 202 and builds the file instead: the PDF
+# export's ceiling, so a report shown inline can always be exported in any format.
+SYNCHRONOUS_ROW_LIMIT = PDF_ROW_LIMIT
 
 Row = dict[str, Any]
 
@@ -118,17 +120,24 @@ def _text(value: object) -> str | None:
 
 
 def build_rows(
-    kind: str, *, filters: ReportFilters, user: RbacUser, permission: str | AnyOf
+    kind: str,
+    *,
+    filters: ReportFilters,
+    user: RbacUser,
+    permission: str | AnyOf,
+    limit: int | None = None,
 ) -> list[Row]:
     """One report's rows, covering only the staff `user` reaches under `permission`.
 
     `permission` is the declaration the request was admitted on: the view key inline, the
     export key (or the view key, for an inline report over the row ceiling) in a job.
+    `limit` returns at most that many rows; the inline read asks for one past its ceiling,
+    so deciding to queue a file does not build the whole report first.
     """
     if kind not in BUILDERS:
         raise ValueError(f"Unknown HR report kind {kind!r}")
     staff = scoped_staff(filters=filters, user=user, permission=permission)
-    return BUILDERS[kind](filters=filters, staff=staff, user=user)
+    return BUILDERS[kind](filters=filters, staff=staff, user=user, limit=limit)
 
 
 def scoped_staff(
@@ -187,7 +196,9 @@ def _staff_requests(filters: ReportFilters, staff: QuerySet[Staff]) -> QuerySet[
 # -- leave-balance ---------------------------------------------------------------------------
 
 
-def leave_balance(*, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser) -> list[Row]:
+def leave_balance(
+    *, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser, limit: int | None = None
+) -> list[Row]:
     """Every balance whose leave year overlaps the range. `overdrawn` when used and held days
     exceed the entitlement and carry (decision 8's flag, which HR fixes with `:adjust`)."""
     start, end = _range(filters)
@@ -200,7 +211,7 @@ def leave_balance(*, filters: ReportFilters, staff: QuerySet[Staff], user: RbacU
     if filters.leave_type_id:
         balances = balances.filter(leave_type_id=filters.leave_type_id)
     rows = []
-    for balance in balances:
+    for balance in balances[:limit]:
         available = available_days(balance)
         rows.append(
             {
@@ -225,7 +236,9 @@ def leave_balance(*, filters: ReportFilters, staff: QuerySet[Staff], user: RbacU
 # -- leave-register --------------------------------------------------------------------------
 
 
-def leave_register(*, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser) -> list[Row]:
+def leave_register(
+    *, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser, limit: int | None = None
+) -> list[Row]:
     """Every staff request overlapping the range, any status, with its approval steps.
 
     The reason is left out: it is often medical, and a register is read widely.
@@ -234,7 +247,7 @@ def leave_register(*, filters: ReportFilters, staff: QuerySet[Staff], user: Rbac
         _staff_requests(filters, staff)
         .select_related(*_STAFF_RELATED, "leave_type")
         .prefetch_related(alive_approvals())
-        .order_by("start_date", *_STAFF_ORDER, "id")
+        .order_by("start_date", *_STAFF_ORDER, "id")[:limit]
     )
     approver_ids = {
         step.approver_id
@@ -281,7 +294,7 @@ def leave_register(*, filters: ReportFilters, staff: QuerySet[Staff], user: Rbac
 
 
 def absence_calendar(
-    *, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser
+    *, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser, limit: int | None = None
 ) -> list[Row]:
     """Who is out on approved leave: one row per person per working day, or per week.
 
@@ -341,7 +354,7 @@ def absence_calendar(
     return sorted(
         buckets.values(),
         key=lambda row: (row["date_from"], row["staff_name"], row["employee_number"]),
-    )
+    )[:limit]
 
 
 def _bucket(day: datetime.date, view: str) -> tuple[datetime.date, datetime.date]:
@@ -356,16 +369,16 @@ def _bucket(day: datetime.date, view: str) -> tuple[datetime.date, datetime.date
 
 
 def attendance_exceptions(
-    *, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser
+    *, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser, limit: int | None = None
 ) -> list[Row]:
     """Late arrivals, early departures and uninformed absences, from the staff register."""
     start, end = _range(filters)
-    found = staff_exceptions(staff=staff, start=start, end=end)
+    found = staff_exceptions(staff=staff, start=start, end=end)[:limit]
     people = {
         member.pk: member
-        for member in Staff.objects.filter(pk__in={row.staff_id for row in found}).select_related(
-            "department", "designation"
-        )
+        for member in Staff.objects.alive()
+        .filter(pk__in={row.staff_id for row in found})
+        .select_related("department", "designation")
     }
     return [
         {
@@ -383,14 +396,16 @@ def attendance_exceptions(
 # -- lop -------------------------------------------------------------------------------------
 
 
-def lop(*, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser) -> list[Row]:
+def lop(
+    *, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser, limit: int | None = None
+) -> list[Row]:
     """`GET /lop-summary`'s rows over the covered staff (one service, so the two agree)."""
     start, end = _range(filters)
     requests = LeaveRequest.objects.alive().filter(staff__in=staff)
     if filters.leave_type_id:
         requests = requests.filter(leave_type_id=filters.leave_type_id)
     rows = lop_summary(start_date=start, end_date=end, requests=requests)
-    return [dataclasses.asdict(row) for row in rows]
+    return [dataclasses.asdict(row) for row in rows[:limit]]
 
 
 # -- staff-history ---------------------------------------------------------------------------
@@ -406,7 +421,9 @@ def history_subject(*, staff: QuerySet[Staff], user: RbacUser, staff_id: uuid.UU
     return member
 
 
-def staff_history(*, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser) -> list[Row]:
+def staff_history(
+    *, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser, limit: int | None = None
+) -> list[Row]:
     """One person's timeline, as `GET /staff/{id}/history` serves it, optionally dated.
 
     Qualification and document events follow that endpoint's rule (`visible_kinds`).
@@ -418,7 +435,7 @@ def staff_history(*, filters: ReportFilters, staff: QuerySet[Staff], user: RbacU
         events = [event for event in events if start <= event["date"] <= end]
     return [
         {"date": event["date"], "event": event["kind"], "detail": event["detail"]}
-        for event in events
+        for event in events[:limit]
     ]
 
 

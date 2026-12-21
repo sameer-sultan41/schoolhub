@@ -1264,7 +1264,7 @@ def staff_exceptions(
     Read-only, for hr-leave's exception report (ADR-0013: it reads through this service, never
     `reports`). `staff` is the caller's scoped queryset. A day marked both late and early
     gives two rows. An absence is uninformed when no pending or approved staff leave covers
-    the date. Ordered by date, then staff member, then exception.
+    the date. Ordered by date, then staff id, then exception.
     """
     covered = LeaveRequest.objects.alive().filter(
         requester_type=RequesterType.STAFF,
