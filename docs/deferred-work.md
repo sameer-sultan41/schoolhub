@@ -524,6 +524,11 @@ either this file or `project-status.md`.
     `ai-evals:write-baseline` label) still fails without the key. So a green `ai-evals` check
     proves nothing about quality until the key is set and the baseline is committed, and the
     go-live item above is what closes this.
+  - **`ai-evals` scores one feature on a pull request.** The workflow's `FEATURE` defaults to
+    `fees.report-summary` for every trigger but a hand-run dispatch, so a PR that changes
+    `hr_leave/ai.py` or its prompt scores the fees suite, not `hr.report-summary` (AI-HRL-03). Its
+    golden set exists; it has no committed `baseline.json`. Score every registered suite (a
+    matrix over `eval_suites.keys()`) before either flag is turned on.
 
 - **Account invitations: what Task A2 left out** (PR A, `feat/account-invitations`;
   [ADR-0033](decisions/0033-account-invitations-and-auth-email.md)).

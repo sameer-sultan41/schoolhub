@@ -64,3 +64,11 @@ def detector_enabled(key: str, *, tenant_id: uuid.UUID) -> bool:
     return is_feature_enabled(GATEWAY_FLAG, tenant_id=tenant_id) and is_feature_enabled(
         key, tenant_id=tenant_id
     )
+
+
+# AI-HRL-03 (`ai.py`): a model-written summary of one §13 report, gated by `ai.gateway` too.
+SUMMARY_FEATURE = registry.register(
+    "ai.hr-report-summary",
+    "A plain-language summary of an HR report for HR staff (AI-HRL-03, AI-generated, advisory).",
+    default_enabled=False,
+).key

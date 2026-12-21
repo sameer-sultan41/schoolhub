@@ -120,28 +120,42 @@ def _text(value: object) -> str | None:
 
 
 def build_rows(
-    kind: str, *, filters: ReportFilters, user: RbacUser, permission: str | AnyOf
+    kind: str,
+    *,
+    filters: ReportFilters,
+    user: RbacUser,
+    permission: str | AnyOf,
+    also: str | AnyOf | None = None,
 ) -> list[Row]:
     """One report's rows, covering only the staff `user` reaches under `permission`.
 
     `permission` is the declaration the request was admitted on: the view key inline, the
-    export key (or the view key, for an inline report over the row ceiling) in a job.
+    export key (or the view key, for an inline report over the row ceiling) in a job. `also`
+    narrows further, to the staff reached under a second key as well: the AI summary passes
+    the view key and its own `hr.report.summarize` (ADR-0031 decision 3).
     """
     if kind not in BUILDERS:
         raise ValueError(f"Unknown HR report kind {kind!r}")
-    staff = scoped_staff(filters=filters, user=user, permission=permission)
+    staff = scoped_staff(filters=filters, user=user, permission=permission, also=also)
     return BUILDERS[kind](filters=filters, staff=staff, user=user)
 
 
 def scoped_staff(
-    *, filters: ReportFilters, user: RbacUser, permission: str | AnyOf
+    *,
+    filters: ReportFilters,
+    user: RbacUser,
+    permission: str | AnyOf,
+    also: str | AnyOf | None = None,
 ) -> QuerySet[Staff]:
-    """The staff members a report may cover: the role scope for `permission`, then the filters.
+    """The staff members a report may cover: the role scope for `permission` (and `also`),
+    then the filters.
 
     Scoped on the staff record itself (its campus, `own` as the linked user, `assigned` as
     staff-management's department-head hook), so every kind narrows the same way.
     """
     staff = scope_queryset(Staff.objects.alive(), user, permission=permission, **STAFF_SCOPE)
+    if also is not None:
+        staff = scope_queryset(staff, user, permission=also, **STAFF_SCOPE)
     narrowing = {
         "campus_id": filters.campus_id,
         "department_id": filters.department_id,

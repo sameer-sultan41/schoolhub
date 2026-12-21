@@ -565,3 +565,27 @@ class HrReportsCrossTenantTests(HrCrossTenantTestCase):
             job = BackgroundJob.objects.get(pk=job_id)
         self.assertEqual(job.status, JobStatus.FAILED)
         self.assertNotIn("result_file_id", job.result or {})
+
+    def test_hr_report_summary_cross_tenant_404(self) -> None:
+        """A summary naming another school's campus or leave type covers none of its staff:
+        the report is empty, so no prompt is sent at all."""
+        from apps.hr_leave import ai
+        from core.ai.providers.fake import fake_provider
+
+        fake_provider.reset()
+        self.addCleanup(fake_provider.reset)
+        enable_feature(self.tenant, ai.FEATURE_FLAG)
+        campus, _ = self.other_school_staff()
+        january = {"start_date": "2026-01-01", "end_date": "2026-01-31"}
+        for params in (
+            january,
+            {**january, "campus": str(campus.pk), "leave_type": str(self.other_type.pk)},
+        ):
+            with self.subTest(params=params):
+                response = self.client.post(
+                    "/api/v1/hr-reports/leave-register:summarize", params, format="json"
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+                self.assertEqual(response.json()["data"]["facts"]["row_count"], "0")
+        self.assertEqual(fake_provider.calls, [])

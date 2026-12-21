@@ -7373,6 +7373,42 @@ paths:
       responses:
         '202':
           description: A job resource; poll GET /jobs/{id}.
+  /api/v1/hr-reports/{kind}:summarize:
+    post:
+      operationId: hr_reports_:summarize_create
+      description: |-
+        A summary of one report, over the staff both `hr.report.view` and
+        `hr.report.summarize` reach. Never `staff-history` (422 on `kind`).
+      summary: AI summary of an HR report
+      parameters:
+      - in: path
+        name: kind
+        schema:
+          type: string
+          enum:
+          - absence-calendar
+          - attendance-exceptions
+          - leave-balance
+          - leave-register
+          - lop
+          - staff-history
+        required: true
+      tags:
+      - hr-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HrReportSummaryRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HrReportSummaryResponse'
+          description: ''
   /api/v1/hr-settings:
     get:
       operationId: hr_settings_retrieve
@@ -25886,6 +25922,90 @@ components:
           attendance-exceptions: '#/components/schemas/AttendanceExceptionReportRow'
           lop: '#/components/schemas/LopReportRow'
           staff-history: '#/components/schemas/StaffHistoryReportRow'
+    HrReportSummary:
+      type: object
+      description: |-
+        An AI-generated summary (AI-HRL-03). `ai_generated` is always true: the client labels
+        the text "AI-generated" wherever it shows it (ai-governance.md §8).
+      properties:
+        summary:
+          type: string
+        facts:
+          type: object
+          additionalProperties:
+            type: string
+        model:
+          type: string
+        prompt_version:
+          type: string
+        ai_request_id:
+          type: string
+          format: uuid
+        ai_generated:
+          type: boolean
+      required:
+      - ai_generated
+      - ai_request_id
+      - facts
+      - model
+      - prompt_version
+      - summary
+    HrReportSummaryMeta:
+      type: object
+      properties:
+        budget_warning:
+          type: boolean
+      required:
+      - budget_warning
+    HrReportSummaryRequest:
+      type: object
+      description: |-
+        `POST /hr-reports/{kind}:summarize`: the report's own filters, minus `staff` (the
+        staff-history subject: that kind is never summarised, 422 on `kind`).
+      properties:
+        start_date:
+          type: string
+          format: date
+          description: Required, except for staff-history.
+        end_date:
+          type: string
+          format: date
+          description: Required, except for staff-history.
+        campus:
+          type: string
+          format: uuid
+          description: Only staff of this campus.
+        department:
+          type: string
+          format: uuid
+          description: Only staff of this department.
+        designation:
+          type: string
+          format: uuid
+          description: Only staff with this designation.
+        leave_type:
+          type: string
+          format: uuid
+          description: Only this leave type (the leave and LOP kinds).
+        view:
+          allOf:
+          - $ref: '#/components/schemas/HrReportCalendarViewEnum'
+          default: daily
+          description: |-
+            absence-calendar only: one row per person per day, or per Monday-Sunday week.
+
+            * `daily` - daily
+            * `weekly` - weekly
+    HrReportSummaryResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/HrReportSummary'
+        meta:
+          $ref: '#/components/schemas/HrReportSummaryMeta'
+      required:
+      - data
+      - meta
     HrSettings:
       type: object
       description: '`GET /hr-settings`: the effective values, defaults applied.'

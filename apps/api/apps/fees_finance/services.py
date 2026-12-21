@@ -13,9 +13,7 @@ from __future__ import annotations
 
 import calendar
 import datetime
-import hashlib
 import hmac
-import json
 import logging
 import re
 import secrets
@@ -76,6 +74,7 @@ from apps.fees_finance.models import (
     VoucherCollectionImport,
     VoucherStatus,
 )
+from core.ai.context import input_digest
 from core.ai.redaction import Pseudonymizer
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.audit.services import record_system_audit
@@ -3272,13 +3271,10 @@ def report_summary_facts(
     shown = ai.downsample(table, size_key=size_key)
     facts["row_count"] = str(len(table))
     facts["rows_shown"] = str(len(shown))
-    digest = hashlib.sha256(
-        json.dumps({"kind": kind, "facts": facts, "table": shown}, sort_keys=True).encode()
-    ).hexdigest()
     return SummaryFacts(
         facts=facts,
         table=shown,
-        input_ref=f"sha256:{digest}",
+        input_ref=input_digest(kind, facts, shown),
         is_empty=empty,
         pseudonymizer=names,
     )

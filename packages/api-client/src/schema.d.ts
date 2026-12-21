@@ -3126,6 +3126,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hr-reports/{kind}:summarize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * AI summary of an HR report
+         * @description A summary of one report, over the staff both `hr.report.view` and
+         *     `hr.report.summarize` reach. Never `staff-history` (422 on `kind`).
+         */
+        post: operations["hr_reports_:summarize_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hr-settings": {
         parameters: {
             query?: never;
@@ -11987,6 +12008,72 @@ export interface components {
          */
         HrReportHistoryEventEnum: "joined" | "designation_changed" | "department_changed" | "qualification_added" | "document_added" | "leave_approved" | "attendance_month" | "exited";
         HrReportRow: components["schemas"]["LeaveBalanceReportRow"] | components["schemas"]["LeaveRegisterReportRow"] | components["schemas"]["AbsenceCalendarReportRow"] | components["schemas"]["AttendanceExceptionReportRow"] | components["schemas"]["LopReportRow"] | components["schemas"]["StaffHistoryReportRow"];
+        /**
+         * @description An AI-generated summary (AI-HRL-03). `ai_generated` is always true: the client labels
+         *     the text "AI-generated" wherever it shows it (ai-governance.md §8).
+         */
+        HrReportSummary: {
+            summary: string;
+            facts: {
+                [key: string]: string;
+            };
+            model: string;
+            prompt_version: string;
+            /** Format: uuid */
+            ai_request_id: string;
+            ai_generated: boolean;
+        };
+        HrReportSummaryMeta: {
+            budget_warning: boolean;
+        };
+        /**
+         * @description `POST /hr-reports/{kind}:summarize`: the report's own filters, minus `staff` (the
+         *     staff-history subject: that kind is never summarised, 422 on `kind`).
+         */
+        HrReportSummaryRequest: {
+            /**
+             * Format: date
+             * @description Required, except for staff-history.
+             */
+            start_date?: string;
+            /**
+             * Format: date
+             * @description Required, except for staff-history.
+             */
+            end_date?: string;
+            /**
+             * Format: uuid
+             * @description Only staff of this campus.
+             */
+            campus?: string;
+            /**
+             * Format: uuid
+             * @description Only staff of this department.
+             */
+            department?: string;
+            /**
+             * Format: uuid
+             * @description Only staff with this designation.
+             */
+            designation?: string;
+            /**
+             * Format: uuid
+             * @description Only this leave type (the leave and LOP kinds).
+             */
+            leave_type?: string;
+            /**
+             * @description absence-calendar only: one row per person per day, or per Monday-Sunday week.
+             *
+             *     * `daily` - daily
+             *     * `weekly` - weekly
+             * @default daily
+             */
+            view: components["schemas"]["HrReportCalendarViewEnum"];
+        };
+        HrReportSummaryResponse: {
+            data: components["schemas"]["HrReportSummary"];
+            meta: components["schemas"]["HrReportSummaryMeta"];
+        };
         /** @description `GET /hr-settings`: the effective values, defaults applied. */
         HrSettings: {
             readonly leave_year: components["schemas"]["LeaveYear"];
@@ -24396,6 +24483,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    "hr_reports_:summarize_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "absence-calendar" | "attendance-exceptions" | "leave-balance" | "leave-register" | "lop" | "staff-history";
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HrReportSummaryRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HrReportSummaryResponse"];
+                };
             };
         };
     };

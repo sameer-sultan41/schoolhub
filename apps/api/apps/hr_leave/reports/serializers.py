@@ -100,6 +100,37 @@ class HrReportExportSerializer(HrReportQuerySerializer):
     )
 
 
+# -- AI summary (AI-HRL-03) ------------------------------------------------------------------
+
+
+class HrReportSummaryRequestSerializer(HrReportQuerySerializer):
+    """`POST /hr-reports/{kind}:summarize`: the report's own filters, minus `staff` (the
+    staff-history subject: that kind is never summarised, 422 on `kind`)."""
+
+    staff = None
+
+
+class HrReportSummarySerializer(serializers.Serializer):
+    """An AI-generated summary (AI-HRL-03). `ai_generated` is always true: the client labels
+    the text "AI-generated" wherever it shows it (ai-governance.md §8)."""
+
+    summary = serializers.CharField(allow_blank=True)
+    facts = serializers.DictField(child=serializers.CharField())
+    model = serializers.CharField(allow_blank=True)
+    prompt_version = serializers.CharField()
+    ai_request_id = serializers.UUIDField()
+    ai_generated = serializers.BooleanField()
+
+
+class HrReportSummaryMetaSerializer(serializers.Serializer):
+    budget_warning = serializers.BooleanField()
+
+
+class HrReportSummaryResponseSerializer(serializers.Serializer):
+    data = HrReportSummarySerializer()
+    meta = HrReportSummaryMetaSerializer()
+
+
 # -- rows ------------------------------------------------------------------------------------
 
 
