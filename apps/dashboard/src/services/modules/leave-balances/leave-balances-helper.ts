@@ -5,12 +5,10 @@ import { copyMappedFields } from "@/lib/helpers";
 import {
   LEAVE_YEAR_FILTER_SPAN,
   LEAVE_BALANCE_ADJUSTMENT_QUERY_FIELDS,
-  LEAVE_BALANCES_FILTER_FIELDS,
   LEAVE_BALANCES_QUERY_FIELDS,
 } from "./leave-balances-constant";
 import type {
   LeaveBalanceAdjustmentPageQuery,
-  LeaveBalancePageQuery,
   LeaveBalanceRecord,
   LeaveBalancesQuery,
   YearCloseResult,
@@ -20,11 +18,12 @@ import type {
 
 const sent = (value: unknown) => value !== undefined && value !== "";
 
-/** HR's list query string: only the filters given are sent. */
-export function toLeaveBalanceQueryParams(query: LeaveBalancePageQuery): QueryParams {
-  const params: Record<string, unknown> = {};
+/** The list's query string: only the filters given are sent, `mine` as text. */
+export function toLeaveBalanceQueryParams(query: LeaveBalancesQuery): QueryParams {
+  const params: QueryParams = {};
   copyMappedFields(query, LEAVE_BALANCES_QUERY_FIELDS, sent, params);
-  return params as QueryParams;
+  if (query.mine !== undefined) params["mine"] = String(query.mine);
+  return params;
 }
 
 export function toAdjustmentQueryParams(query: LeaveBalanceAdjustmentPageQuery): QueryParams {
@@ -59,16 +58,6 @@ export function toYearCloseResult(result: Record<string, unknown> | null): YearC
       ? (result.overdrawn as YearCloseResult["overdrawn"])
       : [],
   };
-}
-
-/** My leave's query string: only the filters given are sent, `mine` as text. */
-export function toLeaveBalancesQueryParams(
-  query: LeaveBalancesQuery,
-): Record<string, string | number | undefined> {
-  const params: Record<string, unknown> = {};
-  copyMappedFields(query, LEAVE_BALANCES_FILTER_FIELDS, sent, params);
-  if (query.mine !== undefined) params["mine"] = String(query.mine);
-  return params as Record<string, string | number | undefined>;
 }
 
 /**

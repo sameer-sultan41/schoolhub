@@ -16,7 +16,7 @@ import { PagedGridCard } from "@/components/paged-grid-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { usePagedList } from "@/hooks/use-paged-list";
 import { FILTER_ALL } from "@/lib/constants";
-import { Services, type LeaveBalancePageQuery, type LeaveBalanceRecord } from "@/services";
+import { Services, type LeaveBalancesQuery, type LeaveBalanceRecord } from "@/services";
 import {
   LEAVE_BALANCES_ACTIONS_COLUMN_ID,
   LEAVE_BALANCES_DEFAULT_SORTING,
@@ -61,7 +61,7 @@ export function BalancesTable() {
   });
 
   // Page-numbered: `LeaveBalanceViewSet.pagination_class` is `PageNumberPagination`.
-  const list = usePagedList<LeaveBalanceRecord, "leaveType" | "year", LeaveBalancePageQuery>({
+  const list = usePagedList<LeaveBalanceRecord, "leaveType" | "year", LeaveBalancesQuery>({
     queryModule: LEAVE_BALANCES_QUERY_MODULE,
     resource: LEAVE_BALANCES_HR_LIST_RESOURCE,
     columns,

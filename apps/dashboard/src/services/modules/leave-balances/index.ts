@@ -18,7 +18,6 @@ export const LeaveBalancesService = {
 export type {
   LeaveBalanceAdjustInput,
   LeaveBalanceAdjustmentRecord,
-  LeaveBalancePageQuery,
   LeaveBalanceRecord,
   LeaveBalancesQuery,
   YearCloseResult,

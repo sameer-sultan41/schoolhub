@@ -7,7 +7,6 @@ export type { HrSettings, HrSettingsUpdate, LeaveYearBasis } from "./modules/hr-
 export type {
   LeaveBalanceAdjustInput,
   LeaveBalanceAdjustmentRecord,
-  LeaveBalancePageQuery,
   LeaveBalanceRecord,
   LeaveBalancesQuery,
   YearCloseResult,

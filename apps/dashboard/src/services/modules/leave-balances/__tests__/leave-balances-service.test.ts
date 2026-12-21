@@ -90,7 +90,7 @@ describe("leave-balances-service", () => {
 
     const rows = await fetchLeaveBalances({
       staffId: STAFF_ID,
-      leaveTypeId: ANNUAL_TYPE_ID,
+      leaveType: ANNUAL_TYPE_ID,
       year: 2026,
       mine: true,
     });

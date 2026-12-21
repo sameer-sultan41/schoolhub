@@ -2,11 +2,7 @@ import type { PermissionKey } from "@schoolhub/types";
 
 import { Regex } from "@/lib/regex";
 import { isUuid } from "@/lib/helpers";
-import type {
-  LeaveBalanceAdjustmentPageQuery,
-  LeaveBalancePageQuery,
-  LeaveBalancesQuery,
-} from "./leave-balances-type";
+import type { LeaveBalanceAdjustmentPageQuery, LeaveBalancesQuery } from "./leave-balances-type";
 
 /** The leave-balances module's constants. */
 
@@ -43,22 +39,14 @@ export const LEAVE_BALANCES_URL_FILTERS = {
 /** My leave's read: the newest leave year first (`ordering_fields` is `period_start`, `created_at`). */
 export const LEAVE_BALANCES_ORDERING = "-period_start";
 
-/** camelCase `LeaveBalancesQuery` key -> the list's query param. */
-export const LEAVE_BALANCES_FILTER_FIELDS: ReadonlyArray<
-  readonly [keyof LeaveBalancesQuery, string]
-> = [
-  ["staffId", "staff"],
-  ["leaveTypeId", "leave_type"],
-  ["year", "year"],
-];
-
-/** HR's page query: a camelCase query key and the list's query param for it. */
+/** camelCase `LeaveBalancesQuery` key -> the list's query param (`mine` is sent as text). */
 export const LEAVE_BALANCES_QUERY_FIELDS: ReadonlyArray<
-  readonly [keyof LeaveBalancePageQuery, string]
+  readonly [keyof Omit<LeaveBalancesQuery, "mine">, string]
 > = [
   ["page", "page"],
   ["pageSize", "page_size"],
   ["ordering", "ordering"],
+  ["staffId", "staff"],
   ["leaveType", "leave_type"],
   ["year", "year"],
 ];

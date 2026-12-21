@@ -5,16 +5,11 @@ import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
 import { LEAVE_BALANCES_ORDERING } from "./leave-balances-constant";
-import {
-  toAdjustmentQueryParams,
-  toLeaveBalanceQueryParams,
-  toLeaveBalancesQueryParams,
-} from "./leave-balances-helper";
+import { toAdjustmentQueryParams, toLeaveBalanceQueryParams } from "./leave-balances-helper";
 import type {
   LeaveBalanceAdjustInput,
   LeaveBalanceAdjustmentPageQuery,
   LeaveBalanceAdjustmentRecord,
-  LeaveBalancePageQuery,
   LeaveBalanceRecord,
   LeaveBalancesQuery,
 } from "./leave-balances-type";
@@ -31,7 +26,7 @@ export async function fetchLeaveBalances(
 ): Promise<LeaveBalanceRecord[]> {
   const { items } = await fetchPage<LeaveBalanceRecord>(apiClient, endpoints.leaveBalances.list, {
     query: {
-      ...toLeaveBalancesQueryParams(query),
+      ...toLeaveBalanceQueryParams(query),
       ordering: LEAVE_BALANCES_ORDERING,
       page_size: MAX_PAGE_SIZE,
     },
@@ -47,7 +42,7 @@ export async function fetchLeaveBalance(id: string): Promise<LeaveBalanceRecord>
 
 /** HR's list: every balance in the update key's scope, one page. */
 export async function fetchLeaveBalancePage(
-  query: LeaveBalancePageQuery,
+  query: LeaveBalancesQuery,
 ): Promise<Page<LeaveBalanceRecord>> {
   return fetchPage<LeaveBalanceRecord>(apiClient, endpoints.leaveBalances.list, {
     query: toLeaveBalanceQueryParams(query),
