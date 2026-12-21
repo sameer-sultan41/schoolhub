@@ -106,7 +106,7 @@ export const MENU_SIDEBAR: MenuConfig = [
     title: "HR",
     icon: Briefcase,
     module: "hr",
-    // Shared with the HR tabs and landing, gated the same way.
+    // Shared with the HR tabs and landing; each child is gated on the key its screen needs.
     children: sectionMenuItems(HR_SECTIONS),
   },
   {

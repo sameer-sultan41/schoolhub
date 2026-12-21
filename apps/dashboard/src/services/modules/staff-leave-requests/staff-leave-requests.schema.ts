@@ -1,6 +1,13 @@
 import { z } from "zod";
 
-import { STAFF_LEAVE_NOTE_MAX_LENGTH } from "./staff-leave-requests-constant";
+import {
+  createNewLeaveSchema,
+  type NewLeaveFormValues,
+} from "@/services/modules/leave-requests/leave-requests.schema";
+import {
+  STAFF_LEAVE_NOTE_MAX_LENGTH,
+  STAFF_LEAVE_REASON_MAX_LENGTH,
+} from "./staff-leave-requests-constant";
 
 /** The approve and bulk-approve dialogs: an optional comment, `""` for none. */
 export function createStaffLeaveNoteSchema(messages: { noteTooLong: string }) {
@@ -44,3 +51,13 @@ export function createStaffLeaveReassignSchema(messages: {
 export type StaffLeaveReassignFormValues = z.infer<
   ReturnType<typeof createStaffLeaveReassignSchema>
 >;
+
+/**
+ * A staff member's own request: the same rules as a guardian's (§11), with the staff
+ * serializer's longer reason. One schema, so the two forms cannot drift.
+ */
+export function createStaffLeaveSchema(messages: Parameters<typeof createNewLeaveSchema>[0]) {
+  return createNewLeaveSchema(messages, STAFF_LEAVE_REASON_MAX_LENGTH);
+}
+
+export type StaffLeaveFormValues = NewLeaveFormValues;

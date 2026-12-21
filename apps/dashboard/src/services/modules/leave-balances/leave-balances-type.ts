@@ -4,6 +4,17 @@ import type { ApiSchemas } from "@schoolhub/api-client";
 export type LeaveBalanceRecord = ApiSchemas["LeaveBalance"];
 export type LeaveBalanceAdjustmentRecord = ApiSchemas["LeaveBalanceAdjustment"];
 
+/** The balance list's filters for My leave's one-page read (hr-leave.md §16). Staff without
+ * `hr.leave-balance.update` are narrowed to their own by the server whatever is sent. */
+export interface LeaveBalancesQuery {
+  staffId?: string;
+  leaveTypeId?: string;
+  /** The calendar year the leave year starts in (2026 for a 2026-27 session). */
+  year?: number;
+  /** Only the caller's own balances (`mine=true`), as My leave shows them. */
+  mine?: boolean;
+}
+
 /** One page of balances (`PageNumberPagination`): HR's wide read, narrowed by type and leave year. */
 export interface LeaveBalancePageQuery {
   page?: number;

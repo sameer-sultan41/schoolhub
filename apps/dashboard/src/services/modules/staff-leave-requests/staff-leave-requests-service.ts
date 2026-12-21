@@ -5,11 +5,13 @@ import { apiClient } from "@/lib/auth";
 import { fetchApprovalPage, postApprovalDecision } from "@/services/approval-queue";
 import { endpoints } from "@/services/endpoints";
 import { STAFF_LEAVE_NOTE_FIELD } from "./staff-leave-requests-constant";
-import { toStaffLeaveQueryParams } from "./staff-leave-requests-helper";
+import { toStaffLeaveBody, toStaffLeaveQueryParams } from "./staff-leave-requests-helper";
 import type {
   StaffLeaveAdminDecisionInput,
+  StaffLeaveAttachmentDownload,
   StaffLeaveBulkApproveResult,
   StaffLeaveBulkOutcomeRecord,
+  StaffLeaveCreateInput,
   StaffLeaveDecision,
   StaffLeavePageQuery,
   StaffLeaveReassignInput,
@@ -17,7 +19,7 @@ import type {
   StaffLeaveRequestRecord,
 } from "./staff-leave-requests-type";
 
-/** The staff leave approvals' API calls (`/staff-leave-requests`), reached through
+/** Staff leave's API calls (`/staff-leave-requests`), reached through
  * `Services.staffLeaveRequests.*`. */
 
 /** One page of staff leave requests: the caller's visible set, narrowed by the query. */
@@ -88,4 +90,33 @@ export async function decideStaffLeaveAsAdmin(
     { approve: input.approve, note: input.note.trim() },
   );
   return data;
+}
+
+/** Submits leave for oneself. The server computes `days_count` (net of holidays) and refuses a
+ * request outside one leave year, over an overlap, past the type's run or the balance (422). */
+export async function createStaffLeave(
+  input: StaffLeaveCreateInput,
+): Promise<StaffLeaveRequestRecord> {
+  const { data } = await apiClient.post<StaffLeaveRequestRecord>(
+    endpoints.staffLeaveRequests.list,
+    toStaffLeaveBody(input),
+  );
+  return data;
+}
+
+/** Withdraws a request before it starts; its held or used days are released. */
+export async function cancelStaffLeave(id: string): Promise<StaffLeaveRequestRecord> {
+  const { data } = await apiClient.post<StaffLeaveRequestRecord>(
+    endpoints.staffLeaveRequests.cancel(id),
+  );
+  return data;
+}
+
+/** A short-lived signed link to the request's document, for anyone who may read the request.
+ * Fetch one per click: it expires. */
+export async function fetchStaffLeaveAttachmentUrl(id: string): Promise<string> {
+  const { data } = await apiClient.get<StaffLeaveAttachmentDownload>(
+    endpoints.staffLeaveRequests.attachmentDownload(id),
+  );
+  return data.download_url;
 }

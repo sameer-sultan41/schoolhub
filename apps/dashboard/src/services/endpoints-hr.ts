@@ -15,6 +15,9 @@ export const hrEndpoints = {
     action: (id: string, action: StaffLeaveRequestAction) =>
       `/staff-leave-requests/${id}:${action}`,
     bulkApprove: "/staff-leave-requests:bulk-approve",
+    /** The requester's own withdrawal, before the leave starts. */
+    cancel: (id: string) => `/staff-leave-requests/${id}:cancel`,
+    attachmentDownload: (id: string) => `/staff-leave-requests/${id}/attachment:download`,
   },
   /** One leave type, for HR's writes; the list is `endpoints.leaveTypes.list`. */
   leaveType: {
@@ -34,6 +37,8 @@ export const hrEndpoints = {
     adjustments: (id: string) => `/leave-balances/${id}/adjustments`,
     yearClose: "/leave-balances:year-close",
   },
-  /** `/hr-settings`: one row per school, so no id. */
-  hrSettings: "/hr-settings",
+  /** `/hr-settings`: one row per school, so its detail path has no id. */
+  hrSettings: {
+    detail: "/hr-settings",
+  },
 } as const;

@@ -1,19 +1,43 @@
-import { fetchPage } from "@schoolhub/api-client";
+import { fetchPage, MAX_PAGE_SIZE } from "@schoolhub/api-client";
 import type { Page } from "@schoolhub/types";
 
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
-import { toAdjustmentQueryParams, toLeaveBalanceQueryParams } from "./leave-balances-helper";
+import { LEAVE_BALANCES_ORDERING } from "./leave-balances-constant";
+import {
+  toAdjustmentQueryParams,
+  toLeaveBalanceQueryParams,
+  toLeaveBalancesQueryParams,
+} from "./leave-balances-helper";
 import type {
   LeaveBalanceAdjustInput,
   LeaveBalanceAdjustmentPageQuery,
   LeaveBalanceAdjustmentRecord,
   LeaveBalancePageQuery,
   LeaveBalanceRecord,
+  LeaveBalancesQuery,
 } from "./leave-balances-type";
 
 /** The leave balances' API calls (`/leave-balances`), reached through `Services.leaveBalances.*`. */
+
+/**
+ * The balances the caller may read, newest leave year first, as one `MAX_PAGE_SIZE` page: a
+ * staff member has one row per type and year. Anyone without `hr.leave-balance.update` gets
+ * only their own staff record's rows.
+ */
+export async function fetchLeaveBalances(
+  query: LeaveBalancesQuery = {},
+): Promise<LeaveBalanceRecord[]> {
+  const { items } = await fetchPage<LeaveBalanceRecord>(apiClient, endpoints.leaveBalances.list, {
+    query: {
+      ...toLeaveBalancesQueryParams(query),
+      ordering: LEAVE_BALANCES_ORDERING,
+      page_size: MAX_PAGE_SIZE,
+    },
+  });
+  return items;
+}
 
 /** One balance: a holder of the wide read may read anyone's in scope; anyone else only their own. */
 export async function fetchLeaveBalance(id: string): Promise<LeaveBalanceRecord> {

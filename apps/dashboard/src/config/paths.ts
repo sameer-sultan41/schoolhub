@@ -56,6 +56,7 @@ export const Paths = {
   ATTENDANCE_REPORTS: "/attendance/reports",
   ATTENDANCE_SETTINGS: "/attendance/settings",
   HR: "/hr",
+  HR_MY_LEAVE: "/hr/my-leave",
   HR_APPROVALS: "/hr/approvals",
   HR_LEAVE_TYPES: "/hr/leave-types",
   HR_LEAVE_POLICIES: "/hr/leave-policies",

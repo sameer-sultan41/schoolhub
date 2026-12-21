@@ -251,6 +251,18 @@ export const HR_LEAVE_ADMIN_PERMISSIONS: PermissionKey[] = [
 ];
 
 /**
+ * A staff member's own leave (hr-leave.md §4, every staff role): request it, cancel their own
+ * before it starts, read their own balances, and upload and download its document.
+ */
+export const HR_STAFF_SELF_SERVICE_PERMISSIONS: PermissionKey[] = [
+  "hr.leave-request.create",
+  "hr.leave-request.update",
+  "hr.leave-balance.view",
+  "platform.file.create",
+  "platform.file.view",
+];
+
+/**
  * HR at the staff register (attendance.md §4: `hr_staff`, `school_admin`): reading and marking
  * staff attendance, and asking for a locked staff row's correction.
  */

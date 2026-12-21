@@ -6,12 +6,12 @@ import type { HrSettings, HrSettingsUpdate } from "./hr-settings-type";
 
 /** The effective settings, defaults applied, with `leave_year_locked`. */
 export async function fetchHrSettings(): Promise<HrSettings> {
-  const { data } = await apiClient.get<HrSettings>(endpoints.hrSettings);
+  const { data } = await apiClient.get<HrSettings>(endpoints.hrSettings.detail);
   return data;
 }
 
 /** A changed leave year without `school.settings.update` is a 403; once balances exist, a 422. */
 export async function updateHrSettings(changes: HrSettingsUpdate): Promise<HrSettings> {
-  const { data } = await apiClient.patch<HrSettings>(endpoints.hrSettings, changes);
+  const { data } = await apiClient.patch<HrSettings>(endpoints.hrSettings.detail, changes);
   return data;
 }

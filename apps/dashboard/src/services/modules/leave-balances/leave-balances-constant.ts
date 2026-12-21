@@ -2,12 +2,20 @@ import type { PermissionKey } from "@schoolhub/types";
 
 import { Regex } from "@/lib/regex";
 import { isUuid } from "@/lib/helpers";
-import type { LeaveBalanceAdjustmentPageQuery, LeaveBalancePageQuery } from "./leave-balances-type";
+import type {
+  LeaveBalanceAdjustmentPageQuery,
+  LeaveBalancePageQuery,
+  LeaveBalancesQuery,
+} from "./leave-balances-type";
 
 /** The leave-balances module's constants. */
 
-/** The query-key module every balance read lives under; a leave decision moves its counters. */
+/** The query-key module every balance read lives under; a leave decision, submission or
+ * cancellation moves its counters. */
 export const LEAVE_BALANCES_QUERY_MODULE = "leave-balances";
+export const LEAVE_BALANCES_LIST_RESOURCE = "list";
+/** The caller's own balances (`mine=true`), cached apart from a list of everyone's. */
+export const LEAVE_BALANCES_MINE_RESOURCE = "mine";
 export const LEAVE_BALANCES_DETAIL_RESOURCE = "detail";
 /** HR's list, under its own resource so it never shares a cache entry with My leave's. */
 export const LEAVE_BALANCES_HR_LIST_RESOURCE = "hr-list";
@@ -32,7 +40,19 @@ export const LEAVE_BALANCES_URL_FILTERS = {
   year: { default: "", isValid: (value: string) => Regex.POSITIVE_INTEGER.test(value) },
 };
 
-/** A camelCase query key and the list's query param for it. */
+/** My leave's read: the newest leave year first (`ordering_fields` is `period_start`, `created_at`). */
+export const LEAVE_BALANCES_ORDERING = "-period_start";
+
+/** camelCase `LeaveBalancesQuery` key -> the list's query param. */
+export const LEAVE_BALANCES_FILTER_FIELDS: ReadonlyArray<
+  readonly [keyof LeaveBalancesQuery, string]
+> = [
+  ["staffId", "staff"],
+  ["leaveTypeId", "leave_type"],
+  ["year", "year"],
+];
+
+/** HR's page query: a camelCase query key and the list's query param for it. */
 export const LEAVE_BALANCES_QUERY_FIELDS: ReadonlyArray<
   readonly [keyof LeaveBalancePageQuery, string]
 > = [

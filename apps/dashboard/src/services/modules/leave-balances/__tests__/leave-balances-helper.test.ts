@@ -1,5 +1,11 @@
+import { leaveBalance } from "@/test-fixtures/hr-leave";
 import { buildUser } from "@/test-utils";
-import { isOwnBalance, recentLeaveYears, toYearCloseResult } from "../leave-balances-helper";
+import {
+  currentYearBalances,
+  isOwnBalance,
+  recentLeaveYears,
+  toYearCloseResult,
+} from "../leave-balances-helper";
 import type { LeaveBalanceRecord } from "../leave-balances-type";
 import { createAdjustBalanceSchema } from "../leave-balances.schema";
 
@@ -45,5 +51,31 @@ describe("leave-balances-helper", () => {
     expect(delta("0")).toBe(false);
     expect(delta("1.25")).toBe(false);
     expect(delta("abc")).toBe(false);
+  });
+});
+
+const thisYear = leaveBalance();
+const lastYear = leaveBalance({
+  id: "last",
+  period_start: "2025-08-01",
+  period_end: "2026-07-31",
+});
+
+describe("currentYearBalances", () => {
+  it("keeps the rows of the leave year that holds today", () => {
+    expect(currentYearBalances([thisYear, lastYear], "2026-12-11")).toEqual([thisYear]);
+  });
+
+  it("counts the first and last day of a year as inside it", () => {
+    expect(currentYearBalances([thisYear, lastYear], "2026-08-01")).toEqual([thisYear]);
+    expect(currentYearBalances([thisYear, lastYear], "2026-07-31")).toEqual([lastYear]);
+  });
+
+  it("falls back to the newest year when none holds today", () => {
+    expect(currentYearBalances([lastYear, thisYear], "2027-09-01")).toEqual([thisYear]);
+  });
+
+  it("is empty with no balances", () => {
+    expect(currentYearBalances([], "2026-12-11")).toEqual([]);
   });
 });

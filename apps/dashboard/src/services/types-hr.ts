@@ -9,6 +9,7 @@ export type {
   LeaveBalanceAdjustmentRecord,
   LeaveBalancePageQuery,
   LeaveBalanceRecord,
+  LeaveBalancesQuery,
   YearCloseResult,
 } from "./modules/leave-balances";
 export type {
@@ -26,10 +27,13 @@ export type {
   StaffLeaveBulkOutcome,
   StaffLeaveBulkOutcomeRecord,
   StaffLeaveCoverageRisk,
+  StaffLeaveCreateInput,
+  StaffLeaveDayPart,
   StaffLeaveDecision,
   StaffLeavePageQuery,
   StaffLeaveReassignInput,
   StaffLeaveRequestDetail,
   StaffLeaveRequestRecord,
   StaffLeaveStatus,
+  StaffLeaveStepKind,
 } from "./modules/staff-leave-requests";
