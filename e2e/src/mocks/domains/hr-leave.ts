@@ -29,6 +29,8 @@ export const HR_LEAVE_MESSAGES = {
 const CREATED_AT = "2026-12-01T09:00:00Z";
 /** The signed-in staff member's record id. */
 export const HR_STAFF_ID = uuid();
+/** That staff member's sign-in, the subject of their own requests. */
+const HR_STAFF_USER_ID = uuid();
 const MANAGER = { id: uuid(), name: "Imran Siddiqui" };
 const SATURDAY = 6;
 const SUNDAY = 0;
@@ -61,6 +63,7 @@ export function buildLeaveBalance(
     id: uuid(),
     staff_id: HR_STAFF_ID,
     staff_name: "Hina Khan",
+    staff_user_id: HR_STAFF_USER_ID,
     leave_type_id: type.id,
     leave_type_name: type.name,
     leave_policy_id: uuid(),
@@ -90,6 +93,7 @@ export function buildStaffLeaveRequest(
     staff_name: "Hina Khan",
     employee_number: "EMP-0042",
     campus_id: uuid(),
+    subject_user_id: HR_STAFF_USER_ID,
     submitted_by: uuid(),
     submitted_by_name: "Hina Khan",
     leave_type_id: type.id,

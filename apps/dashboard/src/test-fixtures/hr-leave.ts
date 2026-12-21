@@ -12,6 +12,8 @@ export const STAFF_LEAVE_ID = "99999999-aaaa-4bbb-8ccc-000000000001";
 export const STARTED_LEAVE_ID = "99999999-aaaa-4bbb-8ccc-000000000002";
 export const DECIDED_LEAVE_ID = "99999999-aaaa-4bbb-8ccc-000000000003";
 export const STAFF_ID = "33333333-aaaa-4bbb-8ccc-000000000001";
+/** The staff member's sign-in: they file their own leave. */
+export const STAFF_USER_ID = "55555555-aaaa-4bbb-8ccc-0000000000b2";
 export const ANNUAL_TYPE_ID = "66666666-aaaa-4bbb-8ccc-0000000000a1";
 export const SICK_STAFF_TYPE_ID = "66666666-aaaa-4bbb-8ccc-0000000000a2";
 export const STUDENT_TYPE_ID = "66666666-aaaa-4bbb-8ccc-0000000000a3";
@@ -49,7 +51,8 @@ export function staffLeaveRecord(
     staff_name: "Hina Khan",
     employee_number: "EMP-0042",
     campus_id: "11111111-aaaa-4bbb-8ccc-000000000001",
-    submitted_by: "55555555-aaaa-4bbb-8ccc-0000000000b2",
+    subject_user_id: STAFF_USER_ID,
+    submitted_by: STAFF_USER_ID,
     submitted_by_name: "Hina Khan",
     leave_type_id: ANNUAL_TYPE_ID,
     leave_type_name: "Annual leave",
@@ -104,6 +107,7 @@ export function leaveBalance(overrides: Partial<LeaveBalanceRecord> = {}): Leave
     id: BALANCE_ID,
     staff_id: STAFF_ID,
     staff_name: "Hina Khan",
+    staff_user_id: STAFF_USER_ID,
     leave_type_id: ANNUAL_TYPE_ID,
     leave_type_name: "Annual leave",
     leave_policy_id: "22222222-aaaa-4bbb-8ccc-0000000000f1",
