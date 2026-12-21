@@ -32,15 +32,19 @@ from apps.attendance.models import (
 from apps.staff_management.models import StaffDocument, StaffQualification
 from apps.staff_management.services import STAFF_SCOPE
 from core.audit.models import AuditLog
-from core.rbac.permissions import holds_key_for
+from core.rbac.permissions import holds_key_for, scope_queryset
 from core.tenancy.features import is_feature_enabled
 
 if TYPE_CHECKING:
+    from django.db.models import QuerySet
+
     from apps.staff_management.models import Staff
 
 HistoryEvent = dict[str, Any]
 
 STAFF_FEATURE = "module.staff"
+STAFF_VIEW = "staff.staff.view"
+HISTORY_VIEW = "hr.staff-history.view"
 QUALIFICATION_VIEW = "staff.qualification.view"
 DOCUMENT_VIEW = "staff.document.view"
 
@@ -90,6 +94,16 @@ def timeline(staff: Staff, *, kinds: frozenset[str] = frozenset(KINDS)) -> list[
             )
         )
     return sorted(events, key=lambda event: (event["date"], KINDS.index(event["kind"])))
+
+
+def readable_staff(staff: QuerySet[Staff], user) -> QuerySet[Staff]:
+    """`staff` narrowed to the members whose timeline `user` may read.
+
+    Both `staff.staff.view` and `hr.staff-history.view`, each by its own role scope
+    (ADR-0031 decision 3, L36). The history endpoint and the staff-history report share it.
+    """
+    staff = scope_queryset(staff, user, permission=STAFF_VIEW, **STAFF_SCOPE)
+    return scope_queryset(staff, user, permission=HISTORY_VIEW, **STAFF_SCOPE)
 
 
 def visible_kinds(user, staff: Staff) -> frozenset[str]:

@@ -42,7 +42,12 @@ from apps.hr_leave.tests.factories import (
     grant,
 )
 from apps.school_organization.tests.factories import DepartmentFactory
-from apps.staff_management.tests.factories import DesignationFactory
+from apps.staff_management.tests.factories import (
+    DesignationFactory,
+    FileFactory,
+    StaffDocumentFactory,
+    StaffQualificationFactory,
+)
 from core.exports import tabular
 from core.jobs.models import BackgroundJob, JobStatus
 from core.jobs.tests.base import assert_sent_on_commit
@@ -52,6 +57,7 @@ from core.tenancy.context import tenant_context
 REPORT_VIEW = "hr.report.view"
 REPORT_EXPORT = "hr.report.export"
 STAFF_VIEW = "staff.staff.view"
+HISTORY_VIEW = "hr.staff-history.view"
 JANUARY = {"start_date": "2026-01-01", "end_date": "2026-01-31"}
 
 
@@ -67,7 +73,7 @@ class HrReportTestCase(HrAPITestCase):
     def setUp(self) -> None:
         super().setUp()
         open_all_week(self.tenant)
-        self.allow(REPORT_VIEW, REPORT_EXPORT, STAFF_VIEW)
+        self.allow(REPORT_VIEW, REPORT_EXPORT, STAFF_VIEW, HISTORY_VIEW)
         with tenant_context(self.tenant.id):
             self.department = DepartmentFactory(tenant=self.tenant, name="Science")
             self.designation = DesignationFactory(tenant=self.tenant, name="Senior Teacher")
@@ -232,6 +238,19 @@ class ReportShapeTests(HrReportTestCase):
         self.assertEqual(rows[2]["leave_types"], "Casual, Unpaid")
         self.assertEqual(len(self.rows("absence-calendar")), 9)
 
+    def test_absence_calendar_overlapping_requests_count_one_day(self) -> None:
+        self.leave("2026-01-05", "2026-01-06")
+        self.leave("2026-01-06", leave_type=self.unpaid)
+
+        daily = self.rows("absence-calendar")
+        weekly = self.rows("absence-calendar", view="weekly")
+
+        self.assertEqual(
+            [(row["date_from"], row["days_out"], row["leave_types"]) for row in daily],
+            [("2026-01-05", "1.0", "Casual"), ("2026-01-06", "1.0", "Casual, Unpaid")],
+        )
+        self.assertEqual([row["days_out"] for row in weekly], ["2.0"])
+
     def test_attendance_exceptions_report_shape(self) -> None:
         covered = self.leave("2026-01-09")
 
@@ -375,6 +394,79 @@ class ReportAccessTests(HrReportTestCase):
             job = BackgroundJob.objects.get(pk=response.json()["data"]["job_id"])
         self.assertEqual(job.payload["scope_permission"], [REPORT_VIEW])
         self.assertEqual(job.payload["format"], "csv")
+
+
+class StaffHistoryReportAccessTests(HrReportTestCase):
+    """The staff-history report reads exactly what `GET /staff/{id}/history` would."""
+
+    def history(self, staff) -> object:
+        return self.client.get(url("staff-history"), {"staff": str(staff.pk)})
+
+    def export_history(self, staff) -> object:
+        return self.client.post(
+            f"{url('staff-history')}:export", {"staff": str(staff.pk)}, format="json"
+        )
+
+    def as_reader(self, *grants) -> None:
+        """A new user holding the report keys at `all`, plus `grants` of (key, scope, ref)."""
+        reader = UserFactory(tenant=self.tenant)
+        grant(reader, REPORT_VIEW, REPORT_EXPORT)
+        for key, scope, ref in grants:
+            grant(reader, key, scope=scope, scope_ref=ref)
+        authenticate(self.client, reader)
+
+    def assert_no_export_job(self) -> None:
+        with tenant_context(self.tenant.id):
+            self.assertFalse(
+                BackgroundJob.objects.filter(job_type="hr-leave.report-export").exists()
+            )
+
+    def test_without_the_history_key_404_and_no_export(self) -> None:
+        self.as_reader((STAFF_VIEW, RecordScope.ALL, None))
+
+        self.assertEqual(self.history(self.staff).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.export_history(self.staff).status_code, status.HTTP_404_NOT_FOUND)
+        self.assert_no_export_job()
+
+    def test_without_staff_view_404_and_no_export(self) -> None:
+        self.as_reader((HISTORY_VIEW, RecordScope.ALL, None))
+
+        self.assertEqual(self.history(self.staff).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.export_history(self.staff).status_code, status.HTTP_404_NOT_FOUND)
+        self.assert_no_export_job()
+
+    def test_staff_view_on_one_campus_hides_the_other_campus(self) -> None:
+        _, staff_b = self.staff_on_campus_b()
+        self.as_reader(
+            (STAFF_VIEW, RecordScope.CAMPUS, self.campus.pk),
+            (HISTORY_VIEW, RecordScope.ALL, None),
+        )
+
+        self.assertEqual(self.history(self.staff).status_code, status.HTTP_200_OK)
+        self.assertEqual(self.history(staff_b).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.export_history(staff_b).status_code, status.HTTP_404_NOT_FOUND)
+        self.assert_no_export_job()
+        self.assertEqual(self.export_history(self.staff).status_code, status.HTTP_202_ACCEPTED)
+
+    def test_qualification_and_document_events_follow_their_own_rule(self) -> None:
+        enable_feature(self.tenant, "module.staff")
+        with tenant_context(self.tenant.id):
+            StaffQualificationFactory(tenant=self.tenant, staff=self.staff)
+            StaffDocumentFactory(
+                tenant=self.tenant, staff=self.staff, file=FileFactory(tenant=self.tenant)
+            )
+        guarded = {"qualification_added", "document_added"}
+
+        def kinds() -> set[str]:
+            response = self.history(self.staff)
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+            return {row["event"] for row in response.json()["data"]}
+
+        self.assertFalse(kinds() & guarded, "without their keys")
+        self.allow("staff.qualification.view", "staff.document.view")
+        self.assertEqual(kinds() & guarded, guarded)
+        disable_feature(self.tenant, "module.staff")
+        self.assertFalse(kinds() & guarded, "with module.staff off")
 
 
 class ReportExportTests(HrReportTestCase):
