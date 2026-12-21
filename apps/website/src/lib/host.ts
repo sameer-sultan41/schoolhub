@@ -1,5 +1,10 @@
 import type { ResolvedTenantHost } from "@schoolhub/types";
-import { HOSTNAME_PATTERN, PORT_SUFFIX_PATTERN, TRAILING_DOT_PATTERN } from "./regex";
+import {
+  HOSTNAME_PATTERN,
+  PORT_SUFFIX_PATTERN,
+  QUERY_OR_FRAGMENT_PATTERN,
+  TRAILING_DOT_PATTERN,
+} from "./regex";
 
 /**
  * Pure Host-header parsing, shared by the proxy (edge runtime) and the server
@@ -89,3 +94,27 @@ export const HOST_INDEPENDENT_PATHS: ReadonlySet<string> = new Set([
   "/api/preview",
   "/api/health",
 ]);
+
+/**
+ * Admissions pages a school serves on its platform subdomain even when it has a custom domain
+ * (admissions D2b): the one Turnstile widget is registered for the platform apex, so the apply
+ * and tracking forms work only on `<slug>.<PLATFORM_DOMAIN>`. Such paths are never redirected
+ * to the custom domain, and a custom-domain page links here instead of rendering the form.
+ */
+export const PLATFORM_ONLY_PATH = "/admissions";
+
+/** Whether `path` (with any query or fragment) is `PLATFORM_ONLY_PATH` or below it. */
+export function isPlatformOnlyPath(path: string): boolean {
+  const pathname = path.split(QUERY_OR_FRAGMENT_PATTERN)[0] ?? "";
+  return pathname === PLATFORM_ONLY_PATH || pathname.startsWith(`${PLATFORM_ONLY_PATH}/`);
+}
+
+/** The school's platform-subdomain URL for `path` (a `/`-rooted path). */
+export function platformSiteUrl(slug: string, platformDomain: string, path: string): string {
+  return `https://${slug}.${platformDomain.trim().toLowerCase()}${path}`;
+}
+
+/** Whether the request came in on the school's own custom domain rather than the platform's. */
+export function isCustomDomainHost(customDomain: string | null, host: string): boolean {
+  return customDomain !== null && customDomain.toLowerCase() === host.toLowerCase();
+}

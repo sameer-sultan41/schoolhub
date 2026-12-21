@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
      */
     useTypeScriptCli: false,
   },
-  transpilePackages: ["@schoolhub/ui", "@schoolhub/types"],
+  transpilePackages: ["@schoolhub/ui", "@schoolhub/types", "@schoolhub/api-client"],
   poweredByHeader: false,
   // Only the public API's file route, which 302s to presigned storage (src/lib/image-config.ts).
   images: imagesConfig({

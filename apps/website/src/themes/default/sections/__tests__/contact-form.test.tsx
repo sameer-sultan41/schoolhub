@@ -5,17 +5,31 @@ import { ContactForm } from "../contact-form";
 jest.mock("@/components/public-enquiry-form", () => ({
   PublicEnquiryForm: ({
     apiOrigin,
-    kind,
     tenantSlug,
     sourcePageId,
   }: {
     apiOrigin: string;
-    kind: string;
     tenantSlug: string;
     sourcePageId?: string;
   }) => (
     <div data-testid="enquiry-form">
-      {apiOrigin} / {kind} / {tenantSlug} / {sourcePageId}
+      {apiOrigin} / {tenantSlug} / {sourcePageId}
+    </div>
+  ),
+}));
+
+jest.mock("@/components/admission-enquiry-form", () => ({
+  AdmissionEnquiryForm: ({
+    apiOrigin,
+    siteKey,
+    tenantSlug,
+  }: {
+    apiOrigin: string;
+    siteKey: string;
+    tenantSlug: string;
+  }) => (
+    <div data-testid="admission-enquiry-form">
+      {apiOrigin} / {siteKey} / {tenantSlug}
     </div>
   ),
 }));
@@ -42,16 +56,43 @@ describe("ContactForm", () => {
     );
   });
 
-  it("renders the enquiry form with the runtime API origin, the tenant, the kind and the page", () => {
+  it("renders the contact form with the runtime API origin, the tenant and the page", () => {
+    render(<ContactForm {...sectionProps({}, makeTenant({ slug: "greenvalley" }))} />);
+
+    expect(screen.getByTestId("enquiry-form")).toHaveTextContent(
+      "https://api.schoolhub.test / greenvalley / p1",
+    );
+  });
+
+  it("renders the admission enquiry form, with the Turnstile site key, for that form kind", () => {
     render(
       <ContactForm
         {...sectionProps({ form: "admission_enquiry" }, makeTenant({ slug: "greenvalley" }))}
       />,
     );
 
-    expect(screen.getByTestId("enquiry-form")).toHaveTextContent(
-      "https://api.schoolhub.test / admission_enquiry / greenvalley / p1",
+    expect(screen.getByTestId("admission-enquiry-form")).toHaveTextContent(
+      "https://api.schoolhub.test / / greenvalley",
     );
+    expect(screen.queryByTestId("enquiry-form")).not.toBeInTheDocument();
+  });
+
+  it("links an admission enquiry on a custom domain to the platform subdomain", () => {
+    const tenant = makeTenant({ slug: "greenvalley", custom_domain: "www.greenvalley.edu.pk" });
+    render(
+      <ContactForm
+        {...{
+          ...sectionProps({ form: "admission_enquiry" }, tenant),
+          host: "www.greenvalley.edu.pk",
+        }}
+      />,
+    );
+
+    expect(screen.getByRole("link")).toHaveAttribute(
+      "href",
+      "https://greenvalley.schoolhub.test/admissions",
+    );
+    expect(screen.queryByTestId("admission-enquiry-form")).not.toBeInTheDocument();
   });
 
   it("omits contact details the API withholds", () => {

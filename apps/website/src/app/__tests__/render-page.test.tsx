@@ -60,6 +60,7 @@ const FAKE_THEME: Theme = {
     teachers_grid: null,
     classes_list: null,
     admissions_cta: null,
+    application_form: null,
     events_list: null,
     news_list: null,
     notice_board: null,

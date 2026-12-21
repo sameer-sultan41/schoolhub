@@ -1,4 +1,10 @@
-import { normalizeHost, parseHost } from "../host";
+import {
+  isCustomDomainHost,
+  isPlatformOnlyPath,
+  normalizeHost,
+  parseHost,
+  platformSiteUrl,
+} from "../host";
 
 const PLATFORM = "schoolhub.pk";
 
@@ -57,5 +63,27 @@ describe("parseHost", () => {
       kind: "custom-domain",
       host: "evilschoolhub.pk",
     });
+  });
+});
+
+describe("platform-only admissions paths (D2b)", () => {
+  it("treats /admissions and everything below it as platform-only, query and fragment aside", () => {
+    expect(isPlatformOnlyPath("/admissions")).toBe(true);
+    expect(isPlatformOnlyPath("/admissions/track#t=abc")).toBe(true);
+    expect(isPlatformOnlyPath("/admissions?x=1")).toBe(true);
+    expect(isPlatformOnlyPath("/admissions-fees")).toBe(false);
+    expect(isPlatformOnlyPath("/about")).toBe(false);
+  });
+
+  it("builds the school's platform-subdomain URL", () => {
+    expect(platformSiteUrl("cityschool", "SchoolHub.pk ", "/admissions")).toBe(
+      "https://cityschool.schoolhub.pk/admissions",
+    );
+  });
+
+  it("recognises a request on the school's custom domain", () => {
+    expect(isCustomDomainHost("www.cityschool.edu.pk", "WWW.cityschool.edu.pk")).toBe(true);
+    expect(isCustomDomainHost("www.cityschool.edu.pk", "cityschool.schoolhub.pk")).toBe(false);
+    expect(isCustomDomainHost(null, "cityschool.schoolhub.pk")).toBe(false);
   });
 });

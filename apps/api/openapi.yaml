@@ -39021,6 +39021,7 @@ components:
       - teachers_grid
       - classes_list
       - admissions_cta
+      - application_form
       - events_list
       - news_list
       - notice_board
@@ -39037,6 +39038,7 @@ components:
         * `teachers_grid` - Teachers
         * `classes_list` - Classes
         * `admissions_cta` - Admissions call to action
+        * `application_form` - Application form
         * `events_list` - Events
         * `news_list` - News
         * `notice_board` - Notice board

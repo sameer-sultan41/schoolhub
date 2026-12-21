@@ -206,6 +206,14 @@ describe("customDomainRedirectTarget", () => {
     );
   });
 
+  it("never redirects an admissions path: the apply form works only on the platform subdomain", async () => {
+    mockRequestHeaders({
+      [TENANT_KIND_HEADER]: "subdomain",
+      [TENANT_PATH_HEADER]: "/admissions/track",
+    });
+    await expect(customDomainRedirectTarget(active("www.cityschool.edu.pk"))).resolves.toBeNull();
+  });
+
   it("does not redirect a request already on a custom domain", async () => {
     mockRequestHeaders({ [TENANT_KIND_HEADER]: "custom-domain", [TENANT_PATH_HEADER]: "/" });
     await expect(

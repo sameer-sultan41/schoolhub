@@ -2,11 +2,11 @@
 
 import { Alert, AlertDescription, Button, Input, Label, Textarea } from "@schoolhub/ui";
 import { useEffect, useRef, useState } from "react";
-import { HONEYPOT_FIELD, type PublicFormKind, submitPublicForm } from "@/lib/public-api";
+import { HONEYPOT_FIELD, submitPublicForm } from "@/lib/public-api";
 import { COPY } from "@/themes/default/copy";
 
 /**
- * Public form submission.
+ * The public contact form (the admissions enquiry has its own, behind Turnstile).
  *
  * Posts **from the browser** through `@/lib/public-api`, so the renderer's read-only machine
  * token is never involved (website-builder.md §6). The endpoints are tenant-resolved and
@@ -33,13 +33,11 @@ function textField(form: FormData, name: string): string {
 
 export function PublicEnquiryForm({
   apiOrigin,
-  kind,
   tenantSlug,
   sourcePageId,
 }: {
   /** The API's public origin, read on the server at runtime; empty means same-origin. */
   apiOrigin: string;
-  kind: PublicFormKind;
   tenantSlug: string;
   /** The published page the form sits on, so staff see where the message came from. */
   sourcePageId?: string;
@@ -67,7 +65,6 @@ export function PublicEnquiryForm({
     try {
       const accepted = await submitPublicForm(
         apiOrigin,
-        kind,
         tenantSlug,
         {
           name: textField(form, "name"),

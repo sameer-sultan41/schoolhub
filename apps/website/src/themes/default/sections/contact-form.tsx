@@ -1,6 +1,10 @@
 import { z } from "zod";
+import { AdmissionEnquiryForm } from "@/components/admission-enquiry-form";
+import { PlatformLinkCard } from "@/components/platform-link-card";
 import { PublicEnquiryForm } from "@/components/public-enquiry-form";
 import { env } from "@/lib/env";
+import { isCustomDomainHost, platformSiteUrl } from "@/lib/host";
+import { COPY } from "@/themes/default/copy";
 import type { SectionProps } from "@/themes/types";
 
 const schema = z.object({
@@ -16,10 +20,44 @@ const schema = z.object({
  * only renders the shell and the tenant's contact details, and hands the form the API's public
  * origin, read here at runtime so one image serves every environment.
  */
-export function ContactForm({ section, tenant, pageId }: SectionProps) {
+export function ContactForm({ section, tenant, host, pageId }: SectionProps) {
   const parsed = schema.safeParse(section.props);
   if (!parsed.success) return null;
   const { heading, intro, form } = parsed.data;
+  const enquiry = renderEnquiry();
+
+  function renderEnquiry() {
+    if (form === "contact") {
+      return (
+        <PublicEnquiryForm
+          apiOrigin={env.API_PUBLIC_ORIGIN}
+          tenantSlug={tenant.slug}
+          sourcePageId={pageId}
+        />
+      );
+    }
+    // The enquiry sits behind Turnstile, registered for the platform apex only (D2b).
+    if (isCustomDomainHost(tenant.custom_domain, host)) {
+      return (
+        <PlatformLinkCard
+          body={COPY.admissions.platformCard.enquiryBody}
+          links={[
+            {
+              href: platformSiteUrl(tenant.slug, env.PLATFORM_DOMAIN, "/admissions"),
+              label: COPY.admissions.platformCard.enquire,
+            },
+          ]}
+        />
+      );
+    }
+    return (
+      <AdmissionEnquiryForm
+        apiOrigin={env.API_PUBLIC_ORIGIN}
+        siteKey={env.TURNSTILE_SITE_KEY}
+        tenantSlug={tenant.slug}
+      />
+    );
+  }
 
   return (
     <section className="mx-auto grid max-w-5xl gap-10 px-6 py-16 md:grid-cols-2">
@@ -45,12 +83,7 @@ export function ContactForm({ section, tenant, pageId }: SectionProps) {
         </address>
       </div>
 
-      <PublicEnquiryForm
-        apiOrigin={env.API_PUBLIC_ORIGIN}
-        kind={form}
-        tenantSlug={tenant.slug}
-        sourcePageId={pageId}
-      />
+      {enquiry}
     </section>
   );
 }
