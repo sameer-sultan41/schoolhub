@@ -46,10 +46,10 @@ export function HrReportSummaryPanel({ report, onDisabled }: HrReportSummaryPane
   return (
     <Card>
       <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle className="flex items-center gap-2">
-          {t("title")}
+        <div className="flex items-center gap-2">
+          <CardTitle>{t("title")}</CardTitle>
           <HrAiLabel kind="readOnly" />
-        </CardTitle>
+        </div>
         <Button
           variant="outline"
           size="sm"
