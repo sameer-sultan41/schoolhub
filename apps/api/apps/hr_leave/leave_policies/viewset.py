@@ -24,8 +24,12 @@ if TYPE_CHECKING:
     from rest_framework.request import Request
     from rest_framework.response import Response
 
-# The key that writes a chain is the one that lists the roles a chain may name.
 CHAIN_WRITE_KEY = "hr.leave-policy.create"
+# Every key that writes a chain (a policy's, or the school default in `/hr-settings`) lists
+# the roles a chain may name.
+CHAIN_EDITORS = AnyOf(
+    CHAIN_WRITE_KEY, "hr.leave-policy.update", "hr.settings.update", "school.settings.update"
+)
 
 
 class LeavePolicyViewSet(TenantModelViewSet):
@@ -43,11 +47,13 @@ class LeavePolicyViewSet(TenantModelViewSet):
     scope_campus_field = None
     required_permission = AnyOf("hr.leave-type.create", "hr.leave-policy.create")
     required_permission_map = {
-        "approver_roles": CHAIN_WRITE_KEY,
+        "approver_roles": CHAIN_EDITORS,
         "create": CHAIN_WRITE_KEY,
         "update": "hr.leave-policy.update",
         "partial_update": "hr.leave-policy.update",
     }
+    # `approver_roles` reads roles, not a policy row, so no policy read key applies to it.
+    scope_read_exempt_actions = frozenset({"approver_roles"})
     http_method_names = ["get", "post", "patch", "head", "options"]
 
     def get_queryset(self):
