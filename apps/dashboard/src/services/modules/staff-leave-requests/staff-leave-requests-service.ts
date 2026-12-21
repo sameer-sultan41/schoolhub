@@ -40,8 +40,9 @@ export async function fetchStaffLeaveRequest(id: string): Promise<StaffLeaveRequ
   return data;
 }
 
-/** `:approve` or `:reject` the current step, with an optional note. A request already decided
- * is a 409; a step the caller may not take (their own, a second step) is a 422. */
+/** `:approve` or `:reject` the current step. The note is required to reject, optional to approve.
+ * A request already decided is a 409; a step the caller may not take (their own, a second step)
+ * is a 422. */
 export async function decideStaffLeave(
   id: string,
   action: StaffLeaveDecision,
