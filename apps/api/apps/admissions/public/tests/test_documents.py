@@ -7,11 +7,14 @@ the `NullPresigner`, so where the object's presence matters `get_presigner` is p
 
 from __future__ import annotations
 
+import base64
 import datetime
+import json
 import uuid
 from unittest import mock
 
 from django.core.cache import cache
+from django.test import override_settings
 from django.utils import timezone
 
 from apps.admissions.application_documents.services import (
@@ -29,13 +32,16 @@ from apps.admissions.models import (
 from apps.admissions.public.tests.base import APPLICATION_URL, PLATFORM, make_school
 from apps.admissions.public.tests.test_applications import REQUEST_ID, PublicApplicationCase
 from core.files.models import File, FileStatus
+from core.files.services import create_upload
 from core.files.storage import NullPresigner
 from core.files.tasks import expire_tenant_pending_uploads
+from core.files.tests.test_storage import STORAGE
 from core.tenancy.context import tenant_context
 
 DOCUMENTS_URL = f"{APPLICATION_URL}/documents"
 PRESIGNER = "core.files.services.get_presigner"
 PURPOSE = "admissions.application-document"
+ADMISSIONS_BUCKET = "core.api.throttling.PublicAdmissionsTenantThrottle"
 
 
 def confirm_url(upload_id) -> str:
@@ -140,6 +146,22 @@ class PresignTests(PublicDocumentCase):
         )
         self.assertEqual(data["upload"]["fields"]["key"], file.storage_key)
         self.assertEqual(data["upload"]["fields"]["Content-Type"], "application/pdf")
+
+    @override_settings(**STORAGE, S3_PUBLIC_ENDPOINT_URL="")
+    def test_a_crafted_name_cannot_widen_the_policy_to_a_key_prefix(self) -> None:
+        # boto3 turns a key ending in `${filename}` into `starts-with $key`: any number of
+        # objects under the tenant's prefix for 15 minutes. The real signer, offline.
+        response = self.presign(original_name="x${filename}")
+
+        self.assertEqual(response.status_code, 201, response.content)
+        fields = response.json()["data"]["upload"]["fields"]
+        policy = json.loads(base64.b64decode(fields["policy"]))
+        file = self.file_of(response.json()["data"]["upload_id"])
+        self.assertIn({"key": file.storage_key}, policy["conditions"])
+        self.assertNotIn("starts-with", json.dumps(policy))
+        self.assertNotIn("${", json.dumps(policy))
+        self.assertEqual(fields["key"], file.storage_key)
+        self.assertEqual(file.original_name, "x${filename}")
 
     def test_type_and_size_follow_the_upload_purpose(self) -> None:
         for label, overrides in (
@@ -318,6 +340,21 @@ class ConfirmTests(PublicDocumentCase):
         with tenant_context(self.tenant.id):
             self.assertEqual(ApplicationDocument.objects.count(), 1)
 
+    def test_a_retried_confirm_after_a_decision_returns_the_same_document(self) -> None:
+        # The first response was lost, and staff decided before the applicant retried.
+        for status in (ApplicationStatus.DECISION_PENDING, ApplicationStatus.ACCEPTED):
+            with self.subTest(status):
+                self.set_status(self.application(), ApplicationStatus.SUBMITTED)
+                upload_id = self.slot()
+                first = self.confirm(upload_id)
+                self.assertEqual(first.status_code, 200, first.content)
+                self.set_status(self.application(), status)
+
+                retry = self.confirm(upload_id)
+
+                self.assertEqual(retry.status_code, 200, retry.content)
+                self.assertEqual(retry.json()["data"], first.json()["data"])
+
     def test_confirm_without_object_is_409_and_slot_stays_open(self) -> None:
         upload_id = self.slot()
 
@@ -396,14 +433,203 @@ class ConfirmTests(PublicDocumentCase):
             [("pending", ""), ("rejected", "Blurred scan")],
         )
 
-    def test_deleting_the_application_retires_its_slots(self) -> None:
+    def test_deleting_the_application_leaves_the_pending_object_to_the_sweep(self) -> None:
         upload_id = self.slot()
-        with tenant_context(self.tenant.id):
+        pending = self.file_of(upload_id)
+        kept_id = self.confirmed(document_type="photo").file_id
+        presigner = presigner_finding(None)
+        with (
+            mock.patch(PRESIGNER, return_value=presigner),
+            self.captureOnCommitCallbacks(execute=True),
+            tenant_context(self.tenant.id),
+        ):
             application_services.soft_delete_application(
                 application=self.application(), actor_id=None
             )
+        with tenant_context(self.tenant.id):
             slot = ApplicationDocumentUpload.objects.get(pk=upload_id)
+            pending.refresh_from_db()
+            kept = File.objects.get(pk=kept_id)
         self.assertIsNotNone(slot.deleted_at)
+        # The POST policy is still valid: deleting now would let a late POST leave an object no
+        # row tracks. The File stays live and pending for the sweep.
+        self.assertIsNone(pending.deleted_at)
+        presigner.delete.assert_not_called()
+        # A confirmed document's file is the school's record, kept as before.
+        self.assertIsNone(kept.deleted_at)
+
+        with tenant_context(self.tenant.id):
+            File.objects.filter(pk=pending.pk).update(
+                created_at=timezone.now() - datetime.timedelta(hours=1)
+            )
+        swept = mock.Mock(wraps=NullPresigner())
+        with mock.patch("core.files.tasks.get_presigner", return_value=swept):
+            expire_tenant_pending_uploads(self.tenant.id)
+        with tenant_context(self.tenant.id):
+            pending.refresh_from_db()
+        self.assertIsNotNone(pending.deleted_at)
+        swept.delete.assert_called_once_with(storage_key=pending.storage_key)
+
+
+class UploadBudgetTests(PublicDocumentCase):
+    """Anonymous uploads reserve storage, so they get their own cap and bucket (ADR-0043)."""
+
+    def post_presign(self, token=None, *, slug="greenfield", origin=None, body=None, **extra):
+        """A presign that leaves the throttle buckets alone (`presign` clears the cache)."""
+        headers = self.headers(
+            slug=slug,
+            origin=origin or "default",
+            captcha=None,
+            key=None,
+            token=token or self.token,
+            **extra,
+        )
+        return self.client.post(DOCUMENTS_URL, body or self.file_body(), format="json", **headers)
+
+    @override_settings(PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL=2000)
+    def test_the_pending_public_bytes_are_capped_per_school(self) -> None:
+        self.slot()
+        refused = self.presign()
+
+        self.assertEqual(refused.status_code, 409, refused.content)
+        self.assertEqual(self.code(refused), "public_upload_budget_exhausted")
+        with tenant_context(self.tenant.id):
+            self.assertEqual(ApplicationDocumentUpload.objects.count(), 1)
+            self.assertEqual(File.objects.filter(status=FileStatus.PENDING).count(), 1)
+
+    @override_settings(PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL=2000)
+    def test_another_applications_pending_bytes_count_toward_the_same_cap(self) -> None:
+        self.slot()
+        second = self.applied_token(applicant_name="Bilal Khan")
+
+        refused = self.presign(second)
+
+        self.assertEqual(self.code(refused), "public_upload_budget_exhausted")
+
+    @override_settings(PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL=2000)
+    def test_a_confirmed_or_swept_upload_frees_its_share(self) -> None:
+        self.confirmed()
+        pending = self.slot()
+        # The second is pending and holds the budget until the sweep removes it.
+        self.assertEqual(self.code(self.presign()), "public_upload_budget_exhausted")
+        self.sweep(pending)
+
+        self.assertEqual(self.presign().status_code, 201)
+
+    @override_settings(PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL=2000)
+    def test_a_staff_upload_succeeds_while_public_pending_is_at_its_cap(self) -> None:
+        self.slot()
+        self.assertEqual(self.code(self.presign()), "public_upload_budget_exhausted")
+
+        with tenant_context(self.tenant.id):
+            file, _ = create_upload(
+                tenant_id=self.tenant.id,
+                purpose=PURPOSE,
+                original_name="staff.pdf",
+                mime_type="application/pdf",
+                size_bytes=1234,
+                actor_id=uuid.uuid4(),
+            )
+
+        self.assertEqual(file.status, FileStatus.PENDING)
+
+    @override_settings(PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL=2000)
+    def test_staff_pending_bytes_do_not_use_the_public_budget(self) -> None:
+        with tenant_context(self.tenant.id):
+            create_upload(
+                tenant_id=self.tenant.id,
+                purpose=PURPOSE,
+                original_name="staff.pdf",
+                mime_type="application/pdf",
+                size_bytes=1234,
+                actor_id=uuid.uuid4(),
+            )
+
+        self.assertEqual(self.presign().status_code, 201)
+
+    def test_the_presign_spends_the_schools_admissions_bucket(self) -> None:
+        cache.clear()
+        with mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="2/hour"):
+            statuses = [self.post_presign(REMOTE_ADDR=f"10.0.0.{n}").status_code for n in range(3)]
+
+        self.assertEqual(statuses, [201, 201, 429])
+
+    def test_refused_uploads_leave_the_schools_bucket_untouched(self) -> None:
+        cache.clear()
+        refusals = (
+            ({"document_type": "other"}, {}),  # no title: 400
+            ({"mime_type": "text/html"}, {}),  # type not allowed: 422
+            ({}, {"PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL": 100}),  # over the budget: 409
+        )
+        with mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="2/hour"):
+            refused = []
+            for n, (overrides, conf) in enumerate(refusals):
+                with override_settings(**conf):
+                    body = self.file_body(**overrides)
+                    refused.append(
+                        self.post_presign(body=body, REMOTE_ADDR=f"10.0.2.{n}").status_code
+                    )
+            accepted = [self.post_presign(REMOTE_ADDR=f"10.0.3.{n}").status_code for n in range(3)]
+
+        self.assertEqual(refused, [400, 422, 409])
+        self.assertEqual(accepted, [201, 201, 429])
+
+    def test_a_throttled_presign_leaves_no_slot_or_pending_file(self) -> None:
+        cache.clear()
+        with mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="1/hour"):
+            self.post_presign(REMOTE_ADDR="10.0.4.1")
+            throttled = self.post_presign(REMOTE_ADDR="10.0.4.2")
+
+        self.assertEqual(throttled.status_code, 429)
+        with tenant_context(self.tenant.id):
+            self.assertEqual(ApplicationDocumentUpload.objects.count(), 1)
+            self.assertEqual(File.objects.filter(status=FileStatus.PENDING).count(), 1)
+
+    def test_another_schools_bucket_is_not_spent(self) -> None:
+        other = make_school("elsewhere")
+        _, theirs = self.seeded(other)
+        cache.clear()
+        with mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="1/hour"):
+            mine = [self.post_presign(REMOTE_ADDR=f"10.0.0.{n}").status_code for n in range(2)]
+            elsewhere = self.post_presign(
+                theirs,
+                slug="elsewhere",
+                origin=f"https://elsewhere.{PLATFORM}",
+                body=self.file_body(document_type="other", title="Letter"),
+                REMOTE_ADDR="10.0.1.1",
+            )
+
+        self.assertEqual(mine, [201, 429])
+        self.assertEqual(elsewhere.status_code, 201, elsewhere.content)
+
+    def test_a_refused_presign_spends_nothing_when_the_token_is_unknown(self) -> None:
+        cache.clear()
+        with mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="1/hour"):
+            refused = self.post_presign("not-a-token", REMOTE_ADDR="10.0.0.1")
+            allowed = self.post_presign(REMOTE_ADDR="10.0.0.2")
+
+        self.assertEqual(refused.status_code, 404)
+        self.assertEqual(allowed.status_code, 201, allowed.content)
+
+
+class DocumentRouteRateTests(PublicDocumentCase):
+    def test_a_family_can_upload_and_confirm_six_documents_from_one_address_in_a_minute(
+        self,
+    ) -> None:
+        cache.clear()
+        headers = self.headers(captcha=None, key=None, token=self.token)
+        statuses = []
+        for n in range(6):
+            # Three per type is the cap: two required types make six files.
+            body = self.file_body(document_type=("birth_certificate", "photo")[n % 2])
+            made = self.client.post(DOCUMENTS_URL, body, format="json", **headers)
+            statuses.append(made.status_code)
+            confirmed = self.client.post(
+                confirm_url(made.json()["data"]["upload_id"]), {}, format="json", **headers
+            )
+            statuses.append(confirmed.status_code)
+
+        self.assertEqual(statuses, [201, 200] * 6)
 
 
 class DocumentRouteRefusalTests(PublicDocumentCase):

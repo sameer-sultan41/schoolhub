@@ -225,6 +225,9 @@ export const API_ERROR_CODES = [
   // application, counting unconfirmed uploads (409; apps/api/apps/admissions/
   // application_documents/services.py `UploadLimitReached`).
   "upload_limit_reached",
+  // The school's anonymous pending uploads hold the most bytes they may reserve (409;
+  // apps/api/core/files/services.py `PublicUploadBudgetExhausted`); try again later.
+  "public_upload_budget_exhausted",
   // Confirming an applicant upload with nothing at its key yet (409;
   // apps/api/apps/admissions/public/services.py `UploadMissing`); post the file again.
   "upload_missing",

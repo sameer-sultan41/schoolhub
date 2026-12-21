@@ -557,6 +557,17 @@ class PublicTokenTests(PublicApplicationCase):
         self.assertEqual(statuses, [200, 200, 429])
         self.assertEqual(other, 200)
 
+    def test_token_writes_spend_the_form_rate_and_reads_the_browse_rate(self) -> None:
+        token = self.applied_token()
+        cache.clear()
+
+        reads = [self.status_of(token).status_code for _ in range(6)]
+        patches = [self.patch(token, {"applicant_name": "Ali Raza"}).status_code for _ in range(6)]
+
+        self.assertEqual(reads, [200] * 6)
+        # `public_form` is 5/min per IP; the browse rate (`anon`) is 20/min.
+        self.assertEqual(patches, [200] * 5 + [429])
+
     def test_token_throttle_keys_on_the_hash_never_the_raw_token(self) -> None:
         from core.api.throttling import PublicApplicationTokenThrottle
 
@@ -599,7 +610,10 @@ class PublicTrackingLinkTests(PublicApplicationCase):
             "match": {"application_no": number, "guardian_email": " Sara@Example.test "},
         }
         responses = {}
-        with mock.patch("apps.admissions.public.application_views.send_tracking_link") as send:
+        with (
+            mock.patch("apps.admissions.public.application_views.send_tracking_link") as send,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
             for n, (label, body) in enumerate(cases.items()):
                 responses[label] = self.request_link(
                     body, HTTP_X_REQUEST_ID=REQUEST_ID, REMOTE_ADDR=f"10.0.1.{n}"
@@ -622,6 +636,20 @@ class PublicTrackingLinkTests(PublicApplicationCase):
         self.assertEqual(len(emails), 1)
         self.assertEqual(emails[0].recipient_email, "sara@example.test")
         self.assertIn(f"https://greenfield.{PLATFORM}/admissions/track#l=", emails[0].body)
+
+    def test_the_tracking_task_is_queued_only_after_the_request_commits(self) -> None:
+        self.applied_token()
+        number = self.application().application_no
+        body = {"application_no": number, "guardian_email": "sara@example.test"}
+        with mock.patch("apps.admissions.public.application_views.send_tracking_link") as send:
+            with self.captureOnCommitCallbacks(execute=False) as callbacks:
+                self.assertEqual(self.request_link(body).status_code, 202)
+                queued_before_commit = send.delay.call_count
+            for callback in callbacks:
+                callback()
+
+        self.assertEqual(queued_before_commit, 0)
+        self.assertEqual(send.delay.call_count, 1)
 
     def test_request_link_needs_captcha(self) -> None:
         response = self.request_link(
