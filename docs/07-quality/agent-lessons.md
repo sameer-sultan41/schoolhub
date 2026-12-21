@@ -814,7 +814,7 @@
 
 ### L141. A "my X" screen narrows explicitly when the endpoint's visible set is wider than own
 
-- **Mistake.** My leave listed `/staff-leave-requests` and `/leave-balances` as returned. Their `get_queryset` also unions the requests whose step the caller decides and, for HR, every row in scope, so a manager saw their reports' requests and HR saw everyone's (hr-leave PR E, ruling 38).
+- **Mistake.** My leave listed `/staff-leave-requests` and `/leave-balances` as returned. Their `get_queryset` also unions the requests whose step the caller decides and, for HR, every row in scope, so a manager saw their reports' requests and HR saw everyone's (hr-leave PR E, ruling 43).
 - **Check.** Before building a "my" screen, read the endpoint's `get_queryset`. If it returns more than the caller's own rows, send `mine=true`; if the filter does not exist, add it with backend tests (a manager, scoped HR, and a plain user's own row) and regenerate the contract.
 
 ### L142. A list's paging and its mocks follow the viewset's `pagination_class`
