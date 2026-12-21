@@ -7,6 +7,10 @@ tenant (`send_escalations` and `send_coverage_notices` do it for the daily sweep
 An escalation is due on each positive multiple of `hr_settings().escalation_days` since the
 current step became current: the previous step's decision date, else the request's creation
 date. The daily beat runs once a day, so a due day notifies once.
+
+HR's recipients are `leave_requests.services.hr_recipients`: holders of
+`hr.leave-request.manage` whose scope reaches the subject's campus, as for decision notices.
+Escalation adds the step's eligible approvers; coverage adds the subject's `reports_to` user.
 """
 
 from __future__ import annotations
@@ -23,10 +27,9 @@ from apps.hr_leave.leave_requests.eligibility import (
     current_step,
     subject_of,
 )
+from apps.hr_leave.leave_requests.services import hr_recipients
 from apps.hr_leave.leave_requests.steps import eligible_user_ids, manager_user_id
 from apps.hr_leave.settings.services import hr_settings
-from core.rbac.models import UserRole
-from core.rbac.roles import HR_STAFF, SCHOOL_ADMIN
 from core.tenancy.context import tenant_atomic
 
 
@@ -35,19 +38,6 @@ def _staff_requests():
         LeaveRequest.objects.alive()
         .filter(staff__isnull=False)
         .select_related("staff", "leave_type")
-    )
-
-
-def _role_holder_ids(tenant_id: uuid.UUID, slugs: tuple[str, ...]) -> set[uuid.UUID]:
-    return set(
-        UserRole.objects.filter(
-            role__slug__in=slugs,
-            role__deleted_at__isnull=True,
-            deleted_at__isnull=True,
-            user__tenant_id=tenant_id,
-            user__is_active=True,
-            user__deleted_at__isnull=True,
-        ).values_list("user_id", flat=True)
     )
 
 
@@ -100,12 +90,11 @@ def send_escalations(*, tenant_id: uuid.UUID, today: datetime.date | None = None
     today = today or timezone.localdate()
     sent = 0
     with tenant_atomic(tenant_id):
-        hr_ids = _role_holder_ids(tenant_id, (HR_STAFF,))
         for step in due_escalations(today):
             request = step.leave_request
             waited = (today - _became_current(request, step)).days
             recipients = _excluding_people_of(
-                request, set(eligible_user_ids(step, request)) | hr_ids
+                request, set(eligible_user_ids(step, request)) | set(hr_recipients(request))
             )
             sent += notifications.notify_leave_escalation(
                 request=request, approval=step, recipient_ids=recipients, days_waiting=waited
@@ -118,9 +107,8 @@ def send_coverage_notices(*, tenant_id: uuid.UUID, today: datetime.date | None =
     today = today or timezone.localdate()
     sent = 0
     with tenant_atomic(tenant_id):
-        admin_ids = _role_holder_ids(tenant_id, (SCHOOL_ADMIN,))
         for request in coverage_today(today):
-            recipients = set(admin_ids)
+            recipients = set(hr_recipients(request))
             manager = manager_user_id(request)
             if manager is not None:
                 recipients.add(manager)
