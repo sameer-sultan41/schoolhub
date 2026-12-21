@@ -64,13 +64,17 @@ const registerRow: HrReportRowRecord = {
   approvals: [],
 };
 
+/** `anomalies.SICK_TYPES_UNSET`: the reason the server gives when no sick leave types are set. */
+const SICK_TYPES_UNSET =
+  "No sick leave types are set (anomaly_rules.sick_leave_type_ids), so this rule is off.";
+
 const anomalies: HrAnomaliesRecord = {
   as_of: "2026-11-30",
   window_start: "2026-06-03",
   window_days: 180,
   rules: [
     { rule: "adjacent_weekend_sick", enabled: true, reason: null },
-    { rule: "pre_holiday_cluster", enabled: false, reason: "No holidays configured." },
+    { rule: "pre_holiday_cluster", enabled: true, reason: null },
     { rule: "lateness_outlier", enabled: true, reason: null },
   ],
   anomalies: [
@@ -190,7 +194,7 @@ test.describe("HR reading the reports", () => {
     await expect(hrReportsPage.table("Leave register")).toContainText(HINA.name);
   });
 
-  test("renders anomaly evidence as advisory, and names the rule that did not run", async ({
+  test("renders anomaly evidence as advisory", async ({
     page,
     mockApi,
     hrReportsPage,
@@ -203,7 +207,31 @@ test.describe("HR reading the reports", () => {
     await expect(page.getByText("Hina Aslam (EMP-0042): Sick days next to weekends")).toBeVisible();
     await expect(page.getByText("4 of 5 sick days were next to a weekend (80%).")).toBeVisible();
     await expect(page.getByText("Advisory", { exact: true })).toBeVisible();
-    await expect(page.getByText("Not checked: Leave starting just before holidays.")).toBeVisible();
+    await expect(page.getByText(/^Not checked:/)).toHaveCount(0);
+  });
+
+  test("names the rule that did not run", async ({
+    page,
+    mockApi,
+    hrReportsPage,
+    signedIn: _signedIn,
+  }) => {
+    // The weekend rule is the one the server can switch off: no sick leave types set.
+    stubReports(mockApi, {
+      anomalies: {
+        ...anomalies,
+        rules: [
+          { rule: "adjacent_weekend_sick", enabled: false, reason: SICK_TYPES_UNSET },
+          { rule: "pre_holiday_cluster", enabled: true, reason: null },
+          { rule: "lateness_outlier", enabled: true, reason: null },
+        ],
+        anomalies: [],
+      },
+    });
+
+    await hrReportsPage.goto({ path: REGISTER_LINK });
+
+    await expect(page.getByText("Not checked: Sick days next to weekends.")).toBeVisible();
   });
 
   test("hides the anomalies panel when the detector is off", async ({

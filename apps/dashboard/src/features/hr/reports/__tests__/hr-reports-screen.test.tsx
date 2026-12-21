@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 
 import {
+  HR_CAMPUS_ID,
   HR_FILE_ID,
   HR_JOB_ID,
   hrAnomalies,
@@ -207,13 +208,37 @@ describe("HrReportsScreen", () => {
     });
   });
 
+  it("re-reads anomalies for a campus only when the report runs, not when the form changes", async () => {
+    runHrReport.mockResolvedValue(registerAnswer);
+    const user = await renderHrReports();
+    await screen.findByRole("table");
+    await waitFor(() => {
+      expect(fetchHrAnomalies).toHaveBeenCalledWith({});
+    });
+
+    await user.click(screen.getByRole("combobox", { name: "Campus" }));
+    await user.click(await screen.findByRole("option", { name: "Main campus" }));
+    expect(fetchHrAnomalies).not.toHaveBeenCalledWith({ campusId: HR_CAMPUS_ID });
+
+    await user.click(screen.getByRole("button", { name: "Run report" }));
+    await waitFor(() => {
+      expect(fetchHrAnomalies).toHaveBeenCalledWith({ campusId: HR_CAMPUS_ID });
+    });
+  });
+
   it("says which anomaly rules were not checked", async () => {
     fetchHrAnomalies.mockResolvedValue(
       hrAnomalies({
         anomalies: [],
         rules: [
-          { rule: "adjacent_weekend_sick", enabled: true, reason: null },
-          { rule: "pre_holiday_cluster", enabled: false, reason: "no_holidays" },
+          // What `anomalies.SICK_TYPES_UNSET` says: the only rule the server switches off.
+          {
+            rule: "adjacent_weekend_sick",
+            enabled: false,
+            reason:
+              "No sick leave types are set (anomaly_rules.sick_leave_type_ids), so this rule is off.",
+          },
+          { rule: "pre_holiday_cluster", enabled: true, reason: null },
           { rule: "lateness_outlier", enabled: true, reason: null },
         ],
       }),
@@ -221,8 +246,6 @@ describe("HrReportsScreen", () => {
     await renderHrReports();
 
     expect(await screen.findByText("Nothing stands out in this period.")).toBeInTheDocument();
-    expect(
-      screen.getByText("Not checked: Leave starting just before holidays."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Not checked: Sick days next to weekends.")).toBeInTheDocument();
   });
 });

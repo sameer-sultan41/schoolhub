@@ -188,7 +188,8 @@ export function HrReportsScreen({ kind }: { kind: HrReportKind }) {
             }}
           />
         )}
-        <HrAnomaliesPanel campusId={form.values.campus} />
+        {/* The report's campus, not the form's draft: editing the form re-queries nothing. */}
+        <HrAnomaliesPanel campusId={applied?.campusId ?? ""} />
       </div>
     </>
   );
