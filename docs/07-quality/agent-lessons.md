@@ -28,6 +28,7 @@
 13. A service that must never run twice has `deployment_maximum_percent` ≤ 100 in code, with a test (L95).
 14. No `AnyOf` you add or plan lists a `.view` key; a wider reader is widened in `get_queryset` (L127).
 15. Every attach checks who uploaded the file, or its purpose is private to the record kind (L133).
+16. Every notice recipient passes the reader's scope check, and every sweep notice dedupes on (event, source) (L134, L135).
 
 ## 3. Lessons
 
@@ -287,6 +288,12 @@
   a parent (a grid, a batch) scopes the ids, not only the parent, and a gate that passes
   `campus` must be followed by a per-row campus check. Test it with a mixed user: the key on
   campus A, an unrelated or action key at `all`, and a campus-B row.
+- **Mistake (again, hr-leave PR C).** The staff-history report and its export resolved the
+  subject under `hr.report.view` alone, so a reader without `hr.staff-history.view` or
+  `staff.staff.view` got the timeline `GET /staff/{id}/history` refused (fixed in `96c602e5`).
+- **Check (second read paths).** Every second read path of a record (a report, an export, an
+  AI context) resolves its subject through the endpoint's own `readable_*` helper
+  (`staff_history.services.readable_staff`), never a narrower query of its own.
 
 ### L37. Read `captured_queries` before the next request
 
@@ -735,6 +742,25 @@
 
 - **Mistake.** Staff leave attachments shared `attendance.leave-attachment` with student leave. The student submit path calls `assert_file_usable(uploaded_by=None)` for any non-portal caller, so a staff document of that purpose could be attached to a student request and read through it (hr-leave PR B final review, finding 1). `uploaded_by=None` accepts anyone's upload: it fails open.
 - **Check.** Pass `uploaded_by` on every attach unless every file of the purpose is one the caller may read anyway. Give each record kind whose readers differ its own upload purpose, and filter the download on that purpose. Test that a file of the other purpose is a 422 on the field.
+
+### L134. A beat sweep's notice dedupes on (event, source) before sending
+
+- **Mistake.** The escalation sweep sent `hr.leave-escalation` every time it ran on a due day,
+  so a redelivered or re-run beat repeated the notice (hr-leave PR C, task C1, fixed in
+  `a3fa964a`). Celery beat delivers at least once; a sweep is not run exactly once a day.
+- **Check.** Before a sweep sends, it skips any (event key, source record) already notified:
+  the step and the wait for an escalation, the request for a coverage notice. Test it by
+  running the sweep twice for the same day and expecting the second to send 0.
+
+### L135. Notice recipients pass the same scope check as the reader
+
+- **Mistake.** The escalation and coverage sweeps sent to every `hr_staff` or `school_admin`
+  role holder in the school, so HR scoped to campus A was told about campus-B staff leave it
+  could not open (hr-leave PR C final review, items 1 and 2).
+- **Check.** Pick notice recipients by the permission key that reads the record, filtered by
+  the same scope check the reader passes (`holders_of_permission` plus
+  `scope_reaches_campus`, as `leave_requests.services.hr_recipients`), never by role slug.
+  Test that a campus-A-scoped holder is not told about a campus-B record and an `all` holder is.
 
 ## 4. Adding a lesson
 

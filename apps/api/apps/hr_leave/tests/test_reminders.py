@@ -9,12 +9,13 @@ from django.utils import timezone
 
 from apps.attendance.models import LeaveApproval, LeaveRequest
 from apps.hr_leave import reminders, tasks
+from apps.hr_leave.leave_requests.services import MANAGE_KEY
 from apps.hr_leave.leave_requests.tests.base import StaffLeaveAPITestCase
 from apps.hr_leave.notifications import LEAVE_COVERAGE, LEAVE_ESCALATION
-from apps.hr_leave.tests.factories import disable_feature
+from apps.hr_leave.tests.factories import CampusFactory, disable_feature
 from apps.school_organization.tests.factories import grant_default_role
 from core.notifications.models import Notification
-from core.rbac.roles import HR_STAFF, SCHOOL_ADMIN
+from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 from core.tenancy.features import invalidate_feature_cache
 
@@ -27,8 +28,8 @@ class ReminderTestCase(StaffLeaveAPITestCase):
         super().setUp()
         self.hr_user = self.make_user()
         self.admin_user = self.make_user()
-        grant_default_role(self.hr_user, HR_STAFF)
-        grant_default_role(self.admin_user, SCHOOL_ADMIN)
+        grant_default_role(self.hr_user, "hr_staff")
+        grant_default_role(self.admin_user, "school_admin")
 
     def created_on(self, request) -> datetime.date:
         return timezone.localdate(request.created_at)
@@ -100,8 +101,10 @@ class EscalationTests(ReminderTestCase):
         first = reminders.send_coverage_notices(tenant_id=self.tenant.id, today=start)
         again = reminders.send_coverage_notices(tenant_id=self.tenant.id, today=start)
 
-        self.assertEqual((first, again), (2, 0))
-        self.assertEqual(self.notified(LEAVE_COVERAGE), {manager_user.pk, self.admin_user.pk})
+        # The manager, plus every `hr.leave-request.manage` holder whose scope reaches the campus.
+        expected = {manager_user.pk, self.hr.pk, self.hr_user.pk, self.admin_user.pk}
+        self.assertEqual((first, again), (len(expected), 0))
+        self.assertEqual(self.notified(LEAVE_COVERAGE), expected)
 
 
 class IdempotencyTests(ReminderTestCase):
@@ -125,9 +128,8 @@ class RecipientTests(ReminderTestCase):
         with tenant_context(self.tenant.id):
             self.staff.reports_to = self.make_staff(manager_user)
             self.staff.save(update_fields=["reports_to", "updated_at"])
-        # HR files for the staff member, so HR is the submitter and also holds `hr_staff`.
+        # HR files for the staff member, so HR is the submitter and also an HR recipient.
         self.submit(self.hr, staff_id=str(self.staff.pk))
-        grant_default_role(self.hr, HR_STAFF)
         with tenant_context(self.tenant.id):
             request = LeaveRequest.objects.get()
         self.assertEqual(request.submitted_by, self.hr.pk)
@@ -143,6 +145,43 @@ class RecipientTests(ReminderTestCase):
             told = self.notified(event_key)
             self.assertTrue(told, event_key)
             self.assertFalse({self.hr.pk, self.user.pk} & told, event_key)
+
+
+class CampusScopeTests(ReminderTestCase):
+    """Notice recipients pass the same campus check as the reader (hr_recipients)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        with tenant_context(self.tenant.id):
+            other_campus = CampusFactory(tenant=self.tenant)
+        # HR scoped to a campus the subject is not on, and HR with all-campus scope.
+        self.elsewhere_hr = self.make_user(
+            MANAGE_KEY, scope=RecordScope.CAMPUS, scope_ref=other_campus.pk
+        )
+        self.everywhere_hr = self.make_user(MANAGE_KEY)
+
+    def test_escalation_skips_hr_scoped_to_another_campus(self) -> None:
+        self.set_chain(ANY)
+        created = self.created_on(self.submitted())
+
+        reminders.send_escalations(tenant_id=self.tenant.id, today=created + 3 * DAY)
+
+        told = self.notified(LEAVE_ESCALATION)
+        self.assertIn(self.everywhere_hr.pk, told)
+        self.assertNotIn(self.elsewhere_hr.pk, told)
+
+    def test_coverage_skips_hr_scoped_to_another_campus(self) -> None:
+        self.set_chain(ANY)
+        request = self.submitted()
+        self.assertEqual(self.act(self.approver, request, "approve").status_code, 200)
+
+        reminders.send_coverage_notices(
+            tenant_id=self.tenant.id, today=self.reload(request.pk).start_date
+        )
+
+        told = self.notified(LEAVE_COVERAGE)
+        self.assertIn(self.everywhere_hr.pk, told)
+        self.assertNotIn(self.elsewhere_hr.pk, told)
 
 
 class BeatGateTests(ReminderTestCase):
@@ -180,19 +219,25 @@ class BeatGateTests(ReminderTestCase):
             self.reload(approved.pk).start_date,
         )
 
-    def test_beat_tasks_send_nothing_for_a_school_with_hr_off(self) -> None:
+    def assert_beat_silent_with(self, feature: str) -> None:
         escalation_day, coverage_day = self.setup_due_work()
         invalidate_feature_cache()
 
         self.run_beat(escalation_day=escalation_day, coverage_day=coverage_day)
-        self.assertTrue(self.notified(LEAVE_ESCALATION))  # control: both are due with hr on
+        self.assertTrue(self.notified(LEAVE_ESCALATION))  # control: both are due with both on
         self.assertTrue(self.notified(LEAVE_COVERAGE))
         with tenant_context(self.tenant.id):
             Notification.objects.all().delete()
 
-        disable_feature(self.tenant, "module.hr")
+        disable_feature(self.tenant, feature)
         invalidate_feature_cache()
         self.run_beat(escalation_day=escalation_day, coverage_day=coverage_day)
 
         self.assertEqual(self.notified(LEAVE_ESCALATION), set())
         self.assertEqual(self.notified(LEAVE_COVERAGE), set())
+
+    def test_beat_tasks_send_nothing_for_a_school_with_hr_off(self) -> None:
+        self.assert_beat_silent_with("module.hr")
+
+    def test_beat_tasks_send_nothing_for_a_school_with_attendance_off(self) -> None:
+        self.assert_beat_silent_with("module.attendance")

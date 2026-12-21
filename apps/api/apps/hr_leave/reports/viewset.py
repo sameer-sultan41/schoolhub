@@ -125,7 +125,14 @@ class HrReportView(TenantScopedViewSetMixin, APIView):
         query.is_valid(raise_exception=True)
         filters = query.filters()
         permission = route_permission(request, self)
-        rows = builders.build_rows(kind, filters=filters, user=request.user, permission=permission)
+        # One row past the ceiling is enough to decide; the job builds the full file.
+        rows = builders.build_rows(
+            kind,
+            filters=filters,
+            user=request.user,
+            permission=permission,
+            limit=builders.SYNCHRONOUS_ROW_LIMIT + 1,
+        )
         if len(rows) > builders.SYNCHRONOUS_ROW_LIMIT:
             return queue_export(
                 request,

@@ -3,8 +3,8 @@
 `accrue_leave_balances` is the daily beat sweep: tenant by tenant through `for_each_tenant`
 (an unbound query under RLS matches nothing, so the sweep shape is what makes it work), each
 tenant committing per staff member. `accrue_leave_balances_task` is the same work for one
-school, for a caller that already knows which. Both sweeps skip a school whose `module.hr`
-is off.
+school, for a caller that already knows which. Every sweep skips a school unless both
+`module.hr` and `module.attendance` are on.
 
 `remind_pending_leave` (escalation) and `notify_leave_coverage` (coverage) are the daily
 reminder sweeps over the same schools, with the same gate.
@@ -25,7 +25,7 @@ from collections.abc import Callable
 from celery import shared_task
 
 from apps.hr_leave import reminders, uploads
-from apps.hr_leave.features import HR_FEATURE
+from apps.hr_leave.features import ATTENDANCE_FEATURE, HR_FEATURE
 from apps.hr_leave.leave_balances.services import accrue_tenant_balances
 from apps.hr_leave.leave_balances.year_close import close_tenant_ended_years, close_year
 from apps.hr_leave.leave_year import leave_year_for
@@ -43,13 +43,17 @@ from core.tenancy.tasks import TenantAwareTask
 logger = logging.getLogger(__name__)
 
 
-def _when_hr_on(step: Callable[..., int]) -> Callable[[uuid.UUID], int]:
-    """``step`` for one school, or nothing when its `module.hr` is off."""
+def _when_modules_on(step: Callable[..., int]) -> Callable[[uuid.UUID], int]:
+    """``step`` for one school, or nothing unless both `module.hr` and `module.attendance` are
+    on: the pair every hr route needs (`views.HrModulesEnabled`)."""
 
     def run(tenant_id: uuid.UUID) -> int:
         # Bound: RLS hides the school's feature override from an unbound read.
         with tenant_atomic(tenant_id):
-            enabled = is_feature_enabled(HR_FEATURE, tenant_id=tenant_id)
+            enabled = all(
+                is_feature_enabled(key, tenant_id=tenant_id)
+                for key in (HR_FEATURE, ATTENDANCE_FEATURE)
+            )
         return step(tenant_id=tenant_id) if enabled else 0
 
     return run
@@ -59,7 +63,7 @@ def _when_hr_on(step: Callable[..., int]) -> Callable[[uuid.UUID], int]:
 def accrue_leave_balances() -> dict[str, int]:
     """Daily: open and recompute the current leave year's balances in every school."""
     return for_each_tenant(
-        _when_hr_on(accrue_tenant_balances),
+        _when_modules_on(accrue_tenant_balances),
         job="hr-leave-accrue-balances",
         atomic=False,
     )
@@ -75,7 +79,7 @@ def accrue_leave_balances_task(*, tenant_id: str) -> int:
 def close_leave_years() -> dict[str, int]:
     """Daily, after accrual: close every ended leave year that is not closed, in every school."""
     return for_each_tenant(
-        _when_hr_on(close_tenant_ended_years),
+        _when_modules_on(close_tenant_ended_years),
         job="hr-leave-close-years",
         atomic=False,
     )
@@ -85,7 +89,7 @@ def close_leave_years() -> dict[str, int]:
 def remind_pending_leave() -> dict[str, int]:
     """Daily: escalate staff leave requests that have waited on a step for the school's N days."""
     return for_each_tenant(
-        _when_hr_on(reminders.send_escalations),
+        _when_modules_on(reminders.send_escalations),
         job="hr-leave-escalations",
         atomic=False,
     )
@@ -93,9 +97,9 @@ def remind_pending_leave() -> dict[str, int]:
 
 @shared_task
 def notify_leave_coverage() -> dict[str, int]:
-    """Daily: tell managers and school admins about approved leave that starts today."""
+    """Daily: tell managers and HR about approved leave that starts today."""
     return for_each_tenant(
-        _when_hr_on(reminders.send_coverage_notices),
+        _when_modules_on(reminders.send_coverage_notices),
         job="hr-leave-coverage",
         atomic=False,
     )

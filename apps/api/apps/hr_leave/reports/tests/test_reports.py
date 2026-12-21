@@ -395,6 +395,39 @@ class ReportAccessTests(HrReportTestCase):
         self.assertEqual(job.payload["scope_permission"], [REPORT_VIEW])
         self.assertEqual(job.payload["format"], "csv")
 
+    def test_build_rows_stops_at_the_limit(self) -> None:
+        for start in ("2026-01-05", "2026-01-12", "2026-01-19"):
+            self.leave(start)
+        filters = builders.ReportFilters(start_date=day("2026-01-01"), end_date=day("2026-01-31"))
+
+        with tenant_context(self.tenant.id):
+            capped = builders.build_rows(
+                builders.LEAVE_REGISTER,
+                filters=filters,
+                user=self.user,
+                permission=REPORT_VIEW,
+                limit=2,
+            )
+            full = builders.build_rows(
+                builders.LEAVE_REGISTER, filters=filters, user=self.user, permission=REPORT_VIEW
+            )
+
+        self.assertEqual((len(capped), len(full)), (2, 3))
+
+    def test_inline_read_asks_for_one_row_past_the_ceiling_once(self) -> None:
+        for start in ("2026-01-05", "2026-01-12", "2026-01-19"):
+            self.leave(start)
+
+        with (
+            mock.patch.object(builders, "SYNCHRONOUS_ROW_LIMIT", 1),
+            mock.patch.object(builders, "build_rows", wraps=builders.build_rows) as build,
+        ):
+            response = self.client.get(url("leave-register"), JANUARY)
+
+        self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED)
+        build.assert_called_once()
+        self.assertEqual(build.call_args.kwargs["limit"], 2)
+
 
 class StaffHistoryReportAccessTests(HrReportTestCase):
     """The staff-history report reads exactly what `GET /staff/{id}/history` would."""
