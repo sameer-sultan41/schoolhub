@@ -1,14 +1,12 @@
 import type { ApiSchemas } from "@schoolhub/api-client";
 import { headers } from "next/headers";
 import { cache } from "react";
+import { hostsAdmissionsForm, isTrackingPath } from "./admissions-page";
 import { hostTag, readJson } from "./api";
-import {
-  isPlatformOnlyPath,
-  TENANT_HOST_HEADER,
-  TENANT_KIND_HEADER,
-  TENANT_PATH_HEADER,
-} from "./host";
+import { getPage, toPageSlug } from "./content";
+import { TENANT_HOST_HEADER, TENANT_KIND_HEADER, TENANT_PATH_HEADER } from "./host";
 import { getPreviewToken } from "./preview";
+import { QUERY_OR_FRAGMENT_PATTERN } from "./regex";
 
 /**
  * Tenant resolution for server components (website-builder.md §1, §7).
@@ -105,6 +103,24 @@ export const resolveTenant = cache(async (): Promise<TenantResolution> => {
   return { status, tenant, host };
 });
 
+/** Whether the page at `path` holds an admissions form; an unreadable page counts as none. */
+async function hostsAdmissions(
+  resolution: Extract<TenantResolution, { status: "active" }>,
+  path: string,
+): Promise<boolean> {
+  const pathname = path.split(QUERY_OR_FRAGMENT_PATTERN)[0] ?? "";
+  try {
+    const page = await getPage(
+      resolution.tenant.id,
+      resolution.host,
+      toPageSlug(pathname.split("/")),
+    );
+    return page !== null && hostsAdmissionsForm(page);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Where a platform-subdomain request must permanently redirect, or null (website-builder §4):
  * the school's primary custom domain, keeping the path and query. Custom-domain requests and
@@ -121,8 +137,9 @@ export async function customDomainRedirectTarget(
   if (headerList.get(TENANT_KIND_HEADER) !== "subdomain") return null;
 
   const path = headerList.get(TENANT_PATH_HEADER) ?? "/";
-  // The apply and tracking pages work only on the platform subdomain (admissions D2b).
-  if (isPlatformOnlyPath(path)) return null;
+  // The tracking page and the page that hosts an admissions form work only on the platform
+  // subdomain (admissions D2b). The school names that page, so the API says which one it is.
+  if (isTrackingPath(path) || (await hostsAdmissions(resolution, path))) return null;
   // Concatenated, never resolved with `new URL(path, base)`: a `//evil.example` path would
   // otherwise replace the host. Here it stays a path on the school's own domain.
   return `https://${domain}${path.startsWith("/") ? path : `/${path}`}`;

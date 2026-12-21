@@ -25,6 +25,9 @@ jest.mock("next/headers", () => ({ headers: jest.fn() }));
 jest.mock("../api", () => ({
   readJson: jest.fn(),
   hostTag: (host: string) => `tenant-host:${host}`,
+  tenantTag: (id: string) => `tenant:${id}`,
+  pageTag: (id: string, slug: string) => `page:${id}:${slug}`,
+  ContentFetchError: class extends Error {},
 }));
 jest.mock("../preview", () => ({ getPreviewToken: jest.fn() }));
 

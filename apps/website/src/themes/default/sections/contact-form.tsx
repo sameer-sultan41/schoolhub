@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AdmissionEnquiryForm } from "@/components/admission-enquiry-form";
 import { PlatformLinkCard } from "@/components/platform-link-card";
 import { PublicEnquiryForm } from "@/components/public-enquiry-form";
+import { admissionsEnabled } from "@/lib/admissions-page";
 import { env } from "@/lib/env";
 import { isCustomDomainHost, platformSiteUrl } from "@/lib/host";
 import { COPY } from "@/themes/default/copy";
@@ -20,19 +21,21 @@ const schema = z.object({
  * only renders the shell and the tenant's contact details, and hands the form the API's public
  * origin, read here at runtime so one image serves every environment.
  */
-export function ContactForm({ section, tenant, host, pageId }: SectionProps) {
+export function ContactForm({ section, tenant, host, pageId, pagePath }: SectionProps) {
   const parsed = schema.safeParse(section.props);
   if (!parsed.success) return null;
   const { heading, intro, form } = parsed.data;
   const enquiry = renderEnquiry();
 
   function renderEnquiry() {
-    if (form === "contact") {
+    // With admissions off, the enquiry has no endpoint: it falls back to a tagged contact message.
+    if (form === "contact" || !admissionsEnabled(tenant)) {
       return (
         <PublicEnquiryForm
           apiOrigin={env.API_PUBLIC_ORIGIN}
           tenantSlug={tenant.slug}
           sourcePageId={pageId}
+          kind={form}
         />
       );
     }
@@ -43,7 +46,7 @@ export function ContactForm({ section, tenant, host, pageId }: SectionProps) {
           body={COPY.admissions.platformCard.enquiryBody}
           links={[
             {
-              href: platformSiteUrl(tenant.slug, env.PLATFORM_DOMAIN, "/admissions"),
+              href: platformSiteUrl(tenant.slug, env.PLATFORM_DOMAIN, pagePath),
               label: COPY.admissions.platformCard.enquire,
             },
           ]}

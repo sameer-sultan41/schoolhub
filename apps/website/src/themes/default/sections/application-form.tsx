@@ -2,8 +2,9 @@ import { z } from "zod";
 import { ApplicationForm as ApplicationFormBody } from "@/components/application-form/form";
 import { PlatformLinkCard } from "@/components/platform-link-card";
 import { TRACKING_PATH } from "@/lib/application-token";
+import { admissionsEnabled } from "@/lib/admissions-page";
 import { env } from "@/lib/env";
-import { isCustomDomainHost, PLATFORM_ONLY_PATH, platformSiteUrl } from "@/lib/host";
+import { isCustomDomainHost, platformSiteUrl } from "@/lib/host";
 import { COPY } from "@/themes/default/copy";
 import type { SectionProps } from "@/themes/types";
 
@@ -19,7 +20,9 @@ const schema = z.object({
  * behind Turnstile, whose one widget is registered for the platform apex; on a school's custom
  * domain this renders a link to the platform subdomain instead (D2b).
  */
-export function ApplicationForm({ section, tenant, host }: SectionProps) {
+export function ApplicationForm({ section, tenant, host, pagePath }: SectionProps) {
+  // Without the module every admissions call is a 404: render nothing rather than an error.
+  if (!admissionsEnabled(tenant)) return null;
   const parsed = schema.safeParse(section.props);
   if (!parsed.success) return null;
   const { heading, intro, campaign_id: campaignId } = parsed.data;
@@ -36,7 +39,7 @@ export function ApplicationForm({ section, tenant, host }: SectionProps) {
           body={copy.body}
           links={[
             {
-              href: platformSiteUrl(tenant.slug, env.PLATFORM_DOMAIN, PLATFORM_ONLY_PATH),
+              href: platformSiteUrl(tenant.slug, env.PLATFORM_DOMAIN, pagePath),
               label: copy.apply,
             },
             {

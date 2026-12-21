@@ -13,6 +13,9 @@ export const CONTACT_SUBMISSIONS_PATH = "/api/v1/public/contact-submissions";
 /** The honeypot field: a bot fills it, the API then answers 201 and stores nothing. */
 export const HONEYPOT_FIELD = "company_website";
 
+/** The subject that tags a contact message as an admission enquiry (admissions module off). */
+export const ADMISSION_ENQUIRY_SUBJECT = "Admission enquiry";
+
 export type PublicContactSubmission = ApiSchemas["PublicContactSubmission"];
 
 /**

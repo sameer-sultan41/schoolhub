@@ -3,13 +3,10 @@
 import { Alert, AlertDescription, Button } from "@schoolhub/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { describeFailure } from "@/lib/admissions-errors";
-import {
-  clearApplicationToken,
-  readApplicationToken,
-  storeApplicationToken,
-} from "@/lib/application-token";
+import { clearApplicationToken, storeApplicationToken } from "@/lib/application-token";
 import {
   admissionsApi,
+  HONEYPOT_FIELD,
   type PublicAdmissionCampaign,
   type PublicApplicationCreate,
 } from "@/lib/public-api";
@@ -19,6 +16,8 @@ import { type Answers, checkAnswers, parseFormFields } from "./answers";
 import { Confirmation } from "./confirmation";
 import { CoreFields } from "./core-fields";
 import { DynamicField, FieldShell, SelectControl } from "./fields";
+import { type RestoredDraft, useApplicationDraft } from "./use-application-draft";
+
 const CORE_REQUIRED = [
   "applicant_name",
   "applicant_dob",
@@ -26,6 +25,9 @@ const CORE_REQUIRED = [
   "guardian_name",
   "guardian_phone",
 ] as const;
+
+/** The core inputs the form renders; a server error on any other name has no input to sit on. */
+const CORE_FIELDS: readonly string[] = [...CORE_REQUIRED, "applicant_gender", "guardian_email"];
 
 /** Everything but the campaign and the submit flag, which only a create carries. */
 type ApplicationBody = Omit<PublicApplicationCreate, "campaign_id" | "submit">;
@@ -68,13 +70,24 @@ export function ApplicationForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ name: "editing", busy: "none", notice: "none" });
+  const [honeypot, setHoneypot] = useState("");
   const [captcha, setCaptcha] = useState<string | null>(null);
-  const [draftToken, setDraftToken] = useState<string | null>(null);
   const turnstile = useRef<TurnstileHandle>(null);
   // Kept while a request got no answer, dropped once the API answered (see describeFailure).
   const idempotencyKey = useRef<string | null>(null);
 
   const api = useCallback(() => admissionsApi(apiOrigin, tenantSlug), [apiOrigin, tenantSlug]);
+  const restore = useCallback((draft: RestoredDraft) => {
+    setChosen(draft.campaignId);
+    setValues(draft.values);
+    setAnswers(draft.answers);
+  }, []);
+  const [draftToken, setDraftToken] = useApplicationDraft({
+    api,
+    tenantSlug,
+    ready: load === "ready",
+    onRestore: restore,
+  });
 
   useEffect(() => {
     const gate = { cancelled: false };
@@ -88,45 +101,13 @@ export function ApplicationForm({
         if (!campaignId && open.length === 1 && open[0]) setChosen(open[0].id);
       } catch {
         if (!stopped()) setLoad("failed");
-        return;
-      }
-      const token = readApplicationToken(tenantSlug);
-      if (!token) return;
-      try {
-        const draft = await api().getApplication(token);
-        if (stopped()) return;
-        setDraftToken(token);
-        setChosen(draft.campaign.id);
-        setValues({
-          applicant_name: draft.applicant_name,
-          applicant_dob: draft.applicant_dob,
-          applicant_gender: draft.applicant_gender,
-          class_id: draft.class.id,
-          guardian_name: draft.guardian_name,
-          guardian_phone: draft.guardian_phone,
-          guardian_email: draft.guardian_email,
-        });
-        const saved = draft.form_data;
-        if (saved && typeof saved === "object") {
-          setAnswers(
-            Object.fromEntries(
-              Object.entries(saved).map(([key, value]) => [
-                key,
-                typeof value === "boolean" ? value : String(value),
-              ]),
-            ),
-          );
-        }
-      } catch {
-        // A token the API no longer honours (a submitted or expired draft): start afresh.
-        clearApplicationToken(tenantSlug);
       }
     }
     void start();
     return () => {
       gate.cancelled = true;
     };
-  }, [api, campaignId, tenantSlug]);
+  }, [api, campaignId]);
 
   const campaign = campaigns.find((candidate) => candidate.id === chosen);
   const fields = parseFormFields(campaign?.form_schema);
@@ -166,14 +147,25 @@ export function ApplicationForm({
     };
   }
 
-  function fail(error: unknown) {
+  /** Whether the form shows an input the server's error `name` can sit on. */
+  function hasInput(name: string): boolean {
+    return (
+      CORE_FIELDS.includes(name) ||
+      fields.some((field) => name === field.key || name === `form_data.${field.key}`)
+    );
+  }
+
+  /** `spent`: the failed call carried the CAPTCHA token, which the API has then used up. */
+  function fail(error: unknown, spent: boolean) {
     const failure = describeFailure(error);
     if (failure.answered) idempotencyKey.current = null;
-    const named = Object.keys(failure.fields).length > 0;
+    const entries = Object.entries(failure.fields);
+    // An error with no input of its own (campaign_id, form_data, an unknown key) goes in the alert.
+    const stray = entries.filter(([name]) => !hasInput(name)).map(([, message]) => message);
     setErrors(failure.fields);
-    setFormError(named ? null : ERRORS.generic);
-    // The API has spent the token whatever the outcome.
-    turnstile.current?.reset();
+    if (entries.length === 0) setFormError(ERRORS.generic);
+    else setFormError(stray.length > 0 ? stray.join(" ") : null);
+    if (spent) turnstile.current?.reset();
   }
 
   async function send(submit: boolean) {
@@ -183,11 +175,14 @@ export function ApplicationForm({
     if ((!token || submit) && !captcha) return;
     setPhase({ name: "editing", busy: submit ? "submit" : "draft", notice: "none" });
     idempotencyKey.current ??= crypto.randomUUID();
+    // Set just before a call that carries the CAPTCHA token; a PATCH never does.
+    let spent = false;
     const write = { captchaToken: captcha ?? "", idempotencyKey: idempotencyKey.current };
     try {
       if (!token) {
+        spent = true;
         const issued = await api().createApplication(
-          { ...checked.body, campaign_id: chosen, submit },
+          { ...checked.body, campaign_id: chosen, submit, [HONEYPOT_FIELD]: honeypot },
           write,
         );
         idempotencyKey.current = null;
@@ -207,12 +202,13 @@ export function ApplicationForm({
         setPhase({ name: "editing", busy: "none", notice: "saved" });
         return;
       }
+      spent = true;
       await api().submitApplication(token, write);
       idempotencyKey.current = null;
       clearApplicationToken(tenantSlug);
       setPhase({ name: "done", applicationNo: saved.application_no, token });
     } catch (error) {
-      fail(error);
+      fail(error, spent);
       setPhase({ name: "editing", busy: "none", notice: "error" });
     }
   }
@@ -229,7 +225,10 @@ export function ApplicationForm({
       </Alert>
     );
   }
-  if (campaigns.length === 0) return <p>{copy.noCampaigns}</p>;
+  // A pinned campaign that is not open (closed, unpublished) leaves nothing to apply to.
+  if (campaigns.length === 0 || (campaignId && !campaigns.some((item) => item.id === campaignId))) {
+    return <p>{copy.noCampaigns}</p>;
+  }
 
   const busy = phase.busy;
   const needsCaptcha = !draftToken;
@@ -292,6 +291,24 @@ export function ApplicationForm({
               })}
             </fieldset>
           ) : null}
+
+          {/* Honeypot: hidden from sight, the tab order and assistive technology; people leave it empty. */}
+          <div aria-hidden="true" className="sr-only">
+            <label htmlFor="apply-company-website">{COPY.form.honeypotLabel}</label>
+            <input
+              id="apply-company-website"
+              name={HONEYPOT_FIELD}
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              data-1p-ignore
+              data-lpignore="true"
+              value={honeypot}
+              onChange={(event) => {
+                setHoneypot(event.target.value);
+              }}
+            />
+          </div>
 
           <Turnstile
             ref={turnstile}

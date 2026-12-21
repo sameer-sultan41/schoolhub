@@ -2,7 +2,7 @@
 
 import { Alert, AlertDescription, Button, Input, Label, Textarea } from "@schoolhub/ui";
 import { useEffect, useRef, useState } from "react";
-import { HONEYPOT_FIELD, submitPublicForm } from "@/lib/public-api";
+import { ADMISSION_ENQUIRY_SUBJECT, HONEYPOT_FIELD, submitPublicForm } from "@/lib/public-api";
 import { COPY } from "@/themes/default/copy";
 
 /**
@@ -35,13 +35,14 @@ export function PublicEnquiryForm({
   apiOrigin,
   tenantSlug,
   sourcePageId,
-  kind: _kind,
+  kind = "contact",
 }: {
   /** The API's public origin, read on the server at runtime; empty means same-origin. */
   apiOrigin: string;
   tenantSlug: string;
   /** The published page the form sits on, so staff see where the message came from. */
   sourcePageId?: string;
+  /** An admissions enquiry sent while the module is off is tagged so staff can tell it apart. */
   kind?: "contact" | "admission_enquiry";
 }) {
   const [status, setStatus] = useState<Status>("idle");
@@ -74,6 +75,7 @@ export function PublicEnquiryForm({
           message: textField(form, "message"),
           [HONEYPOT_FIELD]: textField(form, HONEYPOT_FIELD),
           ...(sourcePageId ? { source_page_id: sourcePageId } : {}),
+          ...(kind === "admission_enquiry" ? { subject: ADMISSION_ENQUIRY_SUBJECT } : {}),
         },
         idempotencyKey.current,
       );

@@ -102,6 +102,8 @@ export const COPY = {
       phoneOnly:
         "If you gave no email address, the school cannot send you this link again. Ask the school office for it if you lose it.",
       openTracking: "Open my tracking page",
+      copyLink: "Copy link",
+      linkCopied: "Link copied",
       track: "Already applied? Track your application",
     },
   },
