@@ -345,7 +345,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - **Decisions.** Approve takes an optional comment. Reject requires one, and so does the server (400 on `note`). A decision refreshes the queue and the balances.
 - **Bulk approve.** Selected rows of the own queue, at most 50 (the serializer's limit), with an optional comment. When every item is decided, a toast closes the dialog. Otherwise the dialog stays open on one line per request (its outcome, and the server's sentence for a refusal), and the queue refreshes.
 - **HR overrides** (`hr.leave-request.manage`, never on a request the viewer submitted or is the subject of). "Reassign step" picks an active staff member with a sign-in (`/staff?search=`), never the subject or the submitter, and requires a reason. "Approve/Reject as administrator" requires a reason (`note`).
-- **Context.** A row opens a sheet with the reason, the chain and, when the detail carries `coverage_risk`, a coverage warning; the field is read optionally and shown only when present. The balance shows only to holders of `hr.leave-balance.update`, since everyone else gets a 404 for another person's balance.
+- **Context.** A row opens a sheet with the reason, the chain and, when the detail carries `coverage_risk`, a coverage warning labelled "Advisory"; the field is the generated `CoverageRisk`, shown only when present. The balance shows only to holders of `hr.leave-balance.update`, since everyone else gets a 404 for another person's balance.
 - Tests: Jest `features/hr/approvals/__tests__/` and the service tests; mocked journey `e2e/tests/dashboard/hr-approvals.spec.ts`.
 
 ### Built (PR F: dashboard, F2 configuration)

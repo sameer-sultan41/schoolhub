@@ -3352,6 +3352,10 @@
           "attachmentRequired": "This leave type needs a supporting document."
         }
       }
+    },
+    "ai": {
+      "advisory": "Advisory",
+      "readOnly": "AI-generated, read-only"
     }
   },
   "exams": {

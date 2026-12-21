@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Alert, AlertDescription, AlertIcon } from "@schoolhub/ui";
 import { TriangleAlert, Users } from "lucide-react";
 
+import { HrAiLabel } from "@/features/hr/shared/hr-ai-label";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { formatDate } from "@/lib/helpers";
 import { hasPermission } from "@/lib/permissions";
@@ -20,7 +21,6 @@ import {
   STAFF_LEAVE_DETAIL_RESOURCE,
   STAFF_LEAVE_QUERY_MODULE,
 } from "@/services/modules/staff-leave-requests/staff-leave-requests-constant";
-import { toCoverageRisk } from "@/services/modules/staff-leave-requests/staff-leave-requests-helper";
 
 /** The balance the request draws on, for a reader of other people's balances. Anyone else is
  * refused another person's balance (a 404), so it is not asked for, and nothing shows. */
@@ -79,22 +79,25 @@ function CoverageNote({ requestId }: { requestId: string }) {
     queryKey: queryKeys.detail(STAFF_LEAVE_QUERY_MODULE, STAFF_LEAVE_DETAIL_RESOURCE, requestId),
     queryFn: () => Services.staffLeaveRequests.fetchStaffLeaveRequest(requestId),
   });
-  const risk = toCoverageRisk(detail.data?.coverage_risk);
+  const risk = detail.data?.coverage_risk;
   if (!risk) return null;
 
   const values = {
     day: formatDate(risk.day, locale),
-    away: risk.awayIfApproved,
-    total: risk.staffTotal,
+    away: risk.away_if_approved,
+    total: risk.staff_total,
   };
   return (
-    <Alert variant={risk.belowThreshold ? "warning" : "info"} appearance="light">
+    <Alert variant={risk.below_threshold ? "warning" : "info"} appearance="light">
       <AlertIcon>
-        {risk.belowThreshold ? <TriangleAlert aria-hidden="true" /> : <Users aria-hidden="true" />}
+        {risk.below_threshold ? <TriangleAlert aria-hidden="true" /> : <Users aria-hidden="true" />}
       </AlertIcon>
-      <AlertDescription>
+      <AlertDescription className="flex flex-col items-start gap-1.5">
+        <HrAiLabel kind="advisory" />
         {t(
-          risk.belowThreshold ? "approvals.detail.coverage.risk" : "approvals.detail.coverage.fine",
+          risk.below_threshold
+            ? "approvals.detail.coverage.risk"
+            : "approvals.detail.coverage.fine",
           values,
         )}
       </AlertDescription>
