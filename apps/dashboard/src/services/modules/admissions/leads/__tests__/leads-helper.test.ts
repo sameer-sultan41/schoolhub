@@ -1,3 +1,5 @@
+import { localInputToIso } from "@/lib/helpers";
+
 import {
   buildConvertLeadInput,
   buildLeadStageInput,
@@ -53,12 +55,26 @@ describe("leads-helper", () => {
   });
 
   it("sends a reason only with lost, and a cleared follow-up as null", () => {
+    const dirty = { stage: true, next_follow_up_at: true };
     expect(
-      buildLeadStageInput({ stage: "engaged", lost_reason: "stale", next_follow_up_at: "" }),
+      buildLeadStageInput({ stage: "engaged", lost_reason: "stale", next_follow_up_at: "" }, dirty),
     ).toEqual({ stage: "engaged", next_follow_up_at: null });
     expect(
-      buildLeadStageInput({ stage: "lost", lost_reason: " Fees ", next_follow_up_at: "" }),
+      buildLeadStageInput({ stage: "lost", lost_reason: " Fees ", next_follow_up_at: "" }, dirty),
     ).toEqual({ stage: "lost", lost_reason: "Fees", next_follow_up_at: null });
+  });
+
+  it("leaves the follow-up out unless it was changed, so a stage move does not re-arm the reminder", () => {
+    const values = {
+      stage: "engaged" as const,
+      lost_reason: "",
+      next_follow_up_at: "2099-01-10T09:00",
+    };
+    expect(buildLeadStageInput(values, { stage: true })).toEqual({ stage: "engaged" });
+    expect(buildLeadStageInput(values, { stage: true, next_follow_up_at: true })).toEqual({
+      stage: "engaged",
+      next_follow_up_at: localInputToIso("2099-01-10T09:00"),
+    });
   });
 
   it("sends the convert's optional fields only when picked", () => {
@@ -110,6 +126,7 @@ describe("leads.schema", () => {
     const needsBoth = createConvertLeadSchema(LEAD_FORM_MESSAGE_KEYS, {
       classId: true,
       applicantDob: true,
+      needsCampus: false,
     });
     const result = needsBoth.safeParse(values);
     expect(result.success).toBe(false);
@@ -120,7 +137,33 @@ describe("leads.schema", () => {
     const needsNeither = createConvertLeadSchema(LEAD_FORM_MESSAGE_KEYS, {
       classId: false,
       applicantDob: false,
+      needsCampus: false,
     });
     expect(needsNeither.safeParse(values).success).toBe(true);
+  });
+
+  it("requires a campus only when the campaign is school-wide", () => {
+    const values = {
+      admission_campaign_id: CAMPAIGN_ID,
+      campus_id: "",
+      class_id: "",
+      applicant_dob: "",
+    };
+    const schoolWide = createConvertLeadSchema(LEAD_FORM_MESSAGE_KEYS, {
+      classId: false,
+      applicantDob: false,
+      needsCampus: true,
+    });
+    const result = schoolWide.safeParse(values);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["campus_id"]);
+    expect(schoolWide.safeParse({ ...values, campus_id: "campus-1" }).success).toBe(true);
+
+    const ownCampus = createConvertLeadSchema(LEAD_FORM_MESSAGE_KEYS, {
+      classId: false,
+      applicantDob: false,
+      needsCampus: false,
+    });
+    expect(ownCampus.safeParse(values).success).toBe(true);
   });
 });

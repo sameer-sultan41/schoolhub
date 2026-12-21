@@ -44,7 +44,10 @@ export function leadToStageValues(record: LeadRecord): LeadStageValues {
 
 /** The stage form -> the PATCH body. A reason goes only with `lost`; a cleared follow-up is
  * `null`. */
-export function buildLeadStageInput(values: LeadStageValues): LeadUpdateInput {
+export function buildLeadStageInput(
+  values: LeadStageValues,
+  _dirtyFields?: Readonly<Record<string, unknown>>,
+): LeadUpdateInput {
   const input: LeadUpdateInput = {
     stage: values.stage,
     next_follow_up_at: localInputToIso(values.next_follow_up_at),

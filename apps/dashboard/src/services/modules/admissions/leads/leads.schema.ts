@@ -39,7 +39,7 @@ export type LeadStageValues = z.infer<typeof leadStageSchema>;
  * lacks them. `campus_id` `""` leaves the campus to the campaign. */
 export function createConvertLeadSchema(
   messages: LeadFormMessages,
-  needs: { classId: boolean; applicantDob: boolean },
+  needs: { classId: boolean; applicantDob: boolean; needsCampus?: boolean },
 ) {
   return z
     .object({

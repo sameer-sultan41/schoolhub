@@ -94,7 +94,7 @@ function openCampaign(overrides: Parameters<typeof campaignRecord>[0] = {}) {
 
 beforeEach(() => {
   setUrl(`/admissions/applications/${APPLICATION_ID}`);
-  jest.resetAllMocks();
+  jest.clearAllMocks();
   mockFetchCurrentUser.mockResolvedValue(userWith());
   applications.fetchApplication.mockResolvedValue(applicationRecord());
   jest.mocked(Services.admissionCampaigns.fetchCampaign).mockResolvedValue(openCampaign());

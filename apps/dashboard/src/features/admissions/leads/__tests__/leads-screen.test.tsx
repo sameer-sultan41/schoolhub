@@ -1,7 +1,8 @@
 import type { AuthenticatedUser, PermissionKey } from "@schoolhub/types";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { localInputToIso } from "@/lib/helpers";
 import { ApiError, Services } from "@/services";
 import {
   CAMPAIGN_ID,
@@ -155,6 +156,50 @@ describe("lead stage", () => {
     });
   });
 
+  it("a stage change alone leaves the follow-up out of the request", async () => {
+    const user = renderScreen();
+
+    await user.click(await screen.findByRole("button", { name: "Update stage for Ali Raza" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("combobox", { name: "Stage" }));
+    await user.click(await screen.findByRole("option", { name: "Engaged" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(leads.updateLead).toHaveBeenCalledWith(LEAD_ID, { stage: "engaged" });
+    });
+  });
+
+  it("sends a follow-up the user changed, and null when they clear it", async () => {
+    const user = renderScreen();
+    await user.click(await screen.findByRole("button", { name: "Update stage for Ali Raza" }));
+    let dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Next follow-up"), {
+      target: { value: "2099-02-01T10:30" },
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(leads.updateLead).toHaveBeenLastCalledWith(
+        LEAD_ID,
+        expect.objectContaining({ next_follow_up_at: localInputToIso("2099-02-01T10:30") }),
+      );
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Update stage for Ali Raza" }));
+    dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Next follow-up"), { target: { value: "" } });
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(leads.updateLead).toHaveBeenLastCalledWith(
+        LEAD_ID,
+        expect.objectContaining({ next_follow_up_at: null }),
+      );
+    });
+  });
+
   it("offers no stage update or convert without the keys", async () => {
     mockFetchCurrentUser.mockResolvedValue(userWith());
     renderScreen();
@@ -221,6 +266,24 @@ describe("convert to application", () => {
       await within(dialog).findByText("This campus is outside your reach."),
     ).toBeInTheDocument();
     expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("asks for a campus before it calls the API for a school-wide campaign", async () => {
+    const user = renderScreen();
+    const dialog = await openConvert(user);
+
+    await user.click(within(dialog).getByRole("button", { name: "Start application" }));
+
+    expect(await within(dialog).findByText("This field is required.")).toBeInTheDocument();
+    expect(leads.convertLead).not.toHaveBeenCalled();
+
+    // Positive control: with a campus picked the same dialog submits.
+    await user.click(within(dialog).getByRole("combobox", { name: "Campus" }));
+    await user.click(await screen.findByRole("option", { name: "Main Campus" }));
+    await user.click(within(dialog).getByRole("button", { name: "Start application" }));
+    await waitFor(() => {
+      expect(leads.convertLead).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("hides the campus picker for a campaign with its own campus", async () => {

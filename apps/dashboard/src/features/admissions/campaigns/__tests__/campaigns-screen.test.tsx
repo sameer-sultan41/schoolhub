@@ -216,6 +216,102 @@ describe("campaign form dialog", () => {
     });
   });
 
+  it("keeps Save disabled until something changes, and sends no request for an untouched form", async () => {
+    const user = renderForm();
+    const dialog = await screen.findByRole("dialog");
+    const save = within(dialog).getByRole("button", { name: "Save" });
+
+    expect(save).toBeDisabled();
+    await user.click(save);
+    expect(campaigns.updateCampaign).not.toHaveBeenCalled();
+
+    // Positive control: the same button works once a field is changed.
+    fireEvent.change(within(dialog).getByLabelText("End date"), {
+      target: { value: "2027-02-28" },
+    });
+    await waitFor(() => {
+      expect(save).toBeEnabled();
+    });
+  });
+
+  it("names a saved class as loading, not by its id, until the class list arrives", async () => {
+    let resolveAll: (value: { id: string; name: string }[]) => void = () => undefined;
+    jest.mocked(Services.schoolOrganization.fetchClasses).mockImplementation((params) =>
+      params?.isActive
+        ? Promise.resolve([])
+        : new Promise((resolve) => {
+            resolveAll = resolve;
+          }),
+    );
+    renderForm(campaignRecord({ target_class_ids: [CLASS_ID] }));
+    const dialog = await screen.findByRole("dialog");
+
+    expect(await within(dialog).findByRole("checkbox", { name: "Loading class…" })).toBeChecked();
+    expect(within(dialog).queryByText(new RegExp(CLASS_ID))).not.toBeInTheDocument();
+
+    resolveAll([{ id: CLASS_ID, name: "Class 3" }]);
+    expect(
+      await within(dialog).findByRole("checkbox", { name: "Class 3 (inactive)" }),
+    ).toBeChecked();
+  });
+
+  describe("an edit of the form builder's rows", () => {
+    it("sends the whole form when a row's question is edited", async () => {
+      const user = renderForm();
+      const dialog = await screen.findByRole("dialog");
+      const question = within(dialog).getByRole("textbox", { name: "Field 1 question" });
+      await user.clear(question);
+      await user.type(question, "School before");
+      await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+      await waitFor(() => {
+        expect(campaigns.updateCampaign).toHaveBeenCalledWith(CAMPAIGN_ID, {
+          form_schema: {
+            fields: [
+              { key: "previous_school", label: "School before", type: "text", required: false },
+            ],
+          },
+        });
+      });
+    });
+
+    it("sends the whole form when a row is added", async () => {
+      const user = renderForm();
+      const dialog = await screen.findByRole("dialog");
+      await user.click(within(dialog).getByRole("button", { name: "Add field" }));
+      await user.type(within(dialog).getByRole("textbox", { name: "Field 2 key" }), "religion");
+      await user.type(
+        within(dialog).getByRole("textbox", { name: "Field 2 question" }),
+        "Religion",
+      );
+      await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+      await waitFor(() => {
+        expect(campaigns.updateCampaign).toHaveBeenCalledWith(CAMPAIGN_ID, {
+          form_schema: {
+            fields: [
+              { key: "previous_school", label: "Previous school", type: "text", required: false },
+              { key: "religion", label: "Religion", type: "text", required: false },
+            ],
+          },
+        });
+      });
+    });
+
+    it("sends an empty form when the only row is removed", async () => {
+      const user = renderForm();
+      const dialog = await screen.findByRole("dialog");
+      await user.click(within(dialog).getByRole("button", { name: "Remove field 1" }));
+      await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+      await waitFor(() => {
+        expect(campaigns.updateCampaign).toHaveBeenCalledWith(CAMPAIGN_ID, {
+          form_schema: { fields: [] },
+        });
+      });
+    });
+  });
+
   describe("field builder enforces key pattern and 30 max", () => {
     it("refuses a key that is not lower-case snake_case", async () => {
       const user = renderForm();
