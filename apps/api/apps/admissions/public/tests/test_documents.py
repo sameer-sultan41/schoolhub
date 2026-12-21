@@ -538,6 +538,37 @@ class UploadBudgetTests(PublicDocumentCase):
 
         self.assertEqual(statuses, [201, 201, 429])
 
+    def test_refused_uploads_leave_the_schools_bucket_untouched(self) -> None:
+        cache.clear()
+        refusals = (
+            ({"document_type": "other"}, {}),  # no title: 400
+            ({"mime_type": "text/html"}, {}),  # type not allowed: 422
+            ({}, {"PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL": 100}),  # over the budget: 409
+        )
+        with mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="2/hour"):
+            refused = []
+            for n, (overrides, conf) in enumerate(refusals):
+                with override_settings(**conf):
+                    body = self.file_body(**overrides)
+                    refused.append(
+                        self.post_presign(body=body, REMOTE_ADDR=f"10.0.2.{n}").status_code
+                    )
+            accepted = [self.post_presign(REMOTE_ADDR=f"10.0.3.{n}").status_code for n in range(3)]
+
+        self.assertEqual(refused, [400, 422, 409])
+        self.assertEqual(accepted, [201, 201, 429])
+
+    def test_a_throttled_presign_leaves_no_slot_or_pending_file(self) -> None:
+        cache.clear()
+        with mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="1/hour"):
+            self.post_presign(REMOTE_ADDR="10.0.4.1")
+            throttled = self.post_presign(REMOTE_ADDR="10.0.4.2")
+
+        self.assertEqual(throttled.status_code, 429)
+        with tenant_context(self.tenant.id):
+            self.assertEqual(ApplicationDocumentUpload.objects.count(), 1)
+            self.assertEqual(File.objects.filter(status=FileStatus.PENDING).count(), 1)
+
     def test_another_schools_bucket_is_not_spent(self) -> None:
         other = make_school("elsewhere")
         _, theirs = self.seeded(other)
