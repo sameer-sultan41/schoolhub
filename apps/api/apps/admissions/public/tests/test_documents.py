@@ -32,6 +32,7 @@ from apps.admissions.models import (
 from apps.admissions.public.tests.base import APPLICATION_URL, PLATFORM, make_school
 from apps.admissions.public.tests.test_applications import REQUEST_ID, PublicApplicationCase
 from core.files.models import File, FileStatus
+from core.files.services import create_upload
 from core.files.storage import NullPresigner
 from core.files.tasks import expire_tenant_pending_uploads
 from core.files.tests.test_storage import STORAGE
@@ -40,6 +41,7 @@ from core.tenancy.context import tenant_context
 DOCUMENTS_URL = f"{APPLICATION_URL}/documents"
 PRESIGNER = "core.files.services.get_presigner"
 PURPOSE = "admissions.application-document"
+ADMISSIONS_BUCKET = "core.api.throttling.PublicAdmissionsTenantThrottle"
 
 
 def confirm_url(upload_id) -> str:
@@ -451,6 +453,116 @@ class ConfirmTests(PublicDocumentCase):
             pending.refresh_from_db()
         self.assertIsNotNone(pending.deleted_at)
         swept.delete.assert_called_once_with(storage_key=pending.storage_key)
+
+
+class UploadBudgetTests(PublicDocumentCase):
+    """Anonymous uploads reserve storage, so they get their own cap and bucket (ADR-0043)."""
+
+    def post_presign(self, token=None, *, slug="greenfield", origin=None, body=None, **extra):
+        """A presign that leaves the throttle buckets alone (`presign` clears the cache)."""
+        headers = self.headers(
+            slug=slug,
+            origin=origin or "default",
+            captcha=None,
+            key=None,
+            token=token or self.token,
+            **extra,
+        )
+        return self.client.post(DOCUMENTS_URL, body or self.file_body(), format="json", **headers)
+
+    @override_settings(PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL=2000)
+    def test_the_pending_public_bytes_are_capped_per_school(self) -> None:
+        self.slot()
+        refused = self.presign()
+
+        self.assertEqual(refused.status_code, 409, refused.content)
+        self.assertEqual(self.code(refused), "public_upload_budget_exhausted")
+        with tenant_context(self.tenant.id):
+            self.assertEqual(ApplicationDocumentUpload.objects.count(), 1)
+            self.assertEqual(File.objects.filter(status=FileStatus.PENDING).count(), 1)
+
+    @override_settings(PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL=2000)
+    def test_another_applications_pending_bytes_count_toward_the_same_cap(self) -> None:
+        self.slot()
+        second = self.applied_token(applicant_name="Bilal Khan")
+
+        refused = self.presign(second)
+
+        self.assertEqual(self.code(refused), "public_upload_budget_exhausted")
+
+    @override_settings(PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL=2000)
+    def test_a_confirmed_or_swept_upload_frees_its_share(self) -> None:
+        self.confirmed()
+        pending = self.slot()
+        # The second is pending and holds the budget until the sweep removes it.
+        self.assertEqual(self.code(self.presign()), "public_upload_budget_exhausted")
+        self.sweep(pending)
+
+        self.assertEqual(self.presign().status_code, 201)
+
+    @override_settings(PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL=2000)
+    def test_a_staff_upload_succeeds_while_public_pending_is_at_its_cap(self) -> None:
+        self.slot()
+        self.assertEqual(self.code(self.presign()), "public_upload_budget_exhausted")
+
+        with tenant_context(self.tenant.id):
+            file, _ = create_upload(
+                tenant_id=self.tenant.id,
+                purpose=PURPOSE,
+                original_name="staff.pdf",
+                mime_type="application/pdf",
+                size_bytes=1234,
+                actor_id=uuid.uuid4(),
+            )
+
+        self.assertEqual(file.status, FileStatus.PENDING)
+
+    @override_settings(PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL=2000)
+    def test_staff_pending_bytes_do_not_use_the_public_budget(self) -> None:
+        with tenant_context(self.tenant.id):
+            create_upload(
+                tenant_id=self.tenant.id,
+                purpose=PURPOSE,
+                original_name="staff.pdf",
+                mime_type="application/pdf",
+                size_bytes=1234,
+                actor_id=uuid.uuid4(),
+            )
+
+        self.assertEqual(self.presign().status_code, 201)
+
+    def test_the_presign_spends_the_schools_admissions_bucket(self) -> None:
+        cache.clear()
+        with mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="2/hour"):
+            statuses = [self.post_presign(REMOTE_ADDR=f"10.0.0.{n}").status_code for n in range(3)]
+
+        self.assertEqual(statuses, [201, 201, 429])
+
+    def test_another_schools_bucket_is_not_spent(self) -> None:
+        other = make_school("elsewhere")
+        _, theirs = self.seeded(other)
+        cache.clear()
+        with mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="1/hour"):
+            mine = [self.post_presign(REMOTE_ADDR=f"10.0.0.{n}").status_code for n in range(2)]
+            elsewhere = self.post_presign(
+                theirs,
+                slug="elsewhere",
+                origin=f"https://elsewhere.{PLATFORM}",
+                body=self.file_body(document_type="other", title="Letter"),
+                REMOTE_ADDR="10.0.1.1",
+            )
+
+        self.assertEqual(mine, [201, 429])
+        self.assertEqual(elsewhere.status_code, 201, elsewhere.content)
+
+    def test_a_refused_presign_spends_nothing_when_the_token_is_unknown(self) -> None:
+        cache.clear()
+        with mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="1/hour"):
+            refused = self.post_presign("not-a-token", REMOTE_ADDR="10.0.0.1")
+            allowed = self.post_presign(REMOTE_ADDR="10.0.0.2")
+
+        self.assertEqual(refused.status_code, 404)
+        self.assertEqual(allowed.status_code, 201, allowed.content)
 
 
 class DocumentRouteRefusalTests(PublicDocumentCase):
