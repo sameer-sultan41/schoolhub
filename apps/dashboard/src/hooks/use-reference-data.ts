@@ -4,6 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 
 import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
+import {
+  LEAVE_TYPES_LIST_RESOURCE,
+  LEAVE_TYPES_QUERY_MODULE,
+} from "@/services/modules/leave-requests/leave-requests-constant";
 import { SCHOOL_ORGANIZATION_QUERY_MODULE } from "@/services/modules/school-organization/school-organization-constant";
 import {
   STAFF_QUERY_MODULE,
@@ -46,6 +50,24 @@ export function useDepartments({ enabled = true }: ReferenceDataOptions = {}) {
   return useQuery({
     queryKey: queryKeys.list(SCHOOL_ORGANIZATION_QUERY_MODULE, "departments"),
     queryFn: () => Services.dashboard.fetchDepartments(),
+    enabled,
+  });
+}
+
+/** Every designation; the staff form reads the same list under the same key. */
+export function useDesignations({ enabled = true }: ReferenceDataOptions = {}) {
+  return useQuery({
+    queryKey: queryKeys.list(STAFF_QUERY_MODULE, "designations"),
+    queryFn: () => Services.dashboard.fetchDesignations(),
+    enabled,
+  });
+}
+
+/** The whole leave-type catalogue, by name; the leave queue's type filter shares the key. */
+export function useLeaveTypeCatalogue({ enabled = true }: ReferenceDataOptions = {}) {
+  return useQuery({
+    queryKey: queryKeys.list(LEAVE_TYPES_QUERY_MODULE, LEAVE_TYPES_LIST_RESOURCE),
+    queryFn: () => Services.leaveRequests.fetchLeaveTypes(),
     enabled,
   });
 }

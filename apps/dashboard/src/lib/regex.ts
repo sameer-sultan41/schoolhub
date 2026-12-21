@@ -39,4 +39,10 @@ export const Regex = {
   HEX_COLOR: /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/,
   /** Letters only, e.g. an ISO 4217 currency code. */
   LETTERS: /^[A-Za-z]+$/,
+  /** A whole number from 0 up, with no sign or decimals — e.g. a notice period in days. */
+  NON_NEGATIVE_INTEGER: /^\d+$/,
+  /** Days in whole or half steps, unsigned (`12`, `7.5`) — a leave quota or carry cap. */
+  HALF_DAYS: /^\d+(?:\.[05])?$/,
+  /** Days in whole or half steps, optionally negative (`-1.5`) — a balance adjustment. */
+  SIGNED_HALF_DAYS: /^-?\d+(?:\.[05])?$/,
 } as const;

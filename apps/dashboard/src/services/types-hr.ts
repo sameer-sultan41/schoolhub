@@ -3,7 +3,23 @@
  * from `./types` so both stay under the 400-line cap.
  */
 
-export type { LeaveBalanceRecord } from "./modules/leave-balances";
+export type { HrSettings, HrSettingsUpdate, LeaveYearBasis } from "./modules/hr-settings";
+export type {
+  LeaveBalanceAdjustInput,
+  LeaveBalanceAdjustmentRecord,
+  LeaveBalancePageQuery,
+  LeaveBalanceRecord,
+  YearCloseResult,
+} from "./modules/leave-balances";
+export type {
+  ApproverRoleRecord,
+  ChainStep,
+  ChainStepFormValue,
+  LeavePolicyInput,
+  LeavePolicyPageQuery,
+  LeavePolicyRecord,
+} from "./modules/leave-policies";
+export type { LeaveAppliesTo, LeaveTypeInput, LeaveTypePageQuery } from "./modules/leave-types";
 export type {
   StaffLeaveAdminDecisionInput,
   StaffLeaveApprovalRecord,

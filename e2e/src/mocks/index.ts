@@ -29,6 +29,7 @@ export * from "./domains/attendance-staff-reports-store";
 export * from "./domains/attendance-staff-reports";
 export * from "./domains/attendance-reports-import";
 export * from "./domains/hr-approvals";
+export * from "./domains/hr-config";
 export * from "./domains/communication-store";
 export * from "./domains/communication";
 export * from "./domains/communication-publishing";

@@ -2872,7 +2872,11 @@
   "hr": {
     "nav": {
       "label": "HR sections",
-      "approvals": "Approvals"
+      "approvals": "Approvals",
+      "balances": "Leave balances",
+      "leaveTypes": "Leave types",
+      "leavePolicies": "Leave policies",
+      "settings": "HR settings"
     },
     "approvals": {
       "title": "Leave approvals",
@@ -3020,6 +3024,255 @@
           "notReached": "Not reached"
         }
       }
+    },
+    "config": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "yes": "Yes",
+      "no": "No",
+      "status": "Status",
+      "editRow": "Edit {name}",
+      "removeRow": "Remove {name}",
+      "required": "This field is required.",
+      "wholeNumber": "Enter a whole number.",
+      "halfDays": "Enter days in whole or half steps, such as 12 or 7.5.",
+      "isActive": "Active",
+      "search": "Search",
+      "clearSearch": "Clear search",
+      "all": "All",
+      "noMatches": "Nothing matches these filters",
+      "noMatchesDescription": "Change or clear the filters to see more.",
+      "removed": "{name} was removed.",
+      "removeTitle": "Remove {name}?",
+      "removeDescription": "Past leave requests keep this type. It can no longer be chosen for new ones.",
+      "remove": "Remove",
+      "leaveType": "Leave type",
+      "allLeaveTypes": "All leave types"
+    },
+    "leaveTypes": {
+      "title": "Leave types",
+      "summary": "The kinds of leave staff and students can request, whether each is paid, and the longest run allowed.",
+      "actions": {
+        "create": "Add leave type"
+      },
+      "saved": "Leave type saved.",
+      "noLimit": "No limit",
+      "fields": {
+        "name": "Name",
+        "code": "Code",
+        "appliesTo": "Applies to",
+        "isPaid": "Paid",
+        "maxConsecutiveDays": "Longest run (days)",
+        "requiresAttachment": "Needs an attachment"
+      },
+      "appliesTo": {
+        "staff": "Staff",
+        "student": "Students",
+        "both": "Staff and students"
+      },
+      "form": {
+        "createTitle": "Add leave type",
+        "editTitle": "Edit leave type",
+        "description": "A type that already has requests or policies keeps who it applies to.",
+        "maxConsecutiveHint": "Leave blank for no limit."
+      },
+      "list": {
+        "caption": "Leave types",
+        "pagination": "Leave types pages",
+        "loadError": "The leave types couldn't be loaded.",
+        "searchPlaceholder": "Search by name or code",
+        "emptyTitle": "No leave types yet",
+        "emptyDescription": "Add the kinds of leave your school offers."
+      }
+    },
+    "leavePolicies": {
+      "title": "Leave policies",
+      "summary": "How many days each kind of leave gives, to whom, from when, and who approves it.",
+      "actions": {
+        "create": "Add policy"
+      },
+      "saved": "Leave policy saved.",
+      "quota": "{days} days, {frequency}",
+      "accrual": {
+        "annual": "yearly",
+        "monthly": "monthly"
+      },
+      "effectiveRange": "{from} to {to}",
+      "effectiveOpen": "From {from}",
+      "chainSteps": "{count, plural, one {# step} other {# steps}}",
+      "chainDefault": "School default",
+      "fields": {
+        "name": "Name",
+        "annualQuotaDays": "Days per year",
+        "effective": "In effect",
+        "chain": "Approval chain",
+        "accrualFrequency": "Accrual",
+        "carryForwardMaxDays": "Carry forward up to (days)",
+        "minNoticeDays": "Notice needed (days)",
+        "effectiveFrom": "Effective from",
+        "effectiveTo": "Effective to",
+        "useDefaultChain": "Use the school's approval chain"
+      },
+      "staffTypes": {
+        "teaching": "Teaching",
+        "non_teaching": "Non-teaching"
+      },
+      "form": {
+        "createTitle": "Add leave policy",
+        "editTitle": "Edit leave policy",
+        "description": "Two active policies of one type can't cover the same people on the same dates.",
+        "endBeforeStart": "The end date can't be before the start date.",
+        "effectiveToHint": "Leave blank to keep it in effect.",
+        "useDefaultChainHint": "Turn off to set this policy's own approvers."
+      },
+      "applicability": {
+        "title": "Who it applies to",
+        "hint": "Tick none in a group to include everyone in it.",
+        "campuses": "Campuses",
+        "departments": "Departments",
+        "designations": "Designations",
+        "staffTypes": "Staff type",
+        "none": "None set up yet."
+      },
+      "list": {
+        "caption": "Leave policies",
+        "pagination": "Leave policies pages",
+        "loadError": "The leave policies couldn't be loaded.",
+        "searchPlaceholder": "Search by name",
+        "emptyTitle": "No leave policies yet",
+        "emptyDescription": "Add a policy to give staff a leave balance."
+      }
+    },
+    "chain": {
+      "label": "Approval steps, in order",
+      "kindLabel": "Step {position} approver",
+      "roleLabel": "Step {position} role",
+      "rolePlaceholder": "Choose a role",
+      "kinds": {
+        "reports_to": "Their manager",
+        "role": "A role",
+        "any": "Any approver"
+      },
+      "moveUp": "Move step {position} up",
+      "moveDown": "Move step {position} down",
+      "remove": "Remove step {position}",
+      "rolesUnavailable": "The roles couldn't be loaded, so a role step can't be chosen.",
+      "add": "Add step",
+      "invalid": "Give the chain 1 to 5 steps, with a role on every role step. Their manager can only be the first step."
+    },
+    "balances": {
+      "title": "Leave balances",
+      "summary": "Each staff member's days by leave type and leave year. Adjust a balance with a reason, or close an ended leave year.",
+      "period": "{from} to {to}",
+      "columns": {
+        "staff": "Staff member",
+        "leaveType": "Leave type",
+        "period": "Leave year",
+        "entitled": "Entitled",
+        "carried": "Carried",
+        "adjusted": "Adjusted",
+        "used": "Used",
+        "pending": "Pending",
+        "available": "Available"
+      },
+      "adjust": {
+        "action": "Adjust",
+        "rowLabel": "Adjust {name}'s balance",
+        "ownDisabled": "You can't adjust your own balance.",
+        "title": "Adjust {name}'s {type}",
+        "description": "{available} days available now. The change and its reason are kept in the audit log.",
+        "delta": "Change (days)",
+        "deltaHint": "Whole or half days; a minus sign takes days away, such as -1.5.",
+        "deltaInvalid": "Enter a change in whole or half days, not zero.",
+        "reason": "Reason",
+        "reasonRequired": "Give a reason for the change.",
+        "submit": "Adjust balance",
+        "saved": "{name}'s balance was adjusted."
+      },
+      "history": {
+        "action": "History",
+        "rowLabel": "{name}'s adjustment history",
+        "title": "Adjustments to {name}'s {type}",
+        "label": "Adjustments, newest first",
+        "loadError": "The adjustments couldn't be loaded.",
+        "empty": "This balance has never been adjusted.",
+        "delta": "{delta} days by {name}",
+        "unknownActor": "a removed user",
+        "beforeAfter": "Adjusted days: {before} → {after}"
+      },
+      "list": {
+        "caption": "Staff leave balances",
+        "pagination": "Leave balances pages",
+        "loadError": "The leave balances couldn't be loaded.",
+        "year": "Leave year",
+        "allYears": "All years",
+        "yearOption": "Starting {year}",
+        "noMatches": "Nothing matches these filters",
+        "noMatchesDescription": "Change or clear the filters to see more.",
+        "emptyTitle": "No leave balances yet",
+        "emptyDescription": "Balances open when a policy covers a staff member."
+      },
+      "yearClose": {
+        "action": "Close leave year",
+        "title": "Close a leave year",
+        "intro": "Carries each balance's unused days forward, up to its policy's limit, and opens the next year's balances. Running it again for the same year changes nothing.",
+        "yearEnd": "Last day of the leave year",
+        "yearEndRequired": "Choose the leave year's last day.",
+        "submit": "Close year",
+        "deferredTitle": "Year close deferred",
+        "deferredNoNextSession": "The next academic session hasn't been created yet, so there is no next leave year to carry days into. Create the session, then close the year again.",
+        "done": "{closed} balances closed; {carried} days carried forward.",
+        "failedCount": "{count, plural, one {# balance} other {# balances}} couldn't be closed. Run the close again.",
+        "overdrawn": "{count, plural, one {# balance starts} other {# balances start}} the new year short: more leave was taken than the year allowed.",
+        "failed": "The year close failed.",
+        "pollRefused": "The year close's progress can't be read. Check the balances later.",
+        "stalled": "The year close is taking longer than expected. It may still be running.",
+        "checkAgain": "Check again",
+        "running": "Closing the year…",
+        "queued": "Queued…"
+      }
+    },
+    "settings": {
+      "title": "HR settings",
+      "summary": "The leave year, the school's default approval chain, when a stuck step escalates, and the minimum staff on duty.",
+      "loadError": "The HR settings couldn't be loaded.",
+      "loading": "Loading the HR settings",
+      "readOnly": "You can view these settings but not change them.",
+      "saved": "HR settings saved.",
+      "leaveYear": "Leave year",
+      "leaveYearLocked": "The leave year rule is fixed once leave balances exist. Contact support to change it.",
+      "leaveYearNeedsSchoolKey": "Only someone who can edit the school settings can change the leave year.",
+      "basisLabel": "Leave year follows",
+      "basis": {
+        "session": "The academic session",
+        "fiscal": "A fixed start month"
+      },
+      "startMonth": "Starts in",
+      "months": {
+        "1": "January",
+        "2": "February",
+        "3": "March",
+        "4": "April",
+        "5": "May",
+        "6": "June",
+        "7": "July",
+        "8": "August",
+        "9": "September",
+        "10": "October",
+        "11": "November",
+        "12": "December"
+      },
+      "chain": "Default approval chain",
+      "useAnyApprover": "Any approver",
+      "useAnyApproverHint": "A policy without its own chain goes to anyone who can approve staff leave. Turn off to set steps.",
+      "chainSteps": "Steps",
+      "chainInvalid": "Give the chain 1 to 5 steps, with a role on every role step. Their manager can only be the first step.",
+      "escalationDays": "Escalate a stuck step after (days)",
+      "escalationHint": "A whole number of days, at least 1.",
+      "escalationInvalid": "Enter a whole number of days, at least 1.",
+      "coverageMinRatio": "Minimum staff on duty",
+      "coverageHint": "A share of a department, above 0 and up to 1 (0.5 is half).",
+      "coverageInvalid": "Enter a number above 0 and up to 1."
     }
   },
   "exams": {

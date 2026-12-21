@@ -1,7 +1,7 @@
 /**
  * The hr-leave paths (`apps/api/apps/hr_leave`), spread into `endpoints` (`./endpoints`); split
  * out so that file stays under the 400-line cap. Decisions and HR overrides are colon-actions on
- * the row; `:bulk-approve` is one on the collection.
+ * the row; `:bulk-approve` and `:year-close` are ones on the collection.
  */
 
 /** The row-level colon-actions an approver or HR takes on a staff leave request. */
@@ -16,8 +16,24 @@ export const hrEndpoints = {
       `/staff-leave-requests/${id}:${action}`,
     bulkApprove: "/staff-leave-requests:bulk-approve",
   },
+  /** One leave type, for HR's writes; the list is `endpoints.leaveTypes.list`. */
+  leaveType: {
+    detail: (id: string) => `/leave-types/${id}`,
+  },
+  /** `/leave-policies`: quota, accrual, carry-forward and the approval chain per leave type. */
+  leavePolicies: {
+    list: "/leave-policies",
+    detail: (id: string) => `/leave-policies/${id}`,
+    approverRoles: "/leave-policies/approver-roles",
+  },
   /** `/leave-balances`: one balance per staff member, leave type and leave year. */
   leaveBalances: {
+    list: "/leave-balances",
     detail: (id: string) => `/leave-balances/${id}`,
+    adjust: (id: string) => `/leave-balances/${id}:adjust`,
+    adjustments: (id: string) => `/leave-balances/${id}/adjustments`,
+    yearClose: "/leave-balances:year-close",
   },
+  /** `/hr-settings`: one row per school, so no id. */
+  hrSettings: "/hr-settings",
 } as const;
