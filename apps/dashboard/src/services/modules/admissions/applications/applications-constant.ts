@@ -22,3 +22,8 @@ export const APPLICATION_STATUSES = Object.keys(APPLICATION_STATUS_SET) as Appli
 
 /** `meta.duplicates` on a `:submit` response. */
 export const SUBMIT_DUPLICATES_META_KEY = "duplicates";
+
+/** The D8 transitions the API enforces; it exposes no list, so the client mirrors it. */
+export const APPLICATION_TRANSITIONS = Object.fromEntries(
+  APPLICATION_STATUSES.map((status) => [status, []]),
+) as unknown as Record<ApplicationStatus, ApplicationStatus[]>;
