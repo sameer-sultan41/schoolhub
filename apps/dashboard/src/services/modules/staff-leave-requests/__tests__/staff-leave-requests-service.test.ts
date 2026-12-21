@@ -1,16 +1,17 @@
 import type * as ApiClientModule from "@schoolhub/api-client";
 import type { ApiClientConfig } from "@schoolhub/api-client";
 
-import { ANNUAL_TYPE_ID, STAFF_ATTACHMENT_ID } from "@/test-fixtures/hr-leave";
 import {
+  ANNUAL_TYPE_ID,
   ASSIGNED_ELSEWHERE,
   bulkOutcome,
   NEW_ASSIGNEE_USER_ID,
   SECOND_STAFF_LEAVE_ID,
+  STAFF_ATTACHMENT_ID,
   STAFF_LEAVE_ID,
   staffLeavePage,
   staffLeaveRecord,
-} from "./staff-leave-requests-fixtures";
+} from "@/test-fixtures/hr-leave";
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();

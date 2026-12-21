@@ -4,6 +4,7 @@ import type {
   LeaveBalanceRecord,
   LeaveTypeRecord,
   StaffLeaveApprovalRecord,
+  StaffLeaveBulkOutcomeRecord,
   StaffLeaveRequestRecord,
 } from "@/services";
 
@@ -20,6 +21,14 @@ export const STUDENT_TYPE_ID = "66666666-aaaa-4bbb-8ccc-0000000000a3";
 export const BALANCE_ID = "22222222-aaaa-4bbb-8ccc-000000000001";
 export const MANAGER_USER_ID = "55555555-aaaa-4bbb-8ccc-0000000000b1";
 export const STAFF_ATTACHMENT_ID = "44444444-aaaa-4bbb-8ccc-0000000000b1";
+/** The approvals queue's second request (`secondQueuedLeaveRecord`). */
+export const SECOND_STAFF_LEAVE_ID = "99999999-aaaa-4bbb-8ccc-000000000004";
+export const CASUAL_TYPE_ID = "66666666-aaaa-4bbb-8ccc-000000000011";
+/** Someone a step can be reassigned to. */
+export const NEW_ASSIGNEE_USER_ID = "55555555-aaaa-4bbb-8ccc-000000000012";
+
+/** `eligibility.ASSIGNED_ELSEWHERE`, as a bulk item's refusal carries it. */
+export const ASSIGNED_ELSEWHERE = "This step is assigned to someone else.";
 
 /** One step of the chain: the person's manager, still waiting. */
 export function staffStep(
@@ -73,7 +82,59 @@ export function staffLeaveRecord(
   };
 }
 
-/** One offset page, as `fetchPage` returns it. */
+/** An approver's queue row: Hina's three days of casual leave, waiting on Farah at step 1. */
+export function queuedLeaveRecord(
+  overrides: Partial<StaffLeaveRequestRecord> = {},
+): StaffLeaveRequestRecord {
+  return staffLeaveRecord({
+    staff_name: "Hina Aslam",
+    subject_user_id: "55555555-aaaa-4bbb-8ccc-000000000020",
+    submitted_by: "55555555-aaaa-4bbb-8ccc-000000000020",
+    submitted_by_name: "Hina Aslam",
+    leave_type_id: CASUAL_TYPE_ID,
+    leave_type_name: "Casual leave",
+    start_date: "2026-12-14",
+    end_date: "2026-12-16",
+    days_count: "3.0",
+    approvals: [
+      staffStep({ id: "77777777-aaaa-4bbb-8ccc-000000000101", assignee_name: "Farah Javed" }),
+    ],
+    created_at: "2026-12-10T08:00:00Z",
+    updated_at: "2026-12-10T08:00:00Z",
+    ...overrides,
+  });
+}
+
+/** Bilal's one day, a second request in the same queue. */
+export function secondQueuedLeaveRecord(
+  overrides: Partial<StaffLeaveRequestRecord> = {},
+): StaffLeaveRequestRecord {
+  return queuedLeaveRecord({
+    id: SECOND_STAFF_LEAVE_ID,
+    staff_id: "33333333-aaaa-4bbb-8ccc-000000000002",
+    staff_name: "Bilal Ahmed",
+    employee_number: "EMP-0043",
+    subject_user_id: "55555555-aaaa-4bbb-8ccc-000000000021",
+    submitted_by: "55555555-aaaa-4bbb-8ccc-000000000021",
+    submitted_by_name: "Bilal Ahmed",
+    start_date: "2026-12-18",
+    end_date: "2026-12-18",
+    days_count: "1.0",
+    approvals: [
+      staffStep({ id: "77777777-aaaa-4bbb-8ccc-000000000102", assignee_name: "Farah Javed" }),
+    ],
+    ...overrides,
+  });
+}
+
+/** A bulk item's outcome. */
+export function bulkOutcome(
+  overrides: Partial<StaffLeaveBulkOutcomeRecord> = {},
+): StaffLeaveBulkOutcomeRecord {
+  return { id: STAFF_LEAVE_ID, outcome: "approved", code: null, message: null, ...overrides };
+}
+
+/** One page-numbered page, as `/staff-leave-requests` (`PageNumberPagination`) returns it. */
 export function staffLeavePage(
   items: StaffLeaveRequestRecord[],
   total = items.length,

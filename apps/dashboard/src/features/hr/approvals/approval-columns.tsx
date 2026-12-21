@@ -15,7 +15,7 @@ import {
 } from "@/services/modules/staff-leave-requests/staff-leave-requests-constant";
 import {
   canOverrideStaffLeave,
-  currentStaffLeaveStep,
+  currentStep,
   isOwnStaffLeave,
 } from "@/services/modules/staff-leave-requests/staff-leave-requests-helper";
 import { ApprovalRowActions, type ApprovalOverride } from "./approval-row-actions";
@@ -117,8 +117,7 @@ export function useApprovalColumns({
         id: APPROVALS_COLUMN_IDS.assignee,
         enableSorting: false,
         header: () => t("approvals.columns.assignee"),
-        cell: ({ row }) =>
-          currentStaffLeaveStep(row.original)?.assignee_name ?? t("approvals.unassigned"),
+        cell: ({ row }) => currentStep(row.original)?.assignee_name ?? t("approvals.unassigned"),
         meta: {
           headerTitle: t("approvals.columns.assignee"),
           skeleton: <Skeleton className="h-4 w-28" />,

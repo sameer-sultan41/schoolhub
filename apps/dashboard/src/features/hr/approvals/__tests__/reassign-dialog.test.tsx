@@ -3,11 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
 import { ApiError } from "@schoolhub/api-client";
-import {
-  NEW_ASSIGNEE_USER_ID,
-  STAFF_LEAVE_ID,
-  staffLeaveRecord,
-} from "@/services/modules/staff-leave-requests/__tests__/staff-leave-requests-fixtures";
+import { NEW_ASSIGNEE_USER_ID, queuedLeaveRecord, STAFF_LEAVE_ID } from "@/test-fixtures/hr-leave";
 import { renderWithProviders } from "@/test-utils";
 
 import { ReassignDialog } from "../reassign-dialog";
@@ -28,7 +24,7 @@ jest.mock("@/services", () =>
     .approvalsServicesMock(),
 );
 
-const request = staffLeaveRecord();
+const request = queuedLeaveRecord();
 
 function renderDialog() {
   const onOpenChange = jest.fn();
@@ -88,7 +84,7 @@ describe("ReassignDialog", () => {
       },
     ]);
     // Omar filed it on Hina's behalf: the server refuses both, so neither is offered.
-    const onBehalf = staffLeaveRecord({ submitted_by: NEW_ASSIGNEE_USER_ID });
+    const onBehalf = queuedLeaveRecord({ submitted_by: NEW_ASSIGNEE_USER_ID });
     renderWithProviders(<ReassignDialog open onOpenChange={jest.fn()} request={onBehalf} />);
     const user = userEvent.setup();
 

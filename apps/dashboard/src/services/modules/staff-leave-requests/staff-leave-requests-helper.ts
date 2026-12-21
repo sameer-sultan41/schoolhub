@@ -64,13 +64,6 @@ export function canOverrideStaffLeave(
   return canDecidePending(request, user, canManage) && !isOwnStaffLeave(request, user);
 }
 
-/** The step the request waits on, or `undefined` once it is decided. */
-export function currentStaffLeaveStep(
-  request: StaffLeaveRequestRecord,
-): StaffLeaveApprovalRecord | undefined {
-  return request.approvals.find((step) => step.level === request.current_approval_level);
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }

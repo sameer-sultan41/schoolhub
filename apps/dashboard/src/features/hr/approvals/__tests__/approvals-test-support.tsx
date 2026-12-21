@@ -4,10 +4,10 @@ import userEvent from "@testing-library/user-event";
 
 import { Services } from "@/services";
 import {
-  secondStaffLeaveRecord,
+  queuedLeaveRecord,
+  secondQueuedLeaveRecord,
   staffLeavePage,
-  staffLeaveRecord,
-} from "@/services/modules/staff-leave-requests/__tests__/staff-leave-requests-fixtures";
+} from "@/test-fixtures/hr-leave";
 import { lastArg, mocked } from "@/test-fixtures/list-screen";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { buildUser, renderWithClient, setUrl } from "@/test-utils";
@@ -47,9 +47,11 @@ export function stubApprovals() {
   jest.clearAllMocks();
   setUrl("/hr/approvals");
   asUser(MANAGER_KEYS);
-  fetchPage.mockResolvedValue(staffLeavePage([staffLeaveRecord(), secondStaffLeaveRecord()]));
+  fetchPage.mockResolvedValue(staffLeavePage([queuedLeaveRecord(), secondQueuedLeaveRecord()]));
   fetchDetail.mockImplementation((id) =>
-    Promise.resolve(id === staffLeaveRecord().id ? staffLeaveRecord() : secondStaffLeaveRecord()),
+    Promise.resolve(
+      id === queuedLeaveRecord().id ? queuedLeaveRecord() : secondQueuedLeaveRecord(),
+    ),
   );
 }
 

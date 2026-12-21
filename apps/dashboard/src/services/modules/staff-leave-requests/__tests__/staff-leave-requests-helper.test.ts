@@ -1,9 +1,13 @@
-import { staffLeaveRecord as ownLeaveRecord, staffStep } from "@/test-fixtures/hr-leave";
+import {
+  bulkOutcome,
+  SECOND_STAFF_LEAVE_ID,
+  staffLeaveRecord,
+  staffStep,
+} from "@/test-fixtures/hr-leave";
 import { buildUser } from "@/test-utils";
 
 import {
   canOverrideStaffLeave,
-  currentStaffLeaveStep,
   currentStep,
   isBulkItemDecided,
   isCancellable,
@@ -12,12 +16,6 @@ import {
   statusFilterToStaffStatus,
   toCoverageRisk,
 } from "../staff-leave-requests-helper";
-import {
-  bulkOutcome,
-  SECOND_STAFF_LEAVE_ID,
-  staffLeaveRecord,
-  staffLeaveStep,
-} from "./staff-leave-requests-fixtures";
 
 const hr = buildUser(["hr.leave-request.manage"]);
 
@@ -35,15 +33,6 @@ describe("staff-leave-requests-helper", () => {
     expect(canOverrideStaffLeave(onBehalf, hr, true)).toBe(false);
     expect(isOwnStaffLeave(onBehalf, hr)).toBe(true);
     expect(isOwnStaffLeave(staffLeaveRecord({ subject_user_id: null }), hr)).toBe(false);
-  });
-
-  it("finds the step the pointer is on", () => {
-    const second = staffLeaveStep({ id: "77777777-aaaa-4bbb-8ccc-000000000199", level: 2 });
-    const request = staffLeaveRecord({
-      current_approval_level: 2,
-      approvals: [staffLeaveStep({ decision: "approved" }), second],
-    });
-    expect(currentStaffLeaveStep(request)).toBe(second);
   });
 
   it("reads a coverage risk of the expected shape, and nothing from any other", () => {
@@ -84,22 +73,22 @@ const TODAY = "2099-03-09";
 
 describe("isCancellable", () => {
   it.each(["pending", "approved"] as const)("offers a %s request before its start", (status) => {
-    expect(isCancellable(ownLeaveRecord({ status }), TODAY)).toBe(true);
+    expect(isCancellable(staffLeaveRecord({ status }), TODAY)).toBe(true);
   });
 
   it("refuses on the start date itself, as the server does (start_date <= today)", () => {
-    expect(isCancellable(ownLeaveRecord({ start_date: TODAY }), TODAY)).toBe(false);
+    expect(isCancellable(staffLeaveRecord({ start_date: TODAY }), TODAY)).toBe(false);
   });
 
   it.each(["rejected", "cancelled"] as const)("refuses a %s request", (status) => {
-    expect(isCancellable(ownLeaveRecord({ status }), TODAY)).toBe(false);
+    expect(isCancellable(staffLeaveRecord({ status }), TODAY)).toBe(false);
   });
 });
 
 describe("currentStep", () => {
   it("finds the step at the request's pointer", () => {
     const second = staffStep({ id: "s2", level: 2, step_kind: "any", assignee_name: null });
-    const request = ownLeaveRecord({
+    const request = staffLeaveRecord({
       current_approval_level: 2,
       approvals: [staffStep({ decision: "approved" }), second],
     });
@@ -108,7 +97,7 @@ describe("currentStep", () => {
   });
 
   it("is null once the request is decided", () => {
-    expect(currentStep(ownLeaveRecord({ status: "approved" }))).toBeNull();
+    expect(currentStep(staffLeaveRecord({ status: "approved" }))).toBeNull();
   });
 });
 
