@@ -640,12 +640,10 @@ class PublicTrackingLinkTests(PublicApplicationCase):
         self.applied_token()
         number = self.application().application_no
         body = {"application_no": number, "guardian_email": "sara@example.test"}
-        with (
-            mock.patch("apps.admissions.public.application_views.send_tracking_link") as send,
-            self.captureOnCommitCallbacks(execute=False) as callbacks,
-        ):
-            self.assertEqual(self.request_link(body).status_code, 202)
-            queued_before_commit = send.delay.call_count
+        with mock.patch("apps.admissions.public.application_views.send_tracking_link") as send:
+            with self.captureOnCommitCallbacks(execute=False) as callbacks:
+                self.assertEqual(self.request_link(body).status_code, 202)
+                queued_before_commit = send.delay.call_count
             for callback in callbacks:
                 callback()
 
