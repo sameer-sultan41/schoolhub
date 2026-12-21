@@ -2,7 +2,12 @@ import type { ApiSchemas } from "@schoolhub/api-client";
 import { headers } from "next/headers";
 import { cache } from "react";
 import { hostTag, readJson } from "./api";
-import { TENANT_HOST_HEADER, TENANT_KIND_HEADER, TENANT_PATH_HEADER } from "./host";
+import {
+  isPlatformOnlyPath,
+  TENANT_HOST_HEADER,
+  TENANT_KIND_HEADER,
+  TENANT_PATH_HEADER,
+} from "./host";
 import { getPreviewToken } from "./preview";
 
 /**
@@ -116,6 +121,8 @@ export async function customDomainRedirectTarget(
   if (headerList.get(TENANT_KIND_HEADER) !== "subdomain") return null;
 
   const path = headerList.get(TENANT_PATH_HEADER) ?? "/";
+  // The apply and tracking pages work only on the platform subdomain (admissions D2b).
+  if (isPlatformOnlyPath(path)) return null;
   // Concatenated, never resolved with `new URL(path, base)`: a `//evil.example` path would
   // otherwise replace the host. Here it stays a path on the school's own domain.
   return `https://${domain}${path.startsWith("/") ? path : `/${path}`}`;
