@@ -25572,6 +25572,11 @@ components:
         staff_name:
           type: string
           readOnly: true
+        staff_user_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
         leave_type_id:
           type: string
           format: uuid
@@ -25637,6 +25642,7 @@ components:
       - period_start
       - staff_id
       - staff_name
+      - staff_user_id
       - updated_at
     LeaveBalanceAdjust:
       type: object

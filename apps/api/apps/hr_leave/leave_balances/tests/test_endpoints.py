@@ -111,6 +111,17 @@ class AdjustTests(BalanceTestCase):
         self.assertEqual(Decimal(entry.after["entitled_days"]), Decimal("14.0"))
         self.assertEqual(entry.after["reason"], "Opening balance")
 
+    def test_body_names_the_staff_members_user(self) -> None:
+        self.allow(VIEW)
+        own = self.make_staff(user_id=self.user.pk)
+        balance = self.make_balance(staff=own)
+
+        mine = self.client.get(f"{URL}/{balance.pk}").json()["data"]
+        unlinked = self.client.get(f"{URL}/{self.balance.pk}").json()["data"]
+
+        self.assertEqual(mine["staff_user_id"], str(self.user.pk))
+        self.assertIsNone(unlinked["staff_user_id"])
+
     def test_hr_cannot_adjust_own_balance(self) -> None:
         own = self.make_staff(user_id=self.user.pk)
         balance = self.make_balance(staff=own)

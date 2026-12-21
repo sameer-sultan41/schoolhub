@@ -268,6 +268,7 @@ describe("ApprovalsTable, as HR", () => {
       id: BALANCE_ID,
       staff_id: staffLeaveRecord().staff_id,
       staff_name: "Hina Aslam",
+      staff_user_id: null,
       leave_type_id: staffLeaveRecord().leave_type_id,
       leave_type_name: "Casual leave",
       leave_policy_id: "12121212-aaaa-4bbb-8ccc-000000000001",

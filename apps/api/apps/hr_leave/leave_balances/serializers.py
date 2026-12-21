@@ -21,6 +21,8 @@ MAX_REASON_LENGTH = 500
 class LeaveBalanceSerializer(serializers.ModelSerializer):
     staff_id = serializers.UUIDField(read_only=True)
     staff_name = serializers.CharField(source="staff.full_name", read_only=True)
+    # The staff member's user, so a client can disable `:adjust` on the viewer's own balance.
+    staff_user_id = serializers.UUIDField(source="staff.user_id", read_only=True, allow_null=True)
     leave_type_id = serializers.UUIDField(read_only=True)
     leave_type_name = serializers.CharField(source="leave_type.name", read_only=True)
     leave_policy_id = serializers.UUIDField(read_only=True)
@@ -32,6 +34,7 @@ class LeaveBalanceSerializer(serializers.ModelSerializer):
             "id",
             "staff_id",
             "staff_name",
+            "staff_user_id",
             "leave_type_id",
             "leave_type_name",
             "leave_policy_id",

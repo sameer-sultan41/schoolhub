@@ -11780,6 +11780,8 @@ export interface components {
             readonly staff_id: string;
             readonly staff_name: string;
             /** Format: uuid */
+            readonly staff_user_id: string | null;
+            /** Format: uuid */
             readonly leave_type_id: string;
             readonly leave_type_name: string;
             /** Format: uuid */
