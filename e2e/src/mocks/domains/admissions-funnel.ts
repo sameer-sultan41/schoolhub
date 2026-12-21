@@ -219,7 +219,15 @@ export function admissionsFunnelModule(options: AdmissionsFunnelOptions = {}): M
       const application = applications.find(
         (item) => item["id"] === request.params["applicationId"],
       );
-      return application ? ok(application) : fail(404, "Not found.");
+      // The detail's server-computed fields: a fresh draft may be submitted or withdrawn.
+      return application
+        ? ok({
+            ...application,
+            allowed_actions: ["submit", "withdraw", "reissue_token"],
+            missing: [],
+            submit_requires_override: false,
+          })
+        : fail(404, "Not found.");
     });
     api.get("/admission-campaigns/:campaignId", (request) => {
       const campaign = campaigns.find((item) => item.id === request.params["campaignId"]);

@@ -31,6 +31,7 @@ export type {
 } from "./modules/admissions/leads";
 export type {
   ApplicationChannel,
+  ApplicationDetailRecord,
   ApplicationInput,
   ApplicationQuery,
   ApplicationRecord,
@@ -38,6 +39,7 @@ export type {
   ApplicationUpdateInput,
   IssuedToken,
   ReviewApplicationInput,
+  SubmitApplicationInput,
   SubmittedApplication,
   WithdrawApplicationInput,
 } from "./modules/admissions/applications";

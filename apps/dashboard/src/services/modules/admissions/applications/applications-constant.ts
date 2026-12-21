@@ -26,33 +26,11 @@ export const APPLICATION_STATUSES = Object.keys(APPLICATION_STATUS_SET) as Appli
 /** `meta.duplicates` on a `:submit` response. */
 export const SUBMIT_DUPLICATES_META_KEY = "duplicates";
 
-/** The D8 transitions the API enforces (`apps/admissions/applications/transitions.py`); it
- * exposes no list, so the client mirrors it. */
-export const APPLICATION_TRANSITIONS: Readonly<
-  Record<ApplicationStatus, readonly ApplicationStatus[]>
-> = {
-  draft: ["submitted", "withdrawn"],
-  submitted: ["under_review", "withdrawn"],
-  under_review: ["documents_pending", "interview_scheduled", "decision_pending", "withdrawn"],
-  documents_pending: ["under_review", "withdrawn"],
-  interview_scheduled: ["under_review", "withdrawn"],
-  decision_pending: ["under_review", "accepted", "rejected", "waitlisted", "withdrawn"],
-  accepted: ["enrolled", "offer_lapsed", "withdrawn"],
-  rejected: [],
-  waitlisted: ["decision_pending", "withdrawn"],
-  withdrawn: [],
-  enrolled: [],
-  offer_lapsed: [],
-};
+/** `SubmitApplication.override_reason`'s length. */
+export const APPLICATION_OVERRIDE_REASON_MAX = 500;
 
-/** The statuses `:review` starts from. */
-export const APPLICATION_REVIEWABLE_STATUSES: readonly ApplicationStatus[] = [
-  "submitted",
-  "documents_pending",
-];
-
-/** The applicant's tracking page on the school's subdomain (the token follows in the fragment). */
-export const ADMISSIONS_TRACKING_PATH = "/admissions/track";
+/** The fields a server refusal on a late `:submit` may name. */
+export const APPLICATION_OVERRIDE_ERROR_FIELDS = ["override_reason"] as const;
 
 /** `WithdrawApplication.reason`'s length. */
 export const APPLICATION_WITHDRAW_REASON_MAX = 500;
@@ -99,12 +77,3 @@ export const APPLICATIONS_URL_FILTERS = {
     isValid: (value: string) => value === FILTER_ALL || Regex.UUID.test(value),
   },
 };
-
-/** The application fields that must be filled before a decision (module doc §11). */
-export const APPLICATION_REQUIRED_FIELDS = [
-  "applicant_name",
-  "applicant_dob",
-  "guardian_name",
-  "guardian_phone",
-  "class_id",
-] as const;

@@ -16,8 +16,8 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { foldUnknownFieldErrors, NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
 import { hasPermission } from "@/lib/permissions";
-import { Services, type ApplicationRecord, type SubmittedApplication } from "@/services";
-import { availableApplicationActions } from "@/services/modules/admissions/applications/applications-helper";
+import { Services, type ApplicationDetailRecord, type SubmittedApplication } from "@/services";
+import { parseAllowedActions } from "@/services/modules/admissions/applications/applications-helper";
 import { ADMISSIONS_QUERY_MODULE } from "@/services/shared/admissions";
 import { DraftDecisionDialog } from "./draft-decision-dialog";
 import { LateSubmitDialog } from "./late-submit-dialog";
@@ -27,30 +27,19 @@ import { WithdrawApplicationDialog } from "./withdraw-application-dialog";
 type OpenDialog = "withdraw" | "late" | "reissue" | "decision" | null;
 
 export interface ApplicationHeaderProps {
-  application: ApplicationRecord;
+  application: ApplicationDetailRecord;
   /** The campaign's name; none while it loads or when the viewer may not read campaigns. */
   campaignName?: string;
-  /** Whether the actions may render: false until what they depend on has loaded. */
-  actionsReady: boolean;
-  /** The campaign is closed to applications today. */
-  isLate: boolean;
-  /** Nothing is missing, so a decision may be drafted. */
-  isComplete: boolean;
 }
 
 /**
- * The application's title, status and the actions its state and the viewer's keys allow.
- * Submit, withdraw, review and the tracking link need `admissions.application.update`; drafting
- * a decision needs `admissions.decision.create` and a complete application. A late submit asks a
- * campaign manager for the override and is blocked, with the reason, for anyone else.
+ * The application's title, status and the actions the server lists (`allowed_actions`) that the
+ * viewer's keys allow. Submit, withdraw, review and the tracking link need
+ * `admissions.application.update`; drafting a decision needs `admissions.decision.create` and
+ * nothing missing. A submit the server says is late asks a campaign manager for the override
+ * and is blocked, with the reason, for anyone else.
  */
-export function ApplicationHeader({
-  application,
-  campaignName,
-  actionsReady,
-  isLate,
-  isComplete,
-}: ApplicationHeaderProps) {
+export function ApplicationHeader({ application, campaignName }: ApplicationHeaderProps) {
   const t = useTranslations("admissions.applications");
   const tErrors = useTranslations("errors");
   const { data: user } = useCurrentUser();
@@ -62,7 +51,9 @@ export function ApplicationHeader({
   const canUpdate = hasPermission(user, "admissions.application.update");
   const canOverride = hasPermission(user, "admissions.campaign.update");
   const canDecide = hasPermission(user, "admissions.decision.create");
-  const actions = new Set(availableApplicationActions(application.status));
+  const isLate = application.submit_requires_override;
+  const isComplete = application.missing.length === 0;
+  const actions = new Set(parseAllowedActions(application.allowed_actions));
 
   function handleSubmitted(result: SubmittedApplication) {
     invalidateAdmissions();
@@ -71,7 +62,7 @@ export function ApplicationHeader({
   }
 
   const submit = useMutation({
-    mutationFn: () => Services.applications.submitApplication(application.id),
+    mutationFn: () => Services.applications.submitApplication(application.id, {}),
     onSuccess: handleSubmitted,
     onError: (error) => {
       setActionError(
@@ -123,12 +114,12 @@ export function ApplicationHeader({
               {t("actions.backToList")}
             </Link>
           </Button>
-          {actionsReady && canUpdate && actions.has("submit") && (
+          {canUpdate && actions.has("submit") && (
             <Button onClick={onSubmitClick} disabled={lateBlocked || submit.isPending}>
               {t("actions.submit")}
             </Button>
           )}
-          {actionsReady && canUpdate && actions.has("review") && (
+          {canUpdate && actions.has("review") && (
             <Button
               onClick={() => {
                 setActionError(null);
@@ -139,7 +130,7 @@ export function ApplicationHeader({
               {t("actions.review")}
             </Button>
           )}
-          {actionsReady && canDecide && actions.has("draftDecision") && isComplete && (
+          {canDecide && actions.has("draftDecision") && isComplete && (
             <Button
               onClick={() => {
                 setDialog("decision");
@@ -148,7 +139,7 @@ export function ApplicationHeader({
               {t("actions.draftDecision")}
             </Button>
           )}
-          {actionsReady && canUpdate && actions.has("reissueToken") && (
+          {canUpdate && actions.has("reissueToken") && (
             <Button
               variant="outline"
               onClick={() => {
@@ -158,7 +149,7 @@ export function ApplicationHeader({
               {t("actions.reissue")}
             </Button>
           )}
-          {actionsReady && canUpdate && actions.has("withdraw") && (
+          {canUpdate && actions.has("withdraw") && (
             <Button
               variant="outline"
               onClick={() => {
@@ -171,7 +162,7 @@ export function ApplicationHeader({
         </ToolbarActions>
       </Toolbar>
       <div className="space-y-4 pb-5">
-        {actionsReady && canUpdate && actions.has("submit") && lateBlocked && (
+        {canUpdate && actions.has("submit") && lateBlocked && (
           <Alert variant="warning">
             <AlertDescription>{t("late.blocked")}</AlertDescription>
           </Alert>

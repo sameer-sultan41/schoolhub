@@ -21,6 +21,7 @@ export const ApplicationsService = {
 };
 export type {
   ApplicationChannel,
+  ApplicationDetailRecord,
   ApplicationInput,
   ApplicationQuery,
   ApplicationRecord,
@@ -28,6 +29,7 @@ export type {
   ApplicationUpdateInput,
   IssuedToken,
   ReviewApplicationInput,
+  SubmitApplicationInput,
   SubmittedApplication,
   WithdrawApplicationInput,
 } from "./applications-type";

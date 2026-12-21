@@ -1614,7 +1614,7 @@
         "decision": "Decision"
       },
       "page": {
-        "notFound": "The application couldn't be loaded.",
+        "notFound": "This application doesn't exist or isn't in your school.",
         "notFoundDescription": "It may have been removed, or the link is wrong.",
         "loadError": "The application couldn't be loaded."
       },
@@ -1671,8 +1671,8 @@
       },
       "late": {
         "title": "Submit a late application",
-        "description": "The campaign is closed to applications. Submitting now overrides the campaign window.",
-        "override": "Override the closed campaign window",
+        "description": "The campaign is closed to applications. Submitting now overrides the campaign window; the reason is kept in the audit log.",
+        "reason": "Reason for the late submission",
         "confirm": "Submit late application",
         "submitting": "Submitting",
         "blocked": "This campaign is closed to applications. Only a campaign manager can submit late."
@@ -1687,7 +1687,6 @@
         "oldStopped": "The old link stops working.",
         "linkLabel": "Tracking link",
         "qrTitle": "QR code for the tracking link",
-        "noSchoolAddress": "The school's web address isn't known, so the link can't be built.",
         "copy": "Copy link",
         "copied": "Link copied.",
         "copyFailed": "The link couldn't be copied.",

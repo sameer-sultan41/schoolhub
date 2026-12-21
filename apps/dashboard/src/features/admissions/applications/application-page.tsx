@@ -19,17 +19,12 @@ import { Paths } from "@/config/paths";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { HTTP_STATUS_NOT_FOUND } from "@/lib/constants";
 import { resolveErrorMessage } from "@/lib/error-message";
-import { todayIsoDate } from "@/lib/helpers";
 import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
 import { ApiError, Services } from "@/services";
 import { APPLICATION_DOCUMENTS_RESOURCE } from "@/services/modules/admissions/application-documents/application-documents-constant";
 import { APPLICATIONS_RESOURCE } from "@/services/modules/admissions/applications/applications-constant";
-import {
-  availableApplicationActions,
-  isCampaignLate,
-  missingApplicationItems,
-} from "@/services/modules/admissions/applications/applications-helper";
+import { parseMissingItems } from "@/services/modules/admissions/applications/applications-helper";
 import { CAMPAIGNS_RESOURCE } from "@/services/modules/admissions/campaigns/campaigns-constant";
 import { ADMISSIONS_CHILD_PAGE_SIZE, ADMISSIONS_QUERY_MODULE } from "@/services/shared/admissions";
 import { ApplicationDecisionTab } from "./application-decision-tab";
@@ -41,8 +36,8 @@ import { ApplicationOverviewTab } from "./application-overview-tab";
 
 /**
  * One application: its header and actions, what is still missing before a decision, and the
- * Overview, Documents, Interviews and Decision tabs. The actions wait for the campaign and the
- * documents, which decide a late submit and the missing-items check.
+ * Overview, Documents, Interviews and Decision tabs. The actions and the checklist come from the
+ * application read itself; the campaign only names things.
  */
 export function ApplicationPage({ applicationId }: { applicationId: string }) {
   const t = useTranslations("admissions.applications");
@@ -113,28 +108,14 @@ export function ApplicationPage({ applicationId }: { applicationId: string }) {
 
   const campaign = campaignQuery.data;
   const documents = documentsQuery.data?.items;
-  const settled =
-    (campaignQuery.isSuccess || campaignQuery.isError) &&
-    (documentsQuery.isSuccess || documentsQuery.isError);
-  const isLate = campaign !== undefined && isCampaignLate(campaign, todayIsoDate());
-  const canDecide = availableApplicationActions(application.status).includes("draftDecision");
-  const missing =
-    canDecide && campaign !== undefined && documents !== undefined
-      ? missingApplicationItems({ application, campaign, documents })
-      : [];
+  const missing = parseMissingItems(application.missing, campaign?.form_schema);
   const canViewInterviews = hasPermission(user, "admissions.interview.view");
   const canViewDecisions = hasPermission(user, "admissions.decision.view");
 
   return (
     <>
-      <ApplicationHeader
-        application={application}
-        campaignName={campaign?.name}
-        actionsReady={settled}
-        isLate={isLate}
-        isComplete={missing.length === 0}
-      />
-      {settled && missing.length > 0 && <ApplicationMissingCard items={missing} />}
+      <ApplicationHeader application={application} campaignName={campaign?.name} />
+      {missing.length > 0 && <ApplicationMissingCard items={missing} />}
       <Tabs defaultValue="overview">
         <TabsList>
           <TabsTrigger value="overview">{t("tabs.overview")}</TabsTrigger>

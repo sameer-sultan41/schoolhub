@@ -1,15 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
-import { Checkbox, Label } from "@schoolhub/ui";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
+import { FormTextField } from "@/components/form-text-field";
 import { useAdmissionsFormMessages } from "@/features/admissions/use-admissions-form-messages";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { Services } from "@/services";
 import type { SubmittedApplication } from "@/services";
+import {
+  APPLICATION_OVERRIDE_ERROR_FIELDS,
+  APPLICATION_OVERRIDE_REASON_MAX,
+} from "@/services/modules/admissions/applications/applications-constant";
+import {
+  createLateSubmitSchema,
+  type LateSubmitValues,
+} from "@/services/modules/admissions/applications/applications.schema";
 
 export interface LateSubmitDialogProps {
   open: boolean;
@@ -19,9 +28,9 @@ export interface LateSubmitDialogProps {
 }
 
 /**
- * Submits an application to a campaign that no longer takes them. A campaign manager must
- * tick the override first: the API takes no reason for it, so the tick is the whole record of
- * the decision. Mounted only while open, and only for a holder of `admissions.campaign.update`.
+ * Submits an application to a campaign that no longer takes them. The campaign manager gives a
+ * reason, which the server keeps in the override's audit entry. Mounted only while open, and
+ * only for a holder of `admissions.campaign.update`.
  */
 export function LateSubmitDialog({
   open,
@@ -31,13 +40,19 @@ export function LateSubmitDialog({
 }: LateSubmitDialogProps) {
   const t = useTranslations("admissions.applications.late");
   const messages = useAdmissionsFormMessages();
-  const [override, setOverride] = useState(false);
-  const form = useForm<Record<string, never>>({ defaultValues: {} });
+  const schema = useMemo(() => createLateSubmitSchema(messages), [messages]);
+  const form = useForm<LateSubmitValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { override_reason: "" },
+  });
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
-    mutationFn: () => Services.applications.submitApplication(applicationId),
-    knownFields: [],
+    mutationFn: (values: LateSubmitValues) =>
+      Services.applications.submitApplication(applicationId, {
+        override_reason: values.override_reason,
+      }),
+    knownFields: APPLICATION_OVERRIDE_ERROR_FIELDS,
     onSuccess: (result) => {
       onSubmitted(result);
       onOpenChange(false);
@@ -57,18 +72,14 @@ export function LateSubmitDialog({
       isPending={isPending}
       submittingLabel={t("submitting")}
       submitLabel={t("confirm")}
-      submitDisabled={!override}
+      submitDisabled={form.watch("override_reason").trim() === ""}
     >
-      <div className="flex items-center gap-2">
-        <Checkbox
-          id="late-submit-override"
-          checked={override}
-          onCheckedChange={(checked) => {
-            setOverride(checked === true);
-          }}
-        />
-        <Label htmlFor="late-submit-override">{t("override")}</Label>
-      </div>
+      <FormTextField
+        form={form}
+        name="override_reason"
+        label={t("reason")}
+        maxLength={APPLICATION_OVERRIDE_REASON_MAX}
+      />
     </FormDialogLayout>
   );
 }
