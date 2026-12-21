@@ -37,7 +37,7 @@ A school's site is created on its first CMS write (`ensure_default_site`, from `
 | Departments (`/departments`) | DepartmentsGrid | School organisation (`show_on_website` departments) |
 | Teachers (`/teachers`) | TeachersGrid | Staff module (opt-in published profiles only) |
 | Classes (`/classes`) | ClassesList | School organisation (`show_on_website` classes) |
-| Admissions (`/admissions`) | AdmissionsCTA | CMS; a ContactForm set to `admission_enquiry` posts an enquiry |
+| Admissions (`/admissions`) | AdmissionsCTA, ApplicationForm | CMS; a ContactForm set to `admission_enquiry` posts an enquiry |
 | Contact (`/contact`) | ContactForm | CMS + the public contact endpoint |
 
 **Section types** (theme `default` v1.0.0, declared in `apps/api/apps/website_cms/themes/default.json`; any page may use any of them): `hero`, `about_school`, `principal_message`, `departments_grid`, `teachers_grid`, `classes_list`, `admissions_cta`, `events_list`, `news_list`, `notice_board` (communication notices flagged for the website), `gallery`, `contact_form`, `application_form` (the online admission application: the campaign's own form, a draft saved per browser tab, one Turnstile-guarded submit; on a school's custom domain it links to the platform subdomain instead, admissions D2b), `rich_text` (a block document: paragraphs, headings, lists, quotes and images, so no markup is ever stored) and `faq` (question and answer pairs, rendered as native `<details>` disclosures).
