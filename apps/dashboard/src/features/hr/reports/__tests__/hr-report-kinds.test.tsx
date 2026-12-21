@@ -11,7 +11,12 @@ import {
   lopReportRow,
 } from "@/services/modules/hr-reports/__tests__/hr-reports-fixtures";
 
-import { renderHrReports, runHrReport, stubHrReportServices } from "./hr-reports-test-support";
+import {
+  asUser,
+  renderHrReports,
+  runHrReport,
+  stubHrReportServices,
+} from "./hr-reports-test-support";
 
 jest.mock("next/navigation", () => {
   const testUtils = jest.requireActual<{ createNavigationMock: () => unknown }>("@/test-utils");
@@ -72,6 +77,21 @@ describe("HR report kinds", () => {
     await user.click(screen.getByRole("tab", { name: "Leave balances" }));
 
     expect(mockedRouter().push).toHaveBeenCalledWith(`/hr/reports/leave-balance?${RANGE}`);
+  });
+
+  it.each([
+    ["neither key", [], false],
+    ["hr.staff-history.view alone", ["hr.staff-history.view"], false],
+    ["staff.staff.view alone", ["staff.staff.view"], false],
+    ["both keys", ["hr.staff-history.view", "staff.staff.view"], true],
+  ] as const)("offers the staff history tab to a viewer with %s", async (_label, keys, shown) => {
+    stubHrReportServices(`/hr/reports/leave-register?${RANGE}`);
+    asUser(...keys);
+    runHrReport.mockResolvedValue({ kind: "leave-register", rows: [leaveRegisterRow()] });
+    await renderHrReports();
+
+    expect(screen.getByRole("tab", { name: "Leave register" })).toBeInTheDocument();
+    expect(screen.queryAllByRole("tab", { name: "Staff history" })).toHaveLength(shown ? 1 : 0);
   });
 
   it("runs the same report again when Run is pressed on it", async () => {

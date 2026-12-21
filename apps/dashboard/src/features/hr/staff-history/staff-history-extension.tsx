@@ -9,10 +9,8 @@ import {
 } from "@/features/staff/staff-detail-tabs";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { hasPermission } from "@/lib/permissions";
+import { STAFF_HISTORY_PERMISSIONS } from "@/services/modules/staff-history/staff-history-constant";
 import { StaffHistoryTimeline } from "./staff-history-timeline";
-
-/** The history endpoint needs both keys (`hr-leave.md` §16). */
-const HISTORY_PERMISSIONS = ["hr.staff-history.view", "staff.staff.view"] as const;
 
 /**
  * Adds HR's History tab to the staff detail sheet for a viewer who may read it. The staff route
@@ -21,7 +19,7 @@ const HISTORY_PERMISSIONS = ["hr.staff-history.view", "staff.staff.view"] as con
 export function StaffHistoryExtension({ children }: { children: ReactNode }) {
   const t = useTranslations("hr.staffHistory");
   const { data: currentUser } = useCurrentUser();
-  const canView = HISTORY_PERMISSIONS.every((key) => hasPermission(currentUser, key));
+  const canView = STAFF_HISTORY_PERMISSIONS.every((key) => hasPermission(currentUser, key));
 
   const tabs = useMemo<StaffDetailExtraTab[]>(
     () =>

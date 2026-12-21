@@ -5,11 +5,14 @@ import { useTranslations } from "next-intl";
 import { Tabs, TabsList, TabsTrigger } from "@schoolhub/ui";
 
 import { Paths } from "@/config/paths";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { hasPermission } from "@/lib/permissions";
 import type { HrReportKind } from "@/services";
 import {
   HR_REPORT_KINDS,
   HR_REPORT_URL_KEYS,
 } from "@/services/modules/hr-reports/hr-reports-constant";
+import { STAFF_HISTORY_PERMISSIONS } from "@/services/modules/staff-history/staff-history-constant";
 
 /** What a tab change keeps: the filters every report but the history shares. */
 const SHARED_KEYS = [
@@ -22,12 +25,18 @@ const SHARED_KEYS = [
 
 /**
  * The six reports as tabs, one route each (`/hr/reports/<kind>`). A tab change keeps the range
- * and the organisation filters, and drops the rest (the page, the kind's own filters).
+ * and the organisation filters, and drops the rest (the page, the kind's own filters). The staff
+ * history tab shows only to a viewer holding both its keys; the API refuses anyone else.
  */
 export function HrReportKindTabs({ kind }: { kind: HrReportKind }) {
   const t = useTranslations("hr.reports");
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { data: currentUser } = useCurrentUser();
+  const canViewHistory = STAFF_HISTORY_PERMISSIONS.every((key) => hasPermission(currentUser, key));
+  const kinds = canViewHistory
+    ? HR_REPORT_KINDS
+    : HR_REPORT_KINDS.filter((item) => item !== "staff-history");
 
   function open(next: string) {
     const kept = new URLSearchParams();
@@ -42,7 +51,7 @@ export function HrReportKindTabs({ kind }: { kind: HrReportKind }) {
   return (
     <Tabs value={kind} onValueChange={open}>
       <TabsList variant="line" aria-label={t("tabsLabel")} className="flex-wrap">
-        {HR_REPORT_KINDS.map((item) => (
+        {kinds.map((item) => (
           <TabsTrigger key={item} value={item}>
             {t(`kinds.${item}`)}
           </TabsTrigger>
