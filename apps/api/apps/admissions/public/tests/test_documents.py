@@ -573,7 +573,8 @@ class DocumentRouteRateTests(PublicDocumentCase):
         headers = self.headers(captcha=None, key=None, token=self.token)
         statuses = []
         for n in range(6):
-            body = self.file_body(document_type="other", title=f"Letter {n}")
+            # Three per type is the cap: two required types make six files.
+            body = self.file_body(document_type=("birth_certificate", "photo")[n % 2])
             made = self.client.post(DOCUMENTS_URL, body, format="json", **headers)
             statuses.append(made.status_code)
             confirmed = self.client.post(
