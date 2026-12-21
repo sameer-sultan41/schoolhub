@@ -2,8 +2,6 @@
 
 import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Badge } from "@schoolhub/ui";
-import { Minus } from "lucide-react";
 
 import {
   ResponsiveSheet,
@@ -14,18 +12,10 @@ import {
 import { LeaveAttachment } from "@/features/attendance/leave/leave-attachment";
 import { useLeaveDates } from "@/features/attendance/leave/use-leave-dates";
 import { RequestStatusBadge } from "@/features/attendance/request-status-badge";
+import { StaffApprovalChain } from "@/features/hr/staff-approval-chain";
 import { EMPTY_VALUE } from "@/lib/constants";
-import { formatDate } from "@/lib/helpers";
-import {
-  Services,
-  type StaffLeaveApprovalRecord,
-  type StaffLeaveRequestRecord,
-  type StaffLeaveStatus,
-} from "@/services";
-import {
-  formatLeaveDays,
-  isStepNotReached,
-} from "@/services/modules/leave-requests/leave-requests-helper";
+import { Services, type StaffLeaveRequestRecord } from "@/services";
+import { formatLeaveDays } from "@/services/modules/leave-requests/leave-requests-helper";
 
 export interface RequestTimelineSheetProps {
   /** The request to show; `null` closes the sheet. */
@@ -42,56 +32,6 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** One step: who it is for (the manager, a role, any approver), its decision, who decided, when,
- * and the note. A step a rejection or cancellation cut off says "Not reached". */
-function TimelineStep({
-  step,
-  requestStatus,
-}: {
-  step: StaffLeaveApprovalRecord;
-  requestStatus: StaffLeaveStatus;
-}) {
-  const t = useTranslations("hr.myLeave.timeline");
-  const locale = useLocale();
-  const notReached = isStepNotReached(step, requestStatus);
-  const kind = step.step_kind ? t(`kind.${step.step_kind}`) : EMPTY_VALUE;
-
-  return (
-    <li className="flex flex-col gap-1.5 rounded-md border border-border px-3 py-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium text-foreground">
-          {t("step", { level: step.level })}
-        </span>
-        {notReached ? (
-          <Badge variant="secondary" appearance="light">
-            <Minus aria-hidden="true" />
-            {t("notReached")}
-          </Badge>
-        ) : (
-          <RequestStatusBadge status={step.decision} />
-        )}
-      </div>
-      <span className="text-xs text-muted-foreground">
-        {step.assignee_name ? t("assignedTo", { kind, name: step.assignee_name }) : kind}
-      </span>
-      {step.decided_at && (
-        <span className="text-sm text-foreground">
-          {step.approver_name ?? EMPTY_VALUE}
-          <span className="block text-xs text-muted-foreground">
-            {t("decidedOn", { date: formatDate(step.decided_at, locale) })}
-          </span>
-        </span>
-      )}
-      {!step.decided_at && !notReached && step.decision === "pending" && (
-        <span className="text-sm text-muted-foreground">{t("waiting")}</span>
-      )}
-      {step.note && (
-        <span className="text-sm whitespace-pre-wrap text-foreground">{step.note}</span>
-      )}
-    </li>
-  );
-}
-
 /**
  * One of the viewer's requests in full: dates, days, reason, the approval timeline (each step in
  * order) and the document. Read-only; the record is the list's own, so no further request is
@@ -103,7 +43,6 @@ export function RequestTimelineSheet({ request, onOpenChange }: RequestTimelineS
   const tCommon = useTranslations("common");
   const locale = useLocale();
   const leaveDates = useLeaveDates();
-  const steps = request ? [...request.approvals].sort((a, b) => a.level - b.level) : [];
 
   return (
     <ResponsiveSheet open={request !== null} onOpenChange={onOpenChange}>
@@ -133,14 +72,7 @@ export function RequestTimelineSheet({ request, onOpenChange }: RequestTimelineS
               <h3 className="text-sm font-semibold text-foreground">{t("reason")}</h3>
               <p className="text-sm whitespace-pre-wrap text-foreground">{request.reason}</p>
             </section>
-            <section className="flex flex-col gap-3">
-              <h3 className="text-sm font-semibold text-foreground">{t("heading")}</h3>
-              <ol className="flex flex-col gap-2">
-                {steps.map((step) => (
-                  <TimelineStep key={step.id} step={step} requestStatus={request.status} />
-                ))}
-              </ol>
-            </section>
+            <StaffApprovalChain approvals={request.approvals} requestStatus={request.status} />
             <LeaveAttachment
               fetchUrl={() => Services.staffLeaveRequests.fetchStaffLeaveAttachmentUrl(request.id)}
               hasAttachment={Boolean(request.attachment_file_id)}

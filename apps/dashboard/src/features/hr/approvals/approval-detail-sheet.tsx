@@ -11,10 +11,10 @@ import {
 } from "@/components/responsive-dialog";
 import { useLeaveDates } from "@/features/attendance/leave/use-leave-dates";
 import { RequestStatusBadge } from "@/features/attendance/request-status-badge";
+import { StaffApprovalChain } from "@/features/hr/staff-approval-chain";
 import { EMPTY_VALUE } from "@/lib/constants";
 import type { StaffLeaveRequestRecord } from "@/services";
 import { formatLeaveDays } from "@/services/modules/leave-requests/leave-requests-helper";
-import { ApprovalChain } from "./approval-chain";
 import { ApprovalContext } from "./approval-context";
 
 export interface ApprovalDetailSheetProps {
@@ -81,7 +81,7 @@ export function ApprovalDetailSheet({ request, onOpenChange }: ApprovalDetailShe
               <p className="text-sm whitespace-pre-wrap text-foreground">{request.reason}</p>
             </section>
             <ApprovalContext request={request} />
-            <ApprovalChain approvals={request.approvals} requestStatus={request.status} />
+            <StaffApprovalChain approvals={request.approvals} requestStatus={request.status} />
           </ResponsiveSheetBody>
         )}
       </ResponsiveSheetContent>

@@ -138,8 +138,8 @@ test.describe("a teacher's own leave", () => {
     await hrMyLeavePage.rowAction("Annual leave", "Open").click();
 
     const sheet = hrMyLeavePage.timeline("Annual leave");
-    await expect(sheet.getByText("Approval timeline")).toBeVisible();
-    await expect(sheet.getByText("Your manager: Imran Siddiqui")).toBeVisible();
+    await expect(sheet.getByText("Approval chain")).toBeVisible();
+    await expect(sheet.getByText("Manager: Imran Siddiqui")).toBeVisible();
     await expect(sheet.getByText("Waiting for a decision")).toBeVisible();
   });
 });

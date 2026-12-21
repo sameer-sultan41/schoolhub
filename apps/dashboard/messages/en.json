@@ -3010,19 +3010,6 @@
         "coverage": {
           "risk": "Coverage risk on {day}: {away} of {total} staff in the department would be away.",
           "fine": "Coverage on {day}: {away} of {total} staff in the department would be away."
-        },
-        "chain": {
-          "title": "Approval chain",
-          "step": "Step {level}",
-          "kind": {
-            "reports_to": "Manager",
-            "role": "Role",
-            "any": "Any approver"
-          },
-          "assignedTo": "Assigned to {name}",
-          "decidedBy": "{name}, {date}",
-          "waiting": "Waiting for a decision",
-          "notReached": "Not reached"
         }
       }
     },
@@ -3159,6 +3146,19 @@
       "rolesUnavailable": "The roles couldn't be loaded, so a role step can't be chosen.",
       "add": "Add step",
       "invalid": "Give the chain 1 to 5 steps, with a role on every role step. Their manager can only be the first step."
+    },
+    "stepChain": {
+      "title": "Approval chain",
+      "step": "Step {level}",
+      "kind": {
+        "reports_to": "Manager",
+        "role": "Role holder",
+        "any": "Any approver"
+      },
+      "assignedTo": "{kind}: {name}",
+      "waiting": "Waiting for a decision",
+      "notReached": "Not reached",
+      "decidedOn": "Decided on {date}"
     },
     "balances": {
       "title": "Leave balances",
@@ -3321,17 +3321,6 @@
       },
       "timeline": {
         "title": "{type} request",
-        "heading": "Approval timeline",
-        "step": "Step {level}",
-        "kind": {
-          "reports_to": "Your manager",
-          "role": "A role holder",
-          "any": "Any approver"
-        },
-        "assignedTo": "{kind}: {name}",
-        "waiting": "Waiting for a decision",
-        "notReached": "Not reached",
-        "decidedOn": "Decided on {date}",
         "dates": "Dates",
         "dayPart": "Day part",
         "days": "Days",

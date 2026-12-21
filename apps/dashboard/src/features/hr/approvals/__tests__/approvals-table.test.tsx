@@ -7,11 +7,11 @@ import {
   ASSIGNED_ELSEWHERE,
   BALANCE_ID,
   bulkOutcome,
+  queuedLeaveRecord,
   SECOND_STAFF_LEAVE_ID,
   STAFF_LEAVE_ID,
   staffLeavePage,
-  staffLeaveRecord,
-} from "@/services/modules/staff-leave-requests/__tests__/staff-leave-requests-fixtures";
+} from "@/test-fixtures/hr-leave";
 import { setUrl } from "@/test-utils";
 
 import {
@@ -76,7 +76,7 @@ describe("ApprovalsTable", () => {
   });
 
   it("reject requires comment", async () => {
-    decide.mockResolvedValue(staffLeaveRecord({ status: "rejected" }));
+    decide.mockResolvedValue(queuedLeaveRecord({ status: "rejected" }));
     const user = await renderApprovals();
 
     await user.click(
@@ -98,7 +98,7 @@ describe("ApprovalsTable", () => {
   });
 
   it("queue refreshes after decision", async () => {
-    decide.mockResolvedValue(staffLeaveRecord({ status: "approved" }));
+    decide.mockResolvedValue(queuedLeaveRecord({ status: "approved" }));
     const { user, queryClient } = await renderApprovalsWithClient();
     const invalidate = jest.spyOn(queryClient, "invalidateQueries");
     await screen.findByText("Hina Aslam");
@@ -125,7 +125,7 @@ describe("ApprovalsTable", () => {
   });
 
   it("says when an approval moved the request to its next step", async () => {
-    decide.mockResolvedValue(staffLeaveRecord({ current_approval_level: 2 }));
+    decide.mockResolvedValue(queuedLeaveRecord({ current_approval_level: 2 }));
     const user = await renderApprovals();
 
     await user.click(
@@ -204,7 +204,7 @@ describe("ApprovalsTable", () => {
 
   it("holds a bulk approval of more requests than the server takes at once", async () => {
     const many = Array.from({ length: 51 }, (_, index) =>
-      staffLeaveRecord({
+      queuedLeaveRecord({
         id: `99999999-aaaa-4bbb-8ccc-${String(index + 100).padStart(12, "0")}`,
         staff_name: `Staff ${String(index)}`,
       }),
@@ -221,7 +221,7 @@ describe("ApprovalsTable", () => {
 
   it("shows the coverage warning the server adds, and no balance to a manager", async () => {
     fetchDetail.mockResolvedValue({
-      ...staffLeaveRecord(),
+      ...queuedLeaveRecord(),
       coverage_risk: {
         department_id: "x",
         day: "2026-12-15",
@@ -239,7 +239,7 @@ describe("ApprovalsTable", () => {
       await within(sheet).findByText(/^Coverage risk on .*: 4 of 10 staff in the department/),
     ).toBeInTheDocument();
     expect(within(sheet).getByText("Family wedding")).toBeInTheDocument();
-    expect(within(sheet).getByText("Assigned to Farah Javed")).toBeInTheDocument();
+    expect(within(sheet).getByText("Manager: Farah Javed")).toBeInTheDocument();
     // A manager may not read another person's balance, so it is not asked for.
     expect(fetchBalance).not.toHaveBeenCalled();
     expect(within(sheet).queryByText("Balance")).not.toBeInTheDocument();
@@ -266,10 +266,10 @@ describe("ApprovalsTable, as HR", () => {
   it("shows the balance a request draws on", async () => {
     fetchBalance.mockResolvedValue({
       id: BALANCE_ID,
-      staff_id: staffLeaveRecord().staff_id,
+      staff_id: queuedLeaveRecord().staff_id,
       staff_name: "Hina Aslam",
       staff_user_id: null,
-      leave_type_id: staffLeaveRecord().leave_type_id,
+      leave_type_id: queuedLeaveRecord().leave_type_id,
       leave_type_name: "Casual leave",
       leave_policy_id: "12121212-aaaa-4bbb-8ccc-000000000001",
       period_start: "2026-08-01",
@@ -311,7 +311,7 @@ describe("ApprovalsTable, as HR", () => {
 
   it("offers no override on a request HR filed", async () => {
     setUrl("/hr/approvals?queue=all");
-    fetchPage.mockResolvedValue(staffLeavePage([staffLeaveRecord({ submitted_by: "user-1" })]));
+    fetchPage.mockResolvedValue(staffLeavePage([queuedLeaveRecord({ submitted_by: "user-1" })]));
     await renderApprovals();
 
     await screen.findByText("Hina Aslam");
@@ -321,7 +321,7 @@ describe("ApprovalsTable, as HR", () => {
   it("offers no decision or override on a request the viewer is the subject of", async () => {
     asUser(HR_KEYS);
     // Filed on the viewer's behalf by someone else: only `subject_user_id` says it is theirs.
-    fetchPage.mockResolvedValue(staffLeavePage([staffLeaveRecord({ subject_user_id: "user-1" })]));
+    fetchPage.mockResolvedValue(staffLeavePage([queuedLeaveRecord({ subject_user_id: "user-1" })]));
     await renderApprovals();
 
     await screen.findByText("Hina Aslam");
@@ -336,7 +336,7 @@ describe("ApprovalsTable, as HR", () => {
 
   it("decides as administrator only with a reason", async () => {
     setUrl("/hr/approvals?queue=all");
-    decideAsAdmin.mockResolvedValue(staffLeaveRecord({ status: "rejected" }));
+    decideAsAdmin.mockResolvedValue(queuedLeaveRecord({ status: "rejected" }));
     const user = await renderApprovals();
 
     await user.click(
