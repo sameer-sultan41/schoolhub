@@ -55,6 +55,7 @@ from apps.admissions.notifications import (
 from apps.admissions.numbering import allocate_application_number
 from apps.admissions.tasks import notify_application_submitted
 from core.api.exceptions import DomainRuleViolation
+from core.files.services import retire_pending_uploads
 from core.notifications.models import Notification
 
 S = ApplicationStatus
@@ -380,8 +381,8 @@ def review_application(
 
 @transaction.atomic
 def soft_delete_application(*, application: Application, actor_id: uuid.UUID | None) -> None:
-    """Soft-delete the application, its documents and upload slots, its interviews and its
-    applicant notifications.
+    """Soft-delete the application, its documents, its upload slots with their pending files,
+    its interviews and its applicant notifications.
 
     The applicant's notifications are stamped with the application, a document, an
     interview or a decision, so all four sources are swept. Decisions stay: the list
@@ -405,9 +406,10 @@ def soft_delete_application(*, application: Application, actor_id: uuid.UUID | N
     ApplicationDocument.objects.alive().filter(application=application).update(
         deleted_at=now, updated_by=actor_id, updated_at=now
     )
-    ApplicationDocumentUpload.objects.alive().filter(application=application).update(
-        deleted_at=now, updated_by=actor_id, updated_at=now
-    )
+    slots = ApplicationDocumentUpload.objects.alive().filter(application=application)
+    file_ids = list(slots.values_list("file_id", flat=True))
+    retire_pending_uploads(file_ids=file_ids, actor_id=actor_id)
+    slots.update(deleted_at=now, updated_by=actor_id, updated_at=now)
     interview_ids = list(
         Interview.objects.filter(application=application).values_list("pk", flat=True)
     )

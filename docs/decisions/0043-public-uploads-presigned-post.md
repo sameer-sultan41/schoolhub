@@ -28,6 +28,13 @@ Two pieces of infrastructure rule out reusing that transport from a public page:
    public-endpoint client PUT links use. The policy is bound to the key, carries
    `Content-Type` both in `fields` and as a condition, and has
    `content-length-range [size_bytes, size_bytes]`. Its expiry is the PUT link's 900 s.
+   The key is `tenants/{tenant}/{purpose}/{uuid}` plus a lowercased extension matching
+   `[a-z0-9]{1,10}`; no other part of the client's name reaches it (`File.original_name` keeps
+   the name, and downloads take their `Content-Disposition` from it). boto3 signs a key that
+   ends in `${filename}` as a `starts-with $key` prefix condition, which would let a caller
+   write any number of objects under the tenant's prefix until the policy expires. So
+   `presign_post` refuses a key containing `${` and passes the exact `{"key": key}` condition
+   itself.
 2. **The exact declared size, not a range.** `confirm_upload` already checks the stored size
    against the declared one. Pinning the policy to that exact size means a second POST with a
    larger object cannot replace the file after `:confirm`. S3 enforces the limit; the client
@@ -110,7 +117,8 @@ The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchang
     (ADR-0013). `POST application/documents/{upload_id}:confirm` runs `confirm_upload` (HEAD)
     and `attach_document` in one transaction. Core's missing-object refusal becomes 409
     `upload_missing` in the admissions view only, so `confirm_upload`'s other callers are
-    unchanged; the slot stays open for another post and confirm.
+    unchanged; the slot stays open for another post and confirm. A retried confirm returns the
+    document it already made, even after staff have decided.
 14. **Caps and the sweep.** At most 20 uploads per application, counting live documents
     (rejected ones too) and live pending slots: the bound on what an anonymous caller can make
     the school store. At most 3 per document type, not counting rejected documents, so
@@ -120,6 +128,18 @@ The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchang
 15. **Verification is HEAD-only** (point 4): existence and size. Magic-byte checks and AV
     scanning are deferred (`docs/deferred-work.md`), and staff open every applicant document
     through a signed link.
+16. **The `HEAD` runs under the application's row lock.** `:confirm` holds the lock across
+    one storage call, so a slow store delays that application's other uploads and staff
+    writes. Accepted for now: one application's traffic is small, and the lock is what makes
+    the caps and the confirm-or-sweep outcome exact.
+17. **Same-size overwrite after `:confirm` is a residual risk.** Until the policy expires,
+    a second POST of different bytes with the same size replaces the object, even after
+    `:confirm` accepted the first. The `HEAD` checks size, not content, so nothing notices.
+    Bucket versioning keeps the confirmed version, and content checks are deferred
+    (point 4).
+18. **Retention.** `soft_delete_application` soft-deletes the application's slots, and their
+    files still `pending` through `retire_pending_uploads`, which deletes those objects after
+    commit: the sweep takes only live rows, so it would never remove them.
 
 ## Alternatives considered
 
