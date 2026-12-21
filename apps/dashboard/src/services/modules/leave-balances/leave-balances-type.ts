@@ -4,9 +4,9 @@ import type { ApiSchemas } from "@schoolhub/api-client";
 export type LeaveBalanceRecord = ApiSchemas["LeaveBalance"];
 export type LeaveBalanceAdjustmentRecord = ApiSchemas["LeaveBalanceAdjustment"];
 
-/** One cursor page of balances: HR's wide read, narrowed by type and leave year. */
+/** One page of balances (`PageNumberPagination`): HR's wide read, narrowed by type and leave year. */
 export interface LeaveBalancePageQuery {
-  cursor?: string;
+  page?: number;
   pageSize?: number;
   ordering?: string;
   leaveType?: string;
@@ -14,9 +14,9 @@ export interface LeaveBalancePageQuery {
   year?: number;
 }
 
-/** One cursor page of a balance's adjustment history. */
+/** One page of a balance's adjustment history (`PageNumberPagination`). */
 export interface LeaveBalanceAdjustmentPageQuery {
-  cursor?: string;
+  page?: number;
   pageSize?: number;
 }
 

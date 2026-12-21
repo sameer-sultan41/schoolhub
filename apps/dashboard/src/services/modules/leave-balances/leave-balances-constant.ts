@@ -23,7 +23,7 @@ export const LEAVE_BALANCE_WIDE_READ_PERMISSION: PermissionKey = "hr.leave-balan
 
 /** Column id -> `?ordering=` field (`LeaveBalanceViewSet.ordering_fields`). */
 export const LEAVE_BALANCES_SORT_FIELD: Record<string, string> = { period: "period_start" };
-export const LEAVE_BALANCES_PAGE_SIZE = 25;
+export const LEAVE_BALANCES_SORTABLE_IDS = Object.keys(LEAVE_BALANCES_SORT_FIELD);
 export const LEAVE_BALANCES_DEFAULT_SORTING: { id: string; desc: boolean }[] = [
   { id: "period", desc: true },
 ];
@@ -36,7 +36,7 @@ export const LEAVE_BALANCES_URL_FILTERS = {
 export const LEAVE_BALANCES_QUERY_FIELDS: ReadonlyArray<
   readonly [keyof LeaveBalancePageQuery, string]
 > = [
-  ["cursor", "cursor"],
+  ["page", "page"],
   ["pageSize", "page_size"],
   ["ordering", "ordering"],
   ["leaveType", "leave_type"],
@@ -45,7 +45,7 @@ export const LEAVE_BALANCES_QUERY_FIELDS: ReadonlyArray<
 export const LEAVE_BALANCE_ADJUSTMENT_QUERY_FIELDS: ReadonlyArray<
   readonly [keyof LeaveBalanceAdjustmentPageQuery, string]
 > = [
-  ["cursor", "cursor"],
+  ["page", "page"],
   ["pageSize", "page_size"],
 ];
 

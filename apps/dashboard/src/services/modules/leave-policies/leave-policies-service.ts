@@ -13,7 +13,7 @@ import type {
 
 /** The leave policies' API calls (`/leave-policies`), reached through `Services.leavePolicies.*`. */
 
-/** One cursor page of policies. */
+/** One page of policies. */
 export async function fetchLeavePolicyPage(
   query: LeavePolicyPageQuery,
 ): Promise<Page<LeavePolicyRecord>> {

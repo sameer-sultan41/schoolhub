@@ -16,7 +16,7 @@
 1. Every type imported from a barrel is exported by it (L1).
 2. Generated files came from the generators, never from an editor (L2).
 3. Every decision that rests on a premise has the premise checked end to end, including what the user can do after a failure (L3, L4).
-4. Fixtures, mocks and comments say what the real server says and does (L5, L12).
+4. Fixtures, mocks and comments say what the real server says and does; a list mock pages the way the viewset's `pagination_class` does (L5, L12, L134).
 5. Every wait and timeout is sized from the real path, using the existing named constant (L6).
 6. You searched other specs and PRs for behaviour your change alters (L7).
 7. Ids used as row or React keys are unique in the shape the API returns (L8).
@@ -735,6 +735,10 @@
 
 - **Mistake.** Staff leave attachments shared `attendance.leave-attachment` with student leave. The student submit path calls `assert_file_usable(uploaded_by=None)` for any non-portal caller, so a staff document of that purpose could be attached to a student request and read through it (hr-leave PR B final review, finding 1). `uploaded_by=None` accepts anyone's upload: it fails open.
 - **Check.** Pass `uploaded_by` on every attach unless every file of the purpose is one the caller may read anyway. Give each record kind whose readers differ its own upload purpose, and filter the download on that purpose. Test that a file of the other purpose is a 422 on the field.
+### L134. A list's paging and its mocks follow the viewset's `pagination_class`
+
+- **Mistake.** HR's balances, leave policies and adjustment history were wired to cursor paging, and their Jest and e2e mocks answered with cursor pages. The viewsets use `PageNumberPagination`, so only page 1 ever rendered and every test passed (hr-leave PR F, #224).
+- **Check.** Before wiring a list or mocking it, read the viewset's `pagination_class` (no attribute means the default `CursorPagination`). Page-numbered lists use `usePagedList` and `pageOf`/`numberedPage`; cursor lists use `useCollectionList` and `cursorPageOf`/`cursorPage`. Add a test that a page-2 request sends `page: 2`.
 
 ## 4. Adding a lesson
 

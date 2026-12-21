@@ -18,7 +18,7 @@ export const LEAVE_POLICIES_SORT_FIELD: Record<string, string> = {
   name: "name",
   effectiveFrom: "effective_from",
 };
-export const LEAVE_POLICIES_PAGE_SIZE = 25;
+export const LEAVE_POLICIES_SORTABLE_IDS = Object.keys(LEAVE_POLICIES_SORT_FIELD);
 export const LEAVE_POLICIES_DEFAULT_SORTING: { id: string; desc: boolean }[] = [
   { id: "effectiveFrom", desc: true },
 ];
@@ -30,7 +30,7 @@ export const LEAVE_POLICIES_URL_FILTERS = {
 export const LEAVE_POLICIES_QUERY_FIELDS: ReadonlyArray<
   readonly [keyof LeavePolicyPageQuery, string]
 > = [
-  ["cursor", "cursor"],
+  ["page", "page"],
   ["pageSize", "page_size"],
   ["ordering", "ordering"],
   ["search", "search"],

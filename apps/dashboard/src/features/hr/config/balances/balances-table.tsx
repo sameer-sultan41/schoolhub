@@ -12,17 +12,18 @@ import {
 } from "@schoolhub/ui";
 import { Wallet } from "lucide-react";
 
-import { CursorDataGridCard } from "@/components/cursor-data-grid-card";
-import { useCollectionList } from "@/hooks/use-collection-list";
+import { PagedGridCard } from "@/components/paged-grid-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { usePagedList } from "@/hooks/use-paged-list";
 import { FILTER_ALL } from "@/lib/constants";
-import { Services, type LeaveBalanceRecord } from "@/services";
+import { Services, type LeaveBalancePageQuery, type LeaveBalanceRecord } from "@/services";
 import {
+  LEAVE_BALANCES_ACTIONS_COLUMN_ID,
   LEAVE_BALANCES_DEFAULT_SORTING,
   LEAVE_BALANCES_HR_LIST_RESOURCE,
-  LEAVE_BALANCES_PAGE_SIZE,
   LEAVE_BALANCES_QUERY_MODULE,
   LEAVE_BALANCES_SORT_FIELD,
+  LEAVE_BALANCES_SORTABLE_IDS,
   LEAVE_BALANCES_URL_FILTERS,
 } from "@/services/modules/leave-balances/leave-balances-constant";
 import {
@@ -33,6 +34,10 @@ import { LeaveTypeFilter } from "@/features/hr/config/shared/leave-type-filter";
 import { AdjustBalanceDialog } from "./adjust-balance-dialog";
 import { AdjustmentHistorySheet } from "./adjustment-history-sheet";
 import { useBalanceColumns } from "./balance-columns";
+
+function toFilterQuery(filters: { leaveType: string; year: string }) {
+  return { leaveType: filters.leaveType, year: filters.year ? Number(filters.year) : undefined };
+}
 
 /**
  * Every staff balance in the viewer's HR scope, by leave type and leave year, with Adjust and the
@@ -55,44 +60,44 @@ export function BalancesTable() {
     onHistory: setHistoryTarget,
   });
 
-  const { list, table, state, hasActiveFilter } = useCollectionList({
-    columns,
+  // Page-numbered: `LeaveBalanceViewSet.pagination_class` is `PageNumberPagination`.
+  const list = usePagedList<LeaveBalanceRecord, "leaveType" | "year", LeaveBalancePageQuery>({
     queryModule: LEAVE_BALANCES_QUERY_MODULE,
-    listResource: LEAVE_BALANCES_HR_LIST_RESOURCE,
+    resource: LEAVE_BALANCES_HR_LIST_RESOURCE,
+    columns,
     urlFilters: LEAVE_BALANCES_URL_FILTERS,
     sortField: LEAVE_BALANCES_SORT_FIELD,
+    sortableIds: LEAVE_BALANCES_SORTABLE_IDS,
     defaultSorting: LEAVE_BALANCES_DEFAULT_SORTING,
-    pageSize: LEAVE_BALANCES_PAGE_SIZE,
-    fetchPage: ({ cursor, pageSize, ordering, filters }) =>
-      Services.leaveBalances.fetchLeaveBalancePage({
-        cursor,
-        pageSize,
-        ordering,
-        leaveType: filters.leaveType,
-        year: filters.year ? Number(filters.year) : undefined,
-      }),
+    actionsColumnId: LEAVE_BALANCES_ACTIONS_COLUMN_ID,
+    showActions: true,
+    toFilterQuery,
+    fetchPage: Services.leaveBalances.fetchLeaveBalancePage,
   });
+  const { filters, setFilters } = list;
+  const hasActiveFilter = filters.leaveType !== "" || filters.year !== "";
 
   return (
     <>
-      <CursorDataGridCard
-        list={list}
-        table={table}
+      <PagedGridCard
+        table={list.table}
+        query={list.query}
+        totalCount={list.totalCount}
+        isStalePage={list.isStalePage}
         caption={t("list.caption")}
-        paginationLabel={t("list.pagination")}
         loadErrorMessage={t("list.loadError")}
         filters={
           <>
             <LeaveTypeFilter
-              value={state.filters.leaveType}
+              value={filters.leaveType}
               onChange={(leaveType) => {
-                state.setFilters({ leaveType });
+                setFilters({ leaveType });
               }}
             />
             <Select
-              value={state.filters.year || FILTER_ALL}
+              value={filters.year || FILTER_ALL}
               onValueChange={(year) => {
-                state.setFilters({ year: year === FILTER_ALL ? "" : year });
+                setFilters({ year: year === FILTER_ALL ? "" : year });
               }}
             >
               <SelectTrigger className="w-full sm:w-36" aria-label={t("list.year")}>

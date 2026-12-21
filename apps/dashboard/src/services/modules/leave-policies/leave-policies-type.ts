@@ -18,9 +18,9 @@ export interface ChainStepFormValue {
 /** Why a chain cannot be saved, by message key; `null` when it can. */
 export type ChainProblem = "empty" | "tooMany" | "reportsToNotFirst" | "roleMissing";
 
-/** One cursor page of policies. */
+/** One page of policies (`PageNumberPagination`). */
 export interface LeavePolicyPageQuery {
-  cursor?: string;
+  page?: number;
   pageSize?: number;
   ordering?: string;
   search?: string;

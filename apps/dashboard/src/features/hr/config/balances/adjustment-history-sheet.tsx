@@ -1,7 +1,10 @@
 "use client";
 
+import { useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { Button, Skeleton } from "@schoolhub/ui";
+import { isOffsetPagination } from "@schoolhub/types";
 
 import { LoadErrorCard } from "@/components/load-error-card";
 import {
@@ -10,7 +13,6 @@ import {
   ResponsiveSheetContent,
   ResponsiveSheetTitle,
 } from "@/components/responsive-dialog";
-import { useCursorList } from "@/hooks/use-cursor-list";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { formatDateTime } from "@/lib/helpers";
 import { queryKeys } from "@/lib/query-client";
@@ -28,7 +30,7 @@ export interface AdjustmentHistorySheetProps {
 
 /**
  * One balance's adjustments, newest first: who, by how much, why, and the days before and after,
- * read from the audit log. Cursor-paged with Previous and Next.
+ * read from the audit log. Page-numbered (`PageNumberPagination`), with Previous and Next.
  *
  * Mounting contract: the caller mounts this only while it is open.
  */
@@ -37,20 +39,23 @@ export function AdjustmentHistorySheet({ balance, onOpenChange }: AdjustmentHist
   const tCommon = useTranslations("common");
   const locale = useLocale();
 
-  const list = useCursorList({
-    resetKey: balance.id,
-    queryKey: (cursor) =>
-      queryKeys.list(LEAVE_BALANCES_QUERY_MODULE, LEAVE_BALANCE_ADJUSTMENTS_RESOURCE, {
-        id: balance.id,
-        cursor,
-      }),
-    queryFn: (cursor) =>
+  // The sheet mounts per balance, so the page starts at 1 for each.
+  const [page, setPage] = useState(1);
+  const query = useQuery({
+    queryKey: queryKeys.list(LEAVE_BALANCES_QUERY_MODULE, LEAVE_BALANCE_ADJUSTMENTS_RESOURCE, {
+      id: balance.id,
+      page,
+    }),
+    queryFn: () =>
       Services.leaveBalances.fetchLeaveBalanceAdjustments(balance.id, {
-        cursor,
+        page,
         pageSize: LEAVE_BALANCE_ADJUSTMENTS_PAGE_SIZE,
       }),
+    placeholderData: keepPreviousData,
   });
-  const { query, rows, stack, nextCursor } = list;
+  const rows = query.data?.items ?? [];
+  const pageMeta = query.data?.pagination;
+  const totalPages = pageMeta && isOffsetPagination(pageMeta) ? pageMeta.total_pages : 1;
 
   return (
     <ResponsiveSheet open onOpenChange={onOpenChange}>
@@ -60,7 +65,12 @@ export function AdjustmentHistorySheet({ balance, onOpenChange }: AdjustmentHist
         </ResponsiveSheetTitle>
         <ResponsiveSheetBody className="space-y-4">
           {query.isError ? (
-            <LoadErrorCard message={t("loadError")} onRetry={list.retry} />
+            <LoadErrorCard
+              message={t("loadError")}
+              onRetry={() => {
+                void query.refetch();
+              }}
+            />
           ) : query.isPending ? (
             <div role="status" className="space-y-3">
               <span className="sr-only">{tCommon("loading")}</span>
@@ -95,14 +105,16 @@ export function AdjustmentHistorySheet({ balance, onOpenChange }: AdjustmentHist
               ))}
             </ol>
           )}
-          {(stack.hasPrevious || nextCursor) && (
+          {totalPages > 1 && (
             <div className="flex justify-between gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={!stack.hasPrevious}
-                onClick={stack.goPrevious}
+                disabled={page <= 1}
+                onClick={() => {
+                  setPage(page - 1);
+                }}
               >
                 {tCommon("previous")}
               </Button>
@@ -110,9 +122,9 @@ export function AdjustmentHistorySheet({ balance, onOpenChange }: AdjustmentHist
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={!nextCursor}
+                disabled={page >= totalPages}
                 onClick={() => {
-                  if (nextCursor) stack.goNext(nextCursor);
+                  setPage(page + 1);
                 }}
               >
                 {tCommon("next")}

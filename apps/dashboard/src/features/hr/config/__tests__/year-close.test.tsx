@@ -6,9 +6,9 @@ import { BalancesSection } from "@/features/hr/config/balances/balances-section"
 import {
   asUser,
   balance,
-  cursorPage,
   fetchBalancePage,
   fetchJob,
+  numberedPage,
   renderScreen,
   startYearClose,
   stubConfig,
@@ -54,7 +54,7 @@ describe("Close leave year", () => {
   beforeEach(() => {
     stubConfig("/hr/balances");
     asUser(["hr.leave-balance.update"]);
-    fetchBalancePage.mockResolvedValue(cursorPage([balance()]));
+    fetchBalancePage.mockResolvedValue(numberedPage([balance()]));
     startYearClose.mockResolvedValue({ job_id: "job-1", status: "queued" });
   });
 

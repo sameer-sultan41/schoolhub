@@ -45,8 +45,8 @@ describe("leave-policies-helper", () => {
   });
 
   it("sends the list filters under the API's names", () => {
-    expect(toLeavePolicyQueryParams({ cursor: "c2", search: "", leaveTypeId: "t1" })).toEqual({
-      cursor: "c2",
+    expect(toLeavePolicyQueryParams({ page: 2, search: "", leaveTypeId: "t1" })).toEqual({
+      page: 2,
       leave_type_id: "t1",
     });
   });

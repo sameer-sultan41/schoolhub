@@ -3136,7 +3136,6 @@
       },
       "list": {
         "caption": "Leave policies",
-        "pagination": "Leave policies pages",
         "loadError": "The leave policies couldn't be loaded.",
         "searchPlaceholder": "Search by name",
         "emptyTitle": "No leave policies yet",
@@ -3202,7 +3201,6 @@
       },
       "list": {
         "caption": "Staff leave balances",
-        "pagination": "Leave balances pages",
         "loadError": "The leave balances couldn't be loaded.",
         "year": "Leave year",
         "allYears": "All years",

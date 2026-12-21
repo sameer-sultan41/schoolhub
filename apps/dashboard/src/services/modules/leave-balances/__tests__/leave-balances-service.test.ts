@@ -41,10 +41,10 @@ describe("leave-balances-service", () => {
     const { fetchLeaveBalancePage } = await import("../leave-balances-service");
     mockGet.mockResolvedValue({ data: [], meta: {} });
 
-    await fetchLeaveBalancePage({ cursor: "c2", pageSize: 25, leaveType: TYPE_ID, year: 2026 });
+    await fetchLeaveBalancePage({ page: 2, pageSize: 25, leaveType: TYPE_ID, year: 2026 });
 
     expect(mockGet).toHaveBeenCalledWith("/leave-balances", {
-      query: { cursor: "c2", page_size: 25, leave_type: TYPE_ID, year: 2026 },
+      query: { page: 2, page_size: 25, leave_type: TYPE_ID, year: 2026 },
     });
   });
 

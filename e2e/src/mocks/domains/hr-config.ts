@@ -2,7 +2,7 @@ import type { ApiSchemas } from "@schoolhub/api-client";
 import type { AuthenticatedUser } from "@schoolhub/types";
 import { uuid } from "@/data/factories";
 import { fail, harnessError, ok, pagedList } from "../envelope";
-import { cursorPageOf } from "../list";
+import { cursorPageOf, pageOf } from "../list";
 import type { MockModule } from "../router";
 import type { LeaveTypeRecord } from "./attendance-approvals-store";
 import { colonAction, fieldError, NOT_BLANK, REQUIRED } from "./attendance-mock-utils";
@@ -132,7 +132,8 @@ function text(body: Record<string, unknown>, field: string): string | null {
 }
 
 /**
- * HR's configuration screens: `/leave-balances` (cursor-paged) with `:adjust` refusing a blank
+ * HR's configuration screens: `/leave-balances` (page-numbered, as are its adjustments and the
+ * policies; `/leave-types` is cursor-paged) with `:adjust` refusing a blank
  * reason and the viewer's own balance, `/{id}/adjustments` newest first, `:year-close` starting
  * `YEAR_CLOSE_JOB_ID`, `GET/PATCH /hr-settings`, `/leave-policies` with `approver-roles`, and the
  * pickers' reference data. Whether the server agrees is the Django suite's job
@@ -145,12 +146,12 @@ export function hrConfigModule(store: HrConfigStore): MockModule {
     api.get("/departments", () => pagedList([]));
     api.get("/designations", () => pagedList([]));
 
-    api.get("/leave-balances", (request) => cursorPageOf(store.balances, request.searchParams));
+    api.get("/leave-balances", (request) => pageOf(store.balances, request.searchParams));
 
     api.get("/leave-balances/:id/adjustments", (request) => {
       const id = request.params["id"] ?? "";
       if (!store.balances.some((row) => row.id === id)) return fail(404, "Not found.");
-      return cursorPageOf(store.adjustments.get(id) ?? [], request.searchParams);
+      return pageOf(store.adjustments.get(id) ?? [], request.searchParams);
     });
 
     api.post("/leave-balances:year-close", (request) => {
@@ -181,10 +182,10 @@ export function hrConfigModule(store: HrConfigStore): MockModule {
     });
 
     api.get("/leave-policies/approver-roles", (request) =>
-      cursorPageOf(store.roles, request.searchParams),
+      pageOf(store.roles, request.searchParams),
     );
 
-    api.get("/leave-policies", (request) => cursorPageOf(store.policies, request.searchParams));
+    api.get("/leave-policies", (request) => pageOf(store.policies, request.searchParams));
 
     api.post("/leave-policies", (request) => {
       const body = (request.json() as Record<string, unknown> | null) ?? {};

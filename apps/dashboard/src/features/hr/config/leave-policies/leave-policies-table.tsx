@@ -5,23 +5,28 @@ import { useTranslations } from "next-intl";
 import { EmptyState } from "@schoolhub/ui";
 import { ScrollText } from "lucide-react";
 
-import { CursorDataGridCard } from "@/components/cursor-data-grid-card";
+import { PagedGridCard } from "@/components/paged-grid-card";
 import { SearchInput } from "@/components/search-input";
-import { useCollectionList } from "@/hooks/use-collection-list";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { usePagedList } from "@/hooks/use-paged-list";
 import { hasPermission } from "@/lib/permissions";
-import { Services, type LeavePolicyRecord } from "@/services";
+import { Services, type LeavePolicyPageQuery, type LeavePolicyRecord } from "@/services";
 import {
+  LEAVE_POLICIES_ACTIONS_COLUMN_ID,
   LEAVE_POLICIES_DEFAULT_SORTING,
   LEAVE_POLICIES_LIST_RESOURCE,
-  LEAVE_POLICIES_PAGE_SIZE,
   LEAVE_POLICIES_QUERY_MODULE,
   LEAVE_POLICIES_SORT_FIELD,
+  LEAVE_POLICIES_SORTABLE_IDS,
   LEAVE_POLICIES_URL_FILTERS,
 } from "@/services/modules/leave-policies/leave-policies-constant";
 import { LeaveTypeFilter } from "@/features/hr/config/shared/leave-type-filter";
 import { useLeavePolicyColumns } from "./leave-policy-columns";
 import { LeavePolicyFormDialog } from "./leave-policy-form-dialog";
+
+function toFilterQuery(filters: { leaveType: string }) {
+  return { leaveTypeId: filters.leaveType };
+}
 
 /** The leave policies, searched and filtered by type, with the edit dialog. Policies are never
  * deleted: one is ended by its `effective_to` or switched off. */
@@ -36,45 +41,44 @@ export function LeavePoliciesTable() {
   }, []);
   const columns = useLeavePolicyColumns(canUpdate, handleEdit);
 
-  const { list, table, state, hasActiveFilter } = useCollectionList({
-    columns,
+  // Page-numbered: `LeavePolicyViewSet.pagination_class` is `PageNumberPagination`.
+  const list = usePagedList<LeavePolicyRecord, "leaveType", LeavePolicyPageQuery>({
     queryModule: LEAVE_POLICIES_QUERY_MODULE,
-    listResource: LEAVE_POLICIES_LIST_RESOURCE,
+    resource: LEAVE_POLICIES_LIST_RESOURCE,
+    columns,
     urlFilters: LEAVE_POLICIES_URL_FILTERS,
     sortField: LEAVE_POLICIES_SORT_FIELD,
+    sortableIds: LEAVE_POLICIES_SORTABLE_IDS,
     defaultSorting: LEAVE_POLICIES_DEFAULT_SORTING,
-    pageSize: LEAVE_POLICIES_PAGE_SIZE,
-    fetchPage: ({ cursor, pageSize, ordering, search, filters }) =>
-      Services.leavePolicies.fetchLeavePolicyPage({
-        cursor,
-        pageSize,
-        ordering,
-        search,
-        leaveTypeId: filters.leaveType,
-      }),
+    actionsColumnId: LEAVE_POLICIES_ACTIONS_COLUMN_ID,
+    showActions: canUpdate,
+    toFilterQuery,
+    fetchPage: Services.leavePolicies.fetchLeavePolicyPage,
   });
+  const hasActiveFilter = list.search !== "" || list.filters.leaveType !== "";
 
   return (
     <>
-      <CursorDataGridCard
-        list={list}
-        table={table}
+      <PagedGridCard
+        table={list.table}
+        query={list.query}
+        totalCount={list.totalCount}
+        isStalePage={list.isStalePage}
         caption={t("leavePolicies.list.caption")}
-        paginationLabel={t("leavePolicies.list.pagination")}
         loadErrorMessage={t("leavePolicies.list.loadError")}
         filters={
           <>
             <SearchInput
-              value={state.searchInput}
-              onChange={state.setSearchInput}
+              value={list.searchInput}
+              onChange={list.setSearchInput}
               ariaLabel={t("config.search")}
               placeholder={t("leavePolicies.list.searchPlaceholder")}
               clearLabel={t("config.clearSearch")}
             />
             <LeaveTypeFilter
-              value={state.filters.leaveType}
+              value={list.filters.leaveType}
               onChange={(leaveType) => {
-                state.setFilters({ leaveType });
+                list.setFilters({ leaveType });
               }}
             />
           </>

@@ -21,7 +21,7 @@ export async function fetchLeaveBalance(id: string): Promise<LeaveBalanceRecord>
   return data;
 }
 
-/** HR's list: every balance in the update key's scope, one cursor page. */
+/** HR's list: every balance in the update key's scope, one page. */
 export async function fetchLeaveBalancePage(
   query: LeaveBalancePageQuery,
 ): Promise<Page<LeaveBalanceRecord>> {

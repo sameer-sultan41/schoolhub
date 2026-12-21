@@ -8,9 +8,9 @@ import {
   asUser,
   choose,
   createPolicy,
-  cursorPage,
   fetchPolicyPage,
   mocked,
+  numberedPage,
   policy,
   renderScreen,
   ROLE_ID,
@@ -57,7 +57,7 @@ describe("Leave policies", () => {
       { id: "campus-2", name: "City campus" },
     ]);
     fetchPolicyPage.mockResolvedValue(
-      cursorPage([
+      numberedPage([
         policy(),
         policy({
           id: "policy-2",
@@ -66,6 +66,14 @@ describe("Leave policies", () => {
         }),
       ]),
     );
+  });
+
+  it("reads the page in the URL as a page number", async () => {
+    stubConfig("/hr/leave-policies?page=2");
+    fetchPolicyPage.mockResolvedValue(numberedPage([policy()], { page: 2, totalPages: 2 }));
+    await renderPolicies();
+
+    expect(fetchPolicyPage).toHaveBeenCalledWith(expect.objectContaining({ page: 2 }));
   });
 
   it("lists each policy's quota and chain", async () => {

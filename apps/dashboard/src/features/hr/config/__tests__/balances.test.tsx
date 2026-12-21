@@ -13,9 +13,9 @@ import {
   adjustment,
   asUser,
   balance,
-  cursorPage,
   fetchAdjustments,
   fetchBalancePage,
+  numberedPage,
   renderScreen,
   rowOf,
   stubConfig,
@@ -53,7 +53,7 @@ describe("Leave balances", () => {
   beforeEach(() => {
     stubConfig("/hr/balances");
     asUser(["hr.leave-balance.update", "hr.leave-balance.view"]);
-    fetchBalancePage.mockResolvedValue(cursorPage([balance(), OWN]));
+    fetchBalancePage.mockResolvedValue(numberedPage([balance(), OWN]));
   });
 
   it("adjust needs reason", async () => {
@@ -112,7 +112,7 @@ describe("Leave balances", () => {
 
   it("shows a balance's adjustment history, newest first as the server sends it", async () => {
     fetchAdjustments.mockResolvedValue(
-      cursorPage([
+      numberedPage([
         adjustment(),
         adjustment({ id: "audit-2", actor_name: null, delta: "-1.0", reason: "Correction" }),
       ]),
@@ -128,7 +128,39 @@ describe("Leave balances", () => {
     expect(items[0]).toHaveTextContent("2.0 days by Omar Raza");
     expect(items[0]).toHaveTextContent("Opening balance");
     expect(items[1]).toHaveTextContent("-1.0 days by a removed user");
-    expect(fetchAdjustments).toHaveBeenCalledWith("bal-1", { cursor: undefined, pageSize: 10 });
+    expect(fetchAdjustments).toHaveBeenCalledWith("bal-1", { page: 1, pageSize: 10 });
+  });
+
+  it("pages the adjustment history by number", async () => {
+    fetchAdjustments.mockImplementation((_id, query) =>
+      Promise.resolve(
+        query.page === 2
+          ? numberedPage([adjustment({ id: "audit-9", reason: "Older change" })], {
+              page: 2,
+              totalPages: 2,
+            })
+          : numberedPage([adjustment()], { totalPages: 2 }),
+      ),
+    );
+    const { user } = await renderBalances();
+    await user.click(
+      rowOf("Hina Aslam").getByRole("button", { name: "Hina Aslam's adjustment history" }),
+    );
+    const sheet = await screen.findByRole("dialog");
+    await within(sheet).findByText("Opening balance");
+
+    await user.click(within(sheet).getByRole("button", { name: "Next" }));
+
+    expect(await within(sheet).findByText("Older change")).toBeInTheDocument();
+    expect(fetchAdjustments).toHaveBeenLastCalledWith("bal-1", { page: 2, pageSize: 10 });
+  });
+
+  it("reads the page in the URL as a page number", async () => {
+    stubConfig("/hr/balances?page=2");
+    fetchBalancePage.mockResolvedValue(numberedPage([balance(), OWN], { page: 2, totalPages: 2 }));
+    await renderBalances();
+
+    expect(fetchBalancePage).toHaveBeenCalledWith(expect.objectContaining({ page: 2 }));
   });
 
   it("reads HR's balances under a key of its own, not My leave's", async () => {

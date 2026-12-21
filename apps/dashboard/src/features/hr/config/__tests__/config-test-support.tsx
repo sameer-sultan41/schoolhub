@@ -12,13 +12,13 @@ import {
   type LeavePolicyRecord,
 } from "@/services";
 import { leaveType } from "@/services/modules/leave-requests/__tests__/leave-requests-fixtures";
-import { cursorPage, mocked } from "@/test-fixtures/list-screen";
+import { mocked, numberedPage } from "@/test-fixtures/list-screen";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { buildUser, renderWithClient, setUrl } from "@/test-utils";
 
 /** Shared setup for the HR configuration tests; each file keeps its own `jest.mock` calls. */
 
-export { cursorPage, mocked, rowOf } from "@/test-fixtures/list-screen";
+export { cursorPage, mocked, numberedPage, rowOf } from "@/test-fixtures/list-screen";
 
 /** Opens `combobox` (already scoped, e.g. to a dialog) and picks `option` from its list. */
 export async function choose(
@@ -141,7 +141,7 @@ export function stubConfig(url: string) {
   mocked(Services.dashboard.fetchDepartments).mockResolvedValue([]);
   mocked(Services.dashboard.fetchDesignations).mockResolvedValue([]);
   fetchRoles.mockResolvedValue(ROLES);
-  fetchAdjustments.mockResolvedValue(cursorPage([]));
+  fetchAdjustments.mockResolvedValue(numberedPage([]));
 }
 
 /** Renders `ui` once the viewer's permissions are known; hands back the user-event. */
