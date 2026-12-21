@@ -344,6 +344,7 @@ describe("the offer", () => {
     visit("#t=tok");
     mockFetch
       .mockResolvedValueOnce(fetchReply(offer(DAY)))
+      .mockResolvedValueOnce(fetchReply(offer(DAY, true)))
       .mockResolvedValueOnce(fetchReply(offer(DAY, true)));
     renderTrack();
 
