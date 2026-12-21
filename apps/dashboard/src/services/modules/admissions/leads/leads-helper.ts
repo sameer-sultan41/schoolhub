@@ -43,15 +43,16 @@ export function leadToStageValues(record: LeadRecord): LeadStageValues {
 }
 
 /** The stage form -> the PATCH body. A reason goes only with `lost`; a cleared follow-up is
- * `null`. */
+ * `null`. With `dirtyFields`, the follow-up goes only when changed, so a stage move does not
+ * re-arm the reminder. */
 export function buildLeadStageInput(
   values: LeadStageValues,
-  _dirtyFields?: Readonly<Record<string, unknown>>,
+  dirtyFields?: Readonly<Record<string, unknown>>,
 ): LeadUpdateInput {
-  const input: LeadUpdateInput = {
-    stage: values.stage,
-    next_follow_up_at: localInputToIso(values.next_follow_up_at),
-  };
+  const input: LeadUpdateInput = { stage: values.stage };
+  if (dirtyFields === undefined || dirtyFields.next_follow_up_at === true) {
+    input.next_follow_up_at = localInputToIso(values.next_follow_up_at);
+  }
   if (values.stage === LEAD_LOST_STAGE) input.lost_reason = values.lost_reason.trim();
   return input;
 }

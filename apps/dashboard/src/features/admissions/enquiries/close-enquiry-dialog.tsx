@@ -67,7 +67,7 @@ export function CloseEnquiryDialog({ open, onOpenChange, record }: CloseEnquiryD
       formError={formError}
       isPending={isPending}
       submitLabel={t("close.confirm")}
-      submittingLabel={t("close.confirm")}
+      submittingLabel={t("close.submitting")}
     >
       <FormTextField
         form={form}

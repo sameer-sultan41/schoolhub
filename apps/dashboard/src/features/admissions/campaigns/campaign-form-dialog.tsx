@@ -15,6 +15,7 @@ import {
   buildCampaignUpdateInput,
   campaignErrorFields,
   defaultCampaignFormValues,
+  hasDirty,
   recordToCampaignFormValues,
 } from "@/services/modules/admissions/campaigns/campaigns-helper";
 import {
@@ -111,6 +112,7 @@ export function CampaignFormDialog({ open, onOpenChange, record }: CampaignFormD
       formError={formError}
       isPending={isPending}
       submittingLabel={tCommon("saving")}
+      submitDisabled={record !== undefined && !hasDirty(dirtyFields)}
     >
       <CampaignDetailsFields form={form} />
       <CampaignTargetFields form={form} />

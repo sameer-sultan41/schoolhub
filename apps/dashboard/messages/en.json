@@ -1381,7 +1381,8 @@
           "duplicateOption": "Options must be distinct.",
           "tooManyFields": "At most {max} fields.",
           "formTooLarge": "The form is too long. Shorten some labels or options."
-        }
+        },
+        "classLoading": "Loading class…"
       },
       "builder": {
         "title": "Application form",
@@ -1501,7 +1502,8 @@
         "description": "A closed enquiry can no longer be edited or converted.",
         "reason": "Reason",
         "confirm": "Close enquiry",
-        "closed": "Enquiry closed."
+        "closed": "Enquiry closed.",
+        "submitting": "Closing"
       },
       "detail": {
         "title": "Enquiry",
