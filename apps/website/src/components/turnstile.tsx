@@ -94,6 +94,7 @@ export function Turnstile({
   const widgetId = useRef<string | null>(null);
   // The latest callback, read by the widget's own callbacks without re-rendering the widget.
   const onTokenRef = useRef(onToken);
+  const actionRef = useRef<TurnstileAction | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -102,7 +103,8 @@ export function Turnstile({
 
   useEffect(() => {
     // A token is bound to its action: one issued for the previous action must not be sent.
-    onTokenRef.current(null);
+    if (actionRef.current !== null && actionRef.current !== action) onTokenRef.current(null);
+    actionRef.current = action;
     if (!siteKey) {
       onTokenRef.current(fakeToken(action));
       return;
