@@ -433,6 +433,7 @@ class PublicTokenTests(PublicApplicationCase):
                 "form_data",
                 "required_documents",
                 "documents",
+                "can_upload",
                 "next_interview",
                 "decision",
             },

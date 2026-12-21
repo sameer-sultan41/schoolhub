@@ -4,7 +4,8 @@ import { TrackClient } from "../track-client";
 
 const mockFetch = jest.fn();
 const ORIGIN = "https://api.test";
-const TOKEN_KEY = "schoolhub:admissions:token:cityschool";
+const DRAFT_KEY = "schoolhub:admissions:token:cityschool";
+const TRACKING_KEY = "schoolhub:admissions:tracking:cityschool";
 const S3_URL = "https://s3.test/bucket";
 const DAY = 86_400_000;
 
@@ -31,6 +32,7 @@ function application(overrides: Record<string, unknown> = {}) {
     form_data: {},
     required_documents: ["birth_certificate", "photo"],
     documents: [REJECTED_DOC],
+    can_upload: true,
     next_interview: null,
     decision: null,
     class: { id: "22222222-2222-4222-8222-222222222222", name: "Class 1" },
@@ -106,7 +108,7 @@ describe("reading the link", () => {
     expect(window.location.hash).toBe("#t=session-token");
     expect(window.location.href).not.toContain("link-token");
     expect(lastRequest(mockFetch, 1).headers.get("X-Application-Token")).toBe("session-token");
-    expect(window.sessionStorage.getItem(TOKEN_KEY)).toBe("session-token");
+    expect(window.sessionStorage.getItem(TRACKING_KEY)).toBe("session-token");
     replace.mockRestore();
   });
 
@@ -118,6 +120,24 @@ describe("reading the link", () => {
 
     expect(await screen.findByText(/could not find that application/i)).toBeVisible();
     expect(window.location.hash).toBe("");
+  });
+
+  it("keeps the link for a retry when the exchange is throttled", async () => {
+    visit("#l=one-use-link");
+    mockFetch
+      .mockResolvedValueOnce(fetchError(429, "throttled"))
+      .mockResolvedValueOnce(fetchReply({ token: "session-token" }))
+      .mockResolvedValueOnce(fetchReply(application()));
+
+    renderTrack();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not load/i);
+    expect(screen.queryByText(/could not find that application/i)).toBeNull();
+    expect(window.location.hash).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("APP-2027-0001")).toBeVisible();
+    expect(lastRequest(mockFetch, 1).body).toEqual({ link_token: "one-use-link" });
   });
 });
 
@@ -166,14 +186,50 @@ describe("the application", () => {
 
   it("shows not-found and forgets the stored token when the API refuses it", async () => {
     visit("#t=bad-token");
-    window.sessionStorage.setItem(TOKEN_KEY, "bad-token");
+    window.sessionStorage.setItem(TRACKING_KEY, "bad-token");
     mockFetch.mockResolvedValueOnce(fetchError(404, "not_found"));
 
     renderTrack();
 
     expect(await screen.findByText(/could not find that application/i)).toBeVisible();
-    expect(window.sessionStorage.getItem(TOKEN_KEY)).toBeNull();
+    expect(window.sessionStorage.getItem(TRACKING_KEY)).toBeNull();
     expect(screen.getByRole("button", { name: "Email me my link" })).toBeVisible();
+  });
+
+  it("keeps the token and offers a retry when the API throttles the load", async () => {
+    visit("#t=tok");
+    mockFetch
+      .mockResolvedValueOnce(fetchError(429, "throttled"))
+      .mockResolvedValueOnce(fetchReply(application()));
+
+    renderTrack();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not load/i);
+    expect(window.sessionStorage.getItem(TRACKING_KEY)).toBe("tok");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("APP-2027-0001")).toBeVisible();
+  });
+
+  it("keeps the tracking token out of the apply form's draft slot", async () => {
+    visit("#t=tok");
+    mockFetch.mockResolvedValueOnce(fetchReply(application({ status: "submitted" })));
+
+    renderTrack();
+
+    await screen.findByText("APP-2027-0001");
+    expect(window.sessionStorage.getItem(TRACKING_KEY)).toBe("tok");
+    expect(window.sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it("offers no upload once the school stops taking them", async () => {
+    visit("#t=tok");
+    mockFetch.mockResolvedValueOnce(fetchReply(application({ can_upload: false })));
+
+    renderTrack();
+
+    await screen.findByText("APP-2027-0001");
+    expect(screen.getByText("Rejected: Photo is blurry")).toBeVisible();
+    expect(screen.queryByLabelText(/^Upload/)).toBeNull();
   });
 });
 
@@ -282,6 +338,75 @@ describe("uploading a document", () => {
   });
 });
 
+describe("uploading, when the API says no", () => {
+  const FILE = new File(["x"], "scan.exe", { type: "application/x-msdownload" });
+
+  it("shows the API's reason for a refused file", async () => {
+    visit("#t=tok");
+    mockFetch
+      .mockResolvedValueOnce(fetchReply(application()))
+      .mockResolvedValueOnce(
+        fetchError(400, "validation_error", [
+          { field: "mime_type", issue: "File type not allowed" },
+        ]),
+      );
+    renderTrack();
+    await screen.findByText("APP-2027-0001");
+
+    fireEvent.change(screen.getByLabelText("Upload Birth certificate"), {
+      target: { files: [FILE] },
+    });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("File type not allowed");
+  });
+
+  it("shows the API's message for a refused slot, such as the per-type cap", async () => {
+    visit("#t=tok");
+    mockFetch
+      .mockResolvedValueOnce(fetchReply(application()))
+      .mockResolvedValueOnce(fetchError(409, "upload_limit_reached"));
+    renderTrack();
+    await screen.findByText("APP-2027-0001");
+
+    fireEvent.change(screen.getByLabelText("Upload Birth certificate"), {
+      target: { files: [FILE] },
+    });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Rejected");
+  });
+
+  it("asks for a name before uploading an other document, and sends it as the title", async () => {
+    visit("#t=tok");
+    mockFetch
+      .mockResolvedValueOnce(
+        fetchReply(application({ required_documents: ["other"], documents: [] })),
+      )
+      .mockResolvedValueOnce(fetchError(400, "validation_error"));
+    renderTrack();
+    await screen.findByText("APP-2027-0001");
+
+    fireEvent.change(screen.getByLabelText("Upload Other document"), {
+      target: { files: [FILE] },
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(/name the document/i);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(screen.getByLabelText("Name the document"), {
+      target: { value: "Medical letter" },
+    });
+    fireEvent.change(screen.getByLabelText("Upload Other document"), {
+      target: { files: [FILE] },
+    });
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+    expect(lastRequest(mockFetch, 1).body).toMatchObject({
+      document_type: "other",
+      title: "Medical letter",
+    });
+  });
+});
+
 describe("asking for the link again", () => {
   const CHECK_INBOX = /check your inbox/i;
 
@@ -299,6 +424,13 @@ describe("asking for the link again", () => {
     });
     fireEvent.click(button);
   }
+
+  it("limits the fields to what the API accepts", async () => {
+    renderTrack();
+
+    expect(await screen.findByLabelText("Application number")).toHaveAttribute("maxlength", "30");
+    expect(screen.getByLabelText("Guardian's email")).toHaveAttribute("maxlength", "160");
+  });
 
   it("sends the details with the request-link CAPTCHA token and says to check the inbox", async () => {
     mockFetch.mockResolvedValueOnce(fetchReply({ status: "received" }, 202));

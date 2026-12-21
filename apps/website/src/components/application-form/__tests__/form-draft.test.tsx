@@ -66,6 +66,27 @@ describe("ApplicationForm, resuming a draft", () => {
     expect(screen.getByLabelText("Applicant's full name")).toHaveValue("");
   });
 
+  it("keeps the stored token when the restore fails for any reason but a refusal", async () => {
+    queue(fetchError(429, "throttled"));
+    renderForm();
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.getByLabelText("Applicant's full name")).toHaveValue("");
+    expect(window.sessionStorage.getItem(TOKEN_KEY)).toBe("draft-token");
+  });
+
+  it("drops a stored token whose application is no longer a draft", async () => {
+    queue(fetchReply({ ...DRAFT, status: "submitted" }));
+    renderForm();
+
+    await waitFor(() => {
+      expect(window.sessionStorage.getItem(TOKEN_KEY)).toBeNull();
+    });
+    expect(screen.getByLabelText("Applicant's full name")).toHaveValue("");
+  });
+
   it("patches the draft, then submits it with the token, the CAPTCHA token and a key", async () => {
     queue(
       fetchReply(DRAFT),

@@ -174,8 +174,16 @@ describe("resolveTenant", () => {
 });
 
 describe("customDomainRedirectTarget", () => {
-  function active(customDomain: string | null, host = HOST): TenantResolution {
-    return { status: "active", tenant: makeTenant({ custom_domain: customDomain }), host };
+  function active(
+    customDomain: string | null,
+    host = HOST,
+    enabledModules = ["module.admissions"],
+  ): TenantResolution {
+    return {
+      status: "active",
+      tenant: makeTenant({ custom_domain: customDomain, enabled_modules: enabledModules }),
+      host,
+    };
   }
 
   it("redirects a subdomain request to the primary custom domain, keeping path and query", async () => {
@@ -244,6 +252,15 @@ describe("customDomainRedirectTarget", () => {
       mockRequestHeaders({ [TENANT_KIND_HEADER]: "subdomain", [TENANT_PATH_HEADER]: "/enquire" });
 
       await expect(customDomainRedirectTarget(active("www.cityschool.edu.pk"))).resolves.toBeNull();
+    });
+
+    it("is redirected when admissions is off, even on a page that still holds the form", async () => {
+      pageWith("application_form");
+      mockRequestHeaders({ [TENANT_KIND_HEADER]: "subdomain", [TENANT_PATH_HEADER]: "/apply" });
+
+      await expect(
+        customDomainRedirectTarget(active("www.cityschool.edu.pk", HOST, [])),
+      ).resolves.toBe("https://www.cityschool.edu.pk/apply");
     });
 
     it("is redirected when it holds only the plain contact form", async () => {

@@ -53,6 +53,31 @@ describe("Turnstile, fake mode (no site key)", () => {
   });
 });
 
+describe("Turnstile, a changed action", () => {
+  it("drops the token issued for the old action before the new widget answers", async () => {
+    const api = stubTurnstile();
+    const onToken = jest.fn();
+    const { rerender } = render(
+      <Turnstile siteKey="0x4AAA" action="admissions-apply" onToken={onToken} />,
+    );
+    await waitFor(() => {
+      expect(api.render).toHaveBeenCalledTimes(1);
+    });
+    const [, first] = api.render.mock.calls[0] as [HTMLElement, RenderOptions];
+    act(() => {
+      first.callback("apply-token");
+    });
+    onToken.mockClear();
+
+    rerender(<Turnstile siteKey="0x4AAA" action="admissions-submit" onToken={onToken} />);
+
+    await waitFor(() => {
+      expect(api.render).toHaveBeenCalledTimes(2);
+    });
+    expect(onToken).toHaveBeenCalledWith(null);
+  });
+});
+
 describe("Turnstile, real widget", () => {
   it("renders explicitly with the site key and action, and relays the token", async () => {
     const api = stubTurnstile();
