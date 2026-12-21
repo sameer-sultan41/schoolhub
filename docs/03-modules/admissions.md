@@ -216,11 +216,11 @@ Unauthenticated, all under `/api/v1/public/admissions/` (PR D; [ADR-0043](../dec
 | `POST applications` | CAPTCHA, throttle, Idempotency-Key, honeypot | Body `{campaign_id, …fields, form_data, submit: bool}`. Returns `{application_no, status, token}`; the token is minted after the idempotency layer (D5) |
 | `POST application:request-link` | CAPTCHA, throttle | `{application_no, guardian_email}`; always 202; emails a 15-minute single-use link |
 | `POST application:exchange-link` | throttle | `{link_token}` → `{token}` (rotates the session token); a used or expired link is 404 |
-| `GET application` | `X-Application-Token`, throttle | Status, documents checklist with states and rejection reasons, the next interview, the decision outcome and the offer expiry |
-| `PATCH application` | token, throttle | Only while `draft`; same validation |
+| `GET application` | `X-Application-Token`, throttle (browse rate) | Status, documents checklist with states and rejection reasons, the next interview, the decision outcome and the offer expiry |
+| `PATCH application` | token, throttle (form rate, 5/min per IP) | Only while `draft`; same validation |
 | `POST application:submit` | token, CAPTCHA, Idempotency-Key | `draft → submitted` |
-| `POST application/documents` | token, throttle | `{document_type, title, original_name, mime_type, size_bytes}` → `{upload_id, upload: {url, fields, expires_at}}` (D6). Only while `draft`, `submitted`, `under_review` or `documents_pending` (409 otherwise); caps are 409 `upload_limit_reached`; the school's anonymous pending bytes over the cap are 409 `public_upload_budget_exhausted` |
-| `POST application/documents/{upload_id}:confirm` | token, throttle | HEAD-verifies, then the document is created `pending` verification with its file ready; returns `{document_id, document_type, title, verification_status}`. Another application's upload is 404; an expired one is 409. A missing object is 409 `upload_missing`, mapped in the admissions view from core's refusal so `confirm_upload`'s other callers are unchanged |
+| `POST application/documents` | token, throttle (browse rate, 20/min per IP), school bucket | `{document_type, title, original_name, mime_type, size_bytes}` → `{upload_id, upload: {url, fields, expires_at}}` (D6). Only while `draft`, `submitted`, `under_review` or `documents_pending` (409 otherwise); caps are 409 `upload_limit_reached`; the school's anonymous pending bytes over the cap are 409 `public_upload_budget_exhausted` |
+| `POST application/documents/{upload_id}:confirm` | token, throttle (browse rate, 20/min per IP) | HEAD-verifies, then the document is created `pending` verification with its file ready; returns `{document_id, document_type, title, verification_status}`. Another application's upload is 404; an expired one is 409. A missing object is 409 `upload_missing`, mapped in the admissions view from core's refusal so `confirm_upload`'s other callers are unchanged |
 | `POST application:confirm-offer` | token, Idempotency-Key | Only `accepted` and before `offer_expires_at` |
 | `POST application:withdraw` | token, Idempotency-Key | Any non-terminal status |
 

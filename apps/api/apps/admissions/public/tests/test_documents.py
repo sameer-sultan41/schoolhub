@@ -565,6 +565,25 @@ class UploadBudgetTests(PublicDocumentCase):
         self.assertEqual(allowed.status_code, 201, allowed.content)
 
 
+class DocumentRouteRateTests(PublicDocumentCase):
+    def test_a_family_can_upload_and_confirm_six_documents_from_one_address_in_a_minute(
+        self,
+    ) -> None:
+        cache.clear()
+        headers = self.headers(captcha=None, key=None, token=self.token)
+        statuses = []
+        for n in range(6):
+            body = self.file_body(document_type="other", title=f"Letter {n}")
+            made = self.client.post(DOCUMENTS_URL, body, format="json", **headers)
+            statuses.append(made.status_code)
+            confirmed = self.client.post(
+                confirm_url(made.json()["data"]["upload_id"]), {}, format="json", **headers
+            )
+            statuses.append(confirmed.status_code)
+
+        self.assertEqual(statuses, [201, 200] * 6)
+
+
 class DocumentRouteRefusalTests(PublicDocumentCase):
     """Every refusal on the two document routes reads alike: same body, same headers."""
 

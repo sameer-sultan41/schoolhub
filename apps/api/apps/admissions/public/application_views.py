@@ -172,7 +172,8 @@ class PublicApplicationCreateView(PublicAdmissionsView):
 class PublicApplicationTokenView(PublicAdmissionsView):
     """Base of the token routes: per-IP and per-token throttles, the site may be offline.
 
-    Writes spend the form's per-IP bucket (`public_form`); only a read is the browse rate.
+    PATCH, `:submit` and `:withdraw` spend the form's per-IP bucket (`public_form`); reads and
+    the document routes (many calls per family) use the browse rate.
     """
 
     throttle_classes = [PublicFormThrottle, PublicApplicationTokenThrottle]

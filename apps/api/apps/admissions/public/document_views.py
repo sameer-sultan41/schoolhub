@@ -40,6 +40,9 @@ from apps.website_cms.public.request import json_body
 class PublicDocumentUploadView(PublicApplicationTokenView):
     """`POST application/documents`: a slot and the S3 POST policy for one file."""
 
+    # A family makes many of these calls: the browse rate, not the form's 5 a minute.
+    throttle_classes = PublicApplicationTokenView.read_throttle_classes
+
     @extend_schema(
         operation_id="public_admissions_application_documents_create",
         request=PublicDocumentUploadRequestSerializer,
@@ -92,6 +95,9 @@ class PublicDocumentUploadView(PublicApplicationTokenView):
 
 class PublicDocumentConfirmView(PublicApplicationTokenView):
     """`POST application/documents/{upload_id}:confirm`: the file arrived; attach it."""
+
+    # A family makes many of these calls: the browse rate, not the form's 5 a minute.
+    throttle_classes = PublicApplicationTokenView.read_throttle_classes
 
     @extend_schema(
         operation_id="public_admissions_application_documents_confirm",

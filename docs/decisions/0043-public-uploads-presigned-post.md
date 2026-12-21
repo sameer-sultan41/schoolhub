@@ -156,8 +156,9 @@ The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchang
     so the count and the insert cannot interleave. It sits in core, at the producer, so every
     future public purpose gets it. The upload-request route also spends the school's
     `public_admissions_tenant` bucket (200 per hour), after the token and body validate. Token
-    write routes (`:submit`, `:withdraw`, PATCH, the document routes) use the `public_form` rate;
-    only reads use the browse rate.
+    write routes `:submit`, `:withdraw` and PATCH use the `public_form` rate (5 a minute per IP);
+    reads and the two document routes use the browse rate (20 a minute per IP), because a family
+    makes a presign and a confirm per file. The per-token throttle (60 a minute) bounds both.
 20. **Known exposure: replay within the idempotency window.** An enquiry or application create
     replayed with the same `Idempotency-Key` and body within 24 hours returns the stored receipt
     and, for an application, mints a fresh token (point 9) and invalidates the previous one. Whoever
