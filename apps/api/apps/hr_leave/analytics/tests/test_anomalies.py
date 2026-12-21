@@ -295,7 +295,7 @@ class AnomaliesEndpointTests(AnomalyTestCase):
 
     def test_an_own_scoped_reader_sees_only_their_own_row(self) -> None:
         grant(self.user, "hr.report.view", scope=RecordScope.OWN)
-        me = self.make_staff(user=self.user)
+        me = self.make_staff(user_id=self.user.pk)
         colleague = self.make_staff()
         self.leave(me, MON_1, MON_8, MON_15)
         self.leave(colleague, MON_1, MON_8, MON_15)
