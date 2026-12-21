@@ -33,9 +33,9 @@ Read the monorepo root [`../../AGENTS.md`](../../AGENTS.md) first — it holds t
 1. **Read-only:** this app holds a scoped machine token with read-only public-content
    permissions. It never writes tenant data. The only POSTs are the public form endpoints
    (`/api/v1/public/...` — contact, admission enquiry), which are rate-limited server-side.
-   The admissions writes that open or close a record (enquiry, application create, `:submit`) carry a
+   The admissions writes that open or close a record (enquiry, application create, `:submit`) and the `:request-link` email carry a
    Turnstile token in the `CF-Turnstile-Response` header, verified by the API
-   ([ADR-0041](../../docs/decisions/0041-captcha-verifier.md)); the draft PATCH, upload and the contact form do not. The
+   ([ADR-0041](../../docs/decisions/0041-captcha-verifier.md)); the draft PATCH, upload, `:confirm-offer`, `:exchange-link` and the contact form do not. The tracking page (`/admissions/track`) is `noindex`, sends `Referrer-Policy: no-referrer`, and reads its token from `location.hash` only. The
    applicant's session token travels only in `X-Application-Token`, kept in `sessionStorage`
    and the tracking URL fragment, never a cookie or the query string. If a CSP is added, allow
    `https://challenges.cloudflare.com` in `script-src` and `frame-src`.
