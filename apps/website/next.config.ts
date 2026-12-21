@@ -51,6 +51,12 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         ],
       },
+      {
+        // Later rules win per key: the tracking URL carries a private token in its fragment, and
+        // a browser may include it in a `Referer`; send none at all.
+        source: "/admissions/track",
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      },
     ];
   },
 };

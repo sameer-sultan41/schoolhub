@@ -1,5 +1,27 @@
 "use client";
 
+import { ApiError } from "@schoolhub/api-client";
+import { Button } from "@schoolhub/ui";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  TRACKING_PATH,
+  TRACKING_TOKEN_PARAM,
+  clearApplicationToken,
+  readApplicationToken,
+  storeApplicationToken,
+  trackingHref,
+} from "@/lib/application-token";
+import { type PublicApplicationStatus, admissionsApi } from "@/lib/public-api";
+import { COPY } from "@/themes/default/copy";
+import { Documents } from "./documents";
+import { Decision } from "./offer";
+import { RequestLinkForm } from "./request-link-form";
+
+const copy = COPY.admissions.track;
+const LINK_PARAM = "l";
+const FIRST_CLIENT_ERROR = 400;
+const FIRST_SERVER_ERROR = 500;
+
 export interface TrackClientProps {
   apiOrigin: string;
   /** The runtime `TURNSTILE_SITE_KEY`; empty means the widget's fake mode. */
@@ -7,6 +29,196 @@ export interface TrackClientProps {
   tenantSlug: string;
 }
 
-export function TrackClient(_props: TrackClientProps) {
-  return null;
+type State =
+  | { kind: "loading" }
+  | { kind: "noLink" }
+  | { kind: "notFound" }
+  | { kind: "failed" }
+  | { kind: "ready"; token: string; application: PublicApplicationStatus };
+
+/** A refused token is final (the API answered 4xx); anything else may pass on a retry. */
+function isRefusal(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status >= FIRST_CLIENT_ERROR &&
+    error.status < FIRST_SERVER_ERROR
+  );
+}
+
+const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const formatDateTime = (iso: string) => dateTime.format(new Date(iso));
+
+/**
+ * The applicant's tracking page. The token is read from the URL fragment only: the fragment never
+ * reaches a server, a CDN log or a `Referer`, where a query string would. An emailed link (`#l=`)
+ * is one-use, so it leaves the address bar before anything else happens and is swapped for a
+ * session token.
+ */
+export function TrackClient({ apiOrigin, siteKey, tenantSlug }: TrackClientProps) {
+  const [state, setState] = useState<State>({ kind: "loading" });
+  const started = useRef(false);
+  const api = useMemo(() => admissionsApi(apiOrigin, tenantSlug), [apiOrigin, tenantSlug]);
+
+  const load = useCallback(
+    async (token: string) => {
+      try {
+        const application = await api.getApplication(token);
+        setState({ kind: "ready", token, application });
+      } catch (error) {
+        if (isRefusal(error)) {
+          clearApplicationToken(tenantSlug);
+          setState({ kind: "notFound" });
+        } else {
+          setState({ kind: "failed" });
+        }
+      }
+    },
+    [api, tenantSlug],
+  );
+
+  const start = useCallback(async () => {
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const linkToken = params.get(LINK_PARAM);
+    if (linkToken) {
+      // Out of the address bar and the history entry before the network is touched.
+      window.history.replaceState(null, "", TRACKING_PATH);
+      try {
+        const { token } = await api.exchangeLink({ link_token: linkToken });
+        storeApplicationToken(tenantSlug, token);
+        window.history.replaceState(null, "", trackingHref(token));
+        await load(token);
+      } catch (error) {
+        setState({ kind: isRefusal(error) ? "notFound" : "failed" });
+      }
+      return;
+    }
+    const token = params.get(TRACKING_TOKEN_PARAM) ?? readApplicationToken(tenantSlug);
+    if (!token) {
+      setState({ kind: "noLink" });
+      return;
+    }
+    storeApplicationToken(tenantSlug, token);
+    await load(token);
+  }, [api, load, tenantSlug]);
+
+  useEffect(() => {
+    // Strict Mode runs effects twice in development; a one-use link must be exchanged once.
+    if (started.current) return;
+    started.current = true;
+    void start();
+  }, [start]);
+
+  const reload = useCallback(async () => {
+    if (state.kind === "ready") await load(state.token);
+  }, [load, state]);
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-8 px-6 py-16">
+      <h1 className="font-heading text-3xl font-semibold text-foreground">{copy.heading}</h1>
+      <Body state={state} api={api} siteKey={siteKey} reload={reload} retry={() => void start()} />
+    </div>
+  );
+}
+
+function Body({
+  state,
+  api,
+  siteKey,
+  reload,
+  retry,
+}: {
+  state: State;
+  api: ReturnType<typeof admissionsApi>;
+  siteKey: string;
+  reload: () => Promise<void>;
+  retry: () => void;
+}) {
+  switch (state.kind) {
+    case "loading":
+      return <p role="status">{copy.loading}</p>;
+    case "failed":
+      return (
+        <div className="space-y-3">
+          <p role="alert">{copy.failed}</p>
+          <Button type="button" variant="outline" onClick={retry}>
+            {copy.retry}
+          </Button>
+        </div>
+      );
+    case "noLink":
+      return (
+        <>
+          <p>{copy.noLink}</p>
+          <RequestLinkForm api={api} siteKey={siteKey} />
+        </>
+      );
+    case "notFound":
+      return (
+        <>
+          <p>{copy.notFound}</p>
+          <RequestLinkForm api={api} siteKey={siteKey} />
+        </>
+      );
+    case "ready":
+      return (
+        <Application
+          application={state.application}
+          token={state.token}
+          api={api}
+          reload={reload}
+        />
+      );
+  }
+}
+
+function Application({
+  application,
+  token,
+  api,
+  reload,
+}: {
+  application: PublicApplicationStatus;
+  token: string;
+  api: ReturnType<typeof admissionsApi>;
+  reload: () => Promise<void>;
+}) {
+  const interview = application.next_interview;
+  return (
+    <div className="space-y-8">
+      <dl className="grid gap-3 sm:grid-cols-2">
+        <Fact label={copy.applicationNo} value={application.application_no} />
+        <Fact label={copy.status} value={copy.statuses[application.status]} />
+        <Fact label={copy.campaign} value={application.campaign.name} />
+        <Fact label={copy.className} value={application.class.name} />
+      </dl>
+      <Documents application={application} token={token} api={api} onChanged={reload} />
+      {interview ? (
+        <section className="space-y-1">
+          <h2 className="font-heading text-lg font-semibold text-foreground">
+            {copy.interviewHeading}
+          </h2>
+          <p>{formatDateTime(interview.scheduled_at)}</p>
+          <p className="text-sm text-muted-foreground">
+            {[copy.interviewMode[interview.mode], interview.location].filter(Boolean).join(" · ")}
+          </p>
+        </section>
+      ) : null}
+      <Decision
+        application={application}
+        token={token}
+        api={api}
+        format={formatDateTime}
+        onChanged={reload}
+      />
+    </div>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="font-medium text-foreground">{value}</dd>
+    </div>
+  );
 }
