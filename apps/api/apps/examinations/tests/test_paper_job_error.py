@@ -1,8 +1,9 @@
 """A paper job that fails on a mid-job shortfall stores the plain sentence.
 
 `select_paper_questions` raises `DomainRuleViolation({"sections": ...})` when the
-pool shrank between the endpoint's check and the job; the job's `error` is what
-the dashboard toasts, so it must be the sentence, not the field dict's repr.
+pool shrank between the endpoint's check and the job; the job's `error` is read
+by people (the paper dialog itself shows a fixed message, L144), so it must be the
+sentence, not the field dict's repr.
 """
 
 from __future__ import annotations

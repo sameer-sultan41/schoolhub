@@ -29,6 +29,9 @@ export const REPORT_KINDS: readonly ReportKind[] = [
 
 export const DEFAULT_REPORT_KIND: ReportKind = "student-summary";
 
+/** Mirrors `services.SYNCHRONOUS_REPORT_ROW_LIMIT`: a larger report is built as a file. */
+export const REPORT_INLINE_ROW_LIMIT = 1000;
+
 /** `reports.DEFAULT_DEFAULTER_THRESHOLD`: the form's starting value. */
 export const DEFAULT_DEFAULTER_THRESHOLD = "75";
 

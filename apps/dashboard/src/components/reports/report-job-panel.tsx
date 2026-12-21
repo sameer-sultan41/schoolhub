@@ -19,6 +19,8 @@ export interface ReportJobPanelProps {
   jobId: string;
   /** The downloaded file's name hint. */
   filename: string;
+  /** The most rows the module's report shows inline (its server's synchronous row limit). */
+  rowLimit: number;
   /** Told the finished job's `result`, once: for a module that reads more than the file from it
    * (attendance's `attendance_mode`). */
   onSucceeded?: (result: Record<string, unknown> | null) => void;
@@ -31,12 +33,14 @@ export interface ReportJobPanelProps {
  * the job's progress, then a button for the file. A failure says so; a timeout or a transient
  * poll error can check again (the job may well still be running); a refused poll (a 404 or 403)
  * has no job left to watch, so it offers to run the report again, as `useJobFileDownload` does.
+ * A failed job's `error` is raw exception text, so the fixed message is shown instead (L144).
  * Its copy is the shared `reports` namespace; the attendance and exam reports use it.
  */
 export function ReportJobPanel({
   module,
   jobId,
   filename,
+  rowLimit,
   onSucceeded,
   onRestart,
 }: ReportJobPanelProps) {
@@ -68,7 +72,7 @@ export function ReportJobPanel({
     <Card>
       <div className="flex flex-col items-start gap-3 p-6">
         <p className="font-medium text-foreground">{t("queued.title")}</p>
-        <p className="text-sm text-muted-foreground">{t("queued.description")}</p>
+        <p className="text-sm text-muted-foreground">{t("queued.description", { rowLimit })}</p>
         {isPolling && (
           <div className="w-full max-w-md space-y-1.5">
             <Progress value={job?.progress ?? 0} />
@@ -95,7 +99,7 @@ export function ReportJobPanel({
         )}
         {job?.status === "failed" && (
           <Alert variant="destructive">
-            <AlertDescription>{job.error ?? t("queued.failed")}</AlertDescription>
+            <AlertDescription>{t("queued.failed")}</AlertDescription>
           </Alert>
         )}
         {isPollRefused ? (

@@ -18,6 +18,7 @@ import { Services, type AttendanceMode, type ReportQuery } from "@/services";
 import { DAILY_ATTENDANCE_MODE } from "@/services/modules/attendance-settings/attendance-settings-constant";
 import {
   ATTENDANCE_REPORTS_QUERY_MODULE,
+  REPORT_INLINE_ROW_LIMIT,
   REPORT_RESOURCE,
 } from "@/services/modules/attendance-reports/attendance-reports-constant";
 import {
@@ -138,6 +139,7 @@ export function ReportsScreen() {
             module={ATTENDANCE_REPORTS_QUERY_MODULE}
             jobId={report.data.jobId}
             filename={reportFilename(applied, QUEUED_REPORT_FORMAT)}
+            rowLimit={REPORT_INLINE_ROW_LIMIT}
             onSucceeded={(result) => {
               const mode = jobResultMode(result);
               if (mode !== null) setLastMode(mode);

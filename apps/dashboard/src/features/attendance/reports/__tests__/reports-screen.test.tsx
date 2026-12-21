@@ -183,7 +183,9 @@ describe("Reports", () => {
     fetchJob.mockResolvedValue(reportJob("failed", { error: "Unknown report kind 'x'" }));
     await renderReports();
 
-    expect(await screen.findByText("Unknown report kind 'x'")).toBeInTheDocument();
+    expect(await screen.findByText("The report file couldn't be built.")).toBeInTheDocument();
+    expect(screen.queryByText("Unknown report kind 'x'")).not.toBeInTheDocument();
+    expect(screen.getByText(/more than 1,000 rows/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Download CSV" })).not.toBeInTheDocument();
   });
 

@@ -28,6 +28,7 @@ const MODULE = "some-reports";
 const JOB_ID = "77777777-cccc-4ddd-8eee-000000000001";
 const FILE_ID = "88888888-cccc-4ddd-8eee-000000000001";
 const FILENAME = "some-report.csv";
+const ROW_LIMIT = 2000;
 
 function reportJob(status: JobStatus, overrides: Partial<BackgroundJobRecord> = {}) {
   return {
@@ -47,6 +48,7 @@ function renderPanel(props: { onSucceeded?: jest.Mock; onRestart?: jest.Mock } =
       module={MODULE}
       jobId={JOB_ID}
       filename={FILENAME}
+      rowLimit={ROW_LIMIT}
       onSucceeded={props.onSucceeded}
       onRestart={props.onRestart ?? jest.fn()}
     />,
@@ -67,6 +69,7 @@ describe("ReportJobPanel", () => {
     const user = renderPanel({ onSucceeded });
 
     expect(screen.getByText("This report is being built as a file")).toBeInTheDocument();
+    expect(screen.getByText(/more than 2,000 rows/)).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Download CSV" }));
 
     expect(fetchJob).toHaveBeenCalledWith(JOB_ID);
@@ -88,12 +91,13 @@ describe("ReportJobPanel", () => {
     expect(screen.queryByRole("button", { name: "Download CSV" })).not.toBeInTheDocument();
   });
 
-  it("says so when the job fails, with the job's own reason", async () => {
-    fetchJob.mockResolvedValue(reportJob("failed", { error: "Unknown report kind 'x'" }));
+  it("says so when the job fails, in a fixed message and never the job's raw error", async () => {
+    fetchJob.mockResolvedValue(reportJob("failed", { error: "boom" }));
     const onSucceeded = jest.fn();
     renderPanel({ onSucceeded });
 
-    expect(await screen.findByText("Unknown report kind 'x'")).toBeInTheDocument();
+    expect(await screen.findByText("The report file couldn't be built.")).toBeInTheDocument();
+    expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
     expect(onSucceeded).not.toHaveBeenCalled();
   });
 

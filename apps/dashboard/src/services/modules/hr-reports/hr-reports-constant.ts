@@ -16,9 +16,13 @@ export const HR_REPORT_SUMMARY_RESOURCE = "summary";
 export const HR_ANOMALIES_RESOURCE = "anomalies";
 export const LOP_SUMMARY_RESOURCE = "lop-summary";
 
-/** `builders.MAX_REPORT_RANGE_DAYS` and `lop.services.MAX_LOP_RANGE_DAYS`, both inclusive. */
+/** Mirrors `builders.MAX_REPORT_RANGE_DAYS` (inclusive); the server re-validates the range. */
 export const HR_REPORT_MAX_RANGE_DAYS = 366;
+/** Mirrors `lop.services.MAX_LOP_RANGE_DAYS` (inclusive); the server re-validates the range. */
 export const LOP_MAX_RANGE_DAYS = 62;
+
+/** Mirrors `builders.SYNCHRONOUS_ROW_LIMIT`: a larger report is built as a file. */
+export const HR_REPORT_INLINE_ROW_LIMIT = 2000;
 
 /** Which inputs each kind takes, keyed so the compiler checks it against the generated union. */
 export const HR_REPORT_KIND_FIELDS: Record<HrReportKind, HrReportKindFields> = {

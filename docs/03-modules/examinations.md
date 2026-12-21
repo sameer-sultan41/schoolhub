@@ -1056,7 +1056,9 @@ Two Majors, and both were silent failures rather than errors.
   until a hall of students has a paper missing its last section. The pool is now
   locked with `select_for_update` for the duration, and a shortfall raises
   rather than truncating, naming the section and its topic so a teacher with a
-  five-section blueprint knows which one. The job records it as a failure.
+  five-section blueprint knows which one. The job records it as a failure. The
+  paper dialog shows a fixed failure message rather than the job's `error`
+  (L144), so the section is named only in the job record (`docs/deferred-work.md`).
 
   The endpoint's check is still there and still worth having — it gives an
   immediate, readable refusal — but it is no longer the one that holds.

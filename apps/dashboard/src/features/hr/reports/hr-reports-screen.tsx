@@ -16,6 +16,7 @@ import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type HrReportKind, type HrReportQuery } from "@/services";
 import {
+  HR_REPORT_INLINE_ROW_LIMIT,
   HR_REPORT_KIND_FIELDS,
   HR_REPORT_RESOURCE,
   HR_REPORTS_QUERY_MODULE,
@@ -139,6 +140,7 @@ export function HrReportsScreen({ kind }: { kind: HrReportKind }) {
             module={HR_REPORTS_QUERY_MODULE}
             jobId={report.data.jobId}
             filename={hrReportFilename(applied, QUEUED_REPORT_FORMAT)}
+            rowLimit={HR_REPORT_INLINE_ROW_LIMIT}
             onRestart={() => {
               void report.refetch();
             }}

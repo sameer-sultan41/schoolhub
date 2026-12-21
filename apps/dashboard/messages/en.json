@@ -6733,7 +6733,7 @@
     "emptyTitle": "No rows",
     "queued": {
       "title": "This report is being built as a file",
-      "description": "It has more than 1,000 rows, too many to show here, so the server is building it as a CSV file.",
+      "description": "It has more than {rowLimit, number} rows, too many to show here, so the server is building it as a CSV file.",
       "progress": "Building the file — {progress}%",
       "ready": "The file is ready.",
       "download": "Download CSV",
