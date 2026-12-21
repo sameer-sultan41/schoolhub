@@ -32,7 +32,7 @@ from apps.attendance.services import (
     STAFF_EXCEPTION_LATE,
     STAFF_EXCEPTION_UNINFORMED_ABSENCE,
 )
-from apps.hr_leave.features import SUMMARY_FEATURE
+from apps.hr_leave.features import SUMMARY_FEATURE, detector_enabled
 from apps.hr_leave.reports import builders
 from core.ai import grounding
 from core.ai.context import (
@@ -43,10 +43,8 @@ from core.ai.context import (
     report_context,
 )
 from core.ai.evals import EvalCase, EvalSuite, eval_suites
-from core.ai.features import GATEWAY_FLAG
 from core.ai.redaction import Pseudonymizer
 from core.ai.registry import AIFeature, registry
-from core.tenancy.features import is_feature_enabled
 
 if TYPE_CHECKING:
     import datetime
@@ -293,9 +291,7 @@ def is_enabled(tenant: Any) -> bool:
 
     Read inside the caller's tenant transaction, so a school with either off is refused
     before any report is built. The gateway still checks them and records the refusal."""
-    return is_feature_enabled(GATEWAY_FLAG, tenant_id=tenant.pk) and is_feature_enabled(
-        FEATURE_FLAG, tenant_id=tenant.pk
-    )
+    return detector_enabled(FEATURE_FLAG, tenant_id=tenant.pk)
 
 
 def summarize(*, kind: str, summary: SummaryFacts, user: Any, tenant: Any) -> ReportSummary:

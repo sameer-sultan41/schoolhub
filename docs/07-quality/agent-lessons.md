@@ -29,6 +29,8 @@
 14. No `AnyOf` you add or plan lists a `.view` key; a wider reader is widened in `get_queryset` (L127).
 15. Every attach checks who uploaded the file, or its purpose is private to the record kind (L133).
 16. Every notice recipient passes the reader's scope check, and every sweep notice dedupes on (event, source) (L134, L135).
+17. Every aggregate a scoped reader gets covers only rows it may read, and a flag-gated endpoint checks its flag before any data read (L136, L137).
+18. Every "fails when" line names a mutation the test catches, re-read against the test's own setup (L138).
 
 ## 3. Lessons
 
@@ -761,6 +763,42 @@
   the same scope check the reader passes (`holders_of_permission` plus
   `scope_reaches_campus`, as `leave_requests.services.hr_recipients`), never by role slug.
   Test that a campus-A-scoped holder is not told about a campus-B record and an `all` holder is.
+
+### L136. An aggregate a scoped reader sees covers only rows that reader can read
+
+- **Mistake.** The AI-HRL-01 lateness rule put the department's peer mean and standard
+  deviation in each anomaly's evidence, so a campus-scoped `hr.report.view` holder read
+  statistics computed over colleagues on campuses it cannot open (hr-leave PR D, task D2).
+- **Check.** An aggregate or evidence field returned to a scoped reader is computed only over
+  rows that reader can read, or reveals no peer statistic at all. Test the response of a
+  campus-scoped reader for the absence of every peer figure.
+
+### L137. A feature-gated endpoint checks its flag before any data read
+
+- **Mistake.** `POST /hr-reports/{kind}:summarize` built the report rows before the AI
+  gateway checked `ai.hr-report-summaries`, so a school with the feature off still paid for
+  a full report read (hr-leave PR D, task D1, fixed in `d4dc0ee7`).
+- **Check.** Read the flag (and `ai.gateway` for an AI feature, through
+  `features.detector_enabled`) first, in the same transaction, and skip every query when it
+  is off. Test it by asserting the row builder is not called with the flag off.
+
+### L138. A "fails when" line names a mutation its test actually catches
+
+- **Mistake.** The task-D1 report listed "fails when" lines that did not hold: the named
+  change would still have passed the test, given that test's own setup (hr-leave PR D, D1
+  review).
+- **Check.** For each line, re-read the test's setup and assertions and confirm the named
+  mutation changes an asserted value. If it would not, change the test or drop the line;
+  never write one from the test's name alone.
+
+### L139. An AI ranking uses only the outcome its narrative describes
+
+- **Mistake.** The leave-register summary ranked people by every requested day, rejected and
+  cancelled included, so the model was told someone who asked and was refused "took" the most
+  leave (hr-leave PR D, task D1, fixed in `d4dc0ee7`).
+- **Check.** The column a summary ranks or cuts by counts only the outcome the narrative
+  names (approved leave for "leave taken"). Test with a long rejected request and a short
+  approved one, and expect the approved one first.
 
 ## 4. Adding a lesson
 

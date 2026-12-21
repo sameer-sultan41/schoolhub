@@ -56,6 +56,21 @@ DEFAULT_CHAIN: tuple[dict, ...] = ({"kind": STEP_ANY},)
 MIN_CHAIN_STEPS = 1
 MAX_CHAIN_STEPS = 5
 
+# AI-HRL-01's threshold bounds (`anomaly_rules`), declared once: the PATCH serializer refuses
+# a value outside them, and `analytics.anomalies.anomaly_config` reads one as the default.
+WEEKEND_MIN_DAYS_MIN = 1
+WEEKEND_MIN_SHARE_MIN = 0.01
+WEEKEND_MIN_SHARE_MAX = 1.0
+PRE_HOLIDAY_MIN_STARTS_MIN = 1
+PRE_HOLIDAY_WORKING_DAYS_MIN = 1
+PRE_HOLIDAY_WORKING_DAYS_MAX = 5
+# A standard deviation needs two values; fewer late marks than this compare nothing.
+LATENESS_MIN_MARKS_MIN = 2
+# Beyond 10 standard deviations no real lateness pattern is ever flagged: the rule is off.
+LATENESS_SD_MIN = 0.1
+LATENESS_SD_MAX = 10.0
+LATENESS_MIN_PEERS_MIN = 2
+
 LEAVE_YEAR_KEY = "leave_year"
 CHAIN_KEY = "default_leave_approval_chain"
 ESCALATION_KEY = "escalation_days"
@@ -80,6 +95,13 @@ def bounded_int(value: object, *, low: int, high: int | None = None) -> int | No
     if value < low or (high is not None and value > high):
         return None
     return value
+
+
+def bounded_float(value: object, *, low: float, high: float) -> float | None:
+    """``value`` as a float when it is a number (never a bool) within the bounds, else None."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value) if low <= value <= high else None
 
 
 def ratio_or_none(value: object) -> float | None:

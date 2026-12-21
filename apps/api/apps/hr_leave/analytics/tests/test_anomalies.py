@@ -157,6 +157,14 @@ class AdjacentWeekendRuleTests(AnomalyTestCase):
 
         self.assertEqual(self.flagged(AnomalyRule.ADJACENT_WEEKEND_SICK), {staff.pk})
 
+    def test_a_stored_value_outside_the_write_bounds_reads_as_the_default(self) -> None:
+        """The reader keeps to the same bounds `PATCH /hr-settings` enforces."""
+        config = anomalies.anomaly_config({"lateness_sd_multiplier": 1000})
+        at_max = anomalies.anomaly_config({"lateness_sd_multiplier": 10})
+
+        self.assertEqual(config.lateness_sd, anomalies.DEFAULT_LATENESS_SD)
+        self.assertEqual(at_max.lateness_sd, 10.0)
+
 
 class PreHolidayRuleTests(AnomalyTestCase):
     def test_pre_holiday_cluster_needs_two_starts_a_working_day_before(self) -> None:
@@ -284,6 +292,17 @@ class AnomaliesEndpointTests(AnomalyTestCase):
         data = self.get().json()["data"]
 
         self.assertEqual([row["staff_id"] for row in data["anomalies"]], [str(mine.pk)])
+
+    def test_an_own_scoped_reader_sees_only_their_own_row(self) -> None:
+        grant(self.user, "hr.report.view", scope=RecordScope.OWN)
+        me = self.make_staff(user=self.user)
+        colleague = self.make_staff()
+        self.leave(me, MON_1, MON_8, MON_15)
+        self.leave(colleague, MON_1, MON_8, MON_15)
+
+        data = self.get().json()["data"]
+
+        self.assertEqual([row["staff_id"] for row in data["anomalies"]], [str(me.pk)])
 
     def test_a_future_as_of_is_refused(self) -> None:
         self.allow("hr.report.view")

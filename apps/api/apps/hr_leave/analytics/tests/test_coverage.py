@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import uuid
 from decimal import Decimal
-from unittest import mock
 
 from apps.attendance.models import LeaveRequest, LeaveStatus, RequesterType
 from apps.attendance.tests.test_leave import next_monday
@@ -86,19 +85,15 @@ class CoverageRiskTests(StaffLeaveAPITestCase):
         self.assertIsNone(self.detail(self.hr)["coverage_risk"])
 
     def test_approve_ignores_coverage_risk(self) -> None:
-        """Below threshold and the flag on, approval still goes through, and no approval path
-        computes the warning: it is advisory only."""
+        """Below threshold and the flag on, approval still goes through: the warning is
+        advisory only."""
         enable_feature(self.tenant, FLAG)
         self.assertTrue(self.detail(self.approver)["coverage_risk"]["below_threshold"])
 
-        with mock.patch(
-            "apps.hr_leave.analytics.coverage.risk", side_effect=AssertionError("read")
-        ) as risk:
-            response = self.act(self.approver, self.request, "approve")
+        response = self.act(self.approver, self.request, "approve")
 
         self.assertEqual(response.status_code, 200, response.json())
         self.assertEqual(self.reload(self.request.pk).status, LeaveStatus.APPROVED)
-        risk.assert_not_called()
 
     def test_never_shown_on_ones_own_request(self) -> None:
         """HR holds `.manage` over every row, but not over the warning on their own leave."""

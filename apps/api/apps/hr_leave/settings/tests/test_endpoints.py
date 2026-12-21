@@ -268,6 +268,21 @@ class HrSettingsTests(HrAPITestCase):
         )
         self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_an_absurd_sd_multiplier_is_refused(self) -> None:
+        at_max = self.client.patch(
+            SETTINGS, {"anomaly_rules": {"lateness_sd_multiplier": 10}}, format="json"
+        )
+        refused = self.client.patch(
+            SETTINGS, {"anomaly_rules": {"lateness_sd_multiplier": 1000}}, format="json"
+        )
+
+        self.assertEqual(at_max.status_code, status.HTTP_200_OK, at_max.json())
+        self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            self.client.get(SETTINGS).json()["data"]["anomaly_rules"]["lateness_sd_multiplier"],
+            10,
+        )
+
     def test_a_student_only_type_cannot_be_a_sick_type(self) -> None:
         with tenant_context(self.tenant.id):
             student = LeaveTypeFactory(tenant=self.tenant, applies_to=LeaveAppliesTo.STUDENT)

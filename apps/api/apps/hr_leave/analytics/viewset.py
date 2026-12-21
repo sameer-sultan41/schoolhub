@@ -2,8 +2,8 @@
 
 Behind `ai.hr-anomalies` and the `ai.gateway` kill switch (403 `module_disabled` when either is
 off). The rules run over the whole school, so a department's figures do not depend on who
-asks; the result is then narrowed to the staff the caller's `hr.report.view` scope reaches on
-their campus.
+asks; the result is then narrowed to the staff the caller's `hr.report.view` scope reaches
+(`STAFF_SCOPE`, as the reports).
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from apps.hr_leave.analytics.serializers import HrAnomaliesQuerySerializer, HrAn
 from apps.hr_leave.features import ANOMALIES_FEATURE, detector_enabled
 from apps.hr_leave.views import FEATURE, STAFF_PERMISSIONS
 from apps.staff_management.models import Staff
+from apps.staff_management.services import STAFF_SCOPE
 from core.api.exceptions import ModuleDisabled
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.rbac.permissions import scope_queryset
@@ -65,7 +66,7 @@ class HrAnomaliesView(TenantScopedViewSetMixin, APIView):
             Staff.objects.alive().filter(pk__in={anomaly.staff_id for anomaly in found}),
             request.user,
             permission=REPORT_KEY,
-            campus_field="campus_id",
+            **STAFF_SCOPE,
         )
         if campus := query.validated_data.get("campus"):
             staff = staff.filter(campus_id=campus)

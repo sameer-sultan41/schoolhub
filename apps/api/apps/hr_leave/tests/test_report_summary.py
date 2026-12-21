@@ -12,6 +12,7 @@ transaction for rollback.
 from __future__ import annotations
 
 import datetime
+import uuid
 from decimal import Decimal
 from unittest import mock
 
@@ -19,7 +20,7 @@ from django.test import SimpleTestCase
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from apps.attendance.models import LeaveStatus
+from apps.attendance.models import LeaveStatus, StaffAttendance, StaffAttendanceStatus
 from apps.hr_leave import ai
 from apps.hr_leave.reports import builders
 from apps.hr_leave.reports.tests.test_reports import JANUARY, REPORT_VIEW, HrReportTestCase
@@ -31,6 +32,7 @@ from apps.hr_leave.tests.factories import (
     grant,
 )
 from apps.school_organization.tests.factories import DepartmentFactory
+from core.ai.context import SummaryFacts
 from core.ai.features import GATEWAY_FLAG
 from core.ai.models import AIOutcome, AIRequest
 from core.ai.providers.fake import fake_provider, ok_result
@@ -218,6 +220,7 @@ class SummaryPermissionTests(ReportSummaryTestCase):
         self.assertEqual(response.status_code, 403)
         build.assert_not_called()
         self.assertEqual(fake_provider.calls, [])
+        self.assertEqual([r.outcome for r in self.rows()], [AIOutcome.DISABLED])
 
     def test_report_view_holder_without_summarize_key_is_403(self) -> None:
         self.leave("2026-01-05")
@@ -253,6 +256,85 @@ class SummaryPermissionTests(ReportSummaryTestCase):
 
                 self.assertEqual(response.status_code, 200, response.content)
                 self.assertEqual(response.json()["data"]["facts"]["staff_count"], "1")
+
+
+class SummaryFactsFromBuildersTests(HrReportTestCase):
+    """`summary_facts` on the builders' real rows: a renamed builder column fails here.
+
+    One person in Science: casual leave on the 5th, unpaid on the 12th, a pending request
+    on the 20th, a 10-minute late mark on the 7th, and a balance of 12 entitled, 3 used,
+    1 pending."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.leave("2026-01-05")
+        self.leave("2026-01-12", leave_type=self.unpaid)
+        self.leave("2026-01-20", state=LeaveStatus.PENDING)
+        self.balance(used="3", pending="1")
+        with tenant_context(self.tenant.id):
+            StaffAttendance.objects.create(
+                tenant=self.tenant,
+                staff=self.staff,
+                attendance_date=datetime.date(2026, 1, 7),
+                status=StaffAttendanceStatus.LATE,
+                late_minutes=10,
+                marked_by=uuid.uuid4(),
+            )
+
+    def summary(self, kind: str) -> SummaryFacts:
+        start, end = datetime.date(2026, 1, 1), datetime.date(2026, 1, 31)
+        filters = builders.ReportFilters(start_date=start, end_date=end)
+        with tenant_context(self.tenant.id):
+            rows = builders.build_rows(
+                kind, filters=filters, user=self.user, permission=REPORT_VIEW
+            )
+        return ai.summary_facts(kind, rows, start_date=start, end_date=end)
+
+    EXPECTED = {
+        builders.LEAVE_BALANCE: (
+            {
+                "balance_count": "1",
+                "total_entitled_days": "12.0",
+                "total_used_days": "3.0",
+                "total_pending_days": "1.0",
+                "overdrawn_count": "0",
+            },
+            {"department": "Science", "used_days": "3.0", "pending_days": "1.0"},
+        ),
+        builders.LEAVE_REGISTER: (
+            {
+                "request_count": "3",
+                "requested_days": "3.0",
+                "approved_count": "2",
+                "approved_days": "2.0",
+                "pending_count": "1",
+            },
+            {"department": "Science", "approved_days": "2.0"},
+        ),
+        builders.ABSENCE_CALENDAR: (
+            {"total_days_out": "2.0"},
+            {"department": "Science", "days_out": "2.0"},
+        ),
+        builders.ATTENDANCE_EXCEPTIONS: (
+            {"exception_count": "1", "late_count": "1", "total_late_minutes": "10"},
+            {"department": "Science", "late_count": "1", "exception_count": "1"},
+        ),
+        builders.LOP: ({"total_unpaid_days": "1.0"}, {"unpaid_days": "1.0"}),
+    }
+
+    def test_every_kind_reads_its_builder_columns(self) -> None:
+        self.assertEqual(set(self.EXPECTED), set(ai.CONTEXT_ALLOWLIST))
+        for kind, (facts, line) in self.EXPECTED.items():
+            with self.subTest(kind=kind):
+                summary = self.summary(kind)
+
+                self.assertEqual({key: summary.facts.get(key) for key in facts}, facts)
+                self.assertEqual(summary.facts["staff_count"], "1")
+                [row] = summary.table
+                self.assertEqual({key: row.get(key) for key in line}, line)
+                person = summary.pseudonymizer.restore(row["staff"])
+                self.assertIn(self.staff.first_name, person)
+                self.assertIn(self.staff.employee_number, person)
 
 
 class SummaryFactsTests(SimpleTestCase):

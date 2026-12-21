@@ -5,7 +5,6 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.attendance.models import LeaveType
-from apps.hr_leave.analytics import anomalies
 from apps.hr_leave.leave_policies.chain import validate_chain
 from apps.hr_leave.leave_types.services import STAFF_APPLIES_TO
 from apps.hr_leave.settings import services
@@ -31,18 +30,32 @@ class AnomalyRulesSerializer(serializers.Serializer):
     (`analytics/anomalies.py`). A key left unset keeps the default."""
 
     sick_leave_type_ids = serializers.ListField(child=serializers.UUIDField(), required=False)
-    adjacent_weekend_min_days = serializers.IntegerField(required=False, min_value=1)
-    adjacent_weekend_min_share = serializers.FloatField(required=False, min_value=0.01, max_value=1)
-    pre_holiday_min_starts = serializers.IntegerField(required=False, min_value=1)
+    adjacent_weekend_min_days = serializers.IntegerField(
+        required=False, min_value=services.WEEKEND_MIN_DAYS_MIN
+    )
+    adjacent_weekend_min_share = serializers.FloatField(
+        required=False,
+        min_value=services.WEEKEND_MIN_SHARE_MIN,
+        max_value=services.WEEKEND_MIN_SHARE_MAX,
+    )
+    pre_holiday_min_starts = serializers.IntegerField(
+        required=False, min_value=services.PRE_HOLIDAY_MIN_STARTS_MIN
+    )
     pre_holiday_working_days = serializers.IntegerField(
-        required=False, min_value=1, max_value=anomalies.MAX_PRE_HOLIDAY_WORKING_DAYS
+        required=False,
+        min_value=services.PRE_HOLIDAY_WORKING_DAYS_MIN,
+        max_value=services.PRE_HOLIDAY_WORKING_DAYS_MAX,
     )
     lateness_min_marks = serializers.IntegerField(
-        required=False, min_value=anomalies.LATENESS_MIN_PEER_MARKS
+        required=False, min_value=services.LATENESS_MIN_MARKS_MIN
     )
-    lateness_sd_multiplier = serializers.FloatField(required=False, min_value=0.1)
+    lateness_sd_multiplier = serializers.FloatField(
+        required=False,
+        min_value=services.LATENESS_SD_MIN,
+        max_value=services.LATENESS_SD_MAX,
+    )
     lateness_min_peers = serializers.IntegerField(
-        required=False, min_value=anomalies.LATENESS_PEERS_FLOOR
+        required=False, min_value=services.LATENESS_MIN_PEERS_MIN
     )
 
 

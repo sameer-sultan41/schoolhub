@@ -35,7 +35,8 @@ from apps.attendance.models import (
     StaffAttendance,
 )
 from apps.hr_leave.leave_types.services import STAFF_APPLIES_TO
-from apps.hr_leave.settings.services import bounded_int, hr_settings, ratio_or_none
+from apps.hr_leave.settings import services as hr
+from apps.hr_leave.settings.services import bounded_float, bounded_int, hr_settings
 from apps.school_organization import calendar
 from apps.staff_management.models import Staff
 
@@ -56,13 +57,11 @@ DEFAULT_PRE_HOLIDAY_MIN_STARTS = 2
 DEFAULT_PRE_HOLIDAY_WORKING_DAYS = 1
 DEFAULT_LATENESS_MIN_MARKS = 10
 DEFAULT_LATENESS_SD = 2.0
-MAX_PRE_HOLIDAY_WORKING_DAYS = 5
 # A standard deviation needs two values: fewer peer marks than this and no comparison is made.
-LATENESS_MIN_PEER_MARKS = 2
+LATENESS_MIN_PEER_MARKS = hr.LATENESS_MIN_MARKS_MIN
 # Colleagues with late marks a person is compared with. With too few, the "department norm" is
 # one or two colleagues' own lateness, and the comparison would disclose it.
 DEFAULT_LATENESS_MIN_PEERS = 3
-LATENESS_PEERS_FLOOR = 2
 
 SICK_TYPES_UNSET = (
     "No sick leave types are set (anomaly_rules.sick_leave_type_ids), so this rule is off."
@@ -117,12 +116,6 @@ class AnomalyConfig:
         ]
 
 
-def _positive_number(value: object) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, int | float):
-        return None
-    return float(value) if value > 0 else None
-
-
 def sick_type_ids(raw: object) -> tuple[frozenset[uuid.UUID], str | None]:
     """The configured sick types and, when there are none, why.
 
@@ -161,28 +154,41 @@ def anomaly_config(rules: dict | None = None) -> AnomalyConfig:
         sick_type_ids=sick,
         sick_types_reason=sick_reason,
         weekend_min_days=pick(
-            bounded_int(rules.get(WEEKEND_MIN_DAYS_KEY), low=1), DEFAULT_WEEKEND_MIN_DAYS
+            bounded_int(rules.get(WEEKEND_MIN_DAYS_KEY), low=hr.WEEKEND_MIN_DAYS_MIN),
+            DEFAULT_WEEKEND_MIN_DAYS,
         ),
         weekend_min_share=pick(
-            ratio_or_none(rules.get(WEEKEND_MIN_SHARE_KEY)), DEFAULT_WEEKEND_MIN_SHARE
+            bounded_float(
+                rules.get(WEEKEND_MIN_SHARE_KEY),
+                low=hr.WEEKEND_MIN_SHARE_MIN,
+                high=hr.WEEKEND_MIN_SHARE_MAX,
+            ),
+            DEFAULT_WEEKEND_MIN_SHARE,
         ),
         pre_holiday_min_starts=pick(
-            bounded_int(rules.get(PRE_HOLIDAY_MIN_STARTS_KEY), low=1),
+            bounded_int(rules.get(PRE_HOLIDAY_MIN_STARTS_KEY), low=hr.PRE_HOLIDAY_MIN_STARTS_MIN),
             DEFAULT_PRE_HOLIDAY_MIN_STARTS,
         ),
         pre_holiday_working_days=pick(
             bounded_int(
-                rules.get(PRE_HOLIDAY_WORKING_DAYS_KEY), low=1, high=MAX_PRE_HOLIDAY_WORKING_DAYS
+                rules.get(PRE_HOLIDAY_WORKING_DAYS_KEY),
+                low=hr.PRE_HOLIDAY_WORKING_DAYS_MIN,
+                high=hr.PRE_HOLIDAY_WORKING_DAYS_MAX,
             ),
             DEFAULT_PRE_HOLIDAY_WORKING_DAYS,
         ),
         lateness_min_marks=pick(
-            bounded_int(rules.get(LATENESS_MIN_MARKS_KEY), low=LATENESS_MIN_PEER_MARKS),
+            bounded_int(rules.get(LATENESS_MIN_MARKS_KEY), low=hr.LATENESS_MIN_MARKS_MIN),
             DEFAULT_LATENESS_MIN_MARKS,
         ),
-        lateness_sd=pick(_positive_number(rules.get(LATENESS_SD_KEY)), DEFAULT_LATENESS_SD),
+        lateness_sd=pick(
+            bounded_float(
+                rules.get(LATENESS_SD_KEY), low=hr.LATENESS_SD_MIN, high=hr.LATENESS_SD_MAX
+            ),
+            DEFAULT_LATENESS_SD,
+        ),
         lateness_min_peers=pick(
-            bounded_int(rules.get(LATENESS_MIN_PEERS_KEY), low=LATENESS_PEERS_FLOOR),
+            bounded_int(rules.get(LATENESS_MIN_PEERS_KEY), low=hr.LATENESS_MIN_PEERS_MIN),
             DEFAULT_LATENESS_MIN_PEERS,
         ),
     )

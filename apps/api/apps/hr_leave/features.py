@@ -56,10 +56,10 @@ COVERAGE_RISK_FEATURE = registry.register(
 
 
 def detector_enabled(key: str, *, tenant_id: uuid.UUID) -> bool:
-    """Whether an hr detector flag is on: its own flag and the AI kill switch.
+    """Whether an hr AI feature flag is on: its own flag and the AI kill switch.
 
-    The detectors make no model call, but a school that turns AI off expects every AI
-    feature off (ai-governance.md §1.7).
+    The one place this rule lives. The detectors make no model call, but a school that turns
+    AI off expects every AI feature off (ai-governance.md §1.7).
     """
     return is_feature_enabled(GATEWAY_FLAG, tenant_id=tenant_id) and is_feature_enabled(
         key, tenant_id=tenant_id

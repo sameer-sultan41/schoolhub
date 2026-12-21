@@ -20978,7 +20978,7 @@ components:
         adjacent_weekend_min_share:
           type: number
           format: double
-          maximum: 1
+          maximum: 1.0
           minimum: 0.01
         pre_holiday_min_starts:
           type: integer
@@ -20993,6 +20993,7 @@ components:
         lateness_sd_multiplier:
           type: number
           format: double
+          maximum: 10.0
           minimum: 0.1
         lateness_min_peers:
           type: integer
@@ -21014,7 +21015,7 @@ components:
         adjacent_weekend_min_share:
           type: number
           format: double
-          maximum: 1
+          maximum: 1.0
           minimum: 0.01
         pre_holiday_min_starts:
           type: integer
@@ -21029,6 +21030,7 @@ components:
         lateness_sd_multiplier:
           type: number
           format: double
+          maximum: 10.0
           minimum: 0.1
         lateness_min_peers:
           type: integer
