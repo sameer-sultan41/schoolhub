@@ -43,8 +43,10 @@ from core.ai.context import (
     report_context,
 )
 from core.ai.evals import EvalCase, EvalSuite, eval_suites
+from core.ai.features import GATEWAY_FLAG
 from core.ai.redaction import Pseudonymizer
 from core.ai.registry import AIFeature, registry
+from core.tenancy.features import is_feature_enabled
 
 if TYPE_CHECKING:
     import datetime
@@ -82,7 +84,7 @@ CONTEXT_ALLOWLIST: dict[str, frozenset[str]] = {
     builders.LEAVE_REGISTER: _COMMON
     | {
         "request_count",
-        "total_days",
+        "requested_days",
         "approved_count",
         "approved_days",
         "pending_count",
@@ -90,7 +92,6 @@ CONTEXT_ALLOWLIST: dict[str, frozenset[str]] = {
         "cancelled_count",
         "staff",
         "department",
-        "days",
     },
     builders.ABSENCE_CALENDAR: _COMMON | {"total_days_out", "staff", "department", "days_out"},
     builders.ATTENDANCE_EXCEPTIONS: _COMMON
@@ -112,13 +113,25 @@ LABEL_COLUMNS = frozenset({"staff", "department"})
 #: The column a kind's per-person table is cut by when it is over `MAX_TABLE_ROWS`.
 _SIZE_KEYS = {
     builders.LEAVE_BALANCE: "used_days",
-    builders.LEAVE_REGISTER: "days",
+    builders.LEAVE_REGISTER: "approved_days",
     builders.ABSENCE_CALENDAR: "days_out",
     builders.ATTENDANCE_EXCEPTIONS: "exception_count",
     builders.LOP: "unpaid_days",
 }
 
 ZERO = Decimal(0)
+
+#: What a kind's figures mean, where the column names alone would mislead.
+_NOTES = {
+    builders.LEAVE_BALANCE: (
+        "Every balance figure, per person and in total, is a sum across all leave types "
+        "and all leave years that overlap the period."
+    ),
+    builders.LEAVE_REGISTER: (
+        "requested_days counts every request in any status; approved_days and each "
+        "person's figure count approved leave only."
+    ),
+}
 
 
 def _days(value: Decimal | int | None) -> str:
@@ -182,14 +195,16 @@ def summary_facts(
         counts: dict[str, int] = defaultdict(int)
         for row in rows:
             days = Decimal(row["days_count"])
-            person(row, days=days)
+            approved = row["status"] == LeaveStatus.APPROVED
+            # People are ranked by leave actually granted, not by what they asked for.
+            person(row, approved_days=days if approved else ZERO)
             counts[row["status"]] += 1
-            totals["days"] += days
-            if row["status"] == LeaveStatus.APPROVED:
+            totals["requested"] += days
+            if approved:
                 totals["approved"] += days
         facts |= {
             "request_count": str(len(rows)),
-            "total_days": _days(totals["days"]),
+            "requested_days": _days(totals["requested"]),
             "approved_count": str(counts[LeaveStatus.APPROVED]),
             "approved_days": _days(totals["approved"]),
             "pending_count": str(counts[LeaveStatus.PENDING]),
@@ -251,8 +266,11 @@ def _figure(key: str, value: Decimal) -> str:
 
 def build_summary_context(*, kind: str, summary: SummaryFacts) -> SummaryContext:
     """The prompt and grounding for one report, keeping only what the allowlist names."""
+    instruction = "Summarise this HR report for the school's HR staff and leadership."
+    if kind in _NOTES:
+        instruction = f"{instruction} {_NOTES[kind]}"
     return report_context(
-        instruction="Summarise this HR report for the school's HR staff and leadership.",
+        instruction=instruction,
         title=builders.TITLES[kind],
         summary=summary,
         allowed=CONTEXT_ALLOWLIST[kind],
@@ -268,6 +286,16 @@ class ReportSummary:
     prompt_version: str
     ai_request_id: Any
     budget_warning: bool
+
+
+def is_enabled(tenant: Any) -> bool:
+    """Whether both switches the gateway checks are on: `ai.gateway` and this feature's flag.
+
+    Read inside the caller's tenant transaction, so a school with either off is refused
+    before any report is built. The gateway still checks them and records the refusal."""
+    return is_feature_enabled(GATEWAY_FLAG, tenant_id=tenant.pk) and is_feature_enabled(
+        FEATURE_FLAG, tenant_id=tenant.pk
+    )
 
 
 def summarize(*, kind: str, summary: SummaryFacts, user: Any, tenant: Any) -> ReportSummary:

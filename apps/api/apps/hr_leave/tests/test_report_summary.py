@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import datetime
 from decimal import Decimal
+from unittest import mock
 
 from django.test import SimpleTestCase
 from rest_framework import status
@@ -30,6 +31,7 @@ from apps.hr_leave.tests.factories import (
     grant,
 )
 from apps.school_organization.tests.factories import DepartmentFactory
+from core.ai.features import GATEWAY_FLAG
 from core.ai.models import AIOutcome, AIRequest
 from core.ai.providers.fake import fake_provider, ok_result
 from core.api.tests.rollback import rollback_as_in_production
@@ -98,7 +100,7 @@ class SummaryEndpointTests(ReportSummaryTestCase):
 
     def test_staff_are_aliased_in_the_prompt_and_restored_in_the_summary(self) -> None:
         self.leave("2026-01-05")
-        fake_provider.script(ok_result("Staff-1 took {{fact:total_days}} days."))
+        fake_provider.script(ok_result("Staff-1 took {{fact:approved_days}} days."))
 
         response = self.summarize()
 
@@ -166,18 +168,56 @@ class SummaryEndpointTests(ReportSummaryTestCase):
     def test_unknown_kind_is_404(self) -> None:
         self.assertEqual(self.summarize("payroll").status_code, 404)
 
+    def test_over_the_row_ceiling_is_422_and_calls_no_provider(self) -> None:
+        self.leave("2026-01-05")
+        self.leave("2026-01-06")
+
+        with (
+            mock.patch.object(builders, "SYNCHRONOUS_ROW_LIMIT", 1),
+            mock.patch.object(builders, "build_rows", wraps=builders.build_rows) as build,
+        ):
+            response = self.summarize()
+
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertIn("Narrow", response.json()["error"]["message"])
+        self.assertEqual(build.call_args.kwargs["limit"], 2)
+        self.assertEqual(fake_provider.calls, [])
+        self.assertEqual(self.rows(), [])
+
+    def test_at_the_row_ceiling_is_summarised(self) -> None:
+        self.leave("2026-01-05")
+        fake_provider.script(ok_result("{{fact:request_count}} request."))
+
+        with mock.patch.object(builders, "SYNCHRONOUS_ROW_LIMIT", 1):
+            response = self.summarize()
+
+        self.assertEqual(response.status_code, 200, response.content)
+
 
 class SummaryPermissionTests(ReportSummaryTestCase):
-    def test_flag_off_is_403(self) -> None:
+    def test_flag_off_is_403_and_builds_no_report(self) -> None:
         self.leave("2026-01-05")
         disable_feature(self.tenant, ai.FEATURE_FLAG)
 
-        response = self.summarize()
+        with mock.patch.object(builders, "build_rows", wraps=builders.build_rows) as build:
+            response = self.summarize()
 
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()["error"]["code"], "module_disabled")
+        build.assert_not_called()
         self.assertEqual(fake_provider.calls, [])
         self.assertEqual([r.outcome for r in self.rows()], [AIOutcome.DISABLED])
+
+    def test_gateway_off_is_403_and_builds_no_report(self) -> None:
+        self.leave("2026-01-05")
+        disable_feature(self.tenant, GATEWAY_FLAG)
+
+        with mock.patch.object(builders, "build_rows", wraps=builders.build_rows) as build:
+            response = self.summarize()
+
+        self.assertEqual(response.status_code, 403)
+        build.assert_not_called()
+        self.assertEqual(fake_provider.calls, [])
 
     def test_report_view_holder_without_summarize_key_is_403(self) -> None:
         self.leave("2026-01-05")
@@ -288,6 +328,58 @@ class SummaryFactsTests(SimpleTestCase):
         )
 
         self.assertEqual(
-            summary.table, [{"staff": "Staff-1", "department": "Science", "days": "3.0"}]
+            summary.table, [{"staff": "Staff-1", "department": "Science", "approved_days": "3.0"}]
         )
         self.assertEqual(summary.facts["request_count"], "2")
+
+    def test_people_are_ranked_by_approved_days_only(self) -> None:
+        """A long rejected request is not leave taken: it must not top the table."""
+        rows = [
+            self.person("Rejected", "EMP-1", days_count=Decimal(9), status=LeaveStatus.REJECTED),
+            self.person("Approved", "EMP-2", days_count=Decimal(2), status=LeaveStatus.APPROVED),
+        ]
+
+        summary = ai.summary_facts(
+            builders.LEAVE_REGISTER,
+            rows,
+            start_date=datetime.date(2026, 1, 1),
+            end_date=datetime.date(2026, 1, 31),
+        )
+
+        self.assertEqual([line["approved_days"] for line in summary.table], ["2.0", "0.0"])
+        self.assertEqual(
+            summary.table[0]["staff"], summary.pseudonymizer.alias("Staff", "Approved (EMP-2)")
+        )
+        self.assertEqual(summary.facts["requested_days"], "11.0")
+        self.assertEqual(summary.facts["approved_days"], "2.0")
+
+    def test_unlisted_columns_and_facts_are_dropped(self) -> None:
+        """The allowlist, not the rows, decides what is sent: private fields never pass."""
+        private = {
+            "reason": "A private medical reason.",
+            "leave_type_name": "Maternity",
+            "employee_number": "EMP-77",
+            "staff_name": "Ayesha Khan",
+            "designation_name": "Senior Teacher",
+        }
+        for kind in self.ROWS:
+            with self.subTest(kind=kind):
+                summary = ai.SummaryFacts(
+                    facts={"staff_count": "1", **private},
+                    table=[{"staff": "Staff-1", **private}],
+                    input_ref="test",
+                )
+
+                context = ai.build_summary_context(kind=kind, summary=summary)
+
+                for key, value in private.items():
+                    self.assertNotIn(value, context.user_prompt)
+                    self.assertNotIn(key, context.grounding.facts)
+                    self.assertNotIn(f"row_1_{key}", context.grounding.facts)
+                self.assertIn("staff_count", context.grounding.facts)
+
+    def test_no_allowlist_names_a_private_field(self) -> None:
+        private = {"reason", "leave_type_name", "employee_number", "staff_name", "designation_name"}
+        for kind, allowed in ai.CONTEXT_ALLOWLIST.items():
+            with self.subTest(kind=kind):
+                self.assertEqual(allowed & private, set())

@@ -2832,3 +2832,7 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Sweep N+1 (extends the PR B "Per-approver queries in the step rule" item).** The escalation sweep calls `eligible_user_ids` per due step and `hr_recipients` per request; the coverage sweep calls `manager_user_id` and `hr_recipients` per request.
 - **Report filter ids.** An unknown or other-school `campus`, `department`, `designation`, `leave_type` or `staff` id returns 200 `[]`, not 404. Kept: the empty answer reveals nothing about whether a record exists, and attendance's reports do the same. The reason is consistency with attendance only.
 - **Staff-history `detail` is untyped in the client.** The `staff-history` report row's `detail` is a plain `JSONField`, so the generated client types it as an open object; `GET /staff/{id}/history` types each event's detail per kind (ADR-0022).
+
+### PR D (AI-HRL-03 report summaries)
+
+- **SQL per-kind aggregation for summaries.** The summary facts are built in Python from every report row, so `:summarize` refuses more than `SYNCHRONOUS_ROW_LIMIT` (2000) rows with a 422 asking for narrower filters. Aggregating each kind's facts and per-person table in SQL would let a large school summarise a whole term without narrowing.

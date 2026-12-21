@@ -8,9 +8,11 @@ transaction around it:
 
 1. `initial` (authentication, the module flags, the permission key, the throttles) runs in
    one short transaction, so the role and flag reads see the tenant.
-2. The report's rows are read in a `tenant_atomic`, through `builders.build_rows`, under
-   `hr.report.view` **and** the route's `hr.report.summarize` (ADR-0031 decision 3): the
-   summary covers only staff the caller may both read and summarise.
+2. In a `tenant_atomic`, the AI switches are read first (`ai.is_enabled`); only when they
+   are on are the report's rows read, through `builders.build_rows`, under `hr.report.view`
+   **and** the route's `hr.report.summarize` (ADR-0031 decision 3), so the summary covers
+   only staff the caller may both read and summarise. At most `SYNCHRONOUS_ROW_LIMIT` rows
+   are summarised: one more is a 422 asking for narrower filters, and nothing is sent.
 3. `ai.summarize` then runs with no transaction open.
 
 Read-only advisory output, labelled `ai_generated` (ai-governance.md §2, §8). The `ai`
@@ -35,7 +37,7 @@ from apps.hr_leave.reports.serializers import (
     HrReportSummaryRequestSerializer,
     HrReportSummaryResponseSerializer,
 )
-from apps.hr_leave.reports.viewset import KIND_PARAMETER, REPORT_VIEW, _known
+from apps.hr_leave.reports.viewset import KIND_PARAMETER, REPORT_VIEW, known_kind
 from apps.hr_leave.views import FEATURE, STAFF_PERMISSIONS
 from core.api.exceptions import DomainRuleViolation
 from core.api.throttling import AIRequestThrottle
@@ -70,8 +72,9 @@ class HrReportSummaryView(TenantScopedViewSetMixin, APIView):
     )
     def post(self, request: Request, kind: str) -> Response:
         """A summary of one report, over the staff both `hr.report.view` and
-        `hr.report.summarize` reach. Never `staff-history` (422 on `kind`)."""
-        kind = _known(kind)
+        `hr.report.summarize` reach. Never `staff-history` (422 on `kind`); over
+        `SYNCHRONOUS_ROW_LIMIT` rows, a 422 asking for narrower filters."""
+        kind = known_kind(kind)
         if kind in ai.REFUSED_KINDS:
             raise DomainRuleViolation(
                 {"kind": "A staff history is one person's file and is not summarised."}
@@ -81,19 +84,30 @@ class HrReportSummaryView(TenantScopedViewSetMixin, APIView):
         filters = body.filters()
         tenant = request.tenant
 
-        # Rows before the AI flag on purpose: `run_feature` checks the flag and writes the
-        # `disabled` audit row, so checking it here first would leave no row.
+        # The serializer requires both dates for every kind but the refused one.
+        start, end = builders.report_range(filters)
         with tenant_atomic(tenant.pk):
-            rows = builders.build_rows(
-                kind,
-                filters=filters,
-                user=request.user,
-                permission=REPORT_VIEW,
-                also=route_permission(request, self),
+            # The switches first, so a school with the feature off never builds a report.
+            enabled = ai.is_enabled(tenant)
+            rows = (
+                builders.build_rows(
+                    kind,
+                    filters=filters,
+                    user=request.user,
+                    permission=REPORT_VIEW,
+                    also=route_permission(request, self),
+                    limit=builders.SYNCHRONOUS_ROW_LIMIT + 1,
+                )
+                if enabled
+                else []
             )
-            # The serializer requires both dates for every kind but the refused one.
-            start, end = builders._range(filters)
-            facts = ai.summary_facts(kind, rows, start_date=start, end_date=end)
+        if len(rows) > builders.SYNCHRONOUS_ROW_LIMIT:
+            raise DomainRuleViolation(
+                f"This report has more than {builders.SYNCHRONOUS_ROW_LIMIT} rows. Narrow the "
+                "dates, campus, department or designation to summarise it."
+            )
+        # Off: the gateway refuses (403) and writes the `disabled` row; no rows were read.
+        facts = ai.summary_facts(kind, rows, start_date=start, end_date=end)
 
         result = ai.summarize(kind=kind, summary=facts, user=request.user, tenant=tenant)
         # Pre-shaped `{data, meta}`, as `HrReportView` returns it.

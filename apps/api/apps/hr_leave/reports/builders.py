@@ -167,7 +167,7 @@ def scoped_staff(
     return staff.filter(**{field: value for field, value in narrowing.items() if value})
 
 
-def _range(filters: ReportFilters) -> tuple[datetime.date, datetime.date]:
+def report_range(filters: ReportFilters) -> tuple[datetime.date, datetime.date]:
     """The report's dates; every kind but staff-history requires them (the query serializer)."""
     if filters.start_date is None or filters.end_date is None:
         raise ValueError("This report needs start_date and end_date.")
@@ -191,7 +191,7 @@ _STAFF_ORDER = ("staff__last_name", "staff__first_name", "staff_id")
 
 def _staff_requests(filters: ReportFilters, staff: QuerySet[Staff]) -> QuerySet[LeaveRequest]:
     """Staff leave of the covered staff overlapping the range, of the filtered type."""
-    start, end = _range(filters)
+    start, end = report_range(filters)
     requests = LeaveRequest.objects.alive().filter(
         requester_type=RequesterType.STAFF,
         staff__in=staff,
@@ -211,7 +211,7 @@ def leave_balance(
 ) -> list[Row]:
     """Every balance whose leave year overlaps the range. `overdrawn` when used and held days
     exceed the entitlement and carry (decision 8's flag, which HR fixes with `:adjust`)."""
-    start, end = _range(filters)
+    start, end = report_range(filters)
     balances = (
         LeaveBalance.objects.alive()
         .filter(staff__in=staff, period_start__lte=end, period_end__gte=start)
@@ -313,7 +313,7 @@ def absence_calendar(
     never counts more than 1 when approved requests overlap. Holidays and non-working days
     are never listed (the attendance calendar, read once).
     """
-    start, end = _range(filters)
+    start, end = report_range(filters)
     requests = list(
         _staff_requests(filters, staff)
         .filter(status=LeaveStatus.APPROVED)
@@ -382,7 +382,7 @@ def attendance_exceptions(
     *, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser, limit: int | None = None
 ) -> list[Row]:
     """Late arrivals, early departures and uninformed absences, from the staff register."""
-    start, end = _range(filters)
+    start, end = report_range(filters)
     found = staff_exceptions(staff=staff, start=start, end=end)[:limit]
     people = {
         member.pk: member
@@ -410,7 +410,7 @@ def lop(
     *, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser, limit: int | None = None
 ) -> list[Row]:
     """`GET /lop-summary`'s rows over the covered staff (one service, so the two agree)."""
-    start, end = _range(filters)
+    start, end = report_range(filters)
     requests = LeaveRequest.objects.alive().filter(staff__in=staff)
     if filters.leave_type_id:
         requests = requests.filter(leave_type_id=filters.leave_type_id)

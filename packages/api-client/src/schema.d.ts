@@ -3138,7 +3138,8 @@ export interface paths {
         /**
          * AI summary of an HR report
          * @description A summary of one report, over the staff both `hr.report.view` and
-         *     `hr.report.summarize` reach. Never `staff-history` (422 on `kind`).
+         *     `hr.report.summarize` reach. Never `staff-history` (422 on `kind`); over
+         *     `SYNCHRONOUS_ROW_LIMIT` rows, a 422 asking for narrower filters.
          */
         post: operations["hr_reports_:summarize_create"];
         delete?: never;
