@@ -50,7 +50,7 @@ export function ApplicationForm({ section, tenant, host }: SectionProps) {
           apiOrigin={env.API_PUBLIC_ORIGIN}
           siteKey={env.TURNSTILE_SITE_KEY}
           tenantSlug={tenant.slug}
-          campaignId={campaignId ?? null}
+          campaignId={campaignId || null}
         />
       )}
     </section>

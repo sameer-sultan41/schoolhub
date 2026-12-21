@@ -207,7 +207,7 @@ describe("ApplicationForm", () => {
   });
 
   it("refuses answers that together exceed the form_data byte budget", async () => {
-    // Each answer is within its own 500-character limit; Urdu is 3 bytes a character, so four
+    // Each answer is within its own 500-character limit; "€" is 3 bytes in UTF-8, so four
     // of them are 6000 bytes, over the 5120-byte budget (and the 8 KB body the WAF allows).
     const fields = ["a", "b", "c", "d"].map((key) => ({
       key,
@@ -218,7 +218,7 @@ describe("ApplicationForm", () => {
     renderForm();
     await fillRequired();
     for (const field of fields) {
-      fireEvent.change(screen.getByLabelText(field.label), { target: { value: "ا".repeat(500) } });
+      fireEvent.change(screen.getByLabelText(field.label), { target: { value: "€".repeat(500) } });
     }
 
     await submit();
