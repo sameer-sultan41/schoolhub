@@ -7,8 +7,9 @@ import type { AdmissionsApi } from "@/lib/public-api";
 import { COPY } from "@/themes/default/copy";
 
 const copy = COPY.admissions.track;
-const APPLICATION_NO_MAX = 40;
-const EMAIL_MAX = 254;
+// The API's own caps (`PublicRequestLinkSerializer`).
+const APPLICATION_NO_MAX = 30;
+const EMAIL_MAX = 160;
 
 /**
  * "Email me my link". The answer is the same whatever happened (a match, no match, a throttle, a

@@ -1,9 +1,12 @@
 "use client";
 
+import { ApiError } from "@schoolhub/api-client";
 import { useEffect, useState } from "react";
 import { clearApplicationToken, readApplicationToken } from "@/lib/application-token";
 import type { AdmissionsApi, PublicApplicationStatus } from "@/lib/public-api";
 import type { Answers } from "./answers";
+
+const NOT_FOUND = 404;
 
 /** What a stored draft puts back into the form. */
 export interface RestoredDraft {
@@ -40,8 +43,8 @@ function toRestored(draft: PublicApplicationStatus): RestoredDraft {
 
 /**
  * The applicant's draft for this tab (D5): once `ready`, reads the stored session token and
- * restores the draft through the API. A token the API no longer honours (a submitted or expired
- * draft) is cleared and the form starts blank. Returns the live token and its setter; the form
+ * restores the draft through the API. A token the API refuses (404) or one whose application is no
+ * longer a draft is cleared and the form starts blank. Returns the live token and its setter; the form
  * sets it when it saves a first draft.
  */
 export function useApplicationDraft({
@@ -68,10 +71,19 @@ export function useApplicationDraft({
       try {
         const draft = await api().getApplication(draftToken);
         if (stopped()) return;
+        if (draft.status !== "draft") {
+          // Submitted from this tab or another: nothing left to edit.
+          clearApplicationToken(tenantSlug);
+          return;
+        }
         setToken(draftToken);
         onRestore(toRestored(draft));
-      } catch {
-        clearApplicationToken(tenantSlug);
+      } catch (error) {
+        // Only the API's "no such application" ends the token; a throttle or a dropped
+        // connection leaves it for the next visit.
+        if (error instanceof ApiError && error.status === NOT_FOUND) {
+          clearApplicationToken(tenantSlug);
+        }
       }
     }
     void restore(stored);

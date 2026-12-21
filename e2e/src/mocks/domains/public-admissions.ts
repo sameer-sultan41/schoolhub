@@ -36,6 +36,7 @@ const STATUS = {
   form_data: {},
   required_documents: ["birth_certificate"],
   documents: [],
+  can_upload: true,
   next_interview: null,
   decision: null,
   class: { id: ADMISSIONS_CLASS_ID, name: "Class 1" },

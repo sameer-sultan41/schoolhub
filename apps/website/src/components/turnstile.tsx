@@ -101,6 +101,8 @@ export function Turnstile({
   });
 
   useEffect(() => {
+    // A token is bound to its action: one issued for the previous action must not be sent.
+    onTokenRef.current(null);
     if (!siteKey) {
       onTokenRef.current(fakeToken(action));
       return;

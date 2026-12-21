@@ -1,7 +1,7 @@
 import type { ApiSchemas } from "@schoolhub/api-client";
 import { headers } from "next/headers";
 import { cache } from "react";
-import { hostsAdmissionsForm, isTrackingPath } from "./admissions-page";
+import { admissionsEnabled, hostsAdmissionsForm, isTrackingPath } from "./admissions-page";
 import { hostTag, readJson } from "./api";
 import { getPage, toPageSlug } from "./content";
 import { TENANT_HOST_HEADER, TENANT_KIND_HEADER, TENANT_PATH_HEADER } from "./host";
@@ -103,11 +103,15 @@ export const resolveTenant = cache(async (): Promise<TenantResolution> => {
   return { status, tenant, host };
 });
 
-/** Whether the page at `path` holds an admissions form; an unreadable page counts as none. */
+/**
+ * Whether the page at `path` holds an admissions form; an unreadable page counts as none, and so
+ * does every page while the school has admissions off (the form then renders nothing).
+ */
 async function hostsAdmissions(
   resolution: Extract<TenantResolution, { status: "active" }>,
   path: string,
 ): Promise<boolean> {
+  if (!admissionsEnabled(resolution.tenant)) return false;
   const pathname = path.split(QUERY_OR_FRAGMENT_PATTERN)[0] ?? "";
   try {
     const page = await getPage(

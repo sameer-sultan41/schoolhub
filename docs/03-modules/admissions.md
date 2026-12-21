@@ -216,7 +216,7 @@ Unauthenticated, all under `/api/v1/public/admissions/` (PR D; [ADR-0043](../dec
 | `POST applications` | CAPTCHA, throttle, Idempotency-Key, honeypot | Body `{campaign_id, …fields, form_data, submit: bool}`. Returns `{application_no, status, token}`; the token is minted after the idempotency layer (D5) |
 | `POST application:request-link` | CAPTCHA, throttle | `{application_no, guardian_email}`; always 202; emails a 15-minute single-use link |
 | `POST application:exchange-link` | throttle | `{link_token}` → `{token}` (rotates the session token); a used or expired link is 404 |
-| `GET application` | `X-Application-Token`, throttle | Status, documents checklist with states and rejection reasons, the next interview, the decision outcome and the offer expiry |
+| `GET application` | `X-Application-Token`, throttle | Status, documents checklist with states and rejection reasons, `can_upload` (whether the status still takes uploads), the next interview, the decision outcome and the offer expiry |
 | `PATCH application` | token, throttle | Only while `draft`; same validation |
 | `POST application:submit` | token, CAPTCHA, Idempotency-Key | `draft → submitted` |
 | `POST application/documents` | token, throttle | `{document_type, title, original_name, mime_type, size_bytes}` → `{upload_id, upload: {url, fields, expires_at}}` (D6). Only while `draft`, `submitted`, `under_review` or `documents_pending` (409 otherwise); caps are 409 `upload_limit_reached` |

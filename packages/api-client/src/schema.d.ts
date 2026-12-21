@@ -17202,6 +17202,8 @@ export interface components {
             form_data: unknown;
             required_documents: string[];
             documents: components["schemas"]["PublicDocument"][];
+            /** @description Whether this status still takes uploads. */
+            can_upload: boolean;
             next_interview: components["schemas"]["PublicInterview"] | null;
             decision: components["schemas"]["PublicDecision"] | null;
             class: components["schemas"]["PublicCampaignClass"];

@@ -1,5 +1,6 @@
 "use client";
 
+import { ApiError } from "@schoolhub/api-client";
 import { Alert, AlertDescription, Input } from "@schoolhub/ui";
 import { useState } from "react";
 import type { AdmissionsApi, PublicApplicationStatus } from "@/lib/public-api";
@@ -32,10 +33,15 @@ function statusText(doc: Doc | undefined): string {
  * What storage returns is deliberately unreadable (a no-cors POST gives an opaque response), so
  * the upload is judged by the API's own `:confirm`, which checks the object is really there.
  */
-async function uploadFile(api: AdmissionsApi, token: string, type: string, file: File) {
+async function uploadFile(
+  api: AdmissionsApi,
+  token: string,
+  upload: { type: string; title: string; file: File },
+) {
+  const { type, title, file } = upload;
   const presigned = await api.presignDocument(token, {
     document_type: type as DocumentType,
-    title: "",
+    title,
     original_name: file.name,
     mime_type: file.type || "application/octet-stream",
     size_bytes: file.size,
@@ -48,6 +54,24 @@ async function uploadFile(api: AdmissionsApi, token: string, type: string, file:
   // the bucket sends no CORS headers; the response is opaque and unread.
   await fetch(presigned.upload.url, { method: "POST", body: form, mode: "no-cors" });
   await api.confirmDocument(token, presigned.upload_id);
+}
+
+const FIRST_CLIENT_ERROR = 400;
+const FIRST_SERVER_ERROR = 500;
+const OTHER_TYPE = "other";
+const TITLE_MAX = 160;
+
+/** The API's own words for a refusal (file type, size, a cap); a generic line for anything else. */
+function failureText(error: unknown): string {
+  if (
+    !(error instanceof ApiError) ||
+    error.status < FIRST_CLIENT_ERROR ||
+    error.status >= FIRST_SERVER_ERROR
+  ) {
+    return copy.uploadFailed;
+  }
+  const reasons = Object.values(error.fieldErrors());
+  return copy.uploadRefused(reasons.length > 0 ? reasons.join(" ") : error.message);
 }
 
 /** The document checklist, with an upload for each document that is missing or was rejected. */
@@ -63,20 +87,26 @@ export function Documents({
   onChanged: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [otherName, setOtherName] = useState("");
   const uploaded = latestByType(application.documents);
   const types = [...new Set([...application.required_documents, ...uploaded.keys()])];
   if (types.length === 0) return null;
 
   async function onPick(type: string, file: File | undefined) {
     if (!file) return;
+    const title = type === OTHER_TYPE ? otherName.trim() : "";
+    if (type === OTHER_TYPE && !title) {
+      setProblem(copy.titleRequired);
+      return;
+    }
     setBusy(type);
-    setFailed(false);
+    setProblem(null);
     try {
-      await uploadFile(api, token, type, file);
+      await uploadFile(api, token, { type, title, file });
       await onChanged();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setProblem(failureText(error));
     } finally {
       setBusy(null);
     }
@@ -90,7 +120,8 @@ export function Documents({
       <ul className="divide-y divide-border rounded-lg border border-border">
         {types.map((type) => {
           const doc = uploaded.get(type);
-          const canUpload = !doc || doc.verification_status === "rejected";
+          const canUpload =
+            application.can_upload && (!doc || doc.verification_status === "rejected");
           return (
             <li key={type} className="flex flex-wrap items-center justify-between gap-3 p-3">
               <div>
@@ -98,16 +129,30 @@ export function Documents({
                 <p className="text-sm text-muted-foreground">{statusText(doc)}</p>
               </div>
               {canUpload ? (
-                <Input
-                  type="file"
-                  className="max-w-64"
-                  aria-label={copy.upload(typeLabel(type))}
-                  disabled={busy !== null}
-                  onChange={(event) => {
-                    void onPick(type, event.target.files?.[0]);
-                    event.target.value = "";
-                  }}
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                  {type === OTHER_TYPE ? (
+                    <Input
+                      className="max-w-64"
+                      aria-label={copy.otherTitle}
+                      placeholder={copy.otherTitle}
+                      maxLength={TITLE_MAX}
+                      value={otherName}
+                      onChange={(event) => {
+                        setOtherName(event.target.value);
+                      }}
+                    />
+                  ) : null}
+                  <Input
+                    type="file"
+                    className="max-w-64"
+                    aria-label={copy.upload(typeLabel(type))}
+                    disabled={busy !== null}
+                    onChange={(event) => {
+                      void onPick(type, event.target.files?.[0]);
+                      event.target.value = "";
+                    }}
+                  />
+                </div>
               ) : null}
               {busy === type ? (
                 <p className="text-sm text-muted-foreground">{copy.uploading}</p>
@@ -116,9 +161,9 @@ export function Documents({
           );
         })}
       </ul>
-      {failed ? (
+      {problem ? (
         <Alert variant="destructive">
-          <AlertDescription>{copy.uploadFailed}</AlertDescription>
+          <AlertDescription>{problem}</AlertDescription>
         </Alert>
       ) : null}
     </section>

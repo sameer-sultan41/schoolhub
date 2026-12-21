@@ -6,9 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   TRACKING_PATH,
   TRACKING_TOKEN_PARAM,
-  clearApplicationToken,
-  readApplicationToken,
-  storeApplicationToken,
+  clearTrackingToken,
+  readTrackingToken,
+  storeTrackingToken,
   trackingHref,
 } from "@/lib/application-token";
 import { type PublicApplicationStatus, admissionsApi } from "@/lib/public-api";
@@ -19,8 +19,7 @@ import { RequestLinkForm } from "./request-link-form";
 
 const copy = COPY.admissions.track;
 const LINK_PARAM = "l";
-const FIRST_CLIENT_ERROR = 400;
-const FIRST_SERVER_ERROR = 500;
+const NOT_FOUND = 404;
 
 export interface TrackClientProps {
   apiOrigin: string;
@@ -36,13 +35,13 @@ type State =
   | { kind: "failed" }
   | { kind: "ready"; token: string; application: PublicApplicationStatus };
 
-/** A refused token is final (the API answered 4xx); anything else may pass on a retry. */
+/**
+ * The API's 404 ("no such application") is the only final answer: it is the same for a wrong,
+ * expired or spent token. A throttle (429), a server error or a dropped connection may pass on a
+ * retry, so the token is kept.
+ */
 function isRefusal(error: unknown): boolean {
-  return (
-    error instanceof ApiError &&
-    error.status >= FIRST_CLIENT_ERROR &&
-    error.status < FIRST_SERVER_ERROR
-  );
+  return error instanceof ApiError && error.status === NOT_FOUND;
 }
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
@@ -57,6 +56,9 @@ const formatDateTime = (iso: string) => dateTime.format(new Date(iso));
 export function TrackClient({ apiOrigin, siteKey, tenantSlug }: TrackClientProps) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const started = useRef(false);
+  // The one-use emailed link, kept in memory (it has left the address bar) until it is spent or
+  // refused, so "Try again" after a throttled exchange still has it.
+  const pendingLink = useRef<string | null>(null);
   const api = useMemo(() => admissionsApi(apiOrigin, tenantSlug), [apiOrigin, tenantSlug]);
 
   const load = useCallback(
@@ -66,7 +68,7 @@ export function TrackClient({ apiOrigin, siteKey, tenantSlug }: TrackClientProps
         setState({ kind: "ready", token, application });
       } catch (error) {
         if (isRefusal(error)) {
-          clearApplicationToken(tenantSlug);
+          clearTrackingToken(tenantSlug);
           setState({ kind: "notFound" });
         } else {
           setState({ kind: "failed" });
@@ -78,26 +80,33 @@ export function TrackClient({ apiOrigin, siteKey, tenantSlug }: TrackClientProps
 
   const start = useCallback(async () => {
     const params = new URLSearchParams(window.location.hash.slice(1));
-    const linkToken = params.get(LINK_PARAM);
-    if (linkToken) {
+    const fromAddress = params.get(LINK_PARAM);
+    if (fromAddress) {
+      pendingLink.current = fromAddress;
       // Out of the address bar and the history entry before the network is touched.
       window.history.replaceState(null, "", TRACKING_PATH);
+    }
+    const linkToken = pendingLink.current;
+    if (linkToken) {
+      setState({ kind: "loading" });
       try {
         const { token } = await api.exchangeLink({ link_token: linkToken });
-        storeApplicationToken(tenantSlug, token);
+        pendingLink.current = null;
+        storeTrackingToken(tenantSlug, token);
         window.history.replaceState(null, "", trackingHref(token));
         await load(token);
       } catch (error) {
+        if (isRefusal(error)) pendingLink.current = null;
         setState({ kind: isRefusal(error) ? "notFound" : "failed" });
       }
       return;
     }
-    const token = params.get(TRACKING_TOKEN_PARAM) ?? readApplicationToken(tenantSlug);
+    const token = params.get(TRACKING_TOKEN_PARAM) ?? readTrackingToken(tenantSlug);
     if (!token) {
       setState({ kind: "noLink" });
       return;
     }
-    storeApplicationToken(tenantSlug, token);
+    storeTrackingToken(tenantSlug, token);
     await load(token);
   }, [api, load, tenantSlug]);
 
