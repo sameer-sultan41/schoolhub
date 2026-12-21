@@ -77,11 +77,12 @@ class PublicDocumentUploadView(PublicApplicationTokenView):
             body = json_body(request, max_bytes=PUBLIC_BODY_MAX_BYTES)
             serializer = PublicDocumentUploadRequestSerializer(data=body)
             serializer.is_valid(raise_exception=True)
-            # Past the token and the body: only a request that reserves storage spends it.
-            self.spend_tenant_budget(request)
             slot, upload = services.start_document_upload(
                 application=application, **serializer.validated_data
             )
+            # Only a presign that reserved storage spends the school's bucket; a 429 here rolls
+            # the slot back with the request's transaction.
+            self.spend_tenant_budget(request)
         data = {
             "upload_id": slot.pk,
             "upload": {

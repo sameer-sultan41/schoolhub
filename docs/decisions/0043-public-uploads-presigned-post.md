@@ -146,7 +146,10 @@ The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchang
     object no row tracks.
 19. **A per-school budget on anonymous pending bytes.** Pending files count toward the storage
     quota (point 14's bound is per application, not per school), so unauthenticated upload requests could
-    hold a school's quota and block staff uploads for up to 20 minutes at a time. `create_upload`
+    hold a school's quota and block staff uploads. A slot holds its bytes from the presign until a
+    confirm or the sweep removes it: the policy lasts 15 minutes, the sweep waits 5 more, and it
+    runs every 15, so an abandoned slot can hold up to about 35 minutes (an expired but unswept
+    file still counts). `create_upload`
     with no `actor_id` therefore first checks `PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL`
     (`config/settings/base.py`, 500 MB): the sum of live `pending` files with no creator and a
     public-uploadable purpose, plus the new size, may not pass it, else 409
@@ -155,8 +158,10 @@ The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchang
     after the application row lock and before the quota lock (application, public-uploads, quota),
     so the count and the insert cannot interleave. It sits in core, at the producer, so every
     future public purpose gets it. The upload-request route also spends the school's
-    `public_admissions_tenant` bucket (200 per hour), after the token and body validate. Token
-    write routes `:submit`, `:withdraw` and PATCH use the `public_form` rate (5 a minute per IP);
+    `public_admissions_tenant` bucket (200 per hour), only after the presign has
+    reserved its slot (a refused presign spends nothing, and a 429 rolls the slot back). Token
+    write routes `:submit`, `:confirm-offer`, `:withdraw` and PATCH, which are the family's
+    decisions and edits, use the `public_form` rate (5 a minute per IP);
     reads and the two document routes use the browse rate (20 a minute per IP), because a family
     makes a presign and a confirm per file. The per-token throttle (60 a minute) bounds both.
 20. **Known exposure: replay within the idempotency window.** An enquiry or application create

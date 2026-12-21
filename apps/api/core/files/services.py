@@ -49,8 +49,7 @@ def assert_public_upload_budget(tenant_id: uuid.UUID, *, adding: int) -> None:
     of the same purpose are not counted. The count and the insert serialise on a per-school
     advisory lock, taken after any row lock the caller holds and before the quota's own.
     """
-    # RED-PROOF: lock removed on purpose, restored in the next commit
-    _ = (AdvisoryLockNamespace.PUBLIC_UPLOADS, advisory_xact_lock)
+    advisory_xact_lock(AdvisoryLockNamespace.PUBLIC_UPLOADS, tenant_id)
     purposes = [spec.key for spec in upload_purposes.all() if spec.public_uploadable]
     held = (
         File.objects.filter(
