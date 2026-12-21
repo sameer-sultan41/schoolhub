@@ -37,6 +37,8 @@
 22. A failed job shows a fixed message, never the raw `error` (L144).
 23. After merging a stacked branch, no `export *` barrel exports one name twice (L145).
 24. A field made required on the wire is in every fixture builder, including ones a merge brought in (L146).
+25. Every branch of a new screen or component (each kind, permission and error state) has a test before the first push (L147).
+26. A badge or label next to a title sits outside the title element, so the title's accessible name is the title alone (L148).
 
 ## 3. Lessons
 
@@ -841,6 +843,16 @@
 
 - **Mistake.** PR F made `subject_user_id` (staff leave requests) and `staff_user_id` (balances) required on the wire, but PR E's fixture builders, merged in later, still built the old shape. The typecheck failed on push (hr-leave PR F, fixed in `90375d77`).
 - **Check.** When a regenerated contract turns a field required, grep every builder of that type (`test-fixtures/`, `__tests__/*fixtures*`, `e2e/src/mocks/`) and add the field in the same commit. Repeat after merging a branch that adds builders.
+
+### L147. A new screen's branches are tested before its first push
+
+- **Mistake.** The HR reports screens landed with the staff-history tab, its staff picker and its columns untested. Dashboard branch coverage fell to 84.98% against the 85% global floor, and the Jest job failed on push (hr-leave PR G, fixed in `24c33183`).
+- **Check.** Before pushing a new screen, list its branches: each kind or tab, each permission gate, loading, empty and error states, each row shape. Name the test that reaches each one. A branch with no test gets one in the same commit; the floor is global, so one untested screen fails every PR after it.
+
+### L148. A badge beside a title sits outside the title element
+
+- **Mistake.** The AI summary card put its "AI-generated, read-only" badge inside `CardTitle`. The title's accessible name became "AI summaryAI-generated, read-only", so the E2E heading locator never matched (hr-leave PR G, fixed in `c147a590`).
+- **Check.** Put a badge, count or status label in a wrapper beside the title element, never inside it (`hr-anomalies-panel.tsx` and `hr-report-summary-panel.tsx` do this). Locate the title by its exact name in a test, so a label that leaks into it fails.
 
 ## 4. Adding a lesson
 
