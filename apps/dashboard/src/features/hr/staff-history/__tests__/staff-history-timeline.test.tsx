@@ -1,6 +1,11 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import {
+  ResponsiveSheet,
+  ResponsiveSheetContent,
+  ResponsiveSheetTitle,
+} from "@/components/responsive-dialog";
 import { ApiError, Services, type StaffHistoryEvent } from "@/services";
 import { StaffDetailTabs } from "@/features/staff/staff-detail-tabs";
 import { mocked } from "@/test-fixtures/list-screen";
@@ -86,12 +91,17 @@ describe("StaffHistoryExtension", () => {
     renderWithProviders(
       <StaffHistoryExtension>
         <UserLoaded />
-        <StaffDetailTabs
-          staffId={STAFF_ID}
-          detailsLabel="Details"
-          tabsLabel="Staff record sections"
-          details={<p>Profile</p>}
-        />
+        <ResponsiveSheet open onOpenChange={jest.fn()}>
+          <ResponsiveSheetContent closeLabel="Close">
+            <ResponsiveSheetTitle>Staff member</ResponsiveSheetTitle>
+            <StaffDetailTabs
+              staffId={STAFF_ID}
+              detailsLabel="Details"
+              tabsLabel="Staff record sections"
+              details={<p>Profile</p>}
+            />
+          </ResponsiveSheetContent>
+        </ResponsiveSheet>
       </StaffHistoryExtension>,
     );
   }

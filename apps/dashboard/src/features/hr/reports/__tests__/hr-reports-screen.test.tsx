@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 
 import {
   HR_FILE_ID,
@@ -52,6 +52,10 @@ describe("HrReportsScreen", () => {
     stubHrReportServices();
   });
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it("runs the report a shared link names and shows its rows", async () => {
     runHrReport.mockResolvedValue(registerAnswer);
     await renderHrReports();
@@ -62,6 +66,8 @@ describe("HrReportsScreen", () => {
   });
 
   it("export polls and downloads", async () => {
+    // The job polls every 2s; fake timers reach the second poll without a real wait.
+    jest.useFakeTimers({ advanceTimers: true });
     asUser(EXPORT);
     runHrReport.mockResolvedValue(registerAnswer);
     exportHrReport.mockResolvedValue({ jobId: HR_JOB_ID });
@@ -85,6 +91,10 @@ describe("HrReportsScreen", () => {
     });
     await waitFor(() => {
       expect(fetchJob).toHaveBeenCalledWith(HR_JOB_ID);
+    });
+    expect(fetchFileDownloadUrl).not.toHaveBeenCalled();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2000);
     });
     await waitFor(() => {
       expect(fetchFileDownloadUrl).toHaveBeenCalledWith(HR_FILE_ID);
