@@ -225,6 +225,23 @@ class ApproverRolesTests(PolicyTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
 
+    def test_each_chain_write_key_alone_lists_the_roles(self) -> None:
+        # Spelled out, not read from `CHAIN_EDITORS`, so dropping a key from the gate fails here.
+        for key in (
+            "hr.leave-policy.create",
+            "hr.leave-policy.update",
+            "hr.settings.update",
+            "school.settings.update",
+        ):
+            with self.subTest(key=key):
+                editor = UserFactory(tenant=self.tenant)
+                grant(editor, key)
+                authenticate(self.client, editor)
+
+                response = self.client.get(f"{URL}/approver-roles")
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+
     def test_reading_the_school_settings_does_not_list_the_roles(self) -> None:
         reader = UserFactory(tenant=self.tenant)
         grant(reader, "school.settings.view")
