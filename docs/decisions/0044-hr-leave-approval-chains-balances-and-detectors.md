@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-10
-- **Enforced by:** `hr_leave/leave_policies/tests/test_chain.py` (chain shape, 1 to 5 steps, role ids of this school only), `hr_leave/leave_balances/tests/test_accrual.py` (entitlement computed, never incremented; one balance across a policy change), `hr_leave/leave_balances/tests/test_year_close.py` (the carry rule, idempotency, overdrawn flagged and not clamped, deferral, the sweep, late resolution), `hr_leave/tests/test_cross_tenant.py`; the request-time behaviour (steps copied at submission, the person resolved when a step becomes current) and the detectors are enforced by the tests of the PRs that build them (hr-leave plan, PR B and PR C)
+- **Enforced by:** `hr_leave/leave_policies/tests/test_chain.py` (chain shape, 1 to 5 steps, role ids of this school only), `hr_leave/leave_balances/tests/test_accrual.py` (entitlement computed, never incremented; one balance across a policy change), `hr_leave/leave_balances/tests/test_year_close.py` (the carry rule, idempotency, overdrawn flagged and not clamped, deferral, the sweep, late resolution), `hr_leave/tests/test_cross_tenant.py`; the request-time behaviour (steps copied at submission, the person resolved when a step becomes current) enforced by the tests of PR B, and the detectors by `hr_leave/analytics/tests/` (`test_anomalies.py`, `test_coverage.py`, PR D)
 
 ## Context
 

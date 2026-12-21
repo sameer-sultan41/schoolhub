@@ -18,9 +18,10 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
-from apps.attendance.models import LeaveAppliesTo, LeaveBalance, LeavePolicy, LeaveType
+from apps.attendance.models import LeaveBalance, LeavePolicy, LeaveType
 from apps.hr_leave.leave_balances.accrual import STEP, accrued_days
 from apps.hr_leave.leave_policies.services import resolve_policy
+from apps.hr_leave.leave_types.services import STAFF_APPLIES_TO
 from apps.hr_leave.leave_year import LeaveYear, leave_year_for
 from apps.hr_leave.locks import staff_leave_lock
 from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES, Staff
@@ -182,9 +183,7 @@ def accrue_tenant_balances(*, tenant_id: uuid.UUID, today: datetime.date | None 
             # No session covers today: nothing to open until HR creates one.
             return 0
         leave_types = list(
-            LeaveType.objects.alive().filter(
-                is_active=True, applies_to__in=(LeaveAppliesTo.STAFF, LeaveAppliesTo.BOTH)
-            )
+            LeaveType.objects.alive().filter(is_active=True, applies_to__in=STAFF_APPLIES_TO)
         )
         staff_ids = list(
             Staff.objects.alive()
