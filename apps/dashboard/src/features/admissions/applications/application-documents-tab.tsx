@@ -108,8 +108,8 @@ export function ApplicationDocumentsTab({
                       />
                     </div>
                     <Button
-                      variant="link"
-                      className="h-auto p-0"
+                      variant="ghost"
+                      className="h-auto p-0 underline"
                       onClick={() => {
                         download.mutate(document.id);
                       }}

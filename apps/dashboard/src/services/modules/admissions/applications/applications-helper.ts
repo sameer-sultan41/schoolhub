@@ -12,6 +12,7 @@ import type { FormSchema, FormSchemaField } from "@/services/shared/admissions-f
 import type { AdmissionCampaignRecord } from "@/services/modules/admissions/campaigns/campaigns-type";
 import type { ApplicationDocumentRecord } from "@/services/modules/admissions/application-documents/application-documents-type";
 import type { AdmissionDocumentType } from "@/services/modules/admissions/application-documents/application-documents-type";
+import { ADMISSION_DOCUMENT_TYPES } from "@/services/modules/admissions/application-documents/application-documents-constant";
 import type { ApplicationQuery, ApplicationRecord, ApplicationStatus } from "./applications-type";
 
 /** The applications' pure helpers. */
@@ -55,6 +56,10 @@ export function availableApplicationActions(status: ApplicationStatus): Applicat
   return actions;
 }
 
+function isDocumentType(value: string): value is AdmissionDocumentType {
+  return (ADMISSION_DOCUMENT_TYPES as readonly string[]).includes(value);
+}
+
 function isBlank(value: unknown): boolean {
   return (
     value === undefined || value === null || (typeof value === "string" && value.trim() === "")
@@ -86,13 +91,14 @@ export function missingApplicationItems({
   for (const key of APPLICATION_REQUIRED_FIELDS) {
     if (isBlank(application[key])) missing.push({ kind: "field", key });
   }
-  const answers: Record<string, unknown> = application.form_data ?? {};
+  const answers: Record<string, unknown> = (application.form_data ?? {}) as Record<string, unknown>;
   for (const field of readFormSchemaFields(campaign.form_schema)) {
     if (field.required === true && isBlank(answers[field.key])) {
       missing.push({ kind: "answer", key: field.key, label: field.label });
     }
   }
-  for (const documentType of campaign.required_documents) {
+  for (const documentType of campaign.required_documents ?? []) {
+    if (!isDocumentType(documentType)) continue;
     const verified = documents.some(
       (document) =>
         document.document_type === documentType && document.verification_status === "verified",

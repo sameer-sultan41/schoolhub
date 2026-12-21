@@ -36,7 +36,7 @@ export function ApplicationOverviewTab({ application, campaign }: ApplicationOve
   const locale = useLocale();
   const classes = useClasses();
   const className = classes.data?.find((item) => item.id === application.class_id)?.name;
-  const answers: Record<string, unknown> = application.form_data ?? {};
+  const answers: Record<string, unknown> = (application.form_data ?? {}) as Record<string, unknown>;
   const fields = campaign ? readFormSchemaFields(campaign.form_schema) : [];
 
   return (
