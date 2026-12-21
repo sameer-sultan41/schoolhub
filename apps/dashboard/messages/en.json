@@ -1134,7 +1134,8 @@
     "tabs": {
       "profile": "Profile",
       "qualifications": "Qualifications",
-      "documents": "Documents"
+      "documents": "Documents",
+      "label": "Staff record sections"
     },
     "qualifications": {
       "title": "Qualifications",
@@ -2877,7 +2878,9 @@
       "leaveTypes": "Leave types",
       "leavePolicies": "Leave policies",
       "settings": "HR settings",
-      "myLeave": "My leave"
+      "myLeave": "My leave",
+      "reports": "Reports",
+      "lop": "Loss of pay"
     },
     "approvals": {
       "title": "Leave approvals",
@@ -3356,6 +3359,166 @@
     "ai": {
       "advisory": "Advisory",
       "readOnly": "AI-generated, read-only"
+    },
+    "staffHistory": {
+      "tab": "History",
+      "title": "Employment history",
+      "loading": "Loading history",
+      "loadError": "We couldn't load this staff member's history.",
+      "notFound": "This staff member no longer exists.",
+      "emptyTitle": "No history yet",
+      "emptyDescription": "Joining, role changes, leave and attendance will show here as they happen.",
+      "none": "none",
+      "joined": "Employee number {number}",
+      "changed": "From {from} to {to}",
+      "expires": "expires {date}",
+      "leave": "{type}: {days} days, {start} to {end}",
+      "attendance": "Present {present}, absent {absent}, late {late}, half day {halfDay}, on leave {onLeave}",
+      "events": {
+        "joined": "Joined",
+        "designation_changed": "Designation changed",
+        "department_changed": "Department changed",
+        "qualification_added": "Qualification added",
+        "document_added": "Document added",
+        "leave_approved": "Leave approved",
+        "attendance_month": "Monthly attendance",
+        "exited": "Left the school"
+      }
+    },
+    "reports": {
+      "title": "HR reports",
+      "summary": "Leave, balances, absences, attendance exceptions, loss of pay and staff history.",
+      "tabsLabel": "Report",
+      "kinds": {
+        "leave-register": "Leave register",
+        "leave-balance": "Leave balances",
+        "absence-calendar": "Absence calendar",
+        "attendance-exceptions": "Attendance exceptions",
+        "lop": "Loss of pay",
+        "staff-history": "Staff history"
+      },
+      "notRunTitle": "Run a report",
+      "notRunDescription": "Choose the range and filters, then select Run report.",
+      "loadError": "We couldn't run this report.",
+      "stale": "The filters have changed. Run the report again to update the results.",
+      "emptyDescription": "No rows match these filters.",
+      "range": "{from} to {to}",
+      "unpaid": "Unpaid",
+      "overdrawn": "Overdrawn",
+      "approvalStep": "Level {level}: {name}, {decision}",
+      "exceptions": {
+        "late": "Late",
+        "early_departure": "Left early",
+        "uninformed_absence": "Absent without notice"
+      },
+      "columns": {
+        "staff": "Staff",
+        "department": "Department",
+        "leaveType": "Leave type",
+        "dates": "Dates",
+        "dayPart": "Day part",
+        "days": "Days",
+        "status": "Status",
+        "approvals": "Approvals",
+        "period": "Period",
+        "entitled": "Entitled",
+        "carriedForward": "Carried forward",
+        "adjustment": "Adjustment",
+        "used": "Used",
+        "pending": "Pending",
+        "available": "Available",
+        "daysOut": "Days out",
+        "leaveTypes": "Leave types",
+        "date": "Date",
+        "exception": "Exception",
+        "minutes": "Minutes",
+        "checkIn": "Check-in",
+        "checkOut": "Check-out",
+        "unpaidDays": "Unpaid days",
+        "requests": "Requests",
+        "event": "Event",
+        "detail": "Detail"
+      },
+      "form": {
+        "label": "Report options",
+        "from": "From",
+        "to": "To",
+        "campus": "Campus",
+        "allCampuses": "All campuses",
+        "department": "Department",
+        "allDepartments": "All departments",
+        "designation": "Designation",
+        "allDesignations": "All designations",
+        "leaveType": "Leave type",
+        "allLeaveTypes": "All leave types",
+        "view": "View",
+        "views": {
+          "daily": "Daily",
+          "weekly": "Weekly"
+        },
+        "run": "Run report",
+        "running": "Running report",
+        "rangeHint": "A range of up to {days} days.",
+        "problems": {
+          "rangeOrder": "The start date must be on or before the end date.",
+          "rangeTooLong": "Choose a range of {days} days or fewer.",
+          "rangeIncomplete": "Enter both dates, or neither.",
+          "staffMissing": "Choose a staff member."
+        },
+        "chooseStaff": "Choose staff member",
+        "searchStaff": "Search staff",
+        "staffSearchFailed": "We couldn't search staff.",
+        "staffPicked": "Selected staff member"
+      }
+    },
+    "lop": {
+      "title": "Loss of pay",
+      "summary": "Unpaid leave days per staff member, for payroll.",
+      "tableTitle": "Unpaid leave",
+      "from": "From",
+      "to": "To",
+      "campus": "Campus",
+      "allCampuses": "All campuses",
+      "rangeHint": "A range of up to {days} days.",
+      "rangeInvalid": "Choose a start date on or before the end date, {days} days apart at most.",
+      "loading": "Loading loss of pay",
+      "loadError": "We couldn't load loss of pay.",
+      "emptyDescription": "No unpaid leave in this range.",
+      "columns": {
+        "staff": "Staff",
+        "unpaidDays": "Unpaid days",
+        "requests": "Requests"
+      }
+    },
+    "anomalies": {
+      "title": "Patterns worth a look",
+      "loading": "Loading patterns",
+      "loadError": "We couldn't load leave and attendance patterns.",
+      "window": "Checked from {from} to {to}.",
+      "none": "Nothing stands out in this period.",
+      "flag": "{name} ({number}): {rule}",
+      "rulesOff": "Not checked: {rules}.",
+      "rules": {
+        "adjacent_weekend_sick": "Sick days next to weekends",
+        "pre_holiday_cluster": "Leave starting just before holidays",
+        "lateness_outlier": "Lateness well above the department"
+      },
+      "evidence": {
+        "weekend": "{adjacent} of {sick} sick days were next to a weekend ({share}%).",
+        "dates": "Dates: {dates}",
+        "preHoliday": "{starts} leave requests started just before a holiday.",
+        "preHolidayLeave": "{date}, before {holiday}",
+        "lateness": "{marks} late marks, {minutes} minutes late on average."
+      }
+    },
+    "summary": {
+      "title": "AI summary",
+      "run": "Summarize report",
+      "again": "Summarize again",
+      "running": "Summarizing",
+      "hint": "Ask for a short summary of the report on screen. It is for reading only.",
+      "failed": "We couldn't summarize this report.",
+      "budgetWarning": "The school is close to its AI usage limit for this month."
     }
   },
   "exams": {

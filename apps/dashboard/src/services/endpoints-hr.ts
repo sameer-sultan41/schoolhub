@@ -41,4 +41,14 @@ export const hrEndpoints = {
   hrSettings: {
     detail: "/hr-settings",
   },
+  /** `/hr-reports/{kind}`: run inline (or a `202` job), export as a job, or summarise (AI). */
+  hrReports: {
+    run: (kind: string) => `/hr-reports/${kind}`,
+    export: (kind: string) => `/hr-reports/${kind}:export`,
+    summarize: (kind: string) => `/hr-reports/${kind}:summarize`,
+  },
+  lopSummary: "/lop-summary",
+  /** AI-HRL-01's advisory flags. */
+  hrAnomalies: "/hr-anomalies",
+  staffHistory: (staffId: string) => `/staff/${staffId}/history`,
 } as const;

@@ -41,6 +41,7 @@ export * from "./domains/impersonation";
 export * from "./domains/portal";
 export * from "./domains/portal-leave";
 export * from "./domains/hr-leave";
+export * from "./domains/hr-reports";
 export * from "./domains/exams-setup";
 export * from "./domains/exams-schedule";
 export * from "./domains/exams-marks";
