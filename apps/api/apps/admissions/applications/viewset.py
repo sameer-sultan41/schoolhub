@@ -7,6 +7,8 @@ each checked against the D8 matrix. A late create or submit needs
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
 from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
 from rest_framework.exceptions import ValidationError
@@ -16,16 +18,20 @@ from rest_framework.response import Response
 from apps.admissions.applications import services
 from apps.admissions.applications.filters import ApplicationFilterSet
 from apps.admissions.applications.serializers import (
+    ApplicationDetailSerializer,
     ApplicationSerializer,
     IssuedTokenSerializer,
     ReviewApplicationSerializer,
+    SubmitApplicationSerializer,
     SubmittedApplicationSerializer,
     WithdrawApplicationSerializer,
 )
+from apps.admissions.applications.services import LATE_OVERRIDE_STATUSES
 from apps.admissions.campaigns.reach import reachable_campaigns
 from apps.admissions.campaigns.viewset import AdmissionCampaignViewSet
 from apps.admissions.models import AdmissionCampaign, Application, SubmittedVia
 from apps.admissions.views import FEATURE, STAFF_PERMISSIONS
+from apps.website_cms.urls_builder import platform_site_url
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
@@ -62,6 +68,9 @@ class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         return super().get_queryset().select_related("admission_campaign")
+
+    def get_serializer_class(self):
+        return ApplicationDetailSerializer if self.action == "retrieve" else ApplicationSerializer
 
     # ---- the campaign named in a create -------------------------------------
 
@@ -109,17 +118,15 @@ class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         )
         return late, held
 
-    def _audit_late(self, application: Application, step: str) -> None:
-        record_audit(
-            self.request,
-            "late_override",
-            application,
-            after={
-                "step": step,
-                "admission_campaign_id": str(application.admission_campaign_id),
-                "on": self.request.tenant.local_date().isoformat(),
-            },
-        )
+    def _audit_late(self, application: Application, step: str, reason: str = "") -> None:
+        after = {
+            "step": step,
+            "admission_campaign_id": str(application.admission_campaign_id),
+            "on": self.request.tenant.local_date().isoformat(),
+        }
+        if reason:
+            after["override_reason"] = reason
+        record_audit(self.request, "late_override", application, after=after)
 
     # ---- CRUD -------------------------------------------------------------
 
@@ -156,11 +163,25 @@ class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 
     # ---- colon-actions ----------------------------------------------------
 
-    @extend_schema(request=None, responses={200: SubmittedApplicationSerializer})
+    @extend_schema(
+        request=SubmitApplicationSerializer, responses={200: SubmittedApplicationSerializer}
+    )
     def submit(self, request: Request, pk: str | None = None) -> Response:
-        """`POST /applications/{id}:submit` — `draft → submitted`; duplicates in `meta`."""
+        """`POST /applications/{id}:submit` — `draft → submitted`; duplicates in `meta`.
+
+        A late submit by a `campaign.update` holder needs `override_reason`, kept in the
+        `late_override` audit entry; anyone else is refused for the campaign, as before.
+        """
         application = self.get_object()
+        body = SubmitApplicationSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
         late, held = self._late_override(application.admission_campaign)
+        reason = body.validated_data.get("override_reason", "").strip()
+        campaign = application.admission_campaign
+        if late and held and campaign.status in LATE_OVERRIDE_STATUSES and not reason:
+            raise ValidationError(
+                {"override_reason": "Give the reason for submitting after the window."}
+            )
         readable = scope_queryset(
             Application.objects.alive(),
             request.user,
@@ -177,7 +198,7 @@ class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         data = self.get_serializer(application).data
         record_audit(request, "submit", application, after=data)
         if late:
-            self._audit_late(application, "submit")
+            self._audit_late(application, "submit", reason)
         duplicates = [str(row.pk) for row in submitted.duplicates]
         return Response(
             {"data": data, "meta": {"message": "Application submitted.", "duplicates": duplicates}}
@@ -231,7 +252,14 @@ class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             application,
             after={"application_no": application.application_no},
         )
-        response = ActionResponse.ok({"token": raw}, message="Tracking token reissued.")
+        # The token rides in the fragment the website's tracking page reads (`#t=`), which no
+        # server or log sees; the same host as the emailed link.
+        tracking_url = platform_site_url(
+            request.tenant, f"/admissions/track#t={quote(raw, safe='')}"
+        )
+        response = ActionResponse.ok(
+            {"token": raw, "tracking_url": tracking_url}, message="Tracking token reissued."
+        )
         # A bearer credential: never cached (RFC 6749 §5.1).
         response["Cache-Control"] = "no-store"
         return response

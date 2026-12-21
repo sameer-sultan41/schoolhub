@@ -1235,7 +1235,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description `POST /applications/{id}:submit` — `draft → submitted`; duplicates in `meta`. */
+        /**
+         * @description `POST /applications/{id}:submit` — `draft → submitted`; duplicates in `meta`.
+         *
+         *     A late submit by a `campaign.update` holder needs `override_reason`, kept in the
+         *     `late_override` audit entry; anyone else is refused for the campaign, as before.
+         */
         post: operations["applications_:submit_create"];
         delete?: never;
         options?: never;
@@ -10776,6 +10781,51 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /**
+         * @description `GET /applications/{id}`: the row plus what the page may offer, computed server-side.
+         *
+         *     Not on the list: `missing` reads the documents, so it costs a query per row.
+         */
+        ApplicationDetail: {
+            /** Format: uuid */
+            readonly id: string;
+            /** @description From the tenant sequence. */
+            readonly application_no: string;
+            /** Format: uuid */
+            admission_campaign_id: string;
+            /** Format: uuid */
+            readonly lead_id: string;
+            applicant_name: string;
+            /** Format: date */
+            applicant_dob: string;
+            applicant_gender?: string;
+            guardian_name: string;
+            guardian_phone: string;
+            guardian_email?: string;
+            /** Format: uuid */
+            class_id: string;
+            /** Format: uuid */
+            campus_id?: string | null;
+            form_data?: unknown;
+            readonly submitted_via: components["schemas"]["SubmittedViaEnum"];
+            readonly status: components["schemas"]["ApplicationStatusEnum"];
+            /** Format: date-time */
+            readonly submitted_at: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly reviewed_by: string | null;
+            readonly review_notes: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            readonly allowed_actions: string[];
+            /** @description What a decision still needs: `<field>`, `form_data.<key>` or `documents.<type>`. */
+            readonly missing: string[];
+            readonly submit_requires_override: boolean;
+        };
         ApplicationDocument: {
             /** Format: uuid */
             readonly id: string;
@@ -13230,9 +13280,11 @@ export interface components {
             provider: components["schemas"]["VoucherProviderEnum"];
             validity_days?: number;
         };
-        /** @description `:reissue-token` → the raw token, shown once (D5). */
+        /** @description `:reissue-token` → the raw token and the link that carries it, shown once (D5). */
         IssuedToken: {
             readonly token: string;
+            /** Format: uri */
+            readonly tracking_url: string;
         };
         LatestResultCard: {
             exam_name: string;
@@ -19059,6 +19111,10 @@ export interface components {
          * @enum {string}
          */
         SubjectSubjectTypeEnum: "core" | "elective" | "co_curricular";
+        /** @description `:submit`'s body: the reason for a late override, required when one applies. */
+        SubmitApplication: {
+            override_reason?: string;
+        };
         /** @description `:submit`'s envelope: the application, and same-applicant applications in `meta`. */
         SubmittedApplication: {
             data: components["schemas"]["Application"];
@@ -21024,7 +21080,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Application"];
+                    "application/json": components["schemas"]["ApplicationDetail"];
                 };
             };
         };
@@ -21114,7 +21170,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SubmitApplication"];
+                "application/x-www-form-urlencoded": components["schemas"]["SubmitApplication"];
+                "multipart/form-data": components["schemas"]["SubmitApplication"];
+            };
+        };
         responses: {
             200: {
                 headers: {

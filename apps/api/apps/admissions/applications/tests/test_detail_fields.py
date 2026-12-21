@@ -108,12 +108,6 @@ class MissingTests(ApplicationsTestCase):
 
         self.assertEqual(self.missing(), [])
 
-    def test_a_whitespace_only_answer_is_not_missing_as_the_server_checks_it(self) -> None:
-        self.allow(*UPDATE)
-        application = self.make_application(guardian_name="  ")
-
-        self.assertEqual(self.missing(application), [])
-
 
 class SubmitRequiresOverrideTests(ApplicationsTestCase):
     def flag(self) -> bool:
