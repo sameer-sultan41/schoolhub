@@ -6,11 +6,11 @@ import { Services } from "@/services";
 import { LeavePoliciesSection } from "@/features/hr/config/leave-policies/leave-policies-section";
 import {
   asUser,
+  choose,
   createPolicy,
   cursorPage,
   fetchPolicyPage,
   mocked,
-  pick,
   policy,
   renderScreen,
   ROLE_ID,
@@ -43,7 +43,7 @@ async function openAdd(user: Awaited<ReturnType<typeof renderPolicies>>["user"])
   await user.click(screen.getByRole("button", { name: "Add policy" }));
   const dialog = await screen.findByRole("dialog", { name: "Add leave policy" });
   await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Support staff leave");
-  await pick(user, within(dialog).getByRole("combobox", { name: "Leave type" }), "Annual leave");
+  await choose(user, within(dialog).getByRole("combobox", { name: "Leave type" }), "Annual leave");
   await user.type(within(dialog).getByRole("textbox", { name: "Days per year" }), "10");
   return dialog;
 }
@@ -86,7 +86,7 @@ describe("Leave policies", () => {
       within(dialog).getByRole("switch", { name: "Use the school's approval chain" }),
     );
     await user.click(within(dialog).getByRole("button", { name: "Add step" }));
-    await pick(user, within(dialog).getByRole("combobox", { name: "Step 1 role" }), "Principal");
+    await choose(user, within(dialog).getByRole("combobox", { name: "Step 1 role" }), "Principal");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     await waitFor(() => {

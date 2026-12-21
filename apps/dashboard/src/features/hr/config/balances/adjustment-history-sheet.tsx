@@ -11,6 +11,7 @@ import {
   ResponsiveSheetTitle,
 } from "@/components/responsive-dialog";
 import { useCursorList } from "@/hooks/use-cursor-list";
+import { EMPTY_VALUE } from "@/lib/constants";
 import { formatDateTime } from "@/lib/helpers";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type LeaveBalanceRecord } from "@/services";
@@ -74,7 +75,10 @@ export function AdjustmentHistorySheet({ balance, onOpenChange }: AdjustmentHist
                 <li key={row.id} className="space-y-1 rounded-md border border-border p-3 text-sm">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="font-medium">
-                      {t("delta", { delta: row.delta, name: row.actor_name ?? t("unknownActor") })}
+                      {t("delta", {
+                        delta: row.delta ?? EMPTY_VALUE,
+                        name: row.actor_name ?? t("unknownActor"),
+                      })}
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {formatDateTime(row.created_at, locale)}
@@ -83,8 +87,8 @@ export function AdjustmentHistorySheet({ balance, onOpenChange }: AdjustmentHist
                   <p>{row.reason}</p>
                   <p className="text-xs text-muted-foreground">
                     {t("beforeAfter", {
-                      before: row.adjustment_days_before,
-                      after: row.adjustment_days_after,
+                      before: row.adjustment_days_before ?? EMPTY_VALUE,
+                      after: row.adjustment_days_after ?? EMPTY_VALUE,
                     })}
                   </p>
                 </li>

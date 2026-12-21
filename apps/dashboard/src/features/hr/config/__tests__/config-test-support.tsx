@@ -18,7 +18,17 @@ import { buildUser, renderWithClient, setUrl } from "@/test-utils";
 
 /** Shared setup for the HR configuration tests; each file keeps its own `jest.mock` calls. */
 
-export { cursorPage, mocked, pick, rowOf } from "@/test-fixtures/list-screen";
+export { cursorPage, mocked, rowOf } from "@/test-fixtures/list-screen";
+
+/** Opens `combobox` (already scoped, e.g. to a dialog) and picks `option` from its list. */
+export async function choose(
+  user: ReturnType<typeof userEvent.setup>,
+  combobox: HTMLElement,
+  option: string,
+) {
+  await user.click(combobox);
+  await user.click(await screen.findByRole("option", { name: option }));
+}
 
 /** `buildUser`'s id: a balance with this `staff_user_id` is the viewer's own. */
 export const VIEWER_USER_ID = "user-1";

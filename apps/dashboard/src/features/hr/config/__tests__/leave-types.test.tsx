@@ -7,10 +7,10 @@ import { LeaveTypesSection } from "@/features/hr/config/leave-types/leave-types-
 import {
   annualType,
   asUser,
+  choose,
   createType,
   cursorPage,
   fetchTypePage,
-  pick,
   renderScreen,
   rowOf,
   stubConfig,
@@ -61,7 +61,7 @@ describe("Leave types", () => {
     const dialog = await screen.findByRole("dialog", { name: "Add leave type" });
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Hajj leave");
     await user.type(within(dialog).getByRole("textbox", { name: "Code" }), "HAJJ");
-    await pick(user, within(dialog).getByRole("combobox", { name: "Applies to" }), "Staff");
+    await choose(user, within(dialog).getByRole("combobox", { name: "Applies to" }), "Staff");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
