@@ -6,6 +6,11 @@ import type { AdmissionCampaignQuery, AdmissionCampaignStatus } from "./campaign
 /** The admission campaigns' constants. Reads live under `ADMISSIONS_QUERY_MODULE`. */
 export const CAMPAIGNS_RESOURCE = "campaigns";
 
+/** Every campaign a filter lists: one full page, as a school runs few. */
+export const ALL_CAMPAIGNS_QUERY = {
+  pageSize: MAX_PAGE_SIZE,
+} as const satisfies AdmissionCampaignQuery;
+
 /** The open campaigns a picker lists (convert a lead): one full page, as a school runs few. */
 export const OPEN_CAMPAIGNS_QUERY = {
   status: "open",

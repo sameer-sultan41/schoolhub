@@ -47,7 +47,8 @@ export const Paths = {
   /** One enquiry's detail over the list: the duplicate warning's link. */
   ADMISSIONS_ENQUIRY: (enquiryId: string) => `/admissions/enquiries?enquiry=${enquiryId}`,
   ADMISSIONS_LEADS: "/admissions/leads",
-  /** An application's page (the applications screens, PR G); a converted lead lands on it. */
+  ADMISSIONS_APPLICATIONS: "/admissions/applications",
+  /** One application's page; a converted lead lands on it. */
   ADMISSIONS_APPLICATION: (applicationId: string) => `/admissions/applications/${applicationId}`,
   TIMETABLE: "/timetable",
   TIMETABLE_GRID: "/timetable/grid",

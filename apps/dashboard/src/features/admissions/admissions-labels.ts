@@ -1,7 +1,9 @@
 import type {
   AdmissionCampaignStatus,
+  AdmissionDecisionOutcome,
   AdmissionDecisionStatus,
   AdmissionDocumentType,
+  DocumentVerificationStatus,
   ApplicationStatus,
   EnquirySource,
   EnquiryStatus,
@@ -154,4 +156,19 @@ export const FORM_FIELD_TYPE_LABEL_KEY: Readonly<Record<FormFieldType, string>> 
   number: "fieldTypes.number",
   select: "fieldTypes.select",
   boolean: "fieldTypes.boolean",
+};
+
+export const DOCUMENT_VERIFICATION_STYLE: StatusStyle<DocumentVerificationStatus> = {
+  labels: {
+    pending: "status.document.pending",
+    verified: "status.document.verified",
+    rejected: "status.document.rejected",
+  },
+  variants: { pending: "warning", verified: "success", rejected: "destructive" },
+};
+
+export const DECISION_OUTCOME_LABEL_KEY: Readonly<Record<AdmissionDecisionOutcome, string>> = {
+  accepted: "decisionOutcomes.accepted",
+  rejected: "decisionOutcomes.rejected",
+  waitlisted: "decisionOutcomes.waitlisted",
 };

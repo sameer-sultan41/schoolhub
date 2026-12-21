@@ -17,3 +17,6 @@ export const WEBSITE_MEDIA_MIME_TYPES = [
   "image/webp",
   "image/gif",
 ] as const;
+
+/** Staff upload of an applicant's document (`core/files/purposes.py`); module-gated. */
+export const ADMISSIONS_DOCUMENT_PURPOSE = "admissions.application-document";

@@ -55,6 +55,7 @@ export const LOCALE_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
 /** The status of a request that lost a race with another change (`ApiError.status`): e.g. a
  * promotion batch that moved on while its screen was open. */
+export const HTTP_STATUS_NOT_FOUND = 404;
 export const HTTP_STATUS_CONFLICT = 409;
 export const HTTP_STATUS_UNPROCESSABLE = 422;
 
