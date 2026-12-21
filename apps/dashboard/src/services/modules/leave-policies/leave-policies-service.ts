@@ -1,4 +1,4 @@
-import { fetchPage, MAX_PAGE_SIZE } from "@schoolhub/api-client";
+import { collectNumberedPages, fetchPage, MAX_PAGE_SIZE } from "@schoolhub/api-client";
 import type { Page } from "@schoolhub/types";
 
 import { apiClient } from "@/lib/auth";
@@ -39,13 +39,13 @@ export async function updateLeavePolicy(
   return data;
 }
 
-/** The roles a chain's role step may name (`hr.leave-policy.create`). One `MAX_PAGE_SIZE` page:
- * a school has a handful. */
+/** Every role a chain's role step may name, across every page (a school has few). */
 export async function fetchApproverRoles(): Promise<ApproverRoleRecord[]> {
-  const { items } = await fetchPage<ApproverRoleRecord>(
+  return collectNumberedPages<ApproverRoleRecord>(
     apiClient,
     endpoints.leavePolicies.approverRoles,
-    { query: { page_size: MAX_PAGE_SIZE } },
+    {
+      query: { page_size: MAX_PAGE_SIZE },
+    },
   );
-  return items;
 }

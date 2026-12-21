@@ -58,7 +58,8 @@ export function useYearClose(form: UseFormReturn<YearCloseFormValues>) {
     isStarted: jobId !== null,
     /** The finished job's result; `null` until it succeeds. */
     result: job?.status === "succeeded" ? toYearCloseResult(job.result) : null,
-    failure: job?.status === "failed" ? (job.error ?? "") : null,
+    // `job.error` is the raw exception text (`hr_leave/tasks.py`), so it is never shown.
+    hasFailed: job?.status === "failed",
     isRunning: isWatching && !isTimedOut && !isError,
     isStalled: isWatching && (isTimedOut || isError),
     isPollRefused,

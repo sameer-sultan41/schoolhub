@@ -117,8 +117,13 @@ describe("Close leave year", () => {
     });
   });
 
-  it("shows the job's error when the close fails", async () => {
-    fetchJob.mockResolvedValue({ ...job({}), status: "failed", result: null, error: "Boom" });
+  it("shows its own failure message, never the job's raw error", async () => {
+    fetchJob.mockResolvedValue({
+      ...job({}),
+      status: "failed",
+      result: null,
+      error: "IntegrityError: duplicate key",
+    });
     const { user, dialog } = await closeYear();
 
     fireEvent.change(within(dialog).getByLabelText("Last day of the leave year"), {
@@ -126,6 +131,7 @@ describe("Close leave year", () => {
     });
     await user.click(within(dialog).getByRole("button", { name: "Close year" }));
 
-    expect(await within(dialog).findByText("Boom")).toBeInTheDocument();
+    expect(await within(dialog).findByText("The year close failed.")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/IntegrityError/)).not.toBeInTheDocument();
   });
 });

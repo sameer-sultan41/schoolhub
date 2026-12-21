@@ -21,14 +21,23 @@ jest.mock("@schoolhub/api-client", () => {
 });
 
 describe("leave-policies-service", () => {
-  it("reads the approver roles in one full page", async () => {
+  it("reads every page of approver roles", async () => {
     const { fetchApproverRoles } = await import("../leave-policies-service");
     const { MAX_PAGE_SIZE } = jest.requireActual<typeof ApiClientModule>("@schoolhub/api-client");
-    mockGet.mockResolvedValue({ data: [{ id: "r1", name: "Principal" }], meta: {} });
+    const meta = (page: number) => ({
+      pagination: { page, page_size: MAX_PAGE_SIZE, total_count: 101, total_pages: 2 },
+    });
+    mockGet
+      .mockResolvedValueOnce({ data: [{ id: "r1", name: "Principal" }], meta: meta(1) })
+      .mockResolvedValueOnce({ data: [{ id: "r2", name: "Vice principal" }], meta: meta(2) });
 
-    await expect(fetchApproverRoles()).resolves.toEqual([{ id: "r1", name: "Principal" }]);
-    expect(mockGet).toHaveBeenCalledWith("/leave-policies/approver-roles", {
-      query: { page_size: MAX_PAGE_SIZE },
+    await expect(fetchApproverRoles()).resolves.toEqual([
+      { id: "r1", name: "Principal" },
+      { id: "r2", name: "Vice principal" },
+    ]);
+    expect(mockGet).toHaveBeenCalledTimes(2);
+    expect(mockGet).toHaveBeenLastCalledWith("/leave-policies/approver-roles", {
+      query: { page_size: MAX_PAGE_SIZE, page: 2 },
     });
   });
 

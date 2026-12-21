@@ -56,7 +56,7 @@ export function YearCloseDialog({ onOpenChange }: YearCloseDialogProps) {
               {run.isStarted ? (
                 <YearCloseResult
                   result={run.result}
-                  failure={run.failure}
+                  hasFailed={run.hasFailed}
                   isRunning={run.isRunning}
                   isStalled={run.isStalled}
                   isPollRefused={run.isPollRefused}

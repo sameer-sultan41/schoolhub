@@ -8,7 +8,7 @@ import { YEAR_CLOSE_NO_NEXT_SESSION } from "@/services/modules/leave-balances/le
 
 export interface YearCloseResultProps {
   result: Result | null;
-  failure: string | null;
+  hasFailed: boolean;
   isRunning: boolean;
   isStalled: boolean;
   isPollRefused: boolean;
@@ -19,7 +19,7 @@ export interface YearCloseResultProps {
  * with its counts. */
 export function YearCloseResult({
   result,
-  failure,
+  hasFailed,
   isRunning,
   isStalled,
   isPollRefused,
@@ -56,10 +56,10 @@ export function YearCloseResult({
       </div>
     );
   }
-  if (failure !== null) {
+  if (hasFailed) {
     return (
       <Alert variant="destructive">
-        <AlertDescription>{failure || t("failed")}</AlertDescription>
+        <AlertDescription>{t("failed")}</AlertDescription>
       </Alert>
     );
   }
