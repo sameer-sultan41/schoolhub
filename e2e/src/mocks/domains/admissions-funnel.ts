@@ -147,6 +147,7 @@ export function admissionsFunnelModule(options: AdmissionsFunnelOptions = {}): M
   const campaigns = [...(options.campaigns ?? [buildCampaign()])];
   const received = options.received ?? emptyFunnelRequests();
   const applicationId = options.applicationId ?? uuid();
+  const applications: Record<string, unknown>[] = [];
 
   return (api) => {
     api.get("/enquiries", (request) =>
@@ -196,22 +197,37 @@ export function admissionsFunnelModule(options: AdmissionsFunnelOptions = {}): M
       if (action !== "convert" || !lead) return fail(404, "Not found.");
       const body = (request.json() as Record<string, string> | null) ?? {};
       received.leadConverts.push(body);
-      return ok(
-        {
-          id: applicationId,
-          application_no: "APP-2027-00001",
-          admission_campaign_id: body["admission_campaign_id"] ?? null,
-          lead_id: lead.id,
-          applicant_name: lead.student_name,
-          class_id: lead.class_id,
-          campus_id: body["campus_id"] ?? null,
-          status: "draft",
-          submitted_via: "dashboard",
-          created_at: "2026-12-11T09:00:00Z",
-        },
-        { status: 201 },
-      );
+      const application = {
+        id: applicationId,
+        application_no: "APP-2027-00001",
+        admission_campaign_id: body["admission_campaign_id"] ?? null,
+        lead_id: lead.id,
+        applicant_name: lead.student_name,
+        class_id: lead.class_id,
+        campus_id: body["campus_id"] ?? null,
+        status: "draft",
+        submitted_via: "dashboard",
+        created_at: "2026-12-11T09:00:00Z",
+        updated_at: "2026-12-11T09:00:00Z",
+      };
+      applications.push(application);
+      return ok(application, { status: 201 });
     });
+
+    // The application page `:convert` opens: its record, its campaign and its (empty) children.
+    api.get("/applications/:applicationId", (request) => {
+      const application = applications.find(
+        (item) => item["id"] === request.params["applicationId"],
+      );
+      return application ? ok(application) : fail(404, "Not found.");
+    });
+    api.get("/admission-campaigns/:campaignId", (request) => {
+      const campaign = campaigns.find((item) => item.id === request.params["campaignId"]);
+      return campaign ? ok(campaign) : fail(404, "Not found.");
+    });
+    api.get("/application-documents", () => pagedList([]));
+    api.get("/interviews", () => pagedList([]));
+    api.get("/admission-decisions", () => pagedList([]));
 
     api.get("/admission-campaigns", (request) => {
       const status = request.searchParams.get("status");
