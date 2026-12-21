@@ -28,7 +28,7 @@ from apps.attendance.services import staff_exceptions
 from apps.hr_leave.leave_balances.services import available_days
 from apps.hr_leave.leave_requests.eligibility import alive_approvals, subject_of
 from apps.hr_leave.lop.services import MAX_LOP_RANGE_DAYS, lop_summary
-from apps.hr_leave.staff_history.services import timeline, visible_kinds
+from apps.hr_leave.staff_history.services import readable_staff, timeline, visible_kinds
 from apps.school_organization import calendar
 from apps.staff_management.models import Staff
 from apps.staff_management.services import STAFF_SCOPE
@@ -67,8 +67,6 @@ RANGE_LIMITS = {LOP: MAX_LOP_RANGE_DAYS}
 
 # Over this many rows the inline report answers 202 and builds the file instead.
 SYNCHRONOUS_ROW_LIMIT = 2000
-
-STAFF_VIEW = "staff.staff.view"
 
 Row = dict[str, Any]
 
@@ -288,8 +286,9 @@ def absence_calendar(
     """Who is out on approved leave: one row per person per working day, or per week.
 
     A weekly row runs Monday to Sunday and sums the person's days out that week inside the
-    range. A single-day half-day request counts 0.5, as `days_count` does; holidays and
-    non-working days are never listed (the attendance calendar, read once).
+    range. A single-day half-day request counts 0.5, as `days_count` does, and a person's day
+    never counts more than 1 when approved requests overlap. Holidays and non-working days
+    are never listed (the attendance calendar, read once).
     """
     start, end = _range(filters)
     requests = list(
@@ -307,27 +306,36 @@ def absence_calendar(
         (day, person.campus_id) for _, person, days in spans for day in days
     )
 
-    buckets: dict[tuple[datetime.date, uuid.UUID], Row] = {}
-    leave_types: dict[tuple[datetime.date, uuid.UUID], set[str]] = defaultdict(set)
+    # Days out per person per day first, so overlapping requests never exceed the day.
+    out: dict[tuple[uuid.UUID, datetime.date], Decimal] = defaultdict(Decimal)
+    day_types: dict[tuple[uuid.UUID, datetime.date], set[str]] = defaultdict(set)
+    people: dict[uuid.UUID, Staff] = {}
     for request, person, days in spans:
         half = request.start_date == request.end_date and request.day_part != DayPart.FULL
         for day in days:
             if not answers[(day, person.campus_id)][0]:
                 continue
-            date_from, date_to = _bucket(day, filters.view)
-            key = (date_from, person.pk)
-            row = buckets.setdefault(
-                key,
-                {
-                    "date_from": date_from,
-                    "date_to": date_to,
-                    **_staff_columns(person),
-                    "days_out": Decimal(0),
-                    "leave_types": "",
-                },
-            )
-            row["days_out"] += Decimal("0.5") if half else Decimal(1)
-            leave_types[key].add(request.leave_type.name)
+            people[person.pk] = person
+            out[(person.pk, day)] += Decimal("0.5") if half else Decimal(1)
+            day_types[(person.pk, day)].add(request.leave_type.name)
+
+    buckets: dict[tuple[datetime.date, uuid.UUID], Row] = {}
+    leave_types: dict[tuple[datetime.date, uuid.UUID], set[str]] = defaultdict(set)
+    for (person_id, day), days_out in out.items():
+        date_from, date_to = _bucket(day, filters.view)
+        key = (date_from, person_id)
+        row = buckets.setdefault(
+            key,
+            {
+                "date_from": date_from,
+                "date_to": date_to,
+                **_staff_columns(people[person_id]),
+                "days_out": Decimal(0),
+                "leave_types": "",
+            },
+        )
+        row["days_out"] += min(days_out, Decimal(1))
+        leave_types[key] |= day_types[(person_id, day)]
     for key, row in buckets.items():
         row["leave_types"] = ", ".join(sorted(leave_types[key]))
     return sorted(
@@ -388,16 +396,22 @@ def lop(*, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser) -> li
 # -- staff-history ---------------------------------------------------------------------------
 
 
+def history_subject(*, staff: QuerySet[Staff], user: RbacUser, staff_id: uuid.UUID | None) -> Staff:
+    """The staff-history subject, or 404: inside the report's scope, and readable as
+    `GET /staff/{id}/history` requires (`readable_staff`). The inline read and the export
+    request both resolve it here, so neither answers for a person the other would not."""
+    member = readable_staff(staff, user).filter(pk=staff_id).first() if staff_id else None
+    if member is None:
+        raise Http404("No staff member found.")
+    return member
+
+
 def staff_history(*, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser) -> list[Row]:
     """One person's timeline, as `GET /staff/{id}/history` serves it, optionally dated.
 
-    The person must also be readable under `staff.staff.view` (as that endpoint requires),
-    and qualification and document events follow its rule (`visible_kinds`); otherwise 404.
+    Qualification and document events follow that endpoint's rule (`visible_kinds`).
     """
-    readable = scope_queryset(staff, user, permission=STAFF_VIEW, **STAFF_SCOPE)
-    member = readable.filter(pk=filters.staff_id).first() if filters.staff_id else None
-    if member is None:
-        raise Http404("No staff member found.")
+    member = history_subject(staff=staff, user=user, staff_id=filters.staff_id)
     events = timeline(member, kinds=visible_kinds(user, member))
     start, end = filters.start_date, filters.end_date
     if start is not None and end is not None:

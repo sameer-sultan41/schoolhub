@@ -6,7 +6,8 @@ query `kind`: the six reports differ in their rows, not their shape.
 - **Read** under `hr.report.view`. Small results come back inline; over
   `SYNCHRONOUS_ROW_LIMIT` rows the read answers 202 and a CSV job under the same view key,
   so the file holds what the read would have shown (api-architecture.md §2.7).
-- **Export** under `hr.report.export`: always a 202 and a job, in `format`.
+- **Export** under `hr.report.export`: a 202 and a job, in `format`. A staff-history
+  subject the caller cannot read is a 404 before any job (`builders.history_subject`).
 
 Record scope is applied by `builders.build_rows`, which the export job calls too, so an
 export can never cover more staff than its requester could read inline.
@@ -156,11 +157,23 @@ class HrReportExportView(TenantScopedViewSetMixin, APIView):
         kind = _known(kind)
         body = HrReportExportSerializer(data=request.data, context={"kind": kind})
         body.is_valid(raise_exception=True)
+        filters = body.filters()
+        permission = route_permission(request, self)
+        if kind == builders.STAFF_HISTORY:
+            # Unknown, other-school or out-of-scope subject: 404 now, as the read answers,
+            # not a 202 for a job that would only fail. The task still fails closed.
+            builders.history_subject(
+                staff=builders.scoped_staff(
+                    filters=filters, user=request.user, permission=permission
+                ),
+                user=request.user,
+                staff_id=filters.staff_id,
+            )
         return queue_export(
             request,
             kind,
-            body.filters(),
+            filters,
             fmt=body.validated_data["format"],
-            permission=route_permission(request, self),
+            permission=permission,
             reason="export requested",
         )

@@ -2817,3 +2817,9 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **No test of the `IntegrityError` retry in `_apply_approved_staff_leave`.** It needs a real conflicting insert between the read and the write (L131), which a `TestCase` cannot stage without a second connection.
 - **No test of an `on_step_current` callback that writes with `.update()`.** `move_to_next_pending_step` re-reads `decision` after the callback, so it would work, but nothing proves it.
 - **The student submit path reads `days_count` twice.** Harmless; folding the two reads is a cleanup.
+
+### PR C (reminders, LOP, staff history and reports)
+
+- **Designation and department names with `module.staff` off.** The staff history still shows designation and department change events, with their names, while staff-management is off; the names come from the staff record's own audit rows, not from staff-management's endpoints. Kept by ruling.
+- **§13 item 5's payslip reconciliation.** The `lop` report gives the per-period unpaid days; reconciling them against payslips waits for payroll.
+- **Staff-history `detail` is untyped in the client.** The `staff-history` report row's `detail` is a plain `JSONField`, so the generated client types it as an open object; `GET /staff/{id}/history` types each event's detail per kind (ADR-0022).
