@@ -86,7 +86,7 @@ export function missingApplicationItems({
   for (const key of APPLICATION_REQUIRED_FIELDS) {
     if (isBlank(application[key])) missing.push({ kind: "field", key });
   }
-  const answers: Record<string, unknown> = application.form_data;
+  const answers: Record<string, unknown> = application.form_data ?? {};
   for (const field of readFormSchemaFields(campaign.form_schema)) {
     if (field.required === true && isBlank(answers[field.key])) {
       missing.push({ kind: "answer", key: field.key, label: field.label });

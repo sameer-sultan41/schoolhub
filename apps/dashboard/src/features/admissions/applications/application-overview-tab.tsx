@@ -9,7 +9,7 @@ import { formatDate } from "@/lib/helpers";
 import type { AdmissionCampaignRecord, ApplicationRecord } from "@/services";
 import { readFormSchemaFields } from "@/services/modules/admissions/applications/applications-helper";
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value }: { label: string; value?: string }) {
   return (
     <div className="space-y-0.5">
       <dt className="text-sm text-muted-foreground">{label}</dt>
@@ -36,7 +36,7 @@ export function ApplicationOverviewTab({ application, campaign }: ApplicationOve
   const locale = useLocale();
   const classes = useClasses();
   const className = classes.data?.find((item) => item.id === application.class_id)?.name;
-  const answers: Record<string, unknown> = application.form_data;
+  const answers: Record<string, unknown> = application.form_data ?? {};
   const fields = campaign ? readFormSchemaFields(campaign.form_schema) : [];
 
   return (
