@@ -35,12 +35,14 @@ export function PublicEnquiryForm({
   apiOrigin,
   tenantSlug,
   sourcePageId,
+  kind: _kind,
 }: {
   /** The API's public origin, read on the server at runtime; empty means same-origin. */
   apiOrigin: string;
   tenantSlug: string;
   /** The published page the form sits on, so staff see where the message came from. */
   sourcePageId?: string;
+  kind?: "contact" | "admission_enquiry";
 }) {
   const [status, setStatus] = useState<Status>("idle");
   const confirmationRef = useRef<HTMLDivElement>(null);

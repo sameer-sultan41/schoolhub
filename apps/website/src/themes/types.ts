@@ -16,6 +16,8 @@ export interface SectionProps {
   host: string;
   /** The page the section renders on. */
   pageId: string;
+  /** The page's published path; a stub until the GREEN commit makes it required. */
+  pagePath?: string;
 }
 
 export type SectionComponent = (props: SectionProps) => ReactNode | Promise<ReactNode>;

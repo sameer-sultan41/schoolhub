@@ -49,6 +49,34 @@ describe("PublicEnquiryForm", () => {
     });
   });
 
+  it("tags a submission from an admission-enquiry section with its subject", async () => {
+    mockFetch.mockResolvedValue({ ok: true });
+    render(
+      <PublicEnquiryForm apiOrigin={API_ORIGIN} tenantSlug="cityschool" kind="admission_enquiry" />,
+    );
+
+    fillAndSubmit();
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+    const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({ subject: "Admission enquiry" });
+  });
+
+  it("sends no subject for a plain contact form", async () => {
+    mockFetch.mockResolvedValue({ ok: true });
+    render(<PublicEnquiryForm apiOrigin={API_ORIGIN} tenantSlug="cityschool" />);
+
+    fillAndSubmit();
+
+    await waitFor(() => {
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+    const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).not.toHaveProperty("subject");
+  });
+
   it("keeps the honeypot out of the tab order and away from assistive technology", () => {
     const { container } = render(
       <PublicEnquiryForm apiOrigin={API_ORIGIN} tenantSlug="cityschool" />,

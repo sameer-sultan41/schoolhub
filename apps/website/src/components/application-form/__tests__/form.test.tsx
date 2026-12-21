@@ -1,72 +1,19 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { TEXT_ANSWER_MAX } from "@schoolhub/types";
 import { fetchError, fetchReply, lastRequest } from "../../__tests__/fetch-helpers";
-import { ApplicationForm } from "../form";
+import {
+  CAMPAIGN,
+  fillRequired,
+  mockFetch,
+  ORIGIN,
+  queue,
+  queueCampaign,
+  renderForm,
+  resetForm,
+  submit,
+} from "./form-test-utils";
 
-const mockFetch = jest.fn();
-const ORIGIN = "https://api.test";
-
-const CAMPAIGN = {
-  id: "11111111-1111-4111-8111-111111111111",
-  name: "2027 intake",
-  description: "",
-  start_date: "2026-12-01",
-  end_date: "2027-03-01",
-  application_fee: "0",
-  required_documents: [],
-  classes: [{ id: "22222222-2222-4222-8222-222222222222", name: "Class 1" }],
-  form_schema: {
-    fields: [
-      { key: "previous_school", label: "Previous school", type: "text" },
-      { key: "notes", label: "Anything else", type: "textarea" },
-      { key: "needs_bus", label: "Needs the school bus", type: "boolean" },
-      { key: "shift", label: "Shift", type: "select", options: ["Morning", "Evening"] },
-    ],
-  },
-};
-
-beforeEach(() => {
-  mockFetch.mockReset();
-  global.fetch = mockFetch;
-  window.sessionStorage.clear();
-});
-
-/** Campaign list first, then whatever the test queues for the writes. */
-function queue(...replies: unknown[]) {
-  queueCampaign(CAMPAIGN, ...replies);
-}
-
-function queueCampaign(campaign: typeof CAMPAIGN, ...replies: unknown[]) {
-  mockFetch.mockResolvedValueOnce(fetchReply([campaign]));
-  for (const reply of replies) mockFetch.mockResolvedValueOnce(reply);
-}
-
-function renderForm(siteKey = "") {
-  return render(<ApplicationForm apiOrigin={ORIGIN} siteKey={siteKey} tenantSlug="cityschool" />);
-}
-
-async function fillRequired() {
-  await screen.findByLabelText("Applicant's full name");
-  fireEvent.change(screen.getByLabelText("Applicant's full name"), {
-    target: { value: "Zain Ali" },
-  });
-  fireEvent.change(screen.getByLabelText("Date of birth"), { target: { value: "2018-04-02" } });
-  fireEvent.change(screen.getByLabelText("Class applying for"), {
-    target: { value: CAMPAIGN.classes[0]?.id },
-  });
-  fireEvent.change(screen.getByLabelText("Parent or guardian's name"), {
-    target: { value: "Ali Raza" },
-  });
-  fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "03001234567" } });
-}
-
-async function submit() {
-  const button = screen.getByRole("button", { name: "Submit application" });
-  await waitFor(() => {
-    expect(button).toBeEnabled();
-  });
-  fireEvent.click(button);
-}
+beforeEach(resetForm);
 
 describe("ApplicationForm", () => {
   it("renders_fields_from_form_schema", async () => {
@@ -110,7 +57,7 @@ describe("ApplicationForm", () => {
     expect(JSON.stringify(body)).not.toContain("pass:");
   });
 
-  it("shows the tracking link once and keeps the token out of storage keys and the page path", async () => {
+  it("shows the tracking link as an absolute URL and leaves no token in storage or the page address", async () => {
     queue(fetchReply({ application_no: "APP-1", status: "submitted", token: "secret-token" }, 201));
     renderForm();
     await fillRequired();
@@ -118,8 +65,30 @@ describe("ApplicationForm", () => {
     await submit();
 
     const link = await screen.findByRole("link", { name: "Open my tracking page" });
-    expect(link).toHaveAttribute("href", "/admissions/track#t=secret-token");
+    const tracking = `${window.location.origin}/admissions/track#t=secret-token`;
+    expect(link).toHaveAttribute("href", tracking);
+    expect(screen.getByText(tracking)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Submit application" })).not.toBeInTheDocument();
+    expect(window.sessionStorage.length).toBe(0);
+    expect(window.location.pathname).toBe("/");
+    expect(window.location.search).toBe("");
+  });
+
+  it("copies the tracking link", async () => {
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    queue(fetchReply({ application_no: "APP-1", status: "submitted", token: "secret-token" }, 201));
+    renderForm();
+    await fillRequired();
+    await submit();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Copy link" }));
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(
+        `${window.location.origin}/admissions/track#t=secret-token`,
+      );
+    });
   });
 
   it("server_field_errors_mapped_to_inputs", async () => {
@@ -260,5 +229,59 @@ describe("ApplicationForm", () => {
     const patch = lastRequest(mockFetch);
     expect(patch.method).toBe("PATCH");
     expect(patch.headers.get("X-Application-Token")).toBe("draft-token");
+  });
+
+  it.each([
+    ["campaign_id", "This campaign is closed."],
+    ["form_data", "Answers are not valid."],
+    ["surprise", "Unexpected."],
+  ])("shows a server error for %s, which has no input, in the alert", async (field, issue) => {
+    queue(fetchError(400, "validation_error", [{ field, issue }]));
+    renderForm();
+    await fillRequired();
+
+    await submit();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(issue);
+  });
+
+  it("still shows the alert for an unrendered field beside a rendered one", async () => {
+    queue(
+      fetchError(400, "validation_error", [
+        { field: "guardian_phone", issue: "Enter a valid phone number." },
+        { field: "campaign_id", issue: "This campaign is closed." },
+      ]),
+    );
+    renderForm();
+    await fillRequired();
+
+    await submit();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This campaign is closed.");
+    expect(screen.getByLabelText("Phone")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("tells the visitor when the pinned campaign is not among the open ones", async () => {
+    queue();
+    renderForm("", "99999999-9999-4999-8999-999999999999");
+
+    expect(
+      await screen.findByText("Admissions are not open online at the moment."),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Applicant's full name")).not.toBeInTheDocument();
+  });
+
+  it("sends the empty honeypot field when creating an application", async () => {
+    queue(fetchReply({ application_no: "APP-1", status: "submitted", token: "t" }, 201));
+    const { container } = renderForm();
+    await fillRequired();
+    const honeypot = container.querySelector('input[name="company_website"]');
+    expect(honeypot).toHaveAttribute("tabindex", "-1");
+    expect(honeypot?.closest('[aria-hidden="true"]')).not.toBeNull();
+
+    await submit();
+
+    await screen.findByText("Your application number is APP-1.");
+    expect(lastRequest(mockFetch).body).toMatchObject({ company_website: "" });
   });
 });

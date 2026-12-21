@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import type * as ReactModule from "react";
-import { makeTenant } from "@/test-utils";
+import { makePage, makeSection, makeTenant } from "@/test-utils";
 import { readJson } from "../api";
 import { getPreviewToken } from "../preview";
 import { TENANT_HOST_HEADER, TENANT_KIND_HEADER, TENANT_PATH_HEADER } from "../host";
@@ -206,12 +206,72 @@ describe("customDomainRedirectTarget", () => {
     );
   });
 
-  it("never redirects an admissions path: the apply form works only on the platform subdomain", async () => {
+  it("never redirects the tracking page: it works only on the platform subdomain", async () => {
     mockRequestHeaders({
       [TENANT_KIND_HEADER]: "subdomain",
       [TENANT_PATH_HEADER]: "/admissions/track",
     });
     await expect(customDomainRedirectTarget(active("www.cityschool.edu.pk"))).resolves.toBeNull();
+  });
+
+  describe("a page that hosts an admissions form (D2b)", () => {
+    function pageWith(type: string, props: Record<string, unknown> = {}, path = "/apply") {
+      mockReadJson.mockResolvedValue(
+        makePage({
+          slug: path.slice(1),
+          path,
+          sections: [makeSection(props, { type: type as "hero" })],
+        }),
+      );
+    }
+
+    it("is not redirected, whatever the school named it", async () => {
+      pageWith("application_form");
+      mockRequestHeaders({ [TENANT_KIND_HEADER]: "subdomain", [TENANT_PATH_HEADER]: "/apply?x=1" });
+
+      await expect(customDomainRedirectTarget(active("www.cityschool.edu.pk"))).resolves.toBeNull();
+      expect(mockReadJson).toHaveBeenCalledWith(
+        "/public/pages",
+        expect.objectContaining({ query: { slug: "apply" } }),
+      );
+    });
+
+    it("is not redirected when it holds the admission enquiry form", async () => {
+      pageWith("contact_form", { form: "admission_enquiry" }, "/enquire");
+      mockRequestHeaders({ [TENANT_KIND_HEADER]: "subdomain", [TENANT_PATH_HEADER]: "/enquire" });
+
+      await expect(customDomainRedirectTarget(active("www.cityschool.edu.pk"))).resolves.toBeNull();
+    });
+
+    it("is redirected when it holds only the plain contact form", async () => {
+      pageWith("contact_form", { form: "contact" }, "/contact");
+      mockRequestHeaders({ [TENANT_KIND_HEADER]: "subdomain", [TENANT_PATH_HEADER]: "/contact" });
+
+      await expect(customDomainRedirectTarget(active("www.cityschool.edu.pk"))).resolves.toBe(
+        "https://www.cityschool.edu.pk/contact",
+      );
+    });
+
+    it("is redirected at /admissions when that page holds no admissions form", async () => {
+      pageWith("rich_text", {}, "/admissions");
+      mockRequestHeaders({
+        [TENANT_KIND_HEADER]: "subdomain",
+        [TENANT_PATH_HEADER]: "/admissions",
+      });
+
+      await expect(customDomainRedirectTarget(active("www.cityschool.edu.pk"))).resolves.toBe(
+        "https://www.cityschool.edu.pk/admissions",
+      );
+    });
+
+    it("is redirected when the page cannot be read", async () => {
+      mockReadJson.mockRejectedValue(new Error("api down"));
+      mockRequestHeaders({ [TENANT_KIND_HEADER]: "subdomain", [TENANT_PATH_HEADER]: "/apply" });
+
+      await expect(customDomainRedirectTarget(active("www.cityschool.edu.pk"))).resolves.toBe(
+        "https://www.cityschool.edu.pk/apply",
+      );
+    });
   });
 
   it("does not redirect a request already on a custom domain", async () => {
