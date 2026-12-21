@@ -192,7 +192,7 @@ class AdjustmentHistoryTests(BalanceTestCase):
         self.assertEqual(Decimal(latest["entitled_days_after"]), Decimal("13.5"))
         self.assertEqual(latest["actor_id"], str(self.user.pk))
         self.assertIsNotNone(latest["actor_name"])
-        self.assertIsNone(response.json()["meta"]["pagination"]["next_cursor"])
+        self.assertEqual(response.json()["meta"]["pagination"]["total_count"], 2)
 
     def test_history_outside_the_hr_scope_is_404(self) -> None:
         with tenant_context(self.tenant.id):
