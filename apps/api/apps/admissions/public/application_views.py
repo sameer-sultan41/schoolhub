@@ -17,8 +17,10 @@ import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
+from django.db import transaction
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.exceptions import NotFound
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -52,7 +54,11 @@ from apps.admissions.public.views import (
 )
 from apps.admissions.tasks import send_tracking_link
 from apps.website_cms.public.request import HONEYPOT_FIELD, json_body, tenant_for_request
-from core.api.throttling import PublicApplicationTokenThrottle, PublicReadThrottle
+from core.api.throttling import (
+    PublicApplicationTokenThrottle,
+    PublicFormThrottle,
+    PublicReadThrottle,
+)
 from core.idempotency.services import (
     IDEMPOTENCY_HEADER,
     replay_or_execute,
@@ -164,9 +170,21 @@ class PublicApplicationCreateView(PublicAdmissionsView):
 
 
 class PublicApplicationTokenView(PublicAdmissionsView):
-    """Base of the token routes: per-IP and per-token throttles, the site may be offline."""
+    """Base of the token routes: per-IP and per-token throttles, the site may be offline.
 
-    throttle_classes = [PublicReadThrottle, PublicApplicationTokenThrottle]
+    Writes spend the form's per-IP bucket (`public_form`); only a read is the browse rate.
+    """
+
+    throttle_classes = [PublicFormThrottle, PublicApplicationTokenThrottle]
+    read_throttle_classes = [PublicReadThrottle, PublicApplicationTokenThrottle]
+
+    def get_throttles(self):
+        classes = (
+            self.read_throttle_classes
+            if self.request.method in SAFE_METHODS
+            else self.throttle_classes
+        )
+        return [throttle() for throttle in classes]
 
     @contextmanager
     def applicant(self, request: Request) -> Iterator[tuple[Tenant, Application]]:
@@ -364,10 +382,13 @@ class PublicRequestLinkView(PublicAdmissionsView):
         with self.bound(tenant, require_live=False):
             # No Idempotency-Key here: each request is its own siteverify call.
             self.verify_captcha(request, tenant, action=REQUEST_LINK_ACTION, key=str(uuid.uuid4()))
-            send_tracking_link.delay(
-                tenant_id=str(tenant.pk),
-                application_no=values["application_no"].strip(),
-                email_digest=guardian_email_digest(values["guardian_email"]),
+            tenant_id = str(tenant.pk)
+            application_no = values["application_no"].strip()
+            email_digest = guardian_email_digest(values["guardian_email"])
+            transaction.on_commit(
+                lambda: send_tracking_link.delay(
+                    tenant_id=tenant_id, application_no=application_no, email_digest=email_digest
+                )
             )
         return Response(RECEIVED, status=202)
 

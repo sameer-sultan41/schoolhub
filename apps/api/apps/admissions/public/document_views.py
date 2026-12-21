@@ -55,7 +55,9 @@ class PublicDocumentUploadView(PublicApplicationTokenView):
                 description="`upload_limit_reached` (at most "
                 f"{MAX_UPLOADS_PER_TYPE} per type, not counting rejected ones, and "
                 f"{MAX_UPLOADS_PER_APPLICATION} per application, counting unconfirmed "
-                "uploads), or the application no longer takes uploads."
+                "uploads), `public_upload_budget_exhausted` (the school's anonymous "
+                "uploads waiting to finish hold the most bytes they may), or the application "
+                "no longer takes uploads."
             ),
             413: OpenApiResponse(
                 description=f"The body is over {PUBLIC_BODY_MAX_BYTES // 1024} KB."
@@ -72,6 +74,8 @@ class PublicDocumentUploadView(PublicApplicationTokenView):
             body = json_body(request, max_bytes=PUBLIC_BODY_MAX_BYTES)
             serializer = PublicDocumentUploadRequestSerializer(data=body)
             serializer.is_valid(raise_exception=True)
+            # Past the token and the body: only a request that reserves storage spends it.
+            self.spend_tenant_budget(request)
             slot, upload = services.start_document_upload(
                 application=application, **serializer.validated_data
             )

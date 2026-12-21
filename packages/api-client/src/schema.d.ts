@@ -29890,7 +29890,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `upload_limit_reached` (at most 3 per type, not counting rejected ones, and 20 per application, counting unconfirmed uploads), or the application no longer takes uploads. */
+            /** @description `upload_limit_reached` (at most 3 per type, not counting rejected ones, and 20 per application, counting unconfirmed uploads), `public_upload_budget_exhausted` (the school's anonymous uploads waiting to finish hold the most bytes they may), or the application no longer takes uploads. */
             409: {
                 headers: {
                     [name: string]: unknown;

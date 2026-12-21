@@ -18,17 +18,51 @@ from typing import IO, Literal
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
+from django.db.models import Sum
 from django.utils import timezone
 from django.utils.http import content_disposition_header
 
-from core.api.exceptions import Conflict, DomainRuleViolation
+from core.api.exceptions import CodedAPIException, Conflict, DomainRuleViolation
 from core.files.models import File, FileStatus, FileVisibility
 from core.files.purposes import registry as upload_purposes
 from core.files.storage import NullPresigner, get_presigner, storage_key_for
 from core.tenancy.context import tenant_atomic
+from core.tenancy.locks import AdvisoryLockNamespace, advisory_xact_lock
 from core.tenancy.quotas import check_quota
 
 logger = logging.getLogger(__name__)
+
+
+class PublicUploadBudgetExhausted(CodedAPIException):
+    """The school's anonymous pending uploads already hold the most bytes they may reserve."""
+
+    status_code = 409
+    default_detail = "Too many uploads are waiting at this school; try again later."
+    default_code = "public_upload_budget_exhausted"
+
+
+def assert_public_upload_budget(tenant_id: uuid.UUID, *, adding: int) -> None:
+    """Refuse an anonymous upload that would take the school's pending public bytes past
+    ``PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL``.
+
+    Counts live ``pending`` files of public-uploadable purposes with no creator; staff uploads
+    of the same purpose are not counted. The count and the insert serialise on a per-school
+    advisory lock, taken after any row lock the caller holds and before the quota's own.
+    """
+    advisory_xact_lock(AdvisoryLockNamespace.PUBLIC_UPLOADS, tenant_id)
+    purposes = [spec.key for spec in upload_purposes.all() if spec.public_uploadable]
+    held = (
+        File.objects.filter(
+            tenant_id=tenant_id,
+            status=FileStatus.PENDING,
+            deleted_at__isnull=True,
+            created_by__isnull=True,
+            purpose__in=purposes,
+        ).aggregate(total=Sum("size_bytes"))["total"]
+        or 0
+    )
+    if held + adding > settings.PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL:
+        raise PublicUploadBudgetExhausted
 
 
 def assert_upload_allowed(*, purpose: str, mime_type: str, size_bytes: int) -> None:
@@ -113,6 +147,9 @@ def create_upload(
     if actor_id is None and not (spec and spec.public_uploadable):
         # The caller's wiring is wrong, so this is not a client error.
         raise ImproperlyConfigured(f"Upload purpose '{purpose}' is not public_uploadable.")
+    if actor_id is None:
+        # Before the quota: anonymous pending bytes must not be able to use up the staff's room.
+        assert_public_upload_budget(tenant_id, adding=size_bytes)
     # A pending upload counts toward storage, so the quota is checked before the row exists.
     check_quota(tenant_id, "storage_gb", adding=size_bytes)
 

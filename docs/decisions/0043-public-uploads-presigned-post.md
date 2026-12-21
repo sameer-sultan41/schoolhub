@@ -144,6 +144,25 @@ The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchang
     object once the POST policy has expired (15 minutes plus grace). Deleting the object at
     retirement would let an applicant who still holds a valid policy POST again and leave an
     object no row tracks.
+19. **A per-school budget on anonymous pending bytes.** Pending files count toward the storage
+    quota (point 14's bound is per application, not per school), so unauthenticated upload requests could
+    hold a school's quota and block staff uploads for up to 20 minutes at a time. `create_upload`
+    with no `actor_id` therefore first checks `PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL`
+    (`config/settings/base.py`, 500 MB): the sum of live `pending` files with no creator and a
+    public-uploadable purpose, plus the new size, may not pass it, else 409
+    `public_upload_budget_exhausted`. Staff uploads have a creator, are not counted, and are not
+    refused by this cap. The check runs under a per-school `PUBLIC_UPLOADS` advisory lock, taken
+    after the application row lock and before the quota lock (application, public-uploads, quota),
+    so the count and the insert cannot interleave. It sits in core, at the producer, so every
+    future public purpose gets it. The upload-request route also spends the school's
+    `public_admissions_tenant` bucket (200 per hour), after the token and body validate. Token
+    write routes (`:submit`, `:withdraw`, PATCH, the document routes) use the `public_form` rate;
+    only reads use the browse rate.
+20. **Known exposure: replay within the idempotency window.** An enquiry or application create
+    replayed with the same `Idempotency-Key` and body within 24 hours returns the stored receipt
+    and, for an application, mints a fresh token (point 9) and invalidates the previous one. Whoever
+    holds the key and the body can therefore take over the session for 24 hours. The key is a
+    client-held secret in practice; it is not bound to the IP. Accepted for now.
 
 ## Alternatives considered
 
