@@ -80,16 +80,18 @@ describe("applications-service", () => {
     mockPost.mockResolvedValue({ data: { id: ID }, meta: { duplicates: ["d1", 7, "d2"] } });
     const { submitApplication } = await import("../applications-service");
 
-    const result = await submitApplication(ID);
+    const result = await submitApplication(ID, { override_reason: "Board approved." });
 
-    expect(mockPost).toHaveBeenCalledWith(`/applications/${ID}:submit`);
+    expect(mockPost).toHaveBeenCalledWith(`/applications/${ID}:submit`, {
+      override_reason: "Board approved.",
+    });
     expect(result).toEqual({ application: { id: ID }, duplicateIds: ["d1", "d2"] });
   });
 
   it("reads no duplicates when meta carries none", async () => {
     const { submitApplication } = await import("../applications-service");
 
-    await expect(submitApplication(ID)).resolves.toEqual({
+    await expect(submitApplication(ID, {})).resolves.toEqual({
       application: { id: ID },
       duplicateIds: [],
     });

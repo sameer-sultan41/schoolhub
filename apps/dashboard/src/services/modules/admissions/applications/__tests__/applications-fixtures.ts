@@ -5,7 +5,7 @@ import { CLASS_ID } from "@/test-fixtures/academics";
 import type { ApplicationDocumentRecord } from "../../application-documents/application-documents-type";
 import type { AdmissionDecisionRecord } from "../../decisions/decisions-type";
 import type { InterviewRecord } from "../../interviews/interviews-type";
-import type { ApplicationRecord } from "../applications-type";
+import type { ApplicationDetailRecord, ApplicationRecord } from "../applications-type";
 
 export const APPLICATION_ID = "ae5f6a7b-8c9d-4e0f-9a1b-3c4d5e6f7a8b";
 export const DOCUMENT_ID = "b16a7b8c-9d0e-4f1a-8b2c-4d5e6f7a8b9d";
@@ -35,6 +35,19 @@ export function applicationRecord(overrides: Partial<ApplicationRecord> = {}): A
     review_notes: "",
     created_at: "2026-12-11T09:00:00Z",
     updated_at: "2026-12-11T09:00:00Z",
+    ...overrides,
+  };
+}
+
+/** The detail the page reads: a draft with nothing missing and the actions a draft offers. */
+export function applicationDetailRecord(
+  overrides: Partial<ApplicationDetailRecord> = {},
+): ApplicationDetailRecord {
+  return {
+    ...applicationRecord(),
+    allowed_actions: ["submit", "withdraw", "reissue_token"],
+    missing: [],
+    submit_requires_override: false,
     ...overrides,
   };
 }

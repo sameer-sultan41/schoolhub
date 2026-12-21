@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 
 import { ApiError, Services } from "@/services";
 import {
+  applicationDetailRecord,
   applicationRecord,
   APPLICATION_ID,
   decisionPage,
@@ -96,7 +97,7 @@ beforeEach(() => {
   setUrl(`/admissions/applications/${APPLICATION_ID}`);
   jest.clearAllMocks();
   mockFetchCurrentUser.mockResolvedValue(userWith());
-  applications.fetchApplication.mockResolvedValue(applicationRecord());
+  applications.fetchApplication.mockResolvedValue(applicationDetailRecord());
   jest.mocked(Services.admissionCampaigns.fetchCampaign).mockResolvedValue(openCampaign());
   documents.fetchApplicationDocumentPage.mockResolvedValue(
     documentPage([documentRecord({ verification_status: "verified" })]),
@@ -116,36 +117,64 @@ async function renderPage() {
   return userEvent.setup();
 }
 
+const REVIEW_ACTIONS = ["review", "withdraw", "reissue_token"];
+const DECISION_ACTIONS = ["draft_decision", "withdraw", "reissue_token"];
+const ACTION_NAMES = [
+  "Submit application",
+  "Start review",
+  "Withdraw application",
+  "Draft decision",
+  "Reissue tracking link",
+];
+
 describe("application actions", () => {
-  it("actions offered match status", async () => {
-    // A draft: submit and withdraw, no review and no decision.
+  it("actions offered match what the server allows", async () => {
+    // A draft: submit, withdraw and reissue, no review and no decision.
     await renderPage();
     expect(await screen.findByRole("button", { name: "Submit application" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Withdraw application" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reissue tracking link" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start review" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Draft decision" })).not.toBeInTheDocument();
   });
 
   it("offers review on a submitted application and not submit", async () => {
-    applications.fetchApplication.mockResolvedValue(applicationRecord({ status: "submitted" }));
+    applications.fetchApplication.mockResolvedValue(
+      applicationDetailRecord({ status: "submitted", allowed_actions: REVIEW_ACTIONS }),
+    );
     await renderPage();
     expect(await screen.findByRole("button", { name: "Start review" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Submit application" })).not.toBeInTheDocument();
   });
 
+  it("offers only what the server lists, whatever the status", async () => {
+    applications.fetchApplication.mockResolvedValue(
+      applicationDetailRecord({
+        status: "submitted",
+        allowed_actions: ["withdraw", "reissue_token"],
+      }),
+    );
+    await renderPage();
+    expect(await screen.findByRole("button", { name: "Withdraw application" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start review" })).not.toBeInTheDocument();
+  });
+
   it("offers a decision on a complete application under review", async () => {
-    applications.fetchApplication.mockResolvedValue(applicationRecord({ status: "under_review" }));
+    applications.fetchApplication.mockResolvedValue(
+      applicationDetailRecord({ status: "under_review", allowed_actions: DECISION_ACTIONS }),
+    );
     await renderPage();
     expect(await screen.findByRole("button", { name: "Draft decision" })).toBeInTheDocument();
     expect(screen.queryByText("Missing before a decision")).not.toBeInTheDocument();
   });
 
-  it("offers no decision while incomplete, and lists what is missing", async () => {
+  it("offers no decision while incomplete, and lists what the server says is missing", async () => {
     applications.fetchApplication.mockResolvedValue(
-      applicationRecord({ status: "under_review", guardian_phone: "", form_data: {} }),
-    );
-    documents.fetchApplicationDocumentPage.mockResolvedValue(
-      documentPage([documentRecord({ verification_status: "pending" })]),
+      applicationDetailRecord({
+        status: "under_review",
+        allowed_actions: DECISION_ACTIONS,
+        missing: ["guardian_phone", "form_data.previous_school", "documents.birth_certificate"],
+      }),
     );
     await renderPage();
 
@@ -159,34 +188,39 @@ describe("application actions", () => {
   });
 
   it.each(["rejected", "enrolled"] as const)(
-    "offers nothing on a %s application",
+    "offers only a new tracking link on a %s application",
     async (status) => {
-      applications.fetchApplication.mockResolvedValue(applicationRecord({ status }));
+      applications.fetchApplication.mockResolvedValue(
+        applicationDetailRecord({ status, allowed_actions: ["reissue_token"] }),
+      );
       await renderPage();
-      // Positive control: the page rendered, and its tabs are there.
-      expect(await screen.findByRole("tab", { name: "Overview" })).toBeInTheDocument();
-      for (const name of [
-        "Submit application",
-        "Start review",
-        "Withdraw application",
-        "Draft decision",
-        "Reissue tracking link",
-      ]) {
+      // Positive controls: the permission-gated Interviews tab shows the viewer has loaded, and
+      // the one allowed action is offered.
+      expect(await screen.findByRole("tab", { name: "Interviews" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Reissue tracking link" })).toBeInTheDocument();
+      for (const name of ACTION_NAMES.filter((item) => item !== "Reissue tracking link")) {
         expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
       }
     },
   );
 
   it("hides every action from a viewer without application.update", async () => {
-    mockFetchCurrentUser.mockResolvedValue(buildUser(["admissions.application.view"]));
+    mockFetchCurrentUser.mockResolvedValue(
+      buildUser(["admissions.application.view", "admissions.interview.view"]),
+    );
     await renderPage();
-    expect(await screen.findByRole("tab", { name: "Overview" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Submit application" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Withdraw application" })).not.toBeInTheDocument();
+    // Positive control: this tab needs a key the viewer holds, so it appears only once the
+    // viewer has loaded; the actions are then absent because of the missing key.
+    expect(await screen.findByRole("tab", { name: "Interviews" })).toBeInTheDocument();
+    for (const name of ACTION_NAMES) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
   });
 
   it("starts a review with the application id", async () => {
-    applications.fetchApplication.mockResolvedValue(applicationRecord({ status: "submitted" }));
+    applications.fetchApplication.mockResolvedValue(
+      applicationDetailRecord({ status: "submitted", allowed_actions: REVIEW_ACTIONS }),
+    );
     applications.reviewApplication.mockResolvedValue(applicationRecord({ status: "under_review" }));
     const user = await renderPage();
 
@@ -226,7 +260,7 @@ describe("application actions", () => {
     await user.click(await screen.findByRole("button", { name: "Submit application" }));
 
     await waitFor(() => {
-      expect(applications.submitApplication).toHaveBeenCalledWith(APPLICATION_ID);
+      expect(applications.submitApplication).toHaveBeenCalledWith(APPLICATION_ID, {});
     });
     const alert = await screen.findByRole("alert");
     expect(
@@ -251,17 +285,16 @@ describe("application actions", () => {
 });
 
 describe("late applications", () => {
-  const lateCampaign = () =>
-    openCampaign({ start_date: "2020-01-01", end_date: "2020-01-31", status: "open" });
+  const lateDraft = () => applicationDetailRecord({ submit_requires_override: true });
 
   it("late application shows override reason field only for campaign.update holders", async () => {
-    jest.mocked(Services.admissionCampaigns.fetchCampaign).mockResolvedValue(lateCampaign());
+    applications.fetchApplication.mockResolvedValue(lateDraft());
     applications.submitApplication.mockResolvedValue({
       application: applicationRecord({ status: "submitted" }),
       duplicateIds: [],
     });
 
-    // A holder: the dialog asks for the override before it submits.
+    // A holder: the dialog asks for a reason before it submits.
     mockFetchCurrentUser.mockResolvedValue(userWith("admissions.campaign.update"));
     const first = renderWithProviders(<ApplicationPage applicationId={APPLICATION_ID} />);
     const user = userEvent.setup();
@@ -269,17 +302,20 @@ describe("late applications", () => {
     const dialog = await screen.findByRole("dialog", { name: "Submit a late application" });
     const confirm = within(dialog).getByRole("button", { name: "Submit late application" });
     expect(confirm).toBeDisabled();
-    await user.click(
-      within(dialog).getByRole("checkbox", { name: "Override the closed campaign window" }),
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Reason for the late submission" }),
+      "Board approved a late seat",
     );
     expect(confirm).toBeEnabled();
     await user.click(confirm);
     await waitFor(() => {
-      expect(applications.submitApplication).toHaveBeenCalledWith(APPLICATION_ID);
+      expect(applications.submitApplication).toHaveBeenCalledWith(APPLICATION_ID, {
+        override_reason: "Board approved a late seat",
+      });
     });
     first.unmount();
 
-    // Not a holder: no override field anywhere, and submitting is blocked with the reason.
+    // Not a holder: no reason field anywhere, and submitting is blocked with the reason.
     applications.submitApplication.mockClear();
     mockFetchCurrentUser.mockResolvedValue(userWith());
     renderWithProviders(<ApplicationPage applicationId={APPLICATION_ID} />);
@@ -291,15 +327,38 @@ describe("late applications", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("checkbox", { name: "Override the closed campaign window" }),
+      screen.queryByRole("textbox", { name: "Reason for the late submission" }),
     ).not.toBeInTheDocument();
     expect(applications.submitApplication).not.toHaveBeenCalled();
+  });
+
+  it("offers no override when the server says none is needed, even for a closed campaign", async () => {
+    // An archived campaign cannot be reopened by an override: the server says so.
+    jest
+      .mocked(Services.admissionCampaigns.fetchCampaign)
+      .mockResolvedValue(openCampaign({ status: "archived" }));
+    mockFetchCurrentUser.mockResolvedValue(userWith("admissions.campaign.update"));
+    applications.submitApplication.mockResolvedValue({
+      application: applicationRecord({ status: "submitted" }),
+      duplicateIds: [],
+    });
+    const user = await renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Submit application" }));
+
+    await waitFor(() => {
+      expect(applications.submitApplication).toHaveBeenCalledWith(APPLICATION_ID, {});
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
 
 describe("tracking link", () => {
   it("reissue token shows link and QR once and warns the old link stops working", async () => {
-    applications.reissueApplicationToken.mockResolvedValue({ token: "tok_once_123" });
+    applications.reissueApplicationToken.mockResolvedValue({
+      token: "tok_once_123",
+      tracking_url: "https://city-school.schoolhub.test/admissions/track#t=tok_once_123",
+    });
     const user = await renderPage();
 
     await user.click(await screen.findByRole("button", { name: "Reissue tracking link" }));
@@ -312,7 +371,7 @@ describe("tracking link", () => {
     const dialog = await screen.findByRole("dialog", { name: "New tracking link" });
     expect(
       within(dialog).getByDisplayValue(
-        /city-school\.schoolhub\.test\/admissions\/track#token=tok_once_123/,
+        "https://city-school.schoolhub.test/admissions/track#t=tok_once_123",
       ),
     ).toBeInTheDocument();
     expect(within(dialog).getByTitle("QR code for the tracking link")).toBeInTheDocument();
@@ -459,7 +518,9 @@ describe("interviews and decision tabs", () => {
   });
 
   it("drafts a decision with its outcome and reason", async () => {
-    applications.fetchApplication.mockResolvedValue(applicationRecord({ status: "under_review" }));
+    applications.fetchApplication.mockResolvedValue(
+      applicationDetailRecord({ status: "under_review", allowed_actions: DECISION_ACTIONS }),
+    );
     jest.mocked(Services.admissionDecisions.draftDecision).mockResolvedValue(decisionRecord());
     const user = await renderPage();
 
@@ -480,7 +541,9 @@ describe("interviews and decision tabs", () => {
   });
 
   it("hides the decision button from a viewer without decision.create", async () => {
-    applications.fetchApplication.mockResolvedValue(applicationRecord({ status: "under_review" }));
+    applications.fetchApplication.mockResolvedValue(
+      applicationDetailRecord({ status: "under_review", allowed_actions: DECISION_ACTIONS }),
+    );
     mockFetchCurrentUser.mockResolvedValue(
       buildUser(["admissions.application.view", "admissions.application.update"]),
     );
@@ -499,7 +562,7 @@ describe("overview tab", () => {
     expect(screen.getByText("Grade 1")).toBeInTheDocument();
   });
 
-  it("shows a load error when the application cannot be read", async () => {
+  it("says the application does not exist or is not the school's on a 404", async () => {
     applications.fetchApplication.mockRejectedValue(
       new ApiError({
         code: "not_found_test",
@@ -510,6 +573,26 @@ describe("overview tab", () => {
       }),
     );
     renderWithProviders(<ApplicationPage applicationId={APPLICATION_ID} />);
+    expect(
+      await screen.findByText("This application doesn't exist or isn't in your school."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("The application couldn't be loaded.")).not.toBeInTheDocument();
+  });
+
+  it("shows a load error, not the not-found message, when the read fails", async () => {
+    applications.fetchApplication.mockRejectedValue(
+      new ApiError({
+        code: "server_error",
+        message: "Boom.",
+        status: 500,
+        url: `/applications/${APPLICATION_ID}`,
+        details: [],
+      }),
+    );
+    renderWithProviders(<ApplicationPage applicationId={APPLICATION_ID} />);
     expect(await screen.findByText("The application couldn't be loaded.")).toBeInTheDocument();
+    expect(
+      screen.queryByText("This application doesn't exist or isn't in your school."),
+    ).not.toBeInTheDocument();
   });
 });

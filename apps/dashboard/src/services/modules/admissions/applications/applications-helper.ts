@@ -133,3 +133,20 @@ export function buildTrackingLink({
 }): string {
   return `${protocol}//${slug}.${platformDomain}${ADMISSIONS_TRACKING_PATH}#token=${token}`;
 }
+
+/** The detail's `allowed_actions`, as the header's action names, in the server's order. */
+export function parseAllowedActions(values: readonly string[]): ApplicationAction[] {
+  void values;
+  return [];
+}
+
+/** The detail's `missing` entries (`<field>`, `form_data.<key>`, `documents.<type>`) as
+ * checklist items; an answer takes its label from the campaign form's `schema`. */
+export function parseMissingItems(
+  values: readonly string[],
+  schema: unknown,
+): { kind: string; key?: string; label?: string; documentType?: string }[] {
+  void values;
+  void schema;
+  return [];
+}

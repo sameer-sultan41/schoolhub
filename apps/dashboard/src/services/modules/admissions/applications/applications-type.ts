@@ -5,10 +5,13 @@ import type { AdmissionsListQuery } from "@/services/shared/admissions";
 /** The generated wire shapes (ADR-0017). `form_data` answers the campaign's `form_schema`
  * (D12). */
 export type ApplicationRecord = ApiSchemas["Application"];
+/** `GET /applications/{id}`: the row plus what the server says the page may offer. */
+export type ApplicationDetailRecord = ApiSchemas["ApplicationDetail"];
 export type ApplicationStatus = ApiSchemas["ApplicationStatusEnum"];
 export type ApplicationChannel = ApiSchemas["SubmittedViaEnum"];
 export type ReviewApplicationInput = ApiSchemas["ReviewApplication"];
 export type WithdrawApplicationInput = ApiSchemas["WithdrawApplication"];
+export type SubmitApplicationInput = ApiSchemas["SubmitApplication"];
 export type IssuedToken = ApiSchemas["IssuedToken"];
 
 /** Set by the server, never sent: status, number and review fields move only through the

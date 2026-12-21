@@ -11,6 +11,7 @@ import type {
   ApplicationUpdateInput,
   IssuedToken,
   ReviewApplicationInput,
+  SubmitApplicationInput,
   SubmittedApplication,
   WithdrawApplicationInput,
 } from "./applications-type";
@@ -47,7 +48,11 @@ export async function updateApplication(
 }
 
 /** `draft -> submitted`, with any duplicates the server flags. */
-export async function submitApplication(id: string): Promise<SubmittedApplication> {
+export async function submitApplication(
+  id: string,
+  input: SubmitApplicationInput = {},
+): Promise<SubmittedApplication> {
+  void input;
   const { data, meta } = await apiClient.post<ApplicationRecord>(paths.submit(id));
   return { application: data, duplicateIds: readDuplicateIds(meta) };
 }
