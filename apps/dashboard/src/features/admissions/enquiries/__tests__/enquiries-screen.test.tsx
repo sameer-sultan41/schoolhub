@@ -283,7 +283,7 @@ describe("enquiries list", () => {
     await user.type(within(dialog).getByLabelText("Reason"), "Not interested");
     await user.click(within(dialog).getByRole("button", { name: "Close enquiry" }));
 
-    expect(await within(dialog).findByRole("button", { name: "Closing" })).toBeDisabled();
+    expect(await within(dialog).findByRole("button", { name: /closing/i })).toBeDisabled();
   });
 
   it("closes an enquiry only with a reason", async () => {

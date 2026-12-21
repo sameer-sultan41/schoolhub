@@ -95,7 +95,7 @@ describe("applications list", () => {
       expect.objectContaining({ ordering: "-submitted_at" }),
     );
 
-    await user.type(screen.getByRole("searchbox", { name: "Search" }), "Zara");
+    await user.type(screen.getByRole("textbox", { name: "Search" }), "Zara");
     await waitFor(() => {
       expect(applications.fetchApplicationPage).toHaveBeenLastCalledWith(
         expect.objectContaining({ search: "Zara" }),
