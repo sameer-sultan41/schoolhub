@@ -415,7 +415,7 @@ class ConfirmTests(PublicDocumentCase):
             [("pending", ""), ("rejected", "Blurred scan")],
         )
 
-    def test_deleting_the_application_retires_its_slots(self) -> None:
+    def test_deleting_the_application_leaves_the_pending_object_to_the_sweep(self) -> None:
         upload_id = self.slot()
         pending = self.file_of(upload_id)
         kept_id = self.confirmed(document_type="photo").file_id
@@ -433,11 +433,24 @@ class ConfirmTests(PublicDocumentCase):
             pending.refresh_from_db()
             kept = File.objects.get(pk=kept_id)
         self.assertIsNotNone(slot.deleted_at)
-        # The sweep takes only live rows, so the pending object goes with the row.
-        self.assertIsNotNone(pending.deleted_at)
-        presigner.delete.assert_called_once_with(storage_key=pending.storage_key)
+        # The POST policy is still valid: deleting now would let a late POST leave an object no
+        # row tracks. The File stays live and pending for the sweep.
+        self.assertIsNone(pending.deleted_at)
+        presigner.delete.assert_not_called()
         # A confirmed document's file is the school's record, kept as before.
         self.assertIsNone(kept.deleted_at)
+
+        with tenant_context(self.tenant.id):
+            File.objects.filter(pk=pending.pk).update(
+                created_at=timezone.now() - datetime.timedelta(hours=1)
+            )
+        swept = mock.Mock(wraps=NullPresigner())
+        with mock.patch("core.files.tasks.get_presigner", return_value=swept):
+            expire_tenant_pending_uploads(self.tenant.id)
+        with tenant_context(self.tenant.id):
+            pending.refresh_from_db()
+        self.assertIsNotNone(pending.deleted_at)
+        swept.delete.assert_called_once_with(storage_key=pending.storage_key)
 
 
 class DocumentRouteRefusalTests(PublicDocumentCase):

@@ -333,30 +333,9 @@ def discard_copies(storage_keys: list[str]) -> None:
     Best effort: a failed delete is logged, never raised, so the caller's own error is
     the one that surfaces.
     """
-    _delete_objects(storage_keys)
-
-
-def retire_pending_uploads(*, file_ids: list[uuid.UUID], actor_id: uuid.UUID | None) -> None:
-    """Soft-delete the files still ``pending`` among ``file_ids``, whose owner is going away.
-
-    Their objects are deleted once the caller commits: the pending sweep takes only live
-    rows, so it would never remove bytes posted but not confirmed. Best effort, as
-    ``discard_copies``.
-    """
-    now = timezone.now()
-    pending = File.objects.filter(
-        pk__in=file_ids, status=FileStatus.PENDING, deleted_at__isnull=True
-    )
-    storage_keys = list(pending.values_list("storage_key", flat=True))
-    pending.update(deleted_at=now, updated_at=now, updated_by=actor_id)
-    if storage_keys:
-        transaction.on_commit(lambda: _delete_objects(storage_keys))
-
-
-def _delete_objects(storage_keys: list[str]) -> None:
     presigner = get_presigner()
     for key in storage_keys:
         try:
             presigner.delete(storage_key=key)
         except Exception:
-            logger.exception("Could not delete the object %s", key)
+            logger.exception("Could not delete the copied object %s", key)

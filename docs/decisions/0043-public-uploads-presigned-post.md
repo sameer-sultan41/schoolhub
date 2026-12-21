@@ -38,8 +38,8 @@ Two pieces of infrastructure rule out reusing that transport from a public page:
 2. **The exact declared size, not a range.** `confirm_upload` already checks the stored size
    against the declared one. Pinning the policy to that exact size means a second POST with a
    larger object cannot replace the file after `:confirm`. S3 enforces the limit; the client
-   is not trusted with it. A same-size replacement stays possible until the policy expires;
-   bucket versioning keeps the original object, and content checks are deferred (point 4).
+   is not trusted with it. A same-size replacement stays possible until the policy expires
+   (point 17), and content checks are deferred (point 4).
 3. **The browser posts straight to S3** with `fetch(url, {method: "POST", mode: "no-cors",
    body: formData})`, the file as the last form part. A multipart `POST` is a CORS-simple
    request, so the bucket's CORS list is unchanged, and the bytes never pass the WAF. The
@@ -135,11 +135,15 @@ The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchang
 17. **Same-size overwrite after `:confirm` is a residual risk.** Until the policy expires,
     a second POST of different bytes with the same size replaces the object, even after
     `:confirm` accepted the first. The `HEAD` checks size, not content, so nothing notices.
-    Bucket versioning keeps the confirmed version, and content checks are deferred
-    (point 4).
-18. **Retention.** `soft_delete_application` soft-deletes the application's slots, and their
-    files still `pending` through `retire_pending_uploads`, which deletes those objects after
-    commit: the sweep takes only live rows, so it would never remove them.
+    Bucket versioning (on in staging, production and local MinIO) keeps the confirmed bytes as
+    a noncurrent version for `noncurrent_version_retention_days` (30 days staging, 90
+    production), restorable by an operator. The app stores no version id, so downloads and
+    enrollment's copy serve the latest object. Content checks are deferred (point 4).
+18. **Retention.** `soft_delete_application` soft-deletes the application's slots and leaves
+    their still-`pending` files live. The pending sweep soft-deletes each row and deletes its
+    object once the POST policy has expired (15 minutes plus grace). Deleting the object at
+    retirement would let an applicant who still holds a valid policy POST again and leave an
+    object no row tracks.
 
 ## Alternatives considered
 
