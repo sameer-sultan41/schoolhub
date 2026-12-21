@@ -3,8 +3,8 @@ import { HR_STAFF_SELF_SERVICE_PERMISSIONS, buildRole, buildUser, uuid } from "@
 import { isApiCall } from "@/lib/request-matchers";
 import {
   HrLeaveStore,
-  buildLeaveBalance,
-  buildStaffLeaveRequest,
+  buildOwnLeaveBalance,
+  buildOwnStaffLeaveRequest,
   buildStaffLeaveType,
   hrLeaveModule,
   shiftIsoDate,
@@ -97,8 +97,8 @@ test.describe("a teacher's own leave", () => {
   }) => {
     const annual = buildStaffLeaveType();
     const sick = buildStaffLeaveType({ name: "Sick leave", code: "SL" });
-    const upcoming = buildStaffLeaveRequest(annual, { reason: "Family wedding" });
-    const started = buildStaffLeaveRequest(sick, {
+    const upcoming = buildOwnStaffLeaveRequest(annual, { reason: "Family wedding" });
+    const started = buildOwnStaffLeaveRequest(sick, {
       reason: "Fever",
       start_date: shiftIsoDate(todayUtc(), -1),
       end_date: shiftIsoDate(todayUtc(), 1),
@@ -106,7 +106,7 @@ test.describe("a teacher's own leave", () => {
     });
     stubHrLeave(mockApi, {
       types: [annual, sick],
-      balances: [buildLeaveBalance(annual), buildLeaveBalance(sick)],
+      balances: [buildOwnLeaveBalance(annual), buildOwnLeaveBalance(sick)],
       requests: [upcoming, started],
     });
     await hrMyLeavePage.goto();
@@ -130,7 +130,7 @@ test.describe("a teacher's own leave", () => {
     const annual = buildStaffLeaveType();
     stubHrLeave(mockApi, {
       types: [annual],
-      requests: [buildStaffLeaveRequest(annual)],
+      requests: [buildOwnStaffLeaveRequest(annual)],
     });
     await hrMyLeavePage.goto();
 
@@ -154,7 +154,7 @@ test.describe("phone-width layout", () => {
     signedIn: _signedIn,
   }) => {
     const annual = buildStaffLeaveType();
-    stubHrLeave(mockApi, { types: [annual], requests: [buildStaffLeaveRequest(annual)] });
+    stubHrLeave(mockApi, { types: [annual], requests: [buildOwnStaffLeaveRequest(annual)] });
     await hrMyLeavePage.goto();
 
     await expect(hrMyLeavePage.balance("Annual leave")).toBeVisible();
