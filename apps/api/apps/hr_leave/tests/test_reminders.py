@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import datetime
 from unittest import mock
-from zoneinfo import ZoneInfo
 
 from django.db import connection
 from django.utils import timezone
@@ -48,7 +47,7 @@ class ReminderTestCase(StaffLeaveAPITestCase):
 class EscalationTests(ReminderTestCase):
     def due_on(self, day: datetime.date) -> list:
         with tenant_context(self.tenant.id):
-            zone = ZoneInfo(Tenant.objects.get(pk=self.tenant.pk).timezone)
+            zone = Tenant.objects.get(pk=self.tenant.pk).zone
             return [step.pk for step in reminders.due_escalations(day, zone)]
 
     def test_escalation_sent_on_day_3_and_6_not_4(self) -> None:
@@ -106,6 +105,23 @@ class EscalationTests(ReminderTestCase):
         self.assertEqual(self.due_on(decided + 3 * DAY), [])
         self.assertEqual(self.due_on(decided + 4 * DAY), [second_id])
 
+    def test_escalation_without_today_counts_on_the_school_date(self) -> None:
+        """At 02:00 on day 3 in Karachi it is still day 2 in UTC; the school's date decides."""
+        self.set_chain(ANY)
+        request = self.submitted()
+        created = self.created_on(request)
+        with tenant_context(self.tenant.id):  # 17:00 in Karachi, the same date
+            LeaveRequest.objects.filter(pk=request.pk).update(
+                created_at=datetime.datetime.combine(created, datetime.time(12), datetime.UTC)
+            )
+
+        due = datetime.datetime.combine(created + 3 * DAY, datetime.time(2), KARACHI)
+        with self.school_clock(due):
+            sent = reminders.send_escalations(tenant_id=self.tenant.id)
+
+        self.assertGreater(sent, 0)
+        self.assertEqual(sent, len(self.notified(LEAVE_ESCALATION)))
+
     def test_coverage_is_sent_on_the_school_start_date(self) -> None:
         """At 02:00 on the start day in Karachi it is still the day before in UTC."""
         self.set_chain(ANY)
@@ -158,8 +174,8 @@ class IdempotencyTests(ReminderTestCase):
 
 
 class FailureTests(ReminderTestCase):
-    def test_a_failing_notice_rolls_back_alone_and_the_sweep_goes_on(self) -> None:
-        """A real database error (L131) on the first notice; the second is still sent."""
+    def two_starting_together(self) -> tuple[LeaveRequest, LeaveRequest, datetime.date]:
+        """Two approved requests by different staff, both starting on the returned date."""
         self.set_chain(ANY)
         first = self.submitted()
         self.assertEqual(self.act(self.approver, first, "approve").status_code, 200)
@@ -168,6 +184,19 @@ class FailureTests(ReminderTestCase):
         self.make_staff(other_user)
         second = self.submitted(other_user, start=start)
         self.assertEqual(self.act(self.approver, second, "approve").status_code, 200)
+        return first, second, start
+
+    def coverage_sources(self) -> set:
+        with tenant_context(self.tenant.id):
+            return set(
+                Notification.objects.filter(event_key=LEAVE_COVERAGE).values_list(
+                    "source_id", flat=True
+                )
+            )
+
+    def test_a_failing_notice_rolls_back_alone_and_the_sweep_goes_on(self) -> None:
+        """A real database error (L131) on the first notice; the second is still sent."""
+        first, second, start = self.two_starting_together()
         notify = notifications.notify_leave_coverage
         calls = []
 
@@ -186,15 +215,37 @@ class FailureTests(ReminderTestCase):
 
         self.assertEqual(calls, [first.pk, second.pk])
         self.assertIn(str(first.pk), logs.output[0])
+        self.assertIn(str(self.tenant.id), logs.output[0])
         self.assertGreater(sent, 0)
         self.assertEqual(sent, len(self.notified(LEAVE_COVERAGE)))
-        with tenant_context(self.tenant.id):
-            sources = set(
-                Notification.objects.filter(event_key=LEAVE_COVERAGE).values_list(
-                    "source_id", flat=True
-                )
-            )
-        self.assertEqual(sources, {second.pk})
+        self.assertEqual(self.coverage_sources(), {second.pk})
+
+    def test_a_notice_failing_after_its_rows_are_written_keeps_the_earlier_one(self) -> None:
+        """The second notice writes its rows, then hits a real error (L131): only it rolls back."""
+        first, second, start = self.two_starting_together()
+        notify = notifications.notify_leave_coverage
+        written = []
+
+        def second_fails_after_writing(**kwargs):
+            written.append(notify(**kwargs))
+            if len(written) == 2:
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT 1/0")
+            return written[-1]
+
+        with (
+            mock.patch.object(
+                notifications, "notify_leave_coverage", side_effect=second_fails_after_writing
+            ),
+            self.assertLogs("apps.hr_leave.reminders", "ERROR") as logs,
+        ):
+            sent = reminders.send_coverage_notices(tenant_id=self.tenant.id, today=start)
+
+        self.assertEqual(len(written), 2)
+        self.assertGreater(written[1], 0)  # the failed notice had rows to roll back
+        self.assertIn(str(second.pk), logs.output[0])
+        self.assertEqual(sent, written[0])
+        self.assertEqual(self.coverage_sources(), {first.pk})
 
 
 class RecipientTests(ReminderTestCase):
