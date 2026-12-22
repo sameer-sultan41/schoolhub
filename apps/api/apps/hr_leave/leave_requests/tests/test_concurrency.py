@@ -72,6 +72,7 @@ class SubmissionLockTests(TransactionTestCase):
             attachment_file=None,
             requesting_user=self.user,
             on_behalf=False,
+            today=self.tenant.local_date(),
         )
 
     def wait_until_blocked(self, contending: Future) -> None:
