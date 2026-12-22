@@ -8,9 +8,11 @@ resolve through the tenant-scoped default manager, so another school's id is a 4
 
 from __future__ import annotations
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.admissions.campaigns.reach import ScopedCampaignSerializer
+from apps.admissions.leads.services import is_follow_up_due
 from apps.admissions.models import AdmissionCampaign, Application, Lead
 from apps.school_organization.models import Campus, Class
 
@@ -27,6 +29,7 @@ class LeadSerializer(ScopedCampaignSerializer, serializers.ModelSerializer):
     class_id = serializers.PrimaryKeyRelatedField(
         queryset=Class.objects, source="school_class", allow_null=True, required=False
     )
+    is_follow_up_due = serializers.SerializerMethodField()
 
     class Meta:
         model = Lead
@@ -48,6 +51,7 @@ class LeadSerializer(ScopedCampaignSerializer, serializers.ModelSerializer):
             "last_contact_at",
             "next_follow_up_at",
             "follow_up_reminded_at",
+            "is_follow_up_due",
             "notes",
             "created_at",
             "updated_at",
@@ -60,6 +64,10 @@ class LeadSerializer(ScopedCampaignSerializer, serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_is_follow_up_due(self, lead: Lead) -> bool:
+        return is_follow_up_due(lead)
 
 
 class ConvertLeadSerializer(serializers.Serializer):

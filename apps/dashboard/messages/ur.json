@@ -1540,6 +1540,7 @@
       "actions": {
         "import": "درآمد",
         "stageRow": "{name} کا مرحلہ بدلیں",
+        "followUpRow": "{name} کا فالو اپ بدلیں",
         "convertRow": "{name} کی درخواست شروع کریں"
       },
       "import": {

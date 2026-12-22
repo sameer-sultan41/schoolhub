@@ -1,15 +1,15 @@
 import {
   buildConvertLeadInput,
   buildLeadStageInput,
-  isFollowUpOverdue,
-  isLeadOpen,
+  isLeadConvertible,
+  isLeadStageEditable,
+  isFollowUpOnlyLead,
   leadToStageValues,
   toLeadQueryParams,
 } from "../leads-helper";
 import { createConvertLeadSchema, LEAD_FORM_MESSAGE_KEYS, leadStageSchema } from "../leads.schema";
 import { leadRecord } from "./leads-fixtures";
 
-const NOW = Date.parse("2026-12-11T09:00:00Z");
 const CAMPAIGN_ID = "6a1f2e3d-4c5b-4a69-8778-9f0e1d2c3b4a";
 
 describe("leads-helper", () => {
@@ -29,21 +29,20 @@ describe("leads-helper", () => {
     });
   });
 
-  it("treats a missing stage as new, and lost or converted as closed", () => {
-    expect(isLeadOpen({ stage: undefined })).toBe(true);
-    expect(isLeadOpen({ stage: "engaged" })).toBe(true);
-    expect(isLeadOpen({ stage: "lost" })).toBe(false);
-    expect(isLeadOpen({ stage: "application_started" })).toBe(false);
+  it("converts only a new, contacted or engaged lead; a missing stage reads as new", () => {
+    expect(isLeadConvertible({ stage: undefined })).toBe(true);
+    expect(isLeadConvertible({ stage: "engaged" })).toBe(true);
+    expect(isLeadConvertible({ stage: "lost" })).toBe(false);
+    expect(isLeadConvertible({ stage: "application_started" })).toBe(false);
+    expect(isLeadConvertible({ stage: "converted" })).toBe(false);
   });
 
-  it("marks only an open lead's past follow-up overdue", () => {
-    const past = "2026-12-10T09:00:00Z";
-    expect(isFollowUpOverdue({ stage: "contacted", next_follow_up_at: past }, NOW)).toBe(true);
-    expect(
-      isFollowUpOverdue({ stage: "contacted", next_follow_up_at: "2026-12-12T09:00:00Z" }, NOW),
-    ).toBe(false);
-    expect(isFollowUpOverdue({ stage: "lost", next_follow_up_at: past }, NOW)).toBe(false);
-    expect(isFollowUpOverdue({ stage: "contacted", next_follow_up_at: null }, NOW)).toBe(false);
+  it("edits every stage but converted, and an application_started lead only its follow-up", () => {
+    expect(isLeadStageEditable({ stage: "lost" })).toBe(true);
+    expect(isLeadStageEditable({ stage: "application_started" })).toBe(true);
+    expect(isLeadStageEditable({ stage: "converted" })).toBe(false);
+    expect(isFollowUpOnlyLead({ stage: "application_started" })).toBe(true);
+    expect(isFollowUpOnlyLead({ stage: "contacted" })).toBe(false);
   });
 
   it("prefills a stage the form cannot set as contacted, and a missing follow-up as blank", () => {

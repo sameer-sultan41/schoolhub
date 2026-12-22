@@ -16,6 +16,7 @@ type LeadServerField =
   | "lead_score"
   | "score_factors"
   | "follow_up_reminded_at"
+  | "is_follow_up_due"
   | "created_at"
   | "updated_at";
 

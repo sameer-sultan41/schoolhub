@@ -78,6 +78,7 @@ test.describe("admissions funnel", () => {
     const overdue = buildLead({
       student_name: "Hamza Ali",
       next_follow_up_at: "2020-01-10T09:00:00Z",
+      is_follow_up_due: true,
     });
     const upcoming = buildLead({ student_name: "Ali Raza" });
     const received = emptyFunnelRequests();
