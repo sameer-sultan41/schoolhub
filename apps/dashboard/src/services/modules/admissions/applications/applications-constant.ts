@@ -77,3 +77,7 @@ export const APPLICATIONS_URL_FILTERS = {
     isValid: (value: string) => value === FILTER_ALL || Regex.UUID.test(value),
   },
 };
+
+/** The status an interview can be booked from (`interviews/services.py`: `under_review` only).
+ * Typed against the generated enum so a rename fails the build. */
+export const INTERVIEW_BOOKABLE_STATUS: ApplicationStatus = "under_review";

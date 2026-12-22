@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import type { SortingState } from "@tanstack/react-table";
 import { useLocale, useTranslations } from "next-intl";
 import {
   Button,
@@ -21,6 +22,8 @@ import { LoadErrorCard } from "@/components/load-error-card";
 import { INTERVIEW_STATUS_STYLE } from "@/features/admissions/admissions-labels";
 import { AdmissionsStatusBadge } from "@/features/admissions/admissions-status-badge";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { useDataGridUrlState } from "@/hooks/use-data-grid-url-state";
+import { usePageClamp } from "@/hooks/use-page-clamp";
 import { FILTER_ALL } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
 import { formatDate } from "@/lib/helpers";
@@ -29,16 +32,22 @@ import { queryKeys } from "@/lib/query-client";
 import { Services, type InterviewRow, type InterviewStatus } from "@/services";
 import {
   INTERVIEW_STATUSES,
+  INTERVIEWS_ORDERING,
   INTERVIEWS_RESOURCE,
+  INTERVIEWS_URL_FILTERS,
 } from "@/services/modules/admissions/interviews/interviews-constant";
 import {
   groupInterviewsByDay,
   parseInterviewActions,
 } from "@/services/modules/admissions/interviews/interviews-helper";
-import { ADMISSIONS_CHILD_PAGE_SIZE, ADMISSIONS_QUERY_MODULE } from "@/services/shared/admissions";
+import { ADMISSIONS_QUERY_MODULE } from "@/services/shared/admissions";
+import { AdmissionsPager } from "@/features/admissions/admissions-pager";
 import { CancelInterviewDialog } from "./cancel-interview-dialog";
 import { RecordResultDialog } from "./record-result-dialog";
 import { RescheduleInterviewDialog } from "./reschedule-interview-dialog";
+
+const NO_COLUMNS: readonly string[] = [];
+const NO_SORTING: SortingState = [];
 
 type OpenDialog = { kind: "record" | "reschedule" | "cancel"; interview: InterviewRow } | null;
 
@@ -51,16 +60,32 @@ export function InterviewsList() {
   const locale = useLocale();
   const { data: user } = useCurrentUser();
   const canUpdate = hasPermission(user, "admissions.interview.update");
-  const [status, setStatus] = useState<string>(FILTER_ALL);
   const [dialog, setDialog] = useState<OpenDialog>(null);
+  const { filters, setFilters, pagination, setPageIndex } = useDataGridUrlState({
+    filters: INTERVIEWS_URL_FILTERS,
+    sortableIds: NO_COLUMNS,
+    defaultSorting: NO_SORTING,
+    hideableIds: NO_COLUMNS,
+    trimSearch: false,
+  });
 
   const params = {
-    pageSize: ADMISSIONS_CHILD_PAGE_SIZE,
-    status: status === FILTER_ALL ? undefined : (status as InterviewStatus),
+    page: pagination.pageIndex + 1,
+    pageSize: pagination.pageSize,
+    ordering: INTERVIEWS_ORDERING,
+    status: filters.status === FILTER_ALL ? undefined : (filters.status as InterviewStatus),
   };
   const query = useQuery({
     queryKey: queryKeys.list(ADMISSIONS_QUERY_MODULE, INTERVIEWS_RESOURCE, params),
     queryFn: () => Services.interviews.fetchInterviewPage(params),
+    placeholderData: keepPreviousData,
+  });
+  const { pageCount } = usePageClamp({
+    pageMeta: query.data?.pagination,
+    isPlaceholderData: query.isPlaceholderData,
+    error: query.error,
+    pageIndex: pagination.pageIndex,
+    setPageIndex,
   });
   const days = useMemo(() => groupInterviewsByDay(query.data?.items ?? []), [query.data]);
   const timeFormat = useMemo(
@@ -170,7 +195,12 @@ export function InterviewsList() {
 
   return (
     <div className="space-y-4">
-      <Select value={status} onValueChange={setStatus}>
+      <Select
+        value={filters.status}
+        onValueChange={(value) => {
+          setFilters({ status: value });
+        }}
+      >
         <SelectTrigger className="w-full sm:w-48" aria-label={t("filterStatus")}>
           <SelectValue placeholder={t("filterStatus")} />
         </SelectTrigger>
@@ -184,6 +214,11 @@ export function InterviewsList() {
         </SelectContent>
       </Select>
       {body}
+      <AdmissionsPager
+        pageIndex={pagination.pageIndex}
+        pageCount={pageCount}
+        setPageIndex={setPageIndex}
+      />
       {dialog?.kind === "record" && (
         <RecordResultDialog
           open

@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { PermissionKey } from "@schoolhub/types";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import type { SortingState } from "@tanstack/react-table";
 import { useLocale, useTranslations } from "next-intl";
 import {
   Button,
@@ -25,6 +26,8 @@ import {
 import { AdmissionsStatusBadge } from "@/features/admissions/admissions-status-badge";
 import { Paths } from "@/config/paths";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { useDataGridUrlState } from "@/hooks/use-data-grid-url-state";
+import { usePageClamp } from "@/hooks/use-page-clamp";
 import { FILTER_ALL } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
 import { formatDateTime } from "@/lib/helpers";
@@ -33,13 +36,16 @@ import { queryKeys } from "@/lib/query-client";
 import { Services, type AdmissionDecisionRow, type AdmissionDecisionStatus } from "@/services";
 import {
   DECISION_STATUSES,
+  DECISIONS_NO_SORT,
   DECISIONS_RESOURCE,
+  DECISIONS_URL_FILTERS,
 } from "@/services/modules/admissions/decisions/decisions-constant";
 import {
   parseDecisionActions,
   type DecisionAction,
 } from "@/services/modules/admissions/decisions/decisions-helper";
-import { ADMISSIONS_CHILD_PAGE_SIZE, ADMISSIONS_QUERY_MODULE } from "@/services/shared/admissions";
+import { ADMISSIONS_QUERY_MODULE } from "@/services/shared/admissions";
+import { AdmissionsPager } from "@/features/admissions/admissions-pager";
 import { ApproveDecisionDialog } from "./approve-decision-dialog";
 import { ConfirmOfferDialog } from "./confirm-offer-dialog";
 import { EnrollDialog } from "./enroll-dialog";
@@ -53,6 +59,8 @@ const ACTION_PERMISSIONS: Readonly<Record<DecisionAction, readonly PermissionKey
   enroll: ["admissions.application.enroll", "students.student.create"],
 };
 
+const NO_SORTING: SortingState = [];
+
 type OpenDialog = { action: DecisionAction; decision: AdmissionDecisionRow } | null;
 
 /** The decision queue. A row's actions come from the server's `allowed_actions` (which already
@@ -63,16 +71,31 @@ export function DecisionsList() {
   const tCommon = useTranslations("common");
   const locale = useLocale();
   const { data: user } = useCurrentUser();
-  const [status, setStatus] = useState<string>(FILTER_ALL);
   const [dialog, setDialog] = useState<OpenDialog>(null);
+  const { filters, setFilters, pagination, setPageIndex } = useDataGridUrlState({
+    filters: DECISIONS_URL_FILTERS,
+    sortableIds: DECISIONS_NO_SORT,
+    defaultSorting: NO_SORTING,
+    hideableIds: DECISIONS_NO_SORT,
+    trimSearch: false,
+  });
 
   const params = {
-    pageSize: ADMISSIONS_CHILD_PAGE_SIZE,
-    status: status === FILTER_ALL ? undefined : (status as AdmissionDecisionStatus),
+    page: pagination.pageIndex + 1,
+    pageSize: pagination.pageSize,
+    status: filters.status === FILTER_ALL ? undefined : (filters.status as AdmissionDecisionStatus),
   };
   const query = useQuery({
     queryKey: queryKeys.list(ADMISSIONS_QUERY_MODULE, DECISIONS_RESOURCE, params),
     queryFn: () => Services.admissionDecisions.fetchDecisionPage(params),
+    placeholderData: keepPreviousData,
+  });
+  const { pageCount } = usePageClamp({
+    pageMeta: query.data?.pagination,
+    isPlaceholderData: query.isPlaceholderData,
+    error: query.error,
+    pageIndex: pagination.pageIndex,
+    setPageIndex,
   });
 
   const actionLabels: Readonly<Record<DecisionAction, string>> = {
@@ -168,7 +191,12 @@ export function DecisionsList() {
 
   return (
     <div className="space-y-4">
-      <Select value={status} onValueChange={setStatus}>
+      <Select
+        value={filters.status}
+        onValueChange={(value) => {
+          setFilters({ status: value });
+        }}
+      >
         <SelectTrigger className="w-full sm:w-48" aria-label={t("filterStatus")}>
           <SelectValue placeholder={t("filterStatus")} />
         </SelectTrigger>
@@ -182,6 +210,11 @@ export function DecisionsList() {
         </SelectContent>
       </Select>
       {body}
+      <AdmissionsPager
+        pageIndex={pagination.pageIndex}
+        pageCount={pageCount}
+        setPageIndex={setPageIndex}
+      />
       {dialog?.action === "approve" && (
         <ApproveDecisionDialog
           open
@@ -191,7 +224,12 @@ export function DecisionsList() {
         />
       )}
       {dialog?.action === "return" && (
-        <ReturnDecisionDialog open onOpenChange={close} decisionId={dialog.decision.id} />
+        <ReturnDecisionDialog
+          open
+          onOpenChange={close}
+          decisionId={dialog.decision.id}
+          applicantName={dialog.decision.applicant_name}
+        />
       )}
       {dialog?.action === "confirmOffer" && (
         <ConfirmOfferDialog open onOpenChange={close} decisionId={dialog.decision.id} />

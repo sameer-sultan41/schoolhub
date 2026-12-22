@@ -12,10 +12,7 @@ import { useAdmissionsFormMessages } from "@/features/admissions/use-admissions-
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { ApiError, Services } from "@/services";
-import {
-  DECISION_REASON_MAX,
-  SEAT_TARGET_EXCEEDED_CODE,
-} from "@/services/modules/admissions/decisions/decisions-constant";
+import { SEAT_TARGET_EXCEEDED_CODE } from "@/services/modules/admissions/decisions/decisions-constant";
 import {
   createApproveDecisionSchema,
   type ApproveDecisionValues,
@@ -87,12 +84,7 @@ export function ApproveDecisionDialog({
       {needsReason && (
         <>
           <p className="text-sm text-muted-foreground">{t("approve.seatHint")}</p>
-          <FormTextField
-            form={form}
-            name="seat_override_reason"
-            label={t("approve.seatReason")}
-            maxLength={DECISION_REASON_MAX}
-          />
+          <FormTextField form={form} name="seat_override_reason" label={t("approve.seatReason")} />
         </>
       )}
     </FormDialogLayout>

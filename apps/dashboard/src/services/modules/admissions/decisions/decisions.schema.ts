@@ -1,12 +1,7 @@
 import { GENDER_VALUES, RELATIONSHIP_VALUES } from "@schoolhub/types";
 import { z } from "zod";
 
-import {
-  DECISION_COMMENT_MAX,
-  DECISION_OUTCOMES,
-  DECISION_REASON_MAX,
-  NEW_GUARDIAN_CHOICE,
-} from "./decisions-constant";
+import { DECISION_COMMENT_MAX, DECISION_OUTCOMES, NEW_GUARDIAN_CHOICE } from "./decisions-constant";
 
 /** The decision forms' messages, passed in translated. */
 export type DecisionFormMessages = Record<"required" | "tooLong" | "emailInvalid", string>;
@@ -43,8 +38,8 @@ export function createApproveDecisionSchema(
 ) {
   return z.object({
     seat_override_reason: reasonRequired
-      ? z.string().trim().min(1, messages.required).max(DECISION_REASON_MAX, messages.tooLong)
-      : z.string().trim().max(DECISION_REASON_MAX, messages.tooLong),
+      ? z.string().trim().min(1, messages.required)
+      : z.string().trim(),
   });
 }
 export type ApproveDecisionValues = z.infer<ReturnType<typeof createApproveDecisionSchema>>;

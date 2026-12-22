@@ -20,9 +20,8 @@ import { Services, type AdmissionDecisionRow } from "@/services";
 import { APPLICATIONS_RESOURCE } from "@/services/modules/admissions/applications/applications-constant";
 import { CAMPAIGNS_RESOURCE } from "@/services/modules/admissions/campaigns/campaigns-constant";
 import { ADMISSIONS_QUERY_MODULE } from "@/services/shared/admissions";
+import { GUARDIAN_CANDIDATES_RESOURCE } from "@/services/modules/admissions/decisions/decisions-constant";
 import { EnrollForm } from "./enroll-form";
-
-const GUARDIAN_CANDIDATES_RESOURCE = "guardian-candidates";
 
 export interface EnrollDialogProps {
   open: boolean;

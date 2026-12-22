@@ -23,6 +23,7 @@ export interface ReturnDecisionDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   decisionId: string;
+  applicantName: string;
 }
 
 /** Sends a drafted decision back to its drafter with a comment. Mounted only while open. */
@@ -30,6 +31,7 @@ export function ReturnDecisionDialog({
   open,
   onOpenChange,
   decisionId,
+  applicantName,
 }: ReturnDecisionDialogProps) {
   const t = useTranslations("admissions.decisions");
   const messages = useAdmissionsFormMessages();
@@ -57,7 +59,7 @@ export function ReturnDecisionDialog({
     <FormDialogLayout
       open={open}
       onOpenChange={onOpenChange}
-      title={t("return.title")}
+      title={t("return.title", { name: applicantName })}
       description={t("return.description")}
       form={form}
       onSubmit={handleSubmit}
