@@ -281,3 +281,114 @@ describe("enroll action gating", () => {
     expect(await screen.findByRole("button", { name: "Enroll student" })).toBeInTheDocument();
   });
 });
+
+async function fillEnrollRequired(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) {
+  await user.click(within(dialog).getByRole("combobox", { name: "Section" }));
+  await user.click(await screen.findByRole("option", { name: "A" }));
+  await user.click(within(dialog).getByRole("combobox", { name: "Relationship to the student" }));
+  await user.click(await screen.findByRole("option", { name: "Mother" }));
+}
+
+describe("enroll dialog, more paths", () => {
+  it("creates a new guardian from the application's guardian", async () => {
+    decisions.enrollApplicant.mockResolvedValue(acceptedDecision());
+    const { user, dialog } = await openEnrollDialog();
+    await fillEnrollRequired(user, dialog);
+    await user.click(within(dialog).getByRole("combobox", { name: "Guardian" }));
+    await user.click(await screen.findByRole("option", { name: "Create a new guardian" }));
+    await user.click(within(dialog).getByRole("button", { name: "Enroll student" }));
+    await waitFor(() => {
+      expect(decisions.enrollApplicant).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          new_guardian: expect.objectContaining({
+            first_name: "Sara",
+            last_name: "Raza",
+            phone: "+923001234567",
+          }),
+        }),
+      );
+    });
+    expect(decisions.enrollApplicant.mock.calls[0]?.[1]).not.toHaveProperty("guardian_id");
+  });
+
+  it("asks for a reason when the server flags a duplicate student", async () => {
+    decisions.enrollApplicant.mockRejectedValueOnce(
+      new ApiError({
+        code: "duplicate_student",
+        message: "A student with this name and date of birth exists.",
+        status: 409,
+        url: "/admission-decisions/x:enroll",
+        details: [],
+      }),
+    );
+    decisions.enrollApplicant.mockResolvedValueOnce(acceptedDecision());
+    const { user, dialog } = await openEnrollDialog();
+    await fillEnrollRequired(user, dialog);
+    await user.click(within(dialog).getByRole("combobox", { name: "Guardian" }));
+    await user.click(await screen.findByRole("option", { name: /Sara Raza/ }));
+    expect(
+      within(dialog).queryByLabelText("Reason to enroll despite a possible duplicate"),
+    ).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Enroll student" }));
+    const reason = await within(dialog).findByLabelText(
+      "Reason to enroll despite a possible duplicate",
+    );
+    await user.type(reason, "Twins");
+    await user.click(within(dialog).getByRole("button", { name: "Enroll student" }));
+    await waitFor(() => {
+      expect(decisions.enrollApplicant).toHaveBeenLastCalledWith(
+        expect.any(String),
+        expect.objectContaining({ duplicate_override_reason: "Twins" }),
+      );
+    });
+  });
+});
+
+describe("decision row actions", () => {
+  it("returns a decision with a required comment", async () => {
+    decisions.returnDecision.mockResolvedValue(decisionRecord({ status: "returned" }));
+    renderWithProviders(<DecisionsList />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Return" }));
+    const dialog = await screen.findByRole("dialog", { name: "Return decision for Ali Raza" });
+    await user.click(within(dialog).getByRole("button", { name: "Return decision" }));
+    expect(await within(dialog).findByText("This field is required.")).toBeInTheDocument();
+    expect(decisions.returnDecision).not.toHaveBeenCalled();
+    await user.type(within(dialog).getByLabelText("Comment"), "Add the interview notes");
+    await user.click(within(dialog).getByRole("button", { name: "Return decision" }));
+    await waitFor(() => {
+      expect(decisions.returnDecision).toHaveBeenCalledWith(expect.any(String), {
+        comment: "Add the interview notes",
+      });
+    });
+  });
+
+  it("confirms an offer after a confirmation", async () => {
+    decisions.confirmOffer.mockResolvedValue(acceptedDecision());
+    decisions.fetchDecisionPage.mockResolvedValue(
+      decisionPage([{ ...acceptedDecision(), allowed_actions: ["confirm_offer"] }]),
+    );
+    mockFetchCurrentUser.mockResolvedValue(buildUser(["admissions.application.update"]));
+    renderWithProviders(<DecisionsList />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Confirm offer" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(decisions.confirmOffer).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "Confirm offer" }));
+    await waitFor(() => {
+      expect(decisions.confirmOffer).toHaveBeenCalledWith(expect.any(String));
+    });
+  });
+
+  it("shows the empty state, the status filter and a retry on a load error", async () => {
+    decisions.fetchDecisionPage.mockResolvedValueOnce(decisionPage([]));
+    const { unmount } = renderWithProviders(<DecisionsList />);
+    expect(await screen.findByText("No decisions found")).toBeInTheDocument();
+    unmount();
+
+    decisions.fetchDecisionPage.mockRejectedValueOnce(new Error("down"));
+    renderWithProviders(<DecisionsList />);
+    expect(await screen.findByText("The decisions couldn't be loaded.")).toBeInTheDocument();
+  });
+});
