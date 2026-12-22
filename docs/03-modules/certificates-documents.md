@@ -124,7 +124,7 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 
 ## 8. User Journeys
 
-- **Guardian or student:** opens the student's profile → "Request certificate" → picks one of the certificates the school offers in the portal → sees the fee (if the tenant charges one, cross-ref fees-finance; not built) → gives the purpose and the fields the template lets a requester fill → submits. The office is told and completes the draft. The requester follows the status and can cancel until the office sends it for approval. On issue they are told and download the PDF with its QR code (not built yet).
+- **Guardian or student:** opens the student's profile → "Request certificate" → picks one of the certificates the school offers in the portal → sees the fee (if the tenant charges one, cross-ref fees-finance; not built) → gives the purpose and the fields the template lets a requester fill → submits. The office is told and completes the draft. The requester follows the status and can cancel until the office sends it for approval. Once the issued PDF is ready they are told, and download it with its QR code.
 - **School admin:** reviews the pending queue each morning → bulk-generates transfer certificates for departing students flagged by student-management → sends to principal for approval → issues and prints.
 - **HR staff:** generates an experience letter for a resigning teacher from the staff-letter template → principal approves → letter emailed to the staff member.
 - **External verifier (embassy/bank):** scans the QR / enters the code on the public verify page → sees "Valid · Bonafide Certificate · issued 2026-05-02".
@@ -171,7 +171,7 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 | ----- | ---------- | -------- | ------------ |
 | Certificate request submitted | Staff whose `certificates.document.view` and `certificates.document.generate` both reach the student | In-app, email | `certificates.request-received` |
 | Approval step waiting (at submission, when a step becomes current, on reassignment) | Everyone who can decide that step now; after a reassignment, the new assignee, even if told before | In-app, email | `certificates.request-submitted` |
-| Request approved & issued | Requester; guardian/student subject | In-app, email, SMS | `crt-issued` |
+| Certificate issued and its PDF ready | The student and the guardians who can open the portal; the document's preparers, and the portal requester, who can still open it | In-app, email | `certificates.issued` |
 | Request rejected | The document's preparers, and the portal requester, who can still open it | In-app, email | `certificates.rejected` |
 | Certificate revoked | Subject (student/guardian or staff) | In-app, email | `crt-revoked` |
 
@@ -213,12 +213,12 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - `GET /api/v1/document-templates/approver-roles` · `GET /api/v1/certificate-merge-fields` · `GET /api/v1/document-template-starters`
 - `GET/POST /api/v1/generated-documents` (POST = generate; bulk generation returns `202` + job; filters: `status`, `subject_type`, `category`, `document_template_id`, `student_id`, `staff_id`, `requested_in_portal`, `search`; `missing_fields` names the required fields still blank) · `GET/PATCH /api/v1/generated-documents/{id}` (PATCH edits a draft's typed values and reads the record again)
 - `GET /api/v1/generated-documents/{id}:preview` (a PDF marked as a draft; stored signatures print only for a holder of `certificates.template.update`) · `POST /api/v1/generated-documents/{id}:cancel`
-- `GET/POST /api/v1/my-certificates` (filter: `student`; POST takes `student_id`, `template_id`, `purpose`, `manual`) · `GET /api/v1/my-certificates/{id}` · `POST /api/v1/my-certificates/{id}:cancel` (own draft request only; the response shows a `cancel_reason` the office gave) · `GET /api/v1/my-certificates:options?student=…` (the certificates that can be asked for, and what the requester fills in). All use `certificates.certificate.request`. The POST that creates a request is limited to 20 an hour per user (scope `certificate_request`), apart from the general limits.
+- `GET/POST /api/v1/my-certificates` (filter: `student`; POST takes `student_id`, `template_id`, `purpose`, `manual`) · `GET /api/v1/my-certificates/{id}` · `GET /api/v1/my-certificates/{id}:download` (a signed link; 404 until the PDF exists and once the certificate is revoked; `can_download` says which) · `POST /api/v1/my-certificates/{id}:cancel` (own draft request only; the response shows a `cancel_reason` the office gave) · `GET /api/v1/my-certificates:options?student=…` (the certificates that can be asked for, and what the requester fills in). All use `certificates.certificate.request`. The POST that creates a request is limited to 20 an hour per user (scope `certificate_request`), apart from the general limits.
 - `POST /api/v1/generated-documents/{id}:submit-for-approval` (`certificates.document.generate`) · `POST /api/v1/generated-documents/{id}:approve` (optional `note`) · `POST /api/v1/generated-documents/{id}:reject` (`reason`) · `POST /api/v1/generated-documents:bulk-approve` (`ids`, at most 100, and `note`; answers one `outcome` per id: `approved`, `pending_approval`, `refused`, `not_found` or `failed`). The three decisions need `certificates.certificate.approve` alone.
 - `POST /api/v1/generated-documents/{id}:reassign` (`assignee_user_id`, optional `reason`) · `GET /api/v1/generated-documents/{id}/eligible-approvers`. Both use `certificates.document.reassign`.
 - `GET /api/v1/certificate-approvals` (the documents whose current step the caller can decide, oldest first; same filters as `/generated-documents`) · `GET /api/v1/certificate-approvals/{id}` · `GET /api/v1/certificate-approvals/{id}:preview` (a draft PDF, with the same signature rule). All need `certificates.certificate.approve` alone, never the view key.
-- `POST /api/v1/generated-documents/{id}:issue` (`certificates.certificate.issue`; optional `expires_at`; accepts `Idempotency-Key`)
-- `GET /api/v1/issued-certificates` (filters: `certificate_type`, `status`, `student_id`, `staff_id`, `academic_session_id`, `issued_at__gte`, `issued_at__lte`, `search`) · `GET /api/v1/issued-certificates/{id}`
+- `POST /api/v1/generated-documents/{id}:issue` (`certificates.certificate.issue`; optional `expires_at`; accepts `Idempotency-Key`; `202` with the certificate and the job that renders its PDF)
+- `GET /api/v1/issued-certificates` (filters: `certificate_type`, `status`, `student_id`, `staff_id`, `academic_session_id`, `issued_at__gte`, `issued_at__lte`, `search`) · `GET /api/v1/issued-certificates/{id}` · `POST /api/v1/issued-certificates/{id}:render` (`certificates.certificate.issue`; `202` + job; 422 when the PDF exists) · `GET /api/v1/issued-certificates/{id}:download` (a signed link, for a revoked certificate too; 404 until the PDF exists)
 - `POST /api/v1/issued-certificates/{id}:revoke` (not built yet)
 - `GET /api/v1/public/certificates:verify?code=…` — unauthenticated, rate-limited, minimal-PII response.
 - `GET/PATCH /api/v1/certificate-settings` — the default approval chain and whether a transfer certificate needs clear dues ([`tenancy.md`](../05-database/entities/tenancy.md), `tenant_settings.certificates`)
@@ -308,3 +308,15 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **A transfer certificate** is linked to the latest completed outgoing transfer of a student whose status is `transferred`. A later certificate replaces the link. Without such a transfer it is still issued.
 - **The register does not say who revoked a certificate or why**: that needs `certificates.revocation.view`.
 - **Audited:** issue, with the certificate's id and type, whether an expiry was given and whether a transfer was linked. The verification code and the holder's name are never in an audit row.
+
+### The issued PDF
+
+- **Code:** `registry/pdfs.py` (render and store), `tasks.py` and `rendering/qr.py`. The files use the purpose `certificates.issued-pdf` in `uploads.py`, which `/files/{id}` refuses.
+- **A task renders it** once the issue commits. The job succeeds even when a certificate fails, and its result names the failed ones by id and serial number, with `image_unavailable` or `render_failed`. `:render` tries again.
+- **What it prints:** the stored `merge_data`, the document's own template version and the issue date at the school. Nothing is read again from the student or staff record. The school's name and logo and the approver's name are read at render time.
+- **Stored once.** A stored PDF is never replaced: a second run skips it, and of two runs at once the later one drops its PDF.
+- **A logo or signature that is set up but cannot be read** fails the render, so no PDF is stored with a blank in its place.
+- **Lock order:** the document's row, then the certificate's (`pdfs.lock_certificate`). A revocation must take the same locks in the same order.
+- **Revoked while rendering:** the PDF is still stored for the record, and nobody is told that it was issued.
+- **The notice** goes out from a second task after the PDF is stored, once per certificate. It holds no link and no verification code.
+- **Audited:** `:render`, with the job's id.

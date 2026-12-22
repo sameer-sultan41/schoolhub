@@ -647,6 +647,8 @@ CELERY_TASK_ROUTES = {
     "apps.certificates_documents.tasks.notify_certificate_requested": {"queue": "transactional"},
     "apps.certificates_documents.tasks.notify_certificate_approvers": {"queue": "transactional"},
     "apps.certificates_documents.tasks.notify_certificate_rejected": {"queue": "transactional"},
+    "apps.certificates_documents.tasks.notify_certificate_issued": {"queue": "transactional"},
+    "apps.certificates_documents.tasks.render_certificates_task": {"queue": "bulk"},
     # Opening and recomputing every staff member's leave balances: nobody is waiting on it.
     "apps.hr_leave.tasks.*": {"queue": "bulk"},
     "core.idempotency.tasks.*": {"queue": "bulk"},

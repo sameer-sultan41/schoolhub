@@ -53,7 +53,7 @@ Every rendered document instance with its workflow status and reproducibility sn
 | approved_at | timestamptz | yes | — | |
 | rejection_reason | text | no | `''` | Required when status = `rejected` |
 | cancel_reason | text | no | `''` | Required when a submitted document is cancelled, and when staff cancel a portal request they did not make; the requester sees it |
-| file_id | uuid | yes | — | FK → files; frozen PDF (immutable once status = `issued`) |
+| file_id | uuid | yes | — | FK → files; frozen PDF; null until the render after issue stores it, never changed after that |
 | batch_job_id | uuid | yes | — | FK → background_jobs for bulk generation; set null if the job row is removed |
 
 Check: `generated_documents_subject_matches` — `student` has a student and no staff, `staff` has staff and no student, `other` has neither.

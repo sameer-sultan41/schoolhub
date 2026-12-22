@@ -13,6 +13,7 @@ from apps.certificates_documents.models import (
     GeneratedDocument,
     TemplateCategory,
 )
+from apps.certificates_documents.my_certificates.services import downloadable_file
 
 
 class MyCertificateSerializer(serializers.ModelSerializer):
@@ -25,6 +26,7 @@ class MyCertificateSerializer(serializers.ModelSerializer):
     )
     student_id = serializers.UUIDField(read_only=True)
     student_name = serializers.CharField(source="student.full_name", read_only=True)
+    can_download = serializers.SerializerMethodField()
 
     class Meta:
         model = GeneratedDocument
@@ -39,6 +41,7 @@ class MyCertificateSerializer(serializers.ModelSerializer):
             "status",
             "rejection_reason",
             "cancel_reason",
+            "can_download",
             "created_at",
             "updated_at",
         ]
@@ -46,6 +49,9 @@ class MyCertificateSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             "cancel_reason": {"help_text": "What the office wrote when it cancelled the request."}
         }
+
+    def get_can_download(self, document: GeneratedDocument) -> bool:
+        return downloadable_file(document) is not None
 
 
 class MyCertificateCreateSerializer(serializers.Serializer):

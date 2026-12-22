@@ -3758,6 +3758,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/issued-certificates/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A signed link to a certificate's PDF
+         * @description A revoked certificate stays downloadable: the office keeps the record.
+         */
+        get: operations["issued_certificates_:download_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issued-certificates/{id}:render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render the PDF of a certificate that has none
+         * @description Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["issued_certificates_:render_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{id}": {
         parameters: {
             query?: never;
@@ -4888,6 +4928,26 @@ export interface paths {
          * @description Always the caller's own students, however wide the scope their key was granted at.
          */
         post: operations["my_certificates_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-certificates/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A signed link to an issued certificate's PDF
+         * @description Always the caller's own students, however wide the scope their key was granted at.
+         */
+        get: operations["my_certificates_:download_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10895,6 +10955,10 @@ export interface components {
          * @enum {string}
          */
         CertificateCategoryEnum: "bonafide" | "transfer_certificate" | "character_certificate" | "staff_experience_letter" | "staff_appointment_letter" | "staff_noc" | "custom";
+        CertificateDownload: {
+            /** Format: uri */
+            download_url: string;
+        };
         /**
          * @description * `start` - Start
          *     * `center` - Centre
@@ -10943,6 +11007,13 @@ export interface components {
          * @enum {string}
          */
         CertificatePaperSizeEnum: "A4" | "Letter";
+        /** @description 202: the certificate exists, and `GET /jobs/{job_id}` follows its PDF. */
+        CertificateRenderAccepted: {
+            /** Format: uuid */
+            job_id: string;
+            status: string;
+            certificate: components["schemas"]["IssuedCertificate"];
+        };
         /** @description `GET /certificate-settings`: the effective values, defaults applied. */
         CertificateSettings: {
             readonly default_approval_chain: components["schemas"]["ChainStep"][];
@@ -14067,6 +14138,7 @@ export interface components {
             readonly rejection_reason: string;
             /** @description What the office wrote when it cancelled the request. */
             readonly cancel_reason: string;
+            readonly can_download: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -25731,12 +25803,12 @@ export interface operations {
             };
         };
         responses: {
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["IssuedCertificate"];
+                    "application/json": components["schemas"]["CertificateRenderAccepted"];
                 };
             };
         };
@@ -26746,6 +26818,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IssuedCertificate"];
+                };
+            };
+        };
+    };
+    "issued_certificates_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+            /** @description The PDF is not made yet. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "issued_certificates_:render_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateRenderAccepted"];
                 };
             };
         };
@@ -28177,6 +28298,34 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MyCertificate"];
                 };
+            };
+        };
+    };
+    "my_certificates_:download_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateDownload"];
+                };
+            };
+            /** @description No PDF yet, or the certificate was revoked. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

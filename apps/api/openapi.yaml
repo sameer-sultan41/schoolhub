@@ -7180,11 +7180,11 @@ paths:
       security:
       - jwtAuth: []
       responses:
-        '200':
+        '202':
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IssuedCertificate'
+                $ref: '#/components/schemas/CertificateRenderAccepted'
           description: ''
   /api/v1/generated-documents/{id}:preview:
     get:
@@ -8616,6 +8616,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/IssuedCertificate'
+          description: ''
+  /api/v1/issued-certificates/{id}:download:
+    get:
+      operationId: issued_certificates_:download_retrieve
+      description: 'A revoked certificate stays downloadable: the office keeps the
+        record.'
+      summary: A signed link to a certificate's PDF
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - issued-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateDownload'
+          description: ''
+        '404':
+          description: The PDF is not made yet.
+  /api/v1/issued-certificates/{id}:render:
+    post:
+      operationId: issued_certificates_:render_create
+      description: Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+      summary: Render the PDF of a certificate that has none
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - issued-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateRenderAccepted'
           description: ''
   /api/v1/jobs/{id}:
     get:
@@ -10820,6 +10869,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/MyCertificate'
           description: ''
+  /api/v1/my-certificates/{id}:download:
+    get:
+      operationId: my_certificates_:download_retrieve
+      description: Always the caller's own students, however wide the scope their
+        key was granted at.
+      summary: A signed link to an issued certificate's PDF
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - my-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateDownload'
+          description: ''
+        '404':
+          description: No PDF yet, or the certificate was revoked.
   /api/v1/my-certificates:options:
     get:
       operationId: my_certificates:options_list
@@ -23637,6 +23712,14 @@ components:
         * `staff_appointment_letter` - Appointment letter
         * `staff_noc` - No objection certificate
         * `custom` - Custom
+    CertificateDownload:
+      type: object
+      properties:
+        download_url:
+          type: string
+          format: uri
+      required:
+      - download_url
     CertificateHeaderAlignEnum:
       enum:
       - start
@@ -23714,6 +23797,22 @@ components:
       description: |-
         * `A4` - A4
         * `Letter` - Letter
+    CertificateRenderAccepted:
+      type: object
+      description: '202: the certificate exists, and `GET /jobs/{job_id}` follows
+        its PDF.'
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        certificate:
+          $ref: '#/components/schemas/IssuedCertificate'
+      required:
+      - certificate
+      - job_id
+      - status
     CertificateSettings:
       type: object
       description: '`GET /certificate-settings`: the effective values, defaults applied.'
@@ -30460,6 +30559,9 @@ components:
           type: string
           readOnly: true
           description: What the office wrote when it cancelled the request.
+        can_download:
+          type: boolean
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -30469,6 +30571,7 @@ components:
           format: date-time
           readOnly: true
       required:
+      - can_download
       - cancel_reason
       - category
       - created_at

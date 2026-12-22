@@ -39,6 +39,7 @@ from apps.certificates_documents.tests.factories import (
     configure_certificates,
     enable_feature,
 )
+from apps.certificates_documents.uploads import CERTIFICATE_PDF
 from core.files.tests.factories import FileFactory
 from core.rbac.models import Role
 from core.tenancy.context import tenant_context
@@ -365,6 +366,19 @@ class MyCertificateCrossTenantTests(CertificatesAPITestCase):
                 requested_in_portal=True,
                 created_by=self.user.pk,
             )
+            # Issued with a stored PDF, so that only the tenant can hide its download.
+            self.other_issued = GeneratedDocumentFactory(
+                tenant=self.other,
+                document_template=self.other_template,
+                student=self.other_student,
+                status=DocumentStatus.ISSUED,
+                file=FileFactory(tenant=self.other, purpose=CERTIFICATE_PDF.key),
+            )
+            IssuedCertificateFactory(
+                tenant=self.other,
+                generated_document=self.other_issued,
+                student=self.other_student,
+            )
         with tenant_context(self.tenant.id):
             self.student = StudentFactory(tenant=self.tenant, campus=self.campus)
             self.link(self.tenant, self.student)
@@ -387,6 +401,7 @@ class MyCertificateCrossTenantTests(CertificatesAPITestCase):
         for name, response in (
             ("read", self.client.get(detail)),
             ("cancel", self.client.post(f"{detail}:cancel")),
+            ("download", self.client.get(f"{MY_CERTIFICATES}/{self.other_issued.pk}:download")),
             (
                 "options",
                 self.client.get(f"{MY_CERTIFICATES}:options", {"student": self.other_student.pk}),
@@ -443,11 +458,17 @@ class IssuedCertificateCrossTenantTests(CertificatesAPITestCase):
         before = self.other_rows()
         detail = f"{CERTIFICATES}/{self.other_certificate.pk}"
 
-        for method, path in (("get", detail),):
+        for method, path in (
+            ("get", detail),
+            ("post", f"{detail}:render"),
+            ("get", f"{detail}:download"),
+        ):
             with self.subTest(method=method, path=path):
                 response = getattr(self.client, method)(path)
 
                 self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+                # Not the 404 of a certificate without a PDF.
+                self.assertNotIn("PDF", response.json()["error"]["message"])
         self.assertEqual(self.other_rows(), before)
 
     def test_the_list_its_search_and_its_filters_leave_out_the_other_school(self) -> None:

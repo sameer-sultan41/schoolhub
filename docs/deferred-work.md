@@ -2877,8 +2877,13 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   `font-size` values can make a short body fill any number of pages
   ([ADR-0049](decisions/0049-school-written-templates-are-untrusted-html.md)). A `:preview` is
   stopped only by gunicorn's default 30-second worker timeout, which kills one of three workers.
-  Limit the CSS values on save, or render in a job with its own time limit. Do it before issue
-  renders in bulk, or when a preview timeout appears in the logs.
+  An issued PDF renders in a Celery task, which has no time limit of its own for this. Limit the
+  CSS values on save, or give both renders a time limit. Do it before issue renders in bulk, or
+  when a preview timeout appears in the logs.
+- **An "issued" notice lost while the queue is down.** If the broker cannot be reached just after a
+  certificate's PDF is stored, the PDF is kept but nobody is told, and `:render` refuses because
+  the PDF exists. Add a sweep that queues `notify_certificate_issued` for stored PDFs without a
+  notice when a school reports a missing one.
 - **HR leave looks up each possible approver separately.** `hr_leave/leave_requests/eligibility.py`
   reads one candidate's roles and scopes at a time, so its cost grows with the number of approvers.
   Certificates load them together with `core.approvals.approvers.approvers_for`; use it in HR leave

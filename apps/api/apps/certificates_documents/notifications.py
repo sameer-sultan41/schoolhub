@@ -4,6 +4,7 @@
 certificate. It goes only to staff who can open that document and prepare it.
 `certificates.request-submitted` tells the people who can decide a step that it waits for them.
 `certificates.rejected` tells everyone who prepared a document, a portal requester included.
+`certificates.issued` tells them, and the student and guardians, that the PDF can be downloaded.
 """
 
 from __future__ import annotations
@@ -12,8 +13,9 @@ import logging
 import uuid
 
 from apps.certificates_documents.approvals.steps import eligible_user_ids
-from apps.certificates_documents.documents.services import GENERATE_KEY, VIEW_KEY
+from apps.certificates_documents.documents.services import GENERATE_KEY, REQUEST_KEY, VIEW_KEY
 from apps.certificates_documents.models import CertificateApproval, GeneratedDocument
+from apps.student_management.models import StudentGuardian
 from core.notifications.catalog import registry as catalog
 from core.notifications.models import Notification, NotificationCategory, NotificationChannel
 from core.notifications.services import Recipient, notify
@@ -30,6 +32,7 @@ logger = logging.getLogger(__name__)
 REQUEST_RECEIVED = "certificates.request-received"
 REQUEST_SUBMITTED = "certificates.request-submitted"
 REJECTED = "certificates.rejected"
+ISSUED = "certificates.issued"
 DOCUMENT_SOURCE = "generated_document"
 STEP_SOURCE = "certificate_approval"
 
@@ -69,6 +72,14 @@ catalog.register(
     variables=_DOCUMENT_VARS,
     description="A certificate this person prepared or asked for was rejected.",
 )
+catalog.register(
+    ISSUED,
+    template_code=ISSUED,
+    category=NotificationCategory.GENERAL,
+    channels={NotificationChannel.EMAIL},
+    variables=_DOCUMENT_VARS,
+    description="A certificate was issued and can be downloaded.",
+)
 for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
     templates.register(
         REQUEST_SUBMITTED,
@@ -83,6 +94,13 @@ for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
         channel=_channel,
         subject="Certificate rejected",
         body="{{ document_label }} was rejected. Open it to read the reason.",
+        variables=_DOCUMENT_VARS,
+    )
+    templates.register(
+        ISSUED,
+        channel=_channel,
+        subject="Certificate issued",
+        body="{{ document_label }} was issued and is ready to download.",
         variables=_DOCUMENT_VARS,
     )
 
@@ -161,13 +179,7 @@ def notify_step_waiting(step: CertificateApproval, document: GeneratedDocument) 
 
 def notify_rejected(document: GeneratedDocument) -> int:
     """Tell the document's preparers who can still open it; returns how many were told."""
-    preparers = User.objects.filter(
-        pk__in=document.preparer_ids,
-        tenant_id=document.tenant_id,
-        is_active=True,
-        deleted_at__isnull=True,
-    )
-    recipients = [Recipient(user_id=u.pk) for u in preparers if _can_still_open(document, u)]
+    recipients = [Recipient(user_id=user_id) for user_id in _preparers_of(document)]
     if not recipients:
         logger.warning("nobody can be told that document %s was rejected", document.pk)
         return 0
@@ -180,6 +192,49 @@ def notify_rejected(document: GeneratedDocument) -> int:
         source_id=document.pk,
     )
     return len(recipients)
+
+
+def notify_issued(document: GeneratedDocument) -> int:
+    """Tell the preparers and the family, each person once; returns how many were told."""
+    recipients = [
+        Recipient(user_id=user_id) for user_id in _preparers_of(document) | _family_of(document)
+    ]
+    if not recipients:
+        logger.warning("nobody can be told that document %s was issued", document.pk)
+        return 0
+    notify(
+        ISSUED,
+        tenant_id=document.tenant_id,
+        recipients=recipients,
+        context={"document_label": _label(document)},
+        source_type=DOCUMENT_SOURCE,
+        source_id=document.pk,
+    )
+    return len(recipients)
+
+
+def _preparers_of(document: GeneratedDocument) -> set[uuid.UUID]:
+    """Everyone who prepared or asked for the document and can still open it."""
+    preparers = User.objects.filter(
+        pk__in=document.preparer_ids,
+        tenant_id=document.tenant_id,
+        is_active=True,
+        deleted_at__isnull=True,
+    )
+    return {user.pk for user in preparers if _can_still_open(document, user)}
+
+
+def _family_of(document: GeneratedDocument) -> set[uuid.UUID]:
+    """The student and guardians who can open `/my-certificates` for this student."""
+    student = document.student
+    if student is None:
+        return set()
+    guardians = StudentGuardian.objects.alive().filter(
+        student=student, has_portal_access=True, guardian__deleted_at__isnull=True
+    )
+    linked = {student.user_id, *guardians.values_list("guardian__user_id", flat=True)} - {None}
+    holders = holders_of_permission(REQUEST_KEY, tenant_id=document.tenant_id)
+    return set(holders.filter(pk__in=linked).values_list("pk", flat=True))
 
 
 def _can_still_open(document: GeneratedDocument, user: User) -> bool:

@@ -74,5 +74,17 @@ class IssuedCertificateSerializer(UserNamesModelSerializer):
         return certificate.generated_document.file_id is not None
 
 
+class CertificateRenderAcceptedSerializer(serializers.Serializer):
+    """202: the certificate exists, and `GET /jobs/{job_id}` follows its PDF."""
+
+    job_id = serializers.UUIDField()
+    status = serializers.CharField()
+    certificate = IssuedCertificateSerializer()
+
+
+class CertificateDownloadSerializer(serializers.Serializer):
+    download_url = serializers.URLField()
+
+
 class CertificateIssueSerializer(serializers.Serializer):
     expires_at = serializers.DateTimeField(required=False, allow_null=True, default=None)

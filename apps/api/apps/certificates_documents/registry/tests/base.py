@@ -44,7 +44,7 @@ class IssueAPITestCase(DocumentAPITestCase):
     def issued(self, document: GeneratedDocument) -> IssuedCertificate:
         """Issue ``document`` and return its registry row."""
         response = self.issue(document)
-        self.assertEqual(response.status_code, 200, response.json())
+        self.assertEqual(response.status_code, 202, response.json())
         return self.certificate_of(document)
 
     def certificate_of(self, document: GeneratedDocument) -> IssuedCertificate:

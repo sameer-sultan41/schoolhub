@@ -85,6 +85,7 @@ class VisibilityTests(PortalAPITestCase):
                 "status",
                 "rejection_reason",
                 "cancel_reason",
+                "can_download",
                 "created_at",
                 "updated_at",
             },
@@ -189,6 +190,7 @@ class PermissionTests(PortalAPITestCase):
             client.get(OPTIONS, {"student": self.student.pk}),
             self.ask(template, client=client),
             self.drop(document.pk, client=client),
+            client.get(f"{MY_CERTIFICATES}/{document.pk}:download"),
         ]
 
     def test_staff_user_without_key_gets_403(self) -> None:

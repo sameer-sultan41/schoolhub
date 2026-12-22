@@ -1,6 +1,6 @@
 """`/generated-documents`: preparing a document, its approvals, cancelling and issuing it.
 
-`:issue` enters an approved document in the registry (`registry.services`).
+`:issue` enters an approved document in the registry (`registry.services`) and queues its PDF.
 
 `:approve`, `:reject` and `:bulk-approve` need only the approve key: they find what the caller may
 view or may decide, and `approvals.eligibility.step_refusal` is the rule on each step.
@@ -55,9 +55,11 @@ from apps.certificates_documents.documents.serializers import (
     GeneratedDocumentUpdateSerializer,
 )
 from apps.certificates_documents.models import DocumentTemplate, GeneratedDocument
+from apps.certificates_documents.registry import pdfs
 from apps.certificates_documents.registry import services as registry_services
 from apps.certificates_documents.registry.serializers import (
     CertificateIssueSerializer,
+    CertificateRenderAcceptedSerializer,
     IssuedCertificateSerializer,
 )
 from apps.certificates_documents.rendering.layout import document_html
@@ -347,7 +349,7 @@ class GeneratedDocumentViewSet(
         summary="Issue an approved document as a numbered certificate",
         parameters=[IDEMPOTENCY_KEY],
         request=CertificateIssueSerializer,
-        responses={200: IssuedCertificateSerializer},
+        responses={202: CertificateRenderAcceptedSerializer},
     )
     def issue(self, request: Request, pk: str | None = None) -> Response:
         document = self.get_object()
@@ -371,8 +373,12 @@ class GeneratedDocumentViewSet(
                         transfer_linked=issued.transfer_linked,
                     ),
                 )
-            data = IssuedCertificateSerializer(issued.certificate).data
-            return ActionResponse.ok(data, message="Certificate issued.")
+                job = pdfs.queue_render(issued.certificate, actor_id=request.user.pk)
+            return ActionResponse.accepted(
+                str(job.pk),
+                message="Certificate issued. Its PDF is being made.",
+                data={"certificate": IssuedCertificateSerializer(issued.certificate).data},
+            )
 
         return replay_or_execute(
             tenant_id=document.tenant_id,

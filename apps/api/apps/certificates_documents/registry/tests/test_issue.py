@@ -50,7 +50,7 @@ class IssueTests(IssueAPITestCase):
 
         response = self.issue(document)
 
-        self.assertEqual(response.status_code, 200, response.json())
+        self.assertEqual(response.status_code, 202, response.json())
         certificate = self.certificate_of(document)
         self.assertEqual(certificate.status, CertificateStatus.ISSUED)
         self.assertEqual(certificate.serial_number, f"BON/{self.session.name}/00001")
@@ -97,7 +97,7 @@ class IssueTests(IssueAPITestCase):
         first = self.issue(document, key="issue-1")
         second = self.issue(document, key="issue-1")
 
-        self.assertEqual(first.status_code, 200, first.json())
+        self.assertEqual(first.status_code, 202, first.json())
         self.assertEqual(second.status_code, first.status_code, second.json())
         self.assertEqual(second.json()["data"], first.json()["data"])
         self.assertEqual(self.certificate_count(), 1)
@@ -132,7 +132,7 @@ class ExpiryTests(IssueAPITestCase):
         tomorrow = timezone.now() + datetime.timedelta(days=1)
         kept, refused = self.approved(), self.approved()
 
-        self.assertEqual(self.issue(kept, expires_at=tomorrow.isoformat()).status_code, 200)
+        self.assertEqual(self.issue(kept, expires_at=tomorrow.isoformat()).status_code, 202)
         yesterday = tomorrow - datetime.timedelta(days=2)
 
         self.assert_refused(self.issue(refused, expires_at=yesterday.isoformat()), "expires_at")
@@ -143,7 +143,7 @@ class ExpiryTests(IssueAPITestCase):
         tomorrow = timezone.now() + datetime.timedelta(days=1)
 
         self.assert_refused(self.issue(document, expires_at=tomorrow.isoformat()), "expires_at")
-        self.assertEqual(self.issue(document).status_code, 200)
+        self.assertEqual(self.issue(document).status_code, 202)
 
 
 class EligibilityAtIssueTests(IssueAPITestCase):
@@ -351,10 +351,10 @@ class ConfiguredImageTests(IssueAPITestCase):
 
         # A letterhead without the logo does not need it.
         plain = self.template(header_config={"show_logo": False})
-        self.assertEqual(self.issue(self.approved(plain)).status_code, 200)
+        self.assertEqual(self.issue(self.approved(plain)).status_code, 202)
 
     def test_a_signatory_with_no_stored_signature_signs_by_hand(self) -> None:
-        self.assertEqual(self.issue(self.approved(self.signed_by())).status_code, 200)
+        self.assertEqual(self.issue(self.approved(self.signed_by())).status_code, 202)
 
 
 class WhoMayIssueTests(IssueAPITestCase):
@@ -366,7 +366,7 @@ class WhoMayIssueTests(IssueAPITestCase):
 
         self.assertEqual(self.issue(document, client=client).status_code, 403)
         self.allow(ISSUE_KEY, user=preparer)
-        self.assertEqual(self.issue(document, client=client).status_code, 200)
+        self.assertEqual(self.issue(document, client=client).status_code, 202)
 
     def test_a_class_scoped_issuer_reaches_their_own_section_only(self) -> None:
         user, _ = self.class_teacher()
@@ -377,7 +377,7 @@ class WhoMayIssueTests(IssueAPITestCase):
         other = self.approved(template, student=self.outsider())
 
         self.assertEqual(self.issue(other, client=client).status_code, 404)
-        self.assertEqual(self.issue(mine, client=client).status_code, 200)
+        self.assertEqual(self.issue(mine, client=client).status_code, 202)
         self.assertEqual(self.stored(other.pk).status, DocumentStatus.APPROVED)
 
     def test_the_module_flag_closes_issue_and_the_registry(self) -> None:
@@ -389,6 +389,8 @@ class WhoMayIssueTests(IssueAPITestCase):
             self.issue(self.approved()),
             self.client.get(CERTIFICATES),
             self.client.get(f"{CERTIFICATES}/{certificate.pk}"),
+            self.client.post(f"{CERTIFICATES}/{certificate.pk}:render"),
+            self.client.get(f"{CERTIFICATES}/{certificate.pk}:download"),
         ):
             self.assertEqual(response.status_code, 403)
             self.assertEqual(response.json()["error"]["code"], "module_disabled")
