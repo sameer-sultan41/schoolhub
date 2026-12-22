@@ -16,7 +16,9 @@ the stock was worth on a past date.
 
 1. **One writer.** `post_movement` in `inventory_assets.services` is the only code that changes
    `stock_items.current_quantity` and `unit_cost`. `issue_stock` and `transfer_stock` go through
-   the same code. Another module calls one of these three. The API shows both columns read-only.
+   the same code. Another module calls one of these three, or `record_posting` and
+   `record_transfer`, which also say whether the movement is new. The API shows both columns
+   read-only.
 2. **Append-only movements.** Each change is one row of `stock_movements`, with a signed
    `quantity_delta`. The application role may only insert and read rows. A correction is another
    movement.
@@ -54,8 +56,14 @@ the stock was worth on a past date.
 
 ## Consequences
 
-- A module that uses stock calls `issue_stock` with its own record's id as the `reference`, and a
-  `request_key` if it may retry.
+- A module that uses stock calls `issue_stock` with its own record's id as the `reference`.
+- The caller audits the movements it posts, not the service. A caller that may retry passes a
+  `request_key` to `record_posting` or `record_transfer` and audits only when the result is new;
+  the other three functions do not tell a replay from a new movement.
+- A movement does not store whether a price was given. A retry that drops the price is refused,
+  unless that price equals the average the movement left; then the first movement is returned.
+- A transfer reads the destination campus without locking it, so a campus deactivated at the same
+  moment can still receive that one transfer. This is accepted.
 - Code that locks several of these rows follows the order in point 8, or two requests can
   deadlock.
 - Rounding the average to two decimals means the value of stock can differ from what was paid by a

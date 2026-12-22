@@ -32,4 +32,6 @@ class StockMovementFilterSet(django_filters.FilterSet):
         return queryset.filter(moved_at__gte=self._start_of(value))
 
     def filter_to(self, queryset, name, value):
+        if value == datetime.date.max:  # There is no next day to stop at.
+            return queryset
         return queryset.filter(moved_at__lt=self._start_of(value + datetime.timedelta(days=1)))

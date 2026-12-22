@@ -16,18 +16,24 @@ from apps.inventory_assets.models import (
     SupplierStatus,
 )
 from apps.inventory_assets.stock_movements.services import (
+    Posting,
     issue_stock,
     post_movement,
+    record_posting,
+    record_transfer,
     transfer_stock,
 )
 from core.api.exceptions import DomainRuleViolation
 
 __all__ = [
     "AssetSummary",
+    "Posting",
     "SupplierSummary",
     "asset_summaries",
     "issue_stock",
     "post_movement",
+    "record_posting",
+    "record_transfer",
     "resolve_supplier",
     "supplier_summaries",
     "transfer_stock",

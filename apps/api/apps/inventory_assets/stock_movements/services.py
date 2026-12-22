@@ -22,7 +22,11 @@ from apps.inventory_assets.models import (
     StockMovement,
     StockMovementType,
 )
-from apps.inventory_assets.references import assert_can_receive, lock_staff
+from apps.inventory_assets.references import (
+    UNKNOWN_STAFF,
+    assert_can_receive,
+    lock_staff_if_exists,
+)
 from core.api.exceptions import DomainRuleViolation
 from core.idempotency.services import IdempotencyKeyReused
 from core.money import MONEY_MAX, ZERO, quantize_money
@@ -85,7 +89,8 @@ def post_movement(
     """Record one movement and move the item's balance and average cost with it.
 
     With a ``request_key`` already used for this item and type, the first movement is returned.
-    The caller audits it.
+    The caller audits the movement. A caller that passes a key uses `record_posting` instead,
+    which says whether the movement is new, so that a replay is not audited again.
     """
     movement, _ = record_posting(
         Posting(
@@ -115,7 +120,11 @@ def issue_stock(
     reference: str = "",
     request_key: str | None = None,
 ) -> StockMovement:
-    """Take stock out for a staff member or for the record ``reference`` names."""
+    """Take stock out for a staff member or for the record ``reference`` names.
+
+    The caller audits the movement; one that passes a key uses `record_posting` instead, so that
+    a replay is not audited again.
+    """
     if not StockItem.objects.alive().filter(tenant_id=tenant_id, pk=item_id).exists():
         raise DomainRuleViolation({"stock_item_id": UNKNOWN_ITEM})
     return post_movement(
@@ -138,7 +147,11 @@ def transfer_stock(
     reason: str = "",
     request_key: str | None = None,
 ) -> tuple[StockMovement, StockMovement]:
-    """Move stock to the same item on another campus: the outgoing row, then the incoming."""
+    """Move stock to the same item on another campus: the outgoing row, then the incoming.
+
+    The caller audits both movements; one that passes a key uses `record_transfer` instead, so
+    that a replay is not audited again.
+    """
     outgoing, incoming, _ = record_transfer(
         from_item_id=from_item_id,
         to_item_id=to_item_id,
@@ -152,16 +165,19 @@ def transfer_stock(
 
 @transaction.atomic
 def record_posting(posting: Posting) -> tuple[StockMovement, bool]:
-    """`post_movement`, and whether the movement is new rather than a retry's."""
+    """`post_movement`, and whether the movement is new: the caller audits only a new one."""
     _assert_well_formed(posting)
     staff_id = posting.issued_to_staff_id
-    staff = lock_staff(staff_id, field="issued_to_staff_id") if staff_id is not None else None
+    staff = lock_staff_if_exists(staff_id) if staff_id is not None else None
     item = _lock_items(posting.item_id).get(posting.item_id)
     if item is None:
         raise DomainRuleViolation({"stock_item_id": UNKNOWN_ITEM})
     if (earlier := _earlier_movement(posting)) is not None:
         return earlier, False
 
+    # Only now: a retry is answered although the staff member was deleted meanwhile.
+    if staff_id is not None and staff is None:
+        raise DomainRuleViolation({"issued_to_staff_id": UNKNOWN_STAFF})
     if staff is not None and posting.movement_type == StockMovementType.ISSUE_OUT:
         assert_can_receive(staff, field="issued_to_staff_id")
     if posting.movement_type in NEW_STOCK_TYPES:
@@ -212,7 +228,7 @@ def record_transfer(
     reason: str = "",
     request_key: str | None = None,
 ) -> tuple[StockMovement, StockMovement, bool]:
-    """`transfer_stock`, and whether its movements are new rather than a retry's."""
+    """`transfer_stock`, and whether its movements are new: the caller audits only new ones."""
     if from_item_id == to_item_id:
         raise DomainRuleViolation({"to_item_id": "Choose a different stock item."})
     items = _lock_items(from_item_id, to_item_id)
@@ -305,7 +321,11 @@ def _assert_well_formed(posting: Posting) -> None:
 
 
 def _earlier_movement(posting: Posting) -> StockMovement | None:
-    """The movement this key already posted for the item, refused if it was another request."""
+    """The movement this key already posted for the item, refused if it was another request.
+
+    The row does not say whether a price was given. Without one, its cost is the average it left;
+    a retry that drops a price equal to that average is therefore accepted.
+    """
     if not posting.request_key:
         return None
     earlier = StockMovement.objects.filter(
@@ -316,13 +336,14 @@ def _earlier_movement(posting: Posting) -> StockMovement | None:
     if earlier is None:
         return None
     price = posting.unit_price
+    cost = earlier.average_cost_after if price is None else quantize_money(price)
     same_request = (
         earlier.quantity_delta == posting.delta
         and earlier.reason == posting.reason
         and earlier.reference == posting.reference
         and earlier.issued_to_staff_id == posting.issued_to_staff_id
         and earlier.transfer_id == posting.transfer_id
-        and (price is None or earlier.unit_cost == quantize_money(price))
+        and earlier.unit_cost == cost
     )
     if not same_request:
         raise IdempotencyKeyReused()

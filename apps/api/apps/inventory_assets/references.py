@@ -14,6 +14,7 @@ from core.api.exceptions import DomainRuleViolation
 from core.rbac.permissions import RbacUser, scope_queryset
 
 UNKNOWN_CAMPUS = "Choose a campus you can manage."
+UNKNOWN_STAFF = "Choose an existing staff member."
 
 
 def assert_category_usable(category_id: uuid.UUID) -> None:
@@ -31,11 +32,16 @@ def assert_campus_usable(campus_id: uuid.UUID, *, user: RbacUser, permission: st
         raise DomainRuleViolation({"campus_id": f"Campus '{campus.name}' is inactive."})
 
 
-def lock_staff(staff_id: uuid.UUID, *, field: str = "staff_id") -> Staff:
+def lock_staff_if_exists(staff_id: uuid.UUID) -> Staff | None:
     """The locked staff row, whatever its status: `assert_can_receive` refuses a leaver."""
-    staff = Staff.objects.alive().select_for_update(no_key=True).filter(pk=staff_id).first()
+    return Staff.objects.alive().select_for_update(no_key=True).filter(pk=staff_id).first()
+
+
+def lock_staff(staff_id: uuid.UUID, *, field: str = "staff_id") -> Staff:
+    """`lock_staff_if_exists`, refusing an unknown id."""
+    staff = lock_staff_if_exists(staff_id)
     if staff is None:
-        raise DomainRuleViolation({field: "Choose an existing staff member."})
+        raise DomainRuleViolation({field: UNKNOWN_STAFF})
     return staff
 
 

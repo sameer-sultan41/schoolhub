@@ -228,6 +228,46 @@ class RequestKeyTests(LedgerTestCase):
             self.post(item, "purchase_in", 11, **fields)
         self.assertEqual(self.holding(item), (10, 5))
 
+    def test_a_retry_that_drops_or_adds_a_price_is_refused(self) -> None:
+        item = stock_item(self.tenant, quantity=10, unit_cost=5)
+        fields = {"increase": True, "reason": "Count"}
+        priced = {"unit_price": "7", "request_key": "priced"}
+        self.post(item, "adjustment", 10, **fields, **priced)
+        unpriced = self.post(item, "adjustment", 1, **fields, request_key="unpriced")
+
+        with self.assertRaises(IdempotencyKeyReused):
+            self.post(item, "adjustment", 10, **fields, request_key="priced")
+        with self.assertRaises(IdempotencyKeyReused):
+            self.post(item, "adjustment", 1, **fields, unit_price="7", request_key="unpriced")
+
+        retry = self.post(item, "adjustment", 1, **fields, request_key="unpriced")
+        self.assertEqual(retry.pk, unpriced.pk)
+        self.assertEqual(self.holding(item), (21, 6))
+
+    def test_an_unpriced_retry_is_answered_for_an_item_without_a_cost(self) -> None:
+        item = stock_item(self.tenant)
+        fields = {"increase": True, "reason": "Count", "request_key": "count-1"}
+
+        first = self.post(item, "adjustment", 3, **fields)
+
+        self.assertEqual(self.post(item, "adjustment", 3, **fields).pk, first.pk)
+
+    def test_a_retry_is_answered_although_the_staff_member_was_deleted(self) -> None:
+        item = stock_item(self.tenant, quantity=10)
+        teacher = staff_member(self.tenant)
+        fields = {"issued_to_staff_id": teacher.pk}
+        first = self.post(item, "issue_out", 2, **fields, request_key="request-1")
+        with tenant_context(self.tenant.id):
+            teacher.deleted_at = timezone.now()
+            teacher.save(update_fields=["deleted_at"])
+
+        retry = self.post(item, "issue_out", 2, **fields, request_key="request-1")
+        with self.refused("issued_to_staff_id"):
+            self.post(item, "issue_out", 2, **fields, request_key="request-2")
+
+        self.assertEqual(retry.pk, first.pk)
+        self.assertEqual(self.stored(item).current_quantity, 8)
+
     def test_one_key_serves_each_item_and_type_once(self) -> None:
         first, second = (stock_item(self.tenant, quantity=10) for _ in range(2))
 

@@ -254,6 +254,7 @@ class MovementListTests(StockTestCase):
         self.assertEqual(self.balances(date__gte="2026-12-10"), ["2.00"])
         both = self.balances(date__gte="2026-12-09", date__lte="2026-12-10")
         self.assertEqual(both, ["2.00", "1.00"])
+        self.assertEqual(self.balances(date__lte="9999-12-31"), ["2.00", "1.00"])
 
     def add_movement(self) -> None:
         item = stock_item(self.tenant, quantity=None)
@@ -340,7 +341,11 @@ class ReorderNoticeTests(StockTestCase):
         self.assertEqual(len(self.notices()), 1)
 
     def test_a_failed_notice_does_not_undo_the_movement(self) -> None:
-        with mock.patch(f"{SERVICES}.notify", side_effect=RuntimeError("down")) as notify:
+        def fail_in_the_database(*args, **kwargs) -> None:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1/0")  # Breaks the transaction, unlike a plain exception.
+
+        with mock.patch(f"{SERVICES}.notify", side_effect=fail_in_the_database) as notify:
             response = self.move(self.item, "issue_out", 6)
 
         notify.assert_called_once()

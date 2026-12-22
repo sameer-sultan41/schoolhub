@@ -5,6 +5,9 @@ from __future__ import annotations
 import uuid
 from decimal import Decimal
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
 from apps.inventory_assets.models import StockItem, StockMovement
 from apps.inventory_assets.services import post_movement, transfer_stock
 from apps.inventory_assets.tests.base import (
@@ -138,6 +141,17 @@ class StockRaceTests(InventoryConcurrencyTestCase):
 
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual((self.balance(source), self.balance(annex)), (7, 11))
+
+        # The rows may come back in id order by chance, so the query must ask for it.
+        with tenant_atomic(self.tenant.id), CaptureQueriesContext(connection) as queries:
+            transfer_stock(
+                from_item_id=source.pk,
+                to_item_id=annex.pk,
+                quantity=Decimal(1),
+                actor_id=self.user.pk,
+            )
+        lock = next(q["sql"] for q in queries if "FOR NO KEY UPDATE" in q["sql"])
+        self.assertIn('ORDER BY "stock_items"."id"', lock)
 
     def test_an_edit_keeps_the_balance_a_movement_wrote_meanwhile(self) -> None:
         item = self.make(quantity=10)
