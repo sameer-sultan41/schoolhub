@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import type { PermissionKey } from "@schoolhub/types";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -45,7 +46,7 @@ import { EnrollDialog } from "./enroll-dialog";
 import { ReturnDecisionDialog } from "./return-decision-dialog";
 
 /** The permission keys an action needs on top of the server naming it in `allowed_actions`. */
-const ACTION_PERMISSIONS: Readonly<Record<DecisionAction, readonly string[]>> = {
+const ACTION_PERMISSIONS: Readonly<Record<DecisionAction, readonly PermissionKey[]>> = {
   approve: ["admissions.decision.approve"],
   return: ["admissions.decision.approve"],
   confirmOffer: ["admissions.application.update"],

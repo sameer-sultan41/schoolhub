@@ -61,10 +61,11 @@ describe("interviews screen", () => {
     // Two days apart by a day: two groups, the earlier first.
     const groups = await screen.findAllByRole("list");
     expect(groups).toHaveLength(2);
-    expect(within(groups[0]).getByText(/Ali Raza/)).toBeInTheDocument();
-    expect(within(groups[1]).getByText(/Sara Khan/)).toBeInTheDocument();
+    const [firstDay, secondDay] = groups as [HTMLElement, HTMLElement];
+    expect(within(firstDay).getByText(/Ali Raza/)).toBeInTheDocument();
+    expect(within(secondDay).getByText(/Sara Khan/)).toBeInTheDocument();
 
-    await user.click(within(groups[0]).getByRole("button", { name: "Record result" }));
+    await user.click(within(firstDay).getByRole("button", { name: "Record result" }));
     const dialog = await screen.findByRole("dialog", { name: "Record result for Ali Raza" });
 
     // Completed (the default) needs a score and a recommendation.
