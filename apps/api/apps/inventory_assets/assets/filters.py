@@ -5,9 +5,9 @@ from __future__ import annotations
 import django_filters
 from django.db.models import Q
 
-from apps.inventory_assets.models import Asset, AssetStatus, AssignmentStatus
+from apps.inventory_assets.models import GONE_ASSET_STATUSES, Asset, AssignmentStatus
 
-_NEEDS_DETAILS = Q(serial_no="") & ~Q(status__in=[AssetStatus.DISPOSED, AssetStatus.LOST])
+_NEEDS_DETAILS = Q(serial_no="") & ~Q(status__in=GONE_ASSET_STATUSES)
 
 
 class AssetFilterSet(django_filters.FilterSet):

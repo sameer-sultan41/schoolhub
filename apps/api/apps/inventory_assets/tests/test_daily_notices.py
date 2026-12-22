@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import re
 from unittest.mock import patch
 
 from django.db import connection
@@ -163,8 +164,8 @@ class WarrantyNoticeTests(DailyNoticesTestCase):
 class OverdueReturnNoticeTests(DailyNoticesTestCase):
     keeper_key = "inventory.asset.assign"
 
-    def out(self, *, days: int = -1, **fields) -> AssetAssignment:
-        lent = asset(self.tenant, campus=self.campus, status=AssetStatus.ASSIGNED)
+    def out(self, *, days: int = -1, place=None, **fields) -> AssetAssignment:
+        lent = asset(self.tenant, campus=place or self.campus, status=AssetStatus.ASSIGNED)
         return assignment(self.tenant, asset=lent, due_back_on=self.day(days), **fields)
 
     def holder(self, **user_fields):
@@ -223,6 +224,17 @@ class OverdueReturnNoticeTests(DailyNoticesTestCase):
         inventory_daily_notices()
 
         self.assertEqual(self.told(OVERDUE), [self.keeper.pk, self.keeper.pk])
+
+    def test_a_return_with_nobody_to_tell_is_told_once_there_is_somebody(self) -> None:
+        unkept = campus(self.tenant)
+        self.out(place=unkept, room=room(self.tenant, campus=unkept))
+        inventory_daily_notices()
+        self.assertEqual(self.notices(OVERDUE), [])
+
+        keeper = self.keeper_of(unkept)
+        inventory_daily_notices()
+
+        self.assertEqual(self.told(OVERDUE), [keeper.pk])
 
     def test_today_is_the_schools_own_date(self) -> None:
         # 26 hours apart, so the two schools never share a date.
@@ -290,6 +302,17 @@ class MaintenanceDueNoticeTests(DailyNoticesTestCase):
         inventory_daily_notices()
         self.assertEqual(len(self.notices(MAINTENANCE)), 1)
 
+    def test_a_service_with_nobody_to_tell_is_told_once_there_is_somebody(self) -> None:
+        unkept = campus(self.tenant)
+        self.serviced(row=asset(self.tenant, campus=unkept))
+        inventory_daily_notices()
+        self.assertEqual(self.notices(MAINTENANCE), [])
+
+        keeper = self.keeper_of(unkept)
+        inventory_daily_notices()
+
+        self.assertEqual(self.told(MAINTENANCE), [keeper.pk])
+
 
 class DailyTaskTests(DailyNoticesTestCase):
     keeper_key = "inventory.asset.view"
@@ -333,16 +356,57 @@ class DailyTaskTests(DailyNoticesTestCase):
         self.assertEqual(self.notices(WARRANTY, failed), [])
         self.assertEqual(len(self.notices(WARRANTY, passed)), 1)
 
+    def one_of_each_due(self) -> None:
+        asset(self.tenant, campus=self.campus, warranty_expiry=self.day(5))
+        lent = asset(self.tenant, campus=self.campus, status=AssetStatus.ASSIGNED)
+        assignment(self.tenant, asset=lent, due_back_on=self.day(-1))
+        serviced = asset(self.tenant, campus=self.campus)
+        finished_repair(self.tenant, asset=serviced, next_due_on=self.today)
+
+    def test_a_failed_notice_does_not_stop_or_undo_the_others(self) -> None:
+        grant(self.keeper, "inventory.asset.assign", "inventory.maintenance.update")
+        self.one_of_each_due()
+
+        def broken(tenant_id, today):
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1 / 0")
+
+        with patch("apps.inventory_assets.daily_notices._warranties_ending", broken):
+            result = inventory_daily_notices()
+
+        self.assertEqual(result["failed"], 1)
+        self.assertEqual(self.notices(WARRANTY), [])
+
+        # The next run tells the failed one and does not repeat the others.
+        inventory_daily_notices()
+        for event_key in (WARRANTY, OVERDUE, MAINTENANCE):
+            with self.subTest(event_key):
+                self.assertEqual(self.told(event_key), [self.keeper.pk])
+
+    def test_assets_are_locked_before_the_rows_that_name_them(self) -> None:
+        grant(self.keeper, "inventory.asset.assign", "inventory.maintenance.update")
+        self.one_of_each_due()
+
+        with CaptureQueriesContext(connection) as captured:
+            send_daily_notices(self.tenant.pk)
+
+        locked = [
+            re.findall(r'FROM "(\w+)"', query["sql"])[0]
+            for query in captured
+            if "FOR NO KEY UPDATE" in query["sql"]
+        ]
+        # Warranty, then overdue return, then maintenance due.
+        self.assertEqual(
+            [table for table in locked if table.startswith("asset")],
+            ["assets", "assets", "asset_assignments", "assets", "asset_maintenance"],
+        )
+
     def test_more_assets_take_no_more_queries(self) -> None:
         grant(self.keeper, "inventory.asset.assign", "inventory.maintenance.update")
 
         def queries(count: int) -> int:
             for _ in range(count):
-                asset(self.tenant, campus=self.campus, warranty_expiry=self.day(5))
-                lent = asset(self.tenant, campus=self.campus, status=AssetStatus.ASSIGNED)
-                assignment(self.tenant, asset=lent, due_back_on=self.day(-1))
-                serviced = asset(self.tenant, campus=self.campus)
-                finished_repair(self.tenant, asset=serviced, next_due_on=self.today)
+                self.one_of_each_due()
             with CaptureQueriesContext(connection) as captured:
                 self.assertEqual(send_daily_notices(self.tenant.pk), 3 * count)
             return len(captured)

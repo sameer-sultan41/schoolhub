@@ -104,5 +104,5 @@ def print_labels_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> No
 @shared_task
 def inventory_daily_notices() -> dict[str, int]:
     """Beat: warranties ending, overdue returns and maintenance due, once per date."""
-    # Each notice is its own transaction, so one that fails does not undo the ones sent.
+    # Not atomic: each notice commits on its own, so a failed one does not undo the ones sent.
     return for_each_tenant(send_daily_notices, job="inventory_daily_notices", atomic=False)

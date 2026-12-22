@@ -7,6 +7,7 @@ told again. The rows are stamped in the transaction that sends the notice.
 from __future__ import annotations
 
 import datetime
+import logging
 import uuid
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
@@ -16,11 +17,11 @@ from django.db.models import Exists, F, Model, OuterRef, Q, QuerySet, Subquery
 from apps.inventory_assets import notifications
 from apps.inventory_assets.assets.services import lock_assets
 from apps.inventory_assets.models import (
+    GONE_ASSET_STATUSES,
     OPEN_MAINTENANCE_STATUSES,
     Asset,
     AssetAssignment,
     AssetMaintenance,
-    AssetStatus,
     AssignmentStatus,
     MaintenanceStatus,
 )
@@ -32,22 +33,37 @@ from core.tenancy.context import tenant_atomic
 from core.tenancy.features import is_feature_enabled
 from core.tenancy.models import Tenant
 
+logger = logging.getLogger(__name__)
+
 WARRANTY_NOTICE_DAYS = 30
 MAX_LISTED_TAGS = 10
 
-GONE = (AssetStatus.DISPOSED, AssetStatus.LOST)
-
 
 def send_daily_notices(tenant_id: uuid.UUID) -> int:
-    """Send the school's due digests; how many rows they covered."""
+    """Send the school's due digests; how many rows they covered.
+
+    A failed notice does not stop the others. It is raised at the end, so that the sweep counts
+    the school as failed; call this outside a transaction, or that undoes the notices sent.
+    """
     with tenant_atomic(tenant_id):
         if not is_feature_enabled(FEATURE, tenant_id=tenant_id):
             return 0
         today = Tenant.objects.get(pk=tenant_id).local_date()
     covered = 0
-    for send in (_warranties_ending, _returns_overdue, _maintenance_due):
-        with tenant_atomic(tenant_id):
-            covered += send(tenant_id, today)
+    failed: list[str] = []
+    for name, send in (
+        ("warranty", _warranties_ending),
+        ("overdue return", _returns_overdue),
+        ("maintenance due", _maintenance_due),
+    ):
+        try:
+            with tenant_atomic(tenant_id):
+                covered += send(tenant_id, today)
+        except Exception:
+            logger.exception("%s notice failed for tenant %s", name, tenant_id)
+            failed.append(name)
+    if failed:
+        raise RuntimeError(f"Notices not sent: {', '.join(failed)}")
     return covered
 
 
@@ -59,7 +75,7 @@ def _warranties_ending(tenant_id: uuid.UUID, today: datetime.date) -> int:
             _not_told("warranty_notified_for", "warranty_expiry"),
             warranty_expiry__range=(today, last_day),
         )
-        .exclude(status__in=GONE)
+        .exclude(status__in=GONE_ASSET_STATUSES)
     )
     told: list[Asset] = []
     for campus_id, assets in _grouped(due, by=lambda asset: asset.campus_id).items():
@@ -121,7 +137,7 @@ def _maintenance_due(tenant_id: uuid.UUID, today: datetime.date) -> int:
             next_due_on__lte=today,
             asset__deleted_at__isnull=True,
         )
-        .exclude(asset__status__in=GONE)
+        .exclude(asset__status__in=GONE_ASSET_STATUSES)
         .select_related("asset")
     )
     told: list[AssetMaintenance] = []

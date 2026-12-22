@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from apps.inventory_assets.asset_maintenance.tests.base import MaintenanceTestCase
 from apps.inventory_assets.models import AssetMaintenance, AssetStatus, MaintenanceType
-from apps.inventory_assets.my_assets.serializers import MAX_FAULT_DESCRIPTION
+from apps.inventory_assets.my_assets.serializers import MAX_FAULT_DESCRIPTION, MyAssetSerializer
 from apps.inventory_assets.tests.base import MY_ASSETS_URL
 from apps.inventory_assets.tests.factories import (
     UserFactory,
@@ -179,6 +179,12 @@ class ListTests(MyAssetsTestCase):
                 str(running.pk): "in_progress",
             },
         )
+
+    def test_a_row_read_without_its_repair_status_fails(self) -> None:
+        row = assignment(self.tenant, staff=self.me)
+
+        with tenant_context(self.tenant.id), self.assertRaisesRegex(KeyError, "repair_status"):
+            _ = MyAssetSerializer(row).data
 
     def test_ordering_by_due_date(self) -> None:
         self.allow(VIEW)

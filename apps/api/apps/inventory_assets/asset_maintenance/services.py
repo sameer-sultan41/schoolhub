@@ -21,6 +21,7 @@ from apps.inventory_assets.asset_maintenance.expenses import (
 from apps.inventory_assets.assets.services import lock_asset, lock_assets
 from apps.inventory_assets.dates import assert_not_future
 from apps.inventory_assets.models import (
+    GONE_ASSET_STATUSES,
     OPEN_MAINTENANCE_STATUSES,
     Asset,
     AssetAssignment,
@@ -36,8 +37,6 @@ from apps.inventory_assets.settings.services import (
     is_usable_expense_category,
 )
 from core.api.exceptions import DomainRuleViolation
-
-_GONE = (AssetStatus.DISPOSED, AssetStatus.LOST)
 
 
 def lock_maintenance(records: QuerySet[AssetMaintenance], record_id: uuid.UUID) -> AssetMaintenance:
@@ -55,7 +54,7 @@ def assert_can_schedule(
     asset = lock_assets(assets).filter(pk=changes["asset_id"]).first()
     if asset is None:
         raise DomainRuleViolation({"asset_id": "Choose an existing asset."})
-    if asset.status in _GONE:
+    if asset.status in GONE_ASSET_STATUSES:
         raise DomainRuleViolation({"asset_id": _gone_message(asset)})
     if changes.get("performed_on") is not None:
         raise DomainRuleViolation({"performed_on": "This is set when the work is completed."})
@@ -115,7 +114,7 @@ def start_maintenance(record: AssetMaintenance, *, actor_id: uuid.UUID) -> Asset
     """Begin the work, which takes the asset out of service."""
     if record.status != MaintenanceStatus.SCHEDULED:
         raise DomainRuleViolation({"status": "Only a scheduled record can be started."})
-    if record.asset.status in _GONE:
+    if record.asset.status in GONE_ASSET_STATUSES:
         raise DomainRuleViolation({"status": _gone_message(record.asset)})
     record.status = MaintenanceStatus.IN_PROGRESS
     record.started_at = timezone.now()

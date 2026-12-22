@@ -17,10 +17,13 @@ from apps.inventory_assets.assets.services import (
     refuse_duplicate_tag,
 )
 from apps.inventory_assets.models import AssetCategory
+from apps.school_organization.models import Campus
 from apps.school_organization.services import campuses_by_code
 from core.api.exceptions import DomainRuleViolation
+from core.audit.services import record_system_audit
 from core.imports.tabular import ROW_NUMBER_KEY
 from core.rbac.models import User
+from core.rbac.permissions import scope_queryset
 from core.tenancy.context import tenant_atomic
 
 IMPORT_KEY = "inventory.asset.import"
@@ -104,9 +107,16 @@ class _Importer:
                     permission=IMPORT_KEY,
                 )
                 with refuse_duplicate_tag(message):
-                    serializer.save(
+                    asset = serializer.save(
                         tenant_id=self.tenant_id, created_by=self.user.pk, updated_by=self.user.pk
                     )
+                record_system_audit(
+                    self.tenant_id,
+                    "create",
+                    asset,
+                    context=serializer.data,
+                    actor_id=self.user.pk,
+                )
         except DomainRuleViolation as exc:
             return _rule_issues(exc)
         except DataError, IntegrityError:
@@ -156,6 +166,14 @@ def _split_repeated_tags(rows: Iterable[Row]) -> tuple[list[Row], list[Row]]:
     return kept, repeated
 
 
+def _campus_ids(codes: Iterable[str], *, tenant_id: uuid.UUID, user: User) -> dict[str, uuid.UUID]:
+    """The campuses the user may import to, by code; one out of reach is left out, as unknown."""
+    found = campuses_by_code(codes, tenant_id=tenant_id).values()
+    campuses = Campus.objects.filter(pk__in=[campus.pk for campus in found])
+    in_reach = scope_queryset(campuses, user, permission=IMPORT_KEY, campus_field="id")
+    return dict(in_reach.values_list("code", "pk"))
+
+
 def import_rows(
     rows: list[dict[str, str]],
     *,
@@ -165,13 +183,13 @@ def import_rows(
 ) -> dict[str, Any]:
     """Create an asset for each good row; the result lists what is wrong with the others."""
     codes = {code for row in rows if (code := _cell(row, "campus_code"))}
-    campuses = campuses_by_code(codes, tenant_id=tenant_id)
     with tenant_atomic(tenant_id):
+        user = User.objects.get(pk=actor_id)
         importer = _Importer(
             tenant_id=tenant_id,
-            user=User.objects.get(pk=actor_id),
+            user=user,
             categories=CategoryLookup(),
-            campus_ids={code: campus.pk for code, campus in campuses.items()},
+            campus_ids=_campus_ids(codes, tenant_id=tenant_id, user=user),
         )
     kept, repeated = _split_repeated_tags(rows)
     refused = [

@@ -17,6 +17,7 @@ from apps.inventory_assets.tests.factories import (
     grant,
     grant_default_role,
 )
+from core.audit.models import AuditLog
 from core.jobs.models import BackgroundJob
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
@@ -97,6 +98,8 @@ class AssetImportTests(AssetImportTestCase):
         )
 
         self.assertEqual(self.refused(result), [("3", "asset_tag"), ("4", "asset_tag")])
+        for error in result["errors"]:
+            self.assertIn("earlier row of this file", error["issue"])
         self.assertEqual(self.stored_names(), ["Kept"])
 
     def test_a_tag_already_registered_is_refused_in_any_case(self) -> None:
@@ -192,6 +195,36 @@ class AssetImportTests(AssetImportTestCase):
 
         self.assertEqual(self.audit_entry("import", job).after["filename"], "assets.csv")
 
+    def test_each_imported_asset_is_audited_as_a_created_one(self) -> None:
+        self.allow("inventory.asset.create")
+        by_hand = Asset(pk=self.create(name="By hand").json()["data"]["id"])
+
+        self.import_rows({"name": "First", "asset_tag": "LAP-1"}, {"name": "Second"})
+
+        with tenant_context(self.tenant.id):
+            first, second = Asset.objects.exclude(pk=by_hand.pk).order_by("name")
+        after = self.audit_entry("create", first).after
+        self.assertEqual((after["id"], after["asset_tag"]), (str(first.pk), "LAP-1"))
+        self.assertEqual(set(after), set(self.audit_entry("create", by_hand).after))
+        self.assertEqual(self.audit_entry("create", second).after["name"], "Second")
+
+    def test_a_refused_row_writes_no_create_entry(self) -> None:
+        asset(self.tenant, asset_tag="LAP-1")
+
+        # Refused by the file, by the serializer and by the database.
+        self.import_rows(
+            {"name": "Good", "asset_tag": "LAP-2"},
+            {"asset_tag": "LAP-2"},
+            {"purchase_cost": "-1"},
+            {"asset_tag": "lap-1"},
+        )
+
+        with tenant_context(self.tenant.id):
+            entries = AuditLog.objects.filter(
+                action="create", resource_type=Asset._meta.label_lower
+            )
+            self.assertEqual([entry.after["name"] for entry in entries], ["Good"])
+
 
 class AssetImportRefusalTests(AssetImportTestCase):
     def post(self, body: dict):
@@ -205,13 +238,23 @@ class AssetImportRefusalTests(AssetImportTestCase):
         away = campus(self.tenant)
         grant(self.user, IMPORT, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
 
-        result = self.import_rows(
-            {"campus_code": away.code}, {"campus_code": "NOWHERE"}, {"name": "Mine"}
-        )
+        # Alone, and with a second error in the row: both must be refused at the same step.
+        for other, columns in (
+            ({}, {"campus_code"}),
+            ({"purchase_cost": "-1"}, {"campus_code", "purchase_cost"}),
+        ):
+            with self.subTest(other=other):
+                result = self.import_rows(
+                    {"campus_code": away.code} | other, {"campus_code": "NOWHERE"} | other
+                )
 
-        self.assertEqual(self.refused(result), [("2", "campus_code"), ("3", "campus_code")])
-        out_of_scope, unknown = result["errors"]
-        self.assertEqual(out_of_scope["issue"], unknown["issue"])
+                errors: dict[str, dict[str, str]] = {"2": {}, "3": {}}
+                for error in result["errors"]:
+                    errors[error["row"]][error["field"]] = error["issue"]
+                self.assertEqual(errors["2"], errors["3"])
+                self.assertEqual(set(errors["3"]), columns)
+
+        self.import_rows({"name": "Mine"})
         self.assertEqual(self.stored_names(), ["Mine"])
 
     def test_the_import_key_is_required(self) -> None:

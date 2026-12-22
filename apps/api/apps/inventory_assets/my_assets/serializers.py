@@ -53,7 +53,8 @@ class MyAssetSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.ChoiceField(choices=REPAIR_STATUSES, allow_null=True))
     def get_repair_status(self, assignment: AssetAssignment) -> str | None:
-        status: str | None = getattr(assignment, "repair_status", None)
+        # Annotated by `held_by`; a row read without it raises.
+        status: str | None = vars(assignment)["repair_status"]
         return status
 
 

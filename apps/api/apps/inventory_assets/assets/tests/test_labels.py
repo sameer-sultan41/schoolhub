@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import qrcode
 
+from apps.inventory_assets.tasks import print_labels_task
 from apps.inventory_assets.tests.base import ASSETS_URL, AssetTestCase
 from apps.inventory_assets.tests.factories import (
     UserFactory,
@@ -122,6 +123,17 @@ class PrintLabelsTests(LabelsTestCase):
                 body = {"asset_ids": asset_ids}
                 response = self.client.post(LABELS_URL, body, format="json")
                 self.assertEqual(response.status_code, expected, response.content)
+
+    def test_a_second_delivery_prints_nothing_twice(self) -> None:
+        job, _ = self.print_labels(asset(self.tenant).pk)
+
+        with patch(RENDER, return_value=b"%PDF-stub"):
+            print_labels_task(
+                tenant_id=str(self.tenant.pk), job_id=str(job.pk), actor_id=str(self.user.pk)
+            )
+
+        with tenant_context(self.tenant.id):
+            self.assertEqual(str(File.objects.get().pk), job.result["result_file_id"])
 
     def test_the_request_is_audited(self) -> None:
         job, _ = self.print_labels(asset(self.tenant).pk)

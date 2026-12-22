@@ -289,6 +289,9 @@ class MaintenanceStatus(models.TextChoices):
 # While one of these is on an asset, the asset cannot leave the register.
 OPEN_MAINTENANCE_STATUSES = (MaintenanceStatus.SCHEDULED, MaintenanceStatus.IN_PROGRESS)
 
+# The school no longer has the asset: no maintenance, notices or missing details.
+GONE_ASSET_STATUSES = (AssetStatus.DISPOSED, AssetStatus.LOST)
+
 
 class AssetMaintenance(TenantOwnedModel):
     """One repair, service, inspection or calibration of an asset, and what it cost."""
