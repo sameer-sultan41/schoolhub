@@ -9,7 +9,11 @@ from __future__ import annotations
 from typing import Any
 
 from apps.certificates_documents.approvals.steps import skipped_levels
-from apps.certificates_documents.models import CertificateApproval, GeneratedDocument
+from apps.certificates_documents.models import (
+    CertificateApproval,
+    GeneratedDocument,
+    IssuedCertificate,
+)
 
 
 def document_state(document: GeneratedDocument) -> dict[str, Any]:
@@ -56,6 +60,21 @@ def decided_state(document: GeneratedDocument, step: CertificateApproval) -> dic
         "decision": step.decision,
         "note_given": bool(step.note),
         "skipped_levels": skipped_levels(document),
+    }
+
+
+def issued_state(
+    document: GeneratedDocument, certificate: IssuedCertificate, *, transfer_linked: bool
+) -> dict[str, Any]:
+    """Without the verification code, which opens the public check, or the holder's name."""
+    return {
+        **document_state(document),
+        "certificate_id": certificate.pk,
+        "certificate_type": certificate.certificate_type,
+        "academic_session_id": certificate.academic_session_id,
+        "auto_approved": certificate.auto_approved,
+        "expiry_given": certificate.expires_at is not None,
+        "transfer_linked": transfer_linked,
     }
 
 

@@ -40,6 +40,11 @@ urlpatterns = [
         name="generated-documents-reject",
     ),
     path(
+        "generated-documents/<uuid:pk>:issue",
+        GeneratedDocumentViewSet.as_view({"post": "issue"}),
+        name="generated-documents-issue",
+    ),
+    path(
         "generated-documents/<uuid:pk>:reassign",
         GeneratedDocumentViewSet.as_view({"post": "reassign"}),
         name="generated-documents-reassign",

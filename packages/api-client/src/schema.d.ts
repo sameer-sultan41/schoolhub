@@ -3081,6 +3081,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/generated-documents/{id}:issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue an approved document as a numbered certificate
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_:issue_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/generated-documents/{id}:preview": {
         parameters: {
             query?: never;
@@ -3698,6 +3718,40 @@ export interface paths {
          * @description `POST /id-cards:generate` -> `202` + job (module doc §6, §17).
          */
         post: operations["id_cards:generate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issued-certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Record scope comes from the holder, a student or staff member (`SubjectScopedModel`). */
+        get: operations["issued_certificates_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issued-certificates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Record scope comes from the holder, a student or staff member (`SubjectScopedModel`). */
+        get: operations["issued_certificates_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10848,6 +10902,10 @@ export interface components {
          * @enum {string}
          */
         CertificateHeaderAlignEnum: "start" | "center" | "end";
+        CertificateIssue: {
+            /** Format: date-time */
+            expires_at?: string | null;
+        };
         CertificateMergeField: {
             readonly key: string;
             readonly label: string;
@@ -13136,6 +13194,66 @@ export interface components {
             provider: components["schemas"]["VoucherProviderEnum"];
             validity_days?: number;
         };
+        /**
+         * @description One registry row, for staff. The queryset joins its document and academic session.
+         *
+         *     Who revoked it and why is left out: that needs `certificates.revocation.view`.
+         */
+        IssuedCertificate: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly document_id: string;
+            /**
+             * @description The template's category, copied at issue.
+             *
+             *     * `bonafide` - Bonafide certificate
+             *     * `transfer_certificate` - Transfer certificate
+             *     * `character_certificate` - Character certificate
+             *     * `staff_experience_letter` - Experience letter
+             *     * `staff_appointment_letter` - Appointment letter
+             *     * `staff_noc` - No objection certificate
+             *     * `custom` - Custom
+             */
+            readonly certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            /** @description The template's code, copied at issue. */
+            readonly template_code: string;
+            /** Format: uuid */
+            readonly student_id: string | null;
+            /** Format: uuid */
+            readonly staff_id: string | null;
+            /** @description The name as printed. */
+            readonly holder_name: string;
+            /** Format: uuid */
+            readonly academic_session_id: string | null;
+            readonly academic_session_name: string | null;
+            /** @description Copied from the template at issue. */
+            readonly one_per_session: boolean;
+            readonly serial_number: string;
+            readonly verification_url: string;
+            /** Format: date-time */
+            readonly issued_at: string;
+            /** Format: uuid */
+            readonly approved_by_id: string | null;
+            readonly approved_by_name: string | null;
+            /** @description Issued from a template that needs no approval. */
+            readonly auto_approved: boolean;
+            /** Format: date-time */
+            readonly expires_at: string | null;
+            readonly is_duplicate: boolean;
+            /** Format: uuid */
+            readonly original_certificate_id: string | null;
+            readonly status: components["schemas"]["IssuedCertificateStatusEnum"];
+            /** Format: date-time */
+            readonly revoked_at: string | null;
+            readonly has_pdf: boolean;
+        };
+        /**
+         * @description * `issued` - Issued
+         *     * `revoked` - Revoked
+         * @enum {string}
+         */
+        IssuedCertificateStatusEnum: "issued" | "revoked";
         JoinedDetail: {
             employee_number: string;
         };
@@ -14692,6 +14810,17 @@ export interface components {
         };
         PaginatedHouseList: {
             data?: components["schemas"]["House"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedIssuedCertificateList: {
+            data?: components["schemas"]["IssuedCertificate"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -25584,6 +25713,34 @@ export interface operations {
             };
         };
     };
+    "generated_documents_:issue_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeat with the same key within 24 hours gets the first answer again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CertificateIssue"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedCertificate"];
+                };
+            };
+        };
+    };
     "generated_documents_:preview_retrieve": {
         parameters: {
             query?: never;
@@ -26518,6 +26675,78 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    issued_certificates_list: {
+        parameters: {
+            query?: {
+                academic_session_id?: string;
+                /**
+                 * @description The template's category, copied at issue.
+                 *
+                 *     * `bonafide` - Bonafide certificate
+                 *     * `transfer_certificate` - Transfer certificate
+                 *     * `character_certificate` - Character certificate
+                 *     * `staff_experience_letter` - Experience letter
+                 *     * `staff_appointment_letter` - Appointment letter
+                 *     * `staff_noc` - No objection certificate
+                 *     * `custom` - Custom
+                 */
+                certificate_type?: "bonafide" | "character_certificate" | "custom" | "staff_appointment_letter" | "staff_experience_letter" | "staff_noc" | "transfer_certificate";
+                issued_at__gte?: string;
+                issued_at__lte?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                staff_id?: string;
+                /**
+                 * @description * `issued` - Issued
+                 *     * `revoked` - Revoked
+                 */
+                status?: "issued" | "revoked";
+                student_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedIssuedCertificateList"];
+                };
+            };
+        };
+    };
+    issued_certificates_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this issued certificate. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedCertificate"];
+                };
             };
         };
     };

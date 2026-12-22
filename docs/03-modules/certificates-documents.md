@@ -158,6 +158,10 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 - Transfer certificate: the student has no active enrolment, and the latest one is `withdrawn`, `transferred_out` or `graduated`. They must also owe no fees: every issued invoice with a balance counts, due yet or not, and a draft invoice does not. The dues check runs only when `tc_requires_clear_dues` is on and the fees module is enabled, and its error never names the amount.
 - One active (non-revoked) certificate per (student, type, session) for uniqueness-sensitive types like transfer certificates. `custom` certificates are told apart by template code instead of type, so two custom templates can both be issued in one session, but two versions or languages of one cannot. The session is that of the student's active enrolment, else of the latest one. The rule is checked when a draft is made, for templates with `one_per_session`. Duplicates must be issued as marked duplicate copies.
 - Serial format: `{seq}` is required and can be padded to 12 digits at most. The longest serial it is expected to make must fit in 60 characters, counting a session as `2026-2027` and a sequence of 999,999. A session name can be longer than that, so issue checks the finished serial again.
+- Only an approved document can be issued. The eligibility rules above run again at that moment, so dues added or a student readmitted after the approval stop it.
+- An expiry must be in the future, and is refused on a certificate given once per session.
+- A school logo or stored signature that is set up but cannot be read refuses the issue, with the error on `logo_file_id` or `signatory_config`. A signatory with no stored signature signs by hand.
+- A refused issue uses no serial number. If two templates' formats make the same number, the issue is refused until one format changes.
 - Serial numbers are tenant-unique and gapless per sequence; verification codes globally unique and unguessable (≥ 128-bit random).
 - Approver ≠ generator; revocation requires a non-empty reason.
 
@@ -213,7 +217,9 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - `POST /api/v1/generated-documents/{id}:submit-for-approval` (`certificates.document.generate`) · `POST /api/v1/generated-documents/{id}:approve` (optional `note`) · `POST /api/v1/generated-documents/{id}:reject` (`reason`) · `POST /api/v1/generated-documents:bulk-approve` (`ids`, at most 100, and `note`; answers one `outcome` per id: `approved`, `pending_approval`, `refused`, `not_found` or `failed`). The three decisions need `certificates.certificate.approve` alone.
 - `POST /api/v1/generated-documents/{id}:reassign` (`assignee_user_id`, optional `reason`) · `GET /api/v1/generated-documents/{id}/eligible-approvers`. Both use `certificates.document.reassign`.
 - `GET /api/v1/certificate-approvals` (the documents whose current step the caller can decide, oldest first; same filters as `/generated-documents`) · `GET /api/v1/certificate-approvals/{id}` · `GET /api/v1/certificate-approvals/{id}:preview` (a draft PDF, with the same signature rule). All need `certificates.certificate.approve` alone, never the view key.
-- `GET /api/v1/issued-certificates` (filters: `type`, `student`, `staff`, `issued_at__gte`) · `POST /api/v1/generated-documents/{id}:issue` · `POST /api/v1/issued-certificates/{id}:revoke`
+- `POST /api/v1/generated-documents/{id}:issue` (`certificates.certificate.issue`; optional `expires_at`; accepts `Idempotency-Key`)
+- `GET /api/v1/issued-certificates` (filters: `certificate_type`, `status`, `student_id`, `staff_id`, `academic_session_id`, `issued_at__gte`, `issued_at__lte`, `search`) · `GET /api/v1/issued-certificates/{id}`
+- `POST /api/v1/issued-certificates/{id}:revoke` (not built yet)
 - `GET /api/v1/public/certificates:verify?code=…` — unauthenticated, rate-limited, minimal-PII response.
 - `GET/PATCH /api/v1/certificate-settings` — the default approval chain and whether a transfer certificate needs clear dues ([`tenancy.md`](../05-database/entities/tenancy.md), `tenant_settings.certificates`)
 - Issuance and revocation accept `Idempotency-Key` (api-architecture §2.5).
@@ -252,10 +258,10 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **Activation checks the content again.** A role or a signature file may have gone since the last edit.
 - **Every page that is not an original says so.** A preview prints SAMPLE across the page, a draft DRAFT and a duplicate DUPLICATE. Previews and drafts have no serial number, and `document.date` shows today at the school. On an issued document it is the issue date.
 - **Language:** the template's, or the school's when blank. Arabic, Persian, Hebrew, Pashto, Sindhi and Urdu print right to left. The API image and the CI job install `fonts-noto-core` for the Arabic and Urdu fonts.
-- **A missing image prints as a blank space** and logs a warning; it does not stop the document.
+- **A missing image prints as a blank space** in a preview and logs a warning. It stops an issue (§11).
 - **A preview shows a stored signature only to a holder of `certificates.template.update`.** Anyone else with the view key gets a "Signature on file" box in its place.
 - **Audited:** create, edit, activate, supersede and deactivate.
-- **Not built yet:** bulk generation, issue, revocation, the public check and the dashboard.
+- **Not built yet:** bulk generation, revocation, the public check and the dashboard.
 
 ### Drafts
 
@@ -291,3 +297,14 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **Notices** are sent by tasks queued once the write commits. Each person is told once each time the step is assigned, and nobody is told if the document has moved on. A rejection notice leaves out the reason, which is free text about a person.
 - **A reassignment's reason** is the step's note until the decision's own note replaces it.
 - **Audited:** submit, approve, reject and reassign. A row says whether a note or reason was given, never what it says. Submissions and decisions list the levels skipped because nobody could decide them, not those closed by a rejection.
+
+### Issuing
+
+- **Code:** `registry/`: `services.py` (issue), `numbering.py` (serials), `verification.py` (the public link) and the register's endpoints. The `:issue` route is in `documents/viewset.py`.
+- **One transaction** locks the document, checks it again, takes the serial number, writes the `issued_certificates` row and its verification route, and marks the document `issued`. The serial comes last, so other issues wait for the counter only briefly.
+- **The template version is the document's own**, even if a newer one is active by now.
+- **The default serial prefix** is `BON`, `TC`, `CHR`, `EXP`, `APT`, `NOC` or `DOC` (custom). `{session}` is the certificate's session, else the school's current one, else the year. `{year}` and the issue date are the school's local date.
+- **The session on the register** is the student's own, as in the once-per-session rule. A staff letter takes the current session.
+- **A transfer certificate** is linked to the latest completed outgoing transfer of a student whose status is `transferred`. A later certificate replaces the link. Without such a transfer it is still issued.
+- **The register does not say who revoked a certificate or why**: that needs `certificates.revocation.view`.
+- **Audited:** issue, with the certificate's id and type, whether an expiry was given and whether a transfer was linked. The verification code and the holder's name are never in an audit row.
