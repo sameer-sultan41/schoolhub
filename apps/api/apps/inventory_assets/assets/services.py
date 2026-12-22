@@ -46,6 +46,11 @@ def allocate_asset_tags(*, tenant_id: uuid.UUID, count: int) -> list[str]:
     return tags[:count]
 
 
+def lock_asset(asset: Asset) -> Asset:
+    """The asset as it stands once every earlier change to it has committed."""
+    return Asset.objects.select_for_update(no_key=True).get(pk=asset.pk)
+
+
 def assert_references_usable(
     changes: Mapping[str, Any],
     *,

@@ -60,11 +60,16 @@ class InventoryConcurrencyTestCase(APITransactionTestCase):
 
     def patch_during(self, change: Callable[[], None], url: str, body: dict):
         """The response to a PATCH that has to wait while ``change`` is uncommitted."""
+        return self._request_during(change, lambda: self.client.patch(url, body, format="json"))
+
+    def post_during(self, change: Callable[[], None], url: str, body: dict):
+        """The response to a POST that has to wait while ``change`` is uncommitted."""
+        return self._request_during(change, lambda: self.client.post(url, body, format="json"))
+
+    def _request_during(self, change: Callable[[], None], send: Callable):
         with ThreadPoolExecutor(max_workers=1) as pool:
             with tenant_atomic(self.tenant.id):
                 change()
-                contending = pool.submit(
-                    self.in_thread, lambda: self.client.patch(url, body, format="json")
-                )
+                contending = pool.submit(self.in_thread, send)
                 self.wait_until_blocked(contending)
             return contending.result(timeout=LOCK_WAIT_SECONDS)

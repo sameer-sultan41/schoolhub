@@ -9,7 +9,16 @@ import factory
 
 from apps.fees_finance.models import ExpenseCategory, LedgerAccountType
 from apps.fees_finance.tests.factories import ExpenseCategoryFactory, LedgerAccountFactory
-from apps.inventory_assets.models import Asset, AssetCategory, AssetStatus, Supplier
+from apps.inventory_assets.models import (
+    Asset,
+    AssetAssignment,
+    AssetCategory,
+    AssetStatus,
+    AssigneeType,
+    AssignmentStatus,
+    ReturnCondition,
+    Supplier,
+)
 from apps.inventory_assets.uploads import ASSET_PHOTO
 from apps.school_organization.models import Campus
 from apps.school_organization.tests.factories import (
@@ -20,7 +29,10 @@ from apps.school_organization.tests.factories import (
     grant,
     grant_default_role,
 )
-from apps.timetable.tests.factories import disable_feature, enable_feature
+from apps.staff_management.models import Staff
+from apps.staff_management.tests.factories import StaffFactory
+from apps.timetable.models import Room
+from apps.timetable.tests.factories import RoomFactory, disable_feature, enable_feature
 from core.files.models import File
 from core.files.tests.factories import FileFactory
 from core.tenancy.context import tenant_context
@@ -30,12 +42,15 @@ __all__ = [
     "AssetCategoryFactory",
     "AssetFactory",
     "CampusFactory",
+    "RoomFactory",
+    "StaffFactory",
     "SupplierFactory",
     "TenantFactory",
     "UserFactory",
     "asset",
     "asset_category",
     "asset_photo",
+    "assignment",
     "authenticate",
     "campus",
     "configure_inventory",
@@ -45,6 +60,9 @@ __all__ = [
     "expense_category",
     "grant",
     "grant_default_role",
+    "returned_assignment",
+    "room",
+    "staff_member",
     "supplier",
 ]
 
@@ -103,6 +121,46 @@ def disposed_asset(tenant, **fields) -> Asset:
         "disposal_reason": "Broken beyond repair",
     }
     return asset(tenant, status=AssetStatus.DISPOSED, **(details | fields))
+
+
+def staff_member(tenant, **fields) -> Staff:
+    """An active staff member without a user account; on a new campus unless one is given."""
+    with tenant_context(tenant.id):
+        if "campus" not in fields:
+            fields["campus"] = CampusFactory(tenant=tenant)
+        return StaffFactory(tenant=tenant, **fields)
+
+
+def room(tenant, **fields) -> Room:
+    with tenant_context(tenant.id):
+        if "campus" not in fields:
+            fields["campus"] = CampusFactory(tenant=tenant)
+        return RoomFactory(tenant=tenant, **fields)
+
+
+def assignment(tenant, **fields) -> AssetAssignment:
+    """An active assignment of a new assigned asset to new staff, unless the fields say more."""
+    if "asset" not in fields:
+        fields["asset"] = asset(tenant, status=AssetStatus.ASSIGNED)
+    if "room" in fields:
+        fields = {"assignee_type": AssigneeType.ROOM} | fields
+    elif "staff" not in fields:
+        fields["staff"] = staff_member(tenant, campus=fields["asset"].campus)
+    values = {"assignee_type": AssigneeType.STAFF, "assigned_on": datetime.date(2026, 6, 1)}
+    with tenant_context(tenant.id):
+        return AssetAssignment.objects.create(tenant=tenant, **(values | fields))
+
+
+def returned_assignment(tenant, **fields) -> AssetAssignment:
+    """A closed assignment; its asset is back in store."""
+    details = {
+        "status": AssignmentStatus.RETURNED,
+        "returned_on": datetime.date(2026, 6, 10),
+        "condition_on_return": ReturnCondition.GOOD,
+    }
+    if "asset" not in fields:
+        fields["asset"] = asset(tenant)
+    return assignment(tenant, **(details | fields))
 
 
 def asset_photo(tenant, **fields) -> File:

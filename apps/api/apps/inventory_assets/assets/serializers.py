@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+import uuid
 from decimal import Decimal
 
 from rest_framework import serializers
 
-from apps.inventory_assets.models import Asset
+from apps.inventory_assets.models import Asset, AssetAssignment, DisposalOutcome
+
+
+def _holding(asset: Asset) -> AssetAssignment | None:
+    """The active assignment the viewset prefetched; a row it did not load has no holder."""
+    holding: list[AssetAssignment] = getattr(asset, "active_assignments", [])
+    return holding[0] if holding else None
 
 
 class AssetSerializer(serializers.ModelSerializer):
@@ -27,6 +34,12 @@ class AssetSerializer(serializers.ModelSerializer):
         max_digits=12, decimal_places=2, min_value=Decimal(0), required=False, allow_null=True
     )
 
+    holder_staff_id = serializers.SerializerMethodField()
+    holder_room_id = serializers.SerializerMethodField()
+    holder_name = serializers.SerializerMethodField(
+        help_text="The staff member or room holding the asset now."
+    )
+
     class Meta:
         model = Asset
         fields = (
@@ -43,6 +56,9 @@ class AssetSerializer(serializers.ModelSerializer):
             "photo_file_id",
             "condition",
             "status",
+            "holder_staff_id",
+            "holder_room_id",
+            "holder_name",
             "disposed_on",
             "disposed_by",
             "disposal_reason",
@@ -63,3 +79,24 @@ class AssetSerializer(serializers.ModelSerializer):
         if self.instance is not None and not value:
             raise serializers.ValidationError("An asset keeps a tag; enter one.")
         return value
+
+    def get_holder_staff_id(self, asset: Asset) -> uuid.UUID | None:
+        holding = _holding(asset)
+        return holding.staff_id if holding else None
+
+    def get_holder_room_id(self, asset: Asset) -> uuid.UUID | None:
+        holding = _holding(asset)
+        return holding.room_id if holding else None
+
+    def get_holder_name(self, asset: Asset) -> str | None:
+        holding = _holding(asset)
+        return holding.holder_name if holding else None
+
+
+class AssetDisposeSerializer(serializers.Serializer):
+    outcome = serializers.ChoiceField(choices=DisposalOutcome.choices)
+    reason = serializers.CharField(max_length=1000)
+
+
+class AssetRecoverSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=1000)

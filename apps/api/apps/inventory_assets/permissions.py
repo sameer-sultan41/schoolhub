@@ -38,3 +38,11 @@ registry.register("inventory.asset.create", "Register assets.", ("store_keeper",
 registry.register(
     "inventory.asset.update", "Edit assets and move them between campuses.", ("store_keeper",)
 )
+registry.register(
+    "inventory.asset.assign", "Assign assets to staff or rooms and return them.", ("store_keeper",)
+)
+registry.register(
+    "inventory.asset.dispose",
+    "Dispose of assets, record them as lost and recover them.",
+    ("school_admin",),
+)

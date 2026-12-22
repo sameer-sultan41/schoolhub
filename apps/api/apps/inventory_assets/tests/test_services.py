@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import uuid
 from decimal import Decimal
 
@@ -10,7 +11,13 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.inventory_assets.constraints import refuse_duplicate
-from apps.inventory_assets.models import AssetStatus, SupplierStatus
+from apps.inventory_assets.models import (
+    AssetStatus,
+    AssigneeType,
+    AssignmentStatus,
+    ReturnCondition,
+    SupplierStatus,
+)
 from apps.inventory_assets.services import (
     AssetSummary,
     SupplierSummary,
@@ -22,7 +29,11 @@ from apps.inventory_assets.tests.factories import (
     TenantFactory,
     asset,
     asset_category,
+    assignment,
     disposed_asset,
+    returned_assignment,
+    room,
+    staff_member,
     supplier,
 )
 from core.api.exceptions import DomainRuleViolation
@@ -109,7 +120,7 @@ class AssetSummariesTests(TestCase):
         self.tenant = TenantFactory()
 
     def test_asset_summaries_runs_one_query_for_many_ids(self) -> None:
-        ids = [asset(self.tenant).pk for _ in range(3)]
+        ids = [assignment(self.tenant).asset_id for _ in range(3)]
 
         with tenant_context(self.tenant.id), self.assertNumQueries(1):
             found = asset_summaries(asset_ids=ids)
@@ -128,13 +139,28 @@ class AssetSummariesTests(TestCase):
         self.assertEqual(
             found,
             {
-                stored.pk: AssetSummary(stored.pk, "A-1", "Bus", "in_store", stored.campus_id),
-                disposed.pk: AssetSummary(
-                    disposed.pk, "A-2", "Van", "disposed", disposed.campus_id
+                stored.pk: AssetSummary(
+                    stored.pk, "A-1", "Bus", "in_store", stored.campus_id, None
                 ),
-                deleted.pk: AssetSummary(deleted.pk, "A-3", "Car", "in_store", deleted.campus_id),
+                disposed.pk: AssetSummary(
+                    disposed.pk, "A-2", "Van", "disposed", disposed.campus_id, None
+                ),
+                deleted.pk: AssetSummary(
+                    deleted.pk, "A-3", "Car", "in_store", deleted.campus_id, None
+                ),
             },
         )
+
+    def test_a_summary_names_the_staff_member_holding_the_asset_now(self) -> None:
+        held = assignment(self.tenant)
+        returned = returned_assignment(self.tenant)
+        in_room = assignment(self.tenant, room=room(self.tenant))
+        ids = [held.asset_id, returned.asset_id, in_room.asset_id]
+
+        with tenant_context(self.tenant.id):
+            found = asset_summaries(asset_ids=ids)
+
+        self.assertEqual([found[pk].holder_staff_id for pk in ids], [held.staff_id, None, None])
 
 
 class AssetConstraintTests(TestCase):
@@ -166,6 +192,60 @@ class AssetConstraintTests(TestCase):
                 asset(self.tenant, asset_tag=tag)
 
         asset(TenantFactory(), asset_tag="A-1")
+
+
+class AssignmentConstraintTests(TestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.tenant = TenantFactory()
+
+    def assert_violates(self, constraint: str, make, **fields) -> None:
+        with (
+            self.subTest(constraint, **fields),
+            self.assertRaisesRegex(IntegrityError, constraint),
+            transaction.atomic(),
+        ):
+            make(self.tenant, **fields)
+
+    def test_the_database_allows_one_active_assignment_per_asset(self) -> None:
+        row = asset(self.tenant, status=AssetStatus.ASSIGNED)
+        returned_assignment(self.tenant, asset=row)
+        returned_assignment(self.tenant, asset=row)
+        assignment(self.tenant, asset=row)
+
+        self.assert_violates("asset_assignments_active_unique", assignment, asset=row)
+
+    def test_the_database_wants_the_one_holder_the_type_names(self) -> None:
+        teacher, lab = staff_member(self.tenant), room(self.tenant)
+        staff, in_room = AssigneeType.STAFF, AssigneeType.ROOM
+        for fields in (
+            {"assignee_type": staff, "staff": None},
+            {"assignee_type": staff, "staff": teacher, "room": lab},
+            {"assignee_type": in_room, "staff": teacher, "room": lab},
+            {"assignee_type": in_room, "staff": teacher},
+        ):
+            self.assert_violates("asset_assignments_one_holder", assignment, **fields)
+
+        assignment(self.tenant, staff=teacher)
+        assignment(self.tenant, room=lab)
+
+    def test_the_database_wants_return_details_on_a_returned_row_only(self) -> None:
+        name = "asset_assignments_return_matches_status"
+        self.assert_violates(name, returned_assignment, returned_on=None)
+        self.assert_violates(name, returned_assignment, condition_on_return="")
+        self.assert_violates(name, returned_assignment, status=AssignmentStatus.ACTIVE)
+        self.assert_violates(name, assignment, condition_on_return=ReturnCondition.GOOD)
+
+    def test_the_database_refuses_dates_before_the_assignment(self) -> None:
+        given = datetime.date(2026, 6, 5)
+        before = datetime.date(2026, 6, 4)
+        cases = (
+            ("asset_assignments_due_after_assigned", assignment, "due_back_on"),
+            ("asset_assignments_returned_after_assigned", returned_assignment, "returned_on"),
+        )
+        for constraint, make, field in cases:
+            self.assert_violates(constraint, make, assigned_on=given, **{field: before})
+            make(self.tenant, assigned_on=given, **{field: given})
 
 
 class DepreciationRateConstraintTests(TestCase):

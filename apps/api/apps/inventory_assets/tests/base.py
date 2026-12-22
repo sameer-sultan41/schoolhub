@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from rest_framework.test import APITestCase
 
-from apps.inventory_assets.models import Asset
+from apps.inventory_assets.models import Asset, AssetAssignment
 from apps.inventory_assets.tests.factories import (
     TenantFactory,
     UserFactory,
@@ -26,6 +26,7 @@ SETTINGS_URL = "/api/v1/inventory/settings"
 SUPPLIERS_URL = "/api/v1/suppliers"
 ASSET_CATEGORIES_URL = "/api/v1/asset-categories"
 ASSETS_URL = "/api/v1/assets"
+ASSET_ASSIGNMENTS_URL = "/api/v1/asset-assignments"
 
 
 class InventoryAPITestCase(APITestCase):
@@ -89,3 +90,11 @@ class AssetTestCase(InventoryAPITestCase):
     def stored(self, row: Asset) -> Asset:
         with tenant_context(self.tenant.id):
             return Asset.objects.get(pk=row.pk)
+
+    def act(self, row: Asset, action: str, **body):
+        """`POST /assets/{id}:{action}`."""
+        return self.client.post(f"{ASSETS_URL}/{row.pk}:{action}", body, format="json")
+
+    def assignments_of(self, row: Asset) -> list[AssetAssignment]:
+        with tenant_context(self.tenant.id):
+            return list(AssetAssignment.objects.filter(asset=row))

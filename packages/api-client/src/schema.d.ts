@@ -1265,6 +1265,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Who holds, and has held, each asset. `POST /assets/{id}:assign` adds a row. */
+        get: operations["asset_assignments_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset-assignments/{id}:return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Return an asset
+         * @description `POST /asset-assignments/{id}:return` — the item is back, in this condition.
+         */
+        post: operations["asset_assignments_:return_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/asset-categories": {
         parameters: {
             query?: never;
@@ -1351,6 +1388,86 @@ export interface paths {
         get: operations["assets_photo_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{id}:assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign an asset to a staff member or a room
+         * @description `POST /assets/{id}:assign` — the holder's custody starts.
+         */
+        post: operations["assets_:assign_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{id}:dispose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispose of an asset, or record it as lost
+         * @description `POST /assets/{id}:dispose` — disposal is final; a lost asset can be recovered.
+         */
+        post: operations["assets_:dispose_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{id}:recover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a lost asset back in store
+         * @description `POST /assets/{id}:recover` — the audit entry keeps the reason.
+         */
+        post: operations["assets_:recover_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets:bulk-assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign up to 100 assets to one staff member or room
+         * @description `POST /assets:bulk-assign` — every asset is assigned, or none is.
+         */
+        post: operations["assets:bulk_assign_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12357,6 +12474,12 @@ export interface components {
             photo_file_id?: string | null;
             condition?: components["schemas"]["AssetConditionEnum"];
             readonly status: components["schemas"]["AssetStatusEnum"];
+            /** Format: uuid */
+            readonly holder_staff_id: string | null;
+            /** Format: uuid */
+            readonly holder_room_id: string | null;
+            /** @description The staff member or room holding the asset now. */
+            readonly holder_name: string | null;
             /** Format: date */
             readonly disposed_on: string | null;
             /**
@@ -12369,6 +12492,86 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        /** @description The holder and dates of a handover; `services` checks them. */
+        AssetAssign: {
+            /**
+             * Format: uuid
+             * @description Give either this or `room_id`.
+             */
+            staff_id?: string | null;
+            /**
+             * Format: uuid
+             * @description A room on the asset's campus.
+             */
+            room_id?: string | null;
+            /**
+             * Format: date
+             * @description Not in the future.
+             */
+            assigned_on: string;
+            /** Format: date */
+            due_back_on?: string | null;
+        };
+        /**
+         * @description * `staff` - Staff
+         *     * `room` - Room
+         * @enum {string}
+         */
+        AssetAssigneeTypeEnum: "staff" | "room";
+        AssetAssignment: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly asset_id: string;
+            readonly asset_tag: string;
+            readonly asset_name: string;
+            readonly assignee_type: components["schemas"]["AssetAssigneeTypeEnum"];
+            /** Format: uuid */
+            readonly staff_id: string | null;
+            /** Format: uuid */
+            readonly room_id: string | null;
+            /** @description The staff member or room. */
+            readonly holder_name: string;
+            /** Format: date */
+            readonly assigned_on: string;
+            /** Format: date */
+            readonly due_back_on: string | null;
+            /** Format: date */
+            readonly returned_on: string | null;
+            readonly condition_on_return: components["schemas"]["AssetReturnConditionEnum"];
+            readonly status: components["schemas"]["AssetAssignmentStatusEnum"];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `active` - Active
+         *     * `returned` - Returned
+         * @enum {string}
+         */
+        AssetAssignmentStatusEnum: "active" | "returned";
+        /** @description The holder and dates of a handover; `services` checks them. */
+        AssetBulkAssign: {
+            /**
+             * Format: uuid
+             * @description Give either this or `room_id`.
+             */
+            staff_id?: string | null;
+            /**
+             * Format: uuid
+             * @description A room on the asset's campus.
+             */
+            room_id?: string | null;
+            /**
+             * Format: date
+             * @description Not in the future.
+             */
+            assigned_on: string;
+            /** Format: date */
+            due_back_on?: string | null;
+            asset_ids: string[];
         };
         AssetCategory: {
             /** Format: uuid */
@@ -12398,6 +12601,35 @@ export interface components {
          * @enum {string}
          */
         AssetConditionEnum: "new" | "good" | "fair" | "poor" | "broken";
+        /**
+         * @description * `disposed` - Disposed
+         *     * `lost` - Lost
+         * @enum {string}
+         */
+        AssetDisposalOutcomeEnum: "disposed" | "lost";
+        AssetDispose: {
+            outcome: components["schemas"]["AssetDisposalOutcomeEnum"];
+            reason: string;
+        };
+        AssetRecover: {
+            reason: string;
+        };
+        AssetReturn: {
+            /**
+             * Format: date
+             * @description Not in the future.
+             */
+            returned_on: string;
+            condition: components["schemas"]["AssetReturnConditionEnum"];
+        };
+        /**
+         * @description * `good` - Good
+         *     * `fair` - Fair
+         *     * `poor` - Poor
+         *     * `broken` - Broken
+         * @enum {string}
+         */
+        AssetReturnConditionEnum: "good" | "fair" | "poor" | "broken";
         /**
          * @description * `in_store` - In store
          *     * `assigned` - Assigned
@@ -16464,6 +16696,17 @@ export interface components {
                 };
             };
         };
+        PaginatedAssetAssignmentList: {
+            data?: components["schemas"]["AssetAssignment"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedAssetCategoryList: {
             data?: components["schemas"]["AssetCategory"][];
             meta?: {
@@ -17579,6 +17822,12 @@ export interface components {
             photo_file_id?: string | null;
             condition?: components["schemas"]["AssetConditionEnum"];
             readonly status?: components["schemas"]["AssetStatusEnum"];
+            /** Format: uuid */
+            readonly holder_staff_id?: string | null;
+            /** Format: uuid */
+            readonly holder_room_id?: string | null;
+            /** @description The staff member or room holding the asset now. */
+            readonly holder_name?: string | null;
             /** Format: date */
             readonly disposed_on?: string | null;
             /**
@@ -24042,6 +24291,83 @@ export interface operations {
             };
         };
     };
+    asset_assignments_list: {
+        parameters: {
+            query?: {
+                asset_id?: string;
+                /**
+                 * @description * `staff` - Staff
+                 *     * `room` - Room
+                 */
+                assignee_type?: "room" | "staff";
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description Not returned, and due back before today. */
+                overdue?: boolean;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                room_id?: string;
+                /** @description A search term. */
+                search?: string;
+                staff_id?: string;
+                /**
+                 * @description * `active` - Active
+                 *     * `returned` - Returned
+                 */
+                status?: "active" | "returned";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAssetAssignmentList"];
+                };
+            };
+        };
+    };
+    "asset_assignments_:return_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetReturn"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssetReturn"];
+                "multipart/form-data": components["schemas"]["AssetReturn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAssignment"];
+                };
+            };
+            /** @description Already returned, or a date that is not possible. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     asset_categories_list: {
         parameters: {
             query?: {
@@ -24150,6 +24476,8 @@ export interface operations {
             query?: {
                 asset_category_id?: string;
                 campus_id?: string;
+                /** @description Held now by this staff member. */
+                holder_staff_id?: string;
                 /** @description No serial number yet, and neither disposed nor lost. */
                 needs_details?: boolean;
                 /** @description Which field to use when ordering the results. */
@@ -24158,6 +24486,8 @@ export interface operations {
                 page?: number;
                 /** @description Number of results to return per page. */
                 page_size?: number;
+                /** @description Held now by this room. */
+                room_id?: string;
                 /** @description A search term. */
                 search?: string;
                 /**
@@ -24282,6 +24612,140 @@ export interface operations {
             };
             /** @description No such asset, or it has no photo. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "assets_:assign_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetAssign"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssetAssign"];
+                "multipart/form-data": components["schemas"]["AssetAssign"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAssignment"];
+                };
+            };
+            /** @description Not in store, or a holder or date is refused. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "assets_:dispose_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetDispose"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssetDispose"];
+                "multipart/form-data": components["schemas"]["AssetDispose"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
+                };
+            };
+            /** @description Its status does not allow this outcome. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "assets_:recover_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetRecover"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssetRecover"];
+                "multipart/form-data": components["schemas"]["AssetRecover"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
+                };
+            };
+            /** @description The asset is not lost. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "assets:bulk_assign_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetBulkAssign"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssetBulkAssign"];
+                "multipart/form-data": components["schemas"]["AssetBulkAssign"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAssignment"][];
+                };
+            };
+            /** @description One asset is refused, so none was assigned. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

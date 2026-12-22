@@ -15,12 +15,16 @@ from apps.inventory_assets.tests.factories import (
     asset,
     asset_category,
     asset_photo,
+    assignment,
     authenticate,
     campus,
     disable_feature,
     disposed_asset,
     grant,
     grant_default_role,
+    returned_assignment,
+    room,
+    staff_member,
     supplier,
 )
 from core.files.models import FileStatus
@@ -103,7 +107,7 @@ class AssetTests(AssetTestCase):
         )
 
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertNotIn("holder_staff_id", response.json()["data"])
+        self.assertIsNone(response.json()["data"]["holder_staff_id"])
         stored = self.stored(row)
         self.assertEqual(stored.name, "Renamed")
         self.assertEqual(
@@ -244,12 +248,14 @@ class AssetTests(AssetTestCase):
                 self.assertEqual(self.names(self.client.get(ASSETS_URL, params)), expected)
 
     def add_full_asset(self) -> None:
-        asset(
+        row = asset(
             self.tenant,
+            status=AssetStatus.ASSIGNED,
             asset_category=asset_category(self.tenant),
             supplier=supplier(self.tenant),
             photo_file=asset_photo(self.tenant),
         )
+        assignment(self.tenant, asset=row)
 
     def list_query_count(self, rows: int) -> int:
         with CaptureQueriesContext(connection) as queries:
@@ -264,6 +270,48 @@ class AssetTests(AssetTestCase):
             self.add_full_asset()
 
         self.assertEqual(self.list_query_count(4), one)
+
+    def test_list_and_detail_show_the_holder_now(self) -> None:
+        teacher = staff_member(self.tenant, first_name="Sana", last_name="Khan")
+        lab = room(self.tenant, name="Lab")
+        with_staff = asset(self.tenant, asset_tag="A-1", status=AssetStatus.ASSIGNED)
+        returned_assignment(self.tenant, asset=with_staff, room=lab)
+        assignment(self.tenant, asset=with_staff, staff=teacher)
+        with_room = asset(self.tenant, asset_tag="A-2", status=AssetStatus.ASSIGNED)
+        assignment(self.tenant, asset=with_room, room=lab)
+        in_store = asset(self.tenant, asset_tag="A-3")
+        returned_assignment(self.tenant, asset=in_store, staff=teacher)
+        expected = [
+            (with_staff, (str(teacher.pk), None, "Sana Khan")),
+            (with_room, (None, str(lab.pk), "Lab")),
+            (in_store, (None, None, None)),
+        ]
+
+        def holder(data: dict) -> tuple:
+            return data["holder_staff_id"], data["holder_room_id"], data["holder_name"]
+
+        listed = self.client.get(ASSETS_URL).json()["data"]
+        self.assertEqual([holder(data) for data in listed], [held for _, held in expected])
+        for row, held in expected:
+            with self.subTest(row.asset_tag):
+                detail = self.client.get(f"{ASSETS_URL}/{row.pk}").json()["data"]
+                self.assertEqual(holder(detail), held)
+
+    def test_holder_filters_match_the_holder_now_only(self) -> None:
+        teacher, lab = staff_member(self.tenant), room(self.tenant)
+        for field, holder in (("holder_staff_id", {"staff": teacher}), ("room_id", {"room": lab})):
+            with self.subTest(field):
+                held = asset(self.tenant, name=f"Held {field}", status=AssetStatus.ASSIGNED)
+                assignment(self.tenant, asset=held, **holder)
+                # Held before by this holder, and now by another.
+                passed_on = asset(self.tenant, status=AssetStatus.ASSIGNED)
+                returned_assignment(self.tenant, asset=passed_on, **holder)
+                assignment(self.tenant, asset=passed_on)
+
+                (value,) = holder.values()
+                response = self.client.get(ASSETS_URL, {field: str(value.pk)})
+
+                self.assertEqual(self.names(response), [f"Held {field}"])
 
     def test_there_is_no_delete(self) -> None:
         row = asset(self.tenant)
