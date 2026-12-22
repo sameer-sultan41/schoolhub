@@ -11,6 +11,7 @@ import {
   FORM_SCHEMA_MAX_FIELDS,
   SELECT_FIELD_TYPE,
   utf8JsonSize,
+  ADMISSION_FORM_FIELD_KEY,
 } from "@/services/shared/admissions-form";
 import { CAMPAIGN_NAME_MAX } from "./campaigns-constant";
 import { splitOptions, toFormSchema } from "./campaigns-helper";
@@ -58,7 +59,7 @@ export const CAMPAIGN_FORM_MESSAGE_KEYS: CampaignFormMessages = {
 function createFormFieldSchema(messages: CampaignFormMessages) {
   return z
     .object({
-      key: z.string().trim().regex(Regex.ADMISSION_FORM_FIELD_KEY, messages.keyInvalid),
+      key: z.string().trim().regex(ADMISSION_FORM_FIELD_KEY, messages.keyInvalid),
       label: z
         .string()
         .trim()
