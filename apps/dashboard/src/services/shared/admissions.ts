@@ -1,4 +1,4 @@
-import type { QueryParams } from "@schoolhub/api-client";
+import { MAX_PAGE_SIZE, type QueryParams } from "@schoolhub/api-client";
 
 /**
  * What the admissions domains share. Each keeps its own five files (ADR-0019) and builds on
@@ -7,6 +7,10 @@ import type { QueryParams } from "@schoolhub/api-client";
  */
 
 export const ADMISSIONS_QUERY_MODULE = "admissions";
+
+/** One page that holds everything an application's own lists (documents, interviews,
+ * decisions) can contain: the API's largest page size. */
+export const ADMISSIONS_CHILD_PAGE_SIZE = MAX_PAGE_SIZE;
 
 /** The list parameters every admissions list takes (`PageNumberPagination`, `?search=`). */
 export interface AdmissionsListQuery {

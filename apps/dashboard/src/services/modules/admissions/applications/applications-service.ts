@@ -5,12 +5,14 @@ import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import { readDuplicateIds, toApplicationQueryParams } from "./applications-helper";
 import type {
+  ApplicationDetailRecord,
   ApplicationInput,
   ApplicationQuery,
   ApplicationRecord,
   ApplicationUpdateInput,
   IssuedToken,
   ReviewApplicationInput,
+  SubmitApplicationInput,
   SubmittedApplication,
   WithdrawApplicationInput,
 } from "./applications-type";
@@ -27,8 +29,8 @@ export async function fetchApplicationPage(
   });
 }
 
-export async function fetchApplication(id: string): Promise<ApplicationRecord> {
-  const { data } = await apiClient.get<ApplicationRecord>(paths.detail(id));
+export async function fetchApplication(id: string): Promise<ApplicationDetailRecord> {
+  const { data } = await apiClient.get<ApplicationDetailRecord>(paths.detail(id));
   return data;
 }
 
@@ -46,9 +48,13 @@ export async function updateApplication(
   return data;
 }
 
-/** `draft -> submitted`, with any duplicates the server flags. */
-export async function submitApplication(id: string): Promise<SubmittedApplication> {
-  const { data, meta } = await apiClient.post<ApplicationRecord>(paths.submit(id));
+/** `draft -> submitted`, with any duplicates the server flags. A late override sends its
+ * reason. */
+export async function submitApplication(
+  id: string,
+  input: SubmitApplicationInput = {},
+): Promise<SubmittedApplication> {
+  const { data, meta } = await apiClient.post<ApplicationRecord>(paths.submit(id), input);
   return { application: data, duplicateIds: readDuplicateIds(meta) };
 }
 

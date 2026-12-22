@@ -66,6 +66,7 @@ export function LeadStageDialog({ open, onOpenChange, record }: LeadStageDialogP
     defaultValues: leadToStageValues(record),
   });
   const stage = useWatch({ control: form.control, name: "stage" });
+  const { dirtyFields } = form.formState;
   const followUpOnly = isFollowUpOnlyLead(record);
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
@@ -73,7 +74,7 @@ export function LeadStageDialog({ open, onOpenChange, record }: LeadStageDialogP
     mutationFn: (values: LeadStageValues) =>
       Services.leads.updateLead(
         record.id,
-        followUpOnly ? buildLeadFollowUpInput(values) : buildLeadStageInput(values),
+        followUpOnly ? buildLeadFollowUpInput(values) : buildLeadStageInput(values, dirtyFields),
       ),
     knownFields: LEAD_STAGE_ERROR_FIELDS,
     onSuccess: () => {

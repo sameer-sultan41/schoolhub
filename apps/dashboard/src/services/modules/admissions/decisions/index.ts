@@ -23,6 +23,7 @@ export type {
   AdmissionDecisionOutcome,
   AdmissionDecisionQuery,
   AdmissionDecisionRecord,
+  AdmissionDecisionRow,
   AdmissionDecisionStatus,
   ApproveDecisionInput,
   DraftDecisionInput,

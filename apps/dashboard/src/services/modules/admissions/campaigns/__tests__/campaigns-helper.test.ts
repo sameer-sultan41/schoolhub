@@ -6,11 +6,13 @@ import {
 
 import {
   buildCampaignInput,
+  buildCampaignUpdateInput,
   campaignErrorFields,
   canPublishCampaign,
   defaultCampaignFormValues,
   emptyFormField,
   formSchemaToRows,
+  hasDirty,
   isCampaignLive,
   recordToCampaignFormValues,
 } from "../campaigns-helper";
@@ -182,6 +184,71 @@ describe("campaigns-helper", () => {
 
     it("accepts the same form in ASCII", () => {
       expect(campaignFormSchema.safeParse(formWithLabels("b")).success).toBe(true);
+    });
+  });
+});
+
+describe("dirty-only campaign update", () => {
+  const values = recordToCampaignFormValues(campaignRecord());
+
+  it("hasDirty is true for a flag, or a nested object or array holding one, and false otherwise", () => {
+    expect(hasDirty(true)).toBe(true);
+    expect(hasDirty([undefined, { label: true }])).toBe(true);
+    expect(hasDirty({ fields: [{ key: false }, { label: true }] })).toBe(true);
+    expect(hasDirty(false)).toBe(false);
+    expect(hasDirty(undefined)).toBe(false);
+    expect(hasDirty({ fields: [{ key: false }, undefined] })).toBe(false);
+    expect(hasDirty([])).toBe(false);
+  });
+
+  it("sends only the changed top-level fields, trimmed and typed as create sends them", () => {
+    expect(
+      buildCampaignUpdateInput(
+        { ...values, name: " Intake ", seats_target: "50" },
+        { name: true, seats_target: true },
+      ),
+    ).toEqual({ name: "Intake", seats_target: 50 });
+  });
+
+  it("sends nothing when nothing is dirty", () => {
+    expect(buildCampaignUpdateInput(values, {})).toEqual({});
+    expect(buildCampaignUpdateInput(values, { form_schema: { fields: [{ key: false }] } })).toEqual(
+      {},
+    );
+  });
+
+  it("sends the whole form_schema when any one row changed", () => {
+    const edited = {
+      ...values,
+      form_schema: {
+        fields: [
+          ...values.form_schema.fields.map((field) => ({ ...field, label: "School before" })),
+          {
+            key: "religion",
+            label: "Religion",
+            type: "text" as const,
+            required: false,
+            options: "",
+          },
+        ],
+      },
+    };
+    expect(
+      buildCampaignUpdateInput(edited, { form_schema: { fields: [{ label: true }] } }),
+    ).toEqual({
+      form_schema: {
+        fields: [
+          { key: "previous_school", label: "School before", type: "text", required: false },
+          { key: "religion", label: "Religion", type: "text", required: false },
+        ],
+      },
+    });
+  });
+
+  it("sends a list whole once one entry is dirty, and leaves an untouched one out", () => {
+    const changed = { ...values, target_class_ids: ["class-1"], required_documents: [] };
+    expect(buildCampaignUpdateInput(changed, { target_class_ids: [true] })).toEqual({
+      target_class_ids: ["class-1"],
     });
   });
 });

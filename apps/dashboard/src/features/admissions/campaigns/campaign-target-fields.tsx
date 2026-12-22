@@ -116,7 +116,11 @@ export function CampaignTargetFields({ form }: { form: UseFormReturn<CampaignFor
         hint={t("campaigns.form.targetClassesHint")}
         options={classesQuery.data ?? []}
         emptyText={t("campaigns.form.noClasses")}
-        unlistedName={(id) => t("campaigns.form.inactiveClass", { name: classNames.get(id) ?? id })}
+        unlistedName={(id) =>
+          allClassesQuery.isPending
+            ? t("campaigns.form.classLoading")
+            : t("campaigns.form.inactiveClass", { name: classNames.get(id) ?? id })
+        }
       />
       <ChecklistField
         form={form}

@@ -138,4 +138,12 @@ describe("MENU_SIDEBAR's Admissions group", () => {
       ],
     );
   });
+
+  it("lists Applications for a holder of application.view", () => {
+    const admissions = filterMenuByAccess(MENU_SIDEBAR, buildUser(["admissions.application.view"]));
+
+    expect(
+      admissionsGroup(admissions)?.children?.map((child) => [child.title, child.path]),
+    ).toEqual([["Applications", Paths.ADMISSIONS_APPLICATIONS]]);
+  });
 });

@@ -13,6 +13,7 @@ export function useAdmissionsFormMessages() {
       required: tCommon("requiredField"),
       tooLong: t("formErrors.tooLong"),
       emailInvalid: t("formErrors.emailInvalid"),
+      scoreInvalid: t("interviews.record.scoreInvalid"),
       lostReasonRequired: t("leads.stage.lostReasonRequired"),
       submitFailed: tCommon("submitFailed"),
     }),

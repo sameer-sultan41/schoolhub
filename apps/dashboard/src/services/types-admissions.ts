@@ -31,6 +31,7 @@ export type {
 } from "./modules/admissions/leads";
 export type {
   ApplicationChannel,
+  ApplicationDetailRecord,
   ApplicationInput,
   ApplicationQuery,
   ApplicationRecord,
@@ -38,6 +39,7 @@ export type {
   ApplicationUpdateInput,
   IssuedToken,
   ReviewApplicationInput,
+  SubmitApplicationInput,
   SubmittedApplication,
   WithdrawApplicationInput,
 } from "./modules/admissions/applications";
@@ -55,6 +57,7 @@ export type {
   InterviewQuery,
   InterviewRecommendation,
   InterviewRecord,
+  InterviewRow,
   InterviewStatus,
   RecordInterviewResultInput,
   RescheduleInterviewInput,
@@ -64,6 +67,7 @@ export type {
   AdmissionDecisionOutcome,
   AdmissionDecisionQuery,
   AdmissionDecisionRecord,
+  AdmissionDecisionRow,
   AdmissionDecisionStatus,
   ApproveDecisionInput,
   DraftDecisionInput,
@@ -71,3 +75,11 @@ export type {
   GuardianCandidate,
   ReturnDecisionInput,
 } from "./modules/admissions/decisions";
+export type {
+  AdmissionReportFormValues,
+  AdmissionReportKind,
+  AdmissionReportKindFields,
+  AdmissionReportQuery,
+  AdmissionReportRowOf,
+  AdmissionReportRun,
+} from "./modules/admissions/reports";

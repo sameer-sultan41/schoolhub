@@ -7,6 +7,7 @@ import { toDecisionQueryParams } from "./decisions-helper";
 import type {
   AdmissionDecisionQuery,
   AdmissionDecisionRecord,
+  AdmissionDecisionRow,
   ApproveDecisionInput,
   DraftDecisionInput,
   EnrollApplicantInput,
@@ -21,14 +22,14 @@ const paths = endpoints.admissions.decisions;
 
 export async function fetchDecisionPage(
   query: AdmissionDecisionQuery = {},
-): Promise<Page<AdmissionDecisionRecord>> {
-  return fetchPage<AdmissionDecisionRecord>(apiClient, paths.list, {
+): Promise<Page<AdmissionDecisionRow>> {
+  return fetchPage<AdmissionDecisionRow>(apiClient, paths.list, {
     query: toDecisionQueryParams(query),
   });
 }
 
-export async function fetchDecision(id: string): Promise<AdmissionDecisionRecord> {
-  const { data } = await apiClient.get<AdmissionDecisionRecord>(paths.detail(id));
+export async function fetchDecision(id: string): Promise<AdmissionDecisionRow> {
+  const { data } = await apiClient.get<AdmissionDecisionRow>(paths.detail(id));
   return data;
 }
 

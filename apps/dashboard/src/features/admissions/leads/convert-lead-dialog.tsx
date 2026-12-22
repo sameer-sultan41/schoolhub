@@ -17,7 +17,7 @@ import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { useCampuses, useClasses } from "@/hooks/use-reference-data";
 import { queryKeys } from "@/lib/query-client";
-import { Services, type LeadRecord } from "@/services";
+import { Services, type AdmissionCampaignRecord, type LeadRecord } from "@/services";
 import {
   CAMPAIGNS_RESOURCE,
   OPEN_CAMPAIGNS_QUERY,
@@ -34,6 +34,12 @@ export interface ConvertLeadDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   record: LeadRecord;
+}
+
+/** A campaign with no campus of its own, which leaves the application's campus to pick. */
+function isSchoolWide(campaigns: readonly AdmissionCampaignRecord[], id: string): boolean {
+  const campaign = campaigns.find((item) => item.id === id);
+  return campaign !== undefined && !campaign.campus_id;
 }
 
 /**
@@ -60,18 +66,22 @@ export function ConvertLeadDialog({ open, onOpenChange, record }: ConvertLeadDia
   const campusesQuery = useCampuses({ isActive: true });
   const classesQuery = useClasses({ isActive: true, enabled: needsClass });
 
-  const schema = useMemo(
-    () => createConvertLeadSchema(messages, { classId: needsClass, applicantDob: needsDob }),
-    [messages, needsClass, needsDob],
-  );
+  // A school-wide campaign leaves the campus to pick, so the schema is rebuilt per submit from
+  // the campaign then chosen.
   const form = useForm<ConvertLeadValues>({
-    resolver: zodResolver(schema),
+    resolver: (values, context, options) =>
+      zodResolver(
+        createConvertLeadSchema(messages, {
+          classId: needsClass,
+          applicantDob: needsDob,
+          needsCampus: isSchoolWide(campaigns, values.admission_campaign_id),
+        }),
+      )(values, context, options),
     defaultValues: { admission_campaign_id: "", campus_id: "", class_id: "", applicant_dob: "" },
   });
   const campaignId = useWatch({ control: form.control, name: "admission_campaign_id" });
-  const campaign = campaigns.find((item) => item.id === campaignId);
   // A campaign tied to a campus decides it; only a school-wide one leaves it to pick.
-  const needsCampus = campaign !== undefined && !campaign.campus_id;
+  const needsCampus = isSchoolWide(campaigns, campaignId);
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,

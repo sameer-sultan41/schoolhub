@@ -36,10 +36,11 @@ export const leadStageSchema = createLeadStageSchema(LEAD_FORM_MESSAGE_KEYS);
 export type LeadStageValues = z.infer<typeof leadStageSchema>;
 
 /** What `:convert` needs besides the lead: the class and date of birth only when the lead
- * lacks them. `campus_id` `""` leaves the campus to the campaign. */
+ * lacks them. `campus_id` `""` leaves the campus to a campaign tied to one; `needsCampus` (a
+ * school-wide campaign) makes it required. */
 export function createConvertLeadSchema(
   messages: LeadFormMessages,
-  needs: { classId: boolean; applicantDob: boolean },
+  needs: { classId: boolean; applicantDob: boolean; needsCampus?: boolean },
 ) {
   return z
     .object({
@@ -51,6 +52,9 @@ export function createConvertLeadSchema(
     .superRefine((values, ctx) => {
       if (needs.classId && values.class_id === "") {
         ctx.addIssue({ code: "custom", path: ["class_id"], message: messages.required });
+      }
+      if (needs.needsCampus === true && values.campus_id === "") {
+        ctx.addIssue({ code: "custom", path: ["campus_id"], message: messages.required });
       }
       if (needs.applicantDob && !Regex.ISO_DATE.test(values.applicant_dob)) {
         ctx.addIssue({ code: "custom", path: ["applicant_dob"], message: messages.required });

@@ -770,7 +770,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedAdmissionDecisionList'
+                $ref: '#/components/schemas/PaginatedAdmissionDecisionWithActionsList'
           description: ''
     post:
       operationId: admission_decisions_create
@@ -887,7 +887,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AdmissionDecision'
+                $ref: '#/components/schemas/AdmissionDecisionWithActions'
           description: ''
   /api/v1/admission-decisions/{id}/guardian-candidates:
     get:
@@ -2037,7 +2037,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Application'
+                $ref: '#/components/schemas/ApplicationDetail'
           description: ''
     patch:
       operationId: applications_partial_update
@@ -2169,8 +2169,11 @@ paths:
   /api/v1/applications/{id}:submit:
     post:
       operationId: applications_:submit_create
-      description: '`POST /applications/{id}:submit` — `draft → submitted`; duplicates
-        in `meta`.'
+      description: |-
+        `POST /applications/{id}:submit` — `draft → submitted`; duplicates in `meta`.
+
+        A late submit by a `campaign.update` holder needs `override_reason`, kept in the
+        `late_override` audit entry; anyone else is refused for the campaign, as before.
       parameters:
       - in: path
         name: id
@@ -2180,6 +2183,17 @@ paths:
         required: true
       tags:
       - applications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitApplication'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SubmitApplication'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubmitApplication'
       security:
       - jwtAuth: []
       responses:
@@ -9196,7 +9210,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedInterviewList'
+                $ref: '#/components/schemas/PaginatedInterviewWithActionsList'
           description: ''
     post:
       operationId: interviews_create
@@ -9313,7 +9327,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Interview'
+                $ref: '#/components/schemas/InterviewWithActions'
           description: ''
   /api/v1/interviews/{id}:cancel:
     post:
@@ -23587,6 +23601,127 @@ components:
         * `approved` - Approved
         * `returned` - Returned
         * `superseded` - Superseded
+    AdmissionDecisionWithActions:
+      type: object
+      description: |-
+        The list and detail rows: the decision plus what the requesting user may do next.
+
+        Not the base serializer's job: the audit trail snapshots that one, and a viewer-specific
+        field would put the writer's own view in every entry.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        application_id:
+          type: string
+          format: uuid
+          readOnly: true
+        application_no:
+          type: string
+          readOnly: true
+        applicant_name:
+          type: string
+          readOnly: true
+        admission_campaign_id:
+          type: string
+          format: uuid
+          readOnly: true
+        class_id:
+          type: string
+          format: uuid
+          readOnly: true
+        decision:
+          allOf:
+          - $ref: '#/components/schemas/AdmissionDecisionOutcomeEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AdmissionDecisionStatusEnum'
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        offer_expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        offer_confirmed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        seat_override_reason:
+          type: string
+          readOnly: true
+          description: Why an accept beyond seats_target was approved.
+        waitlist_position:
+          type: integer
+          readOnly: true
+          nullable: true
+          description: Ordered within (campaign, class) when waitlisted.
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        decided_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id); the approver, never created_by.
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        enrolled_student_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        enrolled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        allowed_actions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - admission_campaign_id
+      - allowed_actions
+      - applicant_name
+      - application_id
+      - application_no
+      - class_id
+      - created_at
+      - created_by
+      - decided_at
+      - decided_by
+      - decision
+      - enrolled_at
+      - enrolled_student_id
+      - id
+      - offer_confirmed_at
+      - offer_expires_at
+      - reason
+      - seat_override_reason
+      - status
+      - updated_at
+      - waitlist_position
     AdmissionReportQuery:
       type: object
       description: |-
@@ -23941,6 +24076,123 @@ components:
       - review_notes
       - reviewed_by
       - status
+      - submitted_at
+      - submitted_via
+      - updated_at
+    ApplicationDetail:
+      type: object
+      description: |-
+        `GET /applications/{id}`: the row plus what the page may offer, computed server-side.
+
+        Not on the list: `missing` reads the documents, so it costs a query per row.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        application_no:
+          type: string
+          readOnly: true
+          description: From the tenant sequence.
+        admission_campaign_id:
+          type: string
+          format: uuid
+        lead_id:
+          type: string
+          format: uuid
+          readOnly: true
+        applicant_name:
+          type: string
+          maxLength: 160
+        applicant_dob:
+          type: string
+          format: date
+        applicant_gender:
+          type: string
+          maxLength: 20
+        guardian_name:
+          type: string
+          maxLength: 160
+        guardian_phone:
+          type: string
+          maxLength: 30
+        guardian_email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 160
+          - type: string
+            maxLength: 0
+        class_id:
+          type: string
+          format: uuid
+        campus_id:
+          type: string
+          format: uuid
+          nullable: true
+        form_data: {}
+        submitted_via:
+          allOf:
+          - $ref: '#/components/schemas/SubmittedViaEnum'
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ApplicationStatusEnum'
+          readOnly: true
+        submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        reviewed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id).
+        review_notes:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        allowed_actions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        missing:
+          type: array
+          items:
+            type: string
+          description: 'What a decision still needs: `<field>`, `form_data.<key>`
+            or `documents.<type>`.'
+          readOnly: true
+        submit_requires_override:
+          type: boolean
+          readOnly: true
+      required:
+      - admission_campaign_id
+      - allowed_actions
+      - applicant_dob
+      - applicant_name
+      - application_no
+      - class_id
+      - created_at
+      - guardian_name
+      - guardian_phone
+      - id
+      - lead_id
+      - missing
+      - review_notes
+      - reviewed_by
+      - status
+      - submit_requires_override
       - submitted_at
       - submitted_via
       - updated_at
@@ -29309,6 +29561,101 @@ components:
         * `no_show` - No-show
         * `canceled` - Canceled
         * `rescheduled` - Rescheduled
+    InterviewWithActions:
+      type: object
+      description: 'The list and detail rows: the interview plus the writes it still
+        admits.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        application_id:
+          type: string
+          format: uuid
+          readOnly: true
+        application_no:
+          type: string
+          readOnly: true
+        applicant_name:
+          type: string
+          readOnly: true
+        scheduled_at:
+          type: string
+          format: date-time
+          readOnly: true
+        duration_minutes:
+          type: integer
+          readOnly: true
+        mode:
+          allOf:
+          - $ref: '#/components/schemas/ModeEnum'
+          readOnly: true
+        location:
+          type: string
+          readOnly: true
+          description: Room name or meeting URL.
+        interviewer_id:
+          type: string
+          format: uuid
+          readOnly: true
+        interviewer_name:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/InterviewStatusEnum'
+          readOnly: true
+        score:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        recommendation:
+          allOf:
+          - $ref: '#/components/schemas/RecommendationEnum'
+          readOnly: true
+        remarks:
+          type: string
+          readOnly: true
+        rescheduled_from_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        allowed_actions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+      required:
+      - allowed_actions
+      - applicant_name
+      - application_id
+      - application_no
+      - created_at
+      - duration_minutes
+      - id
+      - interviewer_id
+      - interviewer_name
+      - location
+      - mode
+      - recommendation
+      - remarks
+      - rescheduled_from_id
+      - scheduled_at
+      - score
+      - status
+      - updated_at
     InvitationAccept:
       type: object
       properties:
@@ -29381,13 +29728,19 @@ components:
       - provider
     IssuedToken:
       type: object
-      description: '`:reissue-token` → the raw token, shown once (D5).'
+      description: '`:reissue-token` → the raw token and the link that carries it,
+        shown once (D5).'
       properties:
         token:
           type: string
           readOnly: true
+        tracking_url:
+          type: string
+          format: uri
+          readOnly: true
       required:
       - token
+      - tracking_url
     LatestResultCard:
       type: object
       properties:
@@ -31566,13 +31919,13 @@ components:
                   type: integer
                 total_pages:
                   type: integer
-    PaginatedAdmissionDecisionList:
+    PaginatedAdmissionDecisionWithActionsList:
       type: object
       properties:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/AdmissionDecision'
+            $ref: '#/components/schemas/AdmissionDecisionWithActions'
         meta:
           type: object
           properties:
@@ -32343,13 +32696,13 @@ components:
                   type: integer
                 total_pages:
                   type: integer
-    PaginatedInterviewList:
+    PaginatedInterviewWithActionsList:
       type: object
       properties:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/Interview'
+            $ref: '#/components/schemas/InterviewWithActions'
         meta:
           type: object
           properties:
@@ -41888,6 +42241,14 @@ components:
         * `core` - Core
         * `elective` - Elective
         * `co_curricular` - Co-curricular
+    SubmitApplication:
+      type: object
+      description: '`:submit`''s body: the reason for a late override, required when
+        one applies.'
+      properties:
+        override_reason:
+          type: string
+          maxLength: 500
     SubmittedApplication:
       type: object
       description: '`:submit`''s envelope: the application, and same-applicant applications

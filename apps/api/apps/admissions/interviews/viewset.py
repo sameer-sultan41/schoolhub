@@ -21,6 +21,7 @@ from apps.admissions.interviews import services
 from apps.admissions.interviews.filters import InterviewFilterSet
 from apps.admissions.interviews.serializers import (
     InterviewSerializer,
+    InterviewWithActionsSerializer,
     RecordResultSerializer,
     RescheduleInterviewSerializer,
     ScheduleInterviewSerializer,
@@ -59,6 +60,12 @@ class InterviewViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         "cancel": UPDATE_KEY,
     }
     http_method_names = ["get", "post", "head", "options"]
+
+    def get_serializer_class(self):
+        # Reads carry the writes still open; every write answers, and is audited, with the base.
+        if self.action in ("list", "retrieve"):
+            return InterviewWithActionsSerializer
+        return super().get_serializer_class()
 
     def get_queryset(self):
         # An interview goes with its application: a deleted application's are not served.

@@ -150,7 +150,7 @@ export function buildCampaignInput(values: CampaignFormValues): AdmissionCampaig
 
 /** True when a `formState.dirtyFields` entry marks any change: a flag, or a nested object or
  * array holding one. */
-function hasDirty(entry: unknown): boolean {
+export function hasDirty(entry: unknown): boolean {
   if (entry === true) return true;
   if (Array.isArray(entry)) return entry.some(hasDirty);
   if (entry !== null && typeof entry === "object") return Object.values(entry).some(hasDirty);

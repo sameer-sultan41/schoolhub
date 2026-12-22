@@ -167,6 +167,52 @@ describe("enquiry quick capture", () => {
     });
   });
 
+  it("hides Merge from a user without admissions.enquiry.update", async () => {
+    mockFetchCurrentUser.mockResolvedValue(userWith("admissions.enquiry.create"));
+    enquiries.createEnquiry.mockResolvedValue({
+      record: enquiryRecord(),
+      duplicateOf: DUPLICATE_ENQUIRY_ID,
+    });
+    const user = renderScreen();
+    const dialog = await captureWalkIn(user);
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    // The warning is up, so Merge is absent by the key alone.
+    expect(await screen.findByText("Possible duplicate")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the existing enquiry" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Merge into the existing enquiry" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the API's reason when a merge fails, and does not claim it merged", async () => {
+    enquiries.createEnquiry.mockResolvedValue({
+      record: enquiryRecord(),
+      duplicateOf: DUPLICATE_ENQUIRY_ID,
+    });
+    enquiries.mergeEnquiry.mockRejectedValue(
+      new ApiError({
+        code: "validation_error",
+        message: "Invalid input.",
+        status: 400,
+        url: `/enquiries/${DUPLICATE_ENQUIRY_ID}:merge`,
+        details: [{ field: "drop_id", issue: "That enquiry was already merged." }],
+      }),
+    );
+    const user = renderScreen();
+    const dialog = await captureWalkIn(user);
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await user.click(
+      await screen.findByRole("button", { name: "Merge into the existing enquiry" }),
+    );
+
+    expect(await screen.findByText("That enquiry was already merged.")).toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalledWith("Merged into the existing enquiry.");
+    // Still offered, so the user can retry or open the existing one.
+    expect(screen.getByRole("button", { name: "Merge into the existing enquiry" })).toBeEnabled();
+  });
+
   it("offers no New enquiry without admissions.enquiry.create", async () => {
     mockFetchCurrentUser.mockResolvedValue(userWith());
     renderScreen();
@@ -226,6 +272,18 @@ describe("enquiries list", () => {
       screen.queryByRole("button", { name: "Convert Sara Khan to a lead" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Close Sara Khan" })).not.toBeInTheDocument();
+  });
+
+  it("labels the close button Closing while the request is in flight", async () => {
+    enquiries.updateEnquiry.mockReturnValue(new Promise(() => undefined));
+    const user = renderScreen();
+
+    await user.click(await screen.findByRole("button", { name: "Close Sara Khan" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Reason"), "Not interested");
+    await user.click(within(dialog).getByRole("button", { name: "Close enquiry" }));
+
+    expect(await within(dialog).findByRole("button", { name: /closing/i })).toBeDisabled();
   });
 
   it("closes an enquiry only with a reason", async () => {
