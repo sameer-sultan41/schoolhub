@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { buildLiveAcademicSession, buildLiveClass } from "@/data/live-factories";
+import { buildLiveClass } from "@/data/live-factories";
 import { env } from "@/env";
 import { expect, test } from "@/fixtures";
+import { todaysSession } from "@/lib/live-attendance-register";
 
 /**
  * Live API lane — no browser. See campuses.spec.ts's header for the shared rationale.
@@ -87,14 +88,15 @@ test.describe("admissions public API (live API, fake CAPTCHA)", () => {
   test("apply, upload a document through the POST policy, confirm, and track it", async ({
     liveApiClient,
   }) => {
-    // A run-unique campaign that asks for a birth certificate, published to the website.
-    const sessionBody = buildLiveAcademicSession();
-    const session = (await liveApiClient.post("/academic-sessions", sessionBody)).data;
+    // A run-unique campaign that asks for a birth certificate, published to the website. It
+    // must be open today, so it sits in the seeded session containing today: sessions cannot
+    // overlap, so a run-unique session is far in the future and could not hold it.
+    const session = await todaysSession(liveApiClient);
     const schoolClass = (await liveApiClient.post("/classes", buildLiveClass())).data;
     const campaign = (
       await liveApiClient.post("/admission-campaigns", {
         name: `E2E intake ${randomUUID().slice(0, 8)}`,
-        academic_session_id: (session as Identified).id,
+        academic_session_id: session.id,
         target_class_ids: [(schoolClass as Identified).id],
         start_date: day(-2),
         end_date: day(30),
