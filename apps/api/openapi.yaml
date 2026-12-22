@@ -1866,6 +1866,25 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/certificate-merge-fields:
+    get:
+      operationId: certificate_merge_fields_list
+      description: The record fields a template may print; a manual field is declared
+        by the template.
+      summary: List the merge fields
+      tags:
+      - certificate-merge-fields
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CertificateMergeField'
+          description: ''
   /api/v1/certificate-settings:
     get:
       operationId: certificate_settings_retrieve
@@ -3206,6 +3225,312 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Discount'
+          description: ''
+  /api/v1/document-template-starters:
+    get:
+      operationId: document_template_starters_list
+      description: The built-in templates a school can copy into a draft.
+      summary: List the starter templates
+      tags:
+      - document-template-starters
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TemplateStarter'
+          description: ''
+  /api/v1/document-templates:
+    get:
+      operationId: document_templates_list
+      description: Full CRUD for a tenant-owned resource.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          enum:
+          - bonafide
+          - character_certificate
+          - custom
+          - staff_appointment_letter
+          - staff_experience_letter
+          - staff_noc
+          - transfer_certificate
+        description: |-
+          * `bonafide` - Bonafide certificate
+          * `transfer_certificate` - Transfer certificate
+          * `character_certificate` - Character certificate
+          * `staff_experience_letter` - Experience letter
+          * `staff_appointment_letter` - Appointment letter
+          * `staff_noc` - No objection certificate
+          * `custom` - Custom
+      - in: query
+        name: code
+        schema:
+          type: string
+      - in: query
+        name: locale
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: requestable_in_portal
+        schema:
+          type: boolean
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - deactivated
+          - draft
+          - superseded
+        description: |-
+          * `draft` - Draft
+          * `active` - Active
+          * `superseded` - Superseded
+          * `deactivated` - Deactivated
+      - in: query
+        name: subject_type
+        schema:
+          type: string
+          enum:
+          - other
+          - staff
+          - student
+        description: |-
+          * `student` - Student
+          * `staff` - Staff
+          * `other` - Other
+      tags:
+      - document-templates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDocumentTemplateListList'
+          description: ''
+    post:
+      operationId: document_templates_create
+      description: Full CRUD for a tenant-owned resource.
+      tags:
+      - document-templates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentTemplate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentTemplate'
+          description: ''
+  /api/v1/document-templates/{id}:
+    get:
+      operationId: document_templates_retrieve
+      description: Full CRUD for a tenant-owned resource.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this document template.
+        required: true
+      tags:
+      - document-templates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentTemplate'
+          description: ''
+    patch:
+      operationId: document_templates_partial_update
+      description: Full CRUD for a tenant-owned resource.
+      summary: Edit a draft template
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this document template.
+        required: true
+      tags:
+      - document-templates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDocumentTemplateUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentTemplate'
+          description: ''
+    delete:
+      operationId: document_templates_destroy
+      description: Full CRUD for a tenant-owned resource.
+      summary: Deactivate a template
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this document template.
+        required: true
+      tags:
+      - document-templates
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/document-templates/{id}:activate:
+    post:
+      operationId: document_templates_:activate_create
+      description: Full CRUD for a tenant-owned resource.
+      summary: Put a draft template into use
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - document-templates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentTemplate'
+          description: ''
+  /api/v1/document-templates/{id}:new-version:
+    post:
+      operationId: document_templates_:new_version_create
+      description: Full CRUD for a tenant-owned resource.
+      summary: Copy a template into a new draft version
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - document-templates
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentTemplate'
+          description: ''
+  /api/v1/document-templates/{id}:preview:
+    post:
+      operationId: document_templates_:preview_create
+      description: Full CRUD for a tenant-owned resource.
+      summary: Render a template as a PDF with sample data
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - document-templates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/document-templates/approver-roles:
+    get:
+      operationId: document_templates_approver_roles_list
+      description: Every role the chain validator accepts, by name, paged like every
+        list.
+      summary: The roles a certificate approval chain may name
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - document-templates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCertificateApproverRoleList'
           description: ''
   /api/v1/exam-schedules:
     get:
@@ -22205,6 +22530,108 @@ components:
           type: string
       required:
       - download_url
+    CertificateApproverRole:
+      type: object
+      description: A role an approval chain step may name.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+      required:
+      - id
+      - name
+    CertificateCategoryEnum:
+      enum:
+      - bonafide
+      - transfer_certificate
+      - character_certificate
+      - staff_experience_letter
+      - staff_appointment_letter
+      - staff_noc
+      - custom
+      type: string
+      description: |-
+        * `bonafide` - Bonafide certificate
+        * `transfer_certificate` - Transfer certificate
+        * `character_certificate` - Character certificate
+        * `staff_experience_letter` - Experience letter
+        * `staff_appointment_letter` - Appointment letter
+        * `staff_noc` - No objection certificate
+        * `custom` - Custom
+    CertificateHeaderAlignEnum:
+      enum:
+      - start
+      - center
+      - end
+      type: string
+      description: |-
+        * `start` - Start
+        * `center` - Centre
+        * `end` - End
+    CertificateMergeField:
+      type: object
+      properties:
+        key:
+          type: string
+          readOnly: true
+        label:
+          type: string
+          readOnly: true
+        subject_type:
+          allOf:
+          - $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+          readOnly: true
+          nullable: true
+          description: |-
+            Null: usable on every template.
+
+            * `student` - Student
+            * `staff` - Staff
+            * `other` - Other
+        sample:
+          type: string
+          readOnly: true
+      required:
+      - key
+      - label
+      - sample
+      - subject_type
+    CertificateMergeFieldSourceEnum:
+      enum:
+      - record
+      - manual
+      type: string
+      description: |-
+        * `record` - Record
+        * `manual` - Manual
+    CertificateNameSourceEnum:
+      enum:
+      - approver
+      - fixed
+      type: string
+      description: |-
+        * `approver` - The approver's name
+        * `fixed` - A fixed name
+    CertificateOrientationEnum:
+      enum:
+      - portrait
+      - landscape
+      type: string
+      description: |-
+        * `portrait` - Portrait
+        * `landscape` - Landscape
+    CertificatePaperSizeEnum:
+      enum:
+      - A4
+      - Letter
+      type: string
+      description: |-
+        * `A4` - A4
+        * `Letter` - Letter
     CertificateSettings:
       type: object
       description: '`GET /certificate-settings`: the effective values, defaults applied.'
@@ -22222,6 +22649,28 @@ components:
       required:
       - default_approval_chain
       - tc_requires_clear_dues
+    CertificateSubjectTypeEnum:
+      enum:
+      - student
+      - staff
+      - other
+      type: string
+      description: |-
+        * `student` - Student
+        * `staff` - Staff
+        * `other` - Other
+    CertificateTemplateStatusEnum:
+      enum:
+      - draft
+      - active
+      - superseded
+      - deactivated
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `active` - Active
+        * `superseded` - Superseded
+        * `deactivated` - Deactivated
     ChainStep:
       type: object
       properties:
@@ -23317,6 +23766,183 @@ components:
       - document_type
       - expires_at
       - title
+    DocumentTemplate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        code:
+          type: string
+          pattern: ^[a-z0-9]+(?:[-_][a-z0-9]+)*$
+          maxLength: 60
+        category:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        subject_type:
+          $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+        body_html:
+          type: string
+          description: HTML with {{merge.field}} placeholders; disallowed markup is
+            removed.
+          maxLength: 100000
+        merge_fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateMergeField'
+        paper_size:
+          $ref: '#/components/schemas/CertificatePaperSizeEnum'
+        orientation:
+          $ref: '#/components/schemas/CertificateOrientationEnum'
+        header_config:
+          $ref: '#/components/schemas/TemplateHeader'
+        signatory_config:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateSignatory'
+        locale:
+          description: 'Blank: the school''s default language.'
+          oneOf:
+          - type: string
+            pattern: ^[a-z]{2,3}(?:-[A-Z]{2})?$
+            maxLength: 10
+          - type: string
+            maxLength: 0
+        version:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CertificateTemplateStatusEnum'
+          readOnly: true
+        requires_approval:
+          type: boolean
+          description: False is allowed for bonafide certificates only.
+        approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          nullable: true
+          description: 'Null: the school''s default chain.'
+        one_per_session:
+          type: boolean
+          description: 'Student templates: one active certificate per student and
+            session.'
+        requestable_in_portal:
+          type: boolean
+          description: Students and guardians may ask for it.
+        serial_format:
+          type: string
+          description: 'Blank: the default serial format.'
+          maxLength: 60
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - body_html
+      - category
+      - code
+      - created_at
+      - id
+      - name
+      - status
+      - subject_type
+      - updated_at
+      - version
+    DocumentTemplateList:
+      type: object
+      description: 'A list row: everything but the body, which can be 100 KB.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        code:
+          type: string
+          pattern: ^[a-z0-9]+(?:[-_][a-z0-9]+)*$
+          maxLength: 60
+        category:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        subject_type:
+          $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+        merge_fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateMergeField'
+        paper_size:
+          $ref: '#/components/schemas/CertificatePaperSizeEnum'
+        orientation:
+          $ref: '#/components/schemas/CertificateOrientationEnum'
+        header_config:
+          $ref: '#/components/schemas/TemplateHeader'
+        signatory_config:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateSignatory'
+        locale:
+          description: 'Blank: the school''s default language.'
+          oneOf:
+          - type: string
+            pattern: ^[a-z]{2,3}(?:-[A-Z]{2})?$
+            maxLength: 10
+          - type: string
+            maxLength: 0
+        version:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CertificateTemplateStatusEnum'
+          readOnly: true
+        requires_approval:
+          type: boolean
+          description: False is allowed for bonafide certificates only.
+        approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          nullable: true
+          description: 'Null: the school''s default chain.'
+        one_per_session:
+          type: boolean
+          description: 'Student templates: one active certificate per student and
+            session.'
+        requestable_in_portal:
+          type: boolean
+          description: Students and guardians may ask for it.
+        serial_format:
+          type: string
+          description: 'Blank: the default serial format.'
+          maxLength: 60
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - category
+      - code
+      - created_at
+      - id
+      - name
+      - status
+      - subject_type
+      - updated_at
+      - version
     DocumentVerificationDecisionEnum:
       enum:
       - verified
@@ -29110,6 +29736,27 @@ components:
                   type: integer
                 total_pages:
                   type: integer
+    PaginatedCertificateApproverRoleList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CertificateApproverRole'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedClassList:
       type: object
       properties:
@@ -29277,6 +29924,27 @@ components:
                   type: string
                   nullable: true
                 page_size:
+                  type: integer
+    PaginatedDocumentTemplateListList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentTemplateList'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
                   type: integer
     PaginatedEmergencyContactList:
       type: object
@@ -31366,6 +32034,89 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedDocumentTemplateUpdate:
+      type: object
+      description: |-
+        `PATCH`: any subset of the keys, each key complete.
+
+        Not DRF's `partial`, which would also drop the required keys and the defaults inside
+        `merge_fields`, `header_config` and `signatory_config`.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        code:
+          type: string
+          pattern: ^[a-z0-9]+(?:[-_][a-z0-9]+)*$
+          maxLength: 60
+        category:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        subject_type:
+          $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+        body_html:
+          type: string
+          maxLength: 100000
+        merge_fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateMergeField'
+        paper_size:
+          $ref: '#/components/schemas/CertificatePaperSizeEnum'
+        orientation:
+          $ref: '#/components/schemas/CertificateOrientationEnum'
+        header_config:
+          $ref: '#/components/schemas/TemplateHeader'
+        signatory_config:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateSignatory'
+        locale:
+          description: 'Blank: the school''s default language.'
+          oneOf:
+          - type: string
+            pattern: ^[a-z]{2,3}(?:-[A-Z]{2})?$
+            maxLength: 10
+          - type: string
+            maxLength: 0
+        version:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CertificateTemplateStatusEnum'
+          readOnly: true
+        requires_approval:
+          type: boolean
+          description: False is allowed for bonafide certificates only.
+        approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          nullable: true
+          description: 'Null: the school''s default chain.'
+        one_per_session:
+          type: boolean
+          description: 'Student templates: one active certificate per student and
+            session.'
+        requestable_in_portal:
+          type: boolean
+          description: Students and guardians may ask for it.
+        serial_format:
+          type: string
+          description: 'Blank: the default serial format.'
+          maxLength: 60
         created_at:
           type: string
           format: date-time
@@ -39691,6 +40442,116 @@ components:
         * `declined` - Declined
         * `completed` - Completed
         * `cancelled` - Cancelled
+    TemplateHeader:
+      type: object
+      properties:
+        show_logo:
+          type: boolean
+          default: true
+        show_school_name:
+          type: boolean
+          default: true
+        title:
+          type: string
+          default: ''
+          maxLength: 150
+        subtitle:
+          type: string
+          default: ''
+          maxLength: 200
+        align:
+          allOf:
+          - $ref: '#/components/schemas/CertificateHeaderAlignEnum'
+          default: center
+    TemplateMergeField:
+      type: object
+      properties:
+        key:
+          type: string
+          maxLength: 60
+        label:
+          type: string
+          default: ''
+          description: Needed for a manual field; a record field's label comes from
+            the catalogue.
+          maxLength: 100
+        source:
+          allOf:
+          - $ref: '#/components/schemas/CertificateMergeFieldSourceEnum'
+          readOnly: true
+        required:
+          type: boolean
+          default: true
+        requester_may_fill:
+          type: boolean
+          default: false
+          description: 'Manual fields: the student or guardian may enter it.'
+      required:
+      - key
+      - source
+    TemplateSignatory:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 100
+        name_source:
+          $ref: '#/components/schemas/CertificateNameSourceEnum'
+        name:
+          type: string
+          default: ''
+          maxLength: 150
+        signature_file_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: A certificates.signature upload; for a fixed name only.
+      required:
+      - name_source
+      - title
+    TemplateStarter:
+      type: object
+      properties:
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CertificateCategoryEnum'
+          readOnly: true
+        subject_type:
+          allOf:
+          - $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+          readOnly: true
+        body_html:
+          type: string
+          readOnly: true
+        merge_fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateMergeField'
+          readOnly: true
+        header_config:
+          allOf:
+          - $ref: '#/components/schemas/TemplateHeader'
+          readOnly: true
+        signatory_config:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateSignatory'
+          readOnly: true
+      required:
+      - body_html
+      - category
+      - code
+      - header_config
+      - merge_fields
+      - name
+      - signatory_config
+      - subject_type
     Tenant:
       type: object
       description: 'A school as the console shows it: identity, contact and lifecycle

@@ -17,23 +17,23 @@ Versioned, tenant-scoped merge-field template for a certificate or letter catego
 | code | varchar(60) | no | — | Stable key across versions (e.g. `bonafide`) |
 | category | varchar(40) | no | — | Enum: `bonafide` `transfer_certificate` `character_certificate` `staff_experience_letter` `staff_appointment_letter` `staff_noc` `custom` |
 | subject_type | varchar(20) | no | — | Enum: `student` `staff` `other` — drives the merge-field catalog |
-| body_html | text | no | — | HTML with `{{merge.field}}` placeholders; rendered by WeasyPrint |
-| merge_fields | jsonb | no | `'[]'` | Declared placeholders: `{key, label, source(record|manual), required}` |
+| body_html | text | no | — | HTML with `{{merge.field}}` placeholders, cleaned on write ([ADR-0049](../../decisions/0049-school-written-templates-are-untrusted-html.md)); rendered by WeasyPrint |
+| merge_fields | jsonb | no | `'[]'` | Declared placeholders: `{key, label, source(record|manual), required, requester_may_fill}`; `source` follows from the key, and a manual key is `manual.<slug>` |
 | paper_size | varchar(10) | no | `'A4'` | Enum: `A4` `Letter` |
 | orientation | varchar(10) | no | `'portrait'` | Enum: `portrait` `landscape` |
-| header_config | jsonb | no | `'{}'` | Logo/letterhead options from tenant branding |
-| signatory_config | jsonb | no | `'[]'` | Signature blocks: `{title, name_source, signature_file_id}` |
+| header_config | jsonb | no | `'{}'` | `{show_logo, show_school_name, title, subtitle, align(start|center|end)}`; the logo itself is the tenant's |
+| signatory_config | jsonb | no | `'[]'` | Signature blocks: `{title, name_source(approver|fixed), name, signature_file_id}`, up to 4; name and signature for `fixed` only |
 | locale | varchar(10) | no | `''` | Per-locale template variants; blank = tenant default |
-| version | integer | no | `1` | New version on every content edit; issued docs pin their version |
+| version | integer | no | `1` | A draft is edited in place; any other version is changed through a new one. Issued docs pin their version |
 | status | varchar(20) | no | `'draft'` | Enum: `draft` `active` `superseded` `deactivated`; only `active` can generate |
 | requires_approval | boolean | no | `true` | False issues without approval; allowed for `bonafide` only (service rule) |
 | approval_chain | jsonb | yes | — | `[{kind, role_id?}]` (ADR-0047); null = `tenant_settings.certificates.default_approval_chain` |
 | one_per_session | boolean | no | `false` | One active certificate per student, type and session; student templates only, and always true for `transfer_certificate` (service rules) |
 | requestable_in_portal | boolean | no | `false` | Students and guardians may request it |
-| serial_format | varchar(60) | no | `''` | e.g. `{prefix}/{session}/{seq}`; blank = the default format |
+| serial_format | varchar(60) | no | `''` | Tokens `{session}`, `{year}`, `{seq}` (required), e.g. `BON/{session}/{seq:05d}`; blank = the default format |
 
 Indexes: unique(tenant_id, code, locale, version) where not deleted (`document_templates_unique_version`); unique(tenant_id, code, locale) where `status = 'active'` and not deleted (`document_templates_one_active`); (tenant_id, category, status).
-Relationships: 1:N `generated_documents`. Superseding creates a new row (same `code` and `locale`, incremented `version`) and flips the old row to `superseded`.
+Relationships: 1:N `generated_documents`. A new version is a new draft row (same `code` and `locale`, incremented `version`); activating it flips the active row to `superseded`. Deactivating keeps the row: `deleted_at` is not used.
 
 ### generated_documents
 Every rendered document instance with its workflow status and reproducibility snapshot.

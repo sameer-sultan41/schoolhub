@@ -524,6 +524,17 @@ SPECTACULAR_SETTINGS = {
         "SubscriptionStatusEnum": "apps.platform_admin.models.SubscriptionStatus",
         "WebsiteStatusEnum": "apps.website_cms.constants.WebsiteStatus",
         "TextDirectionEnum": "apps.website_cms.constants.TextDirection",
+        # certificates_documents: `status`, `category` and `source` are names other modules use.
+        "CertificateTemplateStatusEnum": "apps.certificates_documents.models.TemplateStatus",
+        "CertificateCategoryEnum": "apps.certificates_documents.models.TemplateCategory",
+        "CertificateSubjectTypeEnum": "apps.certificates_documents.models.SubjectType",
+        "CertificatePaperSizeEnum": "apps.certificates_documents.models.PaperSize",
+        "CertificateOrientationEnum": "apps.certificates_documents.models.Orientation",
+        "CertificateMergeFieldSourceEnum": (
+            "apps.certificates_documents.merge.catalog.FieldSource"
+        ),
+        "CertificateHeaderAlignEnum": "apps.certificates_documents.rendering.layout.HeaderAlign",
+        "CertificateNameSourceEnum": "apps.certificates_documents.rendering.layout.NameSource",
     },
 }
 

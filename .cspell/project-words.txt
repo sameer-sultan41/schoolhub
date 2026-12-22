@@ -67,6 +67,7 @@ dataloaders
 dblink
 dbname
 deactivatable
+decompressobj
 destructures
 deuteranopia
 diffable
@@ -127,6 +128,7 @@ JazzCash
 Jumu
 Kashif
 Keyspace
+Kufi
 Laiba
 Laravel
 launchable
@@ -151,6 +153,7 @@ msdownload
 myschool
 nahi
 narrowings
+Naskh
 Nastaliq
 navigations
 navs
@@ -430,3 +433,7 @@ requestable
 idat
 iend
 ihdr
+تصدیق
+جاتی
+اسکول
+طالب

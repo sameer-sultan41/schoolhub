@@ -2866,3 +2866,9 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   template category and the `delivered` document status are left out of the tables, because
   nothing would set them. Building the cards means adding both, with a migration, and settling
   the open questions in that doc's §19 first.
+- **Certificate footer in the template's language.** The serial number, issue date and "Duplicate
+  of" labels print in English, and dates print as `2026-12-22`, in every language. Revisit when a
+  school issues certificates in Urdu or Arabic: the labels then need translations per language.
+- **Opening a stored signature image.** `certificates.signature` files are module-gated, so
+  `/files/{id}` refuses them, and this module has no download route of its own. The image shows
+  only in `:preview`. Add a route when the template editor needs a thumbnail.

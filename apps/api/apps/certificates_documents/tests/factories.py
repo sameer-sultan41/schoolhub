@@ -82,6 +82,17 @@ class DocumentTemplateFactory(factory.django.DjangoModelFactory):
     category = TemplateCategory.BONAFIDE
     subject_type = SubjectType.STUDENT
     body_html = "<p>{{student.full_name}}</p>"
+    merge_fields = factory.LazyFunction(
+        lambda: [
+            {
+                "key": "student.full_name",
+                "label": "Student name",
+                "source": "record",
+                "required": True,
+                "requester_may_fill": False,
+            }
+        ]
+    )
     status = TemplateStatus.ACTIVE
 
 
