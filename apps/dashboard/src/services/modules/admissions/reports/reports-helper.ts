@@ -52,6 +52,24 @@ export function toAdmissionReportQuery(
   };
 }
 
+/**
+ * The blanks a change to `kind` writes: every filter the new kind does not take, and a stage
+ * outside its enum, so the URL never keeps a filter the report ignores.
+ */
+export function admissionReportKindResets(
+  kind: string,
+  stage: string,
+): Partial<AdmissionReportFormValues> {
+  if (!isAdmissionReportKind(kind)) return {};
+  const fields = ADMISSION_REPORT_KIND_FIELDS[kind];
+  const stages = fields.stage === null ? [] : ADMISSION_REPORT_STAGES[fields.stage];
+  return {
+    ...(fields.dates ? {} : { from: "", to: "" }),
+    ...(fields.source ? {} : { source: "" }),
+    ...(stages.includes(stage) ? {} : { stage: "" }),
+  };
+}
+
 /** The report's query string (and the export's body, with its `format`); the kind is the path. */
 export function toAdmissionReportParams(query: AdmissionReportQuery): Record<string, string> {
   const params: Record<string, string> = {};
