@@ -178,15 +178,19 @@ class _Reader:
     permission: str | AnyOf
 
     def rows(self, queryset: QuerySet, paths: _Paths) -> QuerySet:
-        # `own_field=None`: a report has no "own" rows, so an `own` grant reads nothing.
-        return scope_queryset(
-            queryset,
-            self.user,
-            permission=self.permission,
-            own_field=None,
-            campus_field=paths.campus,
-            campus_allows_null=True,
-        )
+        return _scoped_rows(queryset, paths, self.user, self.permission)
+
+
+def _scoped_rows(queryset: QuerySet, paths: _Paths, user, permission: str | AnyOf) -> QuerySet:
+    # `own_field=None`: a report has no "own" rows, so an `own` grant reads nothing.
+    return scope_queryset(
+        queryset,
+        user,
+        permission=permission,
+        own_field=None,
+        campus_field=paths.campus,
+        campus_allows_null=True,
+    )
 
 
 def _narrow(
