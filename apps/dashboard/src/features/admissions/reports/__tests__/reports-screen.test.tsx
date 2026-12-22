@@ -169,6 +169,28 @@ describe("Admissions reports screen", () => {
     });
   });
 
+  it("drops the filters the new report does not take from the URL", async () => {
+    stubReportsServices(
+      "/admissions/reports?kind=lead-pipeline&stage=engaged&source=phone&from=2027-01-01",
+    );
+    fetchReport.mockImplementation((query) =>
+      Promise.resolve(
+        query.kind === "lead-pipeline"
+          ? { kind: "lead-pipeline", rows: [LEAD_PIPELINE_ROW] }
+          : { kind: "interview-outcomes", rows: [INTERVIEW_OUTCOME_ROW] },
+      ),
+    );
+    const user = await renderReports();
+    await screen.findByRole("table", { name: "Lead pipeline report" });
+
+    await pick(user, "Report", "Interview outcomes");
+    await screen.findByRole("table", { name: "Interview outcomes report" });
+    expect(urlParam("kind")).toBe("interview-outcomes");
+    expect(urlParam("stage")).toBeNull();
+    expect(urlParam("source")).toBeNull();
+    expect(urlParam("from")).toBe("2027-01-01");
+  });
+
   it("shows the source picker only on a report that takes a source", async () => {
     stubReportsServices("/admissions/reports?kind=waitlist");
     fetchReport.mockResolvedValue({ kind: "waitlist", rows: [WAITLIST_ROW] });
