@@ -15,7 +15,6 @@ from typing import TYPE_CHECKING
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, viewsets
 
@@ -107,6 +106,7 @@ class LeaveBalanceViewSet(
                 delta=body.validated_data["delta"],
                 reason=body.validated_data["reason"],
                 actor=request.user,
+                today=request.tenant.local_date(),
             )
             after = self.get_serializer(adjusted).data
         record_audit(
@@ -152,7 +152,7 @@ class LeaveBalanceViewSet(
             raise DomainRuleViolation(
                 {"year_end": f"{year_end.isoformat()} is not the last day of a leave year."}
             )
-        if year.end >= timezone.localdate():
+        if year.end >= request.tenant.local_date():
             raise DomainRuleViolation({"year_end": "That leave year has not ended yet."})
 
         job = create_job(

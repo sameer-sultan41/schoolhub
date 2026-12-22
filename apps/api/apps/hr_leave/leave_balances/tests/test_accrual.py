@@ -16,7 +16,7 @@ from apps.attendance.models import AccrualFrequency, LeaveBalance
 from apps.hr_leave.leave_balances import services
 from apps.hr_leave.leave_balances.accrual import accrued_days, round_down_to_half
 from apps.hr_leave.leave_year import LeaveYear
-from apps.hr_leave.tests.base import HrAPITestCase
+from apps.hr_leave.tests.base import KARACHI, HrAPITestCase
 from apps.hr_leave.tests.factories import (
     LeavePolicyFactory,
     LeaveTypeFactory,
@@ -166,6 +166,16 @@ class AccrualSweepTests(AccrualTestCase):
             StaffFactory(tenant=self.tenant, campus=self.campus, employment_status="resigned")
 
         self.assertEqual(self.sweep(), 1)
+
+    def test_the_sweep_opens_the_year_of_the_school_date_not_the_utc_date(self) -> None:
+        """02:00 on 1 July in Karachi is still 30 June in UTC: the new year has begun there."""
+        self.make_policy(annual_quota_days=Decimal("12.0"))
+
+        with self.school_clock(datetime.datetime(2026, 7, 1, 2, 0, tzinfo=KARACHI)):
+            touched = services.accrue_tenant_balances(tenant_id=self.tenant.id)
+
+        self.assertEqual(touched, 1)
+        self.assertEqual({b.period_start for b in self.balances()}, {YEAR.start})
 
     def test_accrual_without_a_leave_year_does_nothing(self) -> None:
         # The session basis with no session covering the day: no year to open.

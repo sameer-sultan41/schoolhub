@@ -8,6 +8,10 @@ holds exactly the keys a test names, or every key the module registers through
 
 from __future__ import annotations
 
+import datetime
+from unittest import mock
+from zoneinfo import ZoneInfo
+
 from rest_framework.test import APITestCase
 
 from apps.hr_leave.tests.factories import (
@@ -21,6 +25,10 @@ from apps.hr_leave.tests.factories import (
 )
 from core.rbac.registry import registry
 from core.tenancy.context import tenant_context
+from core.tenancy.models import Tenant
+
+# UTC+5 with no DST: before 05:00 there, the UTC date is still the day before.
+KARACHI = ZoneInfo("Asia/Karachi")
 
 
 class HrAPITestCase(APITestCase):
@@ -43,6 +51,15 @@ class HrAPITestCase(APITestCase):
         """Every key the module declares, plus the settings keys its settings route reads."""
         keys = [spec.key for spec in registry.for_module("hr")]
         self.allow(*keys, "school.settings.view", "school.settings.update", user=user)
+
+    def school_clock(self, local: datetime.datetime):
+        """Put the school in Karachi and freeze the clock at ``local`` (a Karachi time).
+
+        Returns the patcher; use it as a context manager.
+        """
+        Tenant.objects.filter(pk=self.tenant.pk).update(timezone=str(KARACHI))
+        self.tenant.refresh_from_db()
+        return mock.patch("django.utils.timezone.now", return_value=local.astimezone(datetime.UTC))
 
     def field_errors(self, response) -> set[str]:
         return {detail["field"] for detail in response.json()["error"]["details"]}

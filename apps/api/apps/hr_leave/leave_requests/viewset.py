@@ -178,6 +178,7 @@ class StaffLeaveRequestViewSet(
             attachment_file=data.get("attachment_file_id"),
             requesting_user=request.user,
             on_behalf=on_behalf,
+            today=request.tenant.local_date(),
         )
         after = self._body(leave_request)
         record_audit(request, "create", leave_request, after=after)
