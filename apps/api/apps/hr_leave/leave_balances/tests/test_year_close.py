@@ -25,7 +25,7 @@ from apps.hr_leave.leave_balances.year_close import (
     unclosed_years,
 )
 from apps.hr_leave.leave_year import LeaveYear
-from apps.hr_leave.tests.base import HrAPITestCase
+from apps.hr_leave.tests.base import KARACHI, HrAPITestCase
 from apps.hr_leave.tests.factories import (
     AcademicSessionFactory,
     LeaveBalanceFactory,
@@ -362,6 +362,17 @@ class SweepTests(YearCloseTestCase):
         self.assertEqual(first, 0)
         self.assertEqual(years, [])
         self.assertEqual(self.next_balances(), [])
+
+    def test_sweep_closes_a_year_that_ended_on_the_school_date(self) -> None:
+        """02:00 on 1 July in Karachi is still 30 June in UTC: the year has ended there."""
+        self.make_balance(self.make_policy(cap="5.0"), used_days=Decimal("4.0"))
+
+        with self.school_clock(datetime.datetime(2026, 7, 1, 2, 0, tzinfo=KARACHI)):
+            swept = close_tenant_ended_years(tenant_id=self.tenant.id)
+
+        self.assertEqual(swept, 1)
+        (new,) = self.next_balances()
+        self.assertEqual(new.carried_forward_days, Decimal("5.0"))
 
     def test_sweep_ignores_a_year_that_has_not_ended(self) -> None:
         self.make_balance(self.make_policy(), year=NEXT_YEAR, used_days=Decimal("4.0"))
