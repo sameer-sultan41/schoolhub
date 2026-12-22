@@ -2,8 +2,7 @@
  * The admissions staff paths (each resource's `urls.py` under `apps/api/apps/admissions/`,
  * module doc §16), read through `endpoints.admissions`; kept in their own file so `endpoints.ts`
  * stays under the 400-line cap. Colon-actions (`:publish`) are part of the registered route, not
- * nested paths. The reports (`/reports/admissions-<kind>`) join once their backend contract is
- * generated (PR C's reports task).
+ * nested paths. The reports are one path per kind (`/reports/admissions-<kind>`).
  */
 
 const campaigns = "/admission-campaigns";
@@ -65,5 +64,9 @@ export const admissionsEndpoints = {
     confirmOffer: (id: string) => `${decisions}/${id}:confirm-offer`,
     enroll: (id: string) => `${decisions}/${id}:enroll`,
     guardianCandidates: (id: string) => `${decisions}/${id}/guardian-candidates`,
+  },
+  reports: {
+    kind: (kind: string) => `/reports/admissions-${kind}`,
+    exportDownload: (jobId: string) => `/reports/admissions-exports/${jobId}:download`,
   },
 } as const;

@@ -26,6 +26,15 @@ export interface UseJobFileDownloadOptions<TArgs> {
   start: (args: TArgs) => Promise<{ jobId: string }>;
   filename: string;
   messages: JobFileDownloadMessages;
+  /** Fetches the finished file's link from the job's own route (the admissions exports), in
+   * place of the generic `/files/{id}:download` link `result_file_id` names. */
+  fetchDownloadUrl?: (job: FinishedFileJob) => Promise<string>;
+}
+
+/** A succeeded file job, as `fetchDownloadUrl` receives it. */
+export interface FinishedFileJob {
+  jobId: string;
+  result: Record<string, unknown> | null;
 }
 
 export interface JobFileDownload<TArgs> {

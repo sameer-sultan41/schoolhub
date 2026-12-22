@@ -6,6 +6,7 @@ import { AdmissionDecisionsService } from "./modules/admissions/decisions";
 import { EnquiriesService } from "./modules/admissions/enquiries";
 import { InterviewsService } from "./modules/admissions/interviews";
 import { LeadsService } from "./modules/admissions/leads";
+import { AdmissionReportsService } from "./modules/admissions/reports";
 import { AnnouncementsService } from "./modules/announcements";
 import { BudgetsService } from "./modules/budgets";
 import { ExpenseCategoriesService } from "./modules/expense-categories";
@@ -189,4 +190,5 @@ export const Services = {
   applicationDocuments: ApplicationDocumentsService,
   interviews: InterviewsService,
   admissionDecisions: AdmissionDecisionsService,
+  admissionReports: AdmissionReportsService,
 } as const;

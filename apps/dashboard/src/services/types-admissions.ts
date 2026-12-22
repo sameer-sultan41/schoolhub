@@ -75,3 +75,11 @@ export type {
   GuardianCandidate,
   ReturnDecisionInput,
 } from "./modules/admissions/decisions";
+export type {
+  AdmissionReportFormValues,
+  AdmissionReportKind,
+  AdmissionReportKindFields,
+  AdmissionReportQuery,
+  AdmissionReportRowOf,
+  AdmissionReportRun,
+} from "./modules/admissions/reports";
