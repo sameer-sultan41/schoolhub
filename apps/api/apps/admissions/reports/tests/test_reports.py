@@ -29,13 +29,10 @@ from apps.admissions.tests.factories import (
     FileFactory,
     InterviewFactory,
     StaffFactory,
-    TenantFactory,
     UserFactory,
     authenticate,
-    enable_feature,
     grant,
 )
-from apps.admissions.views import FEATURE
 from core.audit.models import AuditLog
 from core.files.models import File
 from core.files.storage import NullPresigner
@@ -470,8 +467,8 @@ class ExportDownloadTests(ExportTestCase):
     def download(self, job_id):
         return self.client.post(f"/api/v1/reports/admissions-exports/{job_id}:download")
 
-    def sign_in(self, tenant, *keys: str) -> None:
-        user = UserFactory(tenant=tenant)
+    def sign_in(self, *keys: str) -> None:
+        user = UserFactory(tenant=self.tenant)
         grant(user, *keys)
         authenticate(self.client, user)
 
@@ -503,22 +500,24 @@ class ExportDownloadTests(ExportTestCase):
         )
         self.assertEqual(response["Cache-Control"], "no-store")
 
+    def test_a_download_is_audited(self) -> None:
+        self.download(self.job.pk)
+
+        with tenant_context(self.tenant.id):
+            entries = list(
+                AuditLog.objects.filter(
+                    tenant=self.tenant, action="export_download", resource_id=self.job.pk
+                ).values_list("actor_id", "after")
+            )
+        self.assertEqual(entries, [(self.user.pk, {"file_id": self.file_id})])
+
     def test_another_exporter_of_the_school_gets_404(self) -> None:
-        self.sign_in(self.tenant, VIEW, EXPORT)
-
-        self.assertEqual(self.download(self.job.pk).status_code, 404)
-
-    def test_another_schools_export_is_404(self) -> None:
-        other = TenantFactory()
-        enable_feature(other, FEATURE)
-        self.sign_in(other, VIEW, EXPORT)
+        self.sign_in(VIEW, EXPORT)
 
         self.assertEqual(self.download(self.job.pk).status_code, 404)
 
     def test_the_download_needs_the_export_key(self) -> None:
-        reader = UserFactory(tenant=self.tenant)
-        grant(reader, VIEW)
-        authenticate(self.client, reader)
+        self.sign_in(VIEW)
 
         self.assertEqual(self.download(self.job.pk).status_code, 403)
 

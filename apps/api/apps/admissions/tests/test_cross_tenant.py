@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from unittest import mock
 
 from django.db import InternalError, ProgrammingError, transaction
 from django.utils import timezone
@@ -43,12 +44,17 @@ from apps.admissions.tests.factories import (
     LeadFactory,
     StaffFactory,
     TenantFactory,
+    UserFactory,
+    authenticate,
     enable_feature,
+    grant,
 )
 from apps.admissions.views import FEATURE
 from apps.school_organization.tests.factories import SectionFactory
 from apps.student_management.models import Student, StudentGuardian
 from apps.student_management.tests.factories import GuardianFactory
+from core.files.storage import NullPresigner
+from core.rbac.registry import registry
 from core.tenancy.context import tenant_context
 
 
@@ -337,8 +343,6 @@ class LeadRouteIsolationTests(AdmissionsCrossTenantTestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_creating_against_another_tenants_rows_or_users_is_rejected(self) -> None:
-        from apps.admissions.tests.factories import UserFactory
-
         stranger = UserFactory(tenant=self.other)
         base = {"guardian_name": "Sara", "phone": "+923001112233", "student_name": "Ali"}
         for body in (
@@ -801,12 +805,12 @@ class ReportCrossTenantTests(AdmissionsCrossTenantTestCase):
                 else:
                     self.assertEqual(rows, [])
 
+    @staticmethod
+    def presigner() -> mock.Mock:
+        return mock.Mock(spec=NullPresigner)
+
     def test_exporting_with_another_tenants_campaign_exports_nothing(self) -> None:
-        from unittest import mock
-
-        from core.files.storage import NullPresigner
-
-        presigner = mock.Mock(spec=NullPresigner)
+        presigner = self.presigner()
         with (
             mock.patch("core.files.services.get_presigner", return_value=presigner),
             self.captureOnCommitCallbacks(execute=True),
@@ -819,3 +823,23 @@ class ReportCrossTenantTests(AdmissionsCrossTenantTestCase):
 
         self.assertEqual(response.status_code, 202, response.json())
         self.assertEqual(presigner.put.call_args.kwargs["data"], b"no rows matched this report\n")
+
+    def test_downloading_another_tenants_export_is_404(self) -> None:
+        with (
+            mock.patch("core.files.services.get_presigner", return_value=self.presigner()),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            exported = self.client.post(
+                "/api/v1/reports/admissions-application-register",
+                {"format": "csv"},
+                format="json",
+            )
+        self.assertEqual(exported.status_code, 202, exported.json())
+        job_id = exported.json()["data"]["job_id"]
+        intruder = UserFactory(tenant=self.other)
+        grant(intruder, *(spec.key for spec in registry.for_module("admissions")))
+        authenticate(self.client, intruder)
+
+        response = self.client.post(f"/api/v1/reports/admissions-exports/{job_id}:download")
+
+        self.assertEqual(response.status_code, 404)
