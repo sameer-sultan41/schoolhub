@@ -395,3 +395,10 @@ Guardians tab, which needs `students.guardian.view`; `principal` holds that key 
 so principals see the Guardians tab and the guardian invite button. The 409 codes are mapped by string
 (they are not in `API_ERROR_CODES`, the `audience_changed` precedent). Mocked Playwright coverage
 is `e2e/tests/dashboard/account-invitations.spec.ts`; what was left out is in `deferred-work.md`.
+
+**Guardian create has one write path.** `guardians/services.py`'s `create_guardian` writes
+every new guardian: the routed `GuardianViewSet.perform_create` (`views.py`) calls it after the
+serializer validates, and so does the admissions enrollment handoff (admissions.md §20, D11).
+The guardian record-scope settings live there too, as `GUARDIAN_SCOPE`, which the viewset reads
+and admissions passes to `scope_queryset` when it resolves a guardian id. Phones are still stored
+as typed; admissions compares them through `core.contacts.phones.normalize_phone`.

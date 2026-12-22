@@ -8,17 +8,10 @@ is allowed for mobile clients (Invariant 7). Field rules live in `create_contact
 
 from __future__ import annotations
 
-import io
 from uuid import UUID
 
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
-from rest_framework.exceptions import (
-    APIException,
-    NotFound,
-    ParseError,
-    Throttled,
-    UnsupportedMediaType,
-)
+from rest_framework.exceptions import Throttled
 from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
@@ -27,67 +20,24 @@ from rest_framework.views import APIView
 
 from apps.website_cms.constants import CONTACT_BODY_MAX_BYTES
 from apps.website_cms.contact_submissions.services import create_contact_submission
-from apps.website_cms.cors import origin_host
 from apps.website_cms.errors import violation
-from apps.website_cms.hosts import resolve_host
 from apps.website_cms.models import WebsitePage
+from apps.website_cms.public.request import (
+    TENANT_SLUG_HEADER,
+    bound_website_tenant,
+    json_body,
+    tenant_for_request,
+)
 from apps.website_cms.public.serializers import (
     ContactReceivedSerializer,
     PublicContactSubmissionSerializer,
 )
-from apps.website_cms.public.views import bound_website_tenant
 from core.api.client_ip import client_ip
 from core.api.throttling import PublicFormTenantThrottle, PublicFormThrottle
-from core.idempotency.models import IdempotencyRecord
-from core.idempotency.services import replay_or_execute
-from core.tenancy.models import Tenant
+from core.idempotency.services import IDEMPOTENCY_KEY_MAX, replay_or_execute
 
-TENANT_SLUG_HEADER = "X-Tenant-Slug"
 RECEIVED = {"status": "received"}
 TOO_LARGE = f"The body is over {CONTACT_BODY_MAX_BYTES // 1024} KB."
-_KEY_MAX = IdempotencyRecord._meta.get_field("key").max_length
-assert _KEY_MAX is not None  # a CharField always has one
-IDEMPOTENCY_KEY_MAX: int = _KEY_MAX
-
-
-class PayloadTooLarge(APIException):
-    status_code = 413
-    default_detail = "The request body is too large."
-    default_code = "payload_too_large"
-
-
-def _json_body(request: Request) -> dict:
-    """The JSON object in the body, read at most `CONTACT_BODY_MAX_BYTES` + 1 bytes.
-
-    A declared `Content-Length` over the cap is refused without reading; an absent or invalid
-    one is still bounded by the read, so `request.data` never buffers an unbounded body.
-    """
-    if not (request.content_type or "").startswith("application/json"):
-        raise UnsupportedMediaType(request.content_type or "")
-    declared = request.META.get("CONTENT_LENGTH", "")
-    if declared.isdigit() and int(declared) > CONTACT_BODY_MAX_BYTES:
-        raise PayloadTooLarge
-    raw = request.read(CONTACT_BODY_MAX_BYTES + 1)
-    if len(raw) > CONTACT_BODY_MAX_BYTES:
-        raise PayloadTooLarge
-    data = JSONParser().parse(io.BytesIO(raw))
-    if not isinstance(data, dict):
-        raise ParseError("Expected a JSON object.")
-    return data
-
-
-def _tenant_for(request: Request) -> Tenant:
-    """The school `X-Tenant-Slug` names, 404 if unknown or if `Origin` is another school's."""
-    slug = request.headers.get(TENANT_SLUG_HEADER, "").strip().lower()
-    tenant = Tenant.objects.filter(slug=slug, deleted_at__isnull=True).first() if slug else None
-    if tenant is None:
-        raise NotFound
-    origin = request.headers.get("Origin")
-    if origin is not None:
-        origin_tenant = resolve_host(origin_host(origin) or "")
-        if origin_tenant is None or origin_tenant.pk != tenant.pk:
-            raise NotFound
-    return tenant
 
 
 class PublicContactSubmissionView(APIView):
@@ -132,8 +82,8 @@ class PublicContactSubmissionView(APIView):
     )
     def post(self, request: Request) -> Response:
         # Header-only checks first: a bad slug or Origin is refused without parsing a body.
-        tenant = _tenant_for(request)
-        body = _json_body(request)
+        tenant = tenant_for_request(request)
+        body = json_body(request, max_bytes=CONTACT_BODY_MAX_BYTES)
         key = request.headers.get("Idempotency-Key")
         if key is not None and len(key) > IDEMPOTENCY_KEY_MAX:
             raise violation(

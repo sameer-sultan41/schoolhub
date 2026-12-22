@@ -192,6 +192,45 @@ export const API_ERROR_CODES = [
   // a password or second-factor change refused under impersonation (403).
   "impersonation_ended",
   "impersonation_forbidden",
+  // A public form's CAPTCHA token was missing, invalid, spent, or issued for another site or
+  // action (400; apps/api/core/integrations/captcha/base.py `CaptchaFailed`, ADR-0041).
+  "captcha_failed",
+  // A retry-safe public write sent without an `Idempotency-Key` header (400;
+  // apps/api/core/idempotency/services.py `IdempotencyKeyRequired`).
+  "idempotency_key_required",
+  // Approving an accept past an admission campaign's seat target without a
+  // `seat_override_reason` (400; apps/api/apps/admissions/admission_decisions/services/approve.py
+  // `SeatTargetExceeded`, `meta` is `{seats_target, seats_filled}`).
+  "seat_target_exceeded",
+  // Enrolling an accepted applicant before the offer is confirmed (409;
+  // apps/api/apps/admissions/admission_decisions/services/enroll.py `OfferNotConfirmed`).
+  "offer_not_confirmed",
+  // Enrolling an applicant who matches a student by name and date of birth without a
+  // `duplicate_override_reason` (400; the same file's `DuplicateStudent`).
+  "duplicate_student",
+  // Enrolling an applicant who is already enrolled (409; the same file's `AlreadyEnrolled`,
+  // `meta` is `{enrolled_student_id}` so a retry after a lost response can treat it as done).
+  "already_enrolled",
+  // A verified application document whose file is not ready or is deleted, refused before
+  // any write (409; the same file's `DocumentUnavailable`, `meta` is
+  // `{document_id, document_type}`).
+  "document_unavailable",
+  // Confirming an offer after its `offer_expires_at` (409;
+  // apps/api/apps/admissions/admission_decisions/services/offers.py `OfferExpired`).
+  "offer_expired",
+  // Confirming an offer a second time (409; the same file's `OfferAlreadyConfirmed`,
+  // `meta` is `{offer_confirmed_at}` so a retry after a lost response can treat it as done).
+  "offer_already_confirmed",
+  // An applicant upload past the caps: per type (rejected documents not counted) or per
+  // application, counting unconfirmed uploads (409; apps/api/apps/admissions/
+  // application_documents/services.py `UploadLimitReached`).
+  "upload_limit_reached",
+  // The school's anonymous pending uploads hold the most bytes they may reserve (409;
+  // apps/api/core/files/services.py `PublicUploadBudgetExhausted`); try again later.
+  "public_upload_budget_exhausted",
+  // Confirming an applicant upload with nothing at its key yet (409;
+  // apps/api/apps/admissions/public/services.py `UploadMissing`); post the file again.
+  "upload_missing",
   // Synthesised by this client when the request never produced an envelope.
   "network_error",
   "server_error",
