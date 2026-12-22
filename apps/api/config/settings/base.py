@@ -203,7 +203,15 @@ MIDDLEWARE = [
 # The dashboard calls the API cross-origin, so a request header the preflight doesn't allow
 # never reaches it. `Idempotency-Key` is the one custom header the dashboard sends (§2.5);
 # `X-Tenant-Slug` is the renderer's browser-side contact form's (website_cms public API).
-CORS_ALLOW_HEADERS = (*default_headers, "idempotency-key", "x-tenant-slug")
+CORS_ALLOW_HEADERS = (
+    *default_headers,
+    "idempotency-key",
+    "x-tenant-slug",
+    # The public admissions API: the applicant's session token (D5) and the Turnstile token
+    # (ADR-0041), both sent from the school's site.
+    "x-application-token",
+    "cf-turnstile-response",
+)
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
@@ -277,6 +285,14 @@ PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
 ]
 
+# The most pending bytes anonymous uploads may reserve in one school at once. They count toward
+# the school's storage quota, so without this cap a few drafts could fill it for staff (ADR-0043).
+PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL = 500 * 1024 * 1024
+
+# An applicant's session token stops working this many days after it is issued; reissue and a
+# tracking-link exchange issue a fresh one (ADR-0043).
+ADMISSIONS_PUBLIC_TOKEN_TTL_DAYS = 30
+
 # api-architecture.md §2.5's limits, fixed here and in production. Only the dev settings
 # (local and e2e-live) let the environment lift them.
 THROTTLE_RATES: dict[str, str] = {
@@ -287,6 +303,12 @@ THROTTLE_RATES: dict[str, str] = {
     "public_form": "5/min",
     # The public contact form, per school: bounds spam from many IPs at one school.
     "public_form_tenant": "200/hour",
+    # The admissions public writes, per school: the same limit in a bucket of their own.
+    "public_admissions_tenant": "200/hour",
+    # The applicant's token routes, per session token hash (admissions D5).
+    "public_application_token": "60/min",
+    # The applicant's upload requests, per application: twice its 20-upload cap (ADR-0043).
+    "public_application_upload": "40/hour",
     # Endpoints that call the AI provider (core.api.throttling.AIRequestThrottle).
     "ai": "10/min",
     # The public payment callback: per (school, callback token), and failed signatures per IP.
@@ -372,6 +394,9 @@ SPECTACULAR_SETTINGS = {
     # everything a TypeScript consumer needs.
     "ENUM_ADD_EXPLICIT_BLANK_NULL_CHOICE": False,
     "ENUM_NAME_OVERRIDES": {
+        # The `{status: "received"}` every anonymous public form answers (the contact form and
+        # the admissions enquiry): one name, so a second form does not collide on `status`.
+        "PublicFormReceivedStatusEnum": ["received"],
         # The onboarding checklist's step keys, shared by the step's `key` and the PATCH body's
         # `confirm`/`skip`/`unskip`; named so it never takes a bare `KeyEnum`.
         "OnboardingStepKeyEnum": "apps.platform_admin.onboarding.services.OnboardingStepKey",
@@ -664,6 +689,7 @@ CELERY_TASK_ROUTES = {
     "apps.admissions.tasks.notify_interview_scheduled": {"queue": "transactional"},
     "apps.admissions.tasks.notify_decision_pending": {"queue": "transactional"},
     "apps.admissions.tasks.notify_decision_outcome": {"queue": "transactional"},
+    "apps.admissions.tasks.send_tracking_link": {"queue": "transactional"},
 }
 # An unrouted task goes to a queue the workers consume. Celery's own default, "celery",
 # is consumed by nothing here, so an unrouted task would wait on it forever.

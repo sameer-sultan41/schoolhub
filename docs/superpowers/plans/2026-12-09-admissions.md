@@ -209,8 +209,8 @@ Headers:
 | `GET application` | `X-Application-Token`, throttle | Status, documents checklist with states and rejection reasons, the next interview, the decision outcome and the offer expiry |
 | `PATCH application` | token, throttle | Only while `draft`; same validation |
 | `POST application:submit` | token, CAPTCHA, Idempotency-Key | `draft → submitted` |
-| `POST application/documents` | token, throttle | `{document_type, original_name, mime_type, size_bytes}` → `{document_id, upload: {url, fields}}` (D6) |
-| `POST application/documents/{id}:confirm` | token | HEAD-verifies; the document becomes `pending` verification with its file ready. A missing object is 409 `upload_missing`, mapped in the admissions view from core's 400 so `confirm_upload`'s existing callers are unchanged |
+| `POST application/documents` | token, throttle | `{document_type, title, original_name, mime_type, size_bytes}` → `{upload_id, upload: {url, fields, expires_at}}` (D6; amended in D3: an `application_document_uploads` slot, not a document, until `:confirm`) |
+| `POST application/documents/{upload_id}:confirm` | token | HEAD-verifies; the document becomes `pending` verification with its file ready. A missing object is 409 `upload_missing`, mapped in the admissions view from core's 400 so `confirm_upload`'s existing callers are unchanged |
 | `POST application:confirm-offer` | token, Idempotency-Key | Only `accepted` and before `offer_expires_at` |
 | `POST application:withdraw` | token, Idempotency-Key | Any non-terminal status |
 

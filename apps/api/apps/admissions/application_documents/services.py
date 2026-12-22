@@ -13,6 +13,7 @@ import uuid
 
 from django.db import transaction
 from django.utils import timezone
+from rest_framework import status
 from rest_framework.exceptions import ValidationError
 
 from apps.admissions.applications.services import is_closed, missing_documents
@@ -21,15 +22,49 @@ from apps.admissions.constants import MAX_UPLOADS_PER_APPLICATION, MAX_UPLOADS_P
 from apps.admissions.models import (
     Application,
     ApplicationDocument,
+    ApplicationDocumentUpload,
     ApplicationStatus,
     DocumentType,
     VerificationStatus,
 )
 from apps.admissions.tasks import notify_document_rejected
 from apps.admissions.uploads import APPLICATION_DOCUMENT
-from core.api.exceptions import DomainRuleViolation
-from core.files.models import File
+from core.api.exceptions import CodedAPIException, DomainRuleViolation
+from core.files.models import File, FileStatus
 from core.files.services import assert_file_usable
+
+
+class UploadLimitReached(CodedAPIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "This application holds as many uploads as it may."
+    default_code = "upload_limit_reached"
+
+
+def assert_upload_room(application: Application, document_type: str) -> None:
+    """The caps (D6), counting live documents and live pending public upload slots.
+
+    Per application every live document counts, rejected ones too: that is the abuse bound.
+    Per type a rejected document does not, so rejections never lock a parent out of
+    uploading that type again. A slot whose File the sweep removed counts for nothing.
+    Call it with the application row locked, so a concurrent upload cannot pass it too.
+    """
+    documents = ApplicationDocument.objects.alive().filter(application=application)
+    pending = ApplicationDocumentUpload.objects.alive().filter(
+        application=application, file__status=FileStatus.PENDING, file__deleted_at__isnull=True
+    )
+    if documents.count() + pending.count() >= MAX_UPLOADS_PER_APPLICATION:
+        raise UploadLimitReached(
+            f"An application holds at most {MAX_UPLOADS_PER_APPLICATION} documents."
+        )
+    same_type = documents.filter(document_type=document_type).exclude(
+        verification_status=VerificationStatus.REJECTED
+    )
+    if same_type.count() + pending.filter(document_type=document_type).count() >= (
+        MAX_UPLOADS_PER_TYPE
+    ):
+        raise UploadLimitReached(
+            f"An application holds at most {MAX_UPLOADS_PER_TYPE} documents of one type."
+        )
 
 
 def _assert_open(application: Application) -> None:
@@ -58,15 +93,7 @@ def attach_document(
     if ApplicationDocument.objects.alive().filter(file=file).exists():
         raise ValidationError({"file_id": "This file is already attached to a document."})
 
-    documents = ApplicationDocument.objects.alive().filter(application=application)
-    if documents.count() >= MAX_UPLOADS_PER_APPLICATION:
-        raise DomainRuleViolation(
-            f"An application holds at most {MAX_UPLOADS_PER_APPLICATION} documents."
-        )
-    if documents.filter(document_type=document_type).count() >= MAX_UPLOADS_PER_TYPE:
-        raise DomainRuleViolation(
-            f"An application holds at most {MAX_UPLOADS_PER_TYPE} documents of one type."
-        )
+    assert_upload_room(application, document_type)
     return ApplicationDocument.objects.create(
         tenant_id=application.tenant_id,
         application=application,
