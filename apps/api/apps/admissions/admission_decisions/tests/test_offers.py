@@ -75,11 +75,13 @@ class OffersTestCase(DecisionsTestCase):
         with tenant_atomic(self.tenant.id):
             return lapse_and_remind_offers(self.tenant.id)
 
-    def notices(self, decision: AdmissionDecision, event: str) -> list[Notification]:
+    def notices(
+        self, decision: AdmissionDecision, event: str, *, source: str = "admission_decision"
+    ) -> list[Notification]:
         with tenant_context(self.tenant.id):
             return list(
                 Notification.objects.filter(
-                    event_key=event, source_type="admission_decision", source_id=decision.pk
+                    event_key=event, source_type=source, source_id=decision.pk
                 ).order_by("created_at")
             )
 
@@ -191,7 +193,33 @@ class ConfirmOfferTests(OffersTestCase):
 
 class OfferReminderTests(OffersTestCase):
     def reminders(self, decision: AdmissionDecision) -> list[Notification]:
-        return [n for n in self.notices(decision, OUTCOME_EVENT) if n.recipient_email]
+        sent = self.notices(decision, OUTCOME_EVENT, source="admission_decision_reminder")
+        return [n for n in sent if n.recipient_email]
+
+    def test_a_reminder_sent_first_does_not_stop_the_outcome_email(self) -> None:
+        """The outcome task dedupes on the decision's own source, which a reminder never uses."""
+        from apps.admissions.tasks import notify_decision_outcome
+
+        decision = self.offer(expires_in=days(1))
+        self.assertEqual(self.sweep(), 1)
+        self.assertEqual(len(self.reminders(decision)), 1)
+
+        notify_decision_outcome(tenant_id=str(self.tenant.id), decision_id=str(decision.pk))
+
+        outcome = [n for n in self.notices(decision, OUTCOME_EVENT) if n.recipient_email]
+        self.assertEqual(len(outcome), 1)
+        self.assertEqual(len(self.reminders(decision)), 1)
+
+    def test_soft_deleting_the_application_takes_its_reminders(self) -> None:
+        from apps.admissions.applications.services import soft_delete_application
+
+        decision = self.offer(expires_in=days(1))
+        self.sweep()
+        with tenant_context(self.tenant.id):
+            soft_delete_application(application=self.application, actor_id=self.user.pk)
+
+        self.assertTrue(all(n.deleted_at is not None for n in self.reminders(decision)))
+        self.assertEqual(len(self.reminders(decision)), 1)
 
     def test_t3_then_t1_reminder_once_each(self) -> None:
         decision = self.offer(expires_in=days(3))
