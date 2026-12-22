@@ -18,6 +18,7 @@ import secrets
 import uuid
 from dataclasses import dataclass
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
@@ -333,7 +334,7 @@ def find_duplicates(application: Application, *, among: QuerySet[Application]) -
 def withdraw_application(
     *, application: Application, reason: str, actor_id: uuid.UUID | None
 ) -> Application:
-    """Any state up to `accepted` may be withdrawn; the reason goes to the audit trail.
+    """Any state up to `accepted` may be withdrawn; the reason is kept on the row.
 
     A booked interview is cancelled with it, so the interviewer's slot is free again.
     """
@@ -342,8 +343,9 @@ def withdraw_application(
     application = _locked(application)
     assert_transition(application, S.WITHDRAWN)
     application.status = S.WITHDRAWN
+    application.withdrawal_reason = reason
     application.updated_by = actor_id
-    application.save(update_fields=["status", "updated_by", "updated_at"])
+    application.save(update_fields=["status", "withdrawal_reason", "updated_by", "updated_at"])
     _cancel_scheduled_interviews(application, actor_id=actor_id, now=timezone.now())
     return application
 
@@ -467,20 +469,35 @@ def is_closed(application: Application) -> bool:
 # ---- applicant tokens (D5) -------------------------------------------------
 
 
+@transaction.atomic
 def issue_public_token(application: Application) -> str:
     """Rotate the session token: the new hash replaces the old, the raw value is returned once."""
+    # Concurrent rotations queue on the row, so each replaces the one before it.
+    Application.objects.select_for_update(of=("self",)).values_list("pk", flat=True).get(
+        pk=application.pk
+    )
     raw = secrets.token_urlsafe(32)
     application.public_token = _digest(raw)
-    application.save(update_fields=["public_token", "updated_at"])
+    application.public_token_issued_at = timezone.now()
+    application.save(update_fields=["public_token", "public_token_issued_at", "updated_at"])
     return raw
 
 
 def application_for_token(*, tenant, raw_token: str) -> Application | None:
-    """The live application ``raw_token`` opens in ``tenant``, else None."""
+    """The live application ``raw_token`` opens in ``tenant`` within its lifetime, else None."""
     if not raw_token:
         return None
     digest = _digest(raw_token)
-    row = Application.objects.alive().filter(tenant=tenant, public_token=digest).first()
+    lifetime = datetime.timedelta(days=settings.ADMISSIONS_PUBLIC_TOKEN_TTL_DAYS)
+    row = (
+        Application.objects.alive()
+        .filter(
+            tenant=tenant,
+            public_token=digest,
+            public_token_issued_at__gt=timezone.now() - lifetime,
+        )
+        .first()
+    )
     if row is None or not hmac.compare_digest(row.public_token, digest):
         return None
     return row

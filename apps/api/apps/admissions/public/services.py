@@ -388,7 +388,8 @@ def withdraw_public_application(*, application: Application, reason: str) -> App
         application.tenant_id,
         "withdraw",
         application,
-        context={"via": "public_website", "reason": reason},
+        # The applicant's free text stays on the row; the append-only audit gets its length.
+        context={"via": "public_website", "reason_length": len(reason)},
     )
     return application
 
@@ -408,7 +409,7 @@ UPLOAD_STATUSES = frozenset(
 
 class UploadMissing(CodedAPIException):
     """`:confirm` found no object, or not the declared one, at the slot's key: the S3 POST
-    failed or never ran. The slot stays open, so the applicant can post and confirm again."""
+    failed or never ran. The view releases the slot, so the applicant starts the upload again."""
 
     status_code = http_status.HTTP_409_CONFLICT
     default_detail = "The file has not arrived yet; upload it again, then confirm."
@@ -525,3 +526,14 @@ def confirm_document_upload(
         application.tenant_id, "create", document, context={"via": "public_website"}
     )
     return document
+
+
+def release_document_upload(*, application: Application, upload_id: uuid.UUID) -> None:
+    """Soft-delete a slot whose `:confirm` found no file, so it no longer holds a cap place.
+
+    Its pending File stays for core's sweep, as on delete: a late POST leaves no untracked object.
+    """
+    now = timezone.now()
+    ApplicationDocumentUpload.objects.alive().filter(pk=upload_id, application=application).update(
+        deleted_at=now, updated_at=now
+    )

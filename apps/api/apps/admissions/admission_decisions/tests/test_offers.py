@@ -351,7 +351,10 @@ class OfferLapseTests(OffersTestCase):
 
         sent = self.notices(decision, LAPSED_EVENT)
         self.assertEqual(len(sent), 1)
-        self.assertIn("No applicant is on the waitlist", sent[0].body)
+        self.assertIn(
+            "No applicant on this application's campus, or without a campus, is waiting",
+            sent[0].body,
+        )
 
     def test_a_lapse_never_names_a_waitlisted_applicant_on_another_campus(self) -> None:
         # A school-wide campaign, so one (campaign, class) queue spans both campuses.

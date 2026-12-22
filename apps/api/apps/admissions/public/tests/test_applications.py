@@ -13,6 +13,7 @@ import re
 import uuid
 from unittest import mock
 
+from django.conf import settings
 from django.core.cache import cache
 from django.db import connection
 from django.utils import timezone
@@ -50,6 +51,7 @@ from apps.admissions.tests.factories import (
     StaffFactory,
 )
 from apps.website_cms.models import WebsiteSettings
+from core.audit.models import AuditLog
 from core.notifications.models import Notification
 from core.tenancy.context import tenant_context
 
@@ -162,8 +164,8 @@ class PublicApplicationCase(PublicAdmissionsCase):
         """This school's good token, and each refusal as `(slug, token)`.
 
         Every refusal must read alike: a missing, wrong or malformed token, another school's,
-        this one at another school, a deleted application's, the module off and an unknown
-        school.
+        this one at another school, a deleted application's, one past its lifetime, the module
+        off and an unknown school.
         """
         token = self.applied_token()
         make_school("other")
@@ -173,6 +175,9 @@ class PublicApplicationCase(PublicAdmissionsCase):
         deleted, deleted_token = self.seeded(self.tenant)
         with tenant_context(self.tenant.id):
             application_services.soft_delete_application(application=deleted, actor_id=None)
+        lifetime = datetime.timedelta(days=settings.ADMISSIONS_PUBLIC_TOKEN_TTL_DAYS)
+        with mock.patch("django.utils.timezone.now", return_value=timezone.now() - lifetime):
+            _, expired_token = self.seeded(self.tenant)
         return token, {
             "missing": ("greenfield", None),
             "wrong": ("greenfield", "x" * 43),
@@ -181,6 +186,7 @@ class PublicApplicationCase(PublicAdmissionsCase):
             "other school's token": ("greenfield", other_token),
             "this token at another school": ("other", token),
             "deleted": ("greenfield", deleted_token),
+            "expired": ("greenfield", expired_token),
             "module off": ("nomodule", nomodule_token),
             "unknown school": ("no-such-school", token),
         }
@@ -545,6 +551,19 @@ class PublicTokenTests(PublicApplicationCase):
             self.assertEqual(
                 Interview.objects.get(pk=interview.pk).status, InterviewStatus.CANCELED
             )
+
+    def test_withdraw_keeps_the_reason_on_the_row_and_out_of_the_audit(self) -> None:
+        token = self.applied_token()
+        reason = "We moved to Lahore; call 0300-1234567."
+
+        withdrawn = self.act("withdraw", token, {"reason": reason})
+
+        self.assertEqual(withdrawn.status_code, 200, withdrawn.content)
+        row = self.application()
+        self.assertEqual(row.withdrawal_reason, reason)
+        with tenant_context(self.tenant.id):
+            entry = AuditLog.objects.get(action="withdraw", resource_id=row.pk)
+        self.assertEqual(entry.after, {"via": "public_website", "reason_length": len(reason)})
 
     def test_token_throttle_per_token(self) -> None:
         first = self.applied_token()
