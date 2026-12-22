@@ -33,21 +33,21 @@ class VerifyTests(IssueAPITestCase):
         cache.clear()  # the throttle's counts
         self.addCleanup(cache.clear)
         self.anyone = APIClient()
-        self.certificate = self.issued(self.approved())
+        self.original = self.issued(self.approved())
 
     def verify(self, code: str | None = None, *, client=None, **headers):
         return (client or self.anyone).get(
-            VERIFY, {"code": code or self.certificate.verification_code}, **headers
+            VERIFY, {"code": code or self.original.verification_code}, **headers
         )
 
     def shown(self, certificate: IssuedCertificate | None = None) -> dict:
-        response = self.verify((certificate or self.certificate).verification_code)
+        response = self.verify((certificate or self.original).verification_code)
         self.assertEqual(response.status_code, 200, response.json())
         return response.json()["data"]
 
     def change(self, **values) -> None:
         with tenant_context(self.tenant.id):
-            IssuedCertificate.objects.filter(pk=self.certificate.pk).update(**values)
+            IssuedCertificate.objects.filter(pk=self.original.pk).update(**values)
 
     def test_verify_returns_only_the_public_fields(self) -> None:
         self.tenant.timezone = "Asia/Karachi"
@@ -57,34 +57,35 @@ class VerifyTests(IssueAPITestCase):
         response = self.verify()
 
         self.assertEqual(response.status_code, 200, response.json())
+        body = response.json()
+        self.assertEqual(body.keys(), {"data", "meta"})
+        self.assertEqual(body["meta"].keys(), {"request_id"})
         self.assertEqual(
-            response.json(),
+            body["data"],
             {
-                "data": {
-                    "certificate_type": TemplateCategory.BONAFIDE,
-                    "holder_name": "Ayesha Khan",
-                    "issued_on": "2026-03-11",
-                    "status": "valid",
-                    "school_name": self.tenant.name,
-                }
+                "certificate_type": TemplateCategory.BONAFIDE,
+                "holder_name": "Ayesha Khan",
+                "issued_on": "2026-03-11",
+                "status": "valid",
+                "school_name": self.tenant.name,
             },
         )
 
     def test_a_duplicate_is_not_marked_as_one(self) -> None:
-        copy = self.duplicated(self.certificate)
+        copy = self.duplicated(self.original)
 
         self.assertEqual(self.shown(copy).keys(), self.shown().keys())
         self.assertEqual(self.shown(copy)["status"], "valid")
 
     def test_a_revoked_certificate_and_its_copies_are_not_valid(self) -> None:
         self.allow(REVOKE_KEY)
-        copy = self.duplicated(self.certificate)
+        copy = self.duplicated(self.original)
         # Expired as well: revoked comes first.
         self.change(expires_at=timezone.now() - datetime.timedelta(days=1))
-        revoked = self.post_revoke(self.certificate, reason="MARKER-4410")
+        revoked = self.post_revoke(self.original, reason="MARKER-4410")
         self.assertEqual(revoked.status_code, 200, revoked.json())
 
-        for certificate in (self.certificate, copy):
+        for certificate in (self.original, copy):
             shown = self.shown(certificate)
             self.assertEqual(shown["status"], "revoked")
             self.assertNotIn("MARKER-4410", str(shown))
@@ -104,7 +105,7 @@ class VerifyTests(IssueAPITestCase):
         self.assertEqual(self.shown()["status"], "valid")
 
     def test_malformed_and_unknown_codes_answer_the_same(self) -> None:
-        code = self.certificate.verification_code
+        code = self.original.verification_code
         bodies = {}
         for name, query in {
             "unknown": {"code": UNKNOWN},
@@ -115,7 +116,7 @@ class VerifyTests(IssueAPITestCase):
             "trailing newline": {"code": f"{code}\n"},
             "NUL byte": {"code": f"{code[:-1]}\x00"},
             "another alphabet": {"code": "é" * 43},
-            "an id": {"code": str(self.certificate.pk)},
+            "an id": {"code": str(self.original.pk)},
         }.items():
             response = self.anyone.get(VERIFY, query)
 
