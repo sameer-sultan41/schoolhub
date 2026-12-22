@@ -608,6 +608,7 @@ CELERY_TASK_ROUTES = {
     "apps.attendance.tasks.lock_expired_attendance": {"queue": "bulk"},
     # Exports and the history import are bulk, as every other module's are.
     "apps.attendance.tasks.export_attendance_report_task": {"queue": "bulk"},
+    "apps.admissions.tasks.export_admissions_report_task": {"queue": "bulk"},
     "apps.attendance.tasks.import_attendance_task": {"queue": "bulk"},
     # Rendering a hall's worth of admit-card PDFs is the heaviest thing this
     # platform does; nobody is waiting on it in real time.

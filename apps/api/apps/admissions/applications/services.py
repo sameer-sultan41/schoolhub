@@ -469,8 +469,13 @@ def is_closed(application: Application) -> bool:
 # ---- applicant tokens (D5) -------------------------------------------------
 
 
+@transaction.atomic
 def issue_public_token(application: Application) -> str:
     """Rotate the session token: the new hash replaces the old, the raw value is returned once."""
+    # Concurrent rotations queue on the row, so each replaces the one before it.
+    Application.objects.select_for_update(of=("self",)).values_list("pk", flat=True).get(
+        pk=application.pk
+    )
     raw = secrets.token_urlsafe(32)
     application.public_token = _digest(raw)
     application.public_token_issued_at = timezone.now()

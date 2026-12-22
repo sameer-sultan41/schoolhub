@@ -43,6 +43,8 @@ from core.tenancy.context import tenant_context
 
 VIEW = "admissions.report.view"
 EXPORT = "admissions.report.export"
+# The register lists applicants, so it needs this as well (module doc §4).
+APPLICATIONS = "admissions.application.view"
 KINDS = (
     "funnel",
     "campaign-performance",
@@ -193,7 +195,7 @@ class CampusScopeTests(ReportTestCase):
             status=ApplicationStatus.SUBMITTED,
         )
         self.reader = UserFactory(tenant=self.tenant)
-        grant(self.reader, VIEW, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+        grant(self.reader, VIEW, APPLICATIONS, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
         authenticate(self.client, self.reader)
 
     def test_a_campus_reader_counts_only_its_campus(self) -> None:
@@ -316,7 +318,7 @@ class RegisterStandingRowTests(ReportTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.allow(VIEW)
+        self.allow(VIEW, APPLICATIONS)
 
     def register_row(self, application) -> dict:
         rows = {row["application_no"]: row for row in self.rows("application-register")}
@@ -358,7 +360,7 @@ class PermissionTests(ReportTestCase):
                 self.assertEqual(self.client.get(url(kind)).status_code, 403)
 
     def test_export_requires_export_key(self) -> None:
-        self.allow(VIEW)
+        self.allow(VIEW, APPLICATIONS)
         refused = self.client.post(url("application-register"), {"format": "csv"}, format="json")
 
         self.allow(EXPORT)
@@ -377,6 +379,20 @@ class PermissionTests(ReportTestCase):
         assert entry is not None, "an export of the application register is audited"
         self.assertEqual(entry.actor_id, self.user.pk)
 
+    def test_the_register_needs_the_application_view_key_too(self) -> None:
+        self.allow(VIEW, EXPORT)
+
+        listed = self.client.get(url("application-register"))
+        exported = self.client.post(url("application-register"), {"format": "csv"}, format="json")
+
+        self.assertEqual(listed.status_code, 403)
+        self.assertEqual(exported.status_code, 403)
+        with tenant_context(self.tenant.id):
+            self.assertFalse(BackgroundJob.objects.filter(tenant=self.tenant).exists())
+        for kind in ("funnel", "campaign-performance"):
+            with self.subTest(kind=kind):
+                self.assertEqual(self.client.get(url(kind)).status_code, 200)
+
     def test_an_unknown_kind_is_404(self) -> None:
         self.allow(VIEW)
 
@@ -388,7 +404,7 @@ class ExportTestCase(ReportTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.allow(VIEW, EXPORT)
+        self.allow(VIEW, EXPORT, APPLICATIONS)
         self.presigner = mock.Mock(spec=NullPresigner)
         patcher = mock.patch("core.files.services.get_presigner", return_value=self.presigner)
         patcher.start()
@@ -441,7 +457,8 @@ class ExportTests(ExportTestCase):
         own = self.make_application(campus=self.campus)
         other = self.make_application(campus=other_campus)
         reader = UserFactory(tenant=self.tenant)
-        grant(reader, VIEW, EXPORT, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+        keys = (VIEW, EXPORT, APPLICATIONS)
+        grant(reader, *keys, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
         authenticate(self.client, reader)
         self.user = reader
 
@@ -450,6 +467,26 @@ class ExportTests(ExportTestCase):
         numbers = {row[header.index("application_no")] for row in body}
         self.assertIn(own.application_no, numbers)
         self.assertNotIn(other.application_no, numbers)
+
+    def test_the_register_export_is_narrowed_to_the_application_view_scope(self) -> None:
+        """A school-wide report key does not widen a campus-scoped application read."""
+        with tenant_context(self.tenant.id):
+            other_campus = CampusFactory(tenant=self.tenant)
+        own = self.make_application(campus=self.campus)
+        other = self.make_application(campus=other_campus)
+        reader = UserFactory(tenant=self.tenant)
+        grant(reader, VIEW, EXPORT)
+        grant(reader, APPLICATIONS, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+        authenticate(self.client, reader)
+        self.user = reader
+
+        listed = {row["application_no"] for row in self.rows("application-register")}
+        header, *body = self.export_csv("application-register")
+        exported = {row[header.index("application_no")] for row in body}
+
+        for numbers in (listed, exported):
+            self.assertIn(own.application_no, numbers)
+            self.assertNotIn(other.application_no, numbers)
 
 
 class ExportDownloadTests(ExportTestCase):
@@ -588,7 +625,7 @@ class QueryCountTests(ReportTestCase):
         return counts
 
     def test_report_query_count_constant(self) -> None:
-        self.allow(VIEW)
+        self.allow(VIEW, APPLICATIONS)
         self.populate(5)
         few = self.queries()
         self.populate(45)
