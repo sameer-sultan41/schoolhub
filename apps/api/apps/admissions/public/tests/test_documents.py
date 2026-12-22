@@ -42,6 +42,7 @@ DOCUMENTS_URL = f"{APPLICATION_URL}/documents"
 PRESIGNER = "core.files.services.get_presigner"
 PURPOSE = "admissions.application-document"
 ADMISSIONS_BUCKET = "core.api.throttling.PublicAdmissionsTenantThrottle"
+UPLOAD_BUCKET = "core.api.throttling.PublicApplicationUploadThrottle"
 
 
 def confirm_url(upload_id) -> str:
@@ -531,21 +532,21 @@ class UploadBudgetTests(PublicDocumentCase):
 
         self.assertEqual(self.presign().status_code, 201)
 
-    def test_the_presign_spends_the_schools_admissions_bucket(self) -> None:
+    def test_the_presign_spends_the_applications_upload_bucket(self) -> None:
         cache.clear()
-        with mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="2/hour"):
+        with mock.patch(f"{UPLOAD_BUCKET}.get_rate", return_value="2/hour"):
             statuses = [self.post_presign(REMOTE_ADDR=f"10.0.0.{n}").status_code for n in range(3)]
 
         self.assertEqual(statuses, [201, 201, 429])
 
-    def test_refused_uploads_leave_the_schools_bucket_untouched(self) -> None:
+    def test_refused_uploads_leave_the_upload_bucket_untouched(self) -> None:
         cache.clear()
         refusals = (
             ({"document_type": "other"}, {}),  # no title: 400
             ({"mime_type": "text/html"}, {}),  # type not allowed: 422
             ({}, {"PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL": 100}),  # over the budget: 409
         )
-        with mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="2/hour"):
+        with mock.patch(f"{UPLOAD_BUCKET}.get_rate", return_value="2/hour"):
             refused = []
             for n, (overrides, conf) in enumerate(refusals):
                 with override_settings(**conf):
@@ -560,7 +561,7 @@ class UploadBudgetTests(PublicDocumentCase):
 
     def test_a_throttled_presign_leaves_no_slot_or_pending_file(self) -> None:
         cache.clear()
-        with mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="1/hour"):
+        with mock.patch(f"{UPLOAD_BUCKET}.get_rate", return_value="1/hour"):
             self.post_presign(REMOTE_ADDR="10.0.4.1")
             throttled = self.post_presign(REMOTE_ADDR="10.0.4.2")
 
@@ -569,26 +570,40 @@ class UploadBudgetTests(PublicDocumentCase):
             self.assertEqual(ApplicationDocumentUpload.objects.count(), 1)
             self.assertEqual(File.objects.filter(status=FileStatus.PENDING).count(), 1)
 
-    def test_another_schools_bucket_is_not_spent(self) -> None:
-        other = make_school("elsewhere")
-        _, theirs = self.seeded(other)
+    def test_another_applications_bucket_is_not_spent(self) -> None:
+        theirs = self.applied_token(applicant_name="Bilal Khan")
         cache.clear()
-        with mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="1/hour"):
+        with mock.patch(f"{UPLOAD_BUCKET}.get_rate", return_value="1/hour"):
             mine = [self.post_presign(REMOTE_ADDR=f"10.0.0.{n}").status_code for n in range(2)]
-            elsewhere = self.post_presign(
-                theirs,
-                slug="elsewhere",
-                origin=f"https://elsewhere.{PLATFORM}",
-                body=self.file_body(document_type="other", title="Letter"),
-                REMOTE_ADDR="10.0.1.1",
-            )
+            other = self.post_presign(theirs, REMOTE_ADDR="10.0.1.1")
 
         self.assertEqual(mine, [201, 429])
-        self.assertEqual(elsewhere.status_code, 201, elsewhere.content)
+        self.assertEqual(other.status_code, 201, other.content)
+
+    def test_a_presign_leaves_the_schools_create_bucket_alone(self) -> None:
+        cache.clear()
+        with mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="1/hour"):
+            presigned = [self.post_presign(REMOTE_ADDR=f"10.0.5.{n}").status_code for n in range(2)]
+            created = self.apply(self.apply_body(applicant_name="Bilal Khan"))
+
+        self.assertEqual(presigned, [201, 201])
+        self.assertEqual(created.status_code, 201, created.content)
+
+    def test_a_spent_upload_bucket_leaves_creates_and_other_applications_alone(self) -> None:
+        cache.clear()
+        with mock.patch(f"{UPLOAD_BUCKET}.get_rate", return_value="1/hour"):
+            mine = [self.post_presign(REMOTE_ADDR=f"10.0.6.{n}").status_code for n in range(2)]
+            created = self.apply(self.apply_body(applicant_name="Bilal Khan"))
+            theirs = created.json()["data"]["token"]
+            other = self.post_presign(theirs, REMOTE_ADDR="10.0.6.9")
+
+        self.assertEqual(mine, [201, 429])
+        self.assertEqual(created.status_code, 201, created.content)
+        self.assertEqual(other.status_code, 201, other.content)
 
     def test_a_refused_presign_spends_nothing_when_the_token_is_unknown(self) -> None:
         cache.clear()
-        with mock.patch(f"{ADMISSIONS_BUCKET}.get_rate", return_value="1/hour"):
+        with mock.patch(f"{UPLOAD_BUCKET}.get_rate", return_value="1/hour"):
             refused = self.post_presign("not-a-token", REMOTE_ADDR="10.0.0.1")
             allowed = self.post_presign(REMOTE_ADDR="10.0.0.2")
 
