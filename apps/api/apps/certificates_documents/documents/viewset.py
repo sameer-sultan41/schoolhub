@@ -32,6 +32,7 @@ from core.documents.pdf import render_pdf
 from core.rbac.permissions import effective_permission_keys
 
 if TYPE_CHECKING:
+    from django.db.models import QuerySet
     from rest_framework.request import Request
     from rest_framework.response import Response
 
@@ -46,9 +47,7 @@ class GeneratedDocumentViewSet(
 
     permission_classes = STAFF_PERMISSIONS
     required_feature = FEATURE
-    queryset = GeneratedDocument.objects.select_related(
-        "document_template__tenant", "student", "staff"
-    )
+    queryset = GeneratedDocument.objects
     serializer_class = GeneratedDocumentSerializer
     parser_classes = [JSONParser]
     filterset_class = GeneratedDocumentFilterSet
@@ -70,6 +69,11 @@ class GeneratedDocumentViewSet(
         "cancel": services.GENERATE_KEY,
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
+
+    def get_queryset(self) -> QuerySet[GeneratedDocument]:
+        return (
+            super().get_queryset().select_related("document_template__tenant", "student", "staff")
+        )
 
     def get_serializer_class(self):
         return GeneratedDocumentListSerializer if self.action == "list" else self.serializer_class

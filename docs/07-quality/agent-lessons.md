@@ -40,6 +40,7 @@
 25. Every branch of a new screen or component (each kind, permission and error state) has a test before the first push (L147).
 26. A badge or label next to a title sits outside the title element, so the title's accessible name is the title alone (L148).
 27. Every "today" or date of a timestamp in tenant code comes from `Tenant.local_date()` or the tenant's zone, never bare `timezone.localdate()` (L149).
+28. No class-level `queryset` in the diff matches `queryset = \w+\.objects\.` (L152).
 
 ## 3. Lessons
 
@@ -871,6 +872,11 @@
 
 - **Mistake.** `:preview` on certificate templates needed only the view key and embedded the real signature image, which any reader could copy out of the PDF (certificates PR A).
 - **Check.** For each rendered or composed response, list the files and personal data inside it and name the key that protects each. Where the route's key is weaker, leave the item out or print a placeholder, make that an explicit argument without a default, and test a caller on each side.
+
+### L152. A viewset's class-level `queryset` is the bare manager
+
+- **Mistake.** `/generated-documents` declared `queryset = GeneratedDocument.objects.select_related(...)`. The class body runs at import, when no tenant is bound, so the tenant manager returned `.none()` and every list was empty and every detail a 404 (certificates PR B, `3c4a2efd`, 50 tests failed in CI).
+- **Check.** Declare `queryset = Model.objects` and chain `select_related`, `filter` and the rest in `get_queryset()` on `super().get_queryset()`. Before pushing, grep the diff for `queryset = \w+\.objects\.`; any match in a class body on a tenant-scoped model is this bug.
 
 ## 4. Adding a lesson
 
