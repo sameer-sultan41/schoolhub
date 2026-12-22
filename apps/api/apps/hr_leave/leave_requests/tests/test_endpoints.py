@@ -35,6 +35,7 @@ from apps.hr_leave.leave_requests.tests.base import (
 )
 from apps.hr_leave.locks import staff_leave_lock
 from apps.hr_leave.notifications import LEAVE_DECIDED, LEAVE_SUBMITTED, LEAVE_UNASSIGNED
+from apps.hr_leave.tests.base import KARACHI
 from apps.hr_leave.tests.factories import (
     AcademicSessionFactory,
     CampusFactory,
@@ -175,6 +176,17 @@ class SubmitTests(StaffLeaveAPITestCase):
 
     def test_past_dates_refused_for_ones_own_request(self) -> None:
         response = self.submit(start=timezone.localdate() - datetime.timedelta(days=1), days=1)
+
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertEqual(self.field_errors(response), {"start_date"})
+
+    def test_yesterday_is_past_at_two_in_the_morning_school_time(self) -> None:
+        """At 02:00 in Karachi it is still yesterday in UTC; the school's date decides."""
+        today = timezone.localdate()
+        yesterday = today - datetime.timedelta(days=1)
+
+        with self.school_clock(datetime.datetime.combine(today, datetime.time(2), KARACHI)):
+            response = self.submit(start=yesterday, days=1)
 
         self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
         self.assertEqual(self.field_errors(response), {"start_date"})

@@ -65,7 +65,7 @@ from apps.hr_leave.leave_requests.eligibility import (
     step_refusal,
     subject_of,
 )
-from apps.hr_leave.leave_year import leave_year_for
+from apps.hr_leave.leave_year import leave_year_for, school_today
 from apps.hr_leave.locks import staff_leave_lock
 from apps.staff_management.models import EmploymentStatus, Staff
 from core.api.exceptions import Conflict, DomainRuleViolation
@@ -168,6 +168,7 @@ def submit_staff_leave(
     attachment_file,
     requesting_user,
     on_behalf: bool,
+    today: datetime.date | None = None,
 ) -> LeaveRequest:
     """§7.1's policy checks, the hold on the balance, the chain, and step 1 entered.
 
@@ -175,8 +176,10 @@ def submit_staff_leave(
     the type, the policy, one leave year, overlap, a working day at least, the type's longest
     run, the notice period (HR filing on someone's behalf may file late or for past days), the
     attachment, and for a paid type the available balance. The caller (the view) has already
-    checked that an on-behalf filer holds `hr.leave-request.manage` for the person.
+    checked that an on-behalf filer holds `hr.leave-request.manage` for the person. ``today``
+    is the school's date (`Tenant.local_date`).
     """
+    today = today or school_today(staff.tenant_id)
     with transaction.atomic():
         staff_leave_lock(staff.pk)
         if not leave_type.allows_staff:
@@ -223,7 +226,7 @@ def submit_staff_leave(
             )
 
         if not on_behalf:
-            _assert_notice(start_date, policy.min_notice_days)
+            _assert_notice(start_date, policy.min_notice_days, today)
 
         if leave_type.requires_attachment and attachment_file is None:
             raise DomainRuleViolation(
@@ -239,7 +242,7 @@ def submit_staff_leave(
             )
 
         balance = get_or_open_balance(
-            staff=staff, leave_type=leave_type, year=year, actor_id=requesting_user.pk
+            staff=staff, leave_type=leave_type, year=year, actor_id=requesting_user.pk, as_of=today
         )
         if leave_type.is_paid and available_days(balance) < days:
             raise DomainRuleViolation(
@@ -277,8 +280,7 @@ def submit_staff_leave(
     return request
 
 
-def _assert_notice(start_date: datetime.date, notice_days: int) -> None:
-    today = timezone.localdate()
+def _assert_notice(start_date: datetime.date, notice_days: int, today: datetime.date) -> None:
     if start_date < today:
         raise DomainRuleViolation(
             {"start_date": "Leave cannot start in the past; ask HR to file it for you."}
@@ -505,9 +507,10 @@ def _settle(request: LeaveRequest, *, previous_status: str, actor_id: uuid.UUID)
         return
     balance = lock_balance(request.leave_balance_id)
     _move(balance.pk, pending=pending, used=used, actor_id=actor_id)
-    if balance.period_end < timezone.localdate():
+    today = school_today(balance.tenant_id)
+    if balance.period_end < today:
         balance.refresh_from_db()
-        close_year_for_balance(balance=balance, actor_id=actor_id)
+        close_year_for_balance(balance=balance, actor_id=actor_id, today=today)
 
 
 # ---------------------------------------------------------------------------
