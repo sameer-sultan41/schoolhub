@@ -87,7 +87,7 @@ class IssueTests(IssueAPITestCase):
         self.assertEqual(self.certificate_count(), 0)
 
     def test_a_document_issues_from_its_own_template_version_after_a_newer_one(self) -> None:
-        template = self.template(status=TemplateStatus.INACTIVE, serial_format="OLD-{seq}")
+        template = self.template(status=TemplateStatus.SUPERSEDED, serial_format="OLD-{seq}")
 
         self.assertEqual(self.issued(self.approved(template)).serial_number, "OLD-1")
 

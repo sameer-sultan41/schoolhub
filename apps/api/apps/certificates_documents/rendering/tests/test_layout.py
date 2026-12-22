@@ -255,7 +255,9 @@ class DocumentHtmlTests(CertificatesAPITestCase):
                 tenant=self.tenant, defaults={"logo_file": logo}
             )
 
-        with mock.patch(IMAGES, return_value=IMAGE) as image_data_uri:
+        with mock.patch(
+            IMAGES, side_effect=lambda file_id, *, purpose: IMAGE if file_id else ""
+        ) as image_data_uri:
             shown = self.render(self.template(signatory_config=[]))
             image_data_uri.assert_called_once_with(logo.pk, purpose="school.logo")
             hidden = self.render(

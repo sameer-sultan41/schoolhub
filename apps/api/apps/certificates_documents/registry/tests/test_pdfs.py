@@ -186,7 +186,7 @@ class RenderTests(PdfTestCase):
         self.issued(document)
         with tenant_context(self.tenant.id):
             Student.objects.filter(pk=self.student.pk).update(first_name="Renamed")
-            template.status = TemplateStatus.INACTIVE
+            template.status = TemplateStatus.SUPERSEDED
             template.save(update_fields=["status", "updated_at"])
         self.template(
             code=template.code, version=2, body_html="<p>Second wording: {{student.full_name}}</p>"
