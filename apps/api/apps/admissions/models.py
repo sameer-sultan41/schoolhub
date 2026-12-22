@@ -373,6 +373,11 @@ class Application(TenantOwnedModel):
         default="",
         help_text="sha256 hex of the applicant token, empty when none; never the raw token (D5).",
     )
+    public_token_issued_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When the session token was issued; it expires after a fixed lifetime (D5).",
+    )
     tracking_link_hash = models.CharField(
         max_length=64,
         blank=True,

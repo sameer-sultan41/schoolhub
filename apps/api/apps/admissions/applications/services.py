@@ -18,6 +18,7 @@ import secrets
 import uuid
 from dataclasses import dataclass
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
@@ -471,16 +472,26 @@ def issue_public_token(application: Application) -> str:
     """Rotate the session token: the new hash replaces the old, the raw value is returned once."""
     raw = secrets.token_urlsafe(32)
     application.public_token = _digest(raw)
-    application.save(update_fields=["public_token", "updated_at"])
+    application.public_token_issued_at = timezone.now()
+    application.save(update_fields=["public_token", "public_token_issued_at", "updated_at"])
     return raw
 
 
 def application_for_token(*, tenant, raw_token: str) -> Application | None:
-    """The live application ``raw_token`` opens in ``tenant``, else None."""
+    """The live application ``raw_token`` opens in ``tenant`` within its lifetime, else None."""
     if not raw_token:
         return None
     digest = _digest(raw_token)
-    row = Application.objects.alive().filter(tenant=tenant, public_token=digest).first()
+    lifetime = datetime.timedelta(days=settings.ADMISSIONS_PUBLIC_TOKEN_TTL_DAYS)
+    row = (
+        Application.objects.alive()
+        .filter(
+            tenant=tenant,
+            public_token=digest,
+            public_token_issued_at__gt=timezone.now() - lifetime,
+        )
+        .first()
+    )
     if row is None or not hmac.compare_digest(row.public_token, digest):
         return None
     return row

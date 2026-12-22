@@ -101,6 +101,7 @@ Formal admission applications with configurable form data and funnel status.
 | form_data | jsonb | no | `'{}'` | Answers to the campaign's `form_schema` |
 | submitted_via | varchar(20) | no | `'dashboard'` | Enum: `public_website`, `dashboard` |
 | public_token | varchar(64) | no | `''` | `sha256(token)` hex of the applicant's session token; `''` when none. The raw token is never stored (D5) |
+| public_token_issued_at | timestamptz | yes | null | When the session token was issued; it stops working `ADMISSIONS_PUBLIC_TOKEN_TTL_DAYS` (30) days later (D5, ADR-0043) |
 | tracking_link_hash | varchar(64) | no | `''` | `sha256` hex of the single-use "email me my link" token; `''` when none (D5) |
 | tracking_link_expires_at | timestamptz | yes | null | 15 minutes after the link is issued (D5) |
 | status | varchar(25) | no | `'draft'` | Enum: `draft`, `submitted`, `under_review`, `documents_pending`, `interview_scheduled`, `decision_pending`, `accepted`, `rejected`, `waitlisted`, `withdrawn`, `enrolled`, `offer_lapsed` (D8) |

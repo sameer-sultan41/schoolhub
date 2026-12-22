@@ -289,6 +289,10 @@ PASSWORD_HASHERS = [
 # the school's storage quota, so without this cap a few drafts could fill it for staff (ADR-0043).
 PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL = 500 * 1024 * 1024
 
+# An applicant's session token stops working this many days after it is issued; reissue and a
+# tracking-link exchange issue a fresh one (ADR-0043).
+ADMISSIONS_PUBLIC_TOKEN_TTL_DAYS = 30
+
 # api-architecture.md §2.5's limits, fixed here and in production. Only the dev settings
 # (local and e2e-live) let the environment lift them.
 THROTTLE_RATES: dict[str, str] = {
