@@ -102,3 +102,12 @@ class CeleryRoutingTests(SimpleTestCase):
         ):
             with self.subTest(task=task):
                 self.assertIn(f"apps.platform_admin.tasks.{task}", scheduled)
+
+    def test_the_inventory_notices_run_daily_on_bulk(self) -> None:
+        from django.conf import settings
+
+        task = "apps.inventory_assets.tasks.inventory_daily_notices"
+        app.loader.import_default_modules()
+        self.assertIn(task, app.tasks)
+        self.assertEqual(routed_queue(task), "bulk")
+        self.assertIn(task, {entry["task"] for entry in settings.CELERY_BEAT_SCHEDULE.values()})

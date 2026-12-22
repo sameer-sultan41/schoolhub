@@ -61,7 +61,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 every role that approves or disposes, so an approver can open what they decide on.
 
 **Registered today:** `inventory.setting.*`, `inventory.supplier.*`, `inventory.asset-category.*`,
-`inventory.asset.view/create/update/assign/dispose`, `inventory.maintenance.*` and
+`inventory.asset.view/create/update/assign/dispose/import`, `inventory.maintenance.*` and
 `inventory.custody.*`. Each other key is registered in the pull request that adds its first
 endpoint. The custody keys reach only the caller's own items, whatever scope the role is given.
 
@@ -146,15 +146,22 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 | ----- | ---------- | -------- | ------------ |
 | Stock at/below reorder level | `store_keeper`, `school_admin` | in-app, email | `inventory.stock-reorder-alert` |
 | PO pending approval / approved / rejected | Approver / `store_keeper` | in-app, email | `inventory.po-approval-request`, `inventory.po-decision` |
-| Asset assigned / return due / returned | Holder, `store_keeper` | in-app, push | `inventory.asset-assignment` |
+| Asset assigned | Holder | in-app, push | `inventory.asset-assignment` |
+| Return overdue | Holder with an account; holders of `inventory.asset.assign` whose scope reaches the asset's campus | in-app, push | `inventory.asset-overdue-return` |
 | Fault reported | Holders of `inventory.maintenance.update` whose scope reaches the asset's campus, except the reporter | in-app, push | `inventory.asset-fault` |
-| Maintenance due / completed | `store_keeper` | in-app | `inventory.asset-maintenance-due` |
-| Warranty expiring (T-30) | `store_keeper`, `it_admin` | in-app, email | `inventory.asset-warranty-expiry` |
+| Maintenance due | Holders of `inventory.maintenance.update` whose scope reaches the asset's campus | in-app | `inventory.asset-maintenance-due` |
+| Warranty expiring (T-30) | Holders of `inventory.asset.view` whose scope reaches the asset's campus | in-app, email | `inventory.asset-warranty-expiry` |
 
 **Built:** the notice to a staff member that assets were assigned to them. A bulk assignment sends
 one notice with a count; rooms and staff without an account get none. Also built: the fault notice,
 which carries the asset tag, not the reporter or the description. Push is recorded as skipped until
 it has an adapter.
+
+The warranty, overdue return and maintenance due notices are built too. A daily task sends them at
+5:50, by the school's own date, as one digest per campus or per holder: a count and up to ten tags,
+never a staff name. Each date is told once, and a changed date is told again. A campus with nobody
+to tell is tried again the next day. There is no notice for returned assets or completed
+maintenance, because the keeper does both.
 
 Channels and delivery behavior follow [`notifications.md`](../02-architecture/notifications.md).
 
@@ -213,6 +220,9 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `POST /api/v1/assets/{id}:assign` · `POST /api/v1/assets:bulk-assign` — one staff member or one room; up to 100 assets, all or none
 - `GET /api/v1/asset-assignments` — filters: `asset_id`, `staff_id`, `room_id`, `assignee_type`, `status`, `overdue`, `search`
 - `POST /api/v1/asset-assignments/{id}:return` — date and condition
+- `POST /api/v1/assets:import` — 202 with a job; multipart `file` (CSV or XLSX), up to 1,000 rows and 5 MB
+- `POST /api/v1/assets:print-labels` — `asset_ids`, 1 to 500; 202 with a job whose result is `{result_file_id, count, skipped}`
+- `GET /api/v1/assets/label-jobs/{job_id}/file` — a short-lived link to the finished sheet, for the user who printed it; 404 for anyone else
 - `POST /api/v1/assets/{id}:dispose` (outcome `disposed` or `lost`, with a reason) · `POST /api/v1/assets/{id}:recover` (with a reason)
 - `GET/POST/PATCH /api/v1/asset-maintenance` — filters: `asset_id`, `status`, `maintenance_type`, `campus_id`, `supplier_id`, `next_due_before`, `search`
 - `POST /api/v1/asset-maintenance/{id}:start` · `:complete` · `:cancel` — `:complete` takes no `Idempotency-Key`: it is accepted only from `in_progress`, so a repeat is refused and records no second expense
@@ -225,7 +235,6 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST/PATCH /api/v1/stock-items` — filters: `below_reorder=true`, `asset_category_id`, `campus_id`
 - `GET/POST /api/v1/stock-movements` — immutable; filters: `stock_item_id`, `movement_type`, date range
 - `GET/POST/PATCH /api/v1/purchase-orders` · `POST /api/v1/purchase-orders/{id}:submit` · `POST /api/v1/purchase-orders/{id}:approve` · `POST /api/v1/purchase-orders/{id}:receive` · lines are nested in the purchase order body (R12)
-- `POST /api/v1/assets:import` — 202 + job resource (bulk CSV per api-architecture §2.7)
 
 ## 17. Integration Requirements
 
@@ -274,6 +283,9 @@ The app is `apps/api/apps/inventory_assets`, with one package per resource
 | My items (`my_assets/`) | `GET /my-assets` lists the assets assigned to the caller's own staff record, whatever the role's scope; an asset held by a room is not listed, and a user without a staff record gets an empty list. It shows no cost, supplier or repair notes. `:report-fault` opens a `scheduled` repair with the reporter and the description, and puts the asset `under_maintenance` at once; the keeper then uses the usual maintenance actions. An open fault report or work in progress refuses a second report; another `scheduled` record does not. Keepers who can act at the asset's campus are notified |
 | Maintenance cost (`asset_maintenance/expenses.py`) | Completing work with a cost records one submitted expense, on the asset's campus and in the supplier's name. The cost is net of tax. The category is the record's, else the default in the settings; with neither, the completion is refused and nothing is saved. With fees and finance off, the work completes without an expense and `:post-expense` records it later. While the expense is live, the cost, tax, category, payment method, supplier and completion date cannot change. After finance rejects or reverses it, correct them and call `:post-expense` for a new one. Responses show finance's decision as `expense_status` |
 | Finance link | Maintenance calls `record_module_expense` in fees-finance and reads `live_module_expense` to know whether what it sent can still change. No inventory code calls `GET /expenses/{id}/receipt` yet |
+| Import (`assets/import_assets.py`) | Needs `name`, `category` and `campus_code`; also reads `asset_tag`, `serial_no`, `condition`, `purchase_date`, `purchase_cost` and `warranty_expiry`. Other columns, a status or a holder included, are ignored: every asset starts `in_store`. A category is a name, or `Parent / Child` when the name alone is ambiguous. Each row is saved on its own, so good rows stay when others fail; the job lists `{row, field, issue}`. The first row with a tag wins, ignoring case. A campus out of the user's scope gets the same message as an unknown one |
+| Labels (`assets/labels.py`) | A PDF with a QR code, the tag and the name for each asset. The QR code holds the tag only. An id that is unknown or out of the user's scope is skipped and counted, not named. The file's purpose `inventory.asset-labels` is module-gated, so the general files endpoints do not serve it |
+| Daily notices (`daily_notices.py`) | Finds what is due, sends the digests of §12 and stamps each row with the date it told, in one transaction per notice. Maintenance due reads only an asset's latest completed record, and not while the asset has an open one. Schools with the module off are skipped, and a school that fails does not stop the others |
 
 `numbering.py` allocates asset tags; purchase orders will use it too.
 
@@ -316,7 +328,7 @@ which holds for `/suppliers` today, and the filter in R9, they describe planned 
 | -- | ------- | ----- |
 | A | App, settings, suppliers, asset categories, finance service | In progress |
 | B | Asset register, custody, disposal | In progress |
-| C | Maintenance, my items, fault reports, import, labels | Planned |
+| C | Maintenance, my items, fault reports, import, labels, daily notices | Built, not merged |
 | D | Stock items, movements, adjustments, requests, audits | Planned |
 | E | Purchase orders, receipts, invoices | Planned |
 | F | Reports and insights | Planned |

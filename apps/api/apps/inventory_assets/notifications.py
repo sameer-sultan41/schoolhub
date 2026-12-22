@@ -8,9 +8,14 @@ from core.notifications.templates import registry as templates
 
 ASSET_ASSIGNMENT = "inventory.asset-assignment"
 ASSET_FAULT = "inventory.asset-fault"
+WARRANTY_EXPIRY = "inventory.asset-warranty-expiry"
+OVERDUE_RETURN = "inventory.asset-overdue-return"
+MAINTENANCE_DUE = "inventory.asset-maintenance-due"
 
 _ASSIGNMENT_VARS = {"asset.count"}
 _FAULT_VARS = {"asset.tag"}
+# `asset.tags` lists the first few only, so a large digest stays readable.
+_DIGEST_VARS = {"asset.count", "asset.tags"}
 
 catalog.register(
     ASSET_ASSIGNMENT,
@@ -46,3 +51,53 @@ for _channel in (NotificationChannel.IN_APP, NotificationChannel.PUSH):
         body="A fault was reported on asset {{ asset.tag }}. It is out of service until repaired.",
         variables=_FAULT_VARS,
     )
+
+catalog.register(
+    WARRANTY_EXPIRY,
+    template_code=WARRANTY_EXPIRY,
+    category=NotificationCategory.INVENTORY,
+    channels={NotificationChannel.IN_APP, NotificationChannel.EMAIL},
+    variables=_DIGEST_VARS,
+    description="Assets of a campus have a warranty ending within 30 days.",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
+    templates.register(
+        WARRANTY_EXPIRY,
+        channel=_channel,
+        subject="Asset warranties ending soon",
+        body="Assets with a warranty ending within 30 days: {{ asset.count }} ({{ asset.tags }}).",
+        variables=_DIGEST_VARS,
+    )
+
+catalog.register(
+    OVERDUE_RETURN,
+    template_code=OVERDUE_RETURN,
+    category=NotificationCategory.INVENTORY,
+    channels={NotificationChannel.IN_APP, NotificationChannel.PUSH},
+    variables=_DIGEST_VARS,
+    description="Assigned assets were not returned by their due date.",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.PUSH):
+    templates.register(
+        OVERDUE_RETURN,
+        channel=_channel,
+        subject="Asset returns overdue",
+        body="Assets past their return date: {{ asset.count }} ({{ asset.tags }}).",
+        variables=_DIGEST_VARS,
+    )
+
+catalog.register(
+    MAINTENANCE_DUE,
+    template_code=MAINTENANCE_DUE,
+    category=NotificationCategory.INVENTORY,
+    channels={NotificationChannel.IN_APP},
+    variables=_DIGEST_VARS,
+    description="Assets of a campus are due their next maintenance.",
+)
+templates.register(
+    MAINTENANCE_DUE,
+    channel=NotificationChannel.IN_APP,
+    subject="Asset maintenance due",
+    body="Assets due for maintenance: {{ asset.count }} ({{ asset.tags }}).",
+    variables=_DIGEST_VARS,
+)

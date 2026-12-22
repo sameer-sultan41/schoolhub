@@ -3083,6 +3083,32 @@ paths:
           description: ''
         '422':
           description: The asset is not lost.
+  /api/v1/assets/label-jobs/{job_id}/file:
+    get:
+      operationId: assets_label_jobs_file_retrieve
+      description: '`GET /assets/label-jobs/{job_id}/file` — only for the user who
+        printed the labels.'
+      summary: Download a finished label sheet
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - assets
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '404':
+          description: Not a label job of yours, or not finished.
   /api/v1/assets:bulk-assign:
     post:
       operationId: assets:bulk_assign_create
@@ -3116,6 +3142,52 @@ paths:
           description: ''
         '422':
           description: One asset is refused, so none was assigned.
+  /api/v1/assets:import:
+    post:
+      operationId: assets:import_create
+      description: '`POST /assets:import` — the job''s result lists the rows that
+        were refused.'
+      summary: Import assets from a CSV or .xlsx file
+      tags:
+      - assets:import
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssetImport'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: '{''data'': {''job_id'': str, ''status'': ''queued''}}'
+        '422':
+          description: The file is too large or has too many rows.
+  /api/v1/assets:print-labels:
+    post:
+      operationId: assets:print_labels_create
+      description: '`POST /assets:print-labels` — the job skips and counts ids the
+        caller cannot reach.'
+      summary: Print QR labels for up to 500 assets
+      tags:
+      - assets:print-labels
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetLabels'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssetLabels'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssetLabels'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: '{''data'': {''job_id'': str, ''status'': ''queued''}}'
   /api/v1/attendance-corrections:
     get:
       operationId: attendance_corrections_list
@@ -27435,6 +27507,29 @@ components:
       required:
       - outcome
       - reason
+    AssetImport:
+      type: object
+      description: '`POST /assets:import` (multipart): the file is read once, by the
+        job, and not stored.'
+      properties:
+        file:
+          type: string
+          format: uri
+          description: CSV (UTF-8) or .xlsx, at most 1,000 rows.
+      required:
+      - file
+    AssetLabels:
+      type: object
+      properties:
+        asset_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: At most 500 different assets; a repeated id prints one label.
+          minItems: 1
+      required:
+      - asset_ids
     AssetMaintenance:
       type: object
       description: What finance is sent; `:complete` takes these fields as the record

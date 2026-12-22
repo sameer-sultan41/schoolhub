@@ -8,7 +8,11 @@ school's settings must be neither read nor written, and its rows must be refused
 
 from __future__ import annotations
 
-from apps.inventory_assets.models import AssetStatus
+from unittest.mock import patch
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+
+from apps.inventory_assets.models import Asset, AssetStatus
 from apps.inventory_assets.tests.base import (
     ASSET_ASSIGNMENTS_URL,
     ASSET_CATEGORIES_URL,
@@ -37,6 +41,8 @@ from apps.inventory_assets.tests.factories import (
     staff_member,
     supplier,
 )
+from core.files.tests.factories import FileFactory
+from core.jobs.models import BackgroundJob
 from core.rbac.models import Role
 from core.tenancy.context import tenant_context
 
@@ -326,3 +332,53 @@ class MyAssetsCrossTenantTests(AssetTestCase):
             theirs.refresh_from_db()
             self.assertEqual(theirs.status, "assigned")
             self.assertFalse(theirs.maintenance.exists())
+
+
+class AssetJobsCrossTenantTests(AssetTestCase):
+    """The import and the labels neither name, print nor hand out another school's records."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        self.other = TenantFactory()
+
+    def test_an_import_cannot_name_the_other_schools_records(self) -> None:
+        asset_category(self.tenant, name="Ours")
+        asset_category(self.other, name="Theirs")
+        campus(self.other, code="FAR")
+        rows = [f"Good,Ours,{self.campus.code}", f"Bad,Theirs,{self.campus.code}", "Bad,Ours,FAR"]
+        content = "\n".join(["name,category,campus_code", *rows]).encode()
+
+        job = self.run_job(f"{ASSETS_URL}:import", {"file": SimpleUploadedFile("a.csv", content)})
+
+        refused = [(error["row"], error["field"]) for error in job.result["errors"]]
+        self.assertEqual(refused, [("3", "category"), ("4", "campus_code")])
+        for school, names in ((self.tenant, ["Good"]), (self.other, [])):
+            with tenant_context(school.id):
+                self.assertEqual(list(Asset.objects.values_list("name", flat=True)), names)
+
+    def test_label_job_ignores_other_tenants_ids(self) -> None:
+        mine, theirs = asset(self.tenant), asset(self.other)
+        body = {"asset_ids": [str(mine.pk), str(theirs.pk)]}
+
+        with patch("core.documents.render_pdf", return_value=b"%PDF-stub") as render:
+            job = self.run_job(f"{ASSETS_URL}:print-labels", body, format="json")
+
+        self.assertEqual((job.result["count"], job.result["skipped"]), (1, 1))
+        self.assertIn(mine.asset_tag, render.call_args.args[0])
+        self.assertNotIn(theirs.asset_tag, render.call_args.args[0])
+
+    def test_the_other_schools_label_file_answers_404(self) -> None:
+        # The same user id on both jobs, so only the school tells them apart.
+        for school, expected in ((self.other, 404), (self.tenant, 200)):
+            with self.subTest(expected), tenant_context(school.id):
+                file = FileFactory(tenant=school, purpose="inventory.asset-labels")
+                job = BackgroundJob.objects.create(
+                    tenant=school,
+                    job_type="assets.print-labels",
+                    status="succeeded",
+                    created_by=self.user.pk,
+                    result={"result_file_id": str(file.pk)},
+                )
+            response = self.client.get(f"{ASSETS_URL}/label-jobs/{job.pk}/file")
+            self.assertEqual(response.status_code, expected, response.content)

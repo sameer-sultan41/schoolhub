@@ -48,6 +48,10 @@ registry.register(
     ("school_admin",),
 )
 
+registry.register(
+    "inventory.asset.import", "Import assets from a spreadsheet.", (*STORE_ROLES, "it_admin")
+)
+
 registry.register("inventory.maintenance.view", "View asset maintenance.", ("store_keeper",))
 registry.register("inventory.maintenance.create", "Schedule asset maintenance.", ("store_keeper",))
 registry.register(

@@ -128,6 +128,8 @@ class Asset(TenantOwnedModel):
     purchase_date = models.DateField(null=True, blank=True)
     purchase_cost = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     warranty_expiry = models.DateField(null=True, blank=True)
+    # The date the last notice was sent for; a changed date is due a new notice.
+    warranty_notified_for = models.DateField(null=True, blank=True)
     photo_file = models.ForeignKey(
         "files.File", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
@@ -209,6 +211,7 @@ class AssetAssignment(TenantOwnedModel):
     )
     assigned_on = models.DateField()
     due_back_on = models.DateField(null=True, blank=True)
+    overdue_notified_for = models.DateField(null=True, blank=True)
     returned_on = models.DateField(null=True, blank=True)
     condition_on_return = models.CharField(
         max_length=10, choices=ReturnCondition.choices, blank=True, default=""
@@ -296,6 +299,7 @@ class AssetMaintenance(TenantOwnedModel):
     scheduled_on = models.DateField(null=True, blank=True)
     performed_on = models.DateField(null=True, blank=True)
     next_due_on = models.DateField(null=True, blank=True)
+    due_notified_for = models.DateField(null=True, blank=True)
     status = models.CharField(
         max_length=15, choices=MaintenanceStatus.choices, default=MaintenanceStatus.SCHEDULED
     )

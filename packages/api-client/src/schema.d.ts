@@ -1570,6 +1570,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/label-jobs/{job_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a finished label sheet
+         * @description `GET /assets/label-jobs/{job_id}/file` — only for the user who printed the labels.
+         */
+        get: operations["assets_label_jobs_file_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets:bulk-assign": {
         parameters: {
             query?: never;
@@ -1584,6 +1604,46 @@ export interface paths {
          * @description `POST /assets:bulk-assign` — every asset is assigned, or none is.
          */
         post: operations["assets:bulk_assign_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets:import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import assets from a CSV or .xlsx file
+         * @description `POST /assets:import` — the job's result lists the rows that were refused.
+         */
+        post: operations["assets:import_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets:print-labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Print QR labels for up to 500 assets
+         * @description `POST /assets:print-labels` — the job skips and counts ids the caller cannot reach.
+         */
+        post: operations["assets:print_labels_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12763,6 +12823,18 @@ export interface components {
         AssetDispose: {
             outcome: components["schemas"]["AssetDisposalOutcomeEnum"];
             reason: string;
+        };
+        /** @description `POST /assets:import` (multipart): the file is read once, by the job, and not stored. */
+        AssetImport: {
+            /**
+             * Format: uri
+             * @description CSV (UTF-8) or .xlsx, at most 1,000 rows.
+             */
+            file: string;
+        };
+        AssetLabels: {
+            /** @description At most 500 different assets; a repeated id prints one label. */
+            asset_ids: string[];
         };
         /** @description What finance is sent; `:complete` takes these fields as the record itself does. */
         AssetMaintenance: {
@@ -25311,6 +25383,34 @@ export interface operations {
             };
         };
     };
+    assets_label_jobs_file_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description Not a label job of yours, or not finished. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "assets:bulk_assign_create": {
         parameters: {
             query?: never;
@@ -25336,6 +25436,59 @@ export interface operations {
             };
             /** @description One asset is refused, so none was assigned. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "assets:import_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["AssetImport"];
+            };
+        };
+        responses: {
+            /** @description {'data': {'job_id': str, 'status': 'queued'}} */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file is too large or has too many rows. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "assets:print_labels_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetLabels"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssetLabels"];
+                "multipart/form-data": components["schemas"]["AssetLabels"];
+            };
+        };
+        responses: {
+            /** @description {'data': {'job_id': str, 'status': 'queued'}} */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

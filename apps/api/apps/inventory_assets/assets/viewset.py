@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from contextlib import AbstractContextManager
+import base64
+import uuid
 
 from django.db.models import Prefetch
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -20,32 +21,37 @@ from apps.inventory_assets.asset_assignments.services import Handover, assign_as
 from apps.inventory_assets.assets import services
 from apps.inventory_assets.assets.disposal import dispose_asset, recover_asset
 from apps.inventory_assets.assets.filters import AssetFilterSet
+from apps.inventory_assets.assets.import_assets import (
+    IMPORT_JOB,
+    IMPORT_KEY,
+    MAX_IMPORT_BYTES,
+    MAX_IMPORT_ROWS,
+)
+from apps.inventory_assets.assets.labels import LABELS_JOB, UPDATE_KEY, label_sheet
 from apps.inventory_assets.assets.serializers import (
     AssetDisposeSerializer,
+    AssetImportSerializer,
+    AssetLabelsSerializer,
     AssetRecoverSerializer,
     AssetSerializer,
 )
-from apps.inventory_assets.constraints import refuse_duplicate
 from apps.inventory_assets.models import Asset, AssetAssignment, AssignmentStatus
+from apps.inventory_assets.tasks import import_assets_task, print_labels_task
 from apps.inventory_assets.views import FEATURE, STAFF_PERMISSIONS
+from core.api.exceptions import DomainRuleViolation
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 from core.files.serializers import AttachmentDownloadSerializer
 from core.files.services import get_download_url, servable_file
+from core.imports.tabular import count_rows
+from core.jobs.services import create_job, enqueue_job
 
 CREATE_KEY = "inventory.asset.create"
-UPDATE_KEY = "inventory.asset.update"
 ASSIGN_KEY = "inventory.asset.assign"
 DISPOSE_KEY = "inventory.asset.dispose"
 
-TAG_EXISTS = "An asset with this tag already exists."
-# The caller typed no tag, so it is not theirs to correct.
-ALLOCATED_TAG_TAKEN = "The next tag was just taken by another asset. Try again."
-
-
-def _refuse_duplicate_tag(message: str = TAG_EXISTS) -> AbstractContextManager[None]:
-    return refuse_duplicate("assets_tag_unique", field="asset_tag", message=message)
+JOB_QUEUED = OpenApiResponse(description="{'data': {'job_id': str, 'status': 'queued'}}")
 
 
 class AssetViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
@@ -76,6 +82,9 @@ class AssetViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         "bulk_assign": ASSIGN_KEY,
         "dispose": DISPOSE_KEY,
         "recover": DISPOSE_KEY,
+        "import_assets": IMPORT_KEY,
+        "print_labels": UPDATE_KEY,
+        "label_file": UPDATE_KEY,
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
 
@@ -98,15 +107,13 @@ class AssetViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         return services.lock_asset(self.get_queryset(), self.kwargs["pk"])
 
     def perform_create(self, serializer):
-        tenant_id, fields = self.request.tenant.pk, serializer.validated_data
-        services.assert_references_usable(
-            fields, tenant_id=tenant_id, user=self.request.user, permission=CREATE_KEY, asset=None
+        message = services.prepare_new_asset(
+            serializer.validated_data,
+            tenant_id=self.request.tenant.pk,
+            user=self.request.user,
+            permission=CREATE_KEY,
         )
-        message = TAG_EXISTS
-        if not fields.get("asset_tag"):
-            (fields["asset_tag"],) = services.allocate_asset_tags(tenant_id=tenant_id, count=1)
-            message = ALLOCATED_TAG_TAKEN
-        with _refuse_duplicate_tag(message):
+        with services.refuse_duplicate_tag(message):
             super().perform_create(serializer)
 
     def perform_update(self, serializer):
@@ -120,7 +127,7 @@ class AssetViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             asset=asset,
         )
         serializer.instance = asset
-        with _refuse_duplicate_tag():
+        with services.refuse_duplicate_tag():
             super().perform_update(serializer)
 
     @extend_schema(
@@ -224,3 +231,75 @@ class AssetViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         after = {**data, "recovery_reason": serializer.validated_data["reason"]}
         record_audit(request, "recover", recovered, before=before, after=after)
         return ActionResponse.ok(data, message="Asset recovered.")
+
+    @extend_schema(
+        summary="Import assets from a CSV or .xlsx file",
+        request=AssetImportSerializer,
+        responses={
+            202: JOB_QUEUED,
+            422: OpenApiResponse(description="The file is too large or has too many rows."),
+        },
+    )
+    def import_assets(self, request: Request) -> Response:
+        """`POST /assets:import` — the job's result lists the rows that were refused."""
+        serializer = AssetImportSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        upload = serializer.validated_data["file"]
+        if upload.size > MAX_IMPORT_BYTES:
+            raise DomainRuleViolation(
+                {"file": f"Import file exceeds the {MAX_IMPORT_BYTES}-byte limit."}
+            )
+        content = upload.read()
+        if count_rows(filename=upload.name, data=content) > MAX_IMPORT_ROWS:
+            raise DomainRuleViolation(
+                {"file": f"Import at most {MAX_IMPORT_ROWS} assets at a time; split the file."}
+            )
+        job = create_job(
+            tenant_id=request.tenant.pk,
+            job_type=IMPORT_JOB,
+            payload={
+                "filename": upload.name,
+                "content_base64": base64.b64encode(content).decode(),
+            },
+            actor_id=request.user.pk,
+        )
+        enqueue_job(job=job, task=import_assets_task)
+        record_audit(request, "import", job, after={"job_id": str(job.pk), "filename": upload.name})
+        return ActionResponse.accepted(str(job.pk), message="Import queued.")
+
+    @extend_schema(
+        summary="Print QR labels for up to 500 assets",
+        request=AssetLabelsSerializer,
+        responses={202: JOB_QUEUED},
+    )
+    def print_labels(self, request: Request) -> Response:
+        """`POST /assets:print-labels` — the job skips and counts ids the caller cannot reach."""
+        serializer = AssetLabelsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        asset_ids = [str(asset_id) for asset_id in serializer.validated_data["asset_ids"]]
+        job = create_job(
+            tenant_id=request.tenant.pk,
+            job_type=LABELS_JOB,
+            payload={"asset_ids": asset_ids},
+            actor_id=request.user.pk,
+        )
+        enqueue_job(job=job, task=print_labels_task)
+        record_audit(
+            request, "print_labels", job, after={"job_id": str(job.pk), "count": len(asset_ids)}
+        )
+        return ActionResponse.accepted(str(job.pk), message="Labels queued.")
+
+    @extend_schema(
+        summary="Download a finished label sheet",
+        request=None,
+        responses={
+            200: AttachmentDownloadSerializer,
+            404: OpenApiResponse(description="Not a label job of yours, or not finished."),
+        },
+    )
+    def label_file(self, request: Request, job_id: uuid.UUID) -> Response:
+        """`GET /assets/label-jobs/{job_id}/file` — only for the user who printed the labels."""
+        file = label_sheet(job_id=job_id, owner_id=request.user.pk)
+        if file is None:
+            raise NotFound("No finished label sheet of yours has this job.")
+        return ActionResponse.ok({"download_url": get_download_url(file)})

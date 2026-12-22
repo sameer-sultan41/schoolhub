@@ -627,6 +627,7 @@ CELERY_TASK_ROUTES = {
     "apps.academics.tasks.*": {"queue": "bulk"},
     "apps.student_management.tasks.*": {"queue": "bulk"},
     "apps.staff_management.tasks.*": {"queue": "bulk"},
+    "apps.inventory_assets.tasks.*": {"queue": "bulk"},
     # Not "bulk": §2 measures this module by whether a guardian hears about an
     # unexplained absence the same morning, and the bulk lane is rate-shaped.
     # notifications.md §5 puts absence alerts in the transactional lane by name.
@@ -838,6 +839,11 @@ CELERY_BEAT_SCHEDULE = {
     "reconcile-gateway-payments": {
         "task": "apps.fees_finance.tasks.reconcile_gateway_payments",
         "schedule": crontab(hour="5", minute="40"),
+    },
+    # Daily, after the finance sweeps: warranties ending, overdue returns, maintenance due.
+    "inventory-daily-notices": {
+        "task": "apps.inventory_assets.tasks.inventory_daily_notices",
+        "schedule": crontab(hour="5", minute="50"),
     },
     # Every 15 minutes: a school that has just set its DNS records sees its custom domain go
     # live without pressing Verify again. Claims older than 72 hours are left alone.

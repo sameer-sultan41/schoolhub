@@ -18,6 +18,8 @@ from apps.inventory_assets.tests.factories import (
     grant,
 )
 from core.audit.models import AuditLog
+from core.jobs.models import BackgroundJob
+from core.jobs.tests.base import run_on_commit
 from core.rbac.registry import registry
 from core.tenancy.context import tenant_context
 from core.tenancy.models import TenantSettings
@@ -96,6 +98,13 @@ class AssetTestCase(InventoryAPITestCase):
     def act(self, row: Asset, action: str, **body):
         """`POST /assets/{id}:{action}`."""
         return self.client.post(f"{ASSETS_URL}/{row.pk}:{action}", body, format="json")
+
+    def run_job(self, url: str, body: dict, **extra) -> BackgroundJob:
+        """Post to an endpoint that starts a job, run the job, and return it."""
+        response = run_on_commit(self, lambda: self.client.post(url, body, **extra))
+        self.assertEqual(response.status_code, 202, response.content)
+        with tenant_context(self.tenant.id):
+            return BackgroundJob.objects.get(pk=response.json()["data"]["job_id"])
 
     def assignments_of(self, row: Asset) -> list[AssetAssignment]:
         with tenant_context(self.tenant.id):

@@ -1,0 +1,196 @@
+"""Creating assets from the rows of an uploaded spreadsheet (inventory-assets.md §20)."""
+
+from __future__ import annotations
+
+import uuid
+from collections import defaultdict
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from django.db import DataError, IntegrityError
+
+from apps.inventory_assets.assets.serializers import AssetSerializer
+from apps.inventory_assets.assets.services import (
+    UNKNOWN_CAMPUS,
+    prepare_new_asset,
+    refuse_duplicate_tag,
+)
+from apps.inventory_assets.models import AssetCategory
+from apps.school_organization.services import campuses_by_code
+from core.api.exceptions import DomainRuleViolation
+from core.imports.tabular import ROW_NUMBER_KEY
+from core.rbac.models import User
+from core.tenancy.context import tenant_atomic
+
+IMPORT_KEY = "inventory.asset.import"
+IMPORT_JOB = "import.assets"
+MAX_IMPORT_BYTES = 5 * 1024 * 1024
+MAX_IMPORT_ROWS = 1000
+
+REQUIRED_COLUMNS = ("name", "category", "campus_code")
+# Read as they are: the serializer field of the same name checks each one.
+PLAIN_COLUMNS = (
+    "asset_tag",
+    "name",
+    "serial_no",
+    "condition",
+    "purchase_date",
+    "purchase_cost",
+    "warranty_expiry",
+)
+# The columns a refusal names, where the serializer's or a rule's field is called otherwise.
+COLUMN_OF = {"asset_category_id": "category", "campus_id": "campus_code"}
+
+type Row = Mapping[str, str]
+type Issues = dict[str, str]
+
+
+def _path_key(value: str) -> str:
+    """`Parent / Child` however it is spaced and capitalised."""
+    return "/".join(part.strip() for part in value.lower().split("/"))
+
+
+class CategoryLookup:
+    """The school's live categories by name, and by parent and name; loaded once per file."""
+
+    def __init__(self) -> None:
+        self._ids: dict[str, set[uuid.UUID]] = defaultdict(set)
+        categories = AssetCategory.objects.alive().values_list("pk", "name", "parent__name")
+        for pk, name, parent_name in categories:
+            self._ids[_path_key(name)].add(pk)
+            if parent_name is not None:
+                self._ids[_path_key(f"{parent_name}/{name}")].add(pk)
+
+    def resolve(self, value: str) -> uuid.UUID:
+        """The one category ``value`` names; `ValueError` says why there is not one."""
+        matches = self._ids.get(_path_key(value), set())
+        if not matches:
+            raise ValueError(f"No asset category is called '{value}'.")
+        if len(matches) > 1:
+            raise ValueError(
+                f"More than one asset category is called '{value}'. Write it as 'Parent / Child'."
+            )
+        (category_id,) = matches
+        return category_id
+
+
+@dataclass(frozen=True)
+class _Importer:
+    tenant_id: uuid.UUID
+    user: User
+    categories: CategoryLookup
+    campus_ids: Mapping[str, uuid.UUID]
+
+    def create(self, row: Row) -> Issues:
+        """Create the row's asset, or say what is wrong with each column.
+
+        Its own transaction, so a refused row leaves neither an asset nor a used tag number.
+        """
+        try:
+            with tenant_atomic(self.tenant_id):
+                fields, issues = self._read(row)
+                serializer = AssetSerializer(data=fields)
+                if not serializer.is_valid():
+                    for field, messages in serializer.errors.items():
+                        # An unresolved campus has its own, more exact issue already.
+                        issues.setdefault(COLUMN_OF.get(field, field), str(messages[0]))
+                if issues:
+                    return issues
+                message = prepare_new_asset(
+                    serializer.validated_data,
+                    tenant_id=self.tenant_id,
+                    user=self.user,
+                    permission=IMPORT_KEY,
+                )
+                with refuse_duplicate_tag(message):
+                    serializer.save(
+                        tenant_id=self.tenant_id, created_by=self.user.pk, updated_by=self.user.pk
+                    )
+        except DomainRuleViolation as exc:
+            return _rule_issues(exc)
+        except DataError, IntegrityError:
+            return {"non_field": "This row could not be saved. Check its values."}
+        return {}
+
+    def _read(self, row: Row) -> tuple[dict[str, Any], Issues]:
+        issues = {column: "Enter a value." for column in REQUIRED_COLUMNS if not _cell(row, column)}
+        fields: dict[str, Any] = {
+            column: value for column in PLAIN_COLUMNS if (value := _cell(row, column))
+        }
+        if category := _cell(row, "category"):
+            try:
+                fields["asset_category_id"] = self.categories.resolve(category)
+            except ValueError as exc:
+                issues["category"] = str(exc)
+        if campus_code := _cell(row, "campus_code"):
+            if campus_id := self.campus_ids.get(campus_code):
+                fields["campus_id"] = campus_id
+            else:
+                issues["campus_code"] = UNKNOWN_CAMPUS
+        return fields, issues
+
+
+def _cell(row: Row, column: str) -> str:
+    return row.get(column, "").strip()
+
+
+def _rule_issues(exc: DomainRuleViolation) -> Issues:
+    if not isinstance(exc.detail, dict):
+        return {"non_field": str(exc.detail)}
+    return {COLUMN_OF.get(field, field): str(detail) for field, detail in exc.detail.items()}
+
+
+def _split_repeated_tags(rows: Iterable[Row]) -> tuple[list[Row], list[Row]]:
+    """The rows to create, and those whose tag an earlier row of the file has."""
+    seen: set[str] = set()
+    kept: list[Row] = []
+    repeated: list[Row] = []
+    for row in rows:
+        tag = _cell(row, "asset_tag").upper()
+        if tag and tag in seen:
+            repeated.append(row)
+            continue
+        seen.add(tag)
+        kept.append(row)
+    return kept, repeated
+
+
+def import_rows(
+    rows: list[dict[str, str]],
+    *,
+    tenant_id: uuid.UUID,
+    actor_id: uuid.UUID,
+    on_row: Callable[[int], None],
+) -> dict[str, Any]:
+    """Create an asset for each good row; the result lists what is wrong with the others."""
+    codes = {code for row in rows if (code := _cell(row, "campus_code"))}
+    campuses = campuses_by_code(codes, tenant_id=tenant_id)
+    with tenant_atomic(tenant_id):
+        importer = _Importer(
+            tenant_id=tenant_id,
+            user=User.objects.get(pk=actor_id),
+            categories=CategoryLookup(),
+            campus_ids={code: campus.pk for code, campus in campuses.items()},
+        )
+    kept, repeated = _split_repeated_tags(rows)
+    refused = [
+        (row, {"asset_tag": "An earlier row of this file has the same tag."}) for row in repeated
+    ]
+    # Rows with a tag go first, so an allocated tag never takes one the file lists later.
+    kept.sort(key=lambda row: not _cell(row, "asset_tag"))
+    for done, row in enumerate(kept, start=len(repeated) + 1):
+        if issues := importer.create(row):
+            refused.append((row, issues))
+        on_row(done)
+    refused.sort(key=lambda item: int(item[0][ROW_NUMBER_KEY]))
+    return {
+        "total": len(rows),
+        "succeeded": len(rows) - len(refused),
+        "failed": len(refused),
+        "errors": [
+            {"row": row[ROW_NUMBER_KEY], "field": field, "issue": issue}
+            for row, issues in refused
+            for field, issue in issues.items()
+        ],
+    }

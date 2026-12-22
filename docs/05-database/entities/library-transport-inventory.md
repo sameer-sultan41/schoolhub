@@ -285,6 +285,7 @@ Individually tagged fixed assets with lifecycle status and custody.
 | purchase_date | date | YES | — | |
 | purchase_cost | numeric(12,2) | YES | — | |
 | warranty_expiry | date | YES | — | Alert-driving |
+| warranty_notified_for | date | YES | — | The `warranty_expiry` the last notice was sent for; null until one is sent |
 | photo_file_id | uuid | YES | — | FK → `files.id`; one photo, purpose `inventory.asset-photo` |
 | condition | varchar(10) | NO | `'good'` | Enum: `new`, `good`, `fair`, `poor`, `broken` |
 | status | varchar(20) | NO | `'in_store'` | Enum: `in_store`, `assigned`, `under_maintenance`, `disposed`, `lost`. `:recover` returns a lost asset to `in_store` |
@@ -307,6 +308,7 @@ Dated custody records — an asset assigned to exactly one of a staff member or 
 | room_id | uuid | YES | — | FK → `rooms.id` ([`academics.md`](academics.md)) |
 | assigned_on | date | NO | — | |
 | due_back_on | date | YES | — | CHECK: not before `assigned_on` |
+| overdue_notified_for | date | YES | — | The `due_back_on` the last notice was sent for; null until one is sent |
 | returned_on | date | YES | — | CHECK: not before `assigned_on` |
 | condition_on_return | varchar(10) | NO | `''` | Enum: `good`, `fair`, `poor`, `broken`; blank while active |
 | status | varchar(10) | NO | `'active'` | Enum: `active`, `returned`. CHECK `asset_assignments_return_matches_status`: a returned row has `returned_on` and a condition, an active row has neither |
@@ -337,6 +339,7 @@ Maintenance events for assets/equipment, with cost posting to finance.
 | tax_amount | numeric(12,2) | YES | — | Sent to finance as 0 when null |
 | payment_method | varchar(20) | NO | `''` | One of finance's payment methods; passed to finance |
 | next_due_on | date | YES | — | CHECK `asset_maintenance_due_after_performed`: after `performed_on` when both are set |
+| due_notified_for | date | YES | — | The `next_due_on` the last notice was sent for; null until one is sent |
 | status | varchar(15) | NO | `'scheduled'` | Enum: `scheduled`, `in_progress`, `completed`, `canceled`. CHECK `asset_maintenance_completed_has_dates`: a completed row has `performed_on` and `finished_at` |
 
 Indexes: `(tenant_id, asset_id, status)`; `(tenant_id, next_due_on)`.
