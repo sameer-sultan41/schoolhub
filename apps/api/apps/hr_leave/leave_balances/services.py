@@ -21,7 +21,7 @@ from django.utils import timezone
 from apps.attendance.models import LeaveAppliesTo, LeaveBalance, LeavePolicy, LeaveType
 from apps.hr_leave.leave_balances.accrual import STEP, accrued_days
 from apps.hr_leave.leave_policies.services import resolve_policy
-from apps.hr_leave.leave_year import LeaveYear, leave_year_for
+from apps.hr_leave.leave_year import LeaveYear, leave_year_for, school_today
 from apps.hr_leave.locks import staff_leave_lock
 from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES, Staff
 from core.api.exceptions import DomainRuleViolation
@@ -110,7 +110,7 @@ def get_or_open_balance(
     Call inside `staff_leave_lock`. Raises `DomainRuleViolation` when no policy covers the
     person for the type (the type has nothing to open a balance against).
     """
-    on = accrual_date(year, as_of or timezone.localdate())
+    on = accrual_date(year, as_of or school_today(staff.tenant_id))
     policy = resolve_policy(staff=staff, leave_type=leave_type, on=on)
     balance, _ = LeaveBalance.objects.alive().get_or_create(
         staff=staff,
@@ -129,12 +129,20 @@ def get_or_open_balance(
     return recompute_entitlement(locked, staff=staff, as_of=on, actor_id=actor_id, policy=policy)
 
 
-def adjust_balance(*, balance: LeaveBalance, delta: Decimal, reason: str, actor) -> LeaveBalance:
+def adjust_balance(
+    *,
+    balance: LeaveBalance,
+    delta: Decimal,
+    reason: str,
+    actor,
+    today: datetime.date | None = None,
+) -> LeaveBalance:
     """Add ``delta`` days (signed) to the balance's manual adjustment, with a reason.
 
     Refuses HR's own balance. `adjustment_days` is written as an `F()` expression under the
     staff lock and the row lock, then the entitlement is recomputed from it. The caller
-    records the audit entry (before and after) and holds the transaction.
+    records the audit entry (before and after) and holds the transaction. ``today`` is the
+    school's date (`Tenant.local_date`).
     """
     if not reason or not reason.strip():
         raise DomainRuleViolation({"reason": "A reason is required."})
@@ -158,7 +166,8 @@ def adjust_balance(*, balance: LeaveBalance, delta: Decimal, reason: str, actor)
         )
         locked.refresh_from_db()
         as_of = accrual_date(
-            LeaveYear(locked.period_start, locked.period_end), timezone.localdate()
+            LeaveYear(locked.period_start, locked.period_end),
+            today or school_today(locked.tenant_id),
         )
         return recompute_entitlement(
             locked, staff=staff, as_of=as_of, actor_id=actor.pk, keep_policy_if_none=True
@@ -174,7 +183,7 @@ def accrue_tenant_balances(*, tenant_id: uuid.UUID, today: datetime.date | None 
     is skipped. Returns the number of balances touched. The caller binds no tenant and opens
     no transaction.
     """
-    today = today or timezone.localdate()
+    today = today or school_today(tenant_id)
     with tenant_atomic(tenant_id):
         try:
             year = leave_year_for(today)
