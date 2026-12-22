@@ -248,11 +248,11 @@ A report's `:export` uses the same key as the report.
 **Files:** `certificates_documents/registry/{serializers,viewset,urls,filters,services,numbering}.py`, tests; `apps/student_management/services.py` (`attach_transfer_certificate(*, student_id, document_id)`).
 
 **Interfaces:**
-- `registry.services.issue(document, *, actor_id, expires_at=None) -> IssuedCertificate` (decision 11). Copies `template_code` from the template. A hit on `issued_certificates_one_active` or `issued_certificates_one_active_custom` becomes a 422, not a 500.
+- `registry.services.issue(document, *, actor_id, expires_at=None) -> IssuedCertificate` (decision 11). Copies `template_code` from the template. A hit on `issued_certificates_one_active` or `issued_certificates_one_active_custom` becomes a 422, not a 500. So does a finished serial longer than `serial_number` holds: a session name can be 50 characters, and the check on save assumes `2026-2027`.
 - `POST /generated-documents/{id}:issue` (`Idempotency-Key` through `replay_or_execute`) returns 202 with the certificate and job; `GET /issued-certificates`, `/{id}` (filters type, student, staff, session, status, `issued_at__gte`, `issued_at__lte`)
 - Issuing a transfer certificate sets `student_transfers.certificate_document_id` through the owner's service, when a transfer exists
 
-- [ ] **Step 1: Failing tests.** `test_dues_added_after_approval_block_issue`, `test_readmitted_student_blocks_transfer_certificate`, `test_concurrent_issue_creates_one_certificate`, `test_failed_issue_burns_no_serial`, `test_serials_restart_per_session`, `test_same_idempotency_key_returns_same_certificate`, `test_unapproved_document_cannot_be_issued`, `test_issue_links_the_transfer_record`, `test_expiry_refused_on_one_per_session`.
+- [ ] **Step 1: Failing tests.** `test_dues_added_after_approval_block_issue`, `test_readmitted_student_blocks_transfer_certificate`, `test_concurrent_issue_creates_one_certificate`, `test_failed_issue_burns_no_serial`, `test_serials_restart_per_session`, `test_same_idempotency_key_returns_same_certificate`, `test_unapproved_document_cannot_be_issued`, `test_issue_links_the_transfer_record`, `test_expiry_refused_on_one_per_session`, `test_serial_too_long_for_its_column_is_422_and_burns_no_number`.
 - [ ] **Step 2: Implement**, regenerate, commit `feat(certificates): issue certificates into the registry`, push, read CI.
 
 ### Task D2: Render, store, download
