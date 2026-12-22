@@ -316,7 +316,7 @@ class ExpirePendingUploadsTests(TestCase):
         oldest = self._pending(age=cutoff + datetime.timedelta(minutes=3))
         middle = self._pending(age=cutoff + datetime.timedelta(minutes=2))
 
-        with mock.patch("core.files.tasks.SWEEP_BATCH_SIZE", 2, create=True):
+        with mock.patch("core.files.tasks.SWEEP_BATCH_SIZE", 2):
             swept = expire_tenant_pending_uploads(self.tenant.id)
 
         self.assertEqual(swept, 2)
