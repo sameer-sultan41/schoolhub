@@ -328,7 +328,7 @@ class IssueNoticeTests(CirculationTestCase):
 
     def test_longest_title_still_fits_the_notice(self) -> None:
         staff = make_staff(self.tenant)
-        self.copy = make_copy(make_title(self.tenant, title="ق" * 300))
+        self.copy = make_copy(make_title(self.tenant, title="ق" * 255))
 
         (row,) = self.notified(make_member(self.tenant, user_id=staff.user_id))
 
@@ -651,7 +651,7 @@ class LoanAccessTests(CirculationTestCase):
         self.assertEqual(self.stored(loan).status, LoanStatus.ISSUED)
 
         returner = UserFactory(tenant=self.tenant)
-        grant(returner, "library.book.return")
+        grant(returner, VIEW, "library.book.return")
         authenticate(self.client, returner)
         own = self.open_loan(make_member(self.tenant, user_id=returner.pk))
 

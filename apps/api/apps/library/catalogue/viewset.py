@@ -22,6 +22,7 @@ class LibraryCatalogueViewSet(
     pagination_class = PageNumberPagination
     ordering_fields = ["title", "authors", "available_copies"]
     ordering = ["title", "id"]
+    scope_campus_field = None  # one catalogue for the whole school; its copies have a campus
     required_feature = FEATURE
     required_permission = CATALOGUE_VIEW
     http_method_names = ["get", "head", "options"]

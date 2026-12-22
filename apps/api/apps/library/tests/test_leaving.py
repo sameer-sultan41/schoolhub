@@ -161,7 +161,7 @@ class StudentLeavingTests(LeavingTestCase):
     def test_suspended_member_can_still_return(self) -> None:
         loan = self.lend(self.member, "Atlas", "ACC-1")
         self.assertEqual(self.withdraw(waive=True).status_code, 200)
-        self.allow("library.book.return", "library.issue.view")
+        self.allow("library.book.return", "library.issue.view", "library.member.view")
 
         response = self.client.post(
             f"/api/v1/book-issues/{loan.pk}:return", {"condition": "good"}, format="json"
