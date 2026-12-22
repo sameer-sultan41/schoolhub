@@ -376,6 +376,8 @@ class DailyTaskTests(DailyNoticesTestCase):
 
         self.assertEqual(result["failed"], 1)
         self.assertEqual(self.notices(WARRANTY), [])
+        self.assertEqual(self.told(OVERDUE), [self.keeper.pk])
+        self.assertEqual(self.told(MAINTENANCE), [self.keeper.pk])
 
         # The next run tells the failed one and does not repeat the others.
         inventory_daily_notices()
