@@ -113,28 +113,30 @@ class IssuedCertificateViewSet(
         original = self.get_object()
 
         def execute() -> Response:
-            with transaction.atomic():
-                duplicate = services.issue_duplicate(original, actor_id=request.user.pk)
-                record_audit(
-                    request,
-                    "issue_duplicate",
-                    duplicate.generated_document,
-                    after=duplicated_state(duplicate),
-                )
-                job = pdfs.queue_render(duplicate, actor_id=request.user.pk)
+            duplicate = services.issue_duplicate(original, actor_id=request.user.pk)
+            record_audit(
+                request,
+                "issue_duplicate",
+                duplicate.generated_document,
+                after=duplicated_state(duplicate),
+            )
+            job = pdfs.queue_render(duplicate, actor_id=request.user.pk)
             return ActionResponse.accepted(
                 str(job.pk),
                 message="Duplicate issued. Its PDF is being made.",
                 data={"certificate": IssuedCertificateSerializer(duplicate).data},
             )
 
-        return replay_or_execute(
-            tenant_id=original.tenant_id,
-            key=request.headers.get("Idempotency-Key"),
-            endpoint="issued-certificates.issue-duplicate",
-            request_data={"certificate_id": original.pk},
-            execute=execute,
-        )
+        # Locked before the key is looked up, so a second request with it finds the first's answer.
+        with transaction.atomic():
+            pdfs.lock_certificate(original.pk)
+            return replay_or_execute(
+                tenant_id=original.tenant_id,
+                key=request.headers.get("Idempotency-Key"),
+                endpoint="issued-certificates.issue-duplicate",
+                request_data={"certificate_id": original.pk},
+                execute=execute,
+            )
 
     @extend_schema(
         summary="Revoke a certificate and its duplicates",
@@ -149,24 +151,26 @@ class IssuedCertificateViewSet(
         reason = body.validated_data["reason"]
 
         def execute() -> Response:
-            with transaction.atomic():
-                revoked = services.revoke(certificate, actor_id=request.user.pk, reason=reason)
-                record_audit(
-                    request,
-                    "revoke",
-                    revoked.certificate,
-                    before={"status": CertificateStatus.ISSUED},
-                    after=revoked_state(revoked.certificate, revoked.duplicate_ids),
-                )
+            revoked = services.revoke(certificate, actor_id=request.user.pk, reason=reason)
+            record_audit(
+                request,
+                "revoke",
+                revoked.certificate,
+                before={"status": CertificateStatus.ISSUED},
+                after=revoked_state(revoked.certificate, revoked.duplicate_ids),
+            )
             return ActionResponse.ok(
                 IssuedCertificateSerializer(revoked.certificate).data,
                 message="Certificate revoked.",
             )
 
-        return replay_or_execute(
-            tenant_id=certificate.tenant_id,
-            key=request.headers.get("Idempotency-Key"),
-            endpoint="issued-certificates.revoke",
-            request_data={"certificate_id": certificate.pk, "reason": reason},
-            execute=execute,
-        )
+        # Locked before the key is looked up, so a second request with it finds the first's answer.
+        with transaction.atomic():
+            pdfs.lock_certificate(certificate.pk)
+            return replay_or_execute(
+                tenant_id=certificate.tenant_id,
+                key=request.headers.get("Idempotency-Key"),
+                endpoint="issued-certificates.revoke",
+                request_data={"certificate_id": certificate.pk, "reason": reason},
+                execute=execute,
+            )

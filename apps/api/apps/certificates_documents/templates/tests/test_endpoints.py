@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import re
 import uuid
 from unittest import mock
@@ -43,11 +44,13 @@ from apps.certificates_documents.tests.factories import (
 )
 from apps.school_organization.tests.factories import grant_default_role
 from core.audit.models import AuditLog
+from core.documents.tests.test_pdf import PNG
 from core.files.models import FileStatus
 from core.files.tests.factories import FileFactory
 from core.rbac.models import Role
 from core.tenancy.context import tenant_context
 
+PRESIGNER = "apps.certificates_documents.rendering.images.get_presigner"
 _SPACING = re.compile(r"[\s;]")
 
 
@@ -416,9 +419,17 @@ class TemplateCreateTests(TemplateAPITestCase):
 
 
 class SignatoryTests(TemplateAPITestCase):
+    """Every stored file holds an image, unless `self.content` is changed."""
+
     def setUp(self) -> None:
         super().setUp()
         self.allow_everything()
+        self.content = PNG
+        presigner = mock.Mock()
+        presigner.open.side_effect = lambda *, storage_key: io.BytesIO(self.content)
+        patcher = mock.patch(PRESIGNER, return_value=presigner)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def file(self, **fields):
         with tenant_context(self.tenant.id):
@@ -457,6 +468,30 @@ class SignatoryTests(TemplateAPITestCase):
                 self.assert_refused(
                     self.create(signatory_config=self.signatory(file_id)), "signatory_config"
                 )
+
+    def test_a_signature_file_that_holds_no_image_is_refused_at_save(self) -> None:
+        signatories = self.signatory(self.file().pk)
+        self.content = b"not an image"
+
+        self.assert_refused(self.create(signatory_config=signatories), "signatory_config")
+
+        draft = self.template(code="unsigned")
+        response = self.patch(draft, {"signatory_config": signatories})
+        self.assert_refused(response, "signatory_config")
+        self.assertEqual(self.stored(draft.pk).signatory_config, draft.signatory_config)
+
+    def test_a_signature_that_became_unreadable_is_refused_at_activation(self) -> None:
+        saved = self.create(signatory_config=self.signatory(self.file().pk))
+        self.assertEqual(saved.status_code, status.HTTP_201_CREATED, saved.json())
+        draft = self.stored(saved.json()["data"]["id"])
+        self.content = b""
+
+        self.assert_refused(self.action(draft, "activate"), "signatory_config")
+        self.assertEqual(self.stored(draft.pk).status, TemplateStatus.DRAFT)
+
+        self.content = PNG
+        activated = self.action(draft, "activate")
+        self.assertEqual(activated.status_code, status.HTTP_200_OK, activated.json())
 
     def test_a_colleague_can_edit_a_draft_that_already_has_a_signature(self) -> None:
         signature = self.file(created_by=uuid.uuid4())

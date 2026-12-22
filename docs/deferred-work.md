@@ -2870,6 +2870,20 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   `log_min_duration_statement` is logged with its code. The lookup uses a unique index, so this
   should be rare. The code is part of the logged statement's text, so limit who can read the
   database log before the first school issues certificates.
+- **Certificate codes in gunicorn's error log.** When a worker is stopped for running past its
+  timeout, gunicorn logs the full URL of the request it was serving, query string included. A code
+  check is short, so this should be rare. Before the first school issues certificates, limit who can
+  read the API's log, or remove the query string with a `logger_class` of our own.
+- **The public check refuses a suspended school's own session.** A browser with a Django session for
+  a suspended school's user gets 403 `tenant_suspended` on every code, because `TenantMiddleware`
+  runs first. Its `EXEMPT_PREFIXES` lists `/api/v1/public/` but nothing reads it. The list also
+  names `/api/v1/auth/`, so using it as it stands would change sign-in for suspended schools. Decide
+  what sign-in should do, then use the list or delete it.
+- **A signature lost after issue.** The template's signature file is read when the template is saved
+  and activated, and again at issue. If it is lost between the issue and the render, the PDF cannot
+  be made, `:render` fails each time, and a duplicate is refused. An issued certificate keeps its
+  template version, so a new version does not help. The only way out is to revoke it and issue a new
+  document from a corrected template. Add a way to replace the file when a school reports one.
 - **Birthday cards** ([`03-modules/certificates-documents.md`](03-modules/certificates-documents.md) §7.3).
   The module doc marks them a recommendation, not a confirmed requirement. The `birthday_card`
   template category and the `delivered` document status are left out of the tables, because

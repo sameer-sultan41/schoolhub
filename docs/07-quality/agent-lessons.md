@@ -899,6 +899,11 @@
 - **Mistake.** Bulk approve logged a failed document with `logger.exception`. A PostgreSQL constraint error says "Failing row contains (...)", and that row holds the certificate's merge values (certificates PR C review).
 - **Check.** Where a catch-all covers writes to a row with personal data, log the record's id and `type(exc).__name__`, with `exc_info=False`. Test it with a real database error whose message holds a marker, and assert that the marker is not in the `assertLogs` output.
 
+### L157. The row lock comes before the idempotency lookup
+
+- **Mistake.** `:issue-duplicate` looked the `Idempotency-Key` up first and locked the certificate inside the action. Two requests with one key at the same moment both found no record, so they made two duplicates (certificates PR D review). The test sent the two one after the other, which passes either way.
+- **Check.** For an action that no constraint makes unique, open a transaction, lock the row, then call `replay_or_execute` inside it. Test it through the endpoint with both callers sharing one key and one transaction held open (L30), and compare the two answers.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

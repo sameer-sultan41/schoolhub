@@ -1,11 +1,16 @@
-"""Two callers at once (L30): two issues, and a revocation against a duplicate or a render."""
+"""Two callers at once (L30): two issues, a revocation against a duplicate or a render, and one
+request sent twice with the same `Idempotency-Key`."""
 
 from __future__ import annotations
 
 import uuid
+from unittest import mock
+
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.certificates_documents.documents.rules import AlreadyIssuedThisSession
-from apps.certificates_documents.documents.tests.base import PREPARER_KEYS
+from apps.certificates_documents.documents.tests.base import DOCUMENTS, PREPARER_KEYS
 from apps.certificates_documents.models import (
     CertificateStatus,
     DocumentStatus,
@@ -18,11 +23,15 @@ from apps.certificates_documents.notifications import ISSUED, REVOKED
 from apps.certificates_documents.registry import pdfs
 from apps.certificates_documents.registry.services import (
     DUPLICATE_OF_REVOKED,
+    ISSUE_KEY,
     NOT_APPROVED,
+    REVOKE_KEY,
+    Revoked,
     issue,
     issue_duplicate,
     revoke,
 )
+from apps.certificates_documents.registry.tests.base import CERTIFICATES
 from apps.certificates_documents.templates.tests.test_concurrency import TwoCallersTestCase
 from apps.certificates_documents.tests.factories import (
     AcademicSessionFactory,
@@ -33,6 +42,7 @@ from apps.certificates_documents.tests.factories import (
     SectionFactory,
     StudentEnrollmentFactory,
     StudentFactory,
+    enable_feature,
     grant,
 )
 from core.api.exceptions import DomainRuleViolation
@@ -73,6 +83,10 @@ class RegistryRaceTestCase(TwoCallersTestCase):
                 approved_by=uuid.uuid4(),
                 preparer_ids=[self.user.pk],
             )
+
+    def statuses_by_serial(self) -> dict[str, str]:
+        with tenant_atomic(self.tenant.id):
+            return dict(IssuedCertificate.objects.values_list("serial_number", "status"))
 
 
 class IssueRaceTests(RegistryRaceTestCase):
@@ -121,15 +135,11 @@ class RevokeRaceTests(RegistryRaceTestCase):
     def duplicate(self) -> None:
         issue_duplicate(self.certificate, actor_id=self.user.pk)
 
-    def revoke(self) -> None:
-        revoke(self.certificate, actor_id=self.user.pk, reason="Issued by mistake.")
+    def revoke(self) -> Revoked:
+        return revoke(self.certificate, actor_id=self.user.pk, reason="Issued by mistake.")
 
     def store(self) -> None:
         pdfs._store(self.certificate, b"%PDF-1.7 stand-in", actor_id=self.user.pk)
-
-    def statuses_by_serial(self) -> dict[str, str]:
-        with tenant_atomic(self.tenant.id):
-            return dict(IssuedCertificate.objects.values_list("serial_number", "status"))
 
     def has_pdf(self) -> bool:
         with tenant_atomic(self.tenant.id):
@@ -161,7 +171,67 @@ class RevokeRaceTests(RegistryRaceTestCase):
             self.assertEqual([notice.event_key for notice in told], [REVOKED])
 
     def test_a_revocation_that_waited_for_the_pdf_loses_neither(self) -> None:
-        self.assertIsNone(self.race(self.store, self.revoke))
+        answers: list[Revoked] = []
+        self.assertIsNone(self.race(self.store, lambda: answers.append(self.revoke())))
 
         self.assertEqual(self.statuses_by_serial(), {"A-1": CertificateStatus.REVOKED})
         self.assertTrue(self.has_pdf())
+        # Read after the wait, so the answer knows of the PDF.
+        self.assertIsNotNone(answers[0].certificate.generated_document.file_id)
+
+
+class SameKeyRaceTests(RegistryRaceTestCase):
+    """One request sent twice at once, as a double click or a client's retry sends it."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        with tenant_atomic(self.tenant.id):
+            enable_feature(self.tenant, "module.certificates")
+            grant(self.user, *PREPARER_KEYS, ISSUE_KEY, REVOKE_KEY)
+        self.approved = self.document(self.template(serial_format="A-{seq}"))
+        renderer = mock.patch.object(pdfs, "render_pdf", return_value=b"%PDF-1.7 stand-in")
+        renderer.start()
+        self.addCleanup(renderer.stop)
+
+    def issued(self) -> IssuedCertificate:
+        with tenant_atomic(self.tenant.id):
+            return issue(self.approved, actor_id=self.user.pk).certificate
+
+    def send(self, path: str, body: dict):
+        client = APIClient()  # a client of its own: the two run on different threads
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {AccessToken.for_user(self.user)}")
+        return client.post(path, body, format="json", HTTP_IDEMPOTENCY_KEY="one-key")
+
+    def assert_both_get_one_answer(self, path: str, body: dict, *, status: int) -> None:
+        answers: list = []
+
+        def call() -> None:
+            answers.append(self.send(path, body))
+
+        self.assertIsNone(self.race(call, call))
+
+        self.assertEqual([answer.status_code for answer in answers], [status, status])
+        first, second = (answer.json() for answer in answers)
+        self.assertEqual(first["data"], second["data"])
+
+    def test_one_key_sent_twice_at_once_makes_one_duplicate(self) -> None:
+        path = f"{CERTIFICATES}/{self.issued().pk}:issue-duplicate"
+
+        self.assert_both_get_one_answer(path, {}, status=202)
+
+        self.assertEqual(
+            self.statuses_by_serial(),
+            {"A-1": CertificateStatus.ISSUED, "A-2": CertificateStatus.ISSUED},
+        )
+
+    def test_one_key_sent_twice_at_once_issues_once_and_answers_both(self) -> None:
+        self.assert_both_get_one_answer(f"{DOCUMENTS}/{self.approved.pk}:issue", {}, status=202)
+
+        self.assertEqual(self.statuses_by_serial(), {"A-1": CertificateStatus.ISSUED})
+
+    def test_one_key_sent_twice_at_once_revokes_once_and_answers_both(self) -> None:
+        path = f"{CERTIFICATES}/{self.issued().pk}:revoke"
+
+        self.assert_both_get_one_answer(path, {"reason": "Issued by mistake."}, status=200)
+
+        self.assertEqual(self.statuses_by_serial(), {"A-1": CertificateStatus.REVOKED})

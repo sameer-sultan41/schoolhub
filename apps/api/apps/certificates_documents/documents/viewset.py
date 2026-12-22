@@ -352,35 +352,37 @@ class GeneratedDocumentViewSet(
         expires_at = body.validated_data["expires_at"]
 
         def execute() -> Response:
-            with transaction.atomic():
-                issued = registry_services.issue(
-                    document, actor_id=request.user.pk, expires_at=expires_at
-                )
-                record_audit(
-                    request,
-                    "issue",
+            issued = registry_services.issue(
+                document, actor_id=request.user.pk, expires_at=expires_at
+            )
+            record_audit(
+                request,
+                "issue",
+                issued.after,
+                before=document_state(issued.before),
+                after=issued_state(
                     issued.after,
-                    before=document_state(issued.before),
-                    after=issued_state(
-                        issued.after,
-                        issued.certificate,
-                        transfer_linked=issued.transfer_linked,
-                    ),
-                )
-                job = pdfs.queue_render(issued.certificate, actor_id=request.user.pk)
+                    issued.certificate,
+                    transfer_linked=issued.transfer_linked,
+                ),
+            )
+            job = pdfs.queue_render(issued.certificate, actor_id=request.user.pk)
             return ActionResponse.accepted(
                 str(job.pk),
                 message="Certificate issued. Its PDF is being made.",
                 data={"certificate": IssuedCertificateSerializer(issued.certificate).data},
             )
 
-        return replay_or_execute(
-            tenant_id=document.tenant_id,
-            key=request.headers.get("Idempotency-Key"),
-            endpoint="generated-documents.issue",
-            request_data={"document_id": document.pk, "expires_at": expires_at},
-            execute=execute,
-        )
+        # Locked before the key is looked up, so a second request with it finds the first's answer.
+        with transaction.atomic():
+            services.lock_document(document)
+            return replay_or_execute(
+                tenant_id=document.tenant_id,
+                key=request.headers.get("Idempotency-Key"),
+                endpoint="generated-documents.issue",
+                request_data={"document_id": document.pk, "expires_at": expires_at},
+                execute=execute,
+            )
 
     @extend_schema(
         summary="Give a document's current step to one person",

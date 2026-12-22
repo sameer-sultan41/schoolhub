@@ -53,7 +53,10 @@ _UNNUMBERED_FOOTERS = {"sample": "Sample, not a certificate", "draft": "Draft, n
 _SIGNATURE_PLACEHOLDER = "<p>Signature on file</p>"
 
 LOGO_UNREADABLE = "The school's logo cannot be read. Upload it again in the school's settings."
-SIGNATURE_UNREADABLE = "A stored signature cannot be read. Upload it again in the template."
+SIGNATURE_UNREADABLE = (
+    "A stored signature cannot be read. Make a new version of the template with a readable "
+    "signature, then prepare a new document from it."
+)
 
 _PAPER = {PaperSize.A4.value: "A4", PaperSize.LETTER.value: "letter"}
 _ORIENTATION = {

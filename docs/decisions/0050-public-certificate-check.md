@@ -29,7 +29,10 @@ Four things make this harder than an ordinary read:
    host name in the same way. The table holds no name, status or serial number, and a deferred
    foreign key refuses a route whose tenant is not its certificate's.
 2. **Only the code chooses the school.** `GET /api/v1/public/certificates:verify?code=…` reads no
-   token, tenant header or host.
+   token, tenant header or host. A request that carries a Django session cookie is the exception:
+   `TenantMiddleware` binds that user's school before the view runs, and the view then binds the
+   code's school over it. A session of a suspended or deleted school's user is refused there (see
+   7).
 3. **It returns five facts:** the certificate's type, the holder's name, the issue date at the
    school, the status (`valid`, `expired` or `revoked`) and the school's name. Revoked wins over
    expired.
@@ -44,13 +47,21 @@ Four things make this harder than an ordinary read:
 7. **The link is permanent.** It is on the app's own host, not the school's domain, which can change
    or lapse. The path `/verify` and the parameter `code` must keep working for as long as the
    certificates do. The check still answers when the school is suspended or has turned the module
-   off, because the paper outlives both.
+   off, because the paper outlives both. One reader does not get that answer: a browser holding a
+   Django session for a suspended school's user is refused with 403 `tenant_suspended`, whatever
+   code it asks about. The dashboard signs in with tokens, so this is rare.
 8. **Answers are not cached** (`Cache-Control: no-store`), so a revocation shows at once.
 9. **30 checks a minute per address**, in a bucket of its own (`certificate_verify`). The code cannot
    be guessed; the limit protects the database, and slows anyone checking a stolen list of codes.
-10. **The code stays out of the API's logs.** The JSON log formatter writes a request as its method
-    and path, and gunicorn's access-log format leaves out the query string and the referrer. No
-    audit row or notice holds the code either.
+10. **The code stays out of the API's request logs.** The JSON log formatter writes a request as its
+    method and path, and gunicorn's access-log format leaves out the query string and the referrer.
+    Gunicorn's error log is not covered: when a worker is stopped for running past its timeout, it
+    writes the full URL, query string included. No audit row or notice holds the code.
+11. **The idempotency table holds the code for about two days.** When `:issue`, `:issue-duplicate` or
+    `:revoke` is sent with an `Idempotency-Key`, the stored answer has the certificate's
+    `verification_url`, which contains the code, and the holder's name. It is replayed for 24 hours,
+    and the hourly clean-up deletes it once it is two days old. The table is under row-level
+    security, and the same caller already received both.
 
 ## Alternatives considered
 
@@ -79,7 +90,7 @@ Four things make this harder than an ordinary read:
   certificates still answer.
 - [SEC-07](../06-security/security.md) allows no sensitive data in a query string. This code is an
   exception: it is printed on the paper, it opens only the five facts, and it changes nothing.
-- Two logs outside the API can still hold a code: CloudFront's access log, when it is switched on,
-  and PostgreSQL's log of slow statements. See
+- Three logs can still hold a code: gunicorn's error log after a worker timeout, CloudFront's access
+  log, when it is switched on, and PostgreSQL's log of slow statements. See
   [`deferred-work.md`](../deferred-work.md), "certificates-documents".
 - A new public field needs this record changed first.

@@ -151,7 +151,7 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 - `requires_approval = false` is accepted for bonafide only. `one_per_session` and `requestable_in_portal` are for student templates only, and `one_per_session` is always on for transfer certificates.
 - An approval chain has 1 to 5 steps. A `reports_to` step is accepted on staff templates only.
 - A template code and language can be created once; a change to it is a new version. The code can be used again when every version is out of use.
-- A signature image belongs to a signatory with a fixed name, and must be the caller's own ready `certificates.signature` upload. A signatory filled with the approver's name has no stored signature.
+- A signature image belongs to a signatory with a fixed name, and must be the caller's own ready `certificates.signature` upload. The file is read when the template is saved and again when it is activated, and one that is not a PNG, JPEG or WebP image is refused on `signatory_config`. A signatory filled with the approver's name has no stored signature.
 - Every required merge field needs a value; one 422 names all that have none, keyed by field. The purpose is always keyed `purpose`, whether it is missing or too long. A typed value for a field the template does not declare as `manual.<slug>` is refused.
 - Only an active template can start a document. The subject must be the kind the template is about, and one the caller may both see and prepare documents for; anyone else answers 404. The caller must also be able to open the finished draft.
 - Only a draft can be edited. A draft, a document waiting for approval or an approved one can be cancelled, with a reason once it was submitted. Staff who cancel a request that a guardian or student made in the portal give a reason at any stage, and the family sees it. A rejected document is final.
@@ -160,7 +160,7 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 - Serial format: `{seq}` is required and can be padded to 12 digits at most. The longest serial it is expected to make must fit in 60 characters, counting a session as `2026-2027` and a sequence of 999,999. A session name can be longer than that, so issue checks the finished serial again.
 - Only an approved document can be issued. The eligibility rules above run again at that moment, so dues added or a student readmitted after the approval stop it.
 - An expiry must be in the future, and is refused on a certificate given once per session.
-- A school logo or stored signature that is set up but cannot be read refuses the issue, with the error on `logo_file_id` or `signatory_config`. A signatory with no stored signature signs by hand.
+- A school logo or stored signature that is set up but cannot be read refuses the issue, with the error on `logo_file_id` or `signatory_config`. For a signature, the way out is a new template version and a new document, because a document keeps the version it was made from. A signatory with no stored signature signs by hand.
 - A refused issue uses no serial number. If two templates' formats make the same number, the issue is refused until one format changes.
 - Serial numbers are tenant-unique and gapless per sequence; verification codes globally unique and unguessable (≥ 128-bit random).
 - Approver ≠ generator; revocation requires a non-empty reason.
@@ -223,7 +223,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - `POST /api/v1/issued-certificates/{id}:revoke` (`certificates.certificate.revoke`; `reason`, 422 when blank; accepts `Idempotency-Key`; also revokes its duplicates)
 - `GET /api/v1/public/certificates:verify?code=…` — unauthenticated; answers `certificate_type`, `holder_name`, `issued_on`, `status` (`valid`, `expired` or `revoked`) and `school_name`; the same 404 for every other code; 30 a minute per address; never cached ([ADR-0050](../decisions/0050-public-certificate-check.md)).
 - `GET/PATCH /api/v1/certificate-settings` — the default approval chain and whether a transfer certificate needs clear dues ([`tenancy.md`](../05-database/entities/tenancy.md), `tenant_settings.certificates`)
-- Issuance and revocation accept `Idempotency-Key` (api-architecture §2.5).
+- Issuance, duplicates and revocation accept `Idempotency-Key` (api-architecture §2.5). Each locks its row before it looks the key up, so a request sent twice at once gets one certificate and the same answer twice. Two different keys make two duplicates.
 
 ## 17. Integration Requirements
 
@@ -256,7 +256,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 
 - **Code:** `apps/api/apps/certificates_documents/`: `templates/` (endpoints, services, cleaning, starters), `merge/` (field catalogue and placeholders) and `rendering/` (page layout and images).
 - **Approver roles come from this module**, not from hr-leave's list, which is closed when the HR module is off.
-- **Activation checks the content again.** A role or a signature file may have gone since the last edit.
+- **Activation checks the content again.** A role or a signature file may have gone, or the file may no longer be readable, since the last edit.
 - **Every page that is not an original says so.** A preview prints SAMPLE across the page, a draft DRAFT and a duplicate DUPLICATE. Previews and drafts have no serial number, and `document.date` shows today at the school. On an issued document it is the issue date.
 - **Language:** the template's, or the school's when blank. Arabic, Persian, Hebrew, Pashto, Sindhi and Urdu print right to left. The API image and the CI job install `fonts-noto-core` for the Arabic and Urdu fonts.
 - **A missing image prints as a blank space** in a preview and logs a warning. It stops an issue (§11).
@@ -344,5 +344,5 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **Code:** `public/`. The decisions are in [ADR-0050](../decisions/0050-public-certificate-check.md).
 - **The QR link's page** (`/verify` on the app's own host) is not built yet; the endpoint is.
 - **Status:** revoked comes before expired, and expired before valid.
-- **It answers for a suspended school and with the module off**, because the paper outlives both.
-- **Logs:** request lines in the API's logs have no query string (`core/api/logging.py` and the gunicorn format in `apps/api/Dockerfile`).
+- **It answers for a suspended school and with the module off**, because the paper outlives both. A browser holding a Django session for a suspended school's user is still refused (ADR-0050, decision 7).
+- **Logs:** request lines in the API's logs have no query string (`core/api/logging.py` and the gunicorn format in `apps/api/Dockerfile`). Gunicorn's error log still writes the full URL when a worker times out.
