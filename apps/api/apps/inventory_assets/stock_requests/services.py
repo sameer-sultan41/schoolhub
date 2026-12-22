@@ -27,13 +27,20 @@ from apps.inventory_assets.models import (
     StockRequestItem,
     StockRequestStatus,
 )
+from apps.inventory_assets.notices import log_failed_notice
 from apps.inventory_assets.references import (
     assert_active_campus_in,
     assert_can_receive,
     lock_staff_if_exists,
 )
 from apps.inventory_assets.settings.services import inventory_settings
-from apps.inventory_assets.stock_movements.services import UNKNOWN_ITEM, Posting, record_posting
+from apps.inventory_assets.stock_movements.services import (
+    LISTED_TWICE,
+    MALFORMED_QUANTITY,
+    UNKNOWN_ITEM,
+    Posting,
+    record_posting,
+)
 from apps.school_organization.models import Campus
 from apps.staff_management.models import Staff
 from core.api.exceptions import DomainRuleViolation
@@ -51,9 +58,7 @@ APPROVE_KEY = "inventory.stock-request.approve"
 
 MAX_LINES = 100
 
-LISTED_TWICE = "List each item once."
 NOT_REQUESTED = "This item is not on the request."
-MALFORMED_QUANTITY = "Enter a quantity above zero with at most two decimals."
 
 
 class Line(NamedTuple):
@@ -131,7 +136,8 @@ def lock_request(requests: QuerySet[StockRequest], request_id: uuid.UUID) -> Sto
 
 def lock_request_to_issue(requests: QuerySet[StockRequest], request_id: uuid.UUID) -> StockRequest:
     """`lock_request` after the requester's staff row, which the stock ledger also locks."""
-    lock_staff_if_exists(get_object_or_404(requests, pk=request_id).requested_by_staff_id)
+    unlocked = get_object_or_404(requests.prefetch_related(None), pk=request_id)
+    lock_staff_if_exists(unlocked.requested_by_staff_id)
     return lock_request(requests, request_id)
 
 
@@ -339,27 +345,24 @@ def _notify(event: str, request: StockRequest, *, holders_of: str | None = None)
     A failed notice never undoes the change.
     """
     requester = request.requested_by_staff.user_id
-    try:
-        with transaction.atomic():
-            user_ids = [requester] if requester is not None else []
-            if holders_of is not None:
-                holders = holders_reaching_campus(
-                    holders_of, tenant_id=request.tenant_id, campus_id=request.campus_id
-                )
-                user_ids = [pk for pk in holders if pk != requester]
-            if not user_ids:
-                return
-            notify(
-                event,
-                tenant_id=request.tenant_id,
-                recipients=[Recipient(user_id=pk) for pk in user_ids],
-                context={
-                    "campus.name": request.campus.name,
-                    "request.item_count": len(request.items.all()),
-                    "request.status": _status_label(request),
-                },
-                source_type="stock_request",
-                source_id=request.pk,
+    with log_failed_notice(logger, event, request.pk):
+        user_ids = [requester] if requester is not None else []
+        if holders_of is not None:
+            holders = holders_reaching_campus(
+                holders_of, tenant_id=request.tenant_id, campus_id=request.campus_id
             )
-    except Exception:
-        logger.exception("%s notification failed for %s", event, request.pk)
+            user_ids = [pk for pk in holders if pk != requester]
+        if not user_ids:
+            return
+        notify(
+            event,
+            tenant_id=request.tenant_id,
+            recipients=[Recipient(user_id=pk) for pk in user_ids],
+            context={
+                "campus.name": request.campus.name,
+                "request.item_count": len(request.items.all()),
+                "request.status": _status_label(request),
+            },
+            source_type="stock_request",
+            source_id=request.pk,
+        )

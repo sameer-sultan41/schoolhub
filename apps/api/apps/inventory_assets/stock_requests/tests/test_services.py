@@ -9,8 +9,8 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.inventory_assets.models import StockRequest, StockRequestItem
+from apps.inventory_assets.stock_movements.services import MALFORMED_QUANTITY
 from apps.inventory_assets.stock_requests.services import (
-    MALFORMED_QUANTITY,
     Line,
     reject_request,
     submit_request,

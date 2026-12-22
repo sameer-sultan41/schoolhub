@@ -25,6 +25,7 @@ from apps.inventory_assets.models import (
     StockItem,
     StockMovementType,
 )
+from apps.inventory_assets.notices import log_failed_notice
 from apps.inventory_assets.stock_movements.services import UNKNOWN_ITEM, post_movement
 from core.api.exceptions import DomainRuleViolation
 from core.money import quantize_money
@@ -130,7 +131,10 @@ def lock_adjustment(
 
 @transaction.atomic
 def approve_adjustment(adjustment: StockAdjustment, *, actor_id: uuid.UUID) -> StockAdjustment:
-    """Post the movement of a locked adjustment; too little stock leaves it pending."""
+    """Post the adjustment's movement; too little stock leaves it pending.
+
+    The caller holds the row lock from `lock_adjustment`: it is what stops a second decision.
+    """
     _assert_decidable(adjustment, actor_id=actor_id)
     is_write_off = adjustment.kind == StockAdjustmentKind.WRITE_OFF
     movement = post_movement(
@@ -153,7 +157,10 @@ def approve_adjustment(adjustment: StockAdjustment, *, actor_id: uuid.UUID) -> S
 def reject_adjustment(
     adjustment: StockAdjustment, *, actor_id: uuid.UUID, note: str
 ) -> StockAdjustment:
-    """Close a locked adjustment without moving stock."""
+    """Close an adjustment without moving stock.
+
+    The caller holds the row lock from `lock_adjustment`: it is what stops a second decision.
+    """
     _assert_decidable(adjustment, actor_id=actor_id)
     if not note.strip():
         raise DomainRuleViolation({"decision_note": "Say why it is rejected."})
@@ -195,28 +202,25 @@ def _notify(event: str, adjustment: StockAdjustment) -> None:
     A failed notice never undoes the change.
     """
     item = adjustment.stock_item
-    try:
-        with transaction.atomic():
-            user_ids = [adjustment.requested_by]
-            if event == notifications.ADJUSTMENT_REQUEST:
-                approvers = holders_reaching_campus(
-                    DECIDE_KEY, tenant_id=item.tenant_id, campus_id=item.campus_id
-                )
-                user_ids = [pk for pk in approvers if pk != adjustment.requested_by]
-            if not user_ids:
-                return
-            notify(
-                event,
-                tenant_id=item.tenant_id,
-                recipients=[Recipient(user_id=pk) for pk in user_ids],
-                context={
-                    "adjustment.quantity": f"{adjustment.quantity_delta:+.2f}",
-                    "adjustment.status": str(adjustment.status),
-                    "item.name": item.name,
-                    "item.unit": item.unit,
-                },
-                source_type="stock_adjustment",
-                source_id=adjustment.pk,
+    with log_failed_notice(logger, event, adjustment.pk):
+        user_ids = [adjustment.requested_by]
+        if event == notifications.ADJUSTMENT_REQUEST:
+            approvers = holders_reaching_campus(
+                DECIDE_KEY, tenant_id=item.tenant_id, campus_id=item.campus_id
             )
-    except Exception:
-        logger.exception("%s notification failed for %s", event, adjustment.pk)
+            user_ids = [pk for pk in approvers if pk != adjustment.requested_by]
+        if not user_ids:
+            return
+        notify(
+            event,
+            tenant_id=item.tenant_id,
+            recipients=[Recipient(user_id=pk) for pk in user_ids],
+            context={
+                "adjustment.quantity": f"{adjustment.quantity_delta:+.2f}",
+                "adjustment.status": str(adjustment.status),
+                "item.name": item.name,
+                "item.unit": item.unit,
+            },
+            source_type="stock_adjustment",
+            source_id=adjustment.pk,
+        )

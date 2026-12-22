@@ -31,13 +31,14 @@ from apps.inventory_assets.models import (
     StockItem,
     StockItemStatus,
 )
+from apps.inventory_assets.notices import log_failed_notice
 from apps.inventory_assets.references import assert_campus_usable, assert_category_usable
 from apps.inventory_assets.stock_adjustments.services import (
     DECIDE_KEY,
     CountedDifference,
     request_audit_adjustments,
 )
-from apps.inventory_assets.stock_movements.services import lock_items
+from apps.inventory_assets.stock_movements.services import LISTED_TWICE, lock_items
 from core.api.exceptions import DomainRuleViolation
 from core.money import quantize_money
 from core.notifications.services import Recipient, notify
@@ -57,7 +58,6 @@ ITEMS_BEING_COUNTED = (
 )
 ALREADY_OPEN = "This campus and category already have an open stock audit."
 NOT_ON_SHEET = "This item is not on the audit."
-LISTED_TWICE = "List each item once."
 MALFORMED_COUNT = "Enter a quantity of zero or more with at most two decimals."
 ADJUSTMENT_PENDING = "This item has a pending adjustment. Have it approved or rejected first."
 NOTHING_COUNTED = "Count at least one item, or cancel the audit."
@@ -273,25 +273,21 @@ def _finish(audit: StockAudit, status: str, *, actor_id: uuid.UUID) -> StockAudi
 
 def _notify_approvers(audit: StockAudit, adjustment_count: int, *, closer_id: uuid.UUID) -> None:
     """One notice for all differences. A failure is logged and does not undo the close."""
-    event = notifications.STOCK_AUDIT_CLOSED
-    try:
-        with transaction.atomic():
-            approvers = holders_reaching_campus(
-                DECIDE_KEY, tenant_id=audit.tenant_id, campus_id=audit.campus_id
-            )
-            user_ids = [pk for pk in approvers if pk != closer_id]
-            if not user_ids:
-                return
-            notify(
-                event,
-                tenant_id=audit.tenant_id,
-                recipients=[Recipient(user_id=pk) for pk in user_ids],
-                context={
-                    "audit.adjustment_count": adjustment_count,
-                    "campus.name": audit.campus.name,
-                },
-                source_type="stock_audit",
-                source_id=audit.pk,
-            )
-    except Exception:
-        logger.exception("%s notification failed for %s", event, audit.pk)
+    with log_failed_notice(logger, notifications.STOCK_AUDIT_CLOSED, audit.pk):
+        approvers = holders_reaching_campus(
+            DECIDE_KEY, tenant_id=audit.tenant_id, campus_id=audit.campus_id
+        )
+        user_ids = [pk for pk in approvers if pk != closer_id]
+        if not user_ids:
+            return
+        notify(
+            notifications.STOCK_AUDIT_CLOSED,
+            tenant_id=audit.tenant_id,
+            recipients=[Recipient(user_id=pk) for pk in user_ids],
+            context={
+                "audit.adjustment_count": adjustment_count,
+                "campus.name": audit.campus.name,
+            },
+            source_type="stock_audit",
+            source_id=audit.pk,
+        )

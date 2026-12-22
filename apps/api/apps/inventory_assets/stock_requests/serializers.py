@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
-
 from rest_framework import serializers
 
 from apps.inventory_assets.models import StockItem, StockRequest, StockRequestItem
+from apps.inventory_assets.stock_movements.services import SMALLEST_QUANTITY
 from apps.inventory_assets.stock_requests.services import MAX_LINES
-
-SMALLEST_QUANTITY = Decimal("0.01")
 
 
 class StockCatalogItemSerializer(serializers.ModelSerializer):

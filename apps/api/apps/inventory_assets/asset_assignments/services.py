@@ -28,6 +28,7 @@ from apps.inventory_assets.models import (
     AssigneeType,
     AssignmentStatus,
 )
+from apps.inventory_assets.notices import log_failed_notice
 from apps.inventory_assets.references import assert_can_receive, lock_staff
 from apps.staff_management.models import Staff
 from apps.timetable.models import Room
@@ -213,15 +214,12 @@ def _notify_holder(staff: Staff, assignments: Sequence[AssetAssignment]) -> None
     """One notice for the whole handover; a failed notice never undoes it."""
     if staff.user_id is None:
         return
-    try:
-        with transaction.atomic():
-            notify(
-                notifications.ASSET_ASSIGNMENT,
-                tenant_id=staff.tenant_id,
-                recipients=[Recipient(user_id=staff.user_id)],
-                context={"asset.count": len(assignments)},
-                source_type="asset_assignment",
-                source_id=assignments[0].pk,
-            )
-    except Exception:
-        logger.exception("asset-assignment notification failed for %s", assignments[0].pk)
+    with log_failed_notice(logger, notifications.ASSET_ASSIGNMENT, assignments[0].pk):
+        notify(
+            notifications.ASSET_ASSIGNMENT,
+            tenant_id=staff.tenant_id,
+            recipients=[Recipient(user_id=staff.user_id)],
+            context={"asset.count": len(assignments)},
+            source_type="asset_assignment",
+            source_id=assignments[0].pk,
+        )

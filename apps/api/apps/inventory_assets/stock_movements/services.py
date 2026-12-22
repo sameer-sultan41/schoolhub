@@ -22,6 +22,7 @@ from apps.inventory_assets.models import (
     StockMovement,
     StockMovementType,
 )
+from apps.inventory_assets.notices import log_failed_notice
 from apps.inventory_assets.references import (
     UNKNOWN_STAFF,
     assert_can_receive,
@@ -39,6 +40,9 @@ VIEW_KEY = "inventory.stock-movement.view"
 CREATE_KEY = "inventory.stock-movement.create"
 
 UNKNOWN_ITEM = "Choose an existing stock item."
+LISTED_TWICE = "List each item once."
+SMALLEST_QUANTITY = Decimal("0.01")
+MALFORMED_QUANTITY = "Enter a quantity above zero with at most two decimals."
 INACTIVE_ITEM = "This stock item is inactive and takes no new stock."
 
 STAFF_TYPES = (StockMovementType.ISSUE_OUT, StockMovementType.RETURN_IN)
@@ -282,8 +286,7 @@ def assert_item_reachable(
     user: RbacUser,
     permissions: tuple[str, str] = (VIEW_KEY, CREATE_KEY),
 ) -> None:
-    """The item is in the caller's scope under both the read and the action key; else it answers
-    as unknown."""
+    """Refuse, as unknown, an item outside the scope of the read or the action key."""
     items = StockItem.objects.alive().filter(pk=item_id)
     for permission in permissions:
         items = scope_queryset(items, user, permission=permission)
@@ -305,9 +308,7 @@ def _assert_well_formed(posting: Posting) -> None:
         raise DomainRuleViolation({"movement_type": "Choose an existing movement type."})
     # A finer quantity would be rounded in each column, and the deltas would miss the balance.
     if posting.quantity <= 0 or posting.quantity != quantize_money(posting.quantity):
-        raise DomainRuleViolation(
-            {"quantity": "Enter a quantity above zero with at most two decimals."}
-        )
+        raise DomainRuleViolation({"quantity": MALFORMED_QUANTITY})
     if is_adjustment == (posting.increase is None):
         raise DomainRuleViolation(
             {"increase": "Say whether an adjustment adds or removes stock, and only for one."}
@@ -407,25 +408,22 @@ def _average_after(item: StockItem, *, quantity: Decimal, price: Decimal | None)
 
 def _notify_reorder(item: StockItem) -> None:
     """Tell who watches the store at the item's campus; a failed notice never undoes the stock."""
-    try:
-        with transaction.atomic():
-            keepers = holders_reaching_campus(
-                VIEW_KEY, tenant_id=item.tenant_id, campus_id=item.campus_id
-            )
-            if not keepers:
-                return
-            notify(
-                notifications.STOCK_REORDER,
-                tenant_id=item.tenant_id,
-                recipients=[Recipient(user_id=pk) for pk in keepers],
-                context={
-                    "item.name": item.name,
-                    "item.quantity": str(item.current_quantity),
-                    "item.reorder_level": str(item.reorder_level),
-                    "item.unit": item.unit,
-                },
-                source_type="stock_item",
-                source_id=item.pk,
-            )
-    except Exception:
-        logger.exception("stock-reorder notification failed for %s", item.pk)
+    with log_failed_notice(logger, notifications.STOCK_REORDER, item.pk):
+        keepers = holders_reaching_campus(
+            VIEW_KEY, tenant_id=item.tenant_id, campus_id=item.campus_id
+        )
+        if not keepers:
+            return
+        notify(
+            notifications.STOCK_REORDER,
+            tenant_id=item.tenant_id,
+            recipients=[Recipient(user_id=pk) for pk in keepers],
+            context={
+                "item.name": item.name,
+                "item.quantity": str(item.current_quantity),
+                "item.reorder_level": str(item.reorder_level),
+                "item.unit": item.unit,
+            },
+            source_type="stock_item",
+            source_id=item.pk,
+        )
