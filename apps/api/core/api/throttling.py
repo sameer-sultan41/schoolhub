@@ -126,6 +126,24 @@ class PublicApplicationTokenThrottle(SimpleRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": ident}
 
 
+class PublicApplicationUploadThrottle(SimpleRateThrottle):
+    """The applicant's upload requests, per application (admissions D6).
+
+    A presign carries no CAPTCHA, so it gets a bucket of its own: one applicant's uploads
+    cannot spend the school's create bucket or another application's. Like the per-school
+    bucket, the view calls `allow_request` itself, once a slot is reserved.
+    """
+
+    scope = "public_application_upload"
+
+    def __init__(self, application_id) -> None:
+        super().__init__()
+        self.application_id = application_id
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": str(self.application_id)}
+
+
 class AIRequestThrottle(UserRateThrottle):
     """Per-user bucket for endpoints that call the AI provider (scope ``ai``).
 

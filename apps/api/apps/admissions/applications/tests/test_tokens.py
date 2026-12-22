@@ -6,6 +6,7 @@ import datetime
 import hashlib
 from unittest import mock
 
+from django.conf import settings
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
@@ -15,6 +16,8 @@ from apps.admissions.constants import TRACKING_LINK_TTL
 from apps.admissions.models import Application
 from apps.admissions.tests.factories import TenantFactory
 from core.tenancy.context import tenant_context
+
+NOW = "django.utils.timezone.now"
 
 
 def _sha256(raw: str) -> str:
@@ -52,6 +55,56 @@ class PublicTokenTests(ApplicationsTestCase):
     def test_a_blank_token_matches_nothing(self) -> None:
         with tenant_context(self.tenant.id):
             self.assertIsNone(services.application_for_token(tenant=self.tenant, raw_token=""))
+
+
+class PublicTokenLifetimeTests(ApplicationsTestCase):
+    """A session token stops working `ADMISSIONS_PUBLIC_TOKEN_TTL_DAYS` after it is issued."""
+
+    def ttl(self) -> datetime.timedelta:
+        return datetime.timedelta(days=settings.ADMISSIONS_PUBLIC_TOKEN_TTL_DAYS)
+
+    def issue_at(self, when: datetime.datetime) -> str:
+        with tenant_context(self.tenant.id), mock.patch(NOW, return_value=when):
+            return services.issue_public_token(self.application)
+
+    def found_at(self, raw: str, when: datetime.datetime) -> Application | None:
+        with tenant_context(self.tenant.id), mock.patch(NOW, return_value=when):
+            return services.application_for_token(tenant=self.tenant, raw_token=raw)
+
+    def test_a_token_past_its_lifetime_is_refused(self) -> None:
+        issued = timezone.now()
+        raw = self.issue_at(issued)
+
+        self.assertIsNone(self.found_at(raw, issued + self.ttl() + datetime.timedelta(seconds=1)))
+
+    def test_a_token_within_its_lifetime_works(self) -> None:
+        issued = timezone.now()
+        raw = self.issue_at(issued)
+
+        later = issued + self.ttl() - datetime.timedelta(seconds=1)
+        self.assertEqual(self.found_at(raw, later), self.application)
+
+    def test_reissue_restarts_the_lifetime(self) -> None:
+        issued = timezone.now()
+        reissued = issued + self.ttl() - datetime.timedelta(days=1)
+        self.issue_at(issued)
+        raw = self.issue_at(reissued)
+
+        past_first = issued + self.ttl() + datetime.timedelta(days=1)
+        self.assertEqual(self.found_at(raw, past_first), self.application)
+        self.assertIsNone(self.found_at(raw, reissued + self.ttl() + datetime.timedelta(seconds=1)))
+
+    def test_exchanging_a_link_restarts_the_lifetime(self) -> None:
+        issued = timezone.now()
+        exchanged_at = issued + self.ttl() - datetime.timedelta(days=1)
+        self.issue_at(issued)
+        with tenant_context(self.tenant.id), mock.patch(NOW, return_value=exchanged_at):
+            link = services.issue_tracking_link(self.application)
+            _, raw = services.exchange_tracking_link(tenant=self.tenant, raw_link=link)
+
+        self.assertEqual(
+            self.found_at(raw, issued + self.ttl() + datetime.timedelta(days=1)), self.application
+        )
 
 
 class TrackingLinkTests(ApplicationsTestCase):

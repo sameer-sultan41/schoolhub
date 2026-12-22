@@ -30439,7 +30439,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `upload_missing`: nothing at the upload's key yet, so post the file again and confirm; or the upload expired, or the application no longer takes uploads. */
+            /** @description `upload_missing`: nothing at the upload's key, so the upload is released; request a new one. Or the upload expired, or the application no longer takes uploads. */
             409: {
                 headers: {
                     [name: string]: unknown;

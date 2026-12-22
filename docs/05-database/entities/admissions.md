@@ -101,6 +101,7 @@ Formal admission applications with configurable form data and funnel status.
 | form_data | jsonb | no | `'{}'` | Answers to the campaign's `form_schema` |
 | submitted_via | varchar(20) | no | `'dashboard'` | Enum: `public_website`, `dashboard` |
 | public_token | varchar(64) | no | `''` | `sha256(token)` hex of the applicant's session token; `''` when none. The raw token is never stored (D5) |
+| public_token_issued_at | timestamptz | yes | null | When the session token was issued; it stops working `ADMISSIONS_PUBLIC_TOKEN_TTL_DAYS` (30) days later (D5, ADR-0043) |
 | tracking_link_hash | varchar(64) | no | `''` | `sha256` hex of the single-use "email me my link" token; `''` when none (D5) |
 | tracking_link_expires_at | timestamptz | yes | null | 15 minutes after the link is issued (D5) |
 | status | varchar(25) | no | `'draft'` | Enum: `draft`, `submitted`, `under_review`, `documents_pending`, `interview_scheduled`, `decision_pending`, `accepted`, `rejected`, `waitlisted`, `withdrawn`, `enrolled`, `offer_lapsed` (D8) |
@@ -108,6 +109,7 @@ Formal admission applications with configurable form data and funnel status.
 | application_fee_invoice_id | uuid | yes | null | FK → `fee_invoices.id` (see `finance.md`); always null until the application fee ships (D1) |
 | reviewed_by | uuid | yes | null | `users.id` |
 | review_notes | text | no | `''` | |
+| withdrawal_reason | varchar(500) | no | `''` | Why the application was withdrawn. Kept on the row, not in the append-only audit: a public withdrawal's audit entry records only `reason_length` |
 
 Indexes: unique `(tenant_id, application_no)`; unique partial `(tenant_id, public_token)` where `public_token <> ''`; unique partial `(tenant_id, tracking_link_hash)` where `tracking_link_hash <> ''`; `(tenant_id, admission_campaign_id, status)`; `(tenant_id, guardian_phone)`; `(tenant_id, applicant_name, applicant_dob)` for duplicate flagging.
 Relationships: many→one `admission_campaigns`, `leads`, `classes`, `campuses`, `fee_invoices`, `users`; one→many `application_documents`, `application_document_uploads`, `interviews`, `admission_decisions`.

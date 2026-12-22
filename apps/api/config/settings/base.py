@@ -289,6 +289,10 @@ PASSWORD_HASHERS = [
 # the school's storage quota, so without this cap a few drafts could fill it for staff (ADR-0043).
 PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL = 500 * 1024 * 1024
 
+# An applicant's session token stops working this many days after it is issued; reissue and a
+# tracking-link exchange issue a fresh one (ADR-0043).
+ADMISSIONS_PUBLIC_TOKEN_TTL_DAYS = 30
+
 # api-architecture.md §2.5's limits, fixed here and in production. Only the dev settings
 # (local and e2e-live) let the environment lift them.
 THROTTLE_RATES: dict[str, str] = {
@@ -303,6 +307,8 @@ THROTTLE_RATES: dict[str, str] = {
     "public_admissions_tenant": "200/hour",
     # The applicant's token routes, per session token hash (admissions D5).
     "public_application_token": "60/min",
+    # The applicant's upload requests, per application: twice its 20-upload cap (ADR-0043).
+    "public_application_upload": "40/hour",
     # Endpoints that call the AI provider (core.api.throttling.AIRequestThrottle).
     "ai": "10/min",
     # The public payment callback: per (school, callback token), and failed signatures per IP.
@@ -602,6 +608,7 @@ CELERY_TASK_ROUTES = {
     "apps.attendance.tasks.lock_expired_attendance": {"queue": "bulk"},
     # Exports and the history import are bulk, as every other module's are.
     "apps.attendance.tasks.export_attendance_report_task": {"queue": "bulk"},
+    "apps.admissions.tasks.export_admissions_report_task": {"queue": "bulk"},
     "apps.attendance.tasks.import_attendance_task": {"queue": "bulk"},
     # Rendering a hall's worth of admit-card PDFs is the heaviest thing this
     # platform does; nobody is waiting on it in real time.
