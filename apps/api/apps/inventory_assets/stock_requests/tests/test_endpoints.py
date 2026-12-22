@@ -72,13 +72,6 @@ class StockRequestTestCase(StockTestCase):
         self.assertEqual(data["status"], status)
         return data
 
-    def assert_says(self, response, **issues: str) -> None:
-        """A rule refusal with exactly these messages; ``__`` in a name stands for a dot."""
-        expected = {field.replace("__", "."): issue for field, issue in issues.items()}
-        self.assertEqual(response.status_code, 422, response.content)
-        details = response.json()["error"]["details"]
-        self.assertEqual({row["field"]: row["issue"] for row in details}, expected)
-
     def assert_untouched(self, row: StockRequest) -> None:
         """Still submitted and undecided, with nothing issued and no stock moved."""
         stored = self.stored_request(row)

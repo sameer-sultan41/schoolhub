@@ -64,11 +64,6 @@ class IssueRaceTests(InventoryConcurrencyTestCase):
             posted = StockMovement.objects.filter(reference=str(self.row.pk))
             self.assertEqual([movement.quantity for movement in posted], [quantity])
 
-    def assert_says(self, response, field: str, issue: str) -> None:
-        self.assertEqual(response.status_code, 422, response.content)
-        (detail,) = response.json()["error"]["details"]
-        self.assertEqual((detail["field"], detail["issue"]), (field, issue))
-
     def test_same_issue_key_on_two_connections_issues_once(self) -> None:
         response = self.issue_during(
             lambda: self.issue(self.pens_line(2), key="twice"), 2, key="twice"

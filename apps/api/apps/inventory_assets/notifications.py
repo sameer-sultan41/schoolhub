@@ -18,6 +18,7 @@ STOCK_REQUEST_SUBMITTED = "inventory.stock-request-submitted"
 STOCK_REQUEST_TO_ISSUE = "inventory.stock-request-to-issue"
 STOCK_REQUEST_DECISION = "inventory.stock-request-decision"
 STOCK_REQUEST_ISSUED = "inventory.stock-request-issued"
+STOCK_AUDIT_CLOSED = "inventory.stock-audit-closed"
 
 _ASSIGNMENT_VARS = {"asset.count"}
 _FAULT_VARS = {"asset.tag"}
@@ -26,6 +27,7 @@ _DIGEST_VARS = {"asset.count", "asset.tags"}
 _REORDER_VARS = {"item.name", "item.quantity", "item.reorder_level", "item.unit"}
 _ADJUSTMENT_VARS = {"adjustment.quantity", "adjustment.status", "item.name", "item.unit"}
 _REQUEST_VARS = {"campus.name", "request.item_count", "request.status"}
+_AUDIT_VARS = {"audit.adjustment_count", "campus.name"}
 
 catalog.register(
     ASSET_ASSIGNMENT,
@@ -244,4 +246,24 @@ for _channel in (NotificationChannel.IN_APP, NotificationChannel.PUSH):
         subject="Stock issued to you",
         body="Your request for stock at {{ campus.name }} is now {{ request.status }}.",
         variables=_REQUEST_VARS,
+    )
+
+catalog.register(
+    STOCK_AUDIT_CLOSED,
+    template_code=STOCK_AUDIT_CLOSED,
+    category=NotificationCategory.INVENTORY,
+    channels={NotificationChannel.IN_APP, NotificationChannel.EMAIL},
+    variables=_AUDIT_VARS,
+    description="A closed stock audit raised adjustments that are waiting for approval.",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
+    templates.register(
+        STOCK_AUDIT_CLOSED,
+        channel=_channel,
+        subject="Stock audit differences to approve",
+        body=(
+            "A stock audit at {{ campus.name }} found differences. "
+            "Adjustments waiting for approval: {{ audit.adjustment_count }}."
+        ),
+        variables=_AUDIT_VARS,
     )

@@ -564,6 +564,7 @@ SPECTACULAR_SETTINGS = {
         "AssetMaintenanceStatusEnum": "apps.inventory_assets.models.MaintenanceStatus",
         "StockAdjustmentKindEnum": "apps.inventory_assets.models.StockAdjustmentKind",
         "StockRequestStatusEnum": "apps.inventory_assets.models.StockRequestStatus",
+        "StockAuditStatusEnum": "apps.inventory_assets.models.StockAuditStatus",
         # The platform console: a school's `status` (the tenant row) and `tenant_status` (its
         # billing state) are one choice set, and a subscription's `status` is another. The public
         # content API's tenant `status` is the same set, beside pages' `status`.

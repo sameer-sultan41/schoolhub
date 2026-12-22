@@ -15,6 +15,8 @@ from apps.inventory_assets.models import (
     Asset,
     AssetAssignment,
     StockAdjustment,
+    StockAudit,
+    StockAuditItem,
     StockItem,
     StockMovement,
     StockRequest,
@@ -47,6 +49,7 @@ STOCK_MOVEMENTS_URL = "/api/v1/stock-movements"
 STOCK_TRANSFER_URL = f"{STOCK_MOVEMENTS_URL}:transfer"
 STOCK_ADJUSTMENTS_URL = "/api/v1/stock-adjustments"
 STOCK_REQUESTS_URL = "/api/v1/stock-requests"
+STOCK_AUDITS_URL = "/api/v1/stock-audits"
 STOCK_CATALOG_URL = "/api/v1/stock-catalog"
 
 
@@ -133,6 +136,13 @@ class StockTestCase(InventoryAPITestCase):
         super().setUp()
         self.campus = campus(self.tenant)
 
+    def assert_says(self, response, **issues: str) -> None:
+        """A rule refusal with exactly these messages; ``__`` in a name stands for a dot."""
+        expected = {field.replace("__", "."): issue for field, issue in issues.items()}
+        self.assertEqual(response.status_code, 422, response.content)
+        details = response.json()["error"]["details"]
+        self.assertEqual({row["field"]: row["issue"] for row in details}, expected)
+
     def send(self, url: str, body: dict, *, key: str | None = None):
         """A POST with ``key`` as its Idempotency-Key, or a new one."""
         return self.client.post(
@@ -201,6 +211,37 @@ class StockTestCase(InventoryAPITestCase):
     def stored_adjustment(self, row: StockAdjustment) -> StockAdjustment:
         with tenant_context(self.tenant.id):
             return StockAdjustment.objects.get(pk=row.pk)
+
+    def start_audit(self, *, campus_id=None, **body):
+        """`POST /stock-audits`."""
+        body = {"campus_id": str(campus_id or self.campus.pk)} | body
+        return self.client.post(STOCK_AUDITS_URL, body, format="json")
+
+    def enter_counts(self, row: StockAudit, lines, **line_fields):
+        """`PATCH /stock-audits/{id}/items` for ``lines``, a list of (stock item, counted)."""
+        items = [
+            {
+                "stock_item_id": str(item.pk),
+                "counted_quantity": None if counted is None else str(counted),
+            }
+            | line_fields
+            for item, counted in lines
+        ]
+        url = f"{STOCK_AUDITS_URL}/{row.pk}/items"
+        return self.client.patch(url, {"items": items}, format="json")
+
+    def change_audit(self, row: StockAudit, action: str):
+        """`POST /stock-audits/{id}:{action}`."""
+        return self.client.post(f"{STOCK_AUDITS_URL}/{row.pk}:{action}", {}, format="json")
+
+    def stored_audit(self, row: StockAudit) -> StockAudit:
+        with tenant_context(self.tenant.id):
+            return StockAudit.objects.get(pk=row.pk)
+
+    def sheet_line(self, row: StockAudit, item: StockItem) -> StockAuditItem:
+        """The item's stored line on the count sheet."""
+        with tenant_context(self.tenant.id):
+            return StockAuditItem.objects.get(stock_audit=row, stock_item=item)
 
     def request_stock(self, lines, *, campus_id=None, **body):
         """`POST /stock-requests` for ``lines``, a list of (stock item, quantity)."""

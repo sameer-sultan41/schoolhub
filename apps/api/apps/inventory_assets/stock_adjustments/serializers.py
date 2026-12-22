@@ -20,6 +20,9 @@ class StockAdjustmentSerializer(serializers.ModelSerializer):
         help_text="The item's balance now, not when the change was requested.",
     )
     movement_id = serializers.UUIDField(read_only=True, allow_null=True)
+    stock_audit_id = serializers.UUIDField(
+        read_only=True, allow_null=True, help_text="The stock audit whose close raised it."
+    )
 
     class Meta:
         model = StockAdjustment
@@ -39,6 +42,7 @@ class StockAdjustmentSerializer(serializers.ModelSerializer):
             "decided_at",
             "decision_note",
             "movement_id",
+            "stock_audit_id",
             "created_at",
         )
         read_only_fields = fields

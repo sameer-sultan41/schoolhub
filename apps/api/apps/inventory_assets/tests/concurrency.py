@@ -51,6 +51,11 @@ class InventoryConcurrencyTestCase(APITransactionTestCase):
                 actor=self.user,
             ).before
 
+    def assert_says(self, response, field: str, issue: str) -> None:
+        self.assertEqual(response.status_code, 422, response.content)
+        (detail,) = response.json()["error"]["details"]
+        self.assertEqual((detail["field"], detail["issue"]), (field, issue))
+
     def in_thread(self, call: Callable):
         """``call``'s result; the thread's own connection is closed afterwards."""
         try:

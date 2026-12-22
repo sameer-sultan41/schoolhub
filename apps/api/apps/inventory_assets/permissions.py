@@ -89,6 +89,13 @@ registry.register(
     "Approve or reject stock adjustments another user requested.",
     ("school_admin", "school_owner"),
 )
+registry.register("inventory.stock-audit.view", "View stock audits.", STORE_ROLES)
+registry.register("inventory.stock-audit.create", "Start stock audits.", ("store_keeper",))
+registry.register(
+    "inventory.stock-audit.update",
+    "Enter the counts of a stock audit, close it and cancel it.",
+    ("store_keeper",),
+)
 
 # Only ever the caller's own items, whatever scope the role is given.
 ALL_STAFF = tuple(role for role in ALL_TENANT_ROLES if role not in PORTAL_ROLES)

@@ -234,8 +234,9 @@ Relationships: N:1 `vehicles`, `suppliers`; 1:1 finance `expenses` once posted.
 ## Inventory & Assets
 
 **Built:** `suppliers`, `asset_categories`, `assets`, `asset_assignments`, `asset_maintenance`,
-`stock_items`, `stock_movements` and `stock_adjustments`. Every other table in this section is **planned**, and
-its columns may still change in the pull request that creates it
+`stock_items`, `stock_movements`, `stock_adjustments`, `stock_requests`, `stock_request_items`,
+`stock_audits` and `stock_audit_items`. Every other table in this section is **planned**, and its
+columns may still change in the pull request that creates it
 ([module doc §20](../../03-modules/inventory-assets.md)).
 
 ### suppliers
@@ -505,9 +506,9 @@ A requested adjustment or write-off. The movement is posted when another user ap
 | decided_at | timestamptz | YES | — | |
 | decision_note | text | NO | `''` | Required on a rejection |
 | movement_id | uuid | YES | — | FK → `stock_movements.id`, UNIQUE; set on approval |
-| stock_audit_id | uuid | YES | — | **Planned**, with stock audits. FK → `stock_audits.id`; set when a count raised it |
+| stock_audit_id | uuid | YES | — | FK → `stock_audits.id`; set when closing an audit raised it |
 
-Indexes: `(tenant_id, status)`; `(tenant_id, stock_item_id)`.
+Indexes: `(tenant_id, status)`; `(tenant_id, stock_item_id)`; UNIQUE `(tenant_id, stock_audit_id, stock_item_id)` where `stock_audit_id` is set.
 Relationships: N:1 `stock_items`, `stock_audits`, `users`; 1:1 `stock_movements` once approved.
 
 ### stock_requests
@@ -546,32 +547,36 @@ Relationships: N:1 `stock_requests`, `stock_items`.
 
 ### stock_audits
 
-**Planned.** A physical count session at one campus.
+A physical count session at one campus.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | campus_id | uuid | NO | — | FK → `campuses.id` |
-| asset_category_id | uuid | YES | — | FK → `asset_categories.id`; null counts every category |
+| asset_category_id | uuid | YES | — | FK → `asset_categories.id`; null counts every category; subcategories are not included |
 | status | varchar(10) | NO | `'counting'` | Enum: `counting`, `closed`, `canceled` |
 | started_at | timestamptz | NO | — | |
-| closed_at | timestamptz | YES | — | |
-| closed_by | uuid | YES | — | FK → `users.id` |
+| closed_at | timestamptz | YES | — | Set on a close or a cancel |
+| closed_by | uuid | YES | — | FK → `users.id`; who closed or canceled it |
 
-Indexes: `(tenant_id, campus_id, status)`.
+CHECK: `counting` has neither `closed_at` nor `closed_by`; `closed` and `canceled` have both.
+
+Indexes: `(tenant_id, campus_id, status)`; UNIQUE NULLS NOT DISTINCT `(tenant_id, campus_id, asset_category_id)` where `status` is `counting`.
 Relationships: N:1 `campuses`, `asset_categories`; 1:N `stock_audit_items`, `stock_adjustments`.
 
 ### stock_audit_items
 
-**Planned.** Expected and counted quantity of one item. A difference becomes a `stock_adjustments` row.
+Expected and counted quantity of one item, one row per item from the start of the audit. A difference becomes a `stock_adjustments` row.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | stock_audit_id | uuid | NO | — | FK → `stock_audits.id` |
 | stock_item_id | uuid | NO | — | FK → `stock_items.id` |
-| expected_quantity | numeric(12,2) | NO | — | |
-| counted_quantity | numeric(12,2) | YES | — | Null until counted |
+| expected_quantity | numeric(12,2) | YES | — | The balance when the count was entered |
+| counted_quantity | numeric(12,2) | YES | — | Null until counted. CHECK: >= 0 |
 | counted_at | timestamptz | YES | — | |
-| note | text | YES | — | |
+| note | text | NO | `''` | |
 
-Indexes: UNIQUE `(tenant_id, stock_audit_id, stock_item_id)`.
+CHECK: `expected_quantity`, `counted_quantity` and `counted_at` are all null or all set.
+
+Indexes: UNIQUE `(tenant_id, stock_audit_id, stock_item_id)`; `(tenant_id, stock_item_id)`.
 Relationships: N:1 `stock_audits`, `stock_items`.

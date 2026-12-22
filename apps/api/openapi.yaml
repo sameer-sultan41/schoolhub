@@ -22016,6 +22016,11 @@ paths:
           * `approved` - Approved
           * `rejected` - Rejected
       - in: query
+        name: stock_audit_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
         name: stock_item_id
         schema:
           type: string
@@ -22146,6 +22151,261 @@ paths:
           description: ''
         '422':
           description: Already decided, or requested by the caller.
+  /api/v1/stock-audits:
+    get:
+      operationId: stock_audits_list
+      description: Stock audits of the campuses in reach, each with how far its count
+        is.
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - canceled
+          - closed
+          - counting
+        description: |-
+          * `counting` - Counting
+          * `closed` - Closed
+          * `canceled` - Canceled
+      tags:
+      - stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockAuditList'
+          description: ''
+    post:
+      operationId: stock_audits_create
+      description: Stock audits of the campuses in reach, each with how far its count
+        is.
+      summary: Start a stock audit
+      tags:
+      - stock-audits
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAuditCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockAuditCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockAuditCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAudit'
+          description: ''
+        '422':
+          description: A campus or category that cannot be used, nothing to count,
+            or an open audit that already covers the items.
+  /api/v1/stock-audits/{id}:
+    get:
+      operationId: stock_audits_retrieve
+      description: Stock audits of the campuses in reach, each with how far its count
+        is.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this stock audit.
+        required: true
+      tags:
+      - stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAudit'
+          description: ''
+  /api/v1/stock-audits/{id}/items:
+    get:
+      operationId: stock_audits_items_list
+      description: The count sheet of the audit in the URL.
+      summary: List the items of a stock audit
+      parameters:
+      - in: query
+        name: counted
+        schema:
+          type: boolean
+        description: False lists the items that still have no count.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: The stock audit.
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockAuditItemList'
+          description: ''
+    patch:
+      operationId: stock_audits_items_partial_update
+      description: The count sheet of the audit in the URL.
+      summary: Enter counts
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: The stock audit.
+        required: true
+      tags:
+      - stock-audits
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStockAuditCount'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedStockAuditCount'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedStockAuditCount'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAudit'
+          description: ''
+        '422':
+          description: The audit is not open, or a line names an item that is not
+            on it, is listed twice or has a pending adjustment. No line is saved.
+  /api/v1/stock-audits/{id}:cancel:
+    post:
+      operationId: stock_audits_:cancel_create
+      description: Stock audits of the campuses in reach, each with how far its count
+        is.
+      summary: Cancel a stock audit
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAudit'
+          description: ''
+        '422':
+          description: The audit is not open.
+  /api/v1/stock-audits/{id}:close:
+    post:
+      operationId: stock_audits_:close_create
+      description: Stock audits of the campuses in reach, each with how far its count
+        is.
+      summary: Close a stock audit and request an adjustment per difference
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAudit'
+          description: ''
+        '422':
+          description: The audit is not open, or nothing was counted.
   /api/v1/stock-catalog:
     get:
       operationId: stock_catalog_list
@@ -38952,6 +39212,48 @@ components:
                   type: integer
                 total_pages:
                   type: integer
+    PaginatedStockAuditItemList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockAuditItem'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedStockAuditList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockAudit'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedStockCatalogItemList:
       type: object
       properties:
@@ -42589,6 +42891,13 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedStockAuditCount:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockAuditCountLine'
     PatchedStockItem:
       type: object
       properties:
@@ -48305,6 +48614,12 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        stock_audit_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: The stock audit whose close raised it.
         created_at:
           type: string
           format: date-time
@@ -48323,6 +48638,7 @@ components:
       - reason
       - requested_by
       - status
+      - stock_audit_id
       - stock_item_id
       - stock_item_name
       - unit
@@ -48373,6 +48689,175 @@ components:
         * `pending` - Pending
         * `approved` - Approved
         * `rejected` - Rejected
+    StockAudit:
+      type: object
+      description: Reads the counts `services.with_progress` adds.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        campus_id:
+          type: string
+          format: uuid
+          readOnly: true
+        campus_name:
+          type: string
+          readOnly: true
+        asset_category_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: Null when the audit covers every category.
+        asset_category_name:
+          type: string
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StockAuditStatusEnum'
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        closed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        closed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id).
+        item_count:
+          type: integer
+          readOnly: true
+        counted_count:
+          type: integer
+          readOnly: true
+        variance_count:
+          type: integer
+          readOnly: true
+          description: Counted items whose count differs from the balance.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - asset_category_id
+      - asset_category_name
+      - campus_id
+      - campus_name
+      - closed_at
+      - closed_by
+      - counted_count
+      - created_at
+      - id
+      - item_count
+      - started_at
+      - status
+      - variance_count
+    StockAuditCountLine:
+      type: object
+      properties:
+        stock_item_id:
+          type: string
+          format: uuid
+        counted_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+          description: Null clears the count, so the item can be counted afresh.
+        note:
+          type: string
+          description: Left as it is when omitted.
+          maxLength: 500
+      required:
+      - counted_quantity
+      - stock_item_id
+    StockAuditCreate:
+      type: object
+      properties:
+        campus_id:
+          type: string
+          format: uuid
+        asset_category_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Counts this category only, without its subcategories. Null
+            counts all.
+      required:
+      - campus_id
+    StockAuditItem:
+      type: object
+      properties:
+        stock_item_id:
+          type: string
+          format: uuid
+          readOnly: true
+        stock_item_name:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        sku:
+          type: string
+          readOnly: true
+        expected_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          description: The balance when the count was entered.
+        counted_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        variance:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          description: Counted minus expected; negative when stock is missing.
+        counted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        note:
+          type: string
+          readOnly: true
+      required:
+      - counted_at
+      - counted_quantity
+      - expected_quantity
+      - note
+      - sku
+      - stock_item_id
+      - stock_item_name
+      - unit
+      - variance
+    StockAuditStatusEnum:
+      enum:
+      - counting
+      - closed
+      - canceled
+      type: string
+      description: |-
+        * `counting` - Counting
+        * `closed` - Closed
+        * `canceled` - Canceled
     StockCatalogItem:
       type: object
       description: 'What any staff member may see of a stock item: no quantity, cost,

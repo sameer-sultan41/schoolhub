@@ -24,6 +24,9 @@ from apps.inventory_assets.models import (
     ReturnCondition,
     StockAdjustment,
     StockAdjustmentKind,
+    StockAudit,
+    StockAuditItem,
+    StockAuditStatus,
     StockItem,
     StockMovementType,
     StockRequest,
@@ -81,6 +84,7 @@ __all__ = [
     "room",
     "staff_member",
     "stock_adjustment",
+    "stock_audit",
     "stock_item",
     "stock_request",
     "supplier",
@@ -185,6 +189,35 @@ def stock_adjustment(tenant, **fields) -> StockAdjustment:
     }
     with tenant_context(tenant.id):
         return StockAdjustment.objects.create(tenant=tenant, **(values | fields))
+
+
+def stock_audit(tenant, *, lines=None, **fields) -> StockAudit:
+    """An open audit of 10 uncounted pieces, unless the fields say more.
+
+    ``lines`` is a list of (stock item, counted quantity or None); a counted line expects the
+    balance of now. An ended status brings its end.
+    """
+    if lines is None:
+        lines = [(stock_item(tenant, quantity=10), None)]
+    if fields.get("status") in (StockAuditStatus.CLOSED, StockAuditStatus.CANCELED):
+        fields = {"closed_by": uuid.uuid4(), "closed_at": timezone.now()} | fields
+    with tenant_context(tenant.id):
+        if "campus" not in fields:
+            fields["campus"] = lines[0][0].campus
+        audit = StockAudit.objects.create(tenant=tenant, **fields)
+        for item, counted in lines:
+            count = {}
+            if counted is not None:
+                item.refresh_from_db()
+                count = {
+                    "expected_quantity": item.current_quantity,
+                    "counted_quantity": Decimal(counted),
+                    "counted_at": timezone.now(),
+                }
+            StockAuditItem.objects.create(
+                tenant=tenant, stock_audit=audit, stock_item=item, **count
+            )
+    return audit
 
 
 def stock_request(tenant, *, lines=None, **fields) -> StockRequest:

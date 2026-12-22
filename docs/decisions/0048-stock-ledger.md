@@ -36,7 +36,11 @@ the stock was worth on a past date.
 7. **A repeated request posts once.** `Idempotency-Key` is required on both write routes. The
    lookup runs after the item is locked, and a partial unique index on tenant, key, item and type
    backs it up. The same key with other values is refused with 422.
-8. **One lock order.** Staff → stock request → stock audit → stock adjustment → purchase order →
+8. **A count reaches the ledger as a difference.** A stock audit never sets a balance. Each count
+   is stored with the balance at the moment it was entered, and closing the audit requests an
+   adjustment of counted minus expected. Another user approves it, and only then is a movement
+   posted, so stock issued after the count stays issued.
+9. **One lock order.** Staff → stock request → stock audit → stock adjustment → purchase order →
    invoice → asset → maintenance → stock items by id → number counters. Asset categories are locked
    alone, all of the school's by id, never with another row. Parent rows are locked
    `FOR NO KEY UPDATE` (`select_for_update(no_key=True)`), because a plain `FOR UPDATE` blocks the
@@ -53,8 +57,13 @@ the stock was worth on a past date.
   gives the same guarantee.
 - **The shared idempotency replay (`replay_or_execute`) alone** — why not: two simultaneous
   requests both find no stored response, so both would post.
+- **Set the balance to the counted quantity when an audit closes** — why not: it would erase every
+  movement posted between the count and the close.
 
 ## Consequences
+
+- Stock moved between counting a shelf and entering the count shows as a difference, so a count
+  should be entered straight after counting.
 
 - A module that uses stock calls `issue_stock` with its own record's id as the `reference`.
 - The caller audits the movements it posts, not the service. A caller that may retry passes a
@@ -64,7 +73,7 @@ the stock was worth on a past date.
   unless that price equals the average the movement left; then the first movement is returned.
 - A transfer reads the destination campus without locking it, so a campus deactivated at the same
   moment can still receive that one transfer. This is accepted.
-- Code that locks several of these rows follows the order in point 8, or two requests can
+- Code that locks several of these rows follows the order in point 9, or two requests can
   deadlock.
 - Rounding the average to two decimals means the value of stock can differ from what was paid by a
   few hundredths per unit.

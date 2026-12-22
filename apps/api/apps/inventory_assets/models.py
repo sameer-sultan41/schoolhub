@@ -6,8 +6,11 @@ Columns: docs/05-database/entities/library-transport-inventory.md. The module's 
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django.db import models
 from django.db.models.functions import Lower, Upper
+from django.utils import timezone
 
 from core.tenancy.models import AppendOnlyTenantModel, TenantOwnedModel
 
@@ -541,11 +544,20 @@ class StockAdjustment(TenantOwnedModel):
     movement = models.OneToOneField(
         StockMovement, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
+    # The stock audit whose close raised it.
+    stock_audit = models.ForeignKey(
+        "StockAudit", on_delete=models.PROTECT, null=True, blank=True, related_name="adjustments"
+    )
 
     class Meta:
         db_table = "stock_adjustments"
         ordering = ["-created_at", "id"]
         constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "stock_audit", "stock_item"],
+                condition=models.Q(stock_audit__isnull=False),
+                name="stock_adjustments_audit_item_unique",
+            ),
             models.CheckConstraint(
                 condition=~models.Q(quantity_delta=0), name="stock_adjustments_delta_not_zero"
             ),
@@ -700,3 +712,110 @@ class StockRequestItem(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.stock_item_id} {self.issued_quantity}/{self.quantity}"
+
+
+class StockAuditStatus(models.TextChoices):
+    COUNTING = "counting", "Counting"
+    CLOSED = "closed", "Closed"
+    CANCELED = "canceled", "Canceled"
+
+
+class StockAudit(TenantOwnedModel):
+    """A physical count of the stock of one campus, or of one asset category there."""
+
+    campus = models.ForeignKey(
+        "school_organization.Campus", on_delete=models.PROTECT, related_name="+"
+    )
+    asset_category = models.ForeignKey(
+        AssetCategory, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    status = models.CharField(
+        max_length=10, choices=StockAuditStatus.choices, default=StockAuditStatus.COUNTING
+    )
+    started_at = models.DateTimeField(default=timezone.now)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
+
+    class Meta:
+        db_table = "stock_audits"
+        ordering = ["-started_at", "id"]
+        constraints = [
+            # `nulls_distinct=False`: two open audits of every category collide.
+            models.UniqueConstraint(
+                fields=["tenant", "campus", "asset_category"],
+                condition=models.Q(status=StockAuditStatus.COUNTING),
+                nulls_distinct=False,
+                name="stock_audits_one_open",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    status=StockAuditStatus.COUNTING,
+                    closed_at__isnull=True,
+                    closed_by__isnull=True,
+                )
+                | models.Q(
+                    status__in=[StockAuditStatus.CLOSED, StockAuditStatus.CANCELED],
+                    closed_at__isnull=False,
+                    closed_by__isnull=False,
+                ),
+                name="stock_audits_closing_complete",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "campus", "status"], name="stock_audits_campus_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.campus_id} {self.started_at:%Y-%m-%d} {self.status}"
+
+
+class StockAuditItem(TenantOwnedModel):
+    """One stock item on the count sheet of an audit."""
+
+    stock_audit = models.ForeignKey(StockAudit, on_delete=models.PROTECT, related_name="items")
+    stock_item = models.ForeignKey(StockItem, on_delete=models.PROTECT, related_name="+")
+    # The balance when the count was entered, so later movements are not part of the variance.
+    expected_quantity = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    counted_quantity = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    counted_at = models.DateTimeField(null=True, blank=True)
+    note = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "stock_audit_items"
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "stock_audit", "stock_item"],
+                name="stock_audit_items_item_unique",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    expected_quantity__isnull=True,
+                    counted_quantity__isnull=True,
+                    counted_at__isnull=True,
+                )
+                | models.Q(
+                    expected_quantity__isnull=False,
+                    counted_quantity__isnull=False,
+                    counted_at__isnull=False,
+                ),
+                name="stock_audit_items_count_complete",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(counted_quantity__gte=0),
+                name="stock_audit_items_counted_not_negative",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "stock_item"], name="stock_audit_items_item_idx"),
+        ]
+
+    @property
+    def variance(self) -> Decimal | None:
+        """What was counted above (or, negative, below) the balance; None until counted."""
+        if self.counted_quantity is None or self.expected_quantity is None:
+            return None
+        return self.counted_quantity - self.expected_quantity
+
+    def __str__(self) -> str:
+        return f"{self.stock_item_id} {self.counted_quantity}/{self.expected_quantity}"

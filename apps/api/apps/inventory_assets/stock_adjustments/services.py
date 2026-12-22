@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Iterable
 from decimal import Decimal
+from typing import NamedTuple
 
 from django.db import transaction
 from django.db.models import QuerySet
@@ -19,6 +21,7 @@ from apps.inventory_assets.models import (
     StockAdjustment,
     StockAdjustmentKind,
     StockAdjustmentStatus,
+    StockAudit,
     StockItem,
     StockMovementType,
 )
@@ -50,6 +53,45 @@ def request_adjustment(
     It reserves no stock and does not check the balance; the approval does. The caller checks
     that the user may reach the item, and audits the returned row.
     """
+    _assert_well_formed(kind=kind, quantity_delta=quantity_delta, reason=reason)
+    item = StockItem.objects.alive().filter(tenant_id=tenant_id, pk=item_id).first()
+    if item is None:
+        raise DomainRuleViolation({"stock_item_id": UNKNOWN_ITEM})
+    adjustment = _pending(
+        item, kind=kind, quantity_delta=quantity_delta, reason=reason, requested_by=requested_by
+    )
+    adjustment.save(force_insert=True)
+    _notify(notifications.ADJUSTMENT_REQUEST, adjustment)
+    return adjustment
+
+
+class CountedDifference(NamedTuple):
+    stock_item: StockItem
+    quantity_delta: Decimal
+    reason: str
+
+
+@transaction.atomic
+def request_audit_adjustments(
+    audit: StockAudit, differences: Iterable[CountedDifference], *, requested_by: uuid.UUID
+) -> int:
+    """Record one pending adjustment per difference in one insert; the number recorded.
+
+    It sends no notice: closing an audit sends one for all of them.
+    """
+    kind = StockAdjustmentKind.ADJUSTMENT
+    rows = []
+    for item, delta, reason in differences:
+        _assert_well_formed(kind=kind, quantity_delta=delta, reason=reason)
+        row = _pending(
+            item, kind=kind, quantity_delta=delta, reason=reason, requested_by=requested_by
+        )
+        row.stock_audit = audit
+        rows.append(row)
+    return len(StockAdjustment.objects.bulk_create(rows))
+
+
+def _assert_well_formed(*, kind: str, quantity_delta: Decimal, reason: str) -> None:
     if kind not in StockAdjustmentKind.values:
         raise DomainRuleViolation({"kind": "Choose an existing kind."})
     if quantity_delta == 0 or quantity_delta != quantize_money(quantity_delta):
@@ -60,11 +102,14 @@ def request_adjustment(
         raise DomainRuleViolation({"quantity_delta": "A write-off must reduce the stock."})
     if not reason.strip():
         raise DomainRuleViolation({"reason": "Give a reason."})
-    item = StockItem.objects.alive().filter(tenant_id=tenant_id, pk=item_id).first()
-    if item is None:
-        raise DomainRuleViolation({"stock_item_id": UNKNOWN_ITEM})
-    adjustment = StockAdjustment.objects.create(
-        tenant_id=tenant_id,
+
+
+def _pending(
+    item: StockItem, *, kind: str, quantity_delta: Decimal, reason: str, requested_by: uuid.UUID
+) -> StockAdjustment:
+    """An unsaved adjustment that waits for a decision."""
+    return StockAdjustment(
+        tenant_id=item.tenant_id,
         stock_item=item,
         kind=kind,
         quantity_delta=quantity_delta,
@@ -73,8 +118,6 @@ def request_adjustment(
         created_by=requested_by,
         updated_by=requested_by,
     )
-    _notify(notifications.ADJUSTMENT_REQUEST, adjustment)
-    return adjustment
 
 
 def lock_adjustment(

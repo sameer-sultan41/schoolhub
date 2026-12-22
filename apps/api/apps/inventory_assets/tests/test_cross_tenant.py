@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 
-from apps.inventory_assets.models import Asset, AssetStatus
+from apps.inventory_assets.models import Asset, AssetStatus, StockAudit
 from apps.inventory_assets.tests.base import (
     ASSET_ASSIGNMENTS_URL,
     ASSET_CATEGORIES_URL,
@@ -21,6 +21,7 @@ from apps.inventory_assets.tests.base import (
     MY_ASSETS_URL,
     SETTINGS_URL,
     STOCK_ADJUSTMENTS_URL,
+    STOCK_AUDITS_URL,
     STOCK_CATALOG_URL,
     STOCK_ITEMS_URL,
     STOCK_MOVEMENTS_URL,
@@ -46,6 +47,7 @@ from apps.inventory_assets.tests.factories import (
     room,
     staff_member,
     stock_adjustment,
+    stock_audit,
     stock_item,
     stock_request,
     supplier,
@@ -513,6 +515,55 @@ class StockCrossTenantTests(StockTestCase):
 
         accepted = self.request_stock([(self.mine, 1)], campus_id=here)
         self.assertEqual(accepted.status_code, 201, accepted.content)
+
+    def test_the_other_schools_audits_are_not_found(self) -> None:
+        theirs = stock_audit(self.other, lines=[(self.theirs, 8)])
+        counted = stock_audit(self.tenant, lines=[(self.mine, 8)])
+        canceled = stock_audit(self.tenant)
+        attempts = {
+            "retrieve": (
+                counted,
+                lambda row, item: self.client.get(f"{STOCK_AUDITS_URL}/{row.pk}"),
+            ),
+            "items": (
+                counted,
+                lambda row, item: self.client.get(f"{STOCK_AUDITS_URL}/{row.pk}/items"),
+            ),
+            "count": (counted, lambda row, item: self.enter_counts(row, [(item, 7)])),
+            "close": (counted, lambda row, item: self.change_audit(row, "close")),
+            "cancel": (canceled, lambda row, item: self.change_audit(row, "cancel")),
+        }
+        for name, (own, send) in attempts.items():
+            with self.subTest(name):
+                self.assertEqual(send(theirs, self.theirs).status_code, 404)
+                self.assertEqual(send(own, self.mine).status_code, 200)
+
+        listed = self.client.get(STOCK_AUDITS_URL).json()["data"]
+        self.assertEqual({row["id"] for row in listed}, {str(counted.pk), str(canceled.pk)})
+        with tenant_context(self.other.id):
+            theirs.refresh_from_db()
+            self.assertEqual(theirs.items.get().counted_quantity, 8)
+            self.assertFalse(theirs.adjustments.exists())
+        self.assertEqual(theirs.status, "counting")
+        self.assert_theirs_unchanged()
+
+    def test_an_audit_cannot_name_the_other_schools_records(self) -> None:
+        here = self.mine.campus_id
+        foreign_category = str(asset_category(self.other).pk)
+
+        by_campus = self.start_audit(campus_id=self.theirs.campus_id)
+        self.assert_refused(by_campus, "campus_id")
+        by_category = self.start_audit(campus_id=here, asset_category_id=foreign_category)
+        self.assert_refused(by_category, "asset_category_id")
+        accepted = self.start_audit(campus_id=here)
+        self.assertEqual(accepted.status_code, 201, accepted.content)
+        with tenant_context(self.tenant.id):
+            row = StockAudit.objects.get()
+
+        by_item = self.enter_counts(row, [(self.mine, 8), (self.theirs, 8)])
+        self.assert_refused(by_item, "items.1.stock_item_id")
+        self.assertIsNone(self.sheet_line(row, self.mine).counted_quantity)
+        self.assertEqual(self.enter_counts(row, [(self.mine, 8)]).status_code, 200)
 
     def test_the_catalog_holds_only_this_schools_items(self) -> None:
         listed = self.client.get(STOCK_CATALOG_URL).json()["data"]

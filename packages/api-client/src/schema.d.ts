@@ -10379,6 +10379,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock-audits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Stock audits of the campuses in reach, each with how far its count is. */
+        get: operations["stock_audits_list"];
+        put?: never;
+        /**
+         * Start a stock audit
+         * @description Stock audits of the campuses in reach, each with how far its count is.
+         */
+        post: operations["stock_audits_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-audits/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Stock audits of the campuses in reach, each with how far its count is. */
+        get: operations["stock_audits_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-audits/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the items of a stock audit
+         * @description The count sheet of the audit in the URL.
+         */
+        get: operations["stock_audits_items_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Enter counts
+         * @description The count sheet of the audit in the URL.
+         */
+        patch: operations["stock_audits_items_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/stock-audits/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a stock audit
+         * @description Stock audits of the campuses in reach, each with how far its count is.
+         */
+        post: operations["stock_audits_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-audits/{id}:close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a stock audit and request an adjustment per difference
+         * @description Stock audits of the campuses in reach, each with how far its count is.
+         */
+        post: operations["stock_audits_:close_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-catalog": {
         parameters: {
             query?: never;
@@ -18101,6 +18203,28 @@ export interface components {
                 };
             };
         };
+        PaginatedStockAuditItemList: {
+            data?: components["schemas"]["StockAuditItem"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedStockAuditList: {
+            data?: components["schemas"]["StockAudit"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedStockCatalogItemList: {
             data?: components["schemas"]["StockCatalogItem"][];
             meta?: {
@@ -19955,6 +20079,9 @@ export interface components {
             readonly created_at?: string;
             /** Format: date-time */
             readonly updated_at?: string;
+        };
+        PatchedStockAuditCount: {
+            items?: components["schemas"]["StockAuditCountLine"][];
         };
         PatchedStockItem: {
             /** Format: uuid */
@@ -22544,6 +22671,11 @@ export interface components {
             readonly decision_note: string;
             /** Format: uuid */
             readonly movement_id: string | null;
+            /**
+             * Format: uuid
+             * @description The stock audit whose close raised it.
+             */
+            readonly stock_audit_id: string | null;
             /** Format: date-time */
             readonly created_at: string;
         };
@@ -22574,6 +22706,85 @@ export interface components {
          * @enum {string}
          */
         StockAdjustmentStatusEnum: "pending" | "approved" | "rejected";
+        /** @description Reads the counts `services.with_progress` adds. */
+        StockAudit: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly campus_id: string;
+            readonly campus_name: string;
+            /**
+             * Format: uuid
+             * @description Null when the audit covers every category.
+             */
+            readonly asset_category_id: string | null;
+            readonly asset_category_name: string | null;
+            readonly status: components["schemas"]["StockAuditStatusEnum"];
+            /** Format: date-time */
+            readonly started_at: string;
+            /** Format: date-time */
+            readonly closed_at: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly closed_by: string | null;
+            readonly item_count: number;
+            readonly counted_count: number;
+            /** @description Counted items whose count differs from the balance. */
+            readonly variance_count: number;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        StockAuditCountLine: {
+            /** Format: uuid */
+            stock_item_id: string;
+            /**
+             * Format: decimal
+             * @description Null clears the count, so the item can be counted afresh.
+             */
+            counted_quantity: string | null;
+            /** @description Left as it is when omitted. */
+            note?: string;
+        };
+        StockAuditCreate: {
+            /** Format: uuid */
+            campus_id: string;
+            /**
+             * Format: uuid
+             * @description Counts this category only, without its subcategories. Null counts all.
+             */
+            asset_category_id?: string | null;
+        };
+        StockAuditItem: {
+            /** Format: uuid */
+            readonly stock_item_id: string;
+            readonly stock_item_name: string;
+            readonly unit: string;
+            readonly sku: string;
+            /**
+             * Format: decimal
+             * @description The balance when the count was entered.
+             */
+            readonly expected_quantity: string | null;
+            /** Format: decimal */
+            readonly counted_quantity: string | null;
+            /**
+             * Format: decimal
+             * @description Counted minus expected; negative when stock is missing.
+             */
+            readonly variance: string | null;
+            /** Format: date-time */
+            readonly counted_at: string | null;
+            readonly note: string;
+        };
+        /**
+         * @description * `counting` - Counting
+         *     * `closed` - Closed
+         *     * `canceled` - Canceled
+         * @enum {string}
+         */
+        StockAuditStatusEnum: "counting" | "closed" | "canceled";
         /** @description What any staff member may see of a stock item: no quantity, cost, SKU or reorder data. */
         StockCatalogItem: {
             /** Format: uuid */
@@ -39818,6 +40029,7 @@ export interface operations {
                  *     * `rejected` - Rejected
                  */
                 status?: "approved" | "pending" | "rejected";
+                stock_audit_id?: string;
                 stock_item_id?: string;
             };
             header?: never;
@@ -39944,6 +40156,219 @@ export interface operations {
                 };
             };
             /** @description Already decided, or requested by the caller. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stock_audits_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `counting` - Counting
+                 *     * `closed` - Closed
+                 *     * `canceled` - Canceled
+                 */
+                status?: "canceled" | "closed" | "counting";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStockAuditList"];
+                };
+            };
+        };
+    };
+    stock_audits_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockAuditCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["StockAuditCreate"];
+                "multipart/form-data": components["schemas"]["StockAuditCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAudit"];
+                };
+            };
+            /** @description A campus or category that cannot be used, nothing to count, or an open audit that already covers the items. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stock_audits_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this stock audit. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAudit"];
+                };
+            };
+        };
+    };
+    stock_audits_items_list: {
+        parameters: {
+            query?: {
+                /** @description False lists the items that still have no count. */
+                counted?: boolean;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The stock audit. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStockAuditItemList"];
+                };
+            };
+        };
+    };
+    stock_audits_items_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The stock audit. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedStockAuditCount"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedStockAuditCount"];
+                "multipart/form-data": components["schemas"]["PatchedStockAuditCount"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAudit"];
+                };
+            };
+            /** @description The audit is not open, or a line names an item that is not on it, is listed twice or has a pending adjustment. No line is saved. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "stock_audits_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAudit"];
+                };
+            };
+            /** @description The audit is not open. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "stock_audits_:close_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAudit"];
+                };
+            };
+            /** @description The audit is not open, or nothing was counted. */
             422: {
                 headers: {
                     [name: string]: unknown;

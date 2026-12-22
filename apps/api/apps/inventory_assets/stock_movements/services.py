@@ -169,7 +169,7 @@ def record_posting(posting: Posting) -> tuple[StockMovement, bool]:
     _assert_well_formed(posting)
     staff_id = posting.issued_to_staff_id
     staff = lock_staff_if_exists(staff_id) if staff_id is not None else None
-    item = _lock_items(posting.item_id).get(posting.item_id)
+    item = lock_items(posting.item_id).get(posting.item_id)
     if item is None:
         raise DomainRuleViolation({"stock_item_id": UNKNOWN_ITEM})
     if (earlier := _earlier_movement(posting)) is not None:
@@ -231,7 +231,7 @@ def record_transfer(
     """`transfer_stock`, and whether its movements are new: the caller audits only new ones."""
     if from_item_id == to_item_id:
         raise DomainRuleViolation({"to_item_id": "Choose a different stock item."})
-    items = _lock_items(from_item_id, to_item_id)
+    items = lock_items(from_item_id, to_item_id)
     for field, item_id in (("from_item_id", from_item_id), ("to_item_id", to_item_id)):
         if item_id not in items:
             raise DomainRuleViolation({field: UNKNOWN_ITEM})
@@ -291,7 +291,7 @@ def assert_item_reachable(
         raise DomainRuleViolation({field: UNKNOWN_ITEM})
 
 
-def _lock_items(*item_ids: uuid.UUID) -> dict[uuid.UUID, StockItem]:
+def lock_items(*item_ids: uuid.UUID) -> dict[uuid.UUID, StockItem]:
     """The items by id, locked in id order; one that does not exist is left out."""
     items = StockItem.objects.alive().filter(pk__in=item_ids).order_by("id")
     return {item.pk: item for item in items.select_for_update(no_key=True)}
