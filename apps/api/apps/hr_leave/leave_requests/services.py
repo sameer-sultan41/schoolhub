@@ -65,7 +65,7 @@ from apps.hr_leave.leave_requests.eligibility import (
     step_refusal,
     subject_of,
 )
-from apps.hr_leave.leave_year import leave_year_for, school_today
+from apps.hr_leave.leave_year import leave_year_for
 from apps.hr_leave.locks import staff_leave_lock
 from apps.staff_management.models import EmploymentStatus, Staff
 from core.api.exceptions import Conflict, DomainRuleViolation
@@ -168,7 +168,7 @@ def submit_staff_leave(
     attachment_file,
     requesting_user,
     on_behalf: bool,
-    today: datetime.date | None = None,
+    today: datetime.date,
 ) -> LeaveRequest:
     """§7.1's policy checks, the hold on the balance, the chain, and step 1 entered.
 
@@ -179,7 +179,6 @@ def submit_staff_leave(
     checked that an on-behalf filer holds `hr.leave-request.manage` for the person. ``today``
     is the school's date (`Tenant.local_date`).
     """
-    today = today or school_today(staff.tenant_id)
     with transaction.atomic():
         staff_leave_lock(staff.pk)
         if not leave_type.allows_staff:
@@ -321,12 +320,18 @@ def _hr_override(step, request, user_id) -> None:
 
 
 def decide_staff_leave(
-    *, request: LeaveRequest, approve: bool, actor_id: uuid.UUID, note: str | None, as_admin=False
+    *,
+    request: LeaveRequest,
+    approve: bool,
+    actor_id: uuid.UUID,
+    note: str | None,
+    today: datetime.date,
+    as_admin=False,
 ) -> LeaveRequest:
     """Decide the current step; on the last approval or a rejection, move the counters.
 
     ``as_admin`` is HR's `:decide-as-admin`: the step's own rule is not applied, and the
-    caller has checked `hr.leave-request.manage` for the row.
+    caller has checked `hr.leave-request.manage` for the row. ``today`` is the school's date.
     """
     with transaction.atomic():
         staff_leave_lock(subject_of(request).pk)
@@ -338,7 +343,7 @@ def decide_staff_leave(
             eligibility=_hr_override if as_admin else assert_staff_step_eligibility,
             on_step_current=steps.on_step_current,
         )
-        _settle(decided, previous_status=LeaveStatus.PENDING, actor_id=actor_id)
+        _settle(decided, previous_status=LeaveStatus.PENDING, actor_id=actor_id, today=today)
         if decided.status == LeaveStatus.PENDING:
             _notify_step_decided(decided, actor_id=actor_id)
             step = decided.approvals.alive().get(level=decided.current_approval_level)
@@ -348,17 +353,21 @@ def decide_staff_leave(
     return decided
 
 
-def cancel_staff_leave(*, request: LeaveRequest, actor_id: uuid.UUID) -> LeaveRequest:
+def cancel_staff_leave(
+    *, request: LeaveRequest, actor_id: uuid.UUID, today: datetime.date
+) -> LeaveRequest:
     """Withdraw a request before it starts (§6); the hold or the usage is released."""
     with transaction.atomic():
         staff_leave_lock(subject_of(request).pk)
         previous = LeaveRequest.objects.values_list("status", flat=True).get(pk=request.pk)
         cancelled = cancel_leave_request(request=request, actor_id=actor_id)
-        _settle(cancelled, previous_status=previous, actor_id=actor_id)
+        _settle(cancelled, previous_status=previous, actor_id=actor_id, today=today)
     return cancelled
 
 
-def revoke_staff_leave(*, request: LeaveRequest, actor_id: uuid.UUID, reason: str) -> RevokedLeave:
+def revoke_staff_leave(
+    *, request: LeaveRequest, actor_id: uuid.UUID, reason: str, today: datetime.date
+) -> RevokedLeave:
     """HR undoes a request, after its start too (decision 9); never on one's own request."""
     with transaction.atomic():
         staff = subject_of(request)
@@ -366,7 +375,12 @@ def revoke_staff_leave(*, request: LeaveRequest, actor_id: uuid.UUID, reason: st
         if staff.user_id == actor_id:
             raise DomainRuleViolation({"reason": "You cannot revoke your own leave request."})
         revoked = revoke_leave_request(request=request, actor_id=actor_id, reason=reason)
-        _settle(revoked.request, previous_status=revoked.previous_status, actor_id=actor_id)
+        _settle(
+            revoked.request,
+            previous_status=revoked.previous_status,
+            actor_id=actor_id,
+            today=today,
+        )
     return revoked
 
 
@@ -423,7 +437,7 @@ def reassign_step(
 
 
 def bulk_approve(
-    *, requests: list[LeaveRequest], actor_id: uuid.UUID, note: str | None
+    *, requests: list[LeaveRequest], actor_id: uuid.UUID, note: str | None, today: datetime.date
 ) -> list[dict]:
     """Approve each request's current step, one savepoint each, in `staff_id` order.
 
@@ -436,7 +450,7 @@ def bulk_approve(
         try:
             with transaction.atomic():
                 decided = decide_staff_leave(
-                    request=request, approve=True, actor_id=actor_id, note=note
+                    request=request, approve=True, actor_id=actor_id, note=note, today=today
                 )
         except APIException as exc:
             outcomes.append(_outcome(request.pk, "refused", exc.default_code, _message(exc)))
@@ -483,11 +497,14 @@ def _move(
     )
 
 
-def _settle(request: LeaveRequest, *, previous_status: str, actor_id: uuid.UUID) -> None:
+def _settle(
+    request: LeaveRequest, *, previous_status: str, actor_id: uuid.UUID, today: datetime.date
+) -> None:
     """Move the request's days between the balance counters for this status change.
 
-    Then re-runs close for the balance when its year has already ended (late resolution).
-    The caller holds the staff member's lock inside a transaction.
+    Then re-runs close for the balance when its year has already ended on ``today``, the
+    school's date (late resolution). The caller holds the staff member's lock inside a
+    transaction.
     """
     if request.leave_balance_id is None:
         return
@@ -507,7 +524,6 @@ def _settle(request: LeaveRequest, *, previous_status: str, actor_id: uuid.UUID)
         return
     balance = lock_balance(request.leave_balance_id)
     _move(balance.pk, pending=pending, used=used, actor_id=actor_id)
-    today = school_today(balance.tenant_id)
     if balance.period_end < today:
         balance.refresh_from_db()
         close_year_for_balance(balance=balance, actor_id=actor_id, today=today)
