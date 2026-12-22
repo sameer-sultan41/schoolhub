@@ -16198,6 +16198,923 @@ paths:
           description: ''
         '404':
           description: Not this caller's card, not published to them, or not rendered.
+  /api/v1/reports/admissions-application-register:
+    get:
+      operationId: reports_admissions_application_register_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Application status register
+      parameters:
+      - in: query
+        name: academic_session_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: campaign_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: format
+        schema:
+          enum:
+          - csv
+          - xlsx
+          - pdf
+          type: string
+          default: csv
+          minLength: 1
+        description: |-
+          * `csv` - csv
+          * `xlsx` - xlsx
+          * `pdf` - pdf
+      - in: query
+        name: source
+        schema:
+          enum:
+          - website
+          - walk_in
+          - phone
+          - referral
+          - event
+          - other
+          type: string
+          minLength: 1
+        description: |-
+          * `website` - Website
+          * `walk_in` - Walk-in
+          * `phone` - Phone
+          * `referral` - Referral
+          * `event` - Event
+          * `other` - Other
+      - in: query
+        name: stage
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 1
+        description: A lead stage (lead-pipeline) or an application status (application-register).
+      tags:
+      - reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApplicationRegisterRow'
+          description: The report's rows; `meta` carries `kind` and `row_count`. Over
+            1000 rows the response is a 422 carrying `meta.row_limit`; `POST` the
+            same parameters for an export job.
+    post:
+      operationId: reports_admissions_application_register_export
+      description: 'Always a job, in `format` (CSV, XLSX or PDF). Audited: the register
+        holds PII.'
+      summary: 'Export: application status register'
+      tags:
+      - reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/reports/admissions-campaign-performance:
+    get:
+      operationId: reports_admissions_campaign_performance_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Campaign volumes, conversion and seat fill
+      parameters:
+      - in: query
+        name: academic_session_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: campaign_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: format
+        schema:
+          enum:
+          - csv
+          - xlsx
+          - pdf
+          type: string
+          default: csv
+          minLength: 1
+        description: |-
+          * `csv` - csv
+          * `xlsx` - xlsx
+          * `pdf` - pdf
+      - in: query
+        name: source
+        schema:
+          enum:
+          - website
+          - walk_in
+          - phone
+          - referral
+          - event
+          - other
+          type: string
+          minLength: 1
+        description: |-
+          * `website` - Website
+          * `walk_in` - Walk-in
+          * `phone` - Phone
+          * `referral` - Referral
+          * `event` - Event
+          * `other` - Other
+      - in: query
+        name: stage
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 1
+        description: A lead stage (lead-pipeline) or an application status (application-register).
+      tags:
+      - reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CampaignPerformanceRow'
+          description: The report's rows; `meta` carries `kind` and `row_count`. Over
+            1000 rows the response is a 422 carrying `meta.row_limit`; `POST` the
+            same parameters for an export job.
+    post:
+      operationId: reports_admissions_campaign_performance_export
+      description: 'Always a job, in `format` (CSV, XLSX or PDF). Audited: the register
+        holds PII.'
+      summary: 'Export: campaign volumes, conversion and seat fill'
+      tags:
+      - reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/reports/admissions-exports/{job_id}:download:
+    post:
+      operationId: reports_admissions_export_download
+      description: |-
+        `POST /reports/admissions-exports/{job_id}:download` — a finished export's file.
+
+        Only the requester's own job: the file holds the rows their record scope reads, which
+        another exporter's may not. Anyone else's job id is a 404.
+      summary: A signed link to your finished report export
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '409':
+          description: 'conflict: the export has not succeeded.'
+  /api/v1/reports/admissions-funnel:
+    get:
+      operationId: reports_admissions_funnel_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Admissions funnel with stage conversion rates
+      parameters:
+      - in: query
+        name: academic_session_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: campaign_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: format
+        schema:
+          enum:
+          - csv
+          - xlsx
+          - pdf
+          type: string
+          default: csv
+          minLength: 1
+        description: |-
+          * `csv` - csv
+          * `xlsx` - xlsx
+          * `pdf` - pdf
+      - in: query
+        name: source
+        schema:
+          enum:
+          - website
+          - walk_in
+          - phone
+          - referral
+          - event
+          - other
+          type: string
+          minLength: 1
+        description: |-
+          * `website` - Website
+          * `walk_in` - Walk-in
+          * `phone` - Phone
+          * `referral` - Referral
+          * `event` - Event
+          * `other` - Other
+      - in: query
+        name: stage
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 1
+        description: A lead stage (lead-pipeline) or an application status (application-register).
+      tags:
+      - reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FunnelRow'
+          description: The report's rows; `meta` carries `kind` and `row_count`. Over
+            1000 rows the response is a 422 carrying `meta.row_limit`; `POST` the
+            same parameters for an export job.
+    post:
+      operationId: reports_admissions_funnel_export
+      description: 'Always a job, in `format` (CSV, XLSX or PDF). Audited: the register
+        holds PII.'
+      summary: 'Export: admissions funnel with stage conversion rates'
+      tags:
+      - reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/reports/admissions-interview-outcomes:
+    get:
+      operationId: reports_admissions_interview_outcomes_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Interview outcomes per interviewer and day
+      parameters:
+      - in: query
+        name: academic_session_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: campaign_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: format
+        schema:
+          enum:
+          - csv
+          - xlsx
+          - pdf
+          type: string
+          default: csv
+          minLength: 1
+        description: |-
+          * `csv` - csv
+          * `xlsx` - xlsx
+          * `pdf` - pdf
+      - in: query
+        name: source
+        schema:
+          enum:
+          - website
+          - walk_in
+          - phone
+          - referral
+          - event
+          - other
+          type: string
+          minLength: 1
+        description: |-
+          * `website` - Website
+          * `walk_in` - Walk-in
+          * `phone` - Phone
+          * `referral` - Referral
+          * `event` - Event
+          * `other` - Other
+      - in: query
+        name: stage
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 1
+        description: A lead stage (lead-pipeline) or an application status (application-register).
+      tags:
+      - reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InterviewOutcomeRow'
+          description: The report's rows; `meta` carries `kind` and `row_count`. Over
+            1000 rows the response is a 422 carrying `meta.row_limit`; `POST` the
+            same parameters for an export job.
+    post:
+      operationId: reports_admissions_interview_outcomes_export
+      description: 'Always a job, in `format` (CSV, XLSX or PDF). Audited: the register
+        holds PII.'
+      summary: 'Export: interview outcomes per interviewer and day'
+      tags:
+      - reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/reports/admissions-lead-pipeline:
+    get:
+      operationId: reports_admissions_lead_pipeline_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Leads by owner and stage
+      parameters:
+      - in: query
+        name: academic_session_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: campaign_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: format
+        schema:
+          enum:
+          - csv
+          - xlsx
+          - pdf
+          type: string
+          default: csv
+          minLength: 1
+        description: |-
+          * `csv` - csv
+          * `xlsx` - xlsx
+          * `pdf` - pdf
+      - in: query
+        name: source
+        schema:
+          enum:
+          - website
+          - walk_in
+          - phone
+          - referral
+          - event
+          - other
+          type: string
+          minLength: 1
+        description: |-
+          * `website` - Website
+          * `walk_in` - Walk-in
+          * `phone` - Phone
+          * `referral` - Referral
+          * `event` - Event
+          * `other` - Other
+      - in: query
+        name: stage
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 1
+        description: A lead stage (lead-pipeline) or an application status (application-register).
+      tags:
+      - reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LeadPipelineRow'
+          description: The report's rows; `meta` carries `kind` and `row_count`. Over
+            1000 rows the response is a 422 carrying `meta.row_limit`; `POST` the
+            same parameters for an export job.
+    post:
+      operationId: reports_admissions_lead_pipeline_export
+      description: 'Always a job, in `format` (CSV, XLSX or PDF). Audited: the register
+        holds PII.'
+      summary: 'Export: leads by owner and stage'
+      tags:
+      - reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/reports/admissions-waitlist:
+    get:
+      operationId: reports_admissions_waitlist_retrieve
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Ordered waitlist with offer-lapse history
+      parameters:
+      - in: query
+        name: academic_session_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: campaign_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: format
+        schema:
+          enum:
+          - csv
+          - xlsx
+          - pdf
+          type: string
+          default: csv
+          minLength: 1
+        description: |-
+          * `csv` - csv
+          * `xlsx` - xlsx
+          * `pdf` - pdf
+      - in: query
+        name: source
+        schema:
+          enum:
+          - website
+          - walk_in
+          - phone
+          - referral
+          - event
+          - other
+          type: string
+          minLength: 1
+        description: |-
+          * `website` - Website
+          * `walk_in` - Walk-in
+          * `phone` - Phone
+          * `referral` - Referral
+          * `event` - Event
+          * `other` - Other
+      - in: query
+        name: stage
+        schema:
+          type: string
+          maxLength: 30
+          minLength: 1
+        description: A lead stage (lead-pipeline) or an application status (application-register).
+      tags:
+      - reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WaitlistRow'
+          description: The report's rows; `meta` carries `kind` and `row_count`. Over
+            1000 rows the response is a 422 carrying `meta.row_limit`; `POST` the
+            same parameters for an export job.
+    post:
+      operationId: reports_admissions_waitlist_export
+      description: 'Always a job, in `format` (CSV, XLSX or PDF). Audited: the register
+        holds PII.'
+      summary: 'Export: ordered waitlist with offer-lapse history'
+      tags:
+      - reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AdmissionReportQuery'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
   /api/v1/reports/attendance-summary:
     get:
       operationId: reports_attendance_summary_retrieve
@@ -22670,6 +23587,42 @@ components:
         * `approved` - Approved
         * `returned` - Returned
         * `superseded` - Superseded
+    AdmissionReportQuery:
+      type: object
+      description: |-
+        §13's filters. `format` is read only by the export `POST`.
+
+        The view passes its kind as ``context["kind"]``: a filter that kind does not take is a
+        400 on the field rather than silently ignored.
+      properties:
+        campaign_id:
+          type: string
+          format: uuid
+        academic_session_id:
+          type: string
+          format: uuid
+        campus_id:
+          type: string
+          format: uuid
+        class_id:
+          type: string
+          format: uuid
+        source:
+          $ref: '#/components/schemas/EnquirySourceEnum'
+        stage:
+          type: string
+          description: A lead stage (lead-pipeline) or an application status (application-register).
+          maxLength: 30
+        date_from:
+          type: string
+          format: date
+        date_to:
+          type: string
+          format: date
+        format:
+          allOf:
+          - $ref: '#/components/schemas/FormatEnum'
+          default: csv
     AdmitCard:
       type: object
       description: |-
@@ -23065,6 +24018,72 @@ components:
       - verification_status
       - verified_at
       - verified_by
+    ApplicationRegisterRow:
+      type: object
+      properties:
+        application_id:
+          type: string
+          format: uuid
+        application_no:
+          type: string
+        applicant_name:
+          type: string
+        guardian_name:
+          type: string
+        guardian_phone:
+          type: string
+        campaign_name:
+          type: string
+        class_name:
+          type: string
+        campus:
+          type: string
+        status:
+          type: string
+        submitted_at:
+          type: string
+          format: date-time
+          nullable: true
+        documents_verified:
+          type: integer
+        documents_pending:
+          type: integer
+        documents_rejected:
+          type: integer
+        interview_status:
+          type: string
+        interview_score:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+        decision:
+          type: string
+        decision_status:
+          type: string
+        offer_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - applicant_name
+      - application_id
+      - application_no
+      - campaign_name
+      - campus
+      - class_name
+      - decision
+      - decision_status
+      - documents_pending
+      - documents_rejected
+      - documents_verified
+      - guardian_name
+      - guardian_phone
+      - interview_score
+      - interview_status
+      - offer_expires_at
+      - status
+      - submitted_at
     ApplicationStatusEnum:
       enum:
       - draft
@@ -23960,6 +24979,64 @@ components:
       - entered
       - rows
       - updated
+    CampaignPerformanceRow:
+      type: object
+      properties:
+        campaign_id:
+          type: string
+          format: uuid
+        campaign_name:
+          type: string
+        academic_session:
+          type: string
+        campus:
+          type: string
+        status:
+          type: string
+        enquiries:
+          type: integer
+        leads:
+          type: integer
+        applications:
+          type: integer
+        interviewed:
+          type: integer
+        accepted:
+          type: integer
+        enrolled:
+          type: integer
+        conversion_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,2})?$
+          nullable: true
+          description: Enrolled per application.
+        seats_target:
+          type: integer
+          nullable: true
+        seats_filled:
+          type: integer
+        seat_fill_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - academic_session
+      - accepted
+      - applications
+      - campaign_id
+      - campaign_name
+      - campus
+      - conversion_rate
+      - enquiries
+      - enrolled
+      - interviewed
+      - leads
+      - seat_fill_rate
+      - seats_filled
+      - seats_target
+      - status
     Campus:
       type: object
       properties:
@@ -27141,6 +28218,32 @@ components:
         * `csv` - csv
         * `xlsx` - xlsx
         * `pdf` - pdf
+    FunnelRow:
+      type: object
+      properties:
+        stage:
+          type: string
+          description: enquiry, lead, application, interviewed, accepted or enrolled,
+            in that order.
+        count:
+          type: integer
+        conversion_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,2})?$
+          nullable: true
+          description: Percent of the stage before; null when that stage is empty.
+        overall_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,5}(?:\.\d{0,2})?$
+          nullable: true
+          description: Percent of enquiries.
+      required:
+      - conversion_rate
+      - count
+      - overall_rate
+      - stage
     GalleryAlbum:
       type: object
       properties:
@@ -28156,6 +29259,42 @@ components:
       - score
       - status
       - updated_at
+    InterviewOutcomeRow:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        interviewer_id:
+          type: string
+          format: uuid
+        interviewer_name:
+          type: string
+        scheduled:
+          type: integer
+        completed:
+          type: integer
+        no_show:
+          type: integer
+        canceled:
+          type: integer
+        recommended:
+          type: integer
+        average_score:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          nullable: true
+      required:
+      - average_score
+      - canceled
+      - completed
+      - date
+      - interviewer_id
+      - interviewer_name
+      - no_show
+      - recommended
+      - scheduled
     InterviewStatusEnum:
       enum:
       - scheduled
@@ -28376,6 +29515,27 @@ components:
           format: uri
       required:
       - file
+    LeadPipelineRow:
+      type: object
+      properties:
+        owner_id:
+          type: string
+          format: uuid
+          nullable: true
+        owner_name:
+          type: string
+        stage:
+          type: string
+        leads:
+          type: integer
+        overdue_follow_ups:
+          type: integer
+      required:
+      - leads
+      - overdue_follow_ups
+      - owner_id
+      - owner_name
+      - stage
     LeaveApproval:
       type: object
       description: One step of §7.2's chain, nested on the request it belongs to.
@@ -42156,6 +43316,39 @@ components:
         * `paid` - Paid
         * `void` - Void
         * `expired` - Expired
+    WaitlistRow:
+      type: object
+      properties:
+        campaign_name:
+          type: string
+        class_name:
+          type: string
+        waitlist_position:
+          type: integer
+          nullable: true
+        application_no:
+          type: string
+        applicant_name:
+          type: string
+        waitlisted_at:
+          type: string
+          format: date-time
+          nullable: true
+        offers_lapsed_in_class:
+          type: integer
+        last_lapsed_offer_expired_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - applicant_name
+      - application_no
+      - campaign_name
+      - class_name
+      - last_lapsed_offer_expired_at
+      - offers_lapsed_in_class
+      - waitlist_position
+      - waitlisted_at
     Waive:
       type: object
       description: |-
