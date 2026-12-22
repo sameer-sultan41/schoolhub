@@ -70,6 +70,8 @@ CREDENTIAL_FIELDS = {
     "credentials_ciphertext",
     "callback_token",
     "verification_token",
+    "public_token",
+    "tracking_link_hash",
 }
 
 

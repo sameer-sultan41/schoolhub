@@ -183,6 +183,29 @@ def _validate_external_email(email: str) -> None:
         raise ValueError("An external recipient's email is not a valid address.") from exc
 
 
+def role_recipients(tenant_id: uuid.UUID, role_slugs: tuple[str, ...]) -> list[Recipient]:
+    """The school's active users holding any of the roles, once each.
+
+    For a staff message with no named owner (a website enquiry nobody handles yet).
+    Shared by every module that addresses "whoever holds this role".
+    """
+    from core.rbac.models import UserRole
+
+    user_ids = (
+        UserRole.objects.filter(
+            role__slug__in=role_slugs,
+            role__deleted_at__isnull=True,
+            deleted_at__isnull=True,
+            user__tenant_id=tenant_id,
+            user__is_active=True,
+            user__deleted_at__isnull=True,
+        )
+        .values_list("user_id", flat=True)
+        .distinct()
+    )
+    return [Recipient(user_id=user_id) for user_id in user_ids]
+
+
 def resolve_addresses(user_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
     """Email address per user id, in one query.
 

@@ -635,7 +635,7 @@ Core-only changes, reviewable without admissions.
   - `test_funnel_counts_and_rates_on_known_fixture`: a fixture of 10 enquiries, 6 leads, 4 applications, 3 interviewed, 2 accepted and 1 enrolled gives exact rates.
   - `test_waitlist_ordered_with_lapse_history`.
   - `test_export_requires_export_key`.
-  - `test_csv_cells_spreadsheet_safe` (a leading `=`).
+  - `test_csv_cells_spreadsheet_safe`: imported lead cells are stored raw, so the export must neutralise a cell starting with `=`, `+`, `-` or `@`; the test covers all four.
   - `test_report_query_count_constant`: `assertNumQueries` gives the same count for 5 and for 50 rows.
 - [ ] **Step 2–4: Red, implement, green. Commit.**
 - [ ] **Step 5: Docs and PR C.**

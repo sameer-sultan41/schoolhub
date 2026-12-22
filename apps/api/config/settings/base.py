@@ -172,6 +172,7 @@ MODULE_APPS = [
     "apps.parent_portal",
     "apps.website_cms",
     "apps.platform_admin",
+    "apps.admissions",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + CORE_APPS + MODULE_APPS
@@ -641,6 +642,11 @@ CELERY_TASK_ROUTES = {
     "apps.platform_admin.tasks.send_trial_expiring_notice": {"queue": "transactional"},
     "apps.platform_admin.tasks.send_payment_failed_notice": {"queue": "transactional"},
     "apps.platform_admin.tasks.send_quota_threshold_notice": {"queue": "transactional"},
+    # Admissions: the lead import and the follow-up sweep are bulk; a new enquiry is a
+    # prospective family waiting on a call back, so its notice is transactional.
+    "apps.admissions.tasks.import_leads_task": {"queue": "bulk"},
+    "apps.admissions.tasks.remind_follow_ups": {"queue": "bulk"},
+    "apps.admissions.tasks.notify_enquiry_received": {"queue": "transactional"},
 }
 # An unrouted task goes to a queue the workers consume. Celery's own default, "celery",
 # is consumed by nothing here, so an unrouted task would wait on it forever.
@@ -778,6 +784,12 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.platform_admin.tasks.close_expired_impersonations",
         "schedule": crontab(minute="*/5"),
     },
+    # Hourly: a lead's follow-up is a time of day, reminded once per `next_follow_up_at`
+    # value (D10). Minute 5 keeps it off the top-of-hour ticks.
+    "admissions-follow-ups": {
+        "task": "apps.admissions.tasks.remind_follow_ups",
+        "schedule": crontab(minute="5"),
+    },
 }
 
 # The AI gateway (core/ai). The API key is server-side only and never leaves the backend
@@ -847,6 +859,10 @@ E2E_SEED_ALLOWED = env.bool("E2E_SEED_ALLOWED", default=False)
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
+# The region a phone number written without a country code belongs to (ISO 3166-1
+# alpha-2), for `core.contacts.phones.normalize_phone`. Tenants carry no country yet,
+# and every school today is in Pakistan; a per-tenant country replaces this when one ships.
+PHONE_DEFAULT_REGION = "PK"
 USE_I18N = True
 USE_TZ = True
 
