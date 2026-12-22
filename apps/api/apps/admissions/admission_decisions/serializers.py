@@ -25,7 +25,7 @@ class AdmissionDecisionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AdmissionDecision
-        fields = (
+        fields: tuple[str, ...] = (
             "id",
             "application_id",
             "application_no",
@@ -61,7 +61,6 @@ class AdmissionDecisionWithActionsSerializer(AdmissionDecisionSerializer):
 
     class Meta(AdmissionDecisionSerializer.Meta):
         fields = (*AdmissionDecisionSerializer.Meta.fields, "allowed_actions")
-        read_only_fields = fields
 
     def get_allowed_actions(self, decision: AdmissionDecision) -> list[str]:
         user = getattr(self.context.get("request"), "user", None)

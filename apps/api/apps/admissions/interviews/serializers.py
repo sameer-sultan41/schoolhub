@@ -23,7 +23,7 @@ class InterviewSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Interview
-        fields = (
+        fields: tuple[str, ...] = (
             "id",
             "application_id",
             "application_no",
@@ -56,7 +56,6 @@ class InterviewWithActionsSerializer(InterviewSerializer):
 
     class Meta(InterviewSerializer.Meta):
         fields = (*InterviewSerializer.Meta.fields, "allowed_actions")
-        read_only_fields = fields
 
     def get_allowed_actions(self, interview: Interview) -> list[str]:
         if interview.status == InterviewStatus.SCHEDULED:
