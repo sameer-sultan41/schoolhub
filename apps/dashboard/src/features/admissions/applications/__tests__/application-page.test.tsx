@@ -580,15 +580,7 @@ describe("overview tab", () => {
   });
 
   it("shows a load error, not the not-found message, when the read fails", async () => {
-    applications.fetchApplication.mockRejectedValue(
-      new ApiError({
-        code: "server_error",
-        message: "Boom.",
-        status: 500,
-        url: `/applications/${APPLICATION_ID}`,
-        details: [],
-      }),
-    );
+    applications.fetchApplication.mockRejectedValue(new Error("network down"));
     renderWithProviders(<ApplicationPage applicationId={APPLICATION_ID} />);
     expect(await screen.findByText("The application couldn't be loaded.")).toBeInTheDocument();
     expect(
