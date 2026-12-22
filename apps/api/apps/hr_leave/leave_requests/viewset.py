@@ -10,7 +10,7 @@ scope on the staff member's campus. A row outside it is a 404. HR's overrides
 reach the row.
 
 The read key is `hr.leave-request.create`, which every staff role holds; never an `AnyOf`
-with the `.view` key (L127). `:approve`, `:reject` and `:bulk-approve` take
+with the `.view` key (L136). `:approve`, `:reject` and `:bulk-approve` take
 `AnyOf(approve, create)`: a manager deciding a `reports_to` step holds no approve key, and
 the step rule (`eligibility`) is the real check.
 """

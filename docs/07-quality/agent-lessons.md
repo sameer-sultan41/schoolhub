@@ -26,11 +26,11 @@
 11. A viewset you edited is the one `config/api_v1.py` routes to (L40), and every fixture of a type the regenerated contract changed was updated in the same commit (L41).
 12. Every value Terraform passes to an app is read by that app, under that name, at that port or path (L91).
 13. A service that must never run twice has `deployment_maximum_percent` ≤ 100 in code, with a test (L95).
-14. No `AnyOf` you add or plan lists a `.view` key; a wider reader is widened in `get_queryset` (L127).
-15. Every attach checks who uploaded the file, or its purpose is private to the record kind (L133).
-16. Every notice recipient passes the reader's scope check, and every sweep notice dedupes on (event, source) (L134, L135).
-17. Every aggregate a scoped reader gets covers only rows it may read, and a flag-gated endpoint checks its flag before any data read (L136, L137).
-18. Every "fails when" line names a mutation the test catches, re-read against the test's own setup (L138).
+14. No `AnyOf` you add or plan lists a `.view` key; a wider reader is widened in `get_queryset` (L136).
+15. Every attach checks who uploaded the file, or its purpose is private to the record kind (L142).
+16. Every notice recipient passes the reader's scope check, and every sweep notice dedupes on (event, source) (L143, L144).
+17. Every aggregate a scoped reader gets covers only rows it may read, and a flag-gated endpoint checks its flag before any data read (L145, L146).
+18. Every "fails when" line names a mutation the test catches, re-read against the test's own setup (L147).
 
 ## 3. Lessons
 
@@ -710,42 +710,42 @@
 - **Mistake.** The public form throttle used DRF's `get_ident`, which trusts `X-Forwarded-For` unless `NUM_PROXIES` is set, so a client could rotate the header to escape its limit (website CMS PR C, fixed in `07446368`).
 - **Check.** Every throttle and stored IP reads `core.api.client_ip.client_ip`. A throttle test sends two requests with different `X-Forwarded-For` values from one address and expects the second refused, with `NUM_PROXIES` unset and set.
 
-### L127. An `AnyOf` never lists a `.view` key
+### L136. An `AnyOf` never lists a `.view` key
 
 - **Mistake.** The hr-leave plan keyed `/leave-types` reads on `AnyOf("attendance.leave-request.view", …)` and `/leave-balances` reads on `AnyOf("hr.leave-balance.view", "hr.leave-balance.update")`. `test_an_any_of_never_lists_a_read_key` (`apps/api/tests/test_endpoint_contracts.py:185`) failed the build both times (hr-leave PR A, Tasks A2 `f3537e8e` and A3 `276de2cf`).
 - **Check.** Before a plan or viewset names an `AnyOf`, confirm no key in it ends in `.view`. To let a wider key read too, declare the narrower key as the read key and widen the rows in `get_queryset` by the wider key's scope (`apps/hr_leave/leave_balances/viewset.py`); for reads several roles share, list their non-view keys (`/leave-types`).
 
-### L128. A new `# noqa` grows the lint baseline: fix the cause
+### L137. A new `# noqa` grows the lint baseline: fix the cause
 
 - **Mistake.** The year-close job caught `Exception` with `# noqa: BLE001`. Repo-hygiene's "Lint baselines only shrink" job (`.github/scripts/check_baselines_shrink.py`) rejected the grown backend baseline (hr-leave PR A, Task A4, fixed in `e2b8926d`).
 - **Check.** Never add a `noqa`, `eslint-disable` or baseline entry to pass a rule (stop rule 2). Satisfy the rule instead: here, `logger.exception(...)` plus `mark_failed(...)` makes the broad catch a handled, logged failure.
 
-### L129. A serializer field's queryset on a tenant-scoped manager is built per request
+### L138. A serializer field's queryset on a tenant-scoped manager is built per request
 
 - **Mistake.** `LeavePolicySerializer` declared `PrimaryKeyRelatedField(queryset=LeaveType.objects.alive())`. `.alive()` runs the scoped manager's `get_queryset` at import, with no tenant bound, so the field held `.none()` and every policy create was a 400 (hr-leave PR A final fix, CI on `9edbf24e`). A bare `LeaveType.objects` works only because DRF calls `.all()` on a Manager per request.
 - **Check.** Never call `.alive()`, `.filter()` or any QuerySet method on a tenant-scoped manager in a class body. To narrow a related field, subclass it and override `get_queryset()` (`leave_policies/serializers.py` `_AliveLeaveTypeField`).
 
-### L130. `is_feature_enabled` in a sweep runs under `tenant_atomic`
+### L139. `is_feature_enabled` in a sweep runs under `tenant_atomic`
 
 - **Mistake.** The hr-leave sweeps checked `module.hr` with `is_feature_enabled` before binding the tenant. `tenant_feature_overrides` has RLS, so the override was invisible and every school looked off; the sweeps did nothing (hr-leave PR A final fix, `test_tasks.py` on `9edbf24e`). The request path hides this: the middleware binds the tenant first.
 - **Check.** Outside a request, call `is_feature_enabled` inside `tenant_atomic(tenant_id)`, as `website_cms/custom_domains/services.py` does. A test grants the flag through an override, so an unbound read fails it.
 
-### L131. A savepoint test raises a database error, not a Python one
+### L140. A savepoint test raises a database error, not a Python one
 
 - **Mistake.** `FailureIsolationTests` patched `_close_balance` to raise `RuntimeError`. A Python exception never aborts the Postgres transaction, so the test still passed with the per-balance savepoint removed (hr-leave PR A, change-reviewer on `2e8aaf65`).
 - **Check.** To prove a savepoint isolates a failure, make the failure a real database error (`cursor.execute("SELECT 1/0")`, or an `IntegrityError`), run it both before and after the unit that must survive, and state the result the test gets without the savepoint.
 
-### L132. A permission check reads validated data, never raw `request.data`
+### L141. A permission check reads validated data, never raw `request.data`
 
 - **Mistake.** `PATCH /hr-settings` refused `hr_staff` a leave year change when `"leave_year" in request.data`. A form body (`leave_year.basis=fiscal`) has no such key, but DRF's nested serializer still parses it, so the check was skipped (hr-leave PR A review, fixed in `d0240f5d`). Security-relevant.
 - **Check.** Decide a field-level permission after `is_valid()`, on `validated_data`, and only when the value actually changes. Pin `parser_classes = [JSONParser]` on a route that has no use for form bodies. Test it with a form-encoded body.
 
-### L133. A file field checks who uploaded it unless the purpose is private to the record kind
+### L142. A file field checks who uploaded it unless the purpose is private to the record kind
 
 - **Mistake.** Staff leave attachments shared `attendance.leave-attachment` with student leave. The student submit path calls `assert_file_usable(uploaded_by=None)` for any non-portal caller, so a staff document of that purpose could be attached to a student request and read through it (hr-leave PR B final review, finding 1). `uploaded_by=None` accepts anyone's upload: it fails open.
 - **Check.** Pass `uploaded_by` on every attach unless every file of the purpose is one the caller may read anyway. Give each record kind whose readers differ its own upload purpose, and filter the download on that purpose. Test that a file of the other purpose is a 422 on the field.
 
-### L134. A beat sweep's notice dedupes on (event, source) before sending
+### L143. A beat sweep's notice dedupes on (event, source) before sending
 
 - **Mistake.** The escalation sweep sent `hr.leave-escalation` every time it ran on a due day,
   so a redelivered or re-run beat repeated the notice (hr-leave PR C, task C1, fixed in
@@ -754,7 +754,7 @@
   the step and the wait for an escalation, the request for a coverage notice. Test it by
   running the sweep twice for the same day and expecting the second to send 0.
 
-### L135. Notice recipients pass the same scope check as the reader
+### L144. Notice recipients pass the same scope check as the reader
 
 - **Mistake.** The escalation and coverage sweeps sent to every `hr_staff` or `school_admin`
   role holder in the school, so HR scoped to campus A was told about campus-B staff leave it
@@ -764,7 +764,7 @@
   `scope_reaches_campus`, as `leave_requests.services.hr_recipients`), never by role slug.
   Test that a campus-A-scoped holder is not told about a campus-B record and an `all` holder is.
 
-### L136. An aggregate a scoped reader sees covers only rows that reader can read
+### L145. An aggregate a scoped reader sees covers only rows that reader can read
 
 - **Mistake.** The AI-HRL-01 lateness rule put the department's peer mean and standard
   deviation in each anomaly's evidence, so a campus-scoped `hr.report.view` holder read
@@ -773,7 +773,7 @@
   rows that reader can read, or reveals no peer statistic at all. Test the response of a
   campus-scoped reader for the absence of every peer figure.
 
-### L137. A feature-gated endpoint checks its flag before any data read
+### L146. A feature-gated endpoint checks its flag before any data read
 
 - **Mistake.** `POST /hr-reports/{kind}:summarize` built the report rows before the AI
   gateway checked `ai.hr-report-summaries`, so a school with the feature off still paid for
@@ -782,7 +782,7 @@
   `features.detector_enabled`) first, in the same transaction, and skip every query when it
   is off. Test it by asserting the row builder is not called with the flag off.
 
-### L138. A "fails when" line names a mutation its test actually catches
+### L147. A "fails when" line names a mutation its test actually catches
 
 - **Mistake.** The task-D1 report listed "fails when" lines that did not hold: the named
   change would still have passed the test, given that test's own setup (hr-leave PR D, D1
@@ -791,7 +791,7 @@
   mutation changes an asserted value. If it would not, change the test or drop the line;
   never write one from the test's name alone.
 
-### L139. An AI ranking uses only the outcome its narrative describes
+### L148. An AI ranking uses only the outcome its narrative describes
 
 - **Mistake.** The leave-register summary ranked people by every requested day, rejected and
   cancelled included, so the model was told someone who asked and was refused "took" the most
