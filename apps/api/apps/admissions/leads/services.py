@@ -7,6 +7,7 @@ application's submission (PR C), so staff never set either directly.
 
 from __future__ import annotations
 
+import datetime
 import logging
 import uuid
 
@@ -57,6 +58,12 @@ OPEN_STAGES = (
 )
 #: The stages a PATCH may set.
 STAFF_STAGES = (LeadStage.NEW, LeadStage.CONTACTED, LeadStage.ENGAGED, LeadStage.LOST)
+
+
+def is_follow_up_due(lead: Lead, *, now: datetime.datetime | None = None) -> bool:
+    """The reminder sweep's rule: an open stage whose follow-up time has passed."""
+    due_at = lead.next_follow_up_at
+    return lead.stage in OPEN_STAGES and due_at is not None and due_at <= (now or timezone.now())
 
 
 def find_open_duplicate(lead: Lead, *, among: QuerySet[Lead]) -> Lead | None:

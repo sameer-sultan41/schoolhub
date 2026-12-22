@@ -14,7 +14,8 @@ from __future__ import annotations
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 
-from apps.admissions.applications.services import clean_form_data
+from apps.admissions.applications import actions
+from apps.admissions.applications.services import clean_form_data, is_complete
 from apps.admissions.models import AdmissionCampaign, Application, ApplicationStatus
 from apps.school_organization.models import Campus, Class
 
@@ -30,7 +31,7 @@ class ApplicationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Application
-        fields = (
+        fields: tuple[str, ...] = (
             "id",
             "application_no",
             "admission_campaign_id",
@@ -89,11 +90,47 @@ class ApplicationSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class ApplicationDetailSerializer(ApplicationSerializer):
+    """`GET /applications/{id}`: the row plus what the page may offer, computed server-side.
+
+    Not on the list: `missing` reads the documents, so it costs a query per row.
+    """
+
+    allowed_actions = serializers.SerializerMethodField()
+    missing = serializers.SerializerMethodField()
+    submit_requires_override = serializers.SerializerMethodField()
+
+    class Meta(ApplicationSerializer.Meta):
+        fields = (
+            *ApplicationSerializer.Meta.fields,
+            "allowed_actions",
+            "missing",
+            "submit_requires_override",
+        )
+
+    def get_allowed_actions(self, application: Application) -> list[str]:
+        return actions.allowed_actions(application)
+
+    def get_missing(self, application: Application) -> list[str]:
+        """What a decision still needs: `<field>`, `form_data.<key>` or `documents.<type>`."""
+        return is_complete(application)[1]
+
+    def get_submit_requires_override(self, application: Application) -> bool:
+        on = self.context["request"].tenant.local_date()
+        return actions.submit_requires_override(application, on=on)
+
+
 class SubmittedApplicationSerializer(serializers.Serializer):
     """`:submit`'s envelope: the application, and same-applicant applications in `meta`."""
 
     data = ApplicationSerializer()
     meta = serializers.DictField()
+
+
+class SubmitApplicationSerializer(serializers.Serializer):
+    """`:submit`'s body: the reason for a late override, required when one applies."""
+
+    override_reason = serializers.CharField(max_length=500, required=False, allow_blank=True)
 
 
 class WithdrawApplicationSerializer(serializers.Serializer):
@@ -105,6 +142,7 @@ class ReviewApplicationSerializer(serializers.Serializer):
 
 
 class IssuedTokenSerializer(serializers.Serializer):
-    """`:reissue-token` → the raw token, shown once (D5)."""
+    """`:reissue-token` → the raw token and the link that carries it, shown once (D5)."""
 
     token = serializers.CharField(read_only=True)
+    tracking_url = serializers.URLField(read_only=True)

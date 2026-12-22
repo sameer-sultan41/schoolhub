@@ -26,6 +26,15 @@ export interface UseJobFileDownloadOptions<TArgs> {
   start: (args: TArgs) => Promise<{ jobId: string }>;
   filename: string;
   messages: JobFileDownloadMessages;
+  /** Fetches the finished file's link from the job's own route (the admissions exports), in
+   * place of the generic `/files/{id}:download` link `result_file_id` names. */
+  fetchDownloadUrl?: (job: FinishedFileJob) => Promise<string>;
+}
+
+/** A succeeded file job, as `fetchDownloadUrl` receives it. */
+export interface FinishedFileJob {
+  jobId: string;
+  result: Record<string, unknown> | null;
 }
 
 export interface JobFileDownload<TArgs> {
@@ -46,6 +55,7 @@ export function useJobFileDownload<TArgs = void>({
   start,
   filename,
   messages,
+  fetchDownloadUrl,
 }: UseJobFileDownloadOptions<TArgs>): JobFileDownload<TArgs> {
   const tErrors = useTranslations("errors");
   const [jobId, setJobId] = useState<string | null>(null);
@@ -90,11 +100,13 @@ export function useJobFileDownload<TArgs = void>({
   // busy through the "job succeeded, URL not fetched yet" gap — otherwise a double-click
   // there would start a second export.
   const { mutate: download, isPending: isDownloadPending } = useMutation({
-    mutationFn: async (result: Record<string, unknown> | null) => ({
-      url: await Services.jobs.fetchFileDownloadUrl(
-        (result as ExportJobResult | null)?.result_file_id ?? "",
-      ),
-      result,
+    mutationFn: async (finished: FinishedFileJob) => ({
+      url: fetchDownloadUrl
+        ? await fetchDownloadUrl(finished)
+        : await Services.jobs.fetchFileDownloadUrl(
+            (finished.result as ExportJobResult | null)?.result_file_id ?? "",
+          ),
+      result: finished.result,
     }),
     onSuccess: ({ url, result }) => {
       downloadFile(url, filename);
@@ -109,7 +121,7 @@ export function useJobFileDownload<TArgs = void>({
     if (!job || handledJobIdRef.current === job.id) return;
     if (job.status === "succeeded" && (job.result as ExportJobResult | null)?.result_file_id) {
       handledJobIdRef.current = job.id;
-      download(job.result);
+      download({ jobId: job.id, result: job.result });
     } else if (job.status === "failed") {
       handledJobIdRef.current = job.id;
       toast.error(job.error ?? messages.failed);

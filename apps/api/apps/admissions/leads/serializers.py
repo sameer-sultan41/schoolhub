@@ -8,14 +8,19 @@ resolve through the tenant-scoped default manager, so another school's id is a 4
 
 from __future__ import annotations
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.admissions.campaigns.reach import ScopedCampaignSerializer
+from apps.admissions.leads.services import is_follow_up_due
 from apps.admissions.models import AdmissionCampaign, Application, Lead
 from apps.school_organization.models import Campus, Class
 
 
-class LeadSerializer(ScopedCampaignSerializer, serializers.ModelSerializer):
+# The lead as the audit trail records it. LeadSerializer adds the clock-derived flag, which
+# would put a change nobody made in an append-only row. A comment, not a docstring:
+# drf-spectacular would publish a docstring on the subclass.
+class LeadAuditSerializer(ScopedCampaignSerializer, serializers.ModelSerializer):
     enquiry_id = serializers.UUIDField(read_only=True)
     # Narrowed per request to the campaigns the caller reaches (`campaigns.reach`).
     admission_campaign_id = serializers.PrimaryKeyRelatedField(
@@ -30,7 +35,7 @@ class LeadSerializer(ScopedCampaignSerializer, serializers.ModelSerializer):
 
     class Meta:
         model = Lead
-        fields = (
+        fields: tuple[str, ...] = (
             "id",
             "enquiry_id",
             "admission_campaign_id",
@@ -60,6 +65,23 @@ class LeadSerializer(ScopedCampaignSerializer, serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+
+
+class LeadSerializer(LeadAuditSerializer):
+    is_follow_up_due = serializers.SerializerMethodField()
+
+    class Meta(LeadAuditSerializer.Meta):
+        # Before `notes`, so the OpenAPI property order stays as published.
+        _at = LeadAuditSerializer.Meta.fields.index("notes")
+        fields = (
+            *LeadAuditSerializer.Meta.fields[:_at],
+            "is_follow_up_due",
+            *LeadAuditSerializer.Meta.fields[_at:],
+        )
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_is_follow_up_due(self, lead: Lead) -> bool:
+        return is_follow_up_due(lead)
 
 
 class ConvertLeadSerializer(serializers.Serializer):

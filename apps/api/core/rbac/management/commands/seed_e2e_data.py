@@ -371,6 +371,10 @@ E2E_PRINCIPAL_PERMISSIONS = [
     # as this identity (communication-publishing.spec.ts).
     "communication.notice.view",
     "communication.notice.publish",
+    # Admissions §4's decision approver. The drafter may not approve its own decision
+    # (`DrafterCannotApprove`), so the live admissions journey approves as this identity.
+    "admissions.decision.view",
+    "admissions.decision.approve",
 ]
 # A `class_teacher` identity, and it exists for one reason: **§4 grants
 # `attendance.student-attendance.mark` to `teacher`/`class_teacher` and to nobody

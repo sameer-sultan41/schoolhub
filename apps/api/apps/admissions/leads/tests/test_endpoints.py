@@ -21,6 +21,7 @@ from apps.admissions.models import (
 from apps.admissions.tests.base import AdmissionsAPITestCase
 from apps.admissions.tests.factories import AdmissionCampaignFactory, authenticate
 from apps.school_organization.tests.factories import CampusFactory, grant
+from core.audit.models import AuditLog
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
@@ -56,6 +57,38 @@ class LeadTestCase(AdmissionsAPITestCase):
         with tenant_context(self.tenant.id):
             row.refresh_from_db()
         return row
+
+
+class LeadAuditTests(LeadTestCase):
+    """`is_follow_up_due` follows the clock, so an audit row holding it shows a false change."""
+
+    def audit_entry(self, action: str, lead_id) -> AuditLog:
+        with tenant_context(self.tenant.id):
+            return AuditLog.objects.get(action=action, resource_id=lead_id)
+
+    def test_an_update_that_changes_nothing_records_no_is_follow_up_due(self) -> None:
+        self.allow("admissions.lead.view", "admissions.lead.update")
+        lead = self.make_lead(
+            next_follow_up_at=timezone.now() - datetime.timedelta(days=1),
+        )
+
+        response = self.client.patch(f"{URL}/{lead.pk}", {}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertIs(response.json()["data"]["is_follow_up_due"], True)
+        entry = self.audit_entry("update", lead.pk)
+        self.assertNotIn("is_follow_up_due", entry.before)
+        self.assertNotIn("is_follow_up_due", entry.after)
+
+    def test_a_create_records_no_is_follow_up_due(self) -> None:
+        self.allow("admissions.lead.create")
+
+        response = self.client.post(URL, self.payload(), format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        data = response.json()["data"]
+        self.assertIn("is_follow_up_due", data)
+        self.assertNotIn("is_follow_up_due", self.audit_entry("create", data["id"]).after)
 
 
 class LeadCrudTests(LeadTestCase):
@@ -166,6 +199,29 @@ class LeadCrudTests(LeadTestCase):
         self.assertIn("pagination", response.json()["meta"])
         self.assertEqual(
             [row["id"] for row in response.json()["data"]], [str(sooner.pk), str(later.pk)]
+        )
+
+    def test_is_follow_up_due_follows_the_reminder_sweep_rule(self) -> None:
+        self.allow("admissions.lead.view")
+        now = timezone.now()
+        past = now - datetime.timedelta(hours=1)
+        started = self.make_lead(stage=LeadStage.APPLICATION_STARTED, next_follow_up_at=past)
+        lost = self.make_lead(stage=LeadStage.LOST, lost_reason="Moved", next_follow_up_at=past)
+        future = self.make_lead(next_follow_up_at=now + datetime.timedelta(days=1))
+        unset = self.make_lead(next_follow_up_at=None)
+
+        response = self.client.get(URL)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        due = {row["id"]: row["is_follow_up_due"] for row in response.json()["data"]}
+        self.assertEqual(
+            due,
+            {
+                str(started.pk): True,
+                str(lost.pk): False,
+                str(future.pk): False,
+                str(unset.pk): False,
+            },
         )
 
     def test_score_filter_is_accepted(self) -> None:

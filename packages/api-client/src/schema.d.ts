@@ -1235,7 +1235,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description `POST /applications/{id}:submit` — `draft → submitted`; duplicates in `meta`. */
+        /**
+         * @description `POST /applications/{id}:submit` — `draft → submitted`; duplicates in `meta`.
+         *
+         *     A late submit by a `campaign.update` holder needs `override_reason`, kept in the
+         *     `late_override` audit entry; anyone else is refused for the campaign, as before.
+         */
         post: operations["applications_:submit_create"];
         delete?: never;
         options?: never;
@@ -10995,6 +11000,53 @@ export interface components {
          */
         AdmissionDecisionStatusEnum: "pending_approval" | "approved" | "returned" | "superseded";
         /**
+         * @description The list and detail rows: the decision plus what the requesting user may do next.
+         *
+         *     Not the base serializer's job: the audit trail snapshots that one, and a viewer-specific
+         *     field would put the writer's own view in every entry.
+         */
+        AdmissionDecisionWithActions: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly application_id: string;
+            readonly application_no: string;
+            readonly applicant_name: string;
+            /** Format: uuid */
+            readonly admission_campaign_id: string;
+            /** Format: uuid */
+            readonly class_id: string;
+            readonly decision: components["schemas"]["AdmissionDecisionOutcomeEnum"];
+            readonly status: components["schemas"]["AdmissionDecisionStatusEnum"];
+            readonly reason: string;
+            /** Format: date-time */
+            readonly offer_expires_at: string | null;
+            /** Format: date-time */
+            readonly offer_confirmed_at: string | null;
+            /** @description Why an accept beyond seats_target was approved. */
+            readonly seat_override_reason: string;
+            /** @description Ordered within (campaign, class) when waitlisted. */
+            readonly waitlist_position: number | null;
+            /** Format: uuid */
+            readonly created_by: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); the approver, never created_by.
+             */
+            readonly decided_by: string | null;
+            /** Format: date-time */
+            readonly decided_at: string | null;
+            /** Format: uuid */
+            readonly enrolled_student_id: string | null;
+            /** Format: date-time */
+            readonly enrolled_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            readonly allowed_actions: string[];
+        };
+        /**
          * @description §13's filters. `format` is read only by the export `POST`.
          *
          *     The view passes its kind as ``context["kind"]``: a filter that kind does not take is a
@@ -11165,6 +11217,51 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        /**
+         * @description `GET /applications/{id}`: the row plus what the page may offer, computed server-side.
+         *
+         *     Not on the list: `missing` reads the documents, so it costs a query per row.
+         */
+        ApplicationDetail: {
+            /** Format: uuid */
+            readonly id: string;
+            /** @description From the tenant sequence. */
+            readonly application_no: string;
+            /** Format: uuid */
+            admission_campaign_id: string;
+            /** Format: uuid */
+            readonly lead_id: string;
+            applicant_name: string;
+            /** Format: date */
+            applicant_dob: string;
+            applicant_gender?: string;
+            guardian_name: string;
+            guardian_phone: string;
+            guardian_email?: string;
+            /** Format: uuid */
+            class_id: string;
+            /** Format: uuid */
+            campus_id?: string | null;
+            form_data?: unknown;
+            readonly submitted_via: components["schemas"]["SubmittedViaEnum"];
+            readonly status: components["schemas"]["ApplicationStatusEnum"];
+            /** Format: date-time */
+            readonly submitted_at: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly reviewed_by: string | null;
+            readonly review_notes: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            readonly allowed_actions: string[];
+            /** @description What a decision still needs: `<field>`, `form_data.<key>` or `documents.<type>`. */
+            readonly missing: string[];
+            readonly submit_requires_override: boolean;
         };
         ApplicationDocument: {
             /** Format: uuid */
@@ -13664,6 +13761,36 @@ export interface components {
          * @enum {string}
          */
         InterviewStatusEnum: "scheduled" | "completed" | "no_show" | "canceled" | "rescheduled";
+        /** @description The list and detail rows: the interview plus the writes it still admits. */
+        InterviewWithActions: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly application_id: string;
+            readonly application_no: string;
+            readonly applicant_name: string;
+            /** Format: date-time */
+            readonly scheduled_at: string;
+            readonly duration_minutes: number;
+            readonly mode: components["schemas"]["ModeEnum"];
+            /** @description Room name or meeting URL. */
+            readonly location: string;
+            /** Format: uuid */
+            readonly interviewer_id: string;
+            readonly interviewer_name: string;
+            readonly status: components["schemas"]["InterviewStatusEnum"];
+            /** Format: decimal */
+            readonly score: string | null;
+            readonly recommendation: components["schemas"]["RecommendationEnum"];
+            readonly remarks: string;
+            /** Format: uuid */
+            readonly rescheduled_from_id: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            readonly allowed_actions: string[];
+        };
         InvitationAccept: {
             /** @description Tenant slug, from the link's `school` fragment. */
             school: string;
@@ -13696,9 +13823,11 @@ export interface components {
             provider: components["schemas"]["VoucherProviderEnum"];
             validity_days?: number;
         };
-        /** @description `:reissue-token` → the raw token, shown once (D5). */
+        /** @description `:reissue-token` → the raw token and the link that carries it, shown once (D5). */
         IssuedToken: {
             readonly token: string;
+            /** Format: uri */
+            readonly tracking_url: string;
         };
         LatestResultCard: {
             exam_name: string;
@@ -13742,6 +13871,7 @@ export interface components {
              * @description When the reminder for the current next_follow_up_at went out (D10).
              */
             readonly follow_up_reminded_at: string | null;
+            readonly is_follow_up_due: boolean;
             notes?: string;
             /** Format: date-time */
             readonly created_at: string;
@@ -14667,8 +14797,8 @@ export interface components {
                 };
             };
         };
-        PaginatedAdmissionDecisionList: {
-            data?: components["schemas"]["AdmissionDecision"][];
+        PaginatedAdmissionDecisionWithActionsList: {
+            data?: components["schemas"]["AdmissionDecisionWithActions"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -15054,8 +15184,8 @@ export interface components {
                 };
             };
         };
-        PaginatedInterviewList: {
-            data?: components["schemas"]["Interview"][];
+        PaginatedInterviewWithActionsList: {
+            data?: components["schemas"]["InterviewWithActions"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -16436,6 +16566,7 @@ export interface components {
              * @description When the reminder for the current next_follow_up_at went out (D10).
              */
             readonly follow_up_reminded_at?: string | null;
+            readonly is_follow_up_due?: boolean;
             notes?: string;
             /** Format: date-time */
             readonly created_at?: string;
@@ -19536,6 +19667,10 @@ export interface components {
          * @enum {string}
          */
         SubjectSubjectTypeEnum: "core" | "elective" | "co_curricular";
+        /** @description `:submit`'s body: the reason for a late override, required when one applies. */
+        SubmitApplication: {
+            override_reason?: string;
+        };
         /** @description `:submit`'s envelope: the application, and same-applicant applications in `meta`. */
         SubmittedApplication: {
             data: components["schemas"]["Application"];
@@ -20774,7 +20909,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedAdmissionDecisionList"];
+                    "application/json": components["schemas"]["PaginatedAdmissionDecisionWithActionsList"];
                 };
             };
         };
@@ -20821,7 +20956,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdmissionDecision"];
+                    "application/json": components["schemas"]["AdmissionDecisionWithActions"];
                 };
             };
         };
@@ -21513,7 +21648,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Application"];
+                    "application/json": components["schemas"]["ApplicationDetail"];
                 };
             };
         };
@@ -21603,7 +21738,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SubmitApplication"];
+                "application/x-www-form-urlencoded": components["schemas"]["SubmitApplication"];
+                "multipart/form-data": components["schemas"]["SubmitApplication"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -26797,7 +26938,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedInterviewList"];
+                    "application/json": components["schemas"]["PaginatedInterviewWithActionsList"];
                 };
             };
         };
@@ -26844,7 +26985,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Interview"];
+                    "application/json": components["schemas"]["InterviewWithActions"];
                 };
             };
         };
