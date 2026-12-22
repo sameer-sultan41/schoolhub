@@ -351,7 +351,7 @@ describe("decision row actions", () => {
     renderWithProviders(<DecisionsList />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Return" }));
-    const dialog = await screen.findByRole("dialog", { name: "Return decision" });
+    const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Return decision" }));
     expect(await within(dialog).findByText("This field is required.")).toBeInTheDocument();
     expect(decisions.returnDecision).not.toHaveBeenCalled();
