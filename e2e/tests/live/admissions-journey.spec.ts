@@ -34,14 +34,24 @@ import {
  *
  * The interviewer is the seeded teacher login, the one seeded staff row with an active portal
  * account. The interview starts five seconds out, because a result can be recorded only once
- * it has started. A completed interview stays booked, so a retry within five minutes of a
- * failed attempt collides with that attempt's slot (400 on `scheduled_at`).
+ * it has started. A completed interview stays booked, so the slot starts after that teacher's
+ * latest booking ends: a retry, or a run soon after another, waits for it instead of getting a
+ * 400 on `scheduled_at` for the overlap.
  */
 test.use({ storageState: { cookies: [], origins: [] } });
 
 interface Identified {
   id: string;
 }
+
+interface Booking {
+  scheduled_at: string;
+  duration_minutes: number;
+  status: string;
+}
+
+/** Statuses that hold the interviewer's time (interviews/services.py `BOOKED_STATUSES`). */
+const BOOKED_STATUSES = new Set(["scheduled", "completed", "no_show"]);
 
 const INTERVIEW_LEAD_MS = 5_000;
 const RESULT_WAIT_MS = 30_000;
@@ -147,11 +157,23 @@ test.describe("admissions journey (real API, public applicant to enrolled studen
       (row) => row.employee_number === E2E_TEACHER_LOGIN_EMPLOYEE_NUMBER,
     );
     if (!interviewer) throw new Error("expected the seeded teacher login's staff row");
+    const bookings = await admin.get<Booking[]>("/interviews", {
+      query: { interviewer: interviewer.id, ordering: "-scheduled_at" },
+    });
+    const bookedUntil = Math.max(
+      0,
+      ...bookings.data
+        .filter((booking) => BOOKED_STATUSES.has(booking.status))
+        .map((booking) => Date.parse(booking.scheduled_at) + booking.duration_minutes * 60_000),
+    );
+    const startsAt = Math.max(Date.now() + INTERVIEW_LEAD_MS, bookedUntil + 1_000);
+    const untilStart = startsAt - Date.now();
+    test.setTimeout(test.info().timeout + untilStart);
     const interview = (
       await admin.post("/interviews", {
         application_id: application.id,
         interviewer_id: interviewer.id,
-        scheduled_at: new Date(Date.now() + INTERVIEW_LEAD_MS).toISOString(),
+        scheduled_at: new Date(startsAt).toISOString(),
         duration_minutes: 5,
         mode: "in_person",
       })
@@ -163,7 +185,7 @@ test.describe("admissions journey (real API, public applicant to enrolled studen
         recommendation: "recommend",
         remarks: "Ready for the class.",
       });
-    }).toPass({ timeout: RESULT_WAIT_MS });
+    }).toPass({ timeout: untilStart + RESULT_WAIT_MS });
 
     // --- 5. The admin drafts the accept; the principal approves it. ---
     const offerExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
