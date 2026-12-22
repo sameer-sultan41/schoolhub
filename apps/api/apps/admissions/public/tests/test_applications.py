@@ -13,6 +13,7 @@ import re
 import uuid
 from unittest import mock
 
+from django.conf import settings
 from django.core.cache import cache
 from django.db import connection
 from django.utils import timezone
@@ -162,8 +163,8 @@ class PublicApplicationCase(PublicAdmissionsCase):
         """This school's good token, and each refusal as `(slug, token)`.
 
         Every refusal must read alike: a missing, wrong or malformed token, another school's,
-        this one at another school, a deleted application's, the module off and an unknown
-        school.
+        this one at another school, a deleted application's, one past its lifetime, the module
+        off and an unknown school.
         """
         token = self.applied_token()
         make_school("other")
@@ -173,6 +174,9 @@ class PublicApplicationCase(PublicAdmissionsCase):
         deleted, deleted_token = self.seeded(self.tenant)
         with tenant_context(self.tenant.id):
             application_services.soft_delete_application(application=deleted, actor_id=None)
+        lifetime = datetime.timedelta(days=settings.ADMISSIONS_PUBLIC_TOKEN_TTL_DAYS)
+        with mock.patch("django.utils.timezone.now", return_value=timezone.now() - lifetime):
+            _, expired_token = self.seeded(self.tenant)
         return token, {
             "missing": ("greenfield", None),
             "wrong": ("greenfield", "x" * 43),
@@ -181,6 +185,7 @@ class PublicApplicationCase(PublicAdmissionsCase):
             "other school's token": ("greenfield", other_token),
             "this token at another school": ("other", token),
             "deleted": ("greenfield", deleted_token),
+            "expired": ("greenfield", expired_token),
             "module off": ("nomodule", nomodule_token),
             "unknown school": ("no-such-school", token),
         }
