@@ -22,6 +22,8 @@ from apps.inventory_assets.models import (
     MaintenanceStatus,
     MaintenanceType,
     ReturnCondition,
+    StockAdjustment,
+    StockAdjustmentKind,
     StockItem,
     StockMovementType,
     Supplier,
@@ -75,6 +77,7 @@ __all__ = [
     "returned_assignment",
     "room",
     "staff_member",
+    "stock_adjustment",
     "stock_item",
     "supplier",
 ]
@@ -164,6 +167,20 @@ def stock_item(tenant, *, quantity=None, unit_cost=None, **fields) -> StockItem:
             )
             item.refresh_from_db()
         return item
+
+
+def stock_adjustment(tenant, **fields) -> StockAdjustment:
+    """A pending request of some other user to take 3 of 10 out, unless the fields say more."""
+    if "stock_item" not in fields:
+        fields["stock_item"] = stock_item(tenant, quantity=10)
+    values = {
+        "kind": StockAdjustmentKind.ADJUSTMENT,
+        "quantity_delta": Decimal(-3),
+        "reason": "Counted again",
+        "requested_by": uuid.uuid4(),
+    }
+    with tenant_context(tenant.id):
+        return StockAdjustment.objects.create(tenant=tenant, **(values | fields))
 
 
 def staff_member(tenant, **fields) -> Staff:

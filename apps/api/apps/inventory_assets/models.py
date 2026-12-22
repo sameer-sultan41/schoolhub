@@ -511,3 +511,85 @@ class StockMovement(AppendOnlyTenantModel):
 
     def __str__(self) -> str:
         return f"{self.stock_item_id} {self.movement_type} {self.quantity_delta}"
+
+
+class StockAdjustmentKind(models.TextChoices):
+    ADJUSTMENT = "adjustment", "Adjustment"
+    WRITE_OFF = "write_off", "Write off"
+
+
+class StockAdjustmentStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    APPROVED = "approved", "Approved"
+    REJECTED = "rejected", "Rejected"
+
+
+class StockAdjustment(TenantOwnedModel):
+    """A requested change of a stock balance; its movement is posted when another user approves."""
+
+    stock_item = models.ForeignKey(StockItem, on_delete=models.PROTECT, related_name="adjustments")
+    kind = models.CharField(max_length=15, choices=StockAdjustmentKind.choices)
+    quantity_delta = models.DecimalField(max_digits=12, decimal_places=2)
+    reason = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=10, choices=StockAdjustmentStatus.choices, default=StockAdjustmentStatus.PENDING
+    )
+    requested_by = models.UUIDField(help_text="users(id).")
+    decided_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.TextField(blank=True, default="")
+    movement = models.OneToOneField(
+        StockMovement, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "stock_adjustments"
+        ordering = ["-created_at", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(quantity_delta=0), name="stock_adjustments_delta_not_zero"
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(kind=StockAdjustmentKind.WRITE_OFF)
+                | models.Q(quantity_delta__lt=0),
+                name="stock_adjustments_write_off_reduces",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(reason__regex=r"\S"), name="stock_adjustments_reason_not_blank"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(decided_by__isnull=True)
+                | ~models.Q(decided_by=models.F("requested_by")),
+                name="stock_adjustments_two_people",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    status=StockAdjustmentStatus.PENDING,
+                    decided_by__isnull=True,
+                    decided_at__isnull=True,
+                    decision_note="",
+                    movement__isnull=True,
+                )
+                | models.Q(
+                    status=StockAdjustmentStatus.APPROVED,
+                    decided_by__isnull=False,
+                    decided_at__isnull=False,
+                    movement__isnull=False,
+                )
+                | models.Q(
+                    status=StockAdjustmentStatus.REJECTED,
+                    decided_by__isnull=False,
+                    decided_at__isnull=False,
+                    decision_note__regex=r"\S",
+                    movement__isnull=True,
+                ),
+                name="stock_adjustments_decision_complete",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "status"], name="stock_adjustments_status_idx"),
+            models.Index(fields=["tenant", "stock_item"], name="stock_adjustments_item_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.stock_item_id} {self.kind} {self.quantity_delta} {self.status}"

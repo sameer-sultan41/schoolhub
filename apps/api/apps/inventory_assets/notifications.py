@@ -12,12 +12,15 @@ WARRANTY_EXPIRY = "inventory.asset-warranty-expiry"
 OVERDUE_RETURN = "inventory.asset-overdue-return"
 MAINTENANCE_DUE = "inventory.asset-maintenance-due"
 STOCK_REORDER = "inventory.stock-reorder-alert"
+ADJUSTMENT_REQUEST = "inventory.stock-adjustment-request"
+ADJUSTMENT_DECISION = "inventory.stock-adjustment-decision"
 
 _ASSIGNMENT_VARS = {"asset.count"}
 _FAULT_VARS = {"asset.tag"}
 # `asset.tags` lists the first few only, so a large digest stays readable.
 _DIGEST_VARS = {"asset.count", "asset.tags"}
 _REORDER_VARS = {"item.name", "item.quantity", "item.reorder_level", "item.unit"}
+_ADJUSTMENT_VARS = {"adjustment.quantity", "adjustment.status", "item.name", "item.unit"}
 
 catalog.register(
     ASSET_ASSIGNMENT,
@@ -122,4 +125,44 @@ for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
             "reorder level {{ item.reorder_level }}."
         ),
         variables=_REORDER_VARS,
+    )
+
+catalog.register(
+    ADJUSTMENT_REQUEST,
+    template_code=ADJUSTMENT_REQUEST,
+    category=NotificationCategory.INVENTORY,
+    channels={NotificationChannel.IN_APP, NotificationChannel.EMAIL},
+    variables=_ADJUSTMENT_VARS,
+    description="A stock adjustment or write-off is waiting for approval.",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
+    templates.register(
+        ADJUSTMENT_REQUEST,
+        channel=_channel,
+        subject="Stock adjustment to approve",
+        body=(
+            "{{ item.name }}: a change of {{ adjustment.quantity }} {{ item.unit }} "
+            "is waiting for approval."
+        ),
+        variables=_ADJUSTMENT_VARS,
+    )
+
+catalog.register(
+    ADJUSTMENT_DECISION,
+    template_code=ADJUSTMENT_DECISION,
+    category=NotificationCategory.INVENTORY,
+    channels={NotificationChannel.IN_APP, NotificationChannel.PUSH},
+    variables=_ADJUSTMENT_VARS,
+    description="A stock adjustment or write-off was approved or rejected.",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.PUSH):
+    templates.register(
+        ADJUSTMENT_DECISION,
+        channel=_channel,
+        subject="Stock adjustment decided",
+        body=(
+            "{{ item.name }}: the change of {{ adjustment.quantity }} {{ item.unit }} "
+            "was {{ adjustment.status }}."
+        ),
+        variables=_ADJUSTMENT_VARS,
     )

@@ -20,6 +20,7 @@ from apps.inventory_assets.tests.base import (
     ASSETS_URL,
     MY_ASSETS_URL,
     SETTINGS_URL,
+    STOCK_ADJUSTMENTS_URL,
     STOCK_ITEMS_URL,
     STOCK_MOVEMENTS_URL,
     SUPPLIERS_URL,
@@ -42,6 +43,7 @@ from apps.inventory_assets.tests.factories import (
     repair_in_progress,
     room,
     staff_member,
+    stock_adjustment,
     stock_item,
     supplier,
 )
@@ -436,6 +438,34 @@ class StockCrossTenantTests(StockTestCase):
         accepted = self.transfer(self.mine, annex, 1)
 
         self.assertEqual(accepted.status_code, 201, accepted.content)
+        self.assert_theirs_unchanged()
+
+    def test_an_adjustment_cannot_name_the_other_schools_item(self) -> None:
+        self.assert_refused(self.request_adjustment(self.theirs, -1), "stock_item_id")
+        accepted = self.request_adjustment(self.mine, -1)
+        self.assertEqual(accepted.status_code, 201, accepted.content)
+        with tenant_context(self.other.id):
+            self.assertFalse(self.theirs.adjustments.exists())
+
+    def test_the_other_schools_adjustments_are_not_found(self) -> None:
+        mine = stock_adjustment(self.tenant, stock_item=self.mine)
+        rejected = stock_adjustment(self.tenant, stock_item=self.mine)
+        theirs = stock_adjustment(self.other, stock_item=self.theirs)
+        attempts = {
+            "retrieve": (mine, lambda row: self.client.get(f"{STOCK_ADJUSTMENTS_URL}/{row.pk}")),
+            "approve": (mine, lambda row: self.decide(row, "approve")),
+            "reject": (rejected, lambda row: self.decide(row, "reject", decision_note="No")),
+        }
+        for name, (own, send) in attempts.items():
+            with self.subTest(name):
+                self.assertEqual(send(theirs).status_code, 404)
+                self.assertEqual(send(own).status_code, 200)
+
+        listed = self.client.get(STOCK_ADJUSTMENTS_URL).json()["data"]
+        self.assertEqual({row["id"] for row in listed}, {str(mine.pk), str(rejected.pk)})
+        with tenant_context(self.other.id):
+            theirs.refresh_from_db()
+        self.assertEqual(theirs.status, "pending")
         self.assert_theirs_unchanged()
 
     def test_a_stock_item_cannot_name_the_other_schools_records(self) -> None:

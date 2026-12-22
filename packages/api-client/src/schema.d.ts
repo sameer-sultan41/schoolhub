@@ -10301,6 +10301,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock-adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Changes of a stock balance that need a second user's approval. */
+        get: operations["stock_adjustments_list"];
+        put?: never;
+        /**
+         * Request a stock adjustment or write-off
+         * @description `POST /stock-adjustments` — moves nothing until another user approves it.
+         */
+        post: operations["stock_adjustments_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-adjustments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Changes of a stock balance that need a second user's approval. */
+        get: operations["stock_adjustments_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-adjustments/{id}:approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a stock adjustment
+         * @description `POST /stock-adjustments/{id}:approve` — posts the movement.
+         */
+        post: operations["stock_adjustments_:approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-adjustments/{id}:reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a stock adjustment
+         * @description `POST /stock-adjustments/{id}:reject` — moves nothing.
+         */
+        post: operations["stock_adjustments_:reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-items": {
         parameters: {
             query?: never;
@@ -17877,6 +17955,17 @@ export interface components {
                 };
             };
         };
+        PaginatedStockAdjustmentList: {
+            data?: components["schemas"]["StockAdjustment"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedStockItemList: {
             data?: components["schemas"]["StockItem"][];
             meta?: {
@@ -22264,6 +22353,70 @@ export interface components {
          * @enum {string}
          */
         StageEnum: "new" | "contacted" | "engaged" | "application_started" | "converted" | "lost";
+        StockAdjustment: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly stock_item_id: string;
+            readonly stock_item_name: string;
+            readonly unit: string;
+            /** Format: uuid */
+            readonly campus_id: string;
+            /**
+             * Format: decimal
+             * @description The item's balance now, not when the change was requested.
+             */
+            readonly current_quantity: string;
+            readonly kind: components["schemas"]["StockAdjustmentKindEnum"];
+            /** Format: decimal */
+            readonly quantity_delta: string;
+            readonly reason: string;
+            readonly status: components["schemas"]["StockAdjustmentStatusEnum"];
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly requested_by: string;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly decided_by: string | null;
+            /** Format: date-time */
+            readonly decided_at: string | null;
+            readonly decision_note: string;
+            /** Format: uuid */
+            readonly movement_id: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        StockAdjustmentCreate: {
+            /** Format: uuid */
+            stock_item_id: string;
+            kind: components["schemas"]["StockAdjustmentKindEnum"];
+            /**
+             * Format: decimal
+             * @description Negative to reduce the stock.
+             */
+            quantity_delta: string;
+            reason: string;
+        };
+        /**
+         * @description * `adjustment` - Adjustment
+         *     * `write_off` - Write off
+         * @enum {string}
+         */
+        StockAdjustmentKindEnum: "adjustment" | "write_off";
+        StockAdjustmentReject: {
+            decision_note: string;
+        };
+        /**
+         * @description * `pending` - Pending
+         *     * `approved` - Approved
+         *     * `rejected` - Rejected
+         * @enum {string}
+         */
+        StockAdjustmentStatusEnum: "pending" | "approved" | "rejected";
         StockItem: {
             /** Format: uuid */
             readonly id: string;
@@ -39404,6 +39557,163 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StaffQualification"];
                 };
+            };
+        };
+    };
+    stock_adjustments_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /**
+                 * @description * `adjustment` - Adjustment
+                 *     * `write_off` - Write off
+                 */
+                kind?: "adjustment" | "write_off";
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `pending` - Pending
+                 *     * `approved` - Approved
+                 *     * `rejected` - Rejected
+                 */
+                status?: "approved" | "pending" | "rejected";
+                stock_item_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStockAdjustmentList"];
+                };
+            };
+        };
+    };
+    stock_adjustments_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockAdjustmentCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["StockAdjustmentCreate"];
+                "multipart/form-data": components["schemas"]["StockAdjustmentCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAdjustment"];
+                };
+            };
+            /** @description No such item, a change of zero, or a write-off that adds stock. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stock_adjustments_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this stock adjustment. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAdjustment"];
+                };
+            };
+        };
+    };
+    "stock_adjustments_:approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAdjustment"];
+                };
+            };
+            /** @description Already decided, requested by the caller, or not enough stock. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "stock_adjustments_:reject_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockAdjustmentReject"];
+                "application/x-www-form-urlencoded": components["schemas"]["StockAdjustmentReject"];
+                "multipart/form-data": components["schemas"]["StockAdjustmentReject"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAdjustment"];
+                };
+            };
+            /** @description Already decided, or requested by the caller. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

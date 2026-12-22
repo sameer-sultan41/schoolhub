@@ -15,6 +15,7 @@ from apps.inventory_assets.models import (
     Supplier,
     SupplierStatus,
 )
+from apps.inventory_assets.stock_adjustments.services import request_adjustment
 from apps.inventory_assets.stock_movements.services import (
     Posting,
     issue_stock,
@@ -34,6 +35,7 @@ __all__ = [
     "post_movement",
     "record_posting",
     "record_transfer",
+    "request_adjustment",
     "resolve_supplier",
     "supplier_summaries",
     "transfer_stock",

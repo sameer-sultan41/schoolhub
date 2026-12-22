@@ -11,7 +11,13 @@ from decimal import Decimal
 
 from rest_framework.test import APITestCase
 
-from apps.inventory_assets.models import Asset, AssetAssignment, StockItem, StockMovement
+from apps.inventory_assets.models import (
+    Asset,
+    AssetAssignment,
+    StockAdjustment,
+    StockItem,
+    StockMovement,
+)
 from apps.inventory_assets.stock_movements.services import post_movement
 from apps.inventory_assets.tests.factories import (
     TenantFactory,
@@ -38,6 +44,7 @@ MY_ASSETS_URL = "/api/v1/my-assets"
 STOCK_ITEMS_URL = "/api/v1/stock-items"
 STOCK_MOVEMENTS_URL = "/api/v1/stock-movements"
 STOCK_TRANSFER_URL = f"{STOCK_MOVEMENTS_URL}:transfer"
+STOCK_ADJUSTMENTS_URL = "/api/v1/stock-adjustments"
 
 
 class InventoryAPITestCase(APITestCase):
@@ -172,3 +179,22 @@ class StockTestCase(InventoryAPITestCase):
         """Oldest first."""
         with tenant_context(self.tenant.id):
             return list(StockMovement.objects.filter(stock_item=item).order_by("moved_at"))
+
+    def request_adjustment(self, item: StockItem, quantity_delta, **body):
+        """`POST /stock-adjustments`."""
+        body = {
+            "stock_item_id": str(item.pk),
+            "kind": "adjustment",
+            "quantity_delta": str(quantity_delta),
+            "reason": "Counted again",
+        } | body
+        return self.client.post(STOCK_ADJUSTMENTS_URL, body, format="json")
+
+    def decide(self, row: StockAdjustment, action: str, **body):
+        """`POST /stock-adjustments/{id}:{action}`."""
+        url = f"{STOCK_ADJUSTMENTS_URL}/{row.pk}:{action}"
+        return self.client.post(url, body, format="json")
+
+    def stored_adjustment(self, row: StockAdjustment) -> StockAdjustment:
+        with tenant_context(self.tenant.id):
+            return StockAdjustment.objects.get(pk=row.pk)

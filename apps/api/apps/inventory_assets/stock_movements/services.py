@@ -275,10 +275,17 @@ def record_transfer(
     return outgoing, incoming, True
 
 
-def assert_item_reachable(item_id: uuid.UUID, *, field: str, user: RbacUser) -> None:
-    """The caller may both see the item's movements and add one; else it answers as unknown."""
+def assert_item_reachable(
+    item_id: uuid.UUID,
+    *,
+    field: str,
+    user: RbacUser,
+    permissions: tuple[str, str] = (VIEW_KEY, CREATE_KEY),
+) -> None:
+    """The item is in the caller's scope under both the read and the action key; else it answers
+    as unknown."""
     items = StockItem.objects.alive().filter(pk=item_id)
-    for permission in (VIEW_KEY, CREATE_KEY):
+    for permission in permissions:
         items = scope_queryset(items, user, permission=permission)
     if not items.exists():
         raise DomainRuleViolation({field: UNKNOWN_ITEM})

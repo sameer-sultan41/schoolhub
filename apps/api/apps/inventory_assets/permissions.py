@@ -74,6 +74,21 @@ registry.register(
     "Issue, take back and transfer stock.",
     ("store_keeper",),
 )
+registry.register(
+    "inventory.stock-movement.adjust",
+    "Request stock adjustments and write-offs.",
+    ("store_keeper",),
+)
+registry.register(
+    "inventory.stock-adjustment.view",
+    "View stock adjustments.",
+    (*STORE_ROLES, "school_owner"),
+)
+registry.register(
+    "inventory.stock-adjustment.approve",
+    "Approve or reject stock adjustments another user requested.",
+    ("school_admin", "school_owner"),
+)
 
 # Only ever the caller's own items, whatever scope the role is given.
 ALL_STAFF = tuple(role for role in ALL_TENANT_ROLES if role not in PORTAL_ROLES)

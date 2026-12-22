@@ -233,7 +233,8 @@ Relationships: N:1 `vehicles`, `suppliers`; 1:1 finance `expenses` once posted.
 
 ## Inventory & Assets
 
-**Built:** `suppliers`, `asset_categories`, `assets`, `asset_assignments` and `asset_maintenance`. Every other table in this section is **planned**, and
+**Built:** `suppliers`, `asset_categories`, `assets`, `asset_assignments`, `asset_maintenance`,
+`stock_items`, `stock_movements` and `stock_adjustments`. Every other table in this section is **planned**, and
 its columns may still change in the pull request that creates it
 ([module doc §20](../../03-modules/inventory-assets.md)).
 
@@ -490,21 +491,21 @@ Relationships: N:1 `purchase_orders`, `suppliers`; 1:1 finance `expenses` once s
 
 ### stock_adjustments
 
-**Planned.** A requested adjustment or write-off. The movement is posted when another user approves it.
+A requested adjustment or write-off. The movement is posted when another user approves it.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | stock_item_id | uuid | NO | — | FK → `stock_items.id` |
 | kind | varchar(15) | NO | — | Enum: `adjustment`, `write_off` |
-| quantity_delta | numeric(12,2) | NO | — | Signed |
-| reason | text | NO | — | |
-| status | varchar(10) | NO | `'pending'` | Enum: `pending`, `approved`, `rejected` |
+| quantity_delta | numeric(12,2) | NO | — | Signed. CHECK: not zero, and negative for a `write_off` |
+| reason | text | NO | `''` | CHECK: not blank |
+| status | varchar(10) | NO | `'pending'` | Enum: `pending`, `approved`, `rejected`. CHECK: `pending` has no decision fields and no movement; `approved` has a decider, a time and a movement; `rejected` has a decider, a time and a note, and no movement |
 | requested_by | uuid | NO | — | FK → `users.id` |
-| decided_by | uuid | YES | — | FK → `users.id`; must differ from `requested_by` |
+| decided_by | uuid | YES | — | FK → `users.id`. CHECK: differs from `requested_by` |
 | decided_at | timestamptz | YES | — | |
-| decision_note | text | YES | — | |
-| movement_id | uuid | YES | — | FK → `stock_movements.id`; set on approval |
-| stock_audit_id | uuid | YES | — | FK → `stock_audits.id`; set when a count raised it |
+| decision_note | text | NO | `''` | Required on a rejection |
+| movement_id | uuid | YES | — | FK → `stock_movements.id`, UNIQUE; set on approval |
+| stock_audit_id | uuid | YES | — | **Planned**, with stock audits. FK → `stock_audits.id`; set when a count raised it |
 
 Indexes: `(tenant_id, status)`; `(tenant_id, stock_item_id)`.
 Relationships: N:1 `stock_items`, `stock_audits`, `users`; 1:1 `stock_movements` once approved.
