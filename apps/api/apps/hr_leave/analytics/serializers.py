@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from django.utils import timezone
 from rest_framework import serializers
 
 from apps.hr_leave.analytics.anomalies import DEFAULT_WINDOW_DAYS, AnomalyRule
@@ -18,7 +17,8 @@ class HrAnomaliesQuerySerializer(serializers.Serializer):
     campus = serializers.UUIDField(required=False)
 
     def validate_as_of(self, value):
-        if value > timezone.localdate():
+        """Not after the school's date; the view passes the request in the context."""
+        if value > self.context["request"].tenant.local_date():
             raise serializers.ValidationError("Must not be in the future.")
         return value
 

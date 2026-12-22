@@ -20,7 +20,7 @@ from apps.attendance.models import (
 from apps.attendance.tests.factories import configure_academic, holiday
 from apps.hr_leave.analytics import anomalies
 from apps.hr_leave.analytics.anomalies import AnomalyRule
-from apps.hr_leave.tests.base import HrAPITestCase
+from apps.hr_leave.tests.base import KARACHI, HrAPITestCase
 from apps.hr_leave.tests.factories import (
     CampusFactory,
     LeaveTypeFactory,
@@ -303,6 +303,19 @@ class AnomaliesEndpointTests(AnomalyTestCase):
         data = self.get().json()["data"]
 
         self.assertEqual([row["staff_id"] for row in data["anomalies"]], [str(me.pk)])
+
+    def test_as_of_is_the_school_date(self) -> None:
+        """At 02:00 in Karachi it is still yesterday in UTC."""
+        self.allow("hr.report.view")
+        today = timezone.localdate()
+
+        with self.school_clock(datetime.datetime.combine(today, datetime.time(2), KARACHI)):
+            default = self.client.get(URL)
+            same_day = self.client.get(URL, {"as_of": today.isoformat()})
+
+        self.assertEqual(default.status_code, status.HTTP_200_OK, default.json())
+        self.assertEqual(default.json()["data"]["as_of"], today.isoformat())
+        self.assertEqual(same_day.status_code, status.HTTP_200_OK, same_day.json())
 
     def test_a_future_as_of_is_refused(self) -> None:
         self.allow("hr.report.view")
