@@ -98,6 +98,10 @@ dashboard_client_ip_secrets_arn = "arn:aws:secretsmanager:us-east-1:123456789012
 website_machine_token_arn     = "arn:aws:secretsmanager:us-east-1:123456789012:secret:schoolhub-production/website/machine-token-AbCdEf"
 website_revalidate_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:schoolhub-production/website/revalidate-secret-AbCdEf"
 
+# Cloudflare Turnstile (ADR-0041): one widget registered for the platform apex domain.
+# Source: Cloudflare dashboard -> Turnstile -> the widget's secret key.
+turnstile_secret_key_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:schoolhub-production/turnstile/secret-key-AbCdEf"
+
 # Sentry DSN for the production project. Required — errors here page someone.
 sentry_dsn_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:schoolhub-production/sentry/dsn-AbCdEf"
 

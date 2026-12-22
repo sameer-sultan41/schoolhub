@@ -395,3 +395,5 @@ export type {
 
 /** The website CMS domains' types (`./types-website`, kept apart for the 400-line cap). */
 export type * from "./types-website";
+/** The admissions domains' types (`./types-admissions`). */
+export type * from "./types-admissions";

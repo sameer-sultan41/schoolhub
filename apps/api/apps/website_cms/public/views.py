@@ -7,9 +7,7 @@ never asserted by the caller; each read resolves it from `?host=` and binds it f
 
 from __future__ import annotations
 
-import contextlib
 import time
-from collections.abc import Iterator
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
@@ -29,6 +27,7 @@ from apps.website_cms.features import FEATURE
 from apps.website_cms.hosts import resolve_host, website_status
 from apps.website_cms.preview import read_preview_token_with_expiry
 from apps.website_cms.public import services
+from apps.website_cms.public.request import bound_website_tenant
 from apps.website_cms.public.serializers import (
     PublicPageSerializer,
     PublicSitemapEntrySerializer,
@@ -92,24 +91,6 @@ PAGE_SIZE_PARAMETER = OpenApiParameter(
     description=f"Rows to return, 1 to {PUBLIC_LIST_MAX} (the default and the cap).",
 )
 NOT_FOUND = OpenApiResponse(description="No live site, page or tenant answers on this host.")
-
-
-@contextlib.contextmanager
-def bound_website_tenant(tenant: Tenant, *, require_live: bool = True) -> Iterator[Tenant]:
-    """Yield `tenant` bound with `tenant_atomic`, or raise 404.
-
-    404 unless the tenant is operational (`Tenant.is_operational`, the rule
-    `operational_tenant` applies), `module.website` is on for it and, when `require_live`,
-    its site is live. Each refusal is the same 404, so a caller learns nothing about why.
-    """
-    if not tenant.is_operational:
-        raise NotFound
-    with tenant_atomic(tenant.pk):
-        if not is_feature_enabled(FEATURE, tenant_id=tenant.pk):
-            raise NotFound
-        if require_live and website_status(tenant) != WebsiteStatus.LIVE:
-            raise NotFound
-        yield tenant
 
 
 class PublicContentView(APIView):
