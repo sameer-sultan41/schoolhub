@@ -20,6 +20,7 @@ export type {
   InterviewQuery,
   InterviewRecommendation,
   InterviewRecord,
+  InterviewRow,
   InterviewStatus,
   RecordInterviewResultInput,
   RescheduleInterviewInput,

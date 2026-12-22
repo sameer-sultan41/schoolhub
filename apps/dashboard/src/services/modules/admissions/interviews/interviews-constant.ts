@@ -25,3 +25,6 @@ const RECOMMENDATION_SET: Record<InterviewRecommendation, true> = {
 export const INTERVIEW_RECOMMENDATIONS = Object.keys(
   RECOMMENDATION_SET,
 ) as InterviewRecommendation[];
+
+export const INTERVIEW_REMARKS_MAX = 2000;
+export const INTERVIEW_DEFAULT_DURATION = "30";

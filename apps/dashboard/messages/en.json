@@ -1237,7 +1237,9 @@
       "campaigns": "Campaigns",
       "enquiries": "Enquiries",
       "leads": "Leads",
-      "applications": "Applications"
+      "applications": "Applications",
+      "interviews": "Interviews",
+      "decisions": "Decisions"
     },
     "filters": {
       "all": "All",
@@ -1740,6 +1742,159 @@
         "submit": "Draft decision",
         "submitting": "Drafting",
         "drafted": "Decision drafted."
+      }
+    },
+    "interviews": {
+      "title": "Interviews",
+      "summary": "Scheduled, completed and missed interviews, by day.",
+      "filterStatus": "Status",
+      "allStatuses": "All statuses",
+      "statusAll": "All statuses",
+      "empty": "No interviews found",
+      "emptyDescription": "Schedule an interview to see it here.",
+      "loadError": "The interviews couldn't be loaded.",
+      "schedule": "Schedule interview",
+      "withInterviewer": "With {name}",
+      "minutes": "{minutes} min",
+      "actions": {
+        "recordResult": "Record result",
+        "reschedule": "Reschedule",
+        "cancel": "Cancel interview"
+      },
+      "recommendations": {
+        "recommend": "Recommend",
+        "hold": "Hold",
+        "reject": "Reject"
+      },
+      "modes": {
+        "in_person": "In person",
+        "online": "Online"
+      },
+      "record": {
+        "title": "Record result for {name}",
+        "description": "A completed interview needs a score and a recommendation.",
+        "outcome": "Outcome",
+        "completed": "Completed",
+        "noShow": "No show",
+        "score": "Score",
+        "recommendation": "Recommendation",
+        "selectRecommendation": "Select a recommendation",
+        "remarks": "Remarks",
+        "submit": "Save result",
+        "submitting": "Saving",
+        "done": "Result recorded.",
+        "scoreInvalid": "Enter a score like 7 or 7.5."
+      },
+      "scheduleDialog": {
+        "title": "Schedule an interview",
+        "description": "The interviewer must be active staff with a portal account.",
+        "application": "Application",
+        "selectApplication": "Select an application",
+        "interviewer": "Interviewer",
+        "selectInterviewer": "Select an interviewer",
+        "when": "Date and time",
+        "duration": "Duration (minutes)",
+        "mode": "Mode",
+        "location": "Location",
+        "submit": "Schedule",
+        "submitting": "Scheduling",
+        "done": "Interview scheduled.",
+        "noApplications": "No application is ready for an interview."
+      },
+      "rescheduleDialog": {
+        "title": "Reschedule interview",
+        "description": "The old slot is kept in the history; a new interview takes its place.",
+        "keepInterviewer": "Keep the same interviewer",
+        "submit": "Reschedule",
+        "submitting": "Rescheduling",
+        "done": "Interview rescheduled."
+      },
+      "cancelDialog": {
+        "title": "Cancel this interview?",
+        "description": "The applicant's slot is released. This can't be undone.",
+        "confirm": "Cancel interview",
+        "done": "Interview canceled."
+      }
+    },
+    "decisions": {
+      "title": "Decisions",
+      "summary": "Drafted decisions waiting for approval, and accepted offers waiting to be enrolled.",
+      "filterStatus": "Status",
+      "allStatuses": "All statuses",
+      "empty": "No decisions found",
+      "emptyDescription": "Decisions appear here once an application has one drafted.",
+      "loadError": "The decisions couldn't be loaded.",
+      "offerExpires": "Offer expires {date}",
+      "offerConfirmed": "Offer confirmed {date}",
+      "enrolled": "Enrolled",
+      "actions": {
+        "approve": "Approve",
+        "return": "Return",
+        "confirmOffer": "Confirm offer",
+        "enroll": "Enroll student",
+        "viewApplication": "View application"
+      },
+      "approve": {
+        "title": "Approve decision for {name}",
+        "description": "Approving publishes the outcome to the applicant. You can't approve a decision you drafted.",
+        "seatReason": "Seat override reason",
+        "seatHint": "The campaign is past its seat target. Give a reason to approve anyway.",
+        "submit": "Approve",
+        "submitting": "Approving",
+        "done": "Decision approved."
+      },
+      "return": {
+        "title": "Return decision for {name}",
+        "description": "The drafter sees your comment and can draft again.",
+        "comment": "Comment",
+        "submit": "Return decision",
+        "submitting": "Returning",
+        "done": "Decision returned."
+      },
+      "confirmOffer": {
+        "title": "Confirm the offer for {name}?",
+        "description": "Record that the family accepted the offer. Enrolling needs this first.",
+        "confirm": "Confirm offer",
+        "done": "Offer confirmed."
+      },
+      "enroll": {
+        "title": "Enroll {name}",
+        "description": "Creates the student, links a guardian and closes the application.",
+        "loadError": "The application couldn't be loaded.",
+        "firstName": "First name",
+        "lastName": "Last name",
+        "gender": "Gender",
+        "selectGender": "Select gender",
+        "campus": "Campus",
+        "selectCampus": "Select a campus",
+        "section": "Section",
+        "selectSection": "Select a section",
+        "admissionDate": "Admission date",
+        "rollNumber": "Roll number (optional)",
+        "relationship": "Relationship to the student",
+        "selectRelationship": "Select a relationship",
+        "guardian": "Guardian",
+        "selectGuardian": "Choose a guardian",
+        "newGuardian": "Create a new guardian",
+        "candidate": "{name}, {phone}, {count, plural, one {# child} other {# children}}",
+        "newFirstName": "Guardian first name",
+        "newLastName": "Guardian last name",
+        "newPhone": "Guardian phone",
+        "newEmail": "Guardian email (optional)",
+        "duplicateReason": "Reason to enroll despite a possible duplicate",
+        "duplicateHint": "A student with this name and date of birth already exists.",
+        "submit": "Enroll student",
+        "submitting": "Enrolling",
+        "done": "{name} is enrolled.",
+        "viewStudent": "View student",
+        "relationships": {
+          "father": "Father",
+          "mother": "Mother",
+          "grandparent": "Grandparent",
+          "sibling": "Sibling",
+          "legal_guardian": "Legal guardian",
+          "other": "Other"
+        }
       }
     }
   },

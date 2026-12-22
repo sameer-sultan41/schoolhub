@@ -7,6 +7,7 @@ import { toInterviewQueryParams } from "./interviews-helper";
 import type {
   InterviewQuery,
   InterviewRecord,
+  InterviewRow,
   RecordInterviewResultInput,
   RescheduleInterviewInput,
   ScheduleInterviewInput,
@@ -16,16 +17,14 @@ import type {
 
 const paths = endpoints.admissions.interviews;
 
-export async function fetchInterviewPage(
-  query: InterviewQuery = {},
-): Promise<Page<InterviewRecord>> {
-  return fetchPage<InterviewRecord>(apiClient, paths.list, {
+export async function fetchInterviewPage(query: InterviewQuery = {}): Promise<Page<InterviewRow>> {
+  return fetchPage<InterviewRow>(apiClient, paths.list, {
     query: toInterviewQueryParams(query),
   });
 }
 
-export async function fetchInterview(id: string): Promise<InterviewRecord> {
-  const { data } = await apiClient.get<InterviewRecord>(paths.detail(id));
+export async function fetchInterview(id: string): Promise<InterviewRow> {
+  const { data } = await apiClient.get<InterviewRow>(paths.detail(id));
   return data;
 }
 

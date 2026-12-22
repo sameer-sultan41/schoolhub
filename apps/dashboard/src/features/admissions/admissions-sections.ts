@@ -30,4 +30,16 @@ export const ADMISSIONS_SECTIONS = [
     menuTitle: "Applications",
     permission: "admissions.application.view",
   },
+  {
+    href: Paths.ADMISSIONS_INTERVIEWS,
+    labelKey: "nav.interviews",
+    menuTitle: "Interviews",
+    permission: "admissions.interview.view",
+  },
+  {
+    href: Paths.ADMISSIONS_DECISIONS,
+    labelKey: "nav.decisions",
+    menuTitle: "Decisions",
+    permission: "admissions.decision.view",
+  },
 ] as const satisfies readonly ModuleSection[];

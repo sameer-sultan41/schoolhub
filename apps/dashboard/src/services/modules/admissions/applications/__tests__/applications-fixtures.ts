@@ -3,8 +3,8 @@ import type { Page } from "@schoolhub/types";
 import { CLASS_ID } from "@/test-fixtures/academics";
 
 import type { ApplicationDocumentRecord } from "../../application-documents/application-documents-type";
-import type { AdmissionDecisionRecord } from "../../decisions/decisions-type";
-import type { InterviewRecord } from "../../interviews/interviews-type";
+import type { AdmissionDecisionRow } from "../../decisions/decisions-type";
+import type { InterviewRow } from "../../interviews/interviews-type";
 import type { ApplicationDetailRecord, ApplicationRecord } from "../applications-type";
 
 export const APPLICATION_ID = "ae5f6a7b-8c9d-4e0f-9a1b-3c4d5e6f7a8b";
@@ -89,7 +89,7 @@ export function documentPage(items: ApplicationDocumentRecord[]): Page<Applicati
   };
 }
 
-export function interviewRecord(overrides: Partial<InterviewRecord> = {}): InterviewRecord {
+export function interviewRecord(overrides: Partial<InterviewRow> = {}): InterviewRow {
   return {
     id: "e49d0e1f-2a3b-4c4d-9e5f-7a8b9c0d1e2a",
     application_id: APPLICATION_ID,
@@ -106,6 +106,7 @@ export function interviewRecord(overrides: Partial<InterviewRecord> = {}): Inter
     recommendation: "hold",
     remarks: "",
     rescheduled_from_id: null,
+    allowed_actions: ["record_result", "reschedule", "cancel"],
     created_at: "2026-12-12T09:00:00Z",
     updated_at: "2026-12-12T09:00:00Z",
     ...overrides,
@@ -113,8 +114,8 @@ export function interviewRecord(overrides: Partial<InterviewRecord> = {}): Inter
 }
 
 export function decisionRecord(
-  overrides: Partial<AdmissionDecisionRecord> = {},
-): AdmissionDecisionRecord {
+  overrides: Partial<AdmissionDecisionRow> = {},
+): AdmissionDecisionRow {
   return {
     id: "06bf2a3b-4c5d-4e6f-9a7b-9c0d1e2f3a4c",
     application_id: APPLICATION_ID,
@@ -134,20 +135,21 @@ export function decisionRecord(
     decided_at: null,
     enrolled_student_id: null,
     enrolled_at: null,
+    allowed_actions: ["approve", "return"],
     created_at: "2026-12-13T09:00:00Z",
     updated_at: "2026-12-13T09:00:00Z",
     ...overrides,
   };
 }
 
-export function interviewPage(items: InterviewRecord[]): Page<InterviewRecord> {
+export function interviewPage(items: InterviewRow[]): Page<InterviewRow> {
   return {
     items,
     pagination: { page: 1, page_size: 100, total_count: items.length, total_pages: 1 },
   };
 }
 
-export function decisionPage(items: AdmissionDecisionRecord[]): Page<AdmissionDecisionRecord> {
+export function decisionPage(items: AdmissionDecisionRow[]): Page<AdmissionDecisionRow> {
   return {
     items,
     pagination: { page: 1, page_size: 100, total_count: items.length, total_pages: 1 },

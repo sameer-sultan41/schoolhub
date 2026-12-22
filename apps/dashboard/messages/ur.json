@@ -1237,7 +1237,9 @@
       "campaigns": "مہمات",
       "enquiries": "استفسارات",
       "leads": "لیڈز",
-      "applications": "درخواستیں"
+      "applications": "درخواستیں",
+      "interviews": "انٹرویوز",
+      "decisions": "فیصلے"
     },
     "filters": {
       "all": "سب",
@@ -1740,6 +1742,159 @@
         "submit": "فیصلے کا مسودہ بنائیں",
         "submitting": "مسودہ بنایا جا رہا ہے",
         "drafted": "فیصلے کا مسودہ بن گیا۔"
+      }
+    },
+    "interviews": {
+      "title": "انٹرویوز",
+      "summary": "طے شدہ، مکمل اور چھوٹ جانے والے انٹرویوز، دن کے لحاظ سے۔",
+      "filterStatus": "حالت",
+      "allStatuses": "تمام حالتیں",
+      "statusAll": "تمام حالتیں",
+      "empty": "کوئی انٹرویو نہیں ملا",
+      "emptyDescription": "یہاں دیکھنے کے لیے انٹرویو طے کریں۔",
+      "loadError": "انٹرویوز لوڈ نہیں ہو سکے۔",
+      "schedule": "انٹرویو طے کریں",
+      "withInterviewer": "{name} کے ساتھ",
+      "minutes": "{minutes} منٹ",
+      "actions": {
+        "recordResult": "نتیجہ درج کریں",
+        "reschedule": "دوبارہ وقت طے کریں",
+        "cancel": "انٹرویو منسوخ کریں"
+      },
+      "recommendations": {
+        "recommend": "سفارش",
+        "hold": "روک رکھیں",
+        "reject": "مسترد"
+      },
+      "modes": {
+        "in_person": "بالمشافہ",
+        "online": "آن لائن"
+      },
+      "record": {
+        "title": "{name} کا نتیجہ درج کریں",
+        "description": "مکمل انٹرویو کے لیے اسکور اور سفارش درکار ہے۔",
+        "outcome": "نتیجہ",
+        "completed": "مکمل",
+        "noShow": "غیر حاضر",
+        "score": "اسکور",
+        "recommendation": "سفارش",
+        "selectRecommendation": "سفارش منتخب کریں",
+        "remarks": "ریمارکس",
+        "submit": "نتیجہ محفوظ کریں",
+        "submitting": "محفوظ ہو رہا ہے",
+        "done": "نتیجہ درج ہو گیا۔",
+        "scoreInvalid": "اسکور 7 یا 7.5 کی طرح درج کریں۔"
+      },
+      "scheduleDialog": {
+        "title": "انٹرویو طے کریں",
+        "description": "انٹرویو لینے والا پورٹل اکاؤنٹ رکھنے والا فعال عملہ ہونا چاہیے۔",
+        "application": "درخواست",
+        "selectApplication": "درخواست منتخب کریں",
+        "interviewer": "انٹرویو لینے والا",
+        "selectInterviewer": "انٹرویو لینے والا منتخب کریں",
+        "when": "تاریخ اور وقت",
+        "duration": "دورانیہ (منٹ)",
+        "mode": "طریقہ",
+        "location": "مقام",
+        "submit": "طے کریں",
+        "submitting": "طے ہو رہا ہے",
+        "done": "انٹرویو طے ہو گیا۔",
+        "noApplications": "کوئی درخواست انٹرویو کے لیے تیار نہیں۔"
+      },
+      "rescheduleDialog": {
+        "title": "انٹرویو کا وقت بدلیں",
+        "description": "پرانا وقت تاریخچے میں رہے گا؛ اس کی جگہ نیا انٹرویو بنے گا۔",
+        "keepInterviewer": "وہی انٹرویو لینے والا رکھیں",
+        "submit": "وقت بدلیں",
+        "submitting": "وقت بدلا جا رہا ہے",
+        "done": "انٹرویو کا وقت بدل گیا۔"
+      },
+      "cancelDialog": {
+        "title": "یہ انٹرویو منسوخ کریں؟",
+        "description": "درخواست دہندہ کا وقت خالی ہو جائے گا۔ یہ عمل واپس نہیں ہو سکتا۔",
+        "confirm": "انٹرویو منسوخ کریں",
+        "done": "انٹرویو منسوخ ہو گیا۔"
+      }
+    },
+    "decisions": {
+      "title": "فیصلے",
+      "summary": "منظوری کے منتظر مسودہ فیصلے، اور داخلے کے منتظر قبول شدہ پیشکشیں۔",
+      "filterStatus": "حالت",
+      "allStatuses": "تمام حالتیں",
+      "empty": "کوئی فیصلہ نہیں ملا",
+      "emptyDescription": "درخواست پر فیصلے کا مسودہ بنتے ہی وہ یہاں نظر آئے گا۔",
+      "loadError": "فیصلے لوڈ نہیں ہو سکے۔",
+      "offerExpires": "پیشکش {date} کو ختم ہوگی",
+      "offerConfirmed": "پیشکش {date} کو تصدیق شدہ",
+      "enrolled": "داخل ہو چکا",
+      "actions": {
+        "approve": "منظور کریں",
+        "return": "واپس بھیجیں",
+        "confirmOffer": "پیشکش کی تصدیق کریں",
+        "enroll": "طالبِ علم کو داخل کریں",
+        "viewApplication": "درخواست دیکھیں"
+      },
+      "approve": {
+        "title": "{name} کے فیصلے کی منظوری",
+        "description": "منظوری سے نتیجہ درخواست دہندہ تک پہنچ جاتا ہے۔ آپ اپنا بنایا ہوا فیصلہ منظور نہیں کر سکتے۔",
+        "seatReason": "نشستوں کی حد سے تجاوز کی وجہ",
+        "seatHint": "مہم اپنی نشستوں کی حد سے آگے ہے۔ پھر بھی منظور کرنے کے لیے وجہ دیں۔",
+        "submit": "منظور کریں",
+        "submitting": "منظور ہو رہا ہے",
+        "done": "فیصلہ منظور ہو گیا۔"
+      },
+      "return": {
+        "title": "{name} کا فیصلہ واپس بھیجیں",
+        "description": "مسودہ بنانے والا آپ کا تبصرہ دیکھے گا اور دوبارہ مسودہ بنا سکے گا۔",
+        "comment": "تبصرہ",
+        "submit": "فیصلہ واپس بھیجیں",
+        "submitting": "واپس بھیجا جا رہا ہے",
+        "done": "فیصلہ واپس بھیج دیا گیا۔"
+      },
+      "confirmOffer": {
+        "title": "{name} کی پیشکش کی تصدیق کریں؟",
+        "description": "درج کریں کہ خاندان نے پیشکش قبول کر لی۔ داخلے کے لیے پہلے یہ ضروری ہے۔",
+        "confirm": "پیشکش کی تصدیق کریں",
+        "done": "پیشکش کی تصدیق ہو گئی۔"
+      },
+      "enroll": {
+        "title": "{name} کو داخل کریں",
+        "description": "طالبِ علم بنتا ہے، سرپرست منسلک ہوتا ہے اور درخواست بند ہو جاتی ہے۔",
+        "loadError": "درخواست لوڈ نہیں ہو سکی۔",
+        "firstName": "پہلا نام",
+        "lastName": "آخری نام",
+        "gender": "جنس",
+        "selectGender": "جنس منتخب کریں",
+        "campus": "کیمپس",
+        "selectCampus": "کیمپس منتخب کریں",
+        "section": "سیکشن",
+        "selectSection": "سیکشن منتخب کریں",
+        "admissionDate": "داخلے کی تاریخ",
+        "rollNumber": "رول نمبر (اختیاری)",
+        "relationship": "طالبِ علم سے رشتہ",
+        "selectRelationship": "رشتہ منتخب کریں",
+        "guardian": "سرپرست",
+        "selectGuardian": "سرپرست منتخب کریں",
+        "newGuardian": "نیا سرپرست بنائیں",
+        "candidate": "{name}، {phone}، {count, plural, one {# بچہ} other {# بچے}}",
+        "newFirstName": "سرپرست کا پہلا نام",
+        "newLastName": "سرپرست کا آخری نام",
+        "newPhone": "سرپرست کا فون",
+        "newEmail": "سرپرست کی ای میل (اختیاری)",
+        "duplicateReason": "ممکنہ نقل کے باوجود داخلے کی وجہ",
+        "duplicateHint": "اسی نام اور تاریخِ پیدائش کا طالبِ علم پہلے سے موجود ہے۔",
+        "submit": "طالبِ علم کو داخل کریں",
+        "submitting": "داخل کیا جا رہا ہے",
+        "done": "{name} داخل ہو گیا۔",
+        "viewStudent": "طالبِ علم دیکھیں",
+        "relationships": {
+          "father": "والد",
+          "mother": "والدہ",
+          "grandparent": "دادا/نانا یا دادی/نانی",
+          "sibling": "بہن/بھائی",
+          "legal_guardian": "قانونی سرپرست",
+          "other": "دیگر"
+        }
       }
     }
   },

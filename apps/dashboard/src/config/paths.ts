@@ -25,6 +25,8 @@ import { safeNextPath } from "@/lib/safe-next-path";
 export const Paths = {
   DASHBOARD: "/dashboard",
   STUDENTS: "/students",
+  /** The directory searched for one student: it has no per-student route. */
+  STUDENT_SEARCH: (name: string) => `/students?search=${encodeURIComponent(name)}`,
   STAFF: "/staff",
   SCHOOL: "/school",
   /** The onboarding wizard (`?step=` picks the step). */
@@ -48,6 +50,8 @@ export const Paths = {
   ADMISSIONS_ENQUIRY: (enquiryId: string) => `/admissions/enquiries?enquiry=${enquiryId}`,
   ADMISSIONS_LEADS: "/admissions/leads",
   ADMISSIONS_APPLICATIONS: "/admissions/applications",
+  ADMISSIONS_INTERVIEWS: "/admissions/interviews",
+  ADMISSIONS_DECISIONS: "/admissions/decisions",
   /** One application's page; a converted lead lands on it. */
   ADMISSIONS_APPLICATION: (applicationId: string) => `/admissions/applications/${applicationId}`,
   TIMETABLE: "/timetable",

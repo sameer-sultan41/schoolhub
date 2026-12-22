@@ -18,3 +18,14 @@ const DECISION_STATUS_SET: Record<AdmissionDecisionStatus, true> = {
   superseded: true,
 };
 export const DECISION_STATUSES = Object.keys(DECISION_STATUS_SET) as AdmissionDecisionStatus[];
+
+export const DECISION_REASON_MAX = 1000;
+export const DECISION_COMMENT_MAX = 1000;
+
+/** The guardian select's value for "add a new guardian", beside the candidates' ids. */
+export const NEW_GUARDIAN_CHOICE = "__new__";
+
+/** The API error codes the enrol and approve dialogs answer with a next step. */
+export const SEAT_TARGET_EXCEEDED_CODE = "seat_target_exceeded";
+export const DUPLICATE_STUDENT_CODE = "duplicate_student";
+export const ALREADY_ENROLLED_CODE = "already_enrolled";
