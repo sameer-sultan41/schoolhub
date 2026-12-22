@@ -16,6 +16,8 @@ from apps.admissions.admission_decisions.tests.base import (
     in_a_week,
 )
 from apps.admissions.models import ApplicationStatus, DecisionOutcome, DecisionStatus
+from apps.student_management.tests.factories import StudentFactory
+from core.tenancy.context import tenant_context
 
 
 class DecisionAllowedActionsTests(DecisionsTestCase):
@@ -46,7 +48,7 @@ class DecisionAllowedActionsTests(DecisionsTestCase):
         by_other = self.pending()
         self.assertEqual(self.listed(by_other)["allowed_actions"], ["approve", "return"])
 
-        own = self.pending(created_by=self.user.pk)
+        own = self.pending(self.make_application(), created_by=self.user.pk)
         self.assertEqual(self.listed(own)["allowed_actions"], ["return"])
 
     def test_the_detail_carries_the_same_actions(self) -> None:
@@ -69,7 +71,7 @@ class DecisionAllowedActionsTests(DecisionsTestCase):
         self.assertEqual(self.listed(decision)["allowed_actions"], [])
 
     def test_an_enrolled_or_rejected_decision_offers_nothing(self) -> None:
-        enrolled = self.approved_accept(
-            offer_confirmed_at=timezone.now(), enrolled_student_id=uuid.uuid4()
-        )
+        with tenant_context(self.tenant.id):
+            student = StudentFactory(tenant=self.tenant, campus=self.campus)
+        enrolled = self.approved_accept(offer_confirmed_at=timezone.now(), enrolled_student=student)
         self.assertEqual(self.listed(enrolled)["allowed_actions"], [])

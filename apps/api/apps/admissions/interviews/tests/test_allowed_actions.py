@@ -21,7 +21,11 @@ class InterviewAllowedActionsTests(InterviewsTestCase):
         self.assertEqual(set(expected), set(InterviewStatus.values))
         for interview_status, actions in expected.items():
             with self.subTest(status=interview_status):
-                interview = self.make_interview(status=interview_status)
+                finished = {"score": 7, "recommendation": "recommend"}
+                interview = self.make_interview(
+                    status=interview_status,
+                    **(finished if interview_status == InterviewStatus.COMPLETED else {}),
+                )
                 response = self.client.get(f"{URL}/{interview.pk}")
                 self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
                 self.assertEqual(response.json()["data"]["allowed_actions"], actions)
