@@ -73,6 +73,9 @@ DOCUMENT_SOURCE = "application_document"
 INTERVIEW_SOURCE = "interview"
 # Per decision: a waitlisted application can be decided again.
 DECISION_SOURCE = "admission_decision"
+# Offer reminders reuse the outcome template, so they carry their own source: a reminder
+# stamped like the outcome would make a redelivered outcome task skip the outcome email.
+DECISION_REMINDER_SOURCE = "admission_decision_reminder"
 #: Who hears about an enquiry or a follow-up nobody owns (§12: `admission_staff`/`reception`).
 UNOWNED_RECIPIENT_ROLES = ("admission_staff", "reception")
 #: Who hears about a submitted application (§12).
@@ -626,7 +629,7 @@ def notify_offer_reminder(decision: AdmissionDecision, *, zone: ZoneInfo) -> Non
         tenant_id=decision.tenant_id,
         recipients=applicant,
         context=context,
-        source_type=DECISION_SOURCE,
+        source_type=DECISION_REMINDER_SOURCE,
         source_id=decision.pk,
     )
 
