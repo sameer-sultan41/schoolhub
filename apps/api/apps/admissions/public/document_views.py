@@ -37,6 +37,7 @@ from apps.admissions.public.serializers import (
 )
 from apps.admissions.public.views import TENANT_SLUG_PARAMETER
 from apps.website_cms.public.request import json_body
+from core.api.exceptions import refusal_response
 from core.api.throttling import PublicApplicationUploadThrottle
 
 
@@ -120,9 +121,9 @@ class PublicDocumentConfirmView(PublicApplicationTokenView):
                 "application's (the same for every refusal)."
             ),
             409: OpenApiResponse(
-                description="`upload_missing`: nothing at the upload's key yet, so post the "
-                "file again and confirm; or the upload expired, or the application no longer "
-                "takes uploads."
+                description="`upload_missing`: nothing at the upload's key, so the upload is "
+                "released; request a new one. Or the upload expired, or the application no "
+                "longer takes uploads."
             ),
             429: TOO_MANY,
         },
@@ -130,9 +131,14 @@ class PublicDocumentConfirmView(PublicApplicationTokenView):
     )
     def post(self, request: Request, upload_id: uuid.UUID) -> Response:
         with self.applicant(request) as (_, application):
-            document = services.confirm_document_upload(
-                application=application, upload_id=upload_id
-            )
+            try:
+                document = services.confirm_document_upload(
+                    application=application, upload_id=upload_id
+                )
+            except services.UploadMissing as missing:
+                # Returned, not raised, so the release commits under ATOMIC_REQUESTS.
+                services.release_document_upload(application=application, upload_id=upload_id)
+                return no_store(refusal_response(request, missing))
             data = PublicDocumentConfirmedSerializer(
                 {
                     "document_id": document.pk,

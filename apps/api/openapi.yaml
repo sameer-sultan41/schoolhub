@@ -14193,8 +14193,8 @@ paths:
           description: No application for this token, or the upload is not this application's
             (the same for every refusal).
         '409':
-          description: '`upload_missing`: nothing at the upload''s key yet, so post
-            the file again and confirm; or the upload expired, or the application
+          description: '`upload_missing`: nothing at the upload''s key, so the upload
+            is released; request a new one. Or the upload expired, or the application
             no longer takes uploads.'
         '429':
           description: Too many requests.
