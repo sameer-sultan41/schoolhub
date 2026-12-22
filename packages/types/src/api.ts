@@ -192,6 +192,9 @@ export const API_ERROR_CODES = [
   // a password or second-factor change refused under impersonation (403).
   "impersonation_ended",
   "impersonation_forbidden",
+  // A public form's CAPTCHA token was missing, invalid, spent, or issued for another site or
+  // action (400; apps/api/core/integrations/captcha/base.py `CaptchaFailed`, ADR-0041).
+  "captcha_failed",
   // Synthesised by this client when the request never produced an envelope.
   "network_error",
   "server_error",
