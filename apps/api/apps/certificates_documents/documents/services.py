@@ -1,0 +1,196 @@
+"""Documents before they are issued: preparing a draft, editing it and cancelling it.
+
+Every write to a stored document locks its row first and reads the status, the values and the
+preparers under that lock. `preparer_ids` only grows: nobody in it may approve (decision 6).
+"""
+
+from __future__ import annotations
+
+import copy
+import uuid
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, NamedTuple
+
+from django.db import transaction
+from django.http import Http404
+
+from apps.certificates_documents.documents.rules import assert_subject_eligible
+from apps.certificates_documents.merge.placeholders import MANUAL_KEY
+from apps.certificates_documents.merge.resolve import resolve
+from apps.certificates_documents.models import (
+    DocumentStatus,
+    DocumentTemplate,
+    GeneratedDocument,
+    SubjectType,
+    TemplateStatus,
+)
+from apps.staff_management.models import Staff
+from apps.student_management.models import Student
+from core.api.exceptions import DomainRuleViolation
+from core.rbac.permissions import scope_queryset
+
+if TYPE_CHECKING:
+    from core.rbac.models import User
+
+GENERATE_KEY = "certificates.document.generate"
+STUDENT_VIEW_KEY = "students.student.view"
+STAFF_VIEW_KEY = "staff.staff.view"
+
+_purpose_length = GeneratedDocument._meta.get_field("purpose").max_length
+assert _purpose_length is not None  # a CharField always has one
+MAX_PURPOSE_LENGTH: int = _purpose_length
+
+# `rejected` is final and an issued certificate is revoked instead (decision 9).
+CANCELLABLE_STATUSES = frozenset(
+    {DocumentStatus.DRAFT, DocumentStatus.PENDING_APPROVAL, DocumentStatus.APPROVED}
+)
+
+TEMPLATE_NOT_ACTIVE = "Only an active template can be used."
+SUBJECT_NEEDED = "Choose the person this document is about."
+WRONG_SUBJECT = "This template is not about this kind of person."
+NOT_A_DRAFT = "Only a draft can be edited."
+NOT_CANCELLABLE = "This document can no longer be cancelled."
+REASON_NEEDED = "Say why this document is being cancelled."
+
+
+class Change(NamedTuple):
+    """One document before and after a write, both read under its row lock."""
+
+    before: GeneratedDocument
+    after: GeneratedDocument
+
+
+def find_subject(
+    template: DocumentTemplate,
+    *,
+    student_id: uuid.UUID | None,
+    staff_id: uuid.UUID | None,
+    user: User,
+) -> Student | Staff | None:
+    """The person a template is about, if ``user`` may both see them and prepare their documents.
+
+    Anyone else answers 404, as a person of another school does (ADR-0004).
+    """
+    needed = {SubjectType.STUDENT: "student_id", SubjectType.STAFF: "staff_id"}.get(
+        SubjectType(template.subject_type)
+    )
+    errors = {}
+    for field, value in (("student_id", student_id), ("staff_id", staff_id)):
+        if field == needed and value is None:
+            errors[field] = SUBJECT_NEEDED
+        elif field != needed and value is not None:
+            errors[field] = WRONG_SUBJECT
+    if errors:
+        raise DomainRuleViolation(errors)
+    if needed is None:
+        return None
+
+    if needed == "student_id":
+        rows = Student.objects.alive().filter(pk=student_id)
+        rows = scope_queryset(rows, user, permission=STUDENT_VIEW_KEY)
+        rows = scope_queryset(rows, user, permission=GENERATE_KEY)
+    else:
+        rows = Staff.objects.alive().filter(pk=staff_id)
+        rows = scope_queryset(rows, user, permission=STAFF_VIEW_KEY)
+        rows = scope_queryset(rows, user, permission=GENERATE_KEY)
+    subject = rows.select_related("campus").first()
+    if subject is None:
+        raise Http404
+    return subject
+
+
+@transaction.atomic
+def create_draft(
+    *,
+    template: DocumentTemplate,
+    subject: Student | Staff | None,
+    manual: Mapping[str, str],
+    purpose: str = "",
+    actor_id: uuid.UUID,
+) -> GeneratedDocument:
+    """A draft with its values read from the record now. The caller has scoped `subject`."""
+    if template.status != TemplateStatus.ACTIVE:
+        raise DomainRuleViolation({"document_template_id": TEMPLATE_NOT_ACTIVE})
+    if _subject_type(subject) != template.subject_type:
+        raise DomainRuleViolation({"document_template_id": WRONG_SUBJECT})
+    _assert_purpose_fits(purpose)
+    assert_subject_eligible(template, subject)
+    return GeneratedDocument.objects.create(
+        tenant_id=template.tenant_id,
+        document_template=template,
+        subject_type=template.subject_type,
+        student=subject if isinstance(subject, Student) else None,
+        staff=subject if isinstance(subject, Staff) else None,
+        merge_data=resolve(template=template, subject=subject, manual=manual, purpose=purpose),
+        purpose=purpose,
+        preparer_ids=[actor_id],
+        created_by=actor_id,
+        updated_by=actor_id,
+    )
+
+
+@transaction.atomic
+def update_draft(
+    document: GeneratedDocument,
+    *,
+    manual: Mapping[str, str] | None = None,
+    purpose: str | None = None,
+    actor_id: uuid.UUID,
+) -> Change:
+    """Change the typed values; the record fields are read again from the live record.
+
+    `manual` replaces only the fields it names, and a blank value clears one.
+    """
+    row = _locked(document)
+    before = copy.copy(row)
+    if row.status != DocumentStatus.DRAFT:
+        raise DomainRuleViolation({"status": NOT_A_DRAFT})
+    if purpose is not None:
+        _assert_purpose_fits(purpose)
+        row.purpose = purpose
+    stored = {key: value for key, value in row.merge_data.items() if MANUAL_KEY.fullmatch(key)}
+    row.merge_data = resolve(
+        template=row.document_template,
+        subject=row.student or row.staff,
+        manual={**stored, **(manual or {})},
+        purpose=row.purpose,
+    )
+    if actor_id not in row.preparer_ids:
+        # A new list: `before` shares the old one.
+        row.preparer_ids = [*row.preparer_ids, actor_id]
+    row.updated_by = actor_id
+    row.save(update_fields=["purpose", "merge_data", "preparer_ids", "updated_by", "updated_at"])
+    return Change(before, row)
+
+
+@transaction.atomic
+def cancel(document: GeneratedDocument, *, actor_id: uuid.UUID, reason: str) -> Change:
+    """Drop a document that is not issued yet. Once it was submitted, a reason is required."""
+    row = _locked(document)
+    before = copy.copy(row)
+    if row.status not in CANCELLABLE_STATUSES:
+        raise DomainRuleViolation({"status": NOT_CANCELLABLE})
+    reason = reason.strip()
+    if row.status != DocumentStatus.DRAFT and not reason:
+        raise DomainRuleViolation({"reason": REASON_NEEDED})
+    row.status = DocumentStatus.CANCELLED
+    row.cancel_reason = reason
+    row.updated_by = actor_id
+    row.save(update_fields=["status", "cancel_reason", "updated_by", "updated_at"])
+    return Change(before, row)
+
+
+def _locked(document: GeneratedDocument) -> GeneratedDocument:
+    # No joins: only the document is locked, not its template or student.
+    return GeneratedDocument.objects.alive().select_for_update().get(pk=document.pk)
+
+
+def _subject_type(subject: Student | Staff | None) -> SubjectType:
+    if isinstance(subject, Student):
+        return SubjectType.STUDENT
+    return SubjectType.STAFF if isinstance(subject, Staff) else SubjectType.OTHER
+
+
+def _assert_purpose_fits(purpose: str) -> None:
+    if len(purpose) > MAX_PURPOSE_LENGTH:
+        raise DomainRuleViolation({"purpose": f"Use at most {MAX_PURPOSE_LENGTH} characters."})

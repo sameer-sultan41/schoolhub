@@ -535,6 +535,7 @@ SPECTACULAR_SETTINGS = {
         ),
         "CertificateHeaderAlignEnum": "apps.certificates_documents.rendering.layout.HeaderAlign",
         "CertificateNameSourceEnum": "apps.certificates_documents.rendering.layout.NameSource",
+        "GeneratedDocumentStatusEnum": "apps.certificates_documents.models.DocumentStatus",
     },
 }
 

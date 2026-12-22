@@ -70,7 +70,7 @@ Approvers cannot approve documents they generated (segregation of duties, RBAC �
 ## 6. Sub-features
 
 - **Templates:** merge-field catalog per subject type (e.g. `{{student.full_name}}`, `{{student.admission_no}}`, `{{session.name}}`, `{{tenant.name}}`); free-text fields named `manual.<slug>`; six built-in starters to copy from; versioning (issued documents keep the version they were rendered with; one draft at a time per code and language); preview with sample data; paper size/orientation; multiple language templates per tenant locale.
-- **Generation:** single and bulk generation (e.g. bonafide for a whole section) via background job (api-architecture §2.7); merge-data snapshot stored so re-rendering is reproducible.
+- **Generation:** single and bulk generation (e.g. bonafide for a whole section) via background job (api-architecture §2.7); merge-data snapshot stored so re-rendering is reproducible. A draft can be edited, previewed and cancelled. Record fields always come from the live record; only the template's `manual.<slug>` fields and the purpose are typed.
 - **Approval:** request queue with filters; reject with reason; auto-approval configurable for low-risk categories (bonafide) *(recommendation)*.
 - **Issuance:** serial number format configurable (tokens `{session}`, `{year}` and `{seq}`; blank means `{PREFIX}/{session}/{seq:05d}`, where the prefix is fixed per category); QR code embedding the verification URL; duplicate-copy issuance marked "DUPLICATE" and cross-referenced.
 - **Verification:** rate-limited public endpoint returning issue date, type, holder name (minimal PII), and validity status only.
@@ -116,7 +116,7 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 ## 9. Inputs
 
 - Template editor content (HTML body, merge-field selection, signatory config).
-- Generation requests: template id, subject (student/staff id), optional overrides for free-text fields (e.g. "purpose: visa application").
+- Generation requests: template id, subject (student/staff id), the template's `manual.<slug>` values (500 characters each) and a purpose (300 characters, e.g. "visa application"). A record field cannot be overridden.
 - Bulk-generation selections (class/section/staff filters) — background job.
 - Approval decisions with optional reason.
 - Verification code (public, unauthenticated).
@@ -136,9 +136,11 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 - An approval chain has 1 to 5 steps. A `reports_to` step is accepted on staff templates only.
 - A template code and language can be created once; a change to it is a new version. The code can be used again when every version is out of use.
 - A signature image belongs to a signatory with a fixed name, and must be the caller's own ready `certificates.signature` upload. A signatory filled with the approver's name has no stored signature.
-- Template merge fields must all resolve; unresolved required fields block generation with a field-level error.
-- Transfer certificate: student must have no outstanding fee dues (cross-module check against fees-finance) and enrollment status must be `withdrawn`/`transferred` per student-management *(dues check configurable per tenant)*.
-- One active (non-revoked) certificate per (student, type, session) for uniqueness-sensitive types like transfer certificates. `custom` certificates are told apart by template code instead of type, so two custom templates can both be issued in one session, but two versions or languages of one cannot. Duplicates must be issued as marked duplicate copies.
+- Every required merge field needs a value; one 422 names all that have none, keyed by field. A typed value for a field the template does not declare as `manual.<slug>` is refused.
+- Only an active template can start a document. The subject must be the kind the template is about, and one the caller may both see and prepare documents for; anyone else answers 404. The caller must also be able to open the finished draft.
+- Only a draft can be edited. A draft, a document waiting for approval or an approved one can be cancelled, with a reason once it was submitted. A rejected document is final.
+- Transfer certificate: the student has no active enrolment, and the latest one is `withdrawn`, `transferred_out` or `graduated`. They must also owe no fees: every issued invoice with a balance counts, due yet or not, and a draft invoice does not. The dues check runs only when `tc_requires_clear_dues` is on and the fees module is enabled, and its error never names the amount.
+- One active (non-revoked) certificate per (student, type, session) for uniqueness-sensitive types like transfer certificates. `custom` certificates are told apart by template code instead of type, so two custom templates can both be issued in one session, but two versions or languages of one cannot. The session is that of the student's active enrolment, else of the latest one. The rule is checked when a draft is made, for templates with `one_per_session`. Duplicates must be issued as marked duplicate copies.
 - Serial format: `{seq}` is required and can be padded to 12 digits at most. The longest serial it is expected to make must fit in 60 characters, counting a session as `2026-2027` and a sequence of 999,999. A session name can be longer than that, so issue checks the finished serial again.
 - Serial numbers are tenant-unique and gapless per sequence; verification codes globally unique and unguessable (≥ 128-bit random).
 - Approver ≠ generator; revocation requires a non-empty reason.
@@ -188,7 +190,8 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - `GET/POST /api/v1/document-templates` · `GET/PATCH/DELETE /api/v1/document-templates/{id}` (PATCH edits a draft; DELETE deactivates)
 - `POST /api/v1/document-templates/{id}:activate` · `POST /api/v1/document-templates/{id}:new-version` · `POST /api/v1/document-templates/{id}:preview` (a PDF with sample data; stored signatures print only for a holder of `certificates.template.update`)
 - `GET /api/v1/document-templates/approver-roles` · `GET /api/v1/certificate-merge-fields` · `GET /api/v1/document-template-starters`
-- `GET/POST /api/v1/generated-documents` (POST = generate; bulk generation returns `202` + job) · `GET /api/v1/generated-documents/{id}`
+- `GET/POST /api/v1/generated-documents` (POST = generate; bulk generation returns `202` + job; filters: `status`, `subject_type`, `category`, `document_template_id`, `student_id`, `staff_id`, `search`) · `GET/PATCH /api/v1/generated-documents/{id}` (PATCH edits a draft's typed values and reads the record again)
+- `GET /api/v1/generated-documents/{id}:preview` (a PDF marked as a draft; stored signatures print only for a holder of `certificates.template.update`) · `POST /api/v1/generated-documents/{id}:cancel`
 - `POST /api/v1/generated-documents/{id}:submit-for-approval` · `POST /api/v1/generated-documents/{id}:approve` · `POST /api/v1/generated-documents/{id}:reject`
 - `GET /api/v1/issued-certificates` (filters: `type`, `student`, `staff`, `issued_at__gte`) · `POST /api/v1/generated-documents/{id}:issue` · `POST /api/v1/issued-certificates/{id}:revoke`
 - `GET /api/v1/public/certificates:verify?code=…` — unauthenticated, rate-limited, minimal-PII response.
@@ -232,4 +235,16 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **A missing image prints as a blank space** and logs a warning; it does not stop the document.
 - **A preview shows a stored signature only to a holder of `certificates.template.update`.** Anyone else with the view key gets a "Signature on file" box in its place.
 - **Audited:** create, edit, activate, supersede and deactivate.
-- **Not built yet:** generation, approval, issue, revocation, the public check and the dashboard.
+- **Not built yet:** bulk generation, portal requests, approval, issue, revocation, the public check and the dashboard.
+
+### Drafts
+
+- **Code:** `documents/` (endpoints, services, `rules.py` for eligibility) and `merge/resolve.py` (values from the record). Dues come from `fees_finance.services.student_dues`.
+- **Which enrolment:** class, section, roll number and session come from the active enrolment, else the latest one. A staff letter or a document about nobody uses the current session.
+- **Parents** come from live guardian links to live guardians; the primary guardian is used when two share a relationship.
+- **Leaving date** is the enrolment's end date, else the effective date of the latest completed outgoing transfer. It is blank while the student is enrolled.
+- **`document.date` is never stored** in `merge_data`: a preview prints today at the school.
+- **An edit reads the record again** but does not repeat the eligibility checks or ask for the template to be still active. Eligibility is checked when the draft is made and must be checked again at submit and issue.
+- **Each write locks the document** and reads its status, values and preparers under that lock, so two people editing at once both stay in `preparer_ids`.
+- **A class teacher prepares for current students of their own section only.** They cannot reach a student who has left, so transfer certificates need a campus or school-wide role. They cannot write staff letters either: `assigned` never matches a staff document (entity doc), so they could not open one again. A document about nobody needs a school-wide role for the same reason.
+- **Audited:** create, edit and cancel.

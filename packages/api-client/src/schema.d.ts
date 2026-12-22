@@ -2924,6 +2924,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/generated-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Record scope comes from the document's student or staff member (`SubjectScopedModel`). */
+        get: operations["generated_documents_list"];
+        put?: never;
+        /**
+         * Prepare a document from the live record
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Record scope comes from the document's student or staff member (`SubjectScopedModel`). */
+        get: operations["generated_documents_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a draft and read its record again
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        patch: operations["generated_documents_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a document that is not issued yet
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Render a document as a PDF marked as a draft
+         * @description Whatever its status, this copy is marked as a draft and carries no serial number.
+         */
+        get: operations["generated_documents_:preview_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/grading-scales": {
         parameters: {
             query?: never;
@@ -12060,6 +12142,95 @@ export interface components {
             /** Format: uuid */
             term?: string | null;
         };
+        /** @description One document. The queryset joins its template, student and staff member. */
+        GeneratedDocument: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly document_template_id: string;
+            readonly template_name: string;
+            readonly template_code: string;
+            readonly category: components["schemas"]["CertificateCategoryEnum"];
+            readonly subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            /** Format: uuid */
+            readonly student_id: string | null;
+            /** Format: uuid */
+            readonly staff_id: string | null;
+            /** @description Blank for a document about neither a student nor a staff member. */
+            readonly subject_name: string;
+            readonly purpose: string;
+            readonly status: components["schemas"]["GeneratedDocumentStatusEnum"];
+            readonly rejection_reason: string;
+            /** @description Required once the document was submitted. */
+            readonly cancel_reason: string;
+            /** @description The value of each merge field. The document's date is set when it is issued. */
+            readonly merge_data: {
+                [key: string]: string;
+            };
+            /** @description users(id) of everyone who created or edited it; append-only. */
+            readonly preparer_ids: string[];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        GeneratedDocumentCancel: {
+            /**
+             * @description Required once the document was sent for approval.
+             * @default
+             */
+            reason: string;
+        };
+        /** @description `student_id` for a student template, `staff_id` for a staff one, neither for any other. */
+        GeneratedDocumentCreate: {
+            purpose?: string;
+            /** @description Values of the template's manual fields, by key, such as manual.conduct. */
+            manual?: {
+                [key: string]: string;
+            };
+            /** Format: uuid */
+            document_template_id: string;
+            /** Format: uuid */
+            student_id?: string | null;
+            /** Format: uuid */
+            staff_id?: string | null;
+        };
+        /** @description A list row: everything but the printed values, which hold personal details. */
+        GeneratedDocumentList: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly document_template_id: string;
+            readonly template_name: string;
+            readonly template_code: string;
+            readonly category: components["schemas"]["CertificateCategoryEnum"];
+            readonly subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            /** Format: uuid */
+            readonly student_id: string | null;
+            /** Format: uuid */
+            readonly staff_id: string | null;
+            /** @description Blank for a document about neither a student nor a staff member. */
+            readonly subject_name: string;
+            readonly purpose: string;
+            readonly status: components["schemas"]["GeneratedDocumentStatusEnum"];
+            readonly rejection_reason: string;
+            /** @description Required once the document was submitted. */
+            readonly cancel_reason: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `draft` - Draft
+         *     * `pending_approval` - Pending approval
+         *     * `approved` - Approved
+         *     * `rejected` - Rejected
+         *     * `cancelled` - Cancelled
+         *     * `issued` - Issued
+         * @enum {string}
+         */
+        GeneratedDocumentStatusEnum: "draft" | "pending_approval" | "approved" | "rejected" | "cancelled" | "issued";
         /**
          * @description `grade_bands` — one band of a grading scale (§5.5).
          *
@@ -14040,6 +14211,17 @@ export interface components {
                 };
             };
         };
+        PaginatedGeneratedDocumentListList: {
+            data?: components["schemas"]["GeneratedDocumentList"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedGradingScaleList: {
             data?: components["schemas"]["GradingScale"][];
             meta?: {
@@ -15279,6 +15461,14 @@ export interface components {
             embed_url?: string;
             caption?: string;
             alt_text?: string;
+        };
+        /** @description `manual` changes only the fields it names; a blank value clears one. */
+        PatchedGeneratedDocumentUpdate: {
+            purpose?: string;
+            /** @description Values of the template's manual fields, by key, such as manual.conduct. */
+            manual?: {
+                [key: string]: string;
+            };
         };
         /**
          * @description `grade_bands` — one band of a grading scale (§5.5).
@@ -24617,6 +24807,179 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GatewayReconciliationIssue"];
+                };
+            };
+        };
+    };
+    generated_documents_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `bonafide` - Bonafide certificate
+                 *     * `transfer_certificate` - Transfer certificate
+                 *     * `character_certificate` - Character certificate
+                 *     * `staff_experience_letter` - Experience letter
+                 *     * `staff_appointment_letter` - Appointment letter
+                 *     * `staff_noc` - No objection certificate
+                 *     * `custom` - Custom
+                 */
+                category?: "bonafide" | "character_certificate" | "custom" | "staff_appointment_letter" | "staff_experience_letter" | "staff_noc" | "transfer_certificate";
+                document_template_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                staff_id?: string;
+                /**
+                 * @description * `draft` - Draft
+                 *     * `pending_approval` - Pending approval
+                 *     * `approved` - Approved
+                 *     * `rejected` - Rejected
+                 *     * `cancelled` - Cancelled
+                 *     * `issued` - Issued
+                 */
+                status?: "approved" | "cancelled" | "draft" | "issued" | "pending_approval" | "rejected";
+                student_id?: string;
+                /**
+                 * @description * `student` - Student
+                 *     * `staff` - Staff
+                 *     * `other` - Other
+                 */
+                subject_type?: "other" | "staff" | "student";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedGeneratedDocumentListList"];
+                };
+            };
+        };
+    };
+    generated_documents_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeneratedDocumentCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    generated_documents_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this generated document. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    generated_documents_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this generated document. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedGeneratedDocumentUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "generated_documents_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GeneratedDocumentCancel"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "generated_documents_:preview_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };

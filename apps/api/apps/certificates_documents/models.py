@@ -320,7 +320,7 @@ class CertificateApproval(TenantOwnedModel):
 
 
 # The certificates that hold a student's one place per session.
-_HOLDS_THE_SESSION = Q(
+HOLDS_THE_SESSION = Q(
     one_per_session=True,
     student__isnull=False,
     status=CertificateStatus.ISSUED,
@@ -417,14 +417,14 @@ class IssuedCertificate(SubjectScopedModel):
             models.UniqueConstraint(
                 fields=["tenant", "student", "certificate_type", "academic_session"],
                 name="issued_certificates_one_active",
-                condition=_HOLDS_THE_SESSION & ~Q(certificate_type=TemplateCategory.CUSTOM),
+                condition=HOLDS_THE_SESSION & ~Q(certificate_type=TemplateCategory.CUSTOM),
                 nulls_distinct=False,
             ),
             # A school's custom templates share one type, so their code tells them apart.
             models.UniqueConstraint(
                 fields=["tenant", "student", "template_code", "academic_session"],
                 name="issued_certificates_one_active_custom",
-                condition=_HOLDS_THE_SESSION & Q(certificate_type=TemplateCategory.CUSTOM),
+                condition=HOLDS_THE_SESSION & Q(certificate_type=TemplateCategory.CUSTOM),
                 nulls_distinct=False,
             ),
         ]
