@@ -107,6 +107,7 @@ locals {
       WEBSITE_MACHINE_TOKENS       = var.website_machine_tokens_arn
       WEBSITE_REVALIDATE_SECRET    = var.website_revalidate_secret_arn
       DASHBOARD_CLIENT_IP_SECRETS  = var.dashboard_client_ip_secrets_arn
+      TURNSTILE_SECRET_KEY         = var.turnstile_secret_key_arn
     },
     var.sentry_dsn_arn != "" ? { SENTRY_DSN = var.sentry_dsn_arn } : {},
   )

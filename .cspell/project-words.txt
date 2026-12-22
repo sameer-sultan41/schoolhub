@@ -422,3 +422,9 @@ otpauth
 timecode
 unskip
 unskipped
+prereqs
+remoteip
+siteverify
+hcaptcha
+tftests
+tstzrange

@@ -108,6 +108,46 @@ describe("MENU_SIDEBAR's Website group", () => {
   });
 });
 
+describe("MENU_SIDEBAR's Admissions group", () => {
+  const admissionsGroup = (menu: MenuConfig) => menu.find((item) => item.title === "Admissions");
+
+  it("menu shows Admissions only with an admissions.* key", () => {
+    const withKey = filterMenuByAccess(MENU_SIDEBAR, buildUser(["admissions.campaign.view"]));
+    const withoutKey = filterMenuByAccess(
+      MENU_SIDEBAR,
+      buildUser(["fees.invoice.view", "timetable.timetable.view"]),
+    );
+
+    expect(admissionsGroup(withKey)?.children?.map((child) => [child.title, child.path])).toEqual([
+      ["Campaigns", Paths.ADMISSIONS_CAMPAIGNS],
+    ]);
+    expect(admissionsGroup(withoutKey)).toBeUndefined();
+    expect(admissionsGroup(filterMenuByAccess(MENU_SIDEBAR, undefined))).toBeUndefined();
+  });
+
+  it("gives the front desk Enquiries and Leads, without Campaigns", () => {
+    const reception = filterMenuByAccess(
+      MENU_SIDEBAR,
+      buildUser(["admissions.enquiry.view", "admissions.lead.view"]),
+    );
+
+    expect(admissionsGroup(reception)?.children?.map((child) => [child.title, child.path])).toEqual(
+      [
+        ["Enquiries", Paths.ADMISSIONS_ENQUIRIES],
+        ["Leads", Paths.ADMISSIONS_LEADS],
+      ],
+    );
+  });
+
+  it("lists Applications for a holder of application.view", () => {
+    const admissions = filterMenuByAccess(MENU_SIDEBAR, buildUser(["admissions.application.view"]));
+
+    expect(
+      admissionsGroup(admissions)?.children?.map((child) => [child.title, child.path]),
+    ).toEqual([["Applications", Paths.ADMISSIONS_APPLICATIONS]]);
+  });
+});
+
 describe("MENU_SIDEBAR's HR group", () => {
   const hrGroup = (menu: MenuConfig) => menu.find((item) => item.title === "HR");
 

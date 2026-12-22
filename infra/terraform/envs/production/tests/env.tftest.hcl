@@ -118,6 +118,7 @@ variables {
   dashboard_client_ip_secrets_arn  = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/dashboard/client-ip-secrets-AbCdEf"
   website_machine_token_arn        = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/website/machine-token-AbCdEf"
   website_revalidate_secret_arn    = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/website/revalidate-secret-AbCdEf"
+  turnstile_secret_key_arn         = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/turnstile/secret-key-AbCdEf"
   app_database_url_arn             = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/db/app-url-AbCdEf"
   migrator_database_url_arn        = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/db/migrator-url-AbCdEf"
   db_role_password_arns = {
