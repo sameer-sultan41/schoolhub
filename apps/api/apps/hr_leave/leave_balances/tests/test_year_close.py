@@ -374,6 +374,52 @@ class SweepTests(YearCloseTestCase):
         (new,) = self.next_balances()
         self.assertEqual(new.carried_forward_days, Decimal("5.0"))
 
+    def a_policy_from_august(self) -> LeaveBalance:
+        """The ended year's policy stops at its end; the next one starts on 1 August 2026.
+
+        At 02:00 on 1 August in Karachi the UTC date is 31 July, when no policy covers the
+        person, so a close on the UTC date writes no next-year balance.
+        """
+        with tenant_context(self.tenant.id):
+            ended = LeavePolicyFactory(
+                tenant=self.tenant,
+                leave_type=self.leave_type,
+                carry_forward_max_days=Decimal("5.0"),
+                effective_to=datetime.date(2026, 6, 30),
+            )
+            LeavePolicyFactory(
+                tenant=self.tenant,
+                leave_type=self.leave_type,
+                annual_quota_days=Decimal("12.0"),
+                effective_from=datetime.date(2026, 8, 1),
+            )
+        return self.make_balance(ended, used_days=Decimal("4.0"))
+
+    def test_close_year_without_today_resolves_the_policy_on_the_school_date(self) -> None:
+        self.a_policy_from_august()
+
+        with self.school_clock(datetime.datetime(2026, 8, 1, 2, 0, tzinfo=KARACHI)):
+            result = self.close()
+
+        self.assertEqual(result.closed, 1)
+        self.assertEqual(len(self.next_balances()), 1)
+
+    def test_a_late_close_without_today_resolves_the_policy_on_the_school_date(self) -> None:
+        """`close_year_for_balance` with no ``today`` is the `:year-close` task path."""
+        old = self.a_policy_from_august()
+
+        with (
+            self.school_clock(datetime.datetime(2026, 8, 1, 2, 0, tzinfo=KARACHI)),
+            tenant_context(self.tenant.id),
+            transaction.atomic(),
+        ):
+            result = close_year_for_balance(
+                balance=LeaveBalance.objects.get(pk=old.pk), actor_id=None
+            )
+
+        self.assertEqual(result.closed, 1)
+        self.assertEqual(len(self.next_balances()), 1)
+
     def test_sweep_ignores_a_year_that_has_not_ended(self) -> None:
         self.make_balance(self.make_policy(), year=NEXT_YEAR, used_days=Decimal("4.0"))
 

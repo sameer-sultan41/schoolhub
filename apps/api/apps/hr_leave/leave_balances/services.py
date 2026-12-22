@@ -21,11 +21,12 @@ from django.utils import timezone
 from apps.attendance.models import LeaveAppliesTo, LeaveBalance, LeavePolicy, LeaveType
 from apps.hr_leave.leave_balances.accrual import STEP, accrued_days
 from apps.hr_leave.leave_policies.services import resolve_policy
-from apps.hr_leave.leave_year import LeaveYear, leave_year_for, school_today
+from apps.hr_leave.leave_year import LeaveYear, leave_year_for
 from apps.hr_leave.locks import staff_leave_lock
 from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES, Staff
 from core.api.exceptions import DomainRuleViolation
 from core.tenancy.context import tenant_atomic
+from core.tenancy.dates import local_date_for
 
 # The widest signed adjustment that still fits NUMERIC(5,1) once the accrued days are added.
 MAX_ADJUSTMENT_DAYS = Decimal("999.9")
@@ -110,7 +111,7 @@ def get_or_open_balance(
     Call inside `staff_leave_lock`. Raises `DomainRuleViolation` when no policy covers the
     person for the type (the type has nothing to open a balance against).
     """
-    on = accrual_date(year, as_of or school_today(staff.tenant_id))
+    on = accrual_date(year, as_of or local_date_for(staff.tenant_id))
     policy = resolve_policy(staff=staff, leave_type=leave_type, on=on)
     balance, _ = LeaveBalance.objects.alive().get_or_create(
         staff=staff,
@@ -167,7 +168,7 @@ def adjust_balance(
         locked.refresh_from_db()
         as_of = accrual_date(
             LeaveYear(locked.period_start, locked.period_end),
-            today or school_today(locked.tenant_id),
+            today or local_date_for(locked.tenant_id),
         )
         return recompute_entitlement(
             locked, staff=staff, as_of=as_of, actor_id=actor.pk, keep_policy_if_none=True
@@ -183,7 +184,7 @@ def accrue_tenant_balances(*, tenant_id: uuid.UUID, today: datetime.date | None 
     is skipped. Returns the number of balances touched. The caller binds no tenant and opens
     no transaction.
     """
-    today = today or school_today(tenant_id)
+    today = today or local_date_for(tenant_id)
     with tenant_atomic(tenant_id):
         try:
             year = leave_year_for(today)

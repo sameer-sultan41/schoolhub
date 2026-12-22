@@ -176,6 +176,7 @@ class StaffLeaveRequestViewSet(
             approve=approve,
             actor_id=request.user.pk,
             note=body.validated_data.get("note"),
+            today=request.tenant.local_date(),
         )
         after = self._body(decided)
         record_audit(
@@ -198,6 +199,7 @@ class StaffLeaveRequestViewSet(
             approve=body.validated_data["approve"],
             actor_id=request.user.pk,
             note=body.validated_data["note"],
+            today=request.tenant.local_date(),
             as_admin=True,
         )
         after = self._body(decided)
@@ -215,7 +217,9 @@ class StaffLeaveRequestViewSet(
         if not own and not self.holds_key_for_row(request.user, MANAGE_KEY, leave_request):
             raise PermissionDenied("Only the requester or HR may cancel this request.")
         before = self.get_serializer(leave_request).data
-        cancelled = services.cancel_staff_leave(request=leave_request, actor_id=request.user.pk)
+        cancelled = services.cancel_staff_leave(
+            request=leave_request, actor_id=request.user.pk, today=request.tenant.local_date()
+        )
         after = self._body(cancelled)
         record_audit(request, "cancel", cancelled, before=before, after=after)
         return ActionResponse.ok(after, message="Leave request cancelled.")
@@ -256,7 +260,10 @@ class StaffLeaveRequestViewSet(
         body.is_valid(raise_exception=True)
         reason = body.validated_data["reason"]
         revoked = services.revoke_staff_leave(
-            request=leave_request, actor_id=request.user.pk, reason=reason
+            request=leave_request,
+            actor_id=request.user.pk,
+            reason=reason,
+            today=request.tenant.local_date(),
         )
         after = self._body(revoked.request)
         record_audit(
@@ -316,7 +323,10 @@ class StaffLeaveRequestViewSet(
         outcomes = {
             row["id"]: row
             for row in services.bulk_approve(
-                requests=found, actor_id=request.user.pk, note=body.validated_data.get("note")
+                requests=found,
+                actor_id=request.user.pk,
+                note=body.validated_data.get("note"),
+                today=request.tenant.local_date(),
             )
         }
         note = body.validated_data.get("note")
