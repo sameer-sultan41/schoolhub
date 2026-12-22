@@ -32,8 +32,10 @@ from apps.admissions.tests.factories import (
     ApplicationFactory,
     ClassFactory,
     TenantFactory,
+    enable_feature,
 )
 from apps.admissions.tests.races import LOCK_WAIT_SECONDS, ContenderPid, wait_until_blocked
+from apps.admissions.views import FEATURE
 from core.tenancy.context import tenant_atomic
 
 
@@ -150,6 +152,7 @@ class OfferLapseConfirmRaceTests(TransactionTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.tenant = TenantFactory()
+        enable_feature(self.tenant, FEATURE)
         with tenant_atomic(self.tenant.id):
             school_class = ClassFactory(tenant=self.tenant)
             campaign = AdmissionCampaignFactory(
