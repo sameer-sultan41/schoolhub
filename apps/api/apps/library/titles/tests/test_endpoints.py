@@ -64,7 +64,7 @@ class BookTitleTestCase(LibraryAPITestCase):
         body = {"title": "Physics", "authors": "R. Khan", **body}
         return self.client.post(TITLES, body, format="json")
 
-    def patch(self, title, **body):
+    def patch(self, title, /, **body):
         return self.client.patch(detail(title), body, format="json")
 
     def listed(self, **query) -> list[str]:

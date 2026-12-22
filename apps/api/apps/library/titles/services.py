@@ -94,7 +94,7 @@ def create_title(**fields) -> BookTitle:
         return BookTitle.objects.create(**fields)
 
 
-def update_title(title: BookTitle, **fields) -> BookTitle:
+def update_title(title: BookTitle, /, **fields) -> BookTitle:
     category = fields.get("book_category")
     if category is not None and category.pk != title.book_category_id:
         lock_category(category, field="book_category_id")
