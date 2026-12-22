@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from unittest import mock
 
 from apps.certificates_documents.approvals.eligibility import APPROVE_KEY
@@ -82,6 +83,30 @@ class ApproverNoticeTests(NoticeTestCase):
 
         self.assertEqual(self.told(), {chosen.pk})
         self.assertNotEqual(holder.pk, chosen.pk)
+
+    def test_a_new_assignee_who_was_told_before_is_told_again(self) -> None:
+        first, second, third = (self.approver() for _ in range(3))
+        document = self.document()
+        self.commit(lambda: self.submit(document))
+        self.assertEqual(self.told(), {first.pk, second.pk, third.pk})
+
+        self.commit(lambda: self.reassign(document, second))
+        self.assertEqual(self.notice_counts(), {first.pk: 1, second.pk: 2, third.pk: 1})
+        self.deliver(notify_certificate_approvers, document)
+
+        self.assertEqual(self.notice_counts(), {first.pk: 1, second.pk: 2, third.pk: 1})
+
+    def test_a_step_given_back_tells_its_first_assignee_again(self) -> None:
+        first, second = self.approver(), self.approver()
+        document = self.pending()
+
+        for assignee in (first, second, first):
+            self.commit(lambda to=assignee: self.reassign(document, to))
+
+        self.assertEqual(self.notice_counts(), {first.pk: 2, second.pk: 1})
+
+    def notice_counts(self) -> Counter:
+        return Counter(notice.user_id for notice in self.notices(REQUEST_SUBMITTED))
 
     def test_a_second_delivery_tells_nobody_again(self) -> None:
         approver = self.approver()

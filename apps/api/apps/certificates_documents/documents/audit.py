@@ -8,11 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from apps.certificates_documents.models import (
-    ApprovalStepDecision,
-    CertificateApproval,
-    GeneratedDocument,
-)
+from apps.certificates_documents.approvals.steps import skipped_levels
+from apps.certificates_documents.models import CertificateApproval, GeneratedDocument
 
 
 def document_state(document: GeneratedDocument) -> dict[str, Any]:
@@ -43,8 +40,12 @@ def cancelled_state(document: GeneratedDocument) -> dict[str, Any]:
 
 
 def submitted_state(before: GeneratedDocument, after: GeneratedDocument) -> dict[str, Any]:
-    """An approval nobody gave shows as `approved` with no steps."""
-    return {**edited_state(before, after), "steps": after.approvals.count()}
+    """The levels skipped at once show too; an approval nobody gave has no steps."""
+    return {
+        **edited_state(before, after),
+        "steps": after.approvals.count(),
+        "skipped_levels": skipped_levels(after),
+    }
 
 
 def decided_state(document: GeneratedDocument, step: CertificateApproval) -> dict[str, Any]:
@@ -54,11 +55,7 @@ def decided_state(document: GeneratedDocument, step: CertificateApproval) -> dic
         "level": step.level,
         "decision": step.decision,
         "note_given": bool(step.note),
-        "skipped_levels": [
-            other.level
-            for other in document.approvals.all()
-            if other.decision == ApprovalStepDecision.SKIPPED
-        ],
+        "skipped_levels": skipped_levels(document),
     }
 
 

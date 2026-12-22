@@ -15,7 +15,7 @@ from apps.certificates_documents.approvals.tests.base import (
     ApprovalAPITestCase,
     role_step,
 )
-from apps.certificates_documents.documents.tests.base import VIEW
+from apps.certificates_documents.documents.tests.base import DOCUMENTS, VIEW
 from apps.certificates_documents.models import ApprovalStepDecision, DocumentStatus
 from apps.certificates_documents.tests.factories import CampusFactory, UserFactory, grant
 from apps.staff_management.models import EmploymentStatus
@@ -150,6 +150,27 @@ class ScopeTests(StepTestCase):
         document = self.document()
 
         self.assert_refused_because(self.submit(document), "status", NOBODY_CAN_APPROVE)
+
+    def test_a_view_key_for_one_campus_adds_to_what_the_approve_key_shows(self) -> None:
+        self.approver()
+        for name, campus, status, outcome in (
+            ("outside it", self.elsewhere, 404, "not_found"),
+            ("inside it", self.campus, 422, "refused"),
+        ):
+            with self.subTest(name):
+                approver = self.approver()
+                grant(approver, VIEW, scope=RecordScope.CAMPUS, scope_ref=campus.pk)
+                document = self.pending(ANY, ANY)
+
+                self.assert_ok(self.approve(document, approver))
+
+                # Nothing is left for them to decide, so only the view key can show it.
+                self.assertEqual(self.approve(document, approver).status_code, status)
+                response = self.bearer_client(approver).post(
+                    f"{DOCUMENTS}:bulk-approve", {"ids": [str(document.pk)]}, format="json"
+                )
+                (row,) = self.assert_ok(response)["results"]
+                self.assertEqual(row["outcome"], outcome)
 
     def test_a_student_or_guardian_holding_the_key_does_not_count(self) -> None:
         self.approver(is_restricted_principal=True)

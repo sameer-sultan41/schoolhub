@@ -9,38 +9,38 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterator
 
-from django.db.models import QuerySet
 from django.utils import timezone
 
-from apps.certificates_documents.approvals.eligibility import (
-    APPROVE_KEY,
-    assignee_refusal,
-    step_refusal,
-)
+from apps.certificates_documents.approvals.directory import ApproverDirectory
+from apps.certificates_documents.approvals.eligibility import assignee_refusal, step_refusal
 from apps.certificates_documents.models import (
     ApprovalStepDecision,
     CertificateApproval,
     GeneratedDocument,
 )
 from apps.staff_management.models import EmploymentStatus, Staff
-from core.approvals.chain import STEP_REPORTS_TO, STEP_ROLE
-from core.rbac.models import User, UserRole
-from core.rbac.permissions import holders_of_permission, live_restricted_role_assignments
+from core.approvals.chain import STEP_REPORTS_TO
+from core.rbac.models import User
 
 SKIPPED_NOTE = "Skipped: no one could decide this step."
 
 
-def approve_key_holders(tenant_id: uuid.UUID) -> QuerySet[User]:
-    """Users the approve routes let in; they refuse every student and guardian."""
-    return (
-        holders_of_permission(APPROVE_KEY, tenant_id=tenant_id)
-        .exclude(pk__in=live_restricted_role_assignments().values("user_id"))
-        .order_by("first_name", "last_name", "pk")
-    )
+def skipped_levels(document: GeneratedDocument) -> list[int]:
+    """Levels passed over because nobody could decide them, not those closed with the document."""
+    return [
+        step.level
+        for step in document.approvals.all()
+        if step.decision == ApprovalStepDecision.SKIPPED and step.note == SKIPPED_NOTE
+    ]
 
 
-def manager_user_id(document: GeneratedDocument) -> uuid.UUID | None:
-    """The user of the staff member's manager now, read fresh; the manager must be employed."""
+def manager_user_id(step: CertificateApproval, document: GeneratedDocument) -> uuid.UUID | None:
+    """The user a `reports_to` step goes to now: the staff member's manager, who must be employed.
+
+    Read fresh; None for any other kind of step.
+    """
+    if step.step_kind != STEP_REPORTS_TO:
+        return None
     manager_id = (
         Staff.objects.alive().filter(pk=document.staff_id).values_list("reports_to_id", flat=True)
     ).first()
@@ -56,23 +56,28 @@ def manager_user_id(document: GeneratedDocument) -> uuid.UUID | None:
 
 def eligible_user_ids(step: CertificateApproval, document: GeneratedDocument) -> list[uuid.UUID]:
     """Everyone who can decide ``step`` now."""
-    return list(_who_can_decide(step, document))
+    return list(_who_can_decide(step, document, ApproverDirectory(document.tenant_id)))
 
 
 def eligible_approvers(step: CertificateApproval, document: GeneratedDocument) -> list[User]:
     """Everyone ``step`` may be given to, whatever role it asks for."""
+    directory = ApproverDirectory(document.tenant_id)
+    manager_id = manager_user_id(step, document)
     return [
         user
-        for user in approve_key_holders(document.tenant_id)
-        if assignee_refusal(step, document, user.pk) is None
+        for user in directory.holders.values()
+        if assignee_refusal(step, document, directory.approver(user.pk), manager_id=manager_id)
+        is None
     ]
 
 
-def enter_step(step: CertificateApproval, document: GeneratedDocument) -> bool:
+def enter_step(
+    step: CertificateApproval, document: GeneratedDocument, directory: ApproverDirectory
+) -> bool:
     """Assign a `reports_to` step to the manager; skip any step nobody can decide."""
-    if step.step_kind == STEP_REPORTS_TO and step.assignee_user_id is None:
-        step.assignee_user_id = manager_user_id(document)
-    if next(_who_can_decide(step, document), None) is not None:
+    if step.assignee_user_id is None:
+        step.assignee_user_id = manager_user_id(step, document)
+    if next(_who_can_decide(step, document, directory), None) is not None:
         step.save(update_fields=["assignee_user_id", "updated_at"])
         return True
     if step.step_kind == STEP_REPORTS_TO:
@@ -84,28 +89,19 @@ def enter_step(step: CertificateApproval, document: GeneratedDocument) -> bool:
     return False
 
 
-def advance(document: GeneratedDocument) -> CertificateApproval | None:
+def advance(
+    document: GeneratedDocument, directory: ApproverDirectory
+) -> CertificateApproval | None:
     """Enter the waiting steps in order until somebody can decide one; None when nobody can."""
     for step in document.approvals.all():
-        if step.decision == ApprovalStepDecision.PENDING and enter_step(step, document):
+        if step.decision == ApprovalStepDecision.PENDING and enter_step(step, document, directory):
             return step
     return None
 
 
-def _who_can_decide(step: CertificateApproval, document: GeneratedDocument) -> Iterator[uuid.UUID]:
-    holders = approve_key_holders(document.tenant_id)
-    if step.assignee_user_id is not None:
-        holders = holders.filter(pk=step.assignee_user_id)
-    elif step.step_kind == STEP_REPORTS_TO:
-        return
-    elif step.step_kind == STEP_ROLE:
-        holders = holders.filter(
-            pk__in=UserRole.objects.filter(
-                role_id=step.assignee_role_id,
-                deleted_at__isnull=True,
-                role__deleted_at__isnull=True,
-            ).values("user_id")
-        )
-    for user_id in holders.values_list("pk", flat=True):
-        if step_refusal(step, document, user_id) is None:
+def _who_can_decide(
+    step: CertificateApproval, document: GeneratedDocument, directory: ApproverDirectory
+) -> Iterator[uuid.UUID]:
+    for user_id in directory.holders:
+        if step_refusal(step, document, user_id, approver=directory.approver(user_id)) is None:
             yield user_id

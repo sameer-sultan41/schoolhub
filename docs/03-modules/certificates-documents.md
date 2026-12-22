@@ -43,7 +43,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `certificates.template.delete` | Deactivate templates (the row stays, because issued documents point at it) | `school_admin` |
 | `certificates.document.generate` | Render a document draft from a template | `school_admin`, `hr_staff`, `class_teacher` |
 | `certificates.document.view` | View generated documents (record-level scope applies) | `school_admin`, `hr_staff`, `principal`, `class_teacher` |
-| `certificates.document.reassign` | Reassign or skip a stuck approval step | `school_admin` |
+| `certificates.document.reassign` | Reassign a stuck approval step | `school_admin` |
 | `certificates.certificate.request` | Request a certificate (scope `own`) | `student`, `guardian` |
 | `certificates.certificate.approve` | Approve/reject pending issuance | `principal`, `school_admin` |
 | `certificates.certificate.issue` | Issue an approved certificate (assign serial) | `school_admin` |
@@ -109,7 +109,7 @@ Steps: (1) requester (staff with `document.generate`, or student/guardian with `
 - **Who never can:** anyone who prepared, edited or submitted the document, and the person it is about. One person decides at most one step.
 - **A step nobody can decide is skipped** when it becomes current. If that leaves no step at submission, the submission is refused with 422 and nothing changes. If it leaves no step after a real approval, the document is approved in the name of that last approver.
 - **Reject** is final and needs a reason, which the family can read in the portal.
-- **Reassign** (`certificates.document.reassign`) gives the current step to one person who can decide it, whatever role the step asked for. It is the way out when an approver is away or leaves.
+- **Reassign** (`certificates.document.reassign`) gives the current step to one person who can decide it, whatever role the step asked for. For a `reports_to` step, the staff member's manager now may have the approve key for another campus; anyone else's key must reach the document's campus. It is the way out when an approver is away or leaves.
 - **Cancel** closes the steps still open.
 
 ### 7.2 Template lifecycle
@@ -166,7 +166,7 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 | Event | Recipients | Channels | Template ref |
 | ----- | ---------- | -------- | ------------ |
 | Certificate request submitted | Staff whose `certificates.document.view` and `certificates.document.generate` both reach the student | In-app, email | `certificates.request-received` |
-| Approval step waiting (at submission, when a step becomes current, on reassignment) | Everyone who can decide that step now; after a reassignment, the new assignee | In-app, email | `certificates.request-submitted` |
+| Approval step waiting (at submission, when a step becomes current, on reassignment) | Everyone who can decide that step now; after a reassignment, the new assignee, even if told before | In-app, email | `certificates.request-submitted` |
 | Request approved & issued | Requester; guardian/student subject | In-app, email, SMS | `crt-issued` |
 | Request rejected | The document's preparers, and the portal requester, who can still open it | In-app, email | `certificates.rejected` |
 | Certificate revoked | Subject (student/guardian or staff) | In-app, email | `crt-revoked` |
@@ -287,7 +287,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **The current step** is the lowest `pending` step of a document waiting for approval. Rejecting or cancelling marks the steps left as `skipped`, so none still looks open.
 - **Each write locks the document** and checks that its current step is the one the caller loaded. Of two decisions made at once, the second gets a 422.
 - **A manager without the approve key** cannot use the approve route, so a `reports_to` step for them is skipped instead of leaving the document stuck. HR leave differs: its route also admits staff without that key.
-- **Bulk approve** decides each document in its own savepoint, in id order, so two overlapping batches cannot deadlock.
-- **Notices** are sent by tasks queued once the write commits. Each person is told once per step, and nobody is told if the document has moved on. A rejection notice leaves out the reason, which is free text about a person.
+- **Bulk approve** decides each document in its own savepoint, in id order, so two overlapping batches cannot deadlock. The row locks last until the request ends. The approvers' roles and scopes are read once per request.
+- **Notices** are sent by tasks queued once the write commits. Each person is told once each time the step is assigned, and nobody is told if the document has moved on. A rejection notice leaves out the reason, which is free text about a person.
 - **A reassignment's reason** is the step's note until the decision's own note replaces it.
-- **Audited:** submit, approve, reject and reassign. A row says whether a note or reason was given, never what it says.
+- **Audited:** submit, approve, reject and reassign. A row says whether a note or reason was given, never what it says. Submissions and decisions list the levels skipped because nobody could decide them, not those closed by a rejection.

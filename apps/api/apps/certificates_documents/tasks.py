@@ -37,8 +37,8 @@ def notify_certificate_requested(*, tenant_id: str, document_id: str) -> None:
 def notify_certificate_approvers(*, tenant_id: str, document_id: str) -> None:
     """Tell whoever can decide the document's current step, read now and not when it was queued.
 
-    A person is told once per step, so a second delivery tells nobody twice and a new assignee
-    is still told.
+    A person is told once each time the step is assigned: a second delivery tells nobody twice, and
+    a new assignee is told even if they were told before the step was theirs alone.
     """
     from django.db.models import prefetch_related_objects
 

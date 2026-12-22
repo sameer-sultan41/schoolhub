@@ -888,6 +888,16 @@
 - **Mistake.** A guardian's request ran `holds_key_for` twice for every staff member with the key before it answered, so its cost grew with the size of the school (certificates PR B review).
 - **Check.** When a write must find everyone who may see a record, queue a task with `transaction.on_commit` and do the search there. Make the task safe to deliver twice, and test that the request's query count is the same with one holder and with several.
 
+### L155. "Already told" is per assignment, not per record
+
+- **Mistake.** `notify_step_waiting` left out anyone with an earlier notice for the step, to be safe on redelivery. A step for A, B and C reassigned to B told nobody, though only B could now decide it (certificates PR C review).
+- **Check.** Name the event a notice belongs to (this assignment, this reminder) and deduplicate on that. Test three cases: the same task delivered twice, a new assignee who was told before, and A to B and back to A.
+
+### L156. A log line does not carry a database error's text
+
+- **Mistake.** Bulk approve logged a failed document with `logger.exception`. A PostgreSQL constraint error says "Failing row contains (...)", and that row holds the certificate's merge values (certificates PR C review).
+- **Check.** Where a catch-all covers writes to a row with personal data, log the record's id and `type(exc).__name__`, with `exc_info=False`. Test it with a real database error whose message holds a marker, and assert that the marker is not in the `assertLogs` output.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

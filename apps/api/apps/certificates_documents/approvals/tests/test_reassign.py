@@ -17,7 +17,12 @@ from apps.certificates_documents.approvals.services import CANNOT_APPROVE, NOT_P
 from apps.certificates_documents.approvals.services import (
     OWN_DOCUMENT as REASSIGNS_OWN_DOCUMENT,
 )
-from apps.certificates_documents.approvals.tests.base import ANY, ApprovalAPITestCase, role_step
+from apps.certificates_documents.approvals.tests.base import (
+    ANY,
+    MANAGER,
+    ApprovalAPITestCase,
+    role_step,
+)
 from apps.certificates_documents.documents.tests.base import DOCUMENTS, VIEW
 from apps.certificates_documents.documents.viewset import REASSIGN_KEY
 from apps.certificates_documents.models import ApprovalStepDecision, DocumentStatus
@@ -32,12 +37,19 @@ from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
 
-class ReassignTests(ApprovalAPITestCase):
+class ReassignTestCase(ApprovalAPITestCase):
     def campus_approver(self):
+        """An approver for a campus no document here belongs to."""
         with tenant_context(self.tenant.id):
             elsewhere = CampusFactory(tenant=self.tenant)
         return self.approver(scope=RecordScope.CAMPUS, scope_ref=elsewhere.pk)
 
+    def offered(self, document) -> set[str]:
+        response = self.client.get(f"{DOCUMENTS}/{document.pk}/eligible-approvers")
+        return {row["id"] for row in self.assert_ok(response)}
+
+
+class ReassignTests(ReassignTestCase):
     def make_subject(self, user) -> None:
         with tenant_context(self.tenant.id):
             self.staff.user_id = user.pk
@@ -172,11 +184,41 @@ class ReassignTests(ApprovalAPITestCase):
         self.assertNotIn("Maternity leave", str(log.after))
 
 
-class EligibleApproverTests(ApprovalAPITestCase):
-    def offered(self, document) -> set[str]:
-        response = self.client.get(f"{DOCUMENTS}/{document.pk}/eligible-approvers")
-        return {row["id"] for row in self.assert_ok(response)}
+class ManagerStepReassignTests(ReassignTestCase):
+    """The manager's key may be for another campus, as it may when the step is entered."""
 
+    def setUp(self) -> None:
+        super().setUp()
+        self.old, self.new, self.other = (
+            self.approver(),
+            self.campus_approver(),
+            self.campus_approver(),
+        )
+        self.report_to(self.employ(self.old))
+
+    def test_a_managers_step_may_go_to_the_manager_the_staff_member_has_now(self) -> None:
+        document = self.pending_letter(MANAGER)
+        self.report_to(self.employ(self.new))
+
+        self.assertEqual(self.offered(document), {str(self.old.pk), str(self.new.pk)})
+        self.assert_refused_because(
+            self.reassign(document, self.other), "assignee_user_id", NEEDS_SCOPE
+        )
+        self.assert_ok(self.reassign(document, self.new))
+
+        self.assert_ok(self.approve(document, self.new))
+
+    def test_any_other_step_needs_the_manager_to_reach_the_campus(self) -> None:
+        document = self.pending_letter(ANY)
+        self.report_to(self.employ(self.new))
+
+        self.assertEqual(self.offered(document), {str(self.old.pk)})
+        self.assert_refused_because(
+            self.reassign(document, self.new), "assignee_user_id", NEEDS_SCOPE
+        )
+
+
+class EligibleApproverTests(ReassignTestCase):
     def test_eligible_approvers_omits_preparers_and_subject(self) -> None:
         self.allow(APPROVE_KEY)
         free, subject = self.approver(), self.approver()

@@ -42,9 +42,7 @@ registry.register(
     "See prepared documents and issued certificates.",
     DOCUMENT_VIEWERS,
 )
-registry.register(
-    "certificates.document.reassign", "Reassign or skip a stuck approval step.", SCHOOL_ADMIN
-)
+registry.register("certificates.document.reassign", "Reassign a stuck approval step.", SCHOOL_ADMIN)
 registry.register(
     "certificates.certificate.request", "Ask the school for a certificate.", REQUESTERS
 )

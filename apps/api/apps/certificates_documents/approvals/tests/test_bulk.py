@@ -5,17 +5,39 @@ from __future__ import annotations
 import uuid
 from unittest import mock
 
+from django.db import DataError, connection, transaction
+from django.test.utils import CaptureQueriesContext
+
+from apps.certificates_documents.approvals import services, steps
 from apps.certificates_documents.approvals.eligibility import APPROVE_KEY, PREPARED_IT
 from apps.certificates_documents.approvals.services import BULK_APPROVE_MAX, NOT_DECIDED
 from apps.certificates_documents.approvals.tests.base import ANY, ApprovalAPITestCase
+from apps.certificates_documents.documents import viewset
 from apps.certificates_documents.documents.tests.base import DOCUMENTS, PREPARER_KEYS
 from apps.certificates_documents.models import ApprovalStepDecision, DocumentStatus
 from apps.certificates_documents.tests.factories import UserFactory
 from core.audit.models import AuditLog
-from core.audit.services import record_audit
+from core.rbac.models import UserRole
 from core.tenancy.context import tenant_context
 
-RECORD_AUDIT = "apps.certificates_documents.documents.viewset.record_audit"
+MARKER = "Ayesha Khan 42101"
+
+
+def fail_in_the_database() -> None:
+    """A database error that quotes a value, as a constraint error quotes the row."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT %s::int", [MARKER])
+
+
+def failing_for(bad, real):
+    """``real``, whose first argument is a document, with a database error for ``bad``."""
+
+    def call(document, *args):
+        if document.pk == bad.pk:
+            fail_in_the_database()
+        return real(document, *args)
+
+    return call
 
 
 class BulkApproveTests(ApprovalAPITestCase):
@@ -77,25 +99,51 @@ class BulkApproveTests(ApprovalAPITestCase):
 
     def test_a_failure_undoes_its_own_document_only(self) -> None:
         approver = self.approver()
-        good, bad = self.pending(), self.pending()
+        with self.assertRaisesMessage(DataError, MARKER), transaction.atomic():
+            fail_in_the_database()
+        # While the step is decided, and after `decide` has returned.
+        for owner, name in ((steps, "advance"), (viewset, "decided_state")):
+            with self.subTest(name):
+                documents = sorted((self.pending() for _ in range(3)), key=lambda row: row.pk)
+                first, bad, last = documents
+                failing = failing_for(bad, getattr(owner, name))
 
-        def fail_for_bad(request, action, document, **states):
-            if document.pk == bad.pk:
-                raise RuntimeError("no audit row")
-            return record_audit(request, action, document, **states)
+                with (
+                    mock.patch.object(owner, name, side_effect=failing),
+                    self.assertLogs(services.logger, "ERROR") as logs,
+                ):
+                    rows = self.results(approver, *(row.pk for row in documents))
 
-        with (
-            mock.patch(RECORD_AUDIT, side_effect=fail_for_bad),
-            self.assertLogs("apps.certificates_documents.approvals.services", "ERROR"),
-        ):
-            rows = {row["id"]: row for row in self.results(approver, bad.pk, good.pk)}
+                approved = DocumentStatus.APPROVED
+                self.assertEqual([row["outcome"] for row in rows], [approved, "failed", approved])
+                self.assertEqual(rows[1]["message"], NOT_DECIDED)
+                self.assertEqual(self.stored(bad.pk).status, DocumentStatus.PENDING_APPROVAL)
+                self.assertEqual(self.decisions(bad), [ApprovalStepDecision.PENDING])
+                for document in (first, last):
+                    self.assertEqual(self.stored(document.pk).status, approved)
+                # The output has the traceback too, if the record carries one.
+                (line,) = logs.output
+                self.assertIn(str(bad.pk), line)
+                self.assertIn("DataError", line)
+                self.assertNotIn(MARKER, line)
 
-        self.assertEqual(rows[str(bad.pk)]["outcome"], "failed")
-        self.assertEqual(rows[str(bad.pk)]["message"], NOT_DECIDED)
-        self.assertEqual(self.stored(bad.pk).status, DocumentStatus.PENDING_APPROVAL)
-        self.assertEqual(self.decisions(bad), [ApprovalStepDecision.PENDING])
-        self.assertEqual(rows[str(good.pk)]["outcome"], DocumentStatus.APPROVED)
-        self.assertEqual(self.stored(good.pk).status, DocumentStatus.APPROVED)
+    def test_more_documents_need_no_more_approver_lookups(self) -> None:
+        approver = self.approver()
+        self.approver()
+        documents = [self.pending(ANY, ANY) for _ in range(5)]
+        self.results(approver, documents[0].pk)  # fills the permission and feature caches
+
+        one = self.role_queries(approver, documents[1:2])
+
+        self.assertGreater(one, 0)
+        self.assertEqual(self.role_queries(approver, documents[2:]), one)
+
+    def role_queries(self, approver, documents) -> int:
+        """How many queries of one bulk approval read who holds which role."""
+        with CaptureQueriesContext(connection) as queries:
+            rows = self.results(approver, *(document.pk for document in documents))
+        self.assertEqual({row["outcome"] for row in rows}, {DocumentStatus.PENDING_APPROVAL})
+        return sum(UserRole._meta.db_table in query["sql"] for query in queries)
 
     def test_the_number_of_ids_is_limited(self) -> None:
         approver = self.approver()

@@ -17,6 +17,7 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException
 
 from apps.certificates_documents.approvals import steps
+from apps.certificates_documents.approvals.directory import ApproverDirectory
 from apps.certificates_documents.approvals.eligibility import (
     NEEDS_SCOPE,
     alive_approvals,
@@ -86,14 +87,19 @@ class StepChange(NamedTuple):
     step: CertificateApproval
 
 
-def visible_documents(user: User) -> QuerySet[GeneratedDocument]:
-    """What ``user`` may view, and what they may decide without the view key."""
-    base = GeneratedDocument.objects.alive()
-    visible = Q(pk__in=decidable_documents(base, user.pk).values("pk"))
+def visible_documents(
+    user: User, ids: Iterable[uuid.UUID], *, directory: ApproverDirectory
+) -> QuerySet[GeneratedDocument]:
+    """Those of ``ids`` that ``user`` may view, or may decide without the view key."""
+    base = GeneratedDocument.objects.alive().filter(pk__in=list(ids))
+    viewed = None
     if VIEW_KEY in effective_permission_keys(user):
         viewed = scope_queryset(base, user, permission=VIEW_KEY)
-        if viewed is base:
+        if viewed is base:  # a school-wide view key
             return base
+    decidable = decidable_documents(base, user.pk, approver=directory.approver(user.pk))
+    visible = Q(pk__in=decidable.values("pk"))
+    if viewed is not None:
         visible |= Q(Exists(viewed.filter(pk=OuterRef("pk"))))
     return base.filter(visible)
 
@@ -129,7 +135,7 @@ def submit(document: GeneratedDocument, *, actor_id: uuid.UUID) -> Change:
     )
     if row.status == DocumentStatus.PENDING_APPROVAL:
         _create_steps(row, actor_id)
-        if steps.advance(row) is None:
+        if steps.advance(row, ApproverDirectory(row.tenant_id)) is None:
             raise DomainRuleViolation({"status": NOBODY_CAN_APPROVE})
         _tell_approvers(row)
     return Change(before, row)
@@ -137,7 +143,12 @@ def submit(document: GeneratedDocument, *, actor_id: uuid.UUID) -> Change:
 
 @transaction.atomic
 def decide(
-    document: GeneratedDocument, *, actor_id: uuid.UUID, approve: bool, note: str = ""
+    document: GeneratedDocument,
+    *,
+    actor_id: uuid.UUID,
+    approve: bool,
+    note: str = "",
+    directory: ApproverDirectory | None = None,
 ) -> StepChange:
     """Decide the current step. Approving the last one approves the document; a rejection is final.
 
@@ -145,7 +156,8 @@ def decide(
     """
     row, step = _lock_step(document)
     before = copy.copy(row)
-    refusal = step_refusal(step, row, actor_id)
+    directory = directory or ApproverDirectory(row.tenant_id)
+    refusal = step_refusal(step, row, actor_id, approver=directory.approver(actor_id))
     if refusal is not None:
         raise DomainRuleViolation({"status": refusal})
     note = note.strip()
@@ -170,7 +182,7 @@ def decide(
         changed.append("rejection_reason")
         close_open_steps(row, REJECTED_NOTE)
         _tell_preparers(row)
-    elif steps.advance(row) is None:
+    elif steps.advance(row, directory) is None:
         # Any step left was skipped for want of a person; this approval is the human decision.
         row.status = DocumentStatus.APPROVED
         row.approved_by = actor_id
@@ -199,10 +211,14 @@ def reassign(
     subject = row.student or row.staff
     if subject is not None and subject.user_id == actor_id:
         raise DomainRuleViolation({"assignee_user_id": OWN_DOCUMENT})
-    refusal = assignee_refusal(step, row, assignee_user_id)
-    if refusal in (None, NEEDS_SCOPE) and not (
-        steps.approve_key_holders(row.tenant_id).filter(pk=assignee_user_id).exists()
-    ):
+    directory = ApproverDirectory(row.tenant_id)
+    refusal = assignee_refusal(
+        step,
+        row,
+        directory.approver(assignee_user_id),
+        manager_id=steps.manager_user_id(step, row),
+    )
+    if refusal in (None, NEEDS_SCOPE) and assignee_user_id not in directory.holders:
         refusal = CANNOT_APPROVE  # says nothing about whether the user exists elsewhere
     if refusal is not None:
         raise DomainRuleViolation({"assignee_user_id": refusal})
@@ -220,23 +236,33 @@ def bulk_approve(
     actor_id: uuid.UUID,
     note: str,
     on_approved: Callable[[StepChange], None],
+    directory: ApproverDirectory,
 ) -> dict[uuid.UUID, dict[str, Any]]:
     """Approve each document's current step in its own savepoint; one result per document.
 
-    ``on_approved`` runs in the savepoint, so an audit row that cannot be written undoes it.
+    ``on_approved`` runs in the savepoint, so an error it raises undoes the approval. `record_audit`
+    raises none: when its row cannot be written, the approval stays.
     """
     outcomes: dict[uuid.UUID, dict[str, Any]] = {}
     # One lock order for every caller, so two overlapping batches cannot deadlock.
     for document in sorted(documents, key=lambda row: row.pk):
         try:
             with transaction.atomic():
-                change = decide(document, actor_id=actor_id, approve=True, note=note)
+                change = decide(
+                    document, actor_id=actor_id, approve=True, note=note, directory=directory
+                )
                 on_approved(change)
         except APIException as exc:
             code = str(exc.default_code)
             outcomes[document.pk] = bulk_outcome(document.pk, REFUSED, code, _message(exc))
-        except Exception:
-            logger.exception("bulk approval of document %s failed", document.pk)
+        except Exception as exc:
+            # No message or traceback: a database error can quote the row's merge values.
+            logger.exception(
+                "bulk approval of document %s failed: %s",
+                document.pk,
+                type(exc).__name__,
+                exc_info=False,
+            )
             outcomes[document.pk] = bulk_outcome(document.pk, FAILED, "server_error", NOT_DECIDED)
         else:
             outcomes[document.pk] = bulk_outcome(document.pk, change.after.status)

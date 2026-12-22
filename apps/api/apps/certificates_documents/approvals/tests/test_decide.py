@@ -190,9 +190,9 @@ class RejectTests(ApprovalAPITestCase):
                 self.assertEqual(response.status_code, 400, response.json())
         self.assertEqual(self.decisions(document), [PENDING])
 
-    def test_the_audit_row_leaves_out_the_reason(self) -> None:
+    def test_the_audit_row_leaves_out_the_reason_and_the_steps_only_closed(self) -> None:
         approver = self.approver()
-        document = self.pending()
+        document = self.pending(ANY, ANY)
         self.assert_ok(self.reject(document, approver, "Unpaid fines"))
 
         with tenant_context(self.tenant.id):
@@ -200,6 +200,8 @@ class RejectTests(ApprovalAPITestCase):
         self.assertEqual(log.after["decision"], REJECTED)
         self.assertIs(log.after["note_given"], True)
         self.assertNotIn("Unpaid fines", str(log.after))
+        self.assertEqual(self.decisions(document), [REJECTED, SKIPPED])
+        self.assertEqual(log.after["skipped_levels"], [])
 
 
 class CancelTests(ApprovalAPITestCase):

@@ -93,23 +93,36 @@ def step_refusal(
 
 
 def assignee_refusal(
-    step: CertificateApproval, document: GeneratedDocument, user_id: uuid.UUID
+    step: CertificateApproval,
+    document: GeneratedDocument,
+    approver: Approver,
+    *,
+    manager_id: uuid.UUID | None,
 ) -> str | None:
-    """Why ``step`` may not be given to ``user_id``. They need not hold the step's role."""
-    refusal = person_refusal(step, document, user_id)
+    """Why ``step`` may not be given to ``approver``. They need not hold the step's role.
+
+    ``manager_id`` is the manager a `reports_to` step goes to now (`steps.manager_user_id`). Their
+    approve key may be for another campus, as when the step is entered.
+    """
+    refusal = person_refusal(step, document, approver.user_id)
     if refusal is not None:
         return refusal
-    return None if approver_for(user_id).reaches_campus(_campus_id(document)) else NEEDS_SCOPE
+    if approver.user_id == manager_id and approver.approve_scopes:
+        return None
+    return None if approver.reaches_campus(_campus_id(document)) else NEEDS_SCOPE
 
 
 def decidable_documents(
-    queryset: QuerySet[GeneratedDocument], user_id: uuid.UUID
+    queryset: QuerySet[GeneratedDocument],
+    user_id: uuid.UUID,
+    *,
+    approver: Approver | None = None,
 ) -> QuerySet[GeneratedDocument]:
     """The documents of ``queryset`` whose current step this user may decide.
 
     SQL narrows the rows and `step_refusal` confirms each, so the rule has one definition.
     """
-    approver = approver_for(user_id)
+    approver = approver or approver_for(user_id)
     if not approver.approve_scopes:
         return queryset.none()
     unassigned = Q(assignee_user_id__isnull=True) & (

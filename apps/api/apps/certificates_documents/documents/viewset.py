@@ -6,6 +6,8 @@ view or may decide, and `approvals.eligibility.step_refusal` is the rule on each
 
 from __future__ import annotations
 
+import uuid
+from functools import cached_property
 from typing import TYPE_CHECKING
 
 from django.db import transaction
@@ -18,6 +20,7 @@ from rest_framework.parsers import JSONParser
 
 from apps.certificates_documents.approvals import services as approval_services
 from apps.certificates_documents.approvals import steps
+from apps.certificates_documents.approvals.directory import ApproverDirectory
 from apps.certificates_documents.approvals.eligibility import (
     APPROVE_KEY,
     alive_approvals,
@@ -57,6 +60,7 @@ from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 from core.documents.pdf import render_pdf
 from core.rbac.permissions import effective_permission_keys
+from core.tenancy.context import get_current_tenant_id
 
 if TYPE_CHECKING:
     from django.db.models import QuerySet
@@ -66,7 +70,8 @@ if TYPE_CHECKING:
     from core.rbac.models import User
 
 REASSIGN_KEY = "certificates.document.reassign"
-DECIDING_ACTIONS = frozenset({"approve", "reject", "bulk_approve"})
+RELATED = ("document_template__tenant", "student", "staff")
+DECIDING_ACTIONS = frozenset({"approve", "reject"})
 
 
 def draft_pdf_response(document: GeneratedDocument, user: User) -> HttpResponse:
@@ -126,11 +131,20 @@ class GeneratedDocumentViewSet(
 
     def get_queryset(self) -> QuerySet[GeneratedDocument]:
         if self.action in DECIDING_ACTIONS:
-            queryset = approval_services.visible_documents(self.request.user)
-        else:
-            queryset = super().get_queryset()
-        queryset = queryset.select_related("document_template__tenant", "student", "staff")
+            return self._to_decide([self.kwargs.get("pk")])
+        queryset = super().get_queryset().select_related(*RELATED)
         return queryset if self.action == "list" else queryset.prefetch_related(alive_approvals())
+
+    @cached_property
+    def _directory(self) -> ApproverDirectory:
+        """One per request: DRF makes a viewset for each."""
+        return ApproverDirectory(get_current_tenant_id())
+
+    def _to_decide(self, ids: list[uuid.UUID]) -> QuerySet[GeneratedDocument]:
+        documents = approval_services.visible_documents(
+            self.request.user, ids, directory=self._directory
+        )
+        return documents.select_related(*RELATED).prefetch_related(alive_approvals())
 
     def get_serializer_class(self):
         return GeneratedDocumentListSerializer if self.action == "list" else self.serializer_class
@@ -253,7 +267,11 @@ class GeneratedDocumentViewSet(
         body.is_valid(raise_exception=True)
         with transaction.atomic():
             change = approval_services.decide(
-                document, actor_id=request.user.pk, approve=True, note=body.validated_data["note"]
+                document,
+                actor_id=request.user.pk,
+                approve=True,
+                note=body.validated_data["note"],
+                directory=self._directory,
             )
             self._record_decision("approve", change)
         return ActionResponse.ok(self._state(change.after), message="Step approved.")
@@ -273,6 +291,7 @@ class GeneratedDocumentViewSet(
                 actor_id=request.user.pk,
                 approve=False,
                 note=body.validated_data["reason"],
+                directory=self._directory,
             )
             self._record_decision("reject", change)
         return ActionResponse.ok(self._state(change.after), message="Document rejected.")
@@ -294,10 +313,11 @@ class GeneratedDocumentViewSet(
         body.is_valid(raise_exception=True)
         ids = list(dict.fromkeys(body.validated_data["ids"]))
         outcomes = approval_services.bulk_approve(
-            self.get_queryset().filter(pk__in=ids),
+            self._to_decide(ids),
             actor_id=request.user.pk,
             note=body.validated_data["note"],
             on_approved=lambda change: self._record_decision("approve", change),
+            directory=self._directory,
         )
         results = [
             outcomes.get(pk) or approval_services.bulk_outcome(pk, approval_services.NOT_FOUND)

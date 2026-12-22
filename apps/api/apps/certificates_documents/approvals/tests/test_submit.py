@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
 from apps.certificates_documents.approvals.services import NOBODY_CAN_APPROVE, NOT_A_DRAFT
 from apps.certificates_documents.approvals.tests.base import (
     ANY,
     ApprovalAPITestCase,
     role_step,
 )
-from apps.certificates_documents.documents.tests.base import PREPARER_KEYS, field
+from apps.certificates_documents.documents.tests.base import PREPARER_KEYS, VIEW, field
 from apps.certificates_documents.models import (
     ApprovalStepDecision,
     DocumentStatus,
@@ -16,10 +19,13 @@ from apps.certificates_documents.models import (
     TemplateStatus,
 )
 from apps.certificates_documents.tests.factories import (
+    CampusFactory,
     UserFactory,
     configure_certificates,
+    grant,
 )
 from core.audit.models import AuditLog
+from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
 PENDING, APPROVED = ApprovalStepDecision.PENDING, ApprovalStepDecision.APPROVED
@@ -188,7 +194,39 @@ class SubmitTests(ApprovalAPITestCase):
         self.assertEqual(log.before["status"], DocumentStatus.DRAFT)
         self.assertEqual(log.after["status"], DocumentStatus.PENDING_APPROVAL)
         self.assertEqual(log.after["steps"], 1)
+        self.assertEqual(log.after["skipped_levels"], [])
         self.assertNotIn("Ayesha", str(log.after))
+
+    def test_the_audit_row_names_the_levels_skipped_at_once(self) -> None:
+        self.approver()
+        role = grant(UserFactory(tenant=self.tenant), VIEW)  # no approve key
+        document = self.pending(role_step(role), ANY)
+
+        with tenant_context(self.tenant.id):
+            log = AuditLog.objects.get(action="submit", resource_id=document.pk)
+        self.assertEqual(log.after["steps"], 2)
+        self.assertEqual(log.after["skipped_levels"], [1])
+
+    def test_more_approvers_need_no_more_queries(self) -> None:
+        with tenant_context(self.tenant.id):
+            elsewhere = CampusFactory(tenant=self.tenant)
+        # Last by name, so a search one by one would pass everybody else first.
+        last = self.approver()
+        last.first_name = "Zed"
+        last.save(update_fields=["first_name"])
+        self.approver(scope=RecordScope.CAMPUS, scope_ref=elsewhere.pk)
+        few = self.queries_of_a_submission()
+        for _ in range(4):
+            self.approver(scope=RecordScope.CAMPUS, scope_ref=elsewhere.pk)
+
+        self.assertEqual(self.queries_of_a_submission(), few)
+
+    def queries_of_a_submission(self) -> int:
+        self.pending()  # fills the permission and feature caches
+        document = self.document()
+        with CaptureQueriesContext(connection) as queries:
+            self.assert_ok(self.submit(document))
+        return len(queries)
 
     def test_submitting_needs_the_generate_key(self) -> None:
         reader = UserFactory(tenant=self.tenant)

@@ -128,10 +128,17 @@ def _office_of(document: GeneratedDocument) -> list[uuid.UUID]:
 
 
 def notify_step_waiting(step: CertificateApproval, document: GeneratedDocument) -> int:
-    """Tell everyone who can decide ``step`` and was not told yet; returns how many that is."""
+    """Tell everyone who can decide ``step`` and was not told since it was last assigned.
+
+    A waiting step is saved only when it is entered or reassigned, so `updated_at` is when that was.
+    Returns how many were told.
+    """
     told = set(
         Notification.objects.filter(
-            event_key=REQUEST_SUBMITTED, source_type=STEP_SOURCE, source_id=step.pk
+            event_key=REQUEST_SUBMITTED,
+            source_type=STEP_SOURCE,
+            source_id=step.pk,
+            created_at__gte=step.updated_at,
         ).values_list("user_id", flat=True)
     )
     recipients = [
