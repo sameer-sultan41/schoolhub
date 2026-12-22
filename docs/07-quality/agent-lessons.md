@@ -960,6 +960,11 @@
 - **Mistake.** The asset import gave a campus out of the user's scope the message of an unknown one, but refused it in a later step. With a second error in the row, the unknown code was still listed and the out-of-scope one was not, so a user could learn which campus codes exist (inventory PR C, caught in review).
 - **Check.** Apply the scope where the id or code is looked up, so an out-of-scope one is not found there. Test the two side by side with a second error in the same row, and expect equal error lists.
 
+### L168. An idempotency lookup covers everything the documented refusal covers
+
+- **Mistake.** ADR-0048 and the module doc said a reused `Idempotency-Key` with other values answers 422. The stock ledger looked the key up by item and movement type, so the same key on another item, or with another type, posted a second movement (inventory PR D, caught in review).
+- **Check.** List the fields the lookup filters on. For each one, test the same key with another value of that field, and a key first used on each other route that shares the ledger. Expect a refusal and no new row, and keep a true retry in the test as the control.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

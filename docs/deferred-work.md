@@ -2946,9 +2946,15 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Declining a stock request without an approver.** While a school has approval off, a store keeper
   cannot decline a request. An approver can reject it, or the requester can cancel it.
 - **Closing a partly issued stock request.** One that nobody will complete stays `partially_issued`.
-  Purchase orders will have `closed_short` for the same case.
+  Purchase orders will have `closed_short` for the same case. An approved request whose requester
+  has left is stuck the same way: nothing can be issued to them, and only they could cancel it.
 - **The audit variance report.** `GET /stock-audits` and its items carry the differences; the
   shrinkage trend and the export come with the module's reports.
+- **Other pending adjustments on the approver's screen.** An adjustment requested between a count
+  and the audit's close can remove the same loss twice. The approval screen, in the dashboard stock
+  PR, shows the other pending adjustments on the item.
+- **Who entered a count.** It is not recorded, and that person is not barred from approving the
+  difference when a custom role holds both keys. No default role holds both.
 - **Suppliers in the asset import.** The file has no supplier column; the supplier is chosen on the
   asset afterwards.
 - **Removing the "Store - Admin" demo menu.** It goes when the inventory screens replace it.

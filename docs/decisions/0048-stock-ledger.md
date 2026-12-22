@@ -35,7 +35,9 @@ the stock was worth on a past date.
    items with the same SKU and unit, joined by `transfer_id`.
 7. **A repeated request posts once.** `Idempotency-Key` is required on both write routes. The
    lookup runs after the item is locked, and a partial unique index on tenant, key, item and type
-   backs it up. The same key with other values is refused with 422.
+   backs it up. The same key with other values is refused with 422, and so is a key that any other
+   movement of the school holds, whatever its item, type or route. Two requests that share no
+   item, sent with one key at the same instant, are both accepted: neither sees the other.
 8. **A count reaches the ledger as a difference.** A stock audit never sets a balance. Each count
    is stored with the balance at the moment it was entered, and closing the audit requests an
    adjustment of counted minus expected. Another user approves it, and only then is a movement
