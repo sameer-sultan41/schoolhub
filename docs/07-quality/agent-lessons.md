@@ -39,6 +39,7 @@
 24. A field made required on the wire is in every fixture builder, including ones a merge brought in (L146).
 25. Every branch of a new screen or component (each kind, permission and error state) has a test before the first push (L147).
 26. A badge or label next to a title sits outside the title element, so the title's accessible name is the title alone (L148).
+27. Every "today" or date of a timestamp in tenant code comes from `Tenant.local_date()` or the tenant's zone, never bare `timezone.localdate()` (L149).
 
 ## 3. Lessons
 
@@ -853,6 +854,11 @@
 
 - **Mistake.** The AI summary card put its "AI-generated, read-only" badge inside `CardTitle`. The title's accessible name became "AI summaryAI-generated, read-only", so the E2E heading locator never matched (hr-leave PR G, fixed in `c147a590`).
 - **Check.** Put a badge, count or status label in a wrapper beside the title element, never inside it (`hr-anomalies-panel.tsx` and `hr-report-summary-panel.tsx` do this). Locate the title by its exact name in a test, so a label that leaks into it fails.
+
+### L149. "Today" is the school's date, not the server's
+
+- **Mistake.** hr-leave read "today" from `timezone.localdate()`. `TIME_ZONE` is UTC, so before 05:00 in Karachi balances, year close, notice checks, reminders, staff history and the anomaly report all used yesterday (hr-leave PRs A to D, review finding).
+- **Check.** In tenant code, take today from `request.tenant.local_date()` in a view and `school_today(tenant_id)` elsewhere; date a timestamp with `timezone.localdate(ts, timezone=school_zone(tenant_id))`. Test it with `school_clock()` at 02:00 Karachi, where the UTC date is the day before.
 
 ## 4. Adding a lesson
 
