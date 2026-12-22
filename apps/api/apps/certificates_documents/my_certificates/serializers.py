@@ -9,6 +9,8 @@ from apps.certificates_documents.documents.services import MAX_PURPOSE_LENGTH
 from apps.certificates_documents.merge.catalog import DOCUMENT_PURPOSE
 from apps.certificates_documents.merge.resolve import MAX_MANUAL_LENGTH, requester_fields
 from apps.certificates_documents.models import (
+    CertificateStatus,
+    DocumentStatus,
     DocumentTemplate,
     GeneratedDocument,
     TemplateCategory,
@@ -27,6 +29,7 @@ class MyCertificateSerializer(serializers.ModelSerializer):
     student_id = serializers.UUIDField(read_only=True)
     student_name = serializers.CharField(source="student.full_name", read_only=True)
     can_download = serializers.SerializerMethodField()
+    is_revoked = serializers.SerializerMethodField()
 
     class Meta:
         model = GeneratedDocument
@@ -42,6 +45,7 @@ class MyCertificateSerializer(serializers.ModelSerializer):
             "rejection_reason",
             "cancel_reason",
             "can_download",
+            "is_revoked",
             "created_at",
             "updated_at",
         ]
@@ -52,6 +56,13 @@ class MyCertificateSerializer(serializers.ModelSerializer):
 
     def get_can_download(self, document: GeneratedDocument) -> bool:
         return downloadable_file(document) is not None
+
+    def get_is_revoked(self, document: GeneratedDocument) -> bool:
+        # Only an issued document has a certificate, so the others cost no query.
+        if document.status != DocumentStatus.ISSUED:
+            return False
+        certificate = getattr(document, "issued_certificate", None)
+        return certificate is not None and certificate.status == CertificateStatus.REVOKED
 
 
 class MyCertificateCreateSerializer(serializers.Serializer):

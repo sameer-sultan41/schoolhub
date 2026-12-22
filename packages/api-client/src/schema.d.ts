@@ -14203,6 +14203,7 @@ export interface components {
             /** @description What the office wrote when it cancelled the request. */
             readonly cancel_reason: string;
             readonly can_download: boolean;
+            readonly is_revoked: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */

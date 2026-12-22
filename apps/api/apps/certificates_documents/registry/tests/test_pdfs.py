@@ -486,6 +486,15 @@ class DownloadTests(PdfTestCase):
         # The office keeps the record.
         self.assertEqual(self.download(certificate).status_code, 200)
 
+    def test_the_portal_says_a_certificate_was_revoked(self) -> None:
+        certificate = self.issue_and_render(self.approved())
+        self.assertIs(self.portal_row(certificate)["is_revoked"], False)
+
+        self.revoke(certificate.pk)
+
+        row = self.portal_row(certificate)
+        self.assertEqual((row["status"], row["is_revoked"]), (DocumentStatus.ISSUED, True))
+
     def test_a_guardian_cannot_download_for_another_child(self) -> None:
         certificate = self.issue_and_render(self.approved())
         stranger = self.bearer_client(self.guardian_of(self.another_student()))

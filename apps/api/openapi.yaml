@@ -30654,6 +30654,9 @@ components:
         can_download:
           type: boolean
           readOnly: true
+        is_revoked:
+          type: boolean
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -30668,6 +30671,7 @@ components:
       - category
       - created_at
       - id
+      - is_revoked
       - purpose
       - rejection_reason
       - status

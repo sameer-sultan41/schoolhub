@@ -86,6 +86,7 @@ class VisibilityTests(PortalAPITestCase):
                 "rejection_reason",
                 "cancel_reason",
                 "can_download",
+                "is_revoked",
                 "created_at",
                 "updated_at",
             },
