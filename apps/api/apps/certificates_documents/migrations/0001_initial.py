@@ -119,6 +119,7 @@ class Migration(migrations.Migration):
                 ('updated_by', models.UUIDField(blank=True, editable=False, null=True)),
                 ('deleted_at', models.DateTimeField(blank=True, db_index=True, null=True)),
                 ('certificate_type', models.CharField(choices=[('bonafide', 'Bonafide certificate'), ('transfer_certificate', 'Transfer certificate'), ('character_certificate', 'Character certificate'), ('staff_experience_letter', 'Experience letter'), ('staff_appointment_letter', 'Appointment letter'), ('staff_noc', 'No objection certificate'), ('custom', 'Custom')], help_text="The template's category, copied at issue.", max_length=40)),
+                ('template_code', models.CharField(help_text="The template's code, copied at issue.", max_length=60)),
                 ('one_per_session', models.BooleanField(default=False, help_text='Copied from the template at issue.')),
                 ('serial_number', models.CharField(max_length=60)),
                 ('verification_code', models.CharField(help_text='Random and unique across schools; opens the public verify page.', max_length=43, unique=True)),
@@ -223,6 +224,10 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name='issuedcertificate',
-            constraint=models.UniqueConstraint(condition=models.Q(('is_duplicate', False), ('one_per_session', True), ('status', 'issued'), ('student__isnull', False)), fields=('tenant', 'student', 'certificate_type', 'academic_session'), name='issued_certificates_one_active', nulls_distinct=False),
+            constraint=models.UniqueConstraint(condition=models.Q(('is_duplicate', False), ('one_per_session', True), ('status', 'issued'), ('student__isnull', False), models.Q(('certificate_type', 'custom'), _negated=True)), fields=('tenant', 'student', 'certificate_type', 'academic_session'), name='issued_certificates_one_active', nulls_distinct=False),
+        ),
+        migrations.AddConstraint(
+            model_name='issuedcertificate',
+            constraint=models.UniqueConstraint(condition=models.Q(('is_duplicate', False), ('one_per_session', True), ('status', 'issued'), ('student__isnull', False), ('certificate_type', 'custom')), fields=('tenant', 'student', 'template_code', 'academic_session'), name='issued_certificates_one_active_custom', nulls_distinct=False),
         ),
     ]

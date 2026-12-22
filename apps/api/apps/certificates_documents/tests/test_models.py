@@ -81,6 +81,7 @@ class CertificateModelTestCase(CertificatesAPITestCase):
             generated_document=self.staff_document(staff),
             staff=staff,
             certificate_type=TemplateCategory.STAFF_NOC,
+            template_code="staff-noc",
             **fields,
         )
 
@@ -177,6 +178,40 @@ class RegistryConstraintTests(CertificateModelTestCase):
         first.status = CertificateStatus.REVOKED
         first.save(update_fields=["status"])
         self.student_certificate(**tc)
+
+    def test_transfer_certificates_from_two_templates_are_still_one_type(self) -> None:
+        tc = {
+            "certificate_type": TemplateCategory.TRANSFER_CERTIFICATE,
+            "one_per_session": True,
+            "academic_session": AcademicSessionFactory(tenant=self.tenant),
+        }
+        self.student_certificate(**tc, template_code="tc")
+
+        # The closing quote tells this constraint from the custom one.
+        with (
+            self.assertRaisesMessage(IntegrityError, '"issued_certificates_one_active"'),
+            transaction.atomic(),
+        ):
+            self.student_certificate(**tc, template_code="tc-board")
+
+    def test_custom_certificates_are_one_per_session_by_template_code(self) -> None:
+        for session in (AcademicSessionFactory(tenant=self.tenant), None):
+            with self.subTest(session=session):
+                custom = {
+                    "certificate_type": TemplateCategory.CUSTOM,
+                    "one_per_session": True,
+                    "academic_session": session,
+                }
+                self.student_certificate(**custom, template_code="sports")
+                self.student_certificate(**custom, template_code="debate")
+
+                with (
+                    self.assertRaisesMessage(
+                        IntegrityError, "issued_certificates_one_active_custom"
+                    ),
+                    transaction.atomic(),
+                ):
+                    self.student_certificate(**custom, template_code="sports")
 
     def test_two_staff_may_hold_the_same_letter_type_in_one_session(self) -> None:
         session = AcademicSessionFactory(tenant=self.tenant)

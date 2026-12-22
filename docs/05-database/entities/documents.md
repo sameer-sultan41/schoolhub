@@ -28,7 +28,7 @@ Versioned, tenant-scoped merge-field template for a certificate or letter catego
 | status | varchar(20) | no | `'draft'` | Enum: `draft` `active` `superseded` `deactivated`; only `active` can generate |
 | requires_approval | boolean | no | `true` | False issues without approval; allowed for `bonafide` only (service rule) |
 | approval_chain | jsonb | yes | — | `[{kind, role_id?}]` (ADR-0047); null = `tenant_settings.certificates.default_approval_chain` |
-| one_per_session | boolean | no | `false` | One active certificate per student, type and session; student templates only, and always true for `transfer_certificate` (service rules) |
+| one_per_session | boolean | no | `false` | One active certificate per student, type and session, or per student, template code and session for `custom`; student templates only, and always true for `transfer_certificate` (service rules) |
 | requestable_in_portal | boolean | no | `false` | Students and guardians may request it |
 | serial_format | varchar(60) | no | `''` | Tokens `{session}`, `{year}`, `{seq}` (required), e.g. `BON/{session}/{seq:05d}`; blank = the default format. Padding is at most 12 digits, and the longest expected serial must fit `issued_certificates.serial_number` |
 
@@ -88,6 +88,7 @@ The immutable issuance registry: serial number, public verification code, revoca
 | ------ | ---- | ---- | ------- | ----- |
 | generated_document_id | uuid | no | — | FK → generated_documents, unique (1:1) |
 | certificate_type | varchar(40) | no | — | Copied from template category at issuance (survives template changes) |
+| template_code | varchar(60) | no | — | Copied from template `code` at issuance; tells custom certificates apart |
 | student_id | uuid | yes | — | FK → students; denormalized for registry queries |
 | staff_id | uuid | yes | — | FK → staff |
 | academic_session_id | uuid | yes | — | FK → academic_sessions; the session it was issued in |
@@ -107,7 +108,7 @@ The immutable issuance registry: serial number, public verification code, revoca
 | revoke_reason | text | no | `''` | Required when status = `revoked`; shown only with `certificates.revocation.view` |
 
 Checks: `issued_certificates_approver_or_auto` — either `approved_by` is set or `auto_approved` is true, never both.
-Indexes: unique(tenant_id, serial_number) (`issued_certificates_unique_serial`); unique(verification_code) [global]; unique(generated_document_id); unique(id, tenant_id) (`issued_certificates_id_tenant_uniq`, the target of the verification route's key); unique(tenant_id, student_id, certificate_type, academic_session_id) nulls not distinct where `one_per_session`, `student_id` is set, `status = 'issued'` and not `is_duplicate` (`issued_certificates_one_active`); (tenant_id, certificate_type, issued_at); (tenant_id, student_id).
+Indexes: unique(tenant_id, serial_number) (`issued_certificates_unique_serial`); unique(verification_code) [global]; unique(generated_document_id); unique(id, tenant_id) (`issued_certificates_id_tenant_uniq`, the target of the verification route's key); unique(tenant_id, student_id, certificate_type, academic_session_id) nulls not distinct where `one_per_session`, `student_id` is set, `status = 'issued'` not `is_duplicate` and the type is not `custom` (`issued_certificates_one_active`); unique(tenant_id, student_id, template_code, academic_session_id) nulls not distinct on the same conditions where the type is `custom` (`issued_certificates_one_active_custom`); (tenant_id, certificate_type, issued_at); (tenant_id, student_id).
 Relationships: 1:1 `generated_documents`; N:1 `students`, `staff`, `users` (approver, revoker); self-FK for duplicate copies; 1:1 `certificate_verification_routes`.
 
 ### certificate_verification_routes
@@ -129,4 +130,4 @@ Constraint: `certificate_routes_certificate_tenant_fk` — (certificate_id, tena
 - `document_templates` 1:N `generated_documents` 1:1 `issued_certificates` — draft → approval (`certificate_approvals`) → registry.
 - Subjects resolve to `students` / `staff` ([`people.md`](people.md)); rendered PDFs to `files` ([`tenancy.md`](tenancy.md)).
 - The public verification endpoint finds the tenant in `certificate_verification_routes`, then reads only `issued_certificates` (`verification_code` → type, holder name, issue date, status) — never the underlying PDF or full profile.
-- One active (non-revoked) certificate per (tenant, student, certificate_type, session) for templates marked `one_per_session` (module doc §11) is a partial unique index. Flagged duplicates are outside it, and two certificates with no session count as the same session.
+- One active (non-revoked) certificate per (tenant, student, certificate_type, session) for templates marked `one_per_session` (module doc §11) is a partial unique index. `custom` certificates use (tenant, student, template_code, session) in a second one: two custom templates are two certificates, while versions and languages of one code are the same certificate. Flagged duplicates are outside both, and two certificates with no session count as the same session.

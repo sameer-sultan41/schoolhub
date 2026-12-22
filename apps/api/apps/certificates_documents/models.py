@@ -16,6 +16,7 @@ from core.approvals.chain import StepKind
 from core.tenancy.models import Tenant, TenantOwnedModel, TimestampedModel
 
 VERIFICATION_CODE_LENGTH = 43
+TEMPLATE_CODE_LENGTH = 60
 # `create_template` tells a code race from any other integrity error by this name.
 TEMPLATE_VERSION_CONSTRAINT = "document_templates_unique_version"
 
@@ -112,7 +113,9 @@ class DocumentTemplate(TenantOwnedModel):
     """One version of a certificate or letter template. Editing the content adds a version."""
 
     name = models.CharField(max_length=150)
-    code = models.CharField(max_length=60, help_text="Stable across versions, e.g. bonafide.")
+    code = models.CharField(
+        max_length=TEMPLATE_CODE_LENGTH, help_text="Stable across versions, e.g. bonafide."
+    )
     category = models.CharField(max_length=40, choices=TemplateCategory.choices)
     subject_type = models.CharField(max_length=20, choices=SubjectType.choices)
     body_html = models.TextField(help_text="HTML with {{merge.field}} placeholders.")
@@ -316,6 +319,15 @@ class CertificateApproval(TenantOwnedModel):
         return f"level {self.level}: {self.decision}"
 
 
+# The certificates that hold a student's one place per session.
+_HOLDS_THE_SESSION = Q(
+    one_per_session=True,
+    student__isnull=False,
+    status=CertificateStatus.ISSUED,
+    is_duplicate=False,
+)
+
+
 class IssuedCertificate(SubjectScopedModel):
     """The permanent registry row of an issued certificate.
 
@@ -329,6 +341,9 @@ class IssuedCertificate(SubjectScopedModel):
         max_length=40,
         choices=TemplateCategory.choices,
         help_text="The template's category, copied at issue.",
+    )
+    template_code = models.CharField(
+        max_length=TEMPLATE_CODE_LENGTH, help_text="The template's code, copied at issue."
     )
     student = models.ForeignKey(
         "student_management.Student",
@@ -398,16 +413,18 @@ class IssuedCertificate(SubjectScopedModel):
                 ),
                 name="issued_certificates_approver_or_auto",
             ),
-            # Nulls are equal here, so two certificates with no session still collide.
+            # Nulls are equal in both, so two certificates with no session still collide.
             models.UniqueConstraint(
                 fields=["tenant", "student", "certificate_type", "academic_session"],
                 name="issued_certificates_one_active",
-                condition=Q(
-                    one_per_session=True,
-                    student__isnull=False,
-                    status=CertificateStatus.ISSUED,
-                    is_duplicate=False,
-                ),
+                condition=_HOLDS_THE_SESSION & ~Q(certificate_type=TemplateCategory.CUSTOM),
+                nulls_distinct=False,
+            ),
+            # A school's custom templates share one type, so their code tells them apart.
+            models.UniqueConstraint(
+                fields=["tenant", "student", "template_code", "academic_session"],
+                name="issued_certificates_one_active_custom",
+                condition=_HOLDS_THE_SESSION & Q(certificate_type=TemplateCategory.CUSTOM),
                 nulls_distinct=False,
             ),
         ]

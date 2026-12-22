@@ -138,7 +138,7 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 - A signature image belongs to a signatory with a fixed name, and must be the caller's own ready `certificates.signature` upload. A signatory filled with the approver's name has no stored signature.
 - Template merge fields must all resolve; unresolved required fields block generation with a field-level error.
 - Transfer certificate: student must have no outstanding fee dues (cross-module check against fees-finance) and enrollment status must be `withdrawn`/`transferred` per student-management *(dues check configurable per tenant)*.
-- One active (non-revoked) certificate per (student, type, session) for uniqueness-sensitive types like transfer certificates; duplicates must be issued as marked duplicate copies.
+- One active (non-revoked) certificate per (student, type, session) for uniqueness-sensitive types like transfer certificates. `custom` certificates are told apart by template code instead of type, so two custom templates can both be issued in one session, but two versions or languages of one cannot. Duplicates must be issued as marked duplicate copies.
 - Serial format: `{seq}` is required and can be padded to 12 digits at most. The longest serial it is expected to make must fit in 60 characters, counting a session as `2026-2027` and a sequence of 999,999. A session name can be longer than that, so issue checks the finished serial again.
 - Serial numbers are tenant-unique and gapless per sequence; verification codes globally unique and unguessable (≥ 128-bit random).
 - Approver ≠ generator; revocation requires a non-empty reason.

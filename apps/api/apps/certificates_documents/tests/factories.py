@@ -112,6 +112,7 @@ class IssuedCertificateFactory(factory.django.DjangoModelFactory):
         model = IssuedCertificate
 
     certificate_type = TemplateCategory.BONAFIDE
+    template_code = "bonafide"
     serial_number = factory.Sequence(lambda n: f"CERT/{n:05d}")
     verification_code = factory.Sequence(lambda n: f"{n:043d}")
     holder_name = "Test Holder"
