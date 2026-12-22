@@ -54,6 +54,7 @@ from apps.school_organization.tests.factories import SectionFactory
 from apps.student_management.models import Student, StudentGuardian
 from apps.student_management.tests.factories import GuardianFactory
 from core.files.storage import NullPresigner
+from core.jobs.models import BackgroundJob
 from core.rbac.registry import registry
 from core.tenancy.context import tenant_context
 
@@ -838,8 +839,14 @@ class ReportCrossTenantTests(AdmissionsCrossTenantTestCase):
         job_id = exported.json()["data"]["job_id"]
         intruder = UserFactory(tenant=self.other)
         grant(intruder, *(spec.key for spec in registry.for_module("admissions")))
+        # Make the intruder the job's requester, so only the tenant scope can hide it.
+        with tenant_context(self.tenant.id):
+            updated = BackgroundJob.objects.filter(pk=job_id).update(created_by=intruder.pk)
+        self.assertEqual(updated, 1)
         authenticate(self.client, intruder)
 
         response = self.client.post(f"/api/v1/reports/admissions-exports/{job_id}:download")
 
         self.assertEqual(response.status_code, 404)
+        # The job lookup's message: the File lookup behind it refuses with another one.
+        self.assertEqual(response.json()["error"]["message"], "Export not found.")
