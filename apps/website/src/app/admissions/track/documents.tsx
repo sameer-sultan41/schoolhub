@@ -1,6 +1,7 @@
 "use client";
 
 import { ApiError } from "@schoolhub/api-client";
+import { MAX_UPLOADS_PER_TYPE } from "@schoolhub/types";
 import { Alert, AlertDescription, Input } from "@schoolhub/ui";
 import { useState } from "react";
 import type { AdmissionsApi, PublicApplicationStatus } from "@/lib/public-api";
@@ -27,6 +28,55 @@ function statusText(doc: Doc | undefined): string {
     return copy.documentStatus.rejected(doc.rejection_reason);
   }
   return copy.documentStatus[doc.verification_status];
+}
+
+interface Row {
+  key: string;
+  type: string;
+  label: string;
+  status: string | null;
+  uploadable: boolean;
+}
+
+/** Each `other` document is its own thing: one row apiece, plus a slot while the cap allows. */
+function otherRows(application: PublicApplicationStatus): Row[] {
+  const documents = application.documents.filter((doc) => doc.document_type === OTHER_TYPE);
+  const rows: Row[] = documents.map((doc) => ({
+    key: doc.id,
+    type: OTHER_TYPE,
+    label: doc.title || typeLabel(OTHER_TYPE),
+    status: statusText(doc),
+    uploadable: false,
+  }));
+  // A rejected document does not count against the cap (the API's `assert_upload_room`).
+  const counted = documents.filter((doc) => doc.verification_status !== "rejected").length;
+  const uploadable = application.can_upload && counted < MAX_UPLOADS_PER_TYPE;
+  if (uploadable || documents.length === 0) {
+    rows.push({
+      key: OTHER_TYPE,
+      type: OTHER_TYPE,
+      label: typeLabel(OTHER_TYPE),
+      status: documents.length === 0 ? statusText(undefined) : null,
+      uploadable,
+    });
+  }
+  return rows;
+}
+
+function checklistRows(application: PublicApplicationStatus): Row[] {
+  const uploaded = latestByType(application.documents);
+  const types = [...new Set([...application.required_documents, ...uploaded.keys()])];
+  return types.flatMap((type) => {
+    if (type === OTHER_TYPE) return otherRows(application);
+    const doc = uploaded.get(type);
+    return {
+      key: type,
+      type,
+      label: typeLabel(type),
+      status: statusText(doc),
+      uploadable: application.can_upload && (!doc || doc.verification_status === "rejected"),
+    };
+  });
 }
 
 /**
@@ -89,9 +139,8 @@ export function Documents({
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [otherName, setOtherName] = useState("");
-  const uploaded = latestByType(application.documents);
-  const types = [...new Set([...application.required_documents, ...uploaded.keys()])];
-  if (types.length === 0) return null;
+  const rows = checklistRows(application);
+  if (rows.length === 0) return null;
 
   async function onPick(type: string, file: File | undefined) {
     if (!file) return;
@@ -104,6 +153,7 @@ export function Documents({
     setProblem(null);
     try {
       await uploadFile(api, token, { type, title, file });
+      if (type === OTHER_TYPE) setOtherName("");
       await onChanged();
     } catch (error) {
       setProblem(failureText(error));
@@ -118,48 +168,44 @@ export function Documents({
         {copy.documentsHeading}
       </h2>
       <ul className="divide-y divide-border rounded-lg border border-border">
-        {types.map((type) => {
-          const doc = uploaded.get(type);
-          const canUpload =
-            application.can_upload && (!doc || doc.verification_status === "rejected");
-          return (
-            <li key={type} className="flex flex-wrap items-center justify-between gap-3 p-3">
-              <div>
-                <p className="font-medium text-foreground">{typeLabel(type)}</p>
-                <p className="text-sm text-muted-foreground">{statusText(doc)}</p>
-              </div>
-              {canUpload ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  {type === OTHER_TYPE ? (
-                    <Input
-                      className="max-w-64"
-                      aria-label={copy.otherTitle}
-                      placeholder={copy.otherTitle}
-                      maxLength={TITLE_MAX}
-                      value={otherName}
-                      onChange={(event) => {
-                        setOtherName(event.target.value);
-                      }}
-                    />
-                  ) : null}
+        {rows.map((row) => (
+          <li key={row.key} className="flex flex-wrap items-center justify-between gap-3 p-3">
+            <div>
+              <p className="font-medium text-foreground">{row.label}</p>
+              {row.status ? <p className="text-sm text-muted-foreground">{row.status}</p> : null}
+            </div>
+            {row.uploadable ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {row.type === OTHER_TYPE ? (
                   <Input
-                    type="file"
                     className="max-w-64"
-                    aria-label={copy.upload(typeLabel(type))}
-                    disabled={busy !== null}
+                    aria-label={copy.otherTitle}
+                    placeholder={copy.otherTitle}
+                    maxLength={TITLE_MAX}
+                    value={otherName}
                     onChange={(event) => {
-                      void onPick(type, event.target.files?.[0]);
-                      event.target.value = "";
+                      setOtherName(event.target.value);
                     }}
                   />
-                </div>
-              ) : null}
-              {busy === type ? (
-                <p className="text-sm text-muted-foreground">{copy.uploading}</p>
-              ) : null}
-            </li>
-          );
-        })}
+                ) : null}
+                <Input
+                  type="file"
+                  className="max-w-64"
+                  aria-label={copy.upload(typeLabel(row.type))}
+                  disabled={busy !== null}
+                  onChange={(event) => {
+                    void onPick(row.type, event.target.files?.[0]);
+                    event.target.value = "";
+                  }}
+                />
+              </div>
+            ) : null}
+            {/* A listed `other` document is keyed by id, so only its slot shows the upload. */}
+            {busy === row.key ? (
+              <p className="text-sm text-muted-foreground">{copy.uploading}</p>
+            ) : null}
+          </li>
+        ))}
       </ul>
       {problem ? (
         <Alert variant="destructive">

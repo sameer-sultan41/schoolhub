@@ -35,6 +35,8 @@ export const FORM_FIELD_KEY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
 /** The longest answer to a `text` and a `textarea` field. */
 export const TEXT_ANSWER_MAX = 150;
 export const TEXTAREA_ANSWER_MAX = 500;
+/** Documents of one type an application holds, not counting rejected ones. */
+export const MAX_UPLOADS_PER_TYPE = 3;
 
 /** One field of a campaign's form. The generated `form_schema` is `unknown`, so this narrows it. */
 export const formSchemaFieldSchema = z.object({
