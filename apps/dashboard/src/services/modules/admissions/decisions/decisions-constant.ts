@@ -34,6 +34,10 @@ export const NEW_GUARDIAN_CHOICE = "__new__";
 export const SEAT_TARGET_EXCEEDED_CODE = "seat_target_exceeded";
 export const DUPLICATE_STUDENT_CODE = "duplicate_student";
 
+/** Refusals that say the step already happened, so a retry after a lost response is done. */
+export const ALREADY_ENROLLED_CODE = "already_enrolled";
+export const OFFER_ALREADY_CONFIRMED_CODE = "offer_already_confirmed";
+
 const DECISION_STATUS_FILTER_VALUES: readonly string[] = [FILTER_ALL, ...DECISION_STATUSES];
 
 /** The queue's URL filters (`useDataGridUrlState`). */

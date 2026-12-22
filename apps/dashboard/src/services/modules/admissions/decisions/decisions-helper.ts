@@ -1,4 +1,4 @@
-import type { QueryParams } from "@schoolhub/api-client";
+import { ApiError, type QueryParams } from "@schoolhub/api-client";
 import { GENDER_VALUES, RELATIONSHIP_VALUES } from "@schoolhub/types";
 
 import { toAdmissionsQueryParams } from "@/services/shared/admissions";
@@ -91,4 +91,13 @@ export function buildEnrollInput(values: EnrollValues): EnrollApplicantInput {
       : { guardian_id: values.guardian_choice }),
   };
   return input;
+}
+
+/** Resolves a write refused with `doneCode`: an earlier attempt already did it. */
+export async function treatAsDone(request: Promise<unknown>, doneCode: string): Promise<void> {
+  try {
+    await request;
+  } catch (error) {
+    if (!(error instanceof ApiError && error.code === doneCode)) throw error;
+  }
 }

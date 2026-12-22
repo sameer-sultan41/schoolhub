@@ -110,6 +110,7 @@ export function ApplicationDocumentsTab({
                     <Button
                       variant="ghost"
                       className="h-auto p-0 underline"
+                      disabled={download.isPending}
                       onClick={() => {
                         download.mutate(document.id);
                       }}

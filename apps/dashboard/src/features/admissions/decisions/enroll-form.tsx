@@ -18,12 +18,14 @@ import { todayIsoDate } from "@/lib/helpers";
 import { ApiError, Services } from "@/services";
 import type { AdmissionDecisionRow, ApplicationDetailRecord, GuardianCandidate } from "@/services";
 import {
+  ALREADY_ENROLLED_CODE,
   DUPLICATE_STUDENT_CODE,
   NEW_GUARDIAN_CHOICE,
 } from "@/services/modules/admissions/decisions/decisions-constant";
 import {
   buildEnrollInput,
   splitApplicantName,
+  treatAsDone,
 } from "@/services/modules/admissions/decisions/decisions-helper";
 import {
   createEnrollSchema,
@@ -130,9 +132,12 @@ export function EnrollForm({
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: (values: EnrollValues) =>
-      Services.admissionDecisions.enrollApplicant(
-        decision.id,
-        buildEnrollInput({ ...values, campus_id: fixedCampusId || values.campus_id }),
+      treatAsDone(
+        Services.admissionDecisions.enrollApplicant(
+          decision.id,
+          buildEnrollInput({ ...values, campus_id: fixedCampusId || values.campus_id }),
+        ),
+        ALREADY_ENROLLED_CODE,
       ),
     knownFields: KNOWN_FIELDS,
     onSuccess: (_result, values) => {

@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import { ResponsiveAlertDialog } from "@/components/responsive-alert-dialog";
 import { useAdmissionsAction } from "@/features/admissions/use-admissions-action";
 import { Services } from "@/services";
+import { OFFER_ALREADY_CONFIRMED_CODE } from "@/services/modules/admissions/decisions/decisions-constant";
+import { treatAsDone } from "@/services/modules/admissions/decisions/decisions-helper";
 
 export interface ConfirmOfferDialogProps {
   open: boolean;
@@ -16,7 +18,11 @@ export interface ConfirmOfferDialogProps {
 export function ConfirmOfferDialog({ open, onOpenChange, decisionId }: ConfirmOfferDialogProps) {
   const t = useTranslations("admissions.decisions.confirmOffer");
   const { error, isPending, confirm } = useAdmissionsAction({
-    run: () => Services.admissionDecisions.confirmOffer(decisionId),
+    run: () =>
+      treatAsDone(
+        Services.admissionDecisions.confirmOffer(decisionId),
+        OFFER_ALREADY_CONFIRMED_CODE,
+      ),
     successMessage: t("done"),
     onDone: () => {
       onOpenChange(false);
