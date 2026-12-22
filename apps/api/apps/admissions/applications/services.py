@@ -334,7 +334,7 @@ def find_duplicates(application: Application, *, among: QuerySet[Application]) -
 def withdraw_application(
     *, application: Application, reason: str, actor_id: uuid.UUID | None
 ) -> Application:
-    """Any state up to `accepted` may be withdrawn; the reason goes to the audit trail.
+    """Any state up to `accepted` may be withdrawn; the reason is kept on the row.
 
     A booked interview is cancelled with it, so the interviewer's slot is free again.
     """
@@ -343,8 +343,9 @@ def withdraw_application(
     application = _locked(application)
     assert_transition(application, S.WITHDRAWN)
     application.status = S.WITHDRAWN
+    application.withdrawal_reason = reason
     application.updated_by = actor_id
-    application.save(update_fields=["status", "updated_by", "updated_at"])
+    application.save(update_fields=["status", "withdrawal_reason", "updated_by", "updated_at"])
     _cancel_scheduled_interviews(application, actor_id=actor_id, now=timezone.now())
     return application
 

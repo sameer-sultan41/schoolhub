@@ -399,6 +399,12 @@ class Application(TenantOwnedModel):
     )
     reviewed_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
     review_notes = models.TextField(blank=True, default="")
+    withdrawal_reason = models.CharField(
+        max_length=500,
+        blank=True,
+        default="",
+        help_text="Why the application was withdrawn; kept here, not in the append-only audit.",
+    )
 
     class Meta:
         db_table = "applications"

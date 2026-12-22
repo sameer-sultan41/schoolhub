@@ -386,7 +386,8 @@ def withdraw_public_application(*, application: Application, reason: str) -> App
         application.tenant_id,
         "withdraw",
         application,
-        context={"via": "public_website", "reason": reason},
+        # The applicant's free text stays on the row; the append-only audit gets its length.
+        context={"via": "public_website", "reason_length": len(reason)},
     )
     return application
 

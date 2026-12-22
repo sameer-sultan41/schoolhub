@@ -109,6 +109,7 @@ Formal admission applications with configurable form data and funnel status.
 | application_fee_invoice_id | uuid | yes | null | FK → `fee_invoices.id` (see `finance.md`); always null until the application fee ships (D1) |
 | reviewed_by | uuid | yes | null | `users.id` |
 | review_notes | text | no | `''` | |
+| withdrawal_reason | varchar(500) | no | `''` | Why the application was withdrawn. Kept on the row, not in the append-only audit: a public withdrawal's audit entry records only `reason_length` |
 
 Indexes: unique `(tenant_id, application_no)`; unique partial `(tenant_id, public_token)` where `public_token <> ''`; unique partial `(tenant_id, tracking_link_hash)` where `tracking_link_hash <> ''`; `(tenant_id, admission_campaign_id, status)`; `(tenant_id, guardian_phone)`; `(tenant_id, applicant_name, applicant_dob)` for duplicate flagging.
 Relationships: many→one `admission_campaigns`, `leads`, `classes`, `campuses`, `fee_invoices`, `users`; one→many `application_documents`, `application_document_uploads`, `interviews`, `admission_decisions`.
