@@ -34,7 +34,6 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 
 from django.db import transaction
-from django.utils import timezone
 
 from apps.attendance.models import LeaveBalance, LeaveType
 from apps.hr_leave import notifications
@@ -45,7 +44,7 @@ from apps.hr_leave.leave_balances.services import (
     recompute_entitlement,
 )
 from apps.hr_leave.leave_policies.services import resolve_policy
-from apps.hr_leave.leave_year import LeaveYear, next_leave_year
+from apps.hr_leave.leave_year import LeaveYear, next_leave_year, school_today
 from apps.hr_leave.locks import staff_leave_lock
 from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES, Staff
 from core.api.exceptions import DomainRuleViolation
@@ -106,16 +105,19 @@ def carry_for(balance: LeaveBalance) -> Decimal:
     return min(max(unused, Decimal(0)), balance.leave_policy.carry_forward_max_days)
 
 
-def needs_no_carry(staff: Staff | None, leave_type: LeaveType, following: LeaveYear) -> bool:
+def needs_no_carry(
+    staff: Staff | None, leave_type: LeaveType, following: LeaveYear, today: datetime.date
+) -> bool:
     """True when nothing can be carried into ``following`` for this person and type.
 
     The one predicate `_close_balance` (which then writes no next-year row) and
     `unclosed_years` (which then counts the balance as closed) share: the person is gone or
-    has left, or no policy covers them for the type in the next year.
+    has left, or no policy covers them for the type in the next year. ``today`` is the
+    school's date.
     """
     if staff is None or staff.employment_status in EXITED_EMPLOYMENT_STATUSES:
         return True
-    on = accrual_date(following, timezone.localdate())
+    on = accrual_date(following, today)
     try:
         resolve_policy(staff=staff, leave_type=leave_type, on=on)
     except DomainRuleViolation:
@@ -124,7 +126,11 @@ def needs_no_carry(staff: Staff | None, leave_type: LeaveType, following: LeaveY
 
 
 def _close_balance(
-    balance_id: uuid.UUID, *, following: LeaveYear, actor_id: uuid.UUID | None
+    balance_id: uuid.UUID,
+    *,
+    following: LeaveYear,
+    actor_id: uuid.UUID | None,
+    today: datetime.date,
 ) -> tuple[Decimal, OverdrawnBalance | None] | None:
     """Close one balance; the caller holds the staff member's lock inside a transaction.
 
@@ -135,7 +141,7 @@ def _close_balance(
     if probe is None:
         return None
     staff = Staff.objects.alive().filter(pk=probe.staff_id).first()
-    if needs_no_carry(staff, probe.leave_type, following):
+    if needs_no_carry(staff, probe.leave_type, following, today):
         return None
 
     old = recompute_entitlement(
@@ -151,7 +157,7 @@ def _close_balance(
         leave_type=old.leave_type,
         year=following,
         actor_id=actor_id,
-        as_of=timezone.localdate(),
+        as_of=today,
     )
     if new.carried_forward_days != carry:
         new.carried_forward_days = carry
@@ -175,6 +181,7 @@ def close_year(
     year: LeaveYear,
     actor_id: uuid.UUID | None,
     routine: bool = False,
+    today: datetime.date | None = None,
 ) -> YearCloseResult:
     """Close ``year`` for every balance in it: one transaction per staff member, a savepoint
     per balance.
@@ -184,6 +191,7 @@ def close_year(
     Locks are taken per staff member in `staff_id` order; one failure is logged and counted,
     and the rest still run. The caller binds no tenant and opens no transaction.
     """
+    today = today or school_today(tenant_id)
     with tenant_atomic(tenant_id):
         following = next_leave_year(year)
         targets = list(
@@ -210,7 +218,11 @@ def close_year(
                 staff_leave_lock(staff_id)
                 outcomes = [
                     _close_in_savepoint(
-                        balance_id, following=following, actor_id=actor_id, tenant_id=tenant_id
+                        balance_id,
+                        following=following,
+                        actor_id=actor_id,
+                        tenant_id=tenant_id,
+                        today=today,
                     )
                     for balance_id in balance_ids
                 ]
@@ -244,21 +256,25 @@ def _close_in_savepoint(
     following: LeaveYear,
     actor_id: uuid.UUID | None,
     tenant_id: uuid.UUID,
+    today: datetime.date,
 ) -> tuple[Decimal, OverdrawnBalance | None] | _Failed | None:
     """`_close_balance` in a savepoint; `_FAILED` when it raised."""
     try:
         with transaction.atomic():
-            return _close_balance(balance_id, following=following, actor_id=actor_id)
+            return _close_balance(balance_id, following=following, actor_id=actor_id, today=today)
     except Exception:
         logger.exception("year close failed for balance %s in tenant %s", balance_id, tenant_id)
         return _FAILED
 
 
-def close_year_for_balance(*, balance: LeaveBalance, actor_id: uuid.UUID | None) -> YearCloseResult:
+def close_year_for_balance(
+    *, balance: LeaveBalance, actor_id: uuid.UUID | None, today: datetime.date | None = None
+) -> YearCloseResult:
     """Re-run close for one balance's year, for a request decided after the close.
 
     Runs in the caller's transaction, which already holds the staff member's lock (the lock is
-    re-entrant). Flags an overdrawn next year in a notice, as `close_year` does.
+    re-entrant). Flags an overdrawn next year in a notice, as `close_year` does. ``today`` is
+    the school's date.
     """
     year = LeaveYear(balance.period_start, balance.period_end)
     result = YearCloseResult()
@@ -266,7 +282,12 @@ def close_year_for_balance(*, balance: LeaveBalance, actor_id: uuid.UUID | None)
     if following is None:
         result.deferred_reason = NO_NEXT_SESSION
         return result
-    outcome = _close_balance(balance.pk, following=following, actor_id=actor_id)
+    outcome = _close_balance(
+        balance.pk,
+        following=following,
+        actor_id=actor_id,
+        today=today or school_today(balance.tenant_id),
+    )
     if outcome is not None:
         carry, overdrawn = outcome
         result.closed = 1
@@ -282,11 +303,11 @@ def close_tenant_ended_years(*, tenant_id: uuid.UUID, today: datetime.date | Non
 
     Returns the number of balances closed. The caller binds no tenant and opens no transaction.
     """
-    today = today or timezone.localdate()
+    today = today or school_today(tenant_id)
     with tenant_atomic(tenant_id):
         years = unclosed_years(today=today)
     return sum(
-        close_year(tenant_id=tenant_id, year=year, actor_id=None, routine=True).closed
+        close_year(tenant_id=tenant_id, year=year, actor_id=None, routine=True, today=today).closed
         for year in years
     )
 
@@ -326,7 +347,7 @@ def unclosed_years(*, today: datetime.date) -> list[LeaveYear]:
         }
         # A balance that needs no carry (`needs_no_carry`) is closed, whatever the next year holds.
         if any(
-            not needs_no_carry(staff_by_id.get(row.staff_id), row.leave_type, following)
+            not needs_no_carry(staff_by_id.get(row.staff_id), row.leave_type, following, today)
             for row in stale
         ):
             unclosed.append(year)
