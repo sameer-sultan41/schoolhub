@@ -1000,6 +1000,30 @@ export interface paths {
         patch: operations["campuses_partial_update"];
         trace?: never;
     };
+    "/api/v1/certificate-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the certificate settings
+         * @description The school's default approval chain and transfer certificate rule.
+         */
+        get: operations["certificate_settings_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the certificate settings
+         * @description The school's default approval chain and transfer certificate rule.
+         */
+        patch: operations["certificate_settings_partial_update"];
+        trace?: never;
+    };
     "/api/v1/class-subjects": {
         parameters: {
             query?: never;
@@ -10218,6 +10242,12 @@ export interface components {
         CardDownload: {
             download_url: string;
         };
+        /** @description `GET /certificate-settings`: the effective values, defaults applied. */
+        CertificateSettings: {
+            readonly default_approval_chain: components["schemas"]["ChainStep"][];
+            /** @description True: a transfer certificate is refused while the student owes fees. */
+            readonly tc_requires_clear_dues: boolean;
+        };
         ChainStep: {
             kind: components["schemas"]["ApprovalStepKindEnum"];
             /** Format: uuid */
@@ -14407,6 +14437,16 @@ export interface components {
             readonly created_at?: string;
             /** Format: date-time */
             readonly updated_at?: string;
+        };
+        /**
+         * @description `PATCH /certificate-settings`: any subset of the keys.
+         *
+         *     A null chain returns to the default, one step that any approver may decide. The default
+         *     chain never has a `reports_to` step, because it also covers students.
+         */
+        PatchedCertificateSettingsUpdate: {
+            default_approval_chain?: components["schemas"]["ChainStep"][] | null;
+            tc_requires_clear_dues?: boolean;
         };
         PatchedClass: {
             /** Format: uuid */
@@ -20484,6 +20524,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Campus"];
+                };
+            };
+        };
+    };
+    certificate_settings_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateSettings"];
+                };
+            };
+        };
+    };
+    certificate_settings_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedCertificateSettingsUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateSettings"];
                 };
             };
         };

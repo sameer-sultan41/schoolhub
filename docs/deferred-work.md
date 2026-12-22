@@ -2858,3 +2858,11 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Other job screens still show a raw `job.error` (L144).** PR G fixed the shared `ReportJobPanel` and `useJobFileDownload`. `bulk-import-dialog.tsx`, `broadcast-job-panel.tsx`, the fees settlement and invoice-generation results, `tenant-export-panel.tsx`, and the exams admit-card, report-card and process-results buttons still render `job.error ?? <fixed>`. Some producers write a sentence on purpose (`examinations/tasks._job_error` for an API error), but each falls back to `str(exc)` for any other exception. Revisit with a typed error code on the job that the dashboard maps to a translated message.
 - **The paper dialog lost its shortfall sentence.** `useJobFileDownload` now toasts `questionBanks.paper.failed` for every failed paper job, so the rare "the bank changed after the blueprint was accepted" case reads as a generic failure. The typed error code above would bring the specific message back.
 - **Hoist `PickerPopover` and `RemovableChip` into `components/`.** Both live in `features/communication/messages/`, and `components/student-picker.tsx`, `features/hr/approvals/assignee-picker.tsx` and now `features/hr/reports/report-staff-picker.tsx` import them across features. Move them to `components/` and update the four importers.
+
+## certificates-documents
+
+- **Birthday cards** ([`03-modules/certificates-documents.md`](03-modules/certificates-documents.md) §7.3).
+  The module doc marks them a recommendation, not a confirmed requirement. The `birthday_card`
+  template category and the `delivered` document status are left out of the tables, because
+  nothing would set them. Building the cards means adding both, with a migration, and settling
+  the open questions in that doc's §19 first.

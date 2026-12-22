@@ -18,7 +18,7 @@
 | [`entities/communication.md`](entities/communication.md) | Communication | announcements, notices, message_threads, messages, notification_templates, notifications, notification_preferences, delivery_logs |
 | [`entities/library-transport-inventory.md`](entities/library-transport-inventory.md) | Library, transport, inventory & assets | book_categories, book_titles, book_copies, library_members, book_issues, library_fines, vehicles, drivers, routes, route_stops, student_transport_assignments, vehicle_maintenance, suppliers, asset_categories, assets, asset_assignments, asset_maintenance, stock_items, stock_movements, purchase_orders, purchase_order_items |
 | [`entities/website-cms.md`](entities/website-cms.md) | Website & CMS | website_settings, themes, website_pages, page_sections, navigation_menus, news_posts, school_events, gallery_albums, gallery_items, contact_submissions, seo_settings |
-| [`entities/documents.md`](entities/documents.md) | Certificates & documents | document_templates, generated_documents, issued_certificates |
+| [`entities/documents.md`](entities/documents.md) | Certificates & documents | document_templates, generated_documents, certificate_approvals, issued_certificates, certificate_verification_routes |
 | [`entities/ai.md`](entities/ai.md) | AI gateway audit | ai_requests, ai_request_feedback |
 
 ## 2. Domain Diagrams
@@ -194,7 +194,9 @@ erDiagram
     school_events |o--o{ gallery_albums : "pictured in"
     gallery_albums ||--o{ gallery_items : "contains"
     document_templates ||--o{ generated_documents : "renders"
-    generated_documents ||--|| issued_certificates : "registered as"
+    generated_documents ||--o{ certificate_approvals : "approved through"
+    generated_documents ||--o| issued_certificates : "registered as"
+    issued_certificates ||--o| certificate_verification_routes : "found through"
     students ||--o{ generated_documents : "subject of"
     staff ||--o{ generated_documents : "subject of"
 ```

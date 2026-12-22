@@ -124,6 +124,8 @@ DJANGO_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    # ArrayField needs it (certificates' `preparer_ids`).
+    "django.contrib.postgres",
 ]
 
 THIRD_PARTY_APPS = [
@@ -163,6 +165,7 @@ MODULE_APPS = [
     "apps.communication",
     "apps.parent_portal",
     "apps.website_cms",
+    "apps.certificates_documents",
     "apps.platform_admin",
 ]
 

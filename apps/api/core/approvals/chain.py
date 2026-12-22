@@ -112,3 +112,23 @@ def validate_chain(raw: list[dict], *, allow_reports_to: bool = True) -> list[di
 
 def _kind(step: object) -> object:
     return step.get("kind") if isinstance(step, dict) else None
+
+
+def _is_stored_step(step: object, *, allow_reports_to: bool) -> bool:
+    if not isinstance(step, dict) or step.get("kind") not in STEP_KINDS:
+        return False
+    if step["kind"] == STEP_REPORTS_TO and not allow_reports_to:
+        return False
+    return (step["kind"] == STEP_ROLE) == bool(step.get("role_id"))
+
+
+def stored_chain(chain: object, *, allow_reports_to: bool = True) -> tuple[dict, ...] | None:
+    """A chain already in settings, or None when it is malformed, so the caller can fall back.
+
+    Checks the shape only, with no query: `validate_chain` checked the roles when it was saved.
+    """
+    if not isinstance(chain, list) or not MIN_CHAIN_STEPS <= len(chain) <= MAX_CHAIN_STEPS:
+        return None
+    if not all(_is_stored_step(step, allow_reports_to=allow_reports_to) for step in chain):
+        return None
+    return tuple(chain)

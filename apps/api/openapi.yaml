@@ -1866,6 +1866,42 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/certificate-settings:
+    get:
+      operationId: certificate_settings_retrieve
+      description: The school's default approval chain and transfer certificate rule.
+      summary: Read the certificate settings
+      tags:
+      - certificate-settings
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateSettings'
+          description: ''
+    patch:
+      operationId: certificate_settings_partial_update
+      description: The school's default approval chain and transfer certificate rule.
+      summary: Change the certificate settings
+      tags:
+      - certificate-settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCertificateSettingsUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateSettings'
+          description: ''
   /api/v1/class-subjects:
     get:
       operationId: class_subjects_list
@@ -22169,6 +22205,23 @@ components:
           type: string
       required:
       - download_url
+    CertificateSettings:
+      type: object
+      description: '`GET /certificate-settings`: the effective values, defaults applied.'
+      properties:
+        default_approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          readOnly: true
+        tc_requires_clear_dues:
+          type: boolean
+          readOnly: true
+          description: 'True: a transfer certificate is refused while the student
+            owes fees.'
+      required:
+      - default_approval_chain
+      - tc_requires_clear_dues
     ChainStep:
       type: object
       properties:
@@ -31056,6 +31109,21 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedCertificateSettingsUpdate:
+      type: object
+      description: |-
+        `PATCH /certificate-settings`: any subset of the keys.
+
+        A null chain returns to the default, one step that any approver may decide. The default
+        chain never has a `reports_to` step, because it also covers students.
+      properties:
+        default_approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          nullable: true
+        tc_requires_clear_dues:
+          type: boolean
     PatchedClass:
       type: object
       properties:

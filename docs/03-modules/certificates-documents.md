@@ -3,7 +3,7 @@
 > **Agent Context** — Load this block first.
 > **Summary:** Template-driven generation, approval, issuance, and verification of official school documents — student certificates (bonafide, transfer, character), staff letters, and other merge-field documents rendered to PDF (WeasyPrint). Used by school admins, principals (approval), HR, and class teachers; students/guardians can request certificates. Business value: replaces manual letter-typing with an auditable digital registry of every document the school has ever issued.
 > **Co-load with:** `../02-architecture/auth-and-rbac.md` · `../05-database/entities/documents.md` · `../02-architecture/api-architecture.md`
-> **Owns entities:** `document_templates`, `generated_documents`, `issued_certificates`
+> **Owns entities:** `document_templates`, `generated_documents`, `certificate_approvals`, `issued_certificates`, `certificate_verification_routes`
 > **Depends on modules:** student-management, staff-management, examinations, communication
 
 ## 1. Purpose
@@ -33,21 +33,25 @@ Not every document this module renders is an official, approval-gated certificat
 
 ## 4. Permissions
 
-Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/auth-and-rbac.md). Permission keys use `<module>.<resource>.<action>`. Module-specific verbs declared here: `generate`, `issue`, `revoke`, `request`.
+Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/auth-and-rbac.md). Permission keys use `<module>.<resource>.<action>`. Module-specific verbs declared here: `generate`, `issue`, `revoke`, `request`, `reassign`.
 
 | Permission key | Description | Default roles |
 | -------------- | ----------- | ------------- |
-| `certificates.template.view` | View document templates | `school_admin`, `hr_staff`, `principal`, `class_teacher` |
+| `certificates.template.view` | View document templates | `school_admin`, `hr_staff`, `principal`, `class_teacher`, `it_admin` |
 | `certificates.template.create` | Create templates | `school_admin`, `it_admin` |
 | `certificates.template.update` | Edit templates (creates a new version) | `school_admin`, `it_admin` |
 | `certificates.template.delete` | Deactivate templates (soft delete) | `school_admin` |
 | `certificates.document.generate` | Render a document draft from a template | `school_admin`, `hr_staff`, `class_teacher` |
 | `certificates.document.view` | View generated documents (record-level scope applies) | `school_admin`, `hr_staff`, `principal`, `class_teacher` |
+| `certificates.document.reassign` | Reassign or skip a stuck approval step | `school_admin` |
 | `certificates.certificate.request` | Request a certificate (scope `own`) | `student`, `guardian` |
 | `certificates.certificate.approve` | Approve/reject pending issuance | `principal`, `school_admin` |
 | `certificates.certificate.issue` | Issue an approved certificate (assign serial) | `school_admin` |
 | `certificates.certificate.revoke` | Revoke an issued certificate | `principal`, `school_admin` |
 | `certificates.certificate.export` | Export the issuance register | `school_admin`, `principal` |
+| `certificates.revocation.view` | See who revoked a certificate and why; the reason can be sensitive, so `document.view` does not show it | `school_owner`, `principal`, `school_admin` |
+
+`/certificate-settings` uses the school-settings keys: `school.settings.view` to read and `school.settings.update` to change.
 
 Approvers cannot approve documents they generated (segregation of duties, RBAC §2.4).
 
@@ -95,6 +99,8 @@ Steps: (1) requester (staff with `document.generate`, or student/guardian with `
 Draft → active → superseded (new version) → deactivated. Only `active` templates can generate; existing issued documents always reference their frozen version and file.
 
 ### 7.3 System-triggered generation — birthday cards *(recommendation)*
+
+> **Deferred, not built.** The `birthday_card` category and the `delivered` status below are not in the schema yet ([`deferred-work.md`](../deferred-work.md)).
 
 Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job checks active students'/staff's date of birth, generates a card from the active `birthday_card` template for each match, and hands it to communication for delivery. `generated_documents` rows are still written (for the digital-records archive) with status going straight from `draft` to `delivered` — the `pending_approval`/`approved`/`rejected`/`issued` states never apply, and the row never enters `issued_certificates` ([`../05-database/entities/documents.md`](../05-database/entities/documents.md)). Tenants can disable the trigger via the tenant's own settings record (`tenant_settings.settings`, [`../05-database/entities/tenancy.md`](../05-database/entities/tenancy.md)) — a per-feature toggle, not the module-level flag in BR-11.
 
@@ -156,11 +162,13 @@ Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md). All AI outputs 
 
 ## 15. Database Entities
 
-Owned tables (full column specs in [`../05-database/entities/documents.md`](../05-database/entities/documents.md)); all tenant-scoped:
+Owned tables (full column specs in [`../05-database/entities/documents.md`](../05-database/entities/documents.md)); all tenant-scoped unless stated:
 
 - `document_templates` — versioned merge-field templates per category.
-- `generated_documents` — every rendered document with merge-data snapshot and workflow status; birthday cards land here with a `birthday_card` category and no approval workflow (§7.3).
+- `generated_documents` — every rendered document with merge-data snapshot and workflow status.
+- `certificate_approvals` — one row per step of a document's approval chain.
 - `issued_certificates` — the immutable issuance registry (serial, verification code, revocation state).
+- `certificate_verification_routes` — platform scope, no RLS: finds the school of a verification code before any tenant is bound.
 
 Referenced (not owned): `students`, `staff` ([`people.md`](../05-database/entities/people.md)), `files` ([`tenancy.md`](../05-database/entities/tenancy.md)).
 
@@ -173,6 +181,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - `POST /api/v1/generated-documents/{id}:submit-for-approval` · `POST /api/v1/generated-documents/{id}:approve` · `POST /api/v1/generated-documents/{id}:reject`
 - `GET /api/v1/issued-certificates` (filters: `type`, `student`, `staff`, `issued_at__gte`) · `POST /api/v1/generated-documents/{id}:issue` · `POST /api/v1/issued-certificates/{id}:revoke`
 - `GET /api/v1/public/certificates:verify?code=…` — unauthenticated, rate-limited, minimal-PII response.
+- `GET/PATCH /api/v1/certificate-settings` — the default approval chain and whether a transfer certificate needs clear dues ([`tenancy.md`](../05-database/entities/tenancy.md), `tenant_settings.certificates`)
 - Issuance and revocation accept `Idempotency-Key` (api-architecture §2.5).
 
 ## 17. Integration Requirements

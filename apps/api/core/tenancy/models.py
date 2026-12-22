@@ -168,6 +168,12 @@ class TenantSettings(TimestampedModel):
         "keys) and `completed_at`. Every other step's progress is computed from the school's "
         "own rows (platform-admin §5.6), never stored.",
     )
+    certificates = models.JSONField(
+        default=dict,
+        db_default={},
+        blank=True,
+        help_text="Certificate settings: default_approval_chain and tc_requires_clear_dues.",
+    )
     # A real column, as the entity spec defines (tenancy.md), not a `branding` JSON key: the
     # foreign key clears it when the file goes, where a JSON id would dangle.
     logo_file = models.ForeignKey(

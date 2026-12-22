@@ -50,7 +50,7 @@ Indexes: unique(tenant_id).
 Relationships: 1:1 `tenants`; referenced by website-cms and all modules for branding/workflow config.
 
 The implementation splits the spec's single `settings` column into named namespaces on the same
-row — `branding`, `academic`, `features`, `hr` and `ai` — so each module reads a key it owns rather than
+row — `branding`, `academic`, `features`, `hr`, `ai`, `onboarding` and `certificates` — so each module reads a key it owns rather than
 one shared bag. `academic` carries the school calendar: `working_days` (weekday numbers, 0=Monday),
 `holidays` (`[{start_date, end_date, name, campus_id}]`, null `campus_id` = every campus) and `day_window`
 (`{start, end, grace_minutes}`). `apps/school_organization/calendar.py` is the only reader;
@@ -66,6 +66,10 @@ refuses the key.
 computed from the school's rows (platform-admin §5.6). It has two writers: `PATCH /onboarding`,
 which merges `profile_confirmed_at` and `skipped` under the row lock, and `GET /onboarding`, which
 stamps `completed_at` once with a conditional `UPDATE … WHERE onboarding->>'completed_at' IS NULL`.
+`certificates` (jsonb, not null, database default `'{}'`) holds the certificate settings:
+`default_approval_chain` (`[{kind, role_id?}]`, never `reports_to`; absent = one `any` step) and
+`tc_requires_clear_dues` (absent = true). Its writer is `PATCH /certificate-settings`, which merges
+only those keys under the row lock.
 
 ### plans
 **Platform scope — no `tenant_id`.** Subscription tier catalog controlling modules and limits (multi-tenancy §6).

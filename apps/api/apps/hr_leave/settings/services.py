@@ -27,6 +27,7 @@ from core.approvals.chain import (
     STEP_REPORTS_TO,
     STEP_ROLE,
     StepKind,
+    stored_chain,
 )
 from core.tenancy.models import TenantSettings
 
@@ -113,25 +114,13 @@ def ratio_or_none(value: object) -> float | None:
     return float(value) if 0 < value <= 1 else None
 
 
-def _valid_step(step: object) -> bool:
-    if not isinstance(step, dict) or step.get("kind") not in STEP_KINDS:
-        return False
-    return (step["kind"] == STEP_ROLE) == bool(step.get("role_id"))
-
-
-def _valid_chain(chain: object) -> tuple[dict, ...] | None:
-    if not isinstance(chain, list) or not MIN_CHAIN_STEPS <= len(chain) <= MAX_CHAIN_STEPS:
-        return None
-    return tuple(chain) if all(_valid_step(step) for step in chain) else None
-
-
 def hr_settings_from(hr: dict) -> HrSettings:
     """The effective settings of an `hr` JSON dict, defaults applied."""
     stored_year = hr.get(LEAVE_YEAR_KEY)
     leave_year = stored_year if isinstance(stored_year, dict) else {}
     basis = leave_year.get("basis")
     start_month = bounded_int(leave_year.get("start_month"), low=1, high=12)
-    chain = _valid_chain(hr.get(CHAIN_KEY))
+    chain = stored_chain(hr.get(CHAIN_KEY))
     escalation = bounded_int(hr.get(ESCALATION_KEY), low=1)
     ratio = ratio_or_none(hr.get(COVERAGE_KEY))
     anomaly = hr.get(ANOMALY_KEY)
