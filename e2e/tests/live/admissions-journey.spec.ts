@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import {
-  buildLiveAcademicSession,
   buildLiveCampus,
   buildLiveClass,
   buildLiveGuardian,
@@ -10,6 +9,7 @@ import { env } from "@/env";
 import { expect, test } from "@/fixtures";
 import { day, postToStore, publicCall, type UploadSlot } from "@/lib/live-admissions";
 import { createLiveSession } from "@/lib/live-api";
+import { todaysSession } from "@/lib/live-attendance-register";
 import {
   E2E_PRINCIPAL_EMAIL,
   E2E_SCHOOL_ADMIN_EMAIL,
@@ -35,8 +35,8 @@ import {
  * The interviewer is the seeded teacher login, the one seeded staff row with an active portal
  * account. The interview starts five seconds out, because a result can be recorded only once
  * it has started. A completed interview stays booked, so the slot starts after that teacher's
- * latest booking ends: a retry, or a run soon after another, waits for it instead of getting a
- * 400 on `scheduled_at` for the overlap.
+ * latest booking ends: a retry, or a run soon after another, waits for it (up to
+ * `MAX_INTERVIEW_WAIT_MS`, then fails) instead of getting a 400 on `scheduled_at` for the overlap.
  */
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -55,6 +55,7 @@ const BOOKED_STATUSES = new Set(["scheduled", "completed", "no_show"]);
 
 const INTERVIEW_LEAD_MS = 5_000;
 const RESULT_WAIT_MS = 30_000;
+const MAX_INTERVIEW_WAIT_MS = 10 * 60_000;
 
 test.describe("admissions journey (real API, public applicant to enrolled student)", () => {
   test("an application moves from the website to an enrolled student with a guardian", async ({
@@ -68,10 +69,10 @@ test.describe("admissions journey (real API, public applicant to enrolled studen
     const tag = randomUUID().slice(0, 8);
     const lastName = `Applicant ${tag}`;
 
-    // --- 1. A campus, a far-future session, a class and a section, and a campaign for them. ---
+    // --- 1. A campus, a class and a section, and a campaign for them. ---
+    // The campaign must be open today and start within its session: use the seeded current one.
     const campus = (await admin.post("/campuses", buildLiveCampus())).data as Identified;
-    const sessionBody = buildLiveAcademicSession();
-    const session = (await admin.post("/academic-sessions", sessionBody)).data as Identified;
+    const session = await todaysSession(admin);
     const schoolClass = (await admin.post("/classes", buildLiveClass())).data as Identified;
     const section = (
       await admin.post("/sections", {
@@ -168,6 +169,12 @@ test.describe("admissions journey (real API, public applicant to enrolled studen
     );
     const startsAt = Math.max(Date.now() + INTERVIEW_LEAD_MS, bookedUntil + 1_000);
     const untilStart = startsAt - Date.now();
+    if (untilStart > MAX_INTERVIEW_WAIT_MS) {
+      throw new Error(
+        `The interviewer is booked until ${new Date(bookedUntil).toISOString()}, more than ` +
+          "10 minutes away. Cancel or clear that booking, or reseed the stack.",
+      );
+    }
     test.setTimeout(test.info().timeout + untilStart);
     const interview = (
       await admin.post("/interviews", {
@@ -219,7 +226,7 @@ test.describe("admissions journey (real API, public applicant to enrolled studen
         last_name: lastName,
         gender: "female",
         section_id: section.id,
-        admission_date: sessionBody.start_date,
+        admission_date: session.enrollmentDate,
         relationship: "mother",
         new_guardian: guardian,
       },
