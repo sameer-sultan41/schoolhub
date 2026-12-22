@@ -934,6 +934,16 @@
 - **Mistake.** HR PR F's leave-policy applicability field drew a checkbox only for departments, campuses and designations that still exist. A deleted one stayed in the form value with nothing to untick, the server refused it, and no edit to that policy could be saved (review of PR #224).
 - **Check.** For each multi-select over references, render a selected id that has no option as a visible, removable entry, including when the option list is empty. Never drop it silently: removing the last value of an applicability list widens it to everyone. On the server, accept ids the record already stores; refuse only newly added unknown ones.
 
+### L163. A row lock on a parent uses `no_key=True` unless its key changes
+
+- **Mistake.** Changing a category's parent locked the school's `asset_categories` rows with a plain `select_for_update()`, and a supplier PATCH locked its row the same way (inventory PR A, caught in review). PostgreSQL checks a foreign key by taking `FOR KEY SHARE` on the referenced row, and `FOR UPDATE` conflicts with it. An ordinary insert that references the row then waits, and with deferred foreign keys the wait comes at commit, where two transactions can deadlock.
+- **Check.** For each `select_for_update()` on a table other tables reference, use `select_for_update(no_key=True)` unless the transaction deletes the row or changes its key. It still conflicts with itself, so two writers still take turns. L52 states the same rule for jobs.
+
+### L164. An audit row that names a user also names the operator impersonating them
+
+- **Mistake.** `record_system_audit` gained an `actor_id` parameter, so its rows named a user, but it left `impersonated_by` empty. A module expense recorded during an impersonation session looked like the user's own act ([ADR-0037](../decisions/0037-impersonation-grants.md); inventory PR A, caught in review).
+- **Check.** When a helper writes an audit row with an actor and has no request, set `impersonated_by` from the current grant, as `record_system_audit` does in `core/audit/services.py`. Test it with a grant bound, and assert `None` without one.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

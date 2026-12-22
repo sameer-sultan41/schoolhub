@@ -7676,7 +7676,8 @@
     "limit_below_usage": "A limit would drop below a school's current usage.",
     "quota_exceeded": "Your school has reached its plan's limit. Ask your administrator about upgrading.",
     "impersonation_ended": "This support session has ended.",
-    "impersonation_forbidden": "This can't be done in a support session."
+    "impersonation_forbidden": "This can't be done in a support session.",
+    "finance_disabled": "Fees and finance is not enabled for your school, so this expense can't be recorded."
   },
   "portal": {
     "shell": {
@@ -7869,6 +7870,7 @@
         "exams": "Exams",
         "library": "Library",
         "transport": "Transport",
+        "inventory": "Inventory",
         "academic": "Academic",
         "hr": "HR",
         "general": "General",

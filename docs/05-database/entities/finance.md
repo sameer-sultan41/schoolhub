@@ -361,11 +361,13 @@ Operational expense records with approval state and attachments.
 | tax_amount | numeric(12,2) | no | `0` | Per tenant tax configuration |
 | expense_date | date | no | — | |
 | payment_method | varchar(20) | yes | null | Enum as `payments.method` minus `online_gateway` |
-| status | varchar(15) | no | `'draft'` | Enum: `draft`, `submitted`, `approved`, `paid`, `rejected` |
+| status | varchar(15) | no | `'draft'` | Enum: `draft`, `submitted`, `approved`, `paid`, `rejected`, `reversed` |
 | approved_by | uuid | yes | null | FK → `users.id`; must differ from created_by |
 | receipt_file_id | uuid | yes | null | FK → `files.id` |
+| source_module | varchar(30) | yes | null | Module that raised it, e.g. `inventory_assets`; null when entered by hand. Read-only in the API |
+| source_reference | uuid | yes | null | Id of the originating record in that module; no FK. CHECK: both source columns are set or both are null |
 
-Indexes: unique `(tenant_id, expense_no)`; `(tenant_id, expense_category_id, expense_date)`; `(tenant_id, status)`.
+Indexes: unique `(tenant_id, expense_no)`; `(tenant_id, expense_category_id, expense_date)`; `(tenant_id, status)`; partial unique `(tenant_id, source_module, source_reference)` where the source is set, the row is not deleted and `status` is not `rejected` or `reversed` ([ADR-0046](../../decisions/0046-module-expenses.md)).
 Relationships: many→one `expense_categories`, `campuses`, `users`, `files`; posts `ledger_entries` on approval/payment.
 
 ### budgets

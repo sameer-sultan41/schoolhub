@@ -1,0 +1,9 @@
+"""Routes for the inventory-assets module: each resource declares its own in its package."""
+
+from django.urls import include, path
+
+urlpatterns = [
+    path("", include("apps.inventory_assets.settings.urls")),
+    path("", include("apps.inventory_assets.suppliers.urls")),
+    path("", include("apps.inventory_assets.asset_categories.urls")),
+]

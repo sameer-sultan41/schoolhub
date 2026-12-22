@@ -1265,6 +1265,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/asset-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The tree of asset categories, listed flat; `parent_id` links each to its parent. */
+        get: operations["asset_categories_list"];
+        put?: never;
+        /** @description The tree of asset categories, listed flat; `parent_id` links each to its parent. */
+        post: operations["asset_categories_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset-categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The tree of asset categories, listed flat; `parent_id` links each to its parent. */
+        get: operations["asset_categories_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description The tree of asset categories, listed flat; `parent_id` links each to its parent. */
+        patch: operations["asset_categories_partial_update"];
+        trace?: never;
+    };
     "/api/v1/attendance-corrections": {
         parameters: {
             query?: never;
@@ -3066,6 +3102,26 @@ export interface paths {
         patch: operations["expenses_partial_update"];
         trace?: never;
     };
+    "/api/v1/expenses/{id}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an expense's receipt
+         * @description `GET /expenses/{id}/receipt` — a short-lived link to the attached receipt.
+         */
+        get: operations["expenses_receipt_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/expenses/{id}:approve": {
         parameters: {
             query?: never;
@@ -4564,6 +4620,30 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the inventory settings
+         * @description The school's inventory settings, one set for the whole school.
+         */
+        get: operations["inventory_settings_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the inventory settings
+         * @description The school's inventory settings, one set for the whole school.
+         */
+        patch: operations["inventory_settings_partial_update"];
         trace?: never;
     };
     "/api/v1/jobs/{id}": {
@@ -10859,6 +10939,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The school's suppliers. One is deactivated through `status`, never deleted. */
+        get: operations["suppliers_list"];
+        put?: never;
+        /** @description The school's suppliers. One is deactivated through `status`, never deleted. */
+        post: operations["suppliers_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The school's suppliers. One is deactivated through `status`, never deleted. */
+        get: operations["suppliers_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description The school's suppliers. One is deactivated through `status`, never deleted. */
+        patch: operations["suppliers_partial_update"];
+        trace?: never;
+    };
     "/api/v1/teacher-subject-allocations": {
         parameters: {
             query?: never;
@@ -12132,6 +12248,14 @@ export interface components {
          * @enum {string}
          */
         AppliesToEnum: "staff" | "student" | "both";
+        ApprovalTier: {
+            /**
+             * Format: decimal
+             * @description The highest order total this tier approves. Null on the last tier: any total.
+             */
+            up_to: string | null;
+            role_ids: string[];
+        };
         /** @description `POST /admission-decisions/{id}:approve`. */
         ApproveDecision: {
             /** @default  */
@@ -12147,6 +12271,25 @@ export interface components {
         AssemblePaper: {
             title: string;
             sections: components["schemas"]["PaperSection"][];
+        };
+        AssetCategory: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
+            /**
+             * Format: uuid
+             * @description Null for a root category.
+             */
+            parent_id?: string | null;
+            /**
+             * Format: decimal
+             * @description Percent per year.
+             */
+            depreciation_rate?: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
         };
         /** @description `POST /application-documents`: a confirmed upload attached to an application. */
         AttachDocument: {
@@ -13657,6 +13800,13 @@ export interface components {
             readonly submitted_by: string | null;
             /** Format: uuid */
             receipt_file?: string | null;
+            /** @description Module that raised this, e.g. 'inventory_assets'; null when entered by hand. */
+            readonly source_module: string | null;
+            /**
+             * Format: uuid
+             * @description Id of the originating record in that module.
+             */
+            readonly source_reference: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -14865,6 +15015,17 @@ export interface components {
             readonly updated_at: string;
             readonly allowed_actions: string[];
         };
+        /** @description `GET /inventory/settings`: the effective values, defaults applied. */
+        InventorySettings: {
+            readonly asset_tag_pattern: string;
+            readonly po_no_pattern: string;
+            /** Format: decimal */
+            readonly po_auto_approve_limit: string;
+            readonly po_approval_tiers: components["schemas"]["ApprovalTier"][];
+            readonly stock_requests_need_approval: boolean;
+            /** Format: uuid */
+            readonly default_expense_category_id: string | null;
+        };
         InvitationAccept: {
             /** @description Tenant slug, from the link's `school` fragment. */
             school: string;
@@ -15967,13 +16128,14 @@ export interface components {
          *     * `exams` - Exams
          *     * `library` - Library
          *     * `transport` - Transport
+         *     * `inventory` - Inventory
          *     * `academic` - Academic
          *     * `hr` - HR
          *     * `general` - General
          *     * `emergency` - Emergency
          * @enum {string}
          */
-        NotificationCategoryEnum: "attendance" | "fees" | "exams" | "library" | "transport" | "academic" | "hr" | "general" | "emergency";
+        NotificationCategoryEnum: "attendance" | "fees" | "exams" | "library" | "transport" | "inventory" | "academic" | "hr" | "general" | "emergency";
         /**
          * @description * `email` - Email
          *     * `sms` - SMS
@@ -16177,6 +16339,17 @@ export interface components {
         };
         PaginatedApproverRoleList: {
             data?: components["schemas"]["ApproverRole"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedAssetCategoryList: {
+            data?: components["schemas"]["AssetCategory"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -16958,6 +17131,17 @@ export interface components {
                 };
             };
         };
+        PaginatedSupplierList: {
+            data?: components["schemas"]["Supplier"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedTeacherAllocationList: {
             data?: components["schemas"]["TeacherAllocation"][];
             meta?: {
@@ -17234,6 +17418,25 @@ export interface components {
              */
             readonly reviewed_by?: string | null;
             readonly review_notes?: string;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        PatchedAssetCategory: {
+            /** Format: uuid */
+            readonly id?: string;
+            name?: string;
+            /**
+             * Format: uuid
+             * @description Null for a root category.
+             */
+            parent_id?: string | null;
+            /**
+             * Format: decimal
+             * @description Percent per year.
+             */
+            depreciation_rate?: string | null;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -17614,6 +17817,13 @@ export interface components {
             readonly submitted_by?: string | null;
             /** Format: uuid */
             receipt_file?: string | null;
+            /** @description Module that raised this, e.g. 'inventory_assets'; null when entered by hand. */
+            readonly source_module?: string | null;
+            /**
+             * Format: uuid
+             * @description Id of the originating record in that module.
+             */
+            readonly source_reference?: string | null;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -17926,6 +18136,22 @@ export interface components {
             /** Format: double */
             coverage_min_ratio?: number;
             anomaly_rules?: components["schemas"]["AnomalyRulesWrite"];
+        };
+        /**
+         * @description `PATCH /inventory/settings`: any subset of the keys.
+         *
+         *     Shapes only; the rules between keys are checked on the locked row
+         *     (`services.update_inventory_settings`).
+         */
+        PatchedInventorySettingsUpdate: {
+            asset_tag_pattern?: string;
+            po_no_pattern?: string;
+            /** Format: decimal */
+            po_auto_approve_limit?: string;
+            po_approval_tiers?: components["schemas"]["ApprovalTier"][];
+            stock_requests_need_approval?: boolean;
+            /** Format: uuid */
+            default_expense_category_id?: string | null;
         };
         PatchedLead: {
             /** Format: uuid */
@@ -18641,6 +18867,23 @@ export interface components {
              * @default false
              */
             acknowledge_over_usage: boolean;
+        };
+        PatchedSupplier: {
+            /** Format: uuid */
+            readonly id?: string;
+            name?: string;
+            contact_person?: string;
+            phone?: string;
+            email?: string;
+            address?: string;
+            tax_no?: string;
+            /** @description What the supplier sells, each value at most once. */
+            categories?: components["schemas"]["SupplierTagEnum"][] | null;
+            status?: components["schemas"]["SupplierStatusEnum"];
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
         };
         PatchedTeacherAllocation: {
             /** Format: uuid */
@@ -21573,6 +21816,40 @@ export interface components {
             staff_name: string;
             employee_number: string;
         };
+        Supplier: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
+            contact_person?: string;
+            phone?: string;
+            email?: string;
+            address?: string;
+            tax_no?: string;
+            /** @description What the supplier sells, each value at most once. */
+            categories?: components["schemas"]["SupplierTagEnum"][] | null;
+            status?: components["schemas"]["SupplierStatusEnum"];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `active` - Active
+         *     * `inactive` - Inactive
+         * @enum {string}
+         */
+        SupplierStatusEnum: "active" | "inactive";
+        /**
+         * @description * `stationery` - Stationery
+         *     * `furniture` - Furniture
+         *     * `electronics` - Electronics
+         *     * `books` - Books
+         *     * `vehicle_workshop` - Vehicle workshop
+         *     * `maintenance` - Maintenance
+         *     * `other` - Other
+         * @enum {string}
+         */
+        SupplierTagEnum: "stationery" | "furniture" | "electronics" | "books" | "vehicle_workshop" | "maintenance" | "other";
         TeacherAllocation: {
             /** Format: uuid */
             readonly id: string;
@@ -23592,6 +23869,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Application"];
+                };
+            };
+        };
+    };
+    asset_categories_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAssetCategoryList"];
+                };
+            };
+        };
+    };
+    asset_categories_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetCategory"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssetCategory"];
+                "multipart/form-data": components["schemas"]["AssetCategory"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCategory"];
+                };
+            };
+        };
+    };
+    asset_categories_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this asset category. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCategory"];
+                };
+            };
+        };
+    };
+    asset_categories_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this asset category. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedAssetCategory"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedAssetCategory"];
+                "multipart/form-data": components["schemas"]["PatchedAssetCategory"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCategory"];
                 };
             };
         };
@@ -26631,6 +27011,34 @@ export interface operations {
             };
         };
     };
+    expenses_receipt_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description No such expense, or it has no receipt. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "expenses_:approve_create": {
         parameters: {
             query?: never;
@@ -29043,6 +29451,48 @@ export interface operations {
             };
         };
     };
+    inventory_settings_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventorySettings"];
+                };
+            };
+        };
+    };
+    inventory_settings_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedInventorySettingsUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventorySettings"];
+                };
+            };
+        };
+    };
     jobs_retrieve: {
         parameters: {
             query?: never;
@@ -31210,12 +31660,13 @@ export interface operations {
                  *     * `exams` - Exams
                  *     * `library` - Library
                  *     * `transport` - Transport
+                 *     * `inventory` - Inventory
                  *     * `academic` - Academic
                  *     * `hr` - HR
                  *     * `general` - General
                  *     * `emergency` - Emergency
                  */
-                category?: "academic" | "attendance" | "emergency" | "exams" | "fees" | "general" | "hr" | "library" | "transport";
+                category?: "academic" | "attendance" | "emergency" | "exams" | "fees" | "general" | "hr" | "inventory" | "library" | "transport";
                 /** @description The pagination cursor value. */
                 cursor?: string;
                 /** @description Number of results to return per page. */
@@ -38537,6 +38988,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubscriptionState"];
+                };
+            };
+        };
+    };
+    suppliers_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `active` - Active
+                 *     * `inactive` - Inactive
+                 */
+                status?: "active" | "inactive";
+                /**
+                 * @description Sells this kind of goods.
+                 *
+                 *     * `stationery` - Stationery
+                 *     * `furniture` - Furniture
+                 *     * `electronics` - Electronics
+                 *     * `books` - Books
+                 *     * `vehicle_workshop` - Vehicle workshop
+                 *     * `maintenance` - Maintenance
+                 *     * `other` - Other
+                 */
+                tag?: "books" | "electronics" | "furniture" | "maintenance" | "other" | "stationery" | "vehicle_workshop";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedSupplierList"];
+                };
+            };
+        };
+    };
+    suppliers_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Supplier"];
+                "application/x-www-form-urlencoded": components["schemas"]["Supplier"];
+                "multipart/form-data": components["schemas"]["Supplier"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Supplier"];
+                };
+            };
+        };
+    };
+    suppliers_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this supplier. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Supplier"];
+                };
+            };
+        };
+    };
+    suppliers_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this supplier. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedSupplier"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedSupplier"];
+                "multipart/form-data": components["schemas"]["PatchedSupplier"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Supplier"];
                 };
             };
         };

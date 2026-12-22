@@ -437,6 +437,8 @@ export function expenseRecord(overrides: Partial<ExpenseRecord> = {}): ExpenseRe
     created_by: OTHER_USER_ID,
     submitted_by: OTHER_USER_ID,
     receipt_file: null,
+    source_module: null,
+    source_reference: null,
     created_at: STAMP,
     updated_at: STAMP,
     ...overrides,

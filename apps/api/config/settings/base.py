@@ -174,6 +174,7 @@ MODULE_APPS = [
     "apps.website_cms",
     "apps.platform_admin",
     "apps.admissions",
+    "apps.inventory_assets",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + CORE_APPS + MODULE_APPS
@@ -551,6 +552,8 @@ SPECTACULAR_SETTINGS = {
         "CustomDomainStatusEnum": "apps.website_cms.models.CustomDomainStatus",
         "CustomDomainTlsStatusEnum": "apps.website_cms.models.TlsStatus",
         "CustomDomainErrorCodeEnum": "apps.website_cms.models.DomainErrorCode",
+        "SupplierStatusEnum": "apps.inventory_assets.models.SupplierStatus",
+        "SupplierTagEnum": "apps.inventory_assets.models.SupplierTag",
         # The platform console: a school's `status` (the tenant row) and `tenant_status` (its
         # billing state) are one choice set, and a subscription's `status` is another. The public
         # content API's tenant `status` is the same set, beside pages' `status`.

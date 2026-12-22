@@ -119,7 +119,7 @@ Per-recipient notification records — the in-app source of truth and the fan-ou
 | user_id | uuid | YES | — | FK → `users.id` (recipient); NULL for an external recipient |
 | recipient_email | varchar(254) | YES | — | External recipient's address ([ADR-0042](../../decisions/0042-external-notification-recipients.md)); NULL for a user. Retention follows the source row |
 | event_key | varchar(100) | NO | — | Producing event, e.g. `attendance.absent`, `notice.published` |
-| category | varchar(30) | NO | `'general'` | Enum: `attendance`, `fees`, `exams`, `library`, `transport`, `academic`, `general`, `emergency`; matches `notification_preferences.event_category` |
+| category | varchar(30) | NO | `'general'` | Enum: `attendance`, `fees`, `exams`, `library`, `transport`, `inventory`, `academic`, `general`, `emergency`; matches `notification_preferences.event_category` |
 | title | varchar(200) | NO | — | Rendered |
 | body | text | NO | — | Rendered |
 | data | jsonb | YES | — | Deep-link payload (resource type/id, route) |

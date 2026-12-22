@@ -176,6 +176,11 @@ urlpatterns = [
         name="vouchers-void",
     ),
     path(
+        "expenses/<uuid:pk>/receipt",
+        ExpenseViewSet.as_view({"get": "receipt"}),
+        name="expenses-receipt",
+    ),
+    path(
         "expenses/<uuid:pk>:submit",
         ExpenseViewSet.as_view({"post": "submit"}),
         name="expenses-submit",

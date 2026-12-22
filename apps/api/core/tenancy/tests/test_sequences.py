@@ -1,0 +1,48 @@
+"""Gapless allocation (core/tenancy/sequences.py)."""
+
+from __future__ import annotations
+
+import uuid
+
+from django.test import SimpleTestCase, TestCase
+
+from apps.school_organization.tests.factories import TenantFactory
+from core.tenancy.context import tenant_context
+from core.tenancy.sequences import allocate_number, allocate_numbers
+
+
+class AllocationGuardTests(SimpleTestCase):
+    def test_outside_a_transaction_it_refuses(self) -> None:
+        with self.assertRaises(RuntimeError):
+            allocate_numbers(scope="s", series="", tenant_id=uuid.uuid4(), count=1)
+
+    def test_a_count_below_one_is_refused(self) -> None:
+        for count in (0, -1):
+            with self.subTest(count=count), self.assertRaises(ValueError):
+                allocate_numbers(scope="s", series="", tenant_id=uuid.uuid4(), count=count)
+
+
+class AllocateNumbersTests(TestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.tenant = TenantFactory()
+
+    def allocate(self, count: int, *, series: str = "A") -> list[int]:
+        with tenant_context(self.tenant.id):
+            return list(
+                allocate_numbers(scope="test", series=series, tenant_id=self.tenant.id, count=count)
+            )
+
+    def test_allocate_numbers_returns_consecutive_values_and_the_next_call_continues(self) -> None:
+        self.assertEqual(self.allocate(3), [1, 2, 3])
+        self.assertEqual(self.allocate(2), [4, 5])
+        self.assertEqual(self.allocate(1, series="B"), [1])
+
+    def test_allocate_number_shares_the_same_counter(self) -> None:
+        self.allocate(2)
+
+        with tenant_context(self.tenant.id):
+            value = allocate_number(scope="test", series="A", tenant_id=self.tenant.id)
+
+        self.assertEqual(value, 3)
+        self.assertEqual(self.allocate(1), [4])
