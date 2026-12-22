@@ -85,8 +85,8 @@ class SupplierSummariesTests(TestCase):
             found,
             {
                 active.pk: SupplierSummary(active.pk, "Active", "042-1", "a@example.com", True),
-                inactive.pk: SupplierSummary(inactive.pk, "Inactive", None, None, False),
-                deleted.pk: SupplierSummary(deleted.pk, "Deleted", None, None, False),
+                inactive.pk: SupplierSummary(inactive.pk, "Inactive", "", "", False),
+                deleted.pk: SupplierSummary(deleted.pk, "Deleted", "", "", False),
             },
         )
 

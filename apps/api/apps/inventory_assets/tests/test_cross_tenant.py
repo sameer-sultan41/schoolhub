@@ -58,7 +58,7 @@ class SettingsCrossTenantTests(InventoryAPITestCase):
         )
 
         self.assertEqual(accepted.status_code, 200, accepted.content)
-        self.assert_refused(refused, "po_approval_tiers[0].role_ids")
+        self.assert_refused(refused, "po_approval_tiers.0.role_ids")
 
     def test_the_other_schools_expense_category_cannot_be_named(self) -> None:
         mine = expense_category(self.tenant)

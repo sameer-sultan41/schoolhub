@@ -154,7 +154,7 @@ def _tier_order_errors(tiers: tuple[ApprovalTier, ...]) -> dict[str, str]:
     errors: dict[str, str] = {}
     previous: Decimal | None = None
     for index, tier in enumerate(tiers):
-        field = f"{TIERS_KEY}[{index}].up_to"
+        field = f"{TIERS_KEY}.{index}.up_to"
         is_last = index == len(tiers) - 1
         if is_last and tier.up_to is not None:
             errors[field] = "The last tier must have no limit, so every total has an approver."
@@ -180,7 +180,7 @@ def _limit_errors(config: InventorySettings, *, changes: dict) -> dict[str, str]
         return {}
     if TIERS_KEY in changes:
         message = "A tier's limit must be above the auto-approve limit."
-        return {f"{TIERS_KEY}[{index}].up_to": message for index in unreachable}
+        return {f"{TIERS_KEY}.{index}.up_to": message for index in unreachable}
     return {LIMIT_KEY: "The auto-approve limit must be below every approval tier's limit."}
 
 
@@ -208,7 +208,7 @@ def _role_errors(tiers: tuple[ApprovalTier, ...], *, tenant_id: uuid.UUID) -> di
     for index, tier in enumerate(tiers):
         missing = [str(role_id) for role_id in tier.role_ids if role_id not in usable]
         if missing:
-            errors[f"{TIERS_KEY}[{index}].role_ids"] = f"Unknown role: {', '.join(missing)}."
+            errors[f"{TIERS_KEY}.{index}.role_ids"] = f"Unknown role: {', '.join(missing)}."
     return errors
 
 

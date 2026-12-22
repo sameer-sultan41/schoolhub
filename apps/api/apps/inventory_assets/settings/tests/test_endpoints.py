@@ -101,11 +101,11 @@ class InventorySettingsTests(InventoryAPITestCase):
 
     def test_tiers_must_ascend_and_end_open(self) -> None:
         cases = (
-            ("descending", ("50000", "20000", None), "po_approval_tiers[1].up_to"),
-            ("equal", ("50000", "50000", None), "po_approval_tiers[1].up_to"),
-            ("descending and closed", ("50000", "20000"), "po_approval_tiers[1].up_to"),
-            ("closed last tier", ("20000", "50000"), "po_approval_tiers[1].up_to"),
-            ("open tier before the last", (None, None), "po_approval_tiers[0].up_to"),
+            ("descending", ("50000", "20000", None), "po_approval_tiers.1.up_to"),
+            ("equal", ("50000", "50000", None), "po_approval_tiers.1.up_to"),
+            ("descending and closed", ("50000", "20000"), "po_approval_tiers.1.up_to"),
+            ("closed last tier", ("20000", "50000"), "po_approval_tiers.1.up_to"),
+            ("open tier before the last", (None, None), "po_approval_tiers.0.up_to"),
         )
         for name, limits, field in cases:
             with self.subTest(name):
@@ -124,7 +124,7 @@ class InventorySettingsTests(InventoryAPITestCase):
             po_auto_approve_limit="20000", po_approval_tiers=self.tiers("20000.01", None)
         )
 
-        self.assert_refused(at_limit, "po_approval_tiers[0].up_to")
+        self.assert_refused(at_limit, "po_approval_tiers.0.up_to")
         self.assertEqual(above.status_code, 200, above.content)
 
     def test_raising_only_the_limit_is_checked_against_the_stored_tiers(self) -> None:
@@ -157,7 +157,7 @@ class InventorySettingsTests(InventoryAPITestCase):
             with self.subTest(name):
                 tiers = [*self.tiers("20000"), {"up_to": None, "role_ids": [str(role_id)]}]
                 self.assert_refused(
-                    self.patch_settings(po_approval_tiers=tiers), "po_approval_tiers[1].role_ids"
+                    self.patch_settings(po_approval_tiers=tiers), "po_approval_tiers.1.role_ids"
                 )
 
         usable = [{"up_to": None, "role_ids": [str(self.role.pk), str(shared.pk)]}]
@@ -176,7 +176,7 @@ class InventorySettingsTests(InventoryAPITestCase):
                     po_approval_tiers=[{"up_to": None, "role_ids": role_ids}]
                 )
                 self.assertEqual(refused.status_code, 400, refused.content)
-                self.assertEqual(self.field_errors(refused), {"po_approval_tiers[0].role_ids"})
+                self.assertEqual(self.field_errors(refused), {"po_approval_tiers.0.role_ids"})
 
         accepted = self.patch_settings(
             po_approval_tiers=[{"up_to": None, "role_ids": roles[:MAX_TIER_ROLES]}]
