@@ -30,3 +30,11 @@ registry.register("inventory.asset-category.create", "Create asset categories.",
 registry.register(
     "inventory.asset-category.update", "Rename and move asset categories.", STORE_ROLES
 )
+
+registry.register(
+    "inventory.asset.view", "View the asset register and asset photos.", (*STORE_ROLES, "it_admin")
+)
+registry.register("inventory.asset.create", "Register assets.", ("store_keeper",))
+registry.register(
+    "inventory.asset.update", "Edit assets and move them between campuses.", ("store_keeper",)
+)

@@ -1301,6 +1301,62 @@ export interface paths {
         patch: operations["asset_categories_partial_update"];
         trace?: never;
     };
+    "/api/v1/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The school's tagged assets. One leaves the register by disposal, never by deletion. */
+        get: operations["assets_list"];
+        put?: never;
+        /** @description The school's tagged assets. One leaves the register by disposal, never by deletion. */
+        post: operations["assets_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The school's tagged assets. One leaves the register by disposal, never by deletion. */
+        get: operations["assets_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description The school's tagged assets. One leaves the register by disposal, never by deletion. */
+        patch: operations["assets_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/assets/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download an asset's photo
+         * @description `GET /assets/{id}/photo` — a short-lived link to the asset's photo.
+         */
+        get: operations["assets_photo_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attendance-corrections": {
         parameters: {
             query?: never;
@@ -12272,6 +12328,48 @@ export interface components {
             title: string;
             sections: components["schemas"]["PaperSection"][];
         };
+        Asset: {
+            /** Format: uuid */
+            readonly id: string;
+            /** @description Leave blank on create to take the next tag of the school's pattern. */
+            asset_tag?: string;
+            name: string;
+            /** Format: uuid */
+            asset_category_id?: string | null;
+            serial_no?: string;
+            /**
+             * Format: uuid
+             * @description Changes only while the asset is in store.
+             */
+            campus_id: string;
+            /** Format: uuid */
+            supplier_id?: string | null;
+            /** Format: date */
+            purchase_date?: string | null;
+            /** Format: decimal */
+            purchase_cost?: string | null;
+            /** Format: date */
+            warranty_expiry?: string | null;
+            /**
+             * Format: uuid
+             * @description An `inventory.asset-photo` upload.
+             */
+            photo_file_id?: string | null;
+            condition?: components["schemas"]["AssetConditionEnum"];
+            readonly status: components["schemas"]["AssetStatusEnum"];
+            /** Format: date */
+            readonly disposed_on: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly disposed_by: string | null;
+            readonly disposal_reason: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
         AssetCategory: {
             /** Format: uuid */
             readonly id: string;
@@ -12291,6 +12389,24 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /**
+         * @description * `new` - New
+         *     * `good` - Good
+         *     * `fair` - Fair
+         *     * `poor` - Poor
+         *     * `broken` - Broken
+         * @enum {string}
+         */
+        AssetConditionEnum: "new" | "good" | "fair" | "poor" | "broken";
+        /**
+         * @description * `in_store` - In store
+         *     * `assigned` - Assigned
+         *     * `under_maintenance` - Under maintenance
+         *     * `disposed` - Disposed
+         *     * `lost` - Lost
+         * @enum {string}
+         */
+        AssetStatusEnum: "in_store" | "assigned" | "under_maintenance" | "disposed" | "lost";
         /** @description `POST /application-documents`: a confirmed upload attached to an application. */
         AttachDocument: {
             /** Format: uuid */
@@ -16359,6 +16475,17 @@ export interface components {
                 };
             };
         };
+        PaginatedAssetList: {
+            data?: components["schemas"]["Asset"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedAttendanceCorrectionList: {
             data?: components["schemas"]["AttendanceCorrection"][];
             meta?: {
@@ -17418,6 +17545,48 @@ export interface components {
              */
             readonly reviewed_by?: string | null;
             readonly review_notes?: string;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        PatchedAsset: {
+            /** Format: uuid */
+            readonly id?: string;
+            /** @description Leave blank on create to take the next tag of the school's pattern. */
+            asset_tag?: string;
+            name?: string;
+            /** Format: uuid */
+            asset_category_id?: string | null;
+            serial_no?: string;
+            /**
+             * Format: uuid
+             * @description Changes only while the asset is in store.
+             */
+            campus_id?: string;
+            /** Format: uuid */
+            supplier_id?: string | null;
+            /** Format: date */
+            purchase_date?: string | null;
+            /** Format: decimal */
+            purchase_cost?: string | null;
+            /** Format: date */
+            warranty_expiry?: string | null;
+            /**
+             * Format: uuid
+             * @description An `inventory.asset-photo` upload.
+             */
+            photo_file_id?: string | null;
+            condition?: components["schemas"]["AssetConditionEnum"];
+            readonly status?: components["schemas"]["AssetStatusEnum"];
+            /** Format: date */
+            readonly disposed_on?: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly disposed_by?: string | null;
+            readonly disposal_reason?: string;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -23973,6 +24142,150 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AssetCategory"];
                 };
+            };
+        };
+    };
+    assets_list: {
+        parameters: {
+            query?: {
+                asset_category_id?: string;
+                campus_id?: string;
+                /** @description No serial number yet, and neither disposed nor lost. */
+                needs_details?: boolean;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `in_store` - In store
+                 *     * `assigned` - Assigned
+                 *     * `under_maintenance` - Under maintenance
+                 *     * `disposed` - Disposed
+                 *     * `lost` - Lost
+                 */
+                status?: "assigned" | "disposed" | "in_store" | "lost" | "under_maintenance";
+                supplier_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAssetList"];
+                };
+            };
+        };
+    };
+    assets_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Asset"];
+                "application/x-www-form-urlencoded": components["schemas"]["Asset"];
+                "multipart/form-data": components["schemas"]["Asset"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
+                };
+            };
+        };
+    };
+    assets_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this asset. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
+                };
+            };
+        };
+    };
+    assets_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this asset. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedAsset"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedAsset"];
+                "multipart/form-data": components["schemas"]["PatchedAsset"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
+                };
+            };
+        };
+    };
+    assets_photo_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description No such asset, or it has no photo. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

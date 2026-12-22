@@ -1,0 +1,97 @@
+"""The rules of the asset register: tags, the records an asset names, and campus moves."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Mapping
+from typing import Any
+
+from apps.inventory_assets.models import Asset, AssetCategory, AssetStatus
+from apps.inventory_assets.numbering import allocate_from_pattern
+from apps.inventory_assets.services import resolve_supplier
+from apps.inventory_assets.settings.services import inventory_settings
+from apps.inventory_assets.uploads import ASSET_PHOTO
+from apps.school_organization.models import Campus
+from core.api.exceptions import DomainRuleViolation
+from core.files.models import File
+from core.files.services import assert_file_usable
+from core.rbac.permissions import RbacUser, scope_queryset
+from core.tenancy.models import Tenant
+
+MAX_EXTRA_TAGS = 1000
+
+
+def allocate_asset_tags(*, tenant_id: uuid.UUID, count: int) -> list[str]:
+    """``count`` unused tags of the school's pattern; the caller holds the transaction.
+
+    A tag entered by hand or by import is skipped. The batch grows with the collisions, so a
+    long run of taken tags costs few queries but may leave a gap in the numbers.
+    """
+    pattern = inventory_settings().asset_tag_pattern
+    on_date = Tenant.objects.get(pk=tenant_id).local_date()
+    tags: list[str] = []
+    batch = count
+    while len(tags) < count:
+        candidates = allocate_from_pattern(
+            scope="asset_tag", pattern=pattern, tenant_id=tenant_id, on_date=on_date, count=batch
+        )
+        # Deleted assets included: the unique constraint covers them.
+        taken = set(
+            Asset.objects.filter(tenant_id=tenant_id, asset_tag__in=candidates).values_list(
+                "asset_tag", flat=True
+            )
+        )
+        tags.extend(tag for tag in candidates if tag not in taken)
+        batch = count - len(tags) + min(2 * len(taken), MAX_EXTRA_TAGS)
+    return tags[:count]
+
+
+def assert_references_usable(
+    changes: Mapping[str, Any],
+    *,
+    tenant_id: uuid.UUID,
+    user: RbacUser,
+    permission: str,
+    asset: Asset | None,
+) -> None:
+    """Refuse a category, supplier, photo or campus this write may not name.
+
+    With ``asset``, only a reference that differs from its row is checked: one whose supplier
+    has since become inactive can still be edited.
+    """
+
+    def new_value(field: str) -> uuid.UUID | None:
+        value: uuid.UUID | None = changes.get(field)
+        return None if asset is not None and value == getattr(asset, field) else value
+
+    if (category_id := new_value("asset_category_id")) is not None:
+        _assert_category_usable(category_id)
+    if (supplier_id := new_value("supplier_id")) is not None:
+        resolve_supplier(tenant_id=tenant_id, supplier_id=supplier_id)
+    if (photo_file_id := new_value("photo_file_id")) is not None:
+        _assert_photo_usable(photo_file_id)
+    if (campus_id := new_value("campus_id")) is not None:
+        if asset is not None and asset.status != AssetStatus.IN_STORE:
+            raise DomainRuleViolation(
+                {"campus_id": "An asset can change campus only while it is in store."}
+            )
+        _assert_campus_usable(campus_id, user=user, permission=permission)
+
+
+def _assert_category_usable(category_id: uuid.UUID) -> None:
+    if not AssetCategory.objects.alive().filter(pk=category_id).exists():
+        raise DomainRuleViolation({"asset_category_id": "Choose an existing category."})
+
+
+def _assert_photo_usable(photo_file_id: uuid.UUID) -> None:
+    file = File.objects.alive().filter(pk=photo_file_id).first()
+    if file is None:
+        raise DomainRuleViolation({"photo_file_id": "Choose an uploaded photo."})
+    assert_file_usable(file=file, purpose=ASSET_PHOTO.key, field="photo_file_id")
+
+
+def _assert_campus_usable(campus_id: uuid.UUID, *, user: RbacUser, permission: str) -> None:
+    """The campus must be one the caller's role reaches; otherwise it answers as unknown."""
+    campuses = Campus.objects.alive().filter(pk=campus_id)
+    if not scope_queryset(campuses, user, permission=permission, campus_field="id").exists():
+        raise DomainRuleViolation({"campus_id": "Choose a campus you can manage."})

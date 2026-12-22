@@ -3,20 +3,24 @@
 The caller holds every key in the module, so a denial can only come from tenant scoping.
 `/inventory/settings` names no record in its path, so there is no 404 to assert: the other
 school's settings must be neither read nor written, and its rows must be refused as references.
-`resolve_supplier` and `supplier_summaries` are covered in `test_services.py`.
+`resolve_supplier` and the `*_summaries` functions are covered in `test_services.py`.
 """
 
 from __future__ import annotations
 
 from apps.inventory_assets.tests.base import (
     ASSET_CATEGORIES_URL,
+    ASSETS_URL,
     SETTINGS_URL,
     SUPPLIERS_URL,
     InventoryAPITestCase,
 )
 from apps.inventory_assets.tests.factories import (
     TenantFactory,
+    asset,
     asset_category,
+    asset_photo,
+    campus,
     configure_inventory,
     expense_category,
     supplier,
@@ -72,7 +76,7 @@ class SettingsCrossTenantTests(InventoryAPITestCase):
 
 
 class RecordCrossTenantTests(InventoryAPITestCase):
-    """Suppliers and asset categories: another school's row is not listed, read or changed."""
+    """Another school's supplier, category or asset is not listed, read or changed."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -86,6 +90,10 @@ class RecordCrossTenantTests(InventoryAPITestCase):
             ASSET_CATEGORIES_URL: (
                 asset_category(self.tenant, name="Mine"),
                 asset_category(self.other, name="Theirs"),
+            ),
+            ASSETS_URL: (
+                asset(self.tenant, name="Mine"),
+                asset(self.other, name="Theirs"),
             ),
         }
 
@@ -131,3 +139,34 @@ class RecordCrossTenantTests(InventoryAPITestCase):
                 else:
                     self.assert_refused(created, "parent_id")
                     self.assert_refused(updated, "parent_id")
+
+    def test_an_asset_cannot_name_the_other_schools_records(self) -> None:
+        home = campus(self.tenant)
+        moved = asset(self.tenant, campus=home)
+        detail = f"{ASSETS_URL}/{moved.pk}"
+        factories = {
+            "asset_category_id": asset_category,
+            "campus_id": campus,
+            "supplier_id": supplier,
+            "photo_file_id": asset_photo,
+        }
+        for field, make in factories.items():
+            for tenant, accepted in ((self.other, False), (self.tenant, True)):
+                with self.subTest(field, accepted=accepted):
+                    change = {field: str(make(tenant).pk)}
+                    body = {"name": "New", "campus_id": str(home.pk)} | change
+                    created = self.client.post(ASSETS_URL, body, format="json")
+                    updated = self.client.patch(detail, change, format="json")
+                    if accepted:
+                        self.assertEqual(created.status_code, 201, created.content)
+                        self.assertEqual(updated.status_code, 200, updated.content)
+                    else:
+                        self.assert_refused(created, field)
+                        self.assert_refused(updated, field)
+
+    def test_the_other_schools_photo_answers_404(self) -> None:
+        for tenant, expected in ((self.tenant, 200), (self.other, 404)):
+            with self.subTest(expected):
+                row = asset(tenant, photo_file=asset_photo(tenant))
+                response = self.client.get(f"{ASSETS_URL}/{row.pk}/photo")
+                self.assertEqual(response.status_code, expected, response.content)

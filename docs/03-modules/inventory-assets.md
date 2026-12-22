@@ -1,7 +1,7 @@
 # Module: Inventory & Asset Management
 
 > **Agent Context** — Load this block first.
-> **Summary:** Tracks everything the school owns and consumes: fixed **assets** (tagged equipment with assignment and maintenance history), consumable **stock** (quantities via an auditable movement ledger), **suppliers**, and **purchase orders** with approval and receiving. Assets can be assigned to staff or rooms; supplier invoices and maintenance costs go to finance as submitted expenses. **Built so far: settings, suppliers and asset categories (§20); everything else here is planned.** Business value: no untracked school property, no stock-outs, and procurement with a paper trail.
+> **Summary:** Tracks everything the school owns and consumes: fixed **assets** (tagged equipment with assignment and maintenance history), consumable **stock** (quantities via an auditable movement ledger), **suppliers**, and **purchase orders** with approval and receiving. Assets can be assigned to staff or rooms; supplier invoices and maintenance costs go to finance as submitted expenses. **Built so far: settings, suppliers, asset categories and the asset register (§20); everything else here is planned.** Business value: no untracked school property, no stock-outs, and procurement with a paper trail.
 > **Co-load with:** `../02-architecture/auth-and-rbac.md` · `../05-database/entities/library-transport-inventory.md` · `fees-finance.md`
 > **Owns entities:** suppliers, asset_categories, assets, asset_assignments, asset_maintenance, stock_items, stock_movements, purchase_orders, purchase_order_items (planned additions: stock_adjustments, stock_requests, stock_request_items, stock_audits, stock_audit_items, purchase_receipts, purchase_receipt_items, purchase_invoices)
 > **Depends on modules:** fees-finance, staff-management, school-organization, communication
@@ -60,8 +60,8 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 `inventory.asset.view`, `inventory.stock-item.view` and `inventory.purchase-order.view` also go to
 every role that approves or disposes, so an approver can open what they decide on.
 
-**Registered today:** `inventory.setting.*`, `inventory.supplier.*` and
-`inventory.asset-category.*`. Each other key is registered in the pull request that adds its first
+**Registered today:** `inventory.setting.*`, `inventory.supplier.*`, `inventory.asset-category.*`
+and `inventory.asset.view/create/update`. Each other key is registered in the pull request that adds its first
 endpoint.
 
 ## 5. Main Features
@@ -187,7 +187,7 @@ Owned tables (tenant-scoped, RLS; column specs in [`entities/library-transport-i
 - `stock_requests` / `stock_request_items` — staff requests for consumables.
 - `stock_audits` / `stock_audit_items` — physical count sessions and counted quantities.
 
-Only `suppliers` and `asset_categories` exist today; the others arrive with their pull requests (§20).
+Only `suppliers`, `asset_categories` and `assets` exist today; the others arrive with their pull requests (§20).
 
 Related but not owned: `expenses`, `expense_categories`, `budgets` ([`entities/finance.md`](../05-database/entities/finance.md)); `rooms` ([`entities/academics.md`](../05-database/entities/academics.md)); `staff` ([`entities/people.md`](../05-database/entities/people.md)).
 
@@ -200,10 +200,12 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/PATCH /api/v1/inventory/settings`
 - `GET/POST/PATCH /api/v1/suppliers`
 - `GET/POST/PATCH /api/v1/asset-categories`
+- `GET/POST/PATCH /api/v1/assets` — filters: `status`, `asset_category_id`, `campus_id`, `supplier_id`, `needs_details`, `search`
+- `GET /api/v1/assets/{id}/photo` — a short-lived link to the photo
 
 **Planned:**
 
-- `GET/POST/PATCH /api/v1/assets` · `POST /api/v1/assets/{id}:assign` · `POST /api/v1/asset-assignments/{id}:return` · `POST /api/v1/assets/{id}:dispose` — filters: `status`, `asset_category_id`, `campus_id`, `holder`
+- `POST /api/v1/assets/{id}:assign` · `POST /api/v1/asset-assignments/{id}:return` · `POST /api/v1/assets/{id}:dispose` · `holder` filter on `/assets`
 - `GET/POST/PATCH /api/v1/asset-maintenance` · `POST /api/v1/asset-maintenance/{id}:complete` (`Idempotency-Key` for expense posting)
 - `GET/POST/PATCH /api/v1/stock-items` — filters: `below_reorder=true`, `asset_category_id`, `campus_id`
 - `GET/POST /api/v1/stock-movements` — immutable; filters: `stock_item_id`, `movement_type`, date range
@@ -249,14 +251,16 @@ The app is `apps/api/apps/inventory_assets`, with one package per resource
 | Settings (`settings/`) | `GET/PATCH /inventory/settings` reads and writes `tenant_settings.inventory`: asset tag and PO number patterns, auto-approve limit, approval tiers, whether stock requests need approval, default expense category. A malformed stored value falls back to its default |
 | Suppliers (`suppliers/`) | Register with contact details, tags and an active/inactive status. No delete: a supplier is made inactive. `resolve_supplier` is how other modules accept a supplier id; a missing, foreign, deleted or inactive one gets the same 422. `supplier_summaries` names suppliers on existing rows, inactive ones included |
 | Asset categories (`asset_categories/`) | Tree with an optional yearly depreciation rate (0–100). A category cannot sit under itself or its own subcategories |
+| Assets (`assets/`) | Register of tagged items. A blank tag takes the next number of the school's pattern and skips tags already in use, so numbers can have gaps. Campus is required, must be within the caller's scope, and changes only while the asset is `in_store`. Status and disposal fields are read-only; descriptive fields stay editable in every status, disposed and lost included. A supplier that became inactive stays on its assets but cannot be newly chosen. `needs_details=true` lists assets with no serial number that are neither disposed nor lost. `asset_summaries` names assets for other modules. No delete |
+| Asset photo (`uploads.py`) | Purpose `inventory.asset-photo` (JPEG, PNG or WebP, up to 10 MB). It is module-gated: only `GET /assets/{id}/photo` serves it, with `inventory.asset.view` |
 | Finance link | `record_module_expense` and `GET /expenses/{id}/receipt` in fees-finance. No inventory code calls them yet |
 
-Number allocation for asset tags and purchase orders is ready (`numbering.py`), but nothing uses it yet.
+`numbering.py` allocates asset tags; purchase orders will use it too.
 
 ### Amendments to the original specification
 
 These rulings were agreed with the plan. The sections above already reflect them. Apart from R8,
-which holds for `/suppliers` today, they describe planned behaviour.
+which holds for `/suppliers` today, and the filter in R9, they describe planned behaviour.
 
 | # | Ruling | Reason |
 | - | ------ | ------ |
@@ -292,7 +296,7 @@ which holds for `/suppliers` today, they describe planned behaviour.
 | PR | Content | State |
 | -- | ------- | ----- |
 | A | App, settings, suppliers, asset categories, finance service | In progress |
-| B | Asset register, custody, disposal, staff exit check | Planned |
+| B | Asset register, custody, disposal, staff exit check | In progress |
 | C | Maintenance, my items, fault reports, import, labels | Planned |
 | D | Stock items, movements, adjustments, requests, audits | Planned |
 | E | Purchase orders, receipts, invoices | Planned |

@@ -23,6 +23,7 @@ from core.tenancy.models import TenantSettings
 SETTINGS_URL = "/api/v1/inventory/settings"
 SUPPLIERS_URL = "/api/v1/suppliers"
 ASSET_CATEGORIES_URL = "/api/v1/asset-categories"
+ASSETS_URL = "/api/v1/assets"
 
 
 class InventoryAPITestCase(APITestCase):

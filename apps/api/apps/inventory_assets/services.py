@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from apps.inventory_assets.models import Supplier, SupplierStatus
+from apps.inventory_assets.models import Asset, Supplier, SupplierStatus
 from core.api.exceptions import DomainRuleViolation
 
 
@@ -17,6 +17,15 @@ class SupplierSummary:
     phone: str
     email: str
     is_active: bool
+
+
+@dataclass(frozen=True)
+class AssetSummary:
+    id: uuid.UUID
+    asset_tag: str
+    name: str
+    status: str
+    campus_id: uuid.UUID
 
 
 def resolve_supplier(
@@ -51,4 +60,21 @@ def supplier_summaries(*, supplier_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, 
             is_active=supplier.status == SupplierStatus.ACTIVE and supplier.deleted_at is None,
         )
         for supplier in Supplier.objects.filter(pk__in=set(supplier_ids))
+    }
+
+
+def asset_summaries(*, asset_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, AssetSummary]:
+    """Summaries by id, in one query; an id this school does not own is left out.
+
+    Disposed, lost and deleted assets are included, because old records still name them.
+    """
+    return {
+        asset.pk: AssetSummary(
+            id=asset.pk,
+            asset_tag=asset.asset_tag,
+            name=asset.name,
+            status=asset.status,
+            campus_id=asset.campus_id,
+        )
+        for asset in Asset.objects.filter(pk__in=set(asset_ids))
     }

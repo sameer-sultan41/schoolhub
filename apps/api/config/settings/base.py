@@ -554,6 +554,8 @@ SPECTACULAR_SETTINGS = {
         "CustomDomainErrorCodeEnum": "apps.website_cms.models.DomainErrorCode",
         "SupplierStatusEnum": "apps.inventory_assets.models.SupplierStatus",
         "SupplierTagEnum": "apps.inventory_assets.models.SupplierTag",
+        "AssetStatusEnum": "apps.inventory_assets.models.AssetStatus",
+        "AssetConditionEnum": "apps.inventory_assets.models.AssetCondition",
         # The platform console: a school's `status` (the tenant row) and `tenant_status` (its
         # billing state) are one choice set, and a subscription's `status` is another. The public
         # content API's tenant `status` is the same set, beside pages' `status`.

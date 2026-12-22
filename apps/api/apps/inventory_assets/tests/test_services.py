@@ -1,4 +1,4 @@
-"""The supplier functions library and transport import, and the database constraints."""
+"""The supplier and asset functions library and transport import, and the database constraints."""
 
 from __future__ import annotations
 
@@ -10,9 +10,21 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.inventory_assets.constraints import refuse_duplicate
-from apps.inventory_assets.models import SupplierStatus
-from apps.inventory_assets.services import SupplierSummary, resolve_supplier, supplier_summaries
-from apps.inventory_assets.tests.factories import TenantFactory, asset_category, supplier
+from apps.inventory_assets.models import AssetStatus, SupplierStatus
+from apps.inventory_assets.services import (
+    AssetSummary,
+    SupplierSummary,
+    asset_summaries,
+    resolve_supplier,
+    supplier_summaries,
+)
+from apps.inventory_assets.tests.factories import (
+    TenantFactory,
+    asset,
+    asset_category,
+    disposed_asset,
+    supplier,
+)
 from core.api.exceptions import DomainRuleViolation
 from core.tenancy.context import tenant_context
 
@@ -89,6 +101,71 @@ class SupplierSummariesTests(TestCase):
                 deleted.pk: SupplierSummary(deleted.pk, "Deleted", "", "", False),
             },
         )
+
+
+class AssetSummariesTests(TestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.tenant = TenantFactory()
+
+    def test_asset_summaries_runs_one_query_for_many_ids(self) -> None:
+        ids = [asset(self.tenant).pk for _ in range(3)]
+
+        with tenant_context(self.tenant.id), self.assertNumQueries(1):
+            found = asset_summaries(asset_ids=ids)
+
+        self.assertEqual(set(found), set(ids))
+
+    def test_a_summary_keeps_an_asset_that_has_left_the_register(self) -> None:
+        stored = asset(self.tenant, asset_tag="A-1", name="Bus")
+        disposed = disposed_asset(self.tenant, asset_tag="A-2", name="Van")
+        deleted = asset(self.tenant, asset_tag="A-3", name="Car", deleted_at=timezone.now())
+        foreign = asset(TenantFactory())
+
+        with tenant_context(self.tenant.id):
+            found = asset_summaries(asset_ids=[stored.pk, disposed.pk, deleted.pk, foreign.pk])
+
+        self.assertEqual(
+            found,
+            {
+                stored.pk: AssetSummary(stored.pk, "A-1", "Bus", "in_store", stored.campus_id),
+                disposed.pk: AssetSummary(
+                    disposed.pk, "A-2", "Van", "disposed", disposed.campus_id
+                ),
+                deleted.pk: AssetSummary(deleted.pk, "A-3", "Car", "in_store", deleted.campus_id),
+            },
+        )
+
+
+class AssetConstraintTests(TestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.tenant = TenantFactory()
+
+    def test_the_database_refuses_a_disposal_without_its_details(self) -> None:
+        for missing in ({"disposed_on": None}, {"disposed_by": None}, {"disposal_reason": ""}):
+            with (
+                self.subTest(missing),
+                self.assertRaisesRegex(IntegrityError, "assets_disposed_has_details"),
+                transaction.atomic(),
+            ):
+                disposed_asset(self.tenant, **missing)
+
+        disposed_asset(self.tenant)
+        asset(self.tenant, status=AssetStatus.LOST)
+
+    def test_the_database_refuses_a_repeated_tag_even_of_a_deleted_asset(self) -> None:
+        asset(self.tenant, asset_tag="A-1")
+        asset(self.tenant, asset_tag="A-2", deleted_at=timezone.now())
+        for tag in ("A-1", "A-2"):
+            with (
+                self.subTest(tag),
+                self.assertRaisesRegex(IntegrityError, "assets_tag_unique"),
+                transaction.atomic(),
+            ):
+                asset(self.tenant, asset_tag=tag)
+
+        asset(TenantFactory(), asset_tag="A-1")
 
 
 class DepreciationRateConstraintTests(TestCase):
