@@ -2,7 +2,13 @@ import type { QueryParams } from "@schoolhub/api-client";
 
 import { toAdmissionsQueryParams } from "@/services/shared/admissions";
 import { isoToLocalInput, localInputToIso } from "@/lib/helpers";
-import { LEAD_LOST_STAGE, LEAD_OPEN_STAGES, LEAD_SETTABLE_STAGES } from "./leads-constant";
+import {
+  LEAD_CONVERTIBLE_STAGES,
+  LEAD_FINAL_STAGE,
+  LEAD_FOLLOW_UP_ONLY_STAGE,
+  LEAD_LOST_STAGE,
+  LEAD_SETTABLE_STAGES,
+} from "./leads-constant";
 import type { ConvertLeadInput, LeadQuery, LeadRecord, LeadUpdateInput } from "./leads-type";
 import type { ConvertLeadValues, LeadStageValues } from "./leads.schema";
 
@@ -17,22 +23,21 @@ export function toLeadQueryParams(query: LeadQuery): QueryParams {
   });
 }
 
-/** A lead still in the pipeline: its follow-up can fall overdue, and it can be converted. */
-export function isLeadOpen(record: Pick<LeadRecord, "stage">): boolean {
-  return LEAD_OPEN_STAGES.includes(record.stage ?? "new");
+export function isLeadConvertible(record: Pick<LeadRecord, "stage">): boolean {
+  return LEAD_CONVERTIBLE_STAGES.includes(record.stage ?? "new");
 }
 
-/** An open lead whose next follow-up is already past. */
-export function isFollowUpOverdue(
-  record: Pick<LeadRecord, "stage" | "next_follow_up_at">,
-  now: number = Date.now(),
-): boolean {
-  if (!record.next_follow_up_at || !isLeadOpen(record)) return false;
-  return new Date(record.next_follow_up_at).getTime() < now;
+/** Whether a PATCH can still change the lead's stage or follow-up. */
+export function isLeadStageEditable(record: Pick<LeadRecord, "stage">): boolean {
+  return record.stage !== LEAD_FINAL_STAGE;
+}
+
+export function isFollowUpOnlyLead(record: Pick<LeadRecord, "stage">): boolean {
+  return record.stage === LEAD_FOLLOW_UP_ONLY_STAGE;
 }
 
 /** The stage form, prefilled from the lead; a stage the form cannot set starts as `contacted`
- * (only open leads get the form). */
+ * (an `application_started` lead's form sends the follow-up only). */
 export function leadToStageValues(record: LeadRecord): LeadStageValues {
   const stage = record.stage ?? "new";
   return {
@@ -55,6 +60,10 @@ export function buildLeadStageInput(
   }
   if (values.stage === LEAD_LOST_STAGE) input.lost_reason = values.lost_reason.trim();
   return input;
+}
+
+export function buildLeadFollowUpInput(values: LeadStageValues): LeadUpdateInput {
+  return { next_follow_up_at: localInputToIso(values.next_follow_up_at) };
 }
 
 /** The convert form -> `:convert`'s body; the optional ids go only when picked. */

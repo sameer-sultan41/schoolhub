@@ -413,16 +413,23 @@ class UploadMissing(CodedAPIException):
     default_code = "upload_missing"
 
 
-def _locked_for_upload(application: Application) -> Application:
-    """The application under `SELECT ... FOR UPDATE` (the caps' count-then-insert lock), open
-    for uploads; 409 otherwise."""
-    locked = (
+def _locked(application: Application) -> Application:
+    """The application under `SELECT ... FOR UPDATE`: the caps' count-then-insert lock."""
+    return (
         Application.objects.select_for_update(of=("self",))
         .select_related("admission_campaign")
         .get(pk=application.pk)
     )
-    if locked.status not in UPLOAD_STATUSES:
+
+
+def _assert_uploads_open(application: Application) -> None:
+    if application.status not in UPLOAD_STATUSES:
         raise Conflict("Documents can no longer be uploaded for this application.")
+
+
+def _locked_for_upload(application: Application) -> Application:
+    locked = _locked(application)
+    _assert_uploads_open(locked)
     return locked
 
 
@@ -480,7 +487,8 @@ def confirm_document_upload(
     expired is 409, whether it ran before this request or between the load and the write
     (`confirm_upload`'s conditional update). A missing object is 409 `upload_missing`,
     mapped here from core's refusal so `confirm_upload`'s other callers are unchanged. A
-    second confirm after a lost response returns the document the first one made.
+    second confirm after a lost response returns the document the first one made, even once
+    the application is past the upload window.
     """
     slot = (
         ApplicationDocumentUpload.objects.alive()
@@ -490,13 +498,16 @@ def confirm_document_upload(
     if slot is None:
         raise NotFound
     # Locked first, so a concurrent confirm of the same slot waits and then finds the document.
-    application = _locked_for_upload(application)
+    application = _locked(application)
+    # Before the status check: a retry after a lost response still gets its document once
+    # staff have decided.
+    done = ApplicationDocument.objects.alive().filter(file_id=slot.file_id).first()
+    if done is not None:
+        return done
+    _assert_uploads_open(application)
     file = File.objects.alive().filter(pk=slot.file_id).first()
     if file is None:
         raise Conflict("This upload expired; start it again.")
-    done = ApplicationDocument.objects.alive().filter(file=file).first()
-    if done is not None:
-        return done
     try:
         file = confirm_upload(file=file, actor_id=None)
     except DomainRuleViolation as refused:

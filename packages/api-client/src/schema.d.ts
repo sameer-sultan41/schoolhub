@@ -13405,6 +13405,7 @@ export interface components {
              * @description When the reminder for the current next_follow_up_at went out (D10).
              */
             readonly follow_up_reminded_at: string | null;
+            readonly is_follow_up_due: boolean;
             notes?: string;
             /** Format: date-time */
             readonly created_at: string;
@@ -16091,6 +16092,7 @@ export interface components {
              * @description When the reminder for the current next_follow_up_at went out (D10).
              */
             readonly follow_up_reminded_at?: string | null;
+            readonly is_follow_up_due?: boolean;
             notes?: string;
             /** Format: date-time */
             readonly created_at?: string;
@@ -30029,7 +30031,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description `upload_limit_reached` (at most 3 per type, not counting rejected ones, and 20 per application, counting unconfirmed uploads), or the application no longer takes uploads. */
+            /** @description `upload_limit_reached` (at most 3 per type, not counting rejected ones, and 20 per application, counting unconfirmed uploads), `public_upload_budget_exhausted` (the school's anonymous uploads waiting to finish hold the most bytes they may), or the application no longer takes uploads. */
             409: {
                 headers: {
                     [name: string]: unknown;

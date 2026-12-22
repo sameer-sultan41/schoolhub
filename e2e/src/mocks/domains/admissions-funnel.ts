@@ -41,6 +41,7 @@ export interface Lead {
   last_contact_at: string | null;
   next_follow_up_at: string | null;
   follow_up_reminded_at: string | null;
+  is_follow_up_due: boolean;
   notes: string;
   created_at: string;
   updated_at: string;
@@ -94,6 +95,7 @@ export function buildLead(overrides: Partial<Lead> = {}): Lead {
     last_contact_at: null,
     next_follow_up_at: "2099-01-10T09:00:00Z",
     follow_up_reminded_at: null,
+    is_follow_up_due: false,
     notes: "",
     created_at: "2026-12-01T09:00:00Z",
     updated_at: "2026-12-01T09:00:00Z",

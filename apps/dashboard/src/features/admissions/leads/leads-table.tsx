@@ -102,10 +102,7 @@ export function LeadsTable() {
     placeholderData: keepPreviousData,
   });
 
-  const columns = useLeadColumns(
-    { canUpdate, canConvert, onStage, onConvert },
-    query.dataUpdatedAt,
-  );
+  const columns = useLeadColumns({ canUpdate, canConvert, onStage, onConvert });
 
   const pageMeta = query.data?.pagination;
   const totalCount = pageMeta && isOffsetPagination(pageMeta) ? pageMeta.total_count : 0;

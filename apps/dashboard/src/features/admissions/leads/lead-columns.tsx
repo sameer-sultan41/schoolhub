@@ -15,7 +15,11 @@ import {
   LEAD_COLUMN_IDS,
   LEADS_ACTIONS_COLUMN_ID,
 } from "@/services/modules/admissions/leads/leads-constant";
-import { isFollowUpOverdue, isLeadOpen } from "@/services/modules/admissions/leads/leads-helper";
+import {
+  isFollowUpOnlyLead,
+  isLeadConvertible,
+  isLeadStageEditable,
+} from "@/services/modules/admissions/leads/leads-helper";
 
 /** What the viewer may do, and the handlers for it; the handlers must be `useCallback`-stable,
  * since the columns are memoized on them. */
@@ -27,12 +31,12 @@ export interface LeadRowActions {
 }
 
 /**
- * The leads table's columns; the sortable ids are `LEADS_SORT_FIELD`'s keys. A follow-up that is
- * past on an open lead reads in the destructive token with an "Overdue" badge. Stage updates and
- * Convert show only on an open lead (new, contacted or engaged): the API sets the later stages
- * itself, and refuses to convert a lost lead.
+ * The leads table's columns; the sortable ids are `LEADS_SORT_FIELD`'s keys. A follow-up the API
+ * marks due reads in the destructive token with an "Overdue" badge. The stage action shows on
+ * every lead but a converted one (on `application_started` it edits the follow-up only); Convert
+ * only on a new, contacted or engaged lead.
  */
-export function useLeadColumns(actions: LeadRowActions, now: number): ColumnDef<LeadRecord>[] {
+export function useLeadColumns(actions: LeadRowActions): ColumnDef<LeadRecord>[] {
   const t = useTranslations("admissions.leads");
   const locale = useLocale();
   const { canUpdate, canConvert, onStage, onConvert } = actions;
@@ -89,7 +93,7 @@ export function useLeadColumns(actions: LeadRowActions, now: number): ColumnDef<
         cell: ({ row }) => {
           const value = row.original.next_follow_up_at;
           if (!value) return <span className="text-muted-foreground">{t("noFollowUp")}</span>;
-          const overdue = isFollowUpOverdue(row.original, now);
+          const overdue = row.original.is_follow_up_due;
           return (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className={overdue ? "font-medium text-destructive" : undefined}>
@@ -112,20 +116,23 @@ export function useLeadColumns(actions: LeadRowActions, now: number): ColumnDef<
         enableHiding: false,
         cell: ({ row }) => {
           const record = row.original;
-          if (!isLeadOpen(record)) return null;
+          if (!isLeadStageEditable(record)) return null;
           const name = record.student_name;
           return (
             <div className="flex items-center gap-1">
               {canUpdate && (
                 <RowIconButton
-                  label={t("actions.stageRow", { name })}
+                  label={t(
+                    isFollowUpOnlyLead(record) ? "actions.followUpRow" : "actions.stageRow",
+                    { name },
+                  )}
                   icon={ListChecks}
                   onClick={() => {
                     onStage(record);
                   }}
                 />
               )}
-              {canConvert && (
+              {canConvert && isLeadConvertible(record) && (
                 <RowIconButton
                   label={t("actions.convertRow", { name })}
                   icon={FileText}
@@ -140,6 +147,6 @@ export function useLeadColumns(actions: LeadRowActions, now: number): ColumnDef<
         meta: { skeleton: <Skeleton className="h-7 w-16" /> },
       },
     ],
-    [t, locale, now, canUpdate, canConvert, onStage, onConvert],
+    [t, locale, canUpdate, canConvert, onStage, onConvert],
   );
 }

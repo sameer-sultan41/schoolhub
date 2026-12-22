@@ -22,9 +22,14 @@ export const LEAD_SETTABLE_STAGES: readonly LeadStage[] = ["new", "contacted", "
 /** The stage that needs a `lost_reason` (400 without). */
 export const LEAD_LOST_STAGE: LeadStage = "lost";
 
-/** The stages still in the pipeline: a follow-up date on one of them can fall overdue, and one
- * of them can be converted (`:convert` refuses a lost lead, 422, and a second conversion, 409). */
-export const LEAD_OPEN_STAGES: readonly LeadStage[] = ["new", "contacted", "engaged"];
+/** The stages `:convert` accepts: it refuses a lost lead (422) and a second conversion (409). */
+export const LEAD_CONVERTIBLE_STAGES: readonly LeadStage[] = ["new", "contacted", "engaged"];
+
+/** The stage whose PATCH may move the follow-up only: the lead's stage follows its application. */
+export const LEAD_FOLLOW_UP_ONLY_STAGE: LeadStage = "application_started";
+
+/** The stage with nothing left to edit. */
+export const LEAD_FINAL_STAGE: LeadStage = "converted";
 
 /** `Lead.lost_reason`'s column length. */
 export const LEAD_LOST_REASON_MAX = 160;
@@ -44,8 +49,7 @@ export const LEADS_DEFAULT_SORTING: { id: string; desc: boolean }[] = [
 /** The table's row-actions column id: hidden for a viewer with no lead action. */
 export const LEADS_ACTIONS_COLUMN_ID = "actions";
 
-/** The table's columns a viewer may hide, by id, in order. Fixed, so the list state can read
- * them before the columns are built (those need the fetched page's time, for "overdue"). */
+/** The table's columns a viewer may hide, by id, in order. */
 export const LEAD_COLUMN_IDS = {
   student: "student_name",
   guardian: "guardian",

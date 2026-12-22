@@ -168,6 +168,29 @@ class LeadCrudTests(LeadTestCase):
             [row["id"] for row in response.json()["data"]], [str(sooner.pk), str(later.pk)]
         )
 
+    def test_is_follow_up_due_follows_the_reminder_sweep_rule(self) -> None:
+        self.allow("admissions.lead.view")
+        now = timezone.now()
+        past = now - datetime.timedelta(hours=1)
+        started = self.make_lead(stage=LeadStage.APPLICATION_STARTED, next_follow_up_at=past)
+        lost = self.make_lead(stage=LeadStage.LOST, lost_reason="Moved", next_follow_up_at=past)
+        future = self.make_lead(next_follow_up_at=now + datetime.timedelta(days=1))
+        unset = self.make_lead(next_follow_up_at=None)
+
+        response = self.client.get(URL)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        due = {row["id"]: row["is_follow_up_due"] for row in response.json()["data"]}
+        self.assertEqual(
+            due,
+            {
+                str(started.pk): True,
+                str(lost.pk): False,
+                str(future.pk): False,
+                str(unset.pk): False,
+            },
+        )
+
     def test_score_filter_is_accepted(self) -> None:
         """`score__gte` is in the contract now; no lead has a score until AI-ADM-01 (D4)."""
         self.allow("admissions.lead.view")

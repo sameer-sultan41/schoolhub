@@ -12,6 +12,7 @@ from __future__ import annotations
 import datetime
 import functools
 import io
+import re
 import uuid
 from dataclasses import dataclass
 from typing import IO, Protocol
@@ -84,14 +85,20 @@ class Presigner(Protocol):
         ...
 
 
-def storage_key_for(*, tenant_id: uuid.UUID, purpose: str, original_name: str) -> str:
-    """tenants/{tenant_id}/… prefix per multi-tenancy.md §3 — the tenant boundary
+_KEY_EXTENSION = re.compile(r"[a-z0-9]{1,10}")
 
-    for object storage, independent of and in addition to RLS on this table.
+
+def storage_key_for(*, tenant_id: uuid.UUID, purpose: str, original_name: str) -> str:
+    """``tenants/{tenant_id}/{purpose}/{uuid}[.ext]``: the tenant prefix of multi-tenancy.md §3.
+
+    Only a whitelisted extension comes from the client's name; the name itself stays in
+    ``File.original_name``. A key ending in ``${filename}`` would turn a POST policy's exact
+    key into a prefix (ADR-0043 point 1).
     """
-    unique = uuid.uuid4().hex
-    safe_name = original_name.replace("/", "_")
-    return f"tenants/{tenant_id}/{purpose}/{unique}-{safe_name}"
+    stem, _, extension = original_name.rpartition(".")
+    extension = extension.lower()
+    suffix = f".{extension}" if stem and _KEY_EXTENSION.fullmatch(extension) else ""
+    return f"tenants/{tenant_id}/{purpose}/{uuid.uuid4().hex}{suffix}"
 
 
 class NullPresigner:
@@ -188,6 +195,9 @@ class S3Presigner:
         )
 
     def presign_post(self, *, storage_key: str, mime_type: str, size_bytes: int) -> PresignedPost:
+        if "${" in storage_key:
+            # boto3 would sign `starts-with $key` instead of the exact key.
+            raise ValueError(f"A POST policy key cannot hold a template variable: {storage_key}")
         now = datetime.datetime.now(datetime.UTC)
         # The exact declared size, which confirm_upload also checks, so a larger object cannot
         # replace the file after :confirm. A field in `Fields` must also be a condition.
@@ -196,6 +206,7 @@ class S3Presigner:
             storage_key,
             Fields={"Content-Type": mime_type},
             Conditions=[
+                {"key": storage_key},
                 ["content-length-range", size_bytes, size_bytes],
                 {"Content-Type": mime_type},
             ],

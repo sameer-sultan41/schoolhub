@@ -1550,6 +1550,7 @@
       "actions": {
         "import": "Import",
         "stageRow": "Update stage for {name}",
+        "followUpRow": "Update follow-up for {name}",
         "convertRow": "Convert {name} to an application"
       },
       "import": {

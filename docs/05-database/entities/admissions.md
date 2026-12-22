@@ -144,7 +144,7 @@ Upload slots handed out by the public presign (D6, [ADR-0043](../../decisions/00
 | title | varchar(160) | no | `''` | Required when `document_type = 'other'`; copied to the document |
 
 Indexes: unique `(file_id)`; `(tenant_id, application_id, document_type)`.
-Relationships: many→one `applications`, `files`. Soft-deleted with its application (`soft_delete_application`).
+Relationships: many→one `applications`, `files`. Soft-deleted with its application (`soft_delete_application`). A still-`pending` file is left to the pending sweep, which removes row and object after the POST policy expires.
 
 ### interviews
 

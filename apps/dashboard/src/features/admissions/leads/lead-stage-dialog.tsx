@@ -22,7 +22,9 @@ import {
   LEAD_STAGE_ERROR_FIELDS,
 } from "@/services/modules/admissions/leads/leads-constant";
 import {
+  buildLeadFollowUpInput,
   buildLeadStageInput,
+  isFollowUpOnlyLead,
   leadToStageValues,
 } from "@/services/modules/admissions/leads/leads-helper";
 import {
@@ -38,9 +40,9 @@ export interface LeadStageDialogProps {
 }
 
 /**
- * Moves an open lead along the pipeline and sets its next follow-up. Only the stages a PATCH may
- * set are offered; `lost` asks for a reason, which the API also requires. Moving the follow-up
- * re-arms its reminder on the server (D10).
+ * Moves a lead along the pipeline and sets its next follow-up. Only the stages a PATCH may set are
+ * offered; `lost` asks for a reason, which the API also requires. An `application_started` lead
+ * gets the follow-up alone. Moving the follow-up re-arms its reminder on the server (D10).
  *
  * Mounting contract: the table mounts this only while open, prefilled from the row it holds.
  */
@@ -65,11 +67,15 @@ export function LeadStageDialog({ open, onOpenChange, record }: LeadStageDialogP
   });
   const stage = useWatch({ control: form.control, name: "stage" });
   const { dirtyFields } = form.formState;
+  const followUpOnly = isFollowUpOnlyLead(record);
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: (values: LeadStageValues) =>
-      Services.leads.updateLead(record.id, buildLeadStageInput(values, dirtyFields)),
+      Services.leads.updateLead(
+        record.id,
+        followUpOnly ? buildLeadFollowUpInput(values) : buildLeadStageInput(values, dirtyFields),
+      ),
     knownFields: LEAD_STAGE_ERROR_FIELDS,
     onSuccess: () => {
       invalidateAdmissions();
@@ -90,14 +96,16 @@ export function LeadStageDialog({ open, onOpenChange, record }: LeadStageDialogP
       isPending={isPending}
       submittingLabel={tCommon("saving")}
     >
-      <FormSelectField
-        form={form}
-        name="stage"
-        label={t("leads.stage.stage")}
-        placeholder={t("leads.stage.stage")}
-        options={stageOptions}
-      />
-      {stage === LEAD_LOST_STAGE && (
+      {!followUpOnly && (
+        <FormSelectField
+          form={form}
+          name="stage"
+          label={t("leads.stage.stage")}
+          placeholder={t("leads.stage.stage")}
+          options={stageOptions}
+        />
+      )}
+      {!followUpOnly && stage === LEAD_LOST_STAGE && (
         <FormTextField
           form={form}
           name="lost_reason"

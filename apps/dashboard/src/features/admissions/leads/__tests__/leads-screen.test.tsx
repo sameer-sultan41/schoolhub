@@ -102,6 +102,7 @@ describe("lead queue", () => {
           id: OVERDUE_LEAD_ID,
           student_name: "Hamza Ali",
           next_follow_up_at: "2020-01-10T09:00:00Z",
+          is_follow_up_due: true,
         }),
         leadRecord(),
       ]),
@@ -118,19 +119,90 @@ describe("lead queue", () => {
     expect(within(futureRow).queryByText("Overdue")).not.toBeInTheDocument();
   });
 
-  it("does not mark a lost lead's past follow-up overdue", async () => {
+  it("does not mark a lost lead's past follow-up overdue, and offers no follow-up edit", async () => {
     leads.fetchLeadPage.mockResolvedValue(
-      leadPage([leadRecord({ stage: "lost", next_follow_up_at: "2020-01-10T09:00:00Z" })]),
+      leadPage([
+        leadRecord({
+          stage: "lost",
+          next_follow_up_at: "2020-01-10T09:00:00Z",
+          is_follow_up_due: false,
+        }),
+      ]),
     );
     renderScreen();
 
     const row = (await screen.findByText("Ali Raza")).closest("tr") as HTMLElement;
     expect(within(row).getByText("Lost")).toBeInTheDocument();
     expect(within(row).queryByText("Overdue")).not.toBeInTheDocument();
+    expect(
+      within(row).queryByRole("button", { name: "Update follow-up for Ali Raza" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("marks an application_started lead's due follow-up overdue and lets staff move it", async () => {
+    leads.fetchLeadPage.mockResolvedValue(
+      leadPage([
+        leadRecord({
+          stage: "application_started",
+          next_follow_up_at: "2020-01-10T09:00:00Z",
+          is_follow_up_due: true,
+        }),
+      ]),
+    );
+    const user = renderScreen();
+
+    const row = (await screen.findByText("Ali Raza")).closest("tr") as HTMLElement;
+    expect(within(row).getByText("Overdue")).toBeInTheDocument();
+    expect(
+      within(row).queryByRole("button", { name: "Convert Ali Raza to an application" }),
+    ).not.toBeInTheDocument();
+    await user.click(within(row).getByRole("button", { name: "Update follow-up for Ali Raza" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByRole("combobox", { name: "Stage" })).not.toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText("Next follow-up"));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(leads.updateLead).toHaveBeenCalledWith(LEAD_ID, { next_follow_up_at: null });
+    });
+  });
+
+  it("hides the follow-up edit on an application_started row without lead.update", async () => {
+    mockFetchCurrentUser.mockResolvedValue(userWith("admissions.lead.convert"));
+    leads.fetchLeadPage.mockResolvedValue(
+      leadPage([leadRecord({ stage: "application_started", is_follow_up_due: true })]),
+    );
+    renderScreen();
+
+    const row = (await screen.findByText("Ali Raza")).closest("tr") as HTMLElement;
+    expect(
+      within(row).queryByRole("button", { name: "Update follow-up for Ali Raza" }),
+    ).not.toBeInTheDocument();
   });
 });
 
 describe("lead stage", () => {
+  it("reopens a lost lead to contacted", async () => {
+    leads.fetchLeadPage.mockResolvedValue(
+      leadPage([leadRecord({ stage: "lost", lost_reason: "Fees" })]),
+    );
+    const user = renderScreen();
+
+    await user.click(await screen.findByRole("button", { name: "Update stage for Ali Raza" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("combobox", { name: "Stage" }));
+    await user.click(await screen.findByRole("option", { name: "Contacted" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(leads.updateLead).toHaveBeenCalledWith(
+        LEAD_ID,
+        expect.objectContaining({ stage: "contacted" }),
+      );
+    });
+  });
+
   it("lost stage requires reason", async () => {
     const user = renderScreen();
 
