@@ -172,7 +172,7 @@ interface StaffLeaveBody {
 
 /**
  * The stub serves only the caller's own rows, so a read without `mine=true` would pass here and
- * show a manager's or HR's wider set against the real API (L135): refuse it loudly instead.
+ * show a manager's or HR's wider set against the real API (L144): refuse it loudly instead.
  */
 const NOT_MINE = "The stub serves My leave's reads only: send mine=true.";
 
