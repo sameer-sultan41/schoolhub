@@ -141,6 +141,7 @@ class AdmissionReportExportDownloadView(TenantScopedViewSetMixin, APIView):
         file = servable_file(File.objects.alive().filter(pk=job.result["result_file_id"]).first())
         if file is None:
             raise NotFound("The export's file is not available.")
+        record_audit(request, "export_download", job, after={"file_id": str(file.pk)})
         response = ActionResponse.ok({"download_url": get_download_url(file)})
         # The link is a bearer credential.
         response["Cache-Control"] = "no-store"
