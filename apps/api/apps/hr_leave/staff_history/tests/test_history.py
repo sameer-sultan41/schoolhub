@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 import uuid
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from django.utils import timezone
 from rest_framework import status
@@ -18,7 +19,7 @@ from apps.attendance.models import (
 )
 from apps.hr_leave.staff_history import services
 from apps.hr_leave.staff_history.serializers import AttendanceMonthDetailSerializer
-from apps.hr_leave.tests.base import HrAPITestCase
+from apps.hr_leave.tests.base import KARACHI, HrAPITestCase
 from apps.hr_leave.tests.factories import (
     CampusFactory,
     LeaveTypeFactory,
@@ -39,6 +40,7 @@ from apps.staff_management.tests.factories import (
 from core.audit.models import AuditLog
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
+from core.tenancy.models import Tenant
 
 HISTORY = "hr.staff-history.view"
 STAFF_VIEW = "staff.staff.view"
@@ -97,6 +99,9 @@ class StaffHistoryTestCase(HrAPITestCase):
                     after={"designation_id": str(uuid.uuid4()), "department_id": str(uuid.uuid4())},
                 )
 
+    def zone(self) -> ZoneInfo:
+        return ZoneInfo(self.tenant.timezone)
+
     def kinds(self, response) -> list[str]:
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         return [event["kind"] for event in response.json()["data"]]
@@ -112,7 +117,7 @@ class TimelineTests(StaffHistoryTestCase):
                 self.add_events(staff, count=count)
 
                 with tenant_context(self.tenant.id), self.assertNumQueries(5):
-                    events = services.timeline(staff)
+                    events = services.timeline(staff, zone=self.zone())
 
                 self.assertEqual(
                     sum(event["kind"] == "qualification_added" for event in events), count
@@ -142,6 +147,30 @@ class TimelineTests(StaffHistoryTestCase):
         exited = response.json()["data"][-1]["detail"]
         self.assertEqual(exited, {"reason": "Moved city.", "employment_status": "resigned"})
 
+    def test_a_late_evening_decision_is_dated_on_the_school_date(self) -> None:
+        """22:00 UTC on 6 January is 03:00 on 7 January in Karachi."""
+        Tenant.objects.filter(pk=self.tenant.pk).update(timezone=str(KARACHI))
+        with tenant_context(self.tenant.id):
+            LeaveRequest.objects.create(
+                tenant=self.tenant,
+                requester_type=RequesterType.STAFF,
+                staff=self.staff,
+                leave_type=self.leave_type,
+                start_date=datetime.date(2025, 1, 13),
+                end_date=datetime.date(2025, 1, 13),
+                days_count=Decimal("1.0"),
+                reason="Approved.",
+                submitted_by=uuid.uuid4(),
+                status=LeaveStatus.APPROVED,
+                decided_at=datetime.datetime(2025, 1, 6, 22, tzinfo=datetime.UTC),
+            )
+
+        response = self.client.get(url(self.staff))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        leave = [e for e in response.json()["data"] if e["kind"] == "leave_approved"]
+        self.assertEqual([event["date"] for event in leave], ["2025-01-07"])
+
     def test_attendance_month_counts_each_status_and_stops_at_twelve_months(self) -> None:
         month = timezone.localdate().replace(day=1)
         too_old = month - datetime.timedelta(days=366)
@@ -163,7 +192,11 @@ class TimelineTests(StaffHistoryTestCase):
                 status=StaffAttendanceStatus.ABSENT,
                 marked_by=uuid.uuid4(),
             )
-            events = [e for e in services.timeline(self.staff) if e["kind"] == "attendance_month"]
+            events = [
+                e
+                for e in services.timeline(self.staff, zone=self.zone())
+                if e["kind"] == "attendance_month"
+            ]
 
         self.assertEqual([event["date"] for event in events], [month])
         self.assertEqual(events[0]["detail"]["present"], 2)
