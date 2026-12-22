@@ -12,6 +12,8 @@ from rest_framework import status
 
 from apps.admissions.models import Lead, LeadStage
 from apps.admissions.tests.base import AdmissionsAPITestCase
+from apps.admissions.tests.factories import disable_feature
+from apps.admissions.views import FEATURE
 from core.notifications.models import Notification
 from core.tenancy.context import tenant_atomic, tenant_context
 
@@ -122,6 +124,17 @@ class FollowUpSweepTests(AdmissionsAPITestCase):
         for lead in (future, lost, converted, unscheduled):
             with self.subTest(lead=lead.student_name):
                 self.assertEqual(self.reminders(lead), [])
+
+    def test_a_school_with_admissions_off_is_not_reminded(self) -> None:
+        lead = self.due_lead()
+        disable_feature(self.tenant, FEATURE)
+
+        self.assertEqual(self.sweep(), 0)
+
+        self.assertEqual(self.reminders(lead), [])
+        with tenant_context(self.tenant.id):
+            lead.refresh_from_db()
+        self.assertIsNone(lead.follow_up_reminded_at)
 
     def test_the_sweep_runs_hourly_at_minute_five(self) -> None:
         entry = settings.CELERY_BEAT_SCHEDULE["admissions-follow-ups"]
