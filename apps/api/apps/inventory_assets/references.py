@@ -15,7 +15,7 @@ from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES, Staff
 from core.api.exceptions import DomainRuleViolation
 from core.rbac.permissions import RbacUser, scope_queryset
 
-UNKNOWN_CAMPUS = "Choose a campus you can manage."
+UNKNOWN_CAMPUS = "Choose a campus you can use."
 UNKNOWN_STAFF = "Choose an existing staff member."
 
 

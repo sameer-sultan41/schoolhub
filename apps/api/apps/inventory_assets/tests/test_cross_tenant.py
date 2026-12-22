@@ -446,7 +446,8 @@ class StockCrossTenantTests(StockTestCase):
         self.assert_theirs_unchanged()
 
     def test_an_adjustment_cannot_name_the_other_schools_item(self) -> None:
-        self.assert_refused(self.request_adjustment(self.theirs, -1), "stock_item_id")
+        refused = self.request_adjustment(self.theirs, -1)
+        self.assert_says(refused, stock_item_id="Choose an existing stock item.")
         accepted = self.request_adjustment(self.mine, -1)
         self.assertEqual(accepted.status_code, 201, accepted.content)
         with tenant_context(self.other.id):

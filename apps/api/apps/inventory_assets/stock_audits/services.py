@@ -38,7 +38,7 @@ from apps.inventory_assets.stock_adjustments.services import (
     CountedDifference,
     request_audit_adjustments,
 )
-from apps.inventory_assets.stock_movements.services import LISTED_TWICE, lock_items
+from apps.inventory_assets.stock_movements.services import LISTED_TWICE, UNKNOWN_ITEM, lock_items
 from core.api.exceptions import DomainRuleViolation
 from core.money import quantize_money
 from core.notifications.services import Recipient, notify
@@ -154,6 +154,7 @@ def enter_counts(
         and line.counted_quantity != sheet[line.stock_item_id].counted_quantity
     ]
     items = lock_items(*recounted)
+    _assert_live(lines, set(recounted) - items.keys())
     _assert_no_pending_adjustment(lines, recounted)
 
     now = timezone.now()
@@ -238,6 +239,12 @@ def _assert_lines(lines: Sequence[CountLine], sheet: dict[uuid.UUID, StockAuditI
         counted = line.counted_quantity
         if counted is not None and (counted < 0 or counted != quantize_money(counted)):
             raise DomainRuleViolation({f"items.{index}.counted_quantity": MALFORMED_COUNT})
+
+
+def _assert_live(lines: Sequence[CountLine], missing: set[uuid.UUID]) -> None:
+    for index, line in enumerate(lines):
+        if line.stock_item_id in missing:
+            raise DomainRuleViolation({f"items.{index}.stock_item_id": UNKNOWN_ITEM})
 
 
 def _assert_no_pending_adjustment(

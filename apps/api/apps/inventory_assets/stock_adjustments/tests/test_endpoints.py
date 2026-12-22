@@ -110,7 +110,8 @@ class AdjustmentPermissionTests(StockTestCase):
 
         self.assertEqual(self.client.get(f"{STOCK_ADJUSTMENTS_URL}/{row.pk}").status_code, 200)
         self.assertEqual(self.decide(row, "approve").status_code, 404)
-        self.assert_refused(self.request_adjustment(row.stock_item, -1), "stock_item_id")
+        refused = self.request_adjustment(row.stock_item, -1)
+        self.assert_says(refused, stock_item_id="Choose an existing stock item.")
 
 
 class AdjustmentTestCase(StockTestCase):
@@ -239,6 +240,8 @@ class DecisionTests(AdjustmentTestCase):
         self.assertIsNotNone(stored.decided_at)
         entry = self.audit_entry("approve", row)
         self.assertEqual(entry.before["status"], "pending")
+        self.assertNotIn("current_quantity", entry.before)
+        self.assertEqual(entry.after["current_quantity"], "7.00")
         self.assertEqual(entry.after["movement_id"], str(movement.pk))
 
         self.assert_refused(self.decide(row, "approve"), "status")

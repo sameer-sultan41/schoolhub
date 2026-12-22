@@ -51,7 +51,8 @@ class StockCatalogViewSet(TenantScopedViewSetMixin, mixins.ListModelMixin, views
         """The mixin's scope replaced: everyone reaches their own staff campus as well."""
         campuses = services.request_campuses(self.request.user, permission=services.VIEW_KEY)
         return StockItem.objects.alive().filter(
-            status=StockItemStatus.ACTIVE, campus_id__in=campuses.values("pk")
+            status=StockItemStatus.ACTIVE,
+            campus_id__in=campuses.filter(is_active=True).values("pk"),
         )
 
 

@@ -125,7 +125,9 @@ class StockAdjustmentViewSet(
         self, action: str, message: str, change: Callable[[StockAdjustment], StockAdjustment]
     ) -> Response:
         adjustment = services.lock_adjustment(self.get_queryset(), self.kwargs["pk"])
-        before = self.get_serializer(adjustment).data
+        before = dict(self.get_serializer(adjustment).data)
+        # Read before the item is locked, so it may be stale; the movement holds the true balance.
+        del before["current_quantity"]
         after = self.get_serializer(change(adjustment)).data
         # The entry covers the movement too: it carries `movement_id`.
         record_audit(self.request, action, adjustment, before=before, after=after)

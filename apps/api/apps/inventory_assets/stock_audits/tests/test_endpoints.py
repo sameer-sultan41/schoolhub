@@ -11,7 +11,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from apps.inventory_assets.models import StockAdjustment, StockAudit, StockItemStatus
+from apps.inventory_assets.models import StockAdjustment, StockAudit, StockItem, StockItemStatus
 from apps.inventory_assets.stock_audits.services import MAX_LINES
 from apps.inventory_assets.tests.base import (
     STOCK_ADJUSTMENTS_URL,
@@ -201,7 +201,7 @@ class StockAuditAccessTests(StockAuditTestCase):
 
         refused = self.start_audit(campus_id=there)
 
-        self.assert_says(refused, campus_id="Choose a campus you can manage.")
+        self.assert_says(refused, campus_id="Choose a campus you can use.")
         self.assertEqual(self.audit_count(), 0)
         self.started()
 
@@ -265,7 +265,7 @@ class StartStockAuditTests(StockAuditTestCase):
         closed = campus(self.tenant, name="Annex", is_active=False)
         deleted = asset_category(self.tenant, deleted_at=timezone.now())
         cases = (
-            ({"campus_id": uuid.uuid4()}, {"campus_id": "Choose a campus you can manage."}),
+            ({"campus_id": uuid.uuid4()}, {"campus_id": "Choose a campus you can use."}),
             ({"campus_id": closed.pk}, {"campus_id": "Campus 'Annex' is inactive."}),
             (
                 {"asset_category_id": str(uuid.uuid4())},
@@ -394,6 +394,20 @@ class CountStockTests(StockAuditTestCase):
                 decision_note="No",
             )
         self.assert_ok(self.enter_counts(row, [(self.pens, 7)]))
+
+    def test_a_deleted_item_cannot_be_counted(self) -> None:
+        row = self.make((self.pens, None), (self.chalk, 5))
+        with tenant_context(self.tenant.id):
+            StockItem.objects.filter(pk=self.chalk.pk).update(deleted_at=timezone.now())
+
+        refused = self.enter_counts(row, [(self.pens, 8), (self.chalk, 4)])
+
+        self.assert_says(refused, items__1__stock_item_id="Choose an existing stock item.")
+        self.assertIsNone(self.sheet_line(row, self.pens).counted_quantity)
+        self.assertEqual(self.sheet_line(row, self.chalk).counted_quantity, 5)
+        # Neither a resend nor clearing takes a new count.
+        self.assert_ok(self.enter_counts(row, [(self.pens, 8), (self.chalk, 5)]))
+        self.assert_ok(self.enter_counts(row, [(self.chalk, None)]))
 
     def test_one_bad_line_saves_no_line(self) -> None:
         row = self.make((self.pens, None))

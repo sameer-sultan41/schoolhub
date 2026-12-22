@@ -140,14 +140,27 @@ class TransferTests(TransferTestCase):
             "reason": lambda: self.transfer(self.source, annex, 4, key="retry-1", reason="New"),
             "destination": lambda: self.transfer(self.source, other, 4, key="retry-1"),
             "source": lambda: self.transfer(self.destination(quantity=5), annex, 4, key="retry-1"),
+            "both items": lambda: self.transfer(
+                self.destination(quantity=5), other, 4, key="retry-1"
+            ),
         }
         for name, attempt in attempts.items():
             with self.subTest(name):
                 response = attempt()
-                self.assertEqual(response.status_code, 422, response.content)
-                self.assertEqual(response.json()["error"]["code"], "idempotency_key_reused")
+                self.assert_key_reused(response)
         self.assertEqual(self.stored(self.source).current_quantity, 6)
         self.assertEqual(self.stored(annex).current_quantity, 9)
+        self.assertEqual(self.movements_of(other), [])
+
+    def test_a_key_held_by_a_movement_is_refused(self) -> None:
+        annex, elsewhere = self.destination(), stock_item(self.tenant, quantity=5)
+        self.post(elsewhere, "issue_out", 1, request_key="retry-1")
+
+        self.assert_key_reused(self.transfer(self.source, annex, 4, key="retry-1"))
+
+        self.assert_nothing_moved()
+        self.assertEqual(self.movements_of(annex), [])
+        self.assertEqual(self.transfer(self.source, annex, 4, key="retry-2").status_code, 201)
 
 
 class TransferScopeTests(TransferTestCase):

@@ -143,6 +143,10 @@ class StockTestCase(InventoryAPITestCase):
         details = response.json()["error"]["details"]
         self.assertEqual({row["field"]: row["issue"] for row in details}, expected)
 
+    def assert_key_reused(self, response) -> None:
+        self.assertEqual(response.status_code, 422, response.content)
+        self.assertEqual(response.json()["error"]["code"], "idempotency_key_reused")
+
     def send(self, url: str, body: dict, *, key: str | None = None):
         """A POST with ``key`` as its Idempotency-Key, or a new one."""
         return self.client.post(

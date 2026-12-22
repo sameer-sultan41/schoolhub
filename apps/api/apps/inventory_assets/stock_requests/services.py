@@ -39,6 +39,7 @@ from apps.inventory_assets.stock_movements.services import (
     MALFORMED_QUANTITY,
     UNKNOWN_ITEM,
     Posting,
+    lock_items,
     record_posting,
 )
 from apps.school_organization.models import Campus
@@ -185,6 +186,8 @@ def issue_request(
     Every line is issued or none is. Returns the movements it posted: none when
     ``request_key`` already issued these lines, and the request is then unchanged.
     """
+    # First: a movement posting now with this key on one of these items must be seen below.
+    lock_items(*(line.item_id for line in lines))
     if _was_issued(request, lines, request_key=request_key):
         return []
     _assert_issuable(request)

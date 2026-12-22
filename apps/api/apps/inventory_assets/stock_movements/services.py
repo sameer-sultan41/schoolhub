@@ -168,8 +168,14 @@ def transfer_stock(
 
 
 @transaction.atomic
-def record_posting(posting: Posting) -> tuple[StockMovement, bool]:
-    """`post_movement`, and whether the movement is new: the caller audits only a new one."""
+def record_posting(
+    posting: Posting, *, refuse_used_key: bool = False
+) -> tuple[StockMovement, bool]:
+    """`post_movement`, and whether the movement is new: the caller audits only a new one.
+
+    ``refuse_used_key`` is for a request that posts one movement: its key may not be on any other
+    movement of the school. A caller that posts several lines puts one key on all of them.
+    """
     _assert_well_formed(posting)
     staff_id = posting.issued_to_staff_id
     staff = lock_staff_if_exists(staff_id) if staff_id is not None else None
@@ -178,6 +184,8 @@ def record_posting(posting: Posting) -> tuple[StockMovement, bool]:
         raise DomainRuleViolation({"stock_item_id": UNKNOWN_ITEM})
     if (earlier := _earlier_movement(posting)) is not None:
         return earlier, False
+    if refuse_used_key:
+        _assert_key_unused(posting.request_key)
 
     # Only now: a retry is answered although the staff member was deleted meanwhile.
     if staff_id is not None and staff is None:
@@ -250,6 +258,7 @@ def record_transfer(
         ):
             raise IdempotencyKeyReused()
         return outgoing, incoming, False
+    _assert_key_unused(request_key)
 
     _assert_transferable(items[from_item_id], items[to_item_id])
     transfer_id = uuid.uuid4()
@@ -374,6 +383,13 @@ def _earlier_transfer(
         transfer_id=outgoing.transfer_id, movement_type=StockMovementType.TRANSFER_IN
     )
     return outgoing, incoming
+
+
+def _assert_key_unused(request_key: str | None) -> None:
+    """Refuse a key that any movement holds. Call it with the items locked, after the retry
+    lookup; two requests that share no item can still use one key at once (ADR-0048)."""
+    if request_key and StockMovement.objects.filter(request_key=request_key).exists():
+        raise IdempotencyKeyReused()
 
 
 def _assert_takes_stock(item: StockItem, *, field: str) -> None:

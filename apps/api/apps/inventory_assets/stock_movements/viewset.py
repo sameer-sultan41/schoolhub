@@ -76,7 +76,8 @@ class StockMovementViewSet(
         item_id = fields.pop("stock_item_id")
         services.assert_item_reachable(item_id, field="stock_item_id", user=request.user)
         movement, created = services.record_posting(
-            services.Posting(item_id=item_id, actor_id=request.user.pk, request_key=key, **fields)
+            services.Posting(item_id=item_id, actor_id=request.user.pk, request_key=key, **fields),
+            refuse_used_key=True,
         )
         data = self.get_serializer(movement).data
         if created:

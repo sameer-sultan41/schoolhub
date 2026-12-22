@@ -191,10 +191,37 @@ class IdempotencyKeyTests(StockTestCase):
         cases = ((5, {}), (4, {"reference": "Other"}), (4, {"issued_to_staff_id": teacher}))
         for quantity, body in cases:
             with self.subTest(quantity=quantity, **body):
-                response = self.move(self.item, "issue_out", quantity, key="retry-1", **body)
-                self.assertEqual(response.status_code, 422, response.content)
-                self.assertEqual(response.json()["error"]["code"], "idempotency_key_reused")
+                self.assert_key_reused(
+                    self.move(self.item, "issue_out", quantity, key="retry-1", **body)
+                )
         self.assertEqual(self.stored(self.item).current_quantity, 6)
+
+    def test_a_key_held_by_any_other_movement_is_refused(self) -> None:
+        other = stock_item(self.tenant, quantity=10)
+        first = self.move(self.item, "issue_out", 4, key="retry-1")
+
+        self.assert_key_reused(self.move(other, "issue_out", 4, key="retry-1"))
+        self.assert_key_reused(self.move(self.item, "return_in", 4, key="retry-1"))
+
+        self.assertEqual(len(self.movements_of(other)), 1)
+        self.assertEqual(len(self.movements_of(self.item)), 2)
+        # The retry it was sent for is still answered, and a new key still posts.
+        retry = self.move(self.item, "issue_out", 4, key="retry-1")
+        self.assertEqual(retry.json()["data"], first.json()["data"])
+        self.assertEqual(self.move(other, "issue_out", 4, key="retry-2").status_code, 201)
+
+    def test_a_key_held_by_a_transfer_is_refused(self) -> None:
+        annex = stock_item(self.tenant, sku="PEN-1")
+        source = stock_item(self.tenant, sku="PEN-1", quantity=10)
+        moved = self.transfer(source, annex, 4, key="retry-1")
+        self.assertEqual(moved.status_code, 201, moved.content)
+
+        for item in (self.item, source, annex):
+            with self.subTest(item=item.pk):
+                self.assert_key_reused(self.move(item, "issue_out", 4, key="retry-1"))
+
+        balances = [self.stored(item).current_quantity for item in (self.item, source, annex)]
+        self.assertEqual(balances, [10, 6, 4])
 
     def test_both_routes_need_a_key_of_at_most_64_characters(self) -> None:
         for url in (STOCK_MOVEMENTS_URL, STOCK_TRANSFER_URL):

@@ -42,7 +42,7 @@ KEYS = {VIEW, CREATE, FULFIL, APPROVE}
 SERVICES = "apps.inventory_assets.stock_requests.services"
 
 WAITING = "This request is waiting for approval."
-UNKNOWN_CAMPUS = "Choose a campus you can manage."
+UNKNOWN_CAMPUS = "Choose a campus you can use."
 UNKNOWN_ITEM = "Choose an existing stock item."
 LISTED_TWICE = "List each item once."
 
@@ -626,12 +626,23 @@ class IssueTests(StockRequestTestCase):
         }
         for name, (target, lines) in cases.items():
             with self.subTest(name):
-                response = self.issue(target, lines, key="retry-1")
-                self.assertEqual(response.status_code, 422, response.content)
-                self.assertEqual(response.json()["error"]["code"], "idempotency_key_reused")
+                self.assert_key_reused(self.issue(target, lines, key="retry-1"))
         self.assertEqual(self.issued(row), {self.pens.pk: 1, self.chalk.pk: 0})
         self.assertEqual(self.balances(), (9, 5))
         self.assert_ok(self.issue(other, [(self.chalk, 1)], key="retry-2"), "issued")
+
+    def test_a_key_held_by_another_movement_is_refused(self) -> None:
+        row = self.make([(self.pens, 4)])
+        self.post(self.chalk, "issue_out", 1, request_key="other-item")
+        self.post(self.pens, "return_in", 1, request_key="other-type")
+
+        for key in ("other-item", "other-type"):
+            with self.subTest(key):
+                self.assert_key_reused(self.issue(row, [(self.pens, 4)], key=key))
+
+        self.assertEqual(self.issued(row), {self.pens.pk: 0})
+        self.assertEqual(self.balances(), (11, 4))
+        self.assert_ok(self.issue(row, [(self.pens, 4)], key="new"), "issued")
 
     def test_an_issue_needs_a_key_and_well_formed_lines(self) -> None:
         row = self.make()
@@ -716,7 +727,14 @@ class StockCatalogTests(StockRequestTestCase):
         stock_item(self.tenant, name="Gone", campus=self.campus, deleted_at=timezone.now())
         stock_item(self.tenant, name="Empty", campus=self.campus)
 
+        closed = campus(self.tenant, is_active=False)
+        stock_item(self.tenant, name="Closed", campus=closed)
+
         self.assertEqual(self.catalog(), ["Chalk", "Empty", "Pens"])
+        with tenant_context(self.tenant.id):
+            closed.is_active = True
+            closed.save()
+        self.assertEqual(self.catalog(), ["Chalk", "Closed", "Empty", "Pens"])
 
     def test_catalog_filters_and_searches(self) -> None:
         far = stock_item(self.tenant, name="اردو")

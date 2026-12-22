@@ -9,6 +9,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from apps.inventory_assets.models import StockMovement, StockRequest
+from apps.inventory_assets.stock_movements.services import post_movement
 from apps.inventory_assets.stock_requests.services import (
     Line,
     issue_request,
@@ -73,6 +74,25 @@ class IssueRaceTests(InventoryConcurrencyTestCase):
         self.assertEqual(response.json()["data"]["status"], "partially_issued")
         self.assert_pens_issued(2)
 
+    def test_a_key_that_a_waiting_return_holds_is_refused(self) -> None:
+        def return_pens() -> None:
+            post_movement(
+                item_id=self.pens.pk,
+                movement_type="return_in",
+                quantity=Decimal(1),
+                actor_id=uuid.uuid4(),
+                request_key="shared",
+            )
+
+        response = self.issue_during(return_pens, 2, key="shared")
+
+        self.assertEqual(response.status_code, 422, response.content)
+        self.assertEqual(response.json()["error"]["code"], "idempotency_key_reused")
+        with tenant_atomic(self.tenant.id):
+            self.assertEqual(self.row.items.get(stock_item=self.pens).issued_quantity, 0)
+            posted = StockMovement.objects.filter(request_key="shared")
+            self.assertEqual([movement.movement_type for movement in posted], ["return_in"])
+
     def test_two_keys_at_once_cannot_exceed_the_request(self) -> None:
         response = self.issue_during(
             lambda: self.issue(self.pens_line(3), key="first"), 3, key="second"
@@ -100,5 +120,7 @@ class IssueRaceTests(InventoryConcurrencyTestCase):
                 locks = [q["sql"] for q in queries if "FOR NO KEY UPDATE" in q["sql"]]
                 tables = [sql.split(" FROM ")[1].split()[0] for sql in locks]
                 self.assertEqual(tables[:2], ['"staff"', '"stock_requests"'])
-                self.assertEqual(tables.count('"stock_items"'), 2)
+                # All items at once in id order, then each line's item again.
+                self.assertEqual(tables[2:], ['"stock_items"'] * 3)
+                self.assertIn('ORDER BY "stock_items"."id"', locks[2])
                 self.assertEqual([row.stock_item_id for row in movements], by_id)
