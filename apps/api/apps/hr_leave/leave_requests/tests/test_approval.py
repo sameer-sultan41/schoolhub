@@ -14,6 +14,7 @@ from apps.attendance.models import ApprovalDecision, LeaveBalance, LeaveStatus
 from apps.hr_leave.leave_balances.year_close import close_year_for_balance
 from apps.hr_leave.leave_requests.tests.base import APPROVE, CREATE, StaffLeaveAPITestCase
 from apps.hr_leave.leave_year import LeaveYear, leave_year_for
+from apps.hr_leave.tests.base import KARACHI
 from apps.hr_leave.tests.factories import CampusFactory, LeavePolicyFactory, grant
 from apps.school_organization.tests.factories import DepartmentFactory
 from core.rbac.cache import evict_rbac_caches
@@ -316,6 +317,17 @@ class LateResolutionTests(StaffLeaveAPITestCase):
         announce.assert_called_once()
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         self.assertEqual(self.reload(self.request.pk).status, LeaveStatus.REJECTED)
+        self.assertEqual(self.carried(), Decimal("12.0"))
+
+    def test_decision_in_the_first_hour_of_the_new_year_closes_again(self) -> None:
+        """01:00 on the new year's first day in Karachi is still the old year's last in UTC."""
+        self.close()
+        first_hour = datetime.datetime.combine(self.year.start, datetime.time(1), KARACHI)
+
+        with self.school_clock(first_hour):
+            response = self.act(self.approver, self.request, "reject")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         self.assertEqual(self.carried(), Decimal("12.0"))
 
     def test_decision_in_an_open_year_does_not_close(self) -> None:
