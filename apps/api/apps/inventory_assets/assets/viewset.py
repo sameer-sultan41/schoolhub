@@ -5,7 +5,6 @@ from __future__ import annotations
 from contextlib import AbstractContextManager
 
 from django.db.models import Prefetch
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import viewsets
 from rest_framework.exceptions import NotFound
@@ -17,7 +16,7 @@ from apps.inventory_assets.asset_assignments.serializers import (
     AssetAssignSerializer,
     AssetBulkAssignSerializer,
 )
-from apps.inventory_assets.asset_assignments.services import assign_asset, assign_assets
+from apps.inventory_assets.asset_assignments.services import Handover, assign_asset, assign_assets
 from apps.inventory_assets.assets import services
 from apps.inventory_assets.assets.disposal import dispose_asset, recover_asset
 from apps.inventory_assets.assets.filters import AssetFilterSet
@@ -29,7 +28,6 @@ from apps.inventory_assets.assets.serializers import (
 from apps.inventory_assets.constraints import refuse_duplicate
 from apps.inventory_assets.models import Asset, AssetAssignment, AssignmentStatus
 from apps.inventory_assets.views import FEATURE, STAFF_PERMISSIONS
-from core.api.exceptions import DomainRuleViolation
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
@@ -95,6 +93,10 @@ class AssetViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             )
         )
 
+    def locked_object(self) -> Asset:
+        """`get_object`, but locked, so the audit `before` cannot be stale."""
+        return services.lock_asset(self.get_queryset(), self.kwargs["pk"])
+
     def perform_create(self, serializer):
         tenant_id, fields = self.request.tenant.pk, serializer.validated_data
         services.assert_references_usable(
@@ -108,10 +110,8 @@ class AssetViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             super().perform_create(serializer)
 
     def perform_update(self, serializer):
-        # The locked row, still in the caller's scope: its status decides a campus move.
-        asset = get_object_or_404(
-            self.get_queryset().select_for_update(no_key=True), pk=serializer.instance.pk
-        )
+        # Its status decides a campus move.
+        asset = self.locked_object()
         services.assert_references_usable(
             serializer.validated_data,
             tenant_id=asset.tenant_id,
@@ -152,7 +152,10 @@ class AssetViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         serializer = AssetAssignSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         assignment = assign_asset(
-            asset=asset, actor_id=request.user.pk, **serializer.validated_data
+            assets=self.get_queryset(),
+            asset_id=asset.pk,
+            handover=Handover(**serializer.validated_data),
+            actor_id=request.user.pk,
         )
         data = AssetAssignmentSerializer(assignment).data
         record_audit(request, "assign", assignment, after=data)
@@ -172,11 +175,12 @@ class AssetViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         fields = dict(serializer.validated_data)
         asset_ids = fields.pop("asset_ids")
-        assets = list(self.get_queryset().filter(pk__in=asset_ids))
-        # An asset out of the caller's reach answers as one that does not exist.
-        if len(assets) != len(asset_ids):
-            raise DomainRuleViolation({"asset_ids": "Choose existing assets."})
-        assignments = assign_assets(assets=assets, actor_id=request.user.pk, **fields)
+        assignments = assign_assets(
+            assets=self.get_queryset(),
+            asset_ids=asset_ids,
+            handover=Handover(**fields),
+            actor_id=request.user.pk,
+        )
         data = AssetAssignmentSerializer(assignments, many=True).data
         for assignment, after in zip(assignments, data, strict=True):
             record_audit(request, "assign", assignment, after=after)
@@ -192,7 +196,7 @@ class AssetViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     )
     def dispose(self, request: Request, pk: str | None = None) -> Response:
         """`POST /assets/{id}:dispose` — disposal is final; a lost asset can be recovered."""
-        asset = self.get_object()
+        asset = self.locked_object()
         serializer = AssetDisposeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         before = self.get_serializer(asset).data
@@ -211,7 +215,7 @@ class AssetViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     )
     def recover(self, request: Request, pk: str | None = None) -> Response:
         """`POST /assets/{id}:recover` — the audit entry keeps the reason."""
-        asset = self.get_object()
+        asset = self.locked_object()
         serializer = AssetRecoverSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         before = self.get_serializer(asset).data

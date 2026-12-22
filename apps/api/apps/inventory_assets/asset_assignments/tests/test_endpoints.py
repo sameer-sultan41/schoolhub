@@ -113,6 +113,16 @@ class AssignmentListTests(CustodyTestCase):
         self.assertEqual(self.listed(overdue="true"), {str(late.pk)})
         self.assertEqual(self.listed(overdue="false"), {str(row.pk) for row in others})
 
+    def test_the_condition_on_return_is_null_until_the_return(self) -> None:
+        active, returned = assignment(self.tenant), returned_assignment(self.tenant)
+
+        rows = self.client.get(ASSET_ASSIGNMENTS_URL).json()["data"]
+
+        self.assertEqual(
+            {row["id"]: row["condition_on_return"] for row in rows},
+            {str(active.pk): None, str(returned.pk): "good"},
+        )
+
     def test_the_list_filters_and_searches(self) -> None:
         lab = room(self.tenant)
         held = assignment(self.tenant)

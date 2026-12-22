@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.inventory_assets.models import AssetAssignment, ReturnCondition
@@ -18,6 +19,7 @@ class AssetAssignmentSerializer(serializers.ModelSerializer):
     staff_id = serializers.UUIDField(read_only=True, allow_null=True)
     room_id = serializers.UUIDField(read_only=True, allow_null=True)
     holder_name = serializers.CharField(read_only=True, help_text="The staff member or room.")
+    condition_on_return = serializers.SerializerMethodField()
 
     class Meta:
         model = AssetAssignment
@@ -39,6 +41,10 @@ class AssetAssignmentSerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = fields
+
+    @extend_schema_field(serializers.ChoiceField(choices=ReturnCondition.choices, allow_null=True))
+    def get_condition_on_return(self, assignment: AssetAssignment) -> str | None:
+        return assignment.condition_on_return or None
 
 
 class AssetAssignSerializer(serializers.Serializer):

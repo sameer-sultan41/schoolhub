@@ -1,12 +1,12 @@
-"""How an asset leaves the register, and how a lost one comes back."""
+"""How an asset leaves the register, and how a lost one comes back.
+
+Each function takes a row that `lock_asset` returned.
+"""
 
 from __future__ import annotations
 
 import uuid
 
-from django.db import transaction
-
-from apps.inventory_assets.assets.services import lock_asset
 from apps.inventory_assets.models import Asset, AssetStatus, DisposalOutcome
 from core.api.exceptions import DomainRuleViolation
 from core.tenancy.models import Tenant
@@ -31,31 +31,27 @@ _DISPOSAL_FIELDS = [
 ]
 
 
-@transaction.atomic
 def dispose_asset(*, asset: Asset, reason: str, outcome: str, actor_id: uuid.UUID) -> Asset:
     """Record ``asset`` as disposed, which is final, or as lost."""
-    locked = lock_asset(asset)
-    if locked.status not in _ALLOWED_FROM[DisposalOutcome(outcome)]:
-        raise DomainRuleViolation({"status": _REFUSALS[AssetStatus(locked.status)]})
-    locked.status = AssetStatus(outcome)
-    locked.disposed_on = Tenant.objects.get(pk=locked.tenant_id).local_date()
-    locked.disposed_by = actor_id
-    locked.disposal_reason = reason
-    locked.updated_by = actor_id
-    locked.save(update_fields=_DISPOSAL_FIELDS)
-    return locked
+    if asset.status not in _ALLOWED_FROM[DisposalOutcome(outcome)]:
+        raise DomainRuleViolation({"status": _REFUSALS[AssetStatus(asset.status)]})
+    asset.status = AssetStatus(outcome)
+    asset.disposed_on = Tenant.objects.get(pk=asset.tenant_id).local_date()
+    asset.disposed_by = actor_id
+    asset.disposal_reason = reason
+    asset.updated_by = actor_id
+    asset.save(update_fields=_DISPOSAL_FIELDS)
+    return asset
 
 
-@transaction.atomic
 def recover_asset(*, asset: Asset, actor_id: uuid.UUID) -> Asset:
     """Put a lost asset back in store; the audit entry keeps the reason."""
-    locked = lock_asset(asset)
-    if locked.status != AssetStatus.LOST:
+    if asset.status != AssetStatus.LOST:
         raise DomainRuleViolation({"status": "Only a lost asset can be recovered."})
-    locked.status = AssetStatus.IN_STORE
-    locked.disposed_on = None
-    locked.disposed_by = None
-    locked.disposal_reason = ""
-    locked.updated_by = actor_id
-    locked.save(update_fields=_DISPOSAL_FIELDS)
-    return locked
+    asset.status = AssetStatus.IN_STORE
+    asset.disposed_on = None
+    asset.disposed_by = None
+    asset.disposal_reason = ""
+    asset.updated_by = actor_id
+    asset.save(update_fields=_DISPOSAL_FIELDS)
+    return asset

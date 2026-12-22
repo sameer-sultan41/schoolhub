@@ -6,6 +6,9 @@ import uuid
 from collections.abc import Mapping
 from typing import Any
 
+from django.db.models import QuerySet
+from django.shortcuts import get_object_or_404
+
 from apps.inventory_assets.models import Asset, AssetCategory, AssetStatus
 from apps.inventory_assets.numbering import allocate_from_pattern
 from apps.inventory_assets.services import resolve_supplier
@@ -46,9 +49,14 @@ def allocate_asset_tags(*, tenant_id: uuid.UUID, count: int) -> list[str]:
     return tags[:count]
 
 
-def lock_asset(asset: Asset) -> Asset:
-    """The asset as it stands once every earlier change to it has committed."""
-    return Asset.objects.select_for_update(no_key=True).get(pk=asset.pk)
+def lock_assets(assets: QuerySet[Asset]) -> QuerySet[Asset]:
+    """``assets`` by id, locked when read. One that a concurrent change moved out is left out."""
+    return assets.order_by("id").select_for_update(no_key=True)
+
+
+def lock_asset(assets: QuerySet[Asset], asset_id: uuid.UUID) -> Asset:
+    """The locked asset; 404 once it is no longer in ``assets``, the caller's scope."""
+    return get_object_or_404(lock_assets(assets), pk=asset_id)
 
 
 def assert_references_usable(

@@ -26932,6 +26932,7 @@ components:
         condition_on_return:
           allOf:
           - $ref: '#/components/schemas/AssetReturnConditionEnum'
+          nullable: true
           readOnly: true
         status:
           allOf:

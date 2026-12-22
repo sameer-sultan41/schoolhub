@@ -12539,7 +12539,7 @@ export interface components {
             readonly due_back_on: string | null;
             /** Format: date */
             readonly returned_on: string | null;
-            readonly condition_on_return: components["schemas"]["AssetReturnConditionEnum"];
+            readonly condition_on_return: components["schemas"]["AssetReturnConditionEnum"] | null;
             readonly status: components["schemas"]["AssetAssignmentStatusEnum"];
             /** Format: date-time */
             readonly created_at: string;

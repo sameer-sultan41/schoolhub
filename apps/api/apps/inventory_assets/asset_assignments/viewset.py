@@ -52,7 +52,7 @@ class AssetAssignmentViewSet(
     )
     def return_(self, request: Request, pk: str | None = None) -> Response:
         """`POST /asset-assignments/{id}:return` — the item is back, in this condition."""
-        assignment = self.get_object()
+        assignment = services.lock_assignment(self.get_queryset(), self.kwargs["pk"])
         serializer = AssetReturnSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         before = self.get_serializer(assignment).data
