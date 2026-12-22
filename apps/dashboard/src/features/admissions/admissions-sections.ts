@@ -42,4 +42,10 @@ export const ADMISSIONS_SECTIONS = [
     menuTitle: "Decisions",
     permission: "admissions.decision.view",
   },
+  {
+    href: Paths.ADMISSIONS_REPORTS,
+    labelKey: "nav.reports",
+    menuTitle: "Reports",
+    permission: "admissions.report.view",
+  },
 ] as const satisfies readonly ModuleSection[];

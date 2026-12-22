@@ -33,6 +33,7 @@ describe("Services", () => {
     expect(Object.keys(Services).sort()).toEqual([
       "admissionCampaigns",
       "admissionDecisions",
+      "admissionReports",
       "admitCards",
       "announcements",
       "applicationDocuments",

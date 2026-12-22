@@ -1239,7 +1239,8 @@
       "leads": "لیڈز",
       "applications": "درخواستیں",
       "interviews": "انٹرویوز",
-      "decisions": "فیصلے"
+      "decisions": "فیصلے",
+      "reports": "رپورٹس"
     },
     "filters": {
       "all": "سب",
@@ -1896,6 +1897,107 @@
           "legal_guardian": "قانونی سرپرست",
           "other": "دیگر"
         }
+      }
+    },
+    "reports": {
+      "title": "داخلہ رپورٹس",
+      "summary": "فنل، مہمات، لیڈز، درخواستیں، انٹرویوز اور انتظار کی فہرست، جدول یا فائل کی صورت میں۔",
+      "loading": "رپورٹ چل رہی ہے…",
+      "loadError": "رپورٹ نہیں چلائی جا سکی۔",
+      "emptyDescription": "ان تاریخوں اور فلٹرز سے کوئی قطار میل نہیں کھاتی۔",
+      "percent": "{value}%",
+      "unassigned": "غیر تفویض شدہ",
+      "form": {
+        "label": "رپورٹ کے اختیارات",
+        "kind": "رپورٹ",
+        "from": "از",
+        "to": "تا",
+        "source": "ذریعہ",
+        "allSources": "تمام ذرائع",
+        "stage": "مرحلہ",
+        "allStages": "تمام مراحل",
+        "status": "حیثیت",
+        "allStatuses": "تمام حیثیتیں",
+        "campaign": "مہم",
+        "allCampaigns": "تمام مہمات",
+        "session": "تعلیمی سیشن",
+        "allSessions": "تمام سیشن",
+        "campus": "کیمپس",
+        "allCampuses": "تمام کیمپس",
+        "class": "جماعت",
+        "allClasses": "تمام جماعتیں"
+      },
+      "kinds": {
+        "funnel": "فنل",
+        "campaign-performance": "مہم کی کارکردگی",
+        "lead-pipeline": "لیڈز کی پائپ لائن",
+        "application-register": "درخواستوں کا رجسٹر",
+        "interview-outcomes": "انٹرویو کے نتائج",
+        "waitlist": "انتظار کی فہرست"
+      },
+      "funnelStages": {
+        "enquiry": "استفسارات",
+        "lead": "لیڈز",
+        "application": "درخواستیں",
+        "interviewed": "انٹرویو ہو چکا",
+        "accepted": "منظور",
+        "enrolled": "داخل"
+      },
+      "columns": {
+        "stage": "مرحلہ",
+        "count": "تعداد",
+        "conversionRate": "تبدیلی کی شرح",
+        "overallRate": "استفسارات میں سے",
+        "campaign": "مہم",
+        "session": "سیشن",
+        "campus": "کیمپس",
+        "status": "حیثیت",
+        "enquiries": "استفسارات",
+        "leads": "لیڈز",
+        "applications": "درخواستیں",
+        "interviewed": "انٹرویو ہو چکا",
+        "accepted": "منظور",
+        "enrolled": "داخل",
+        "seatsTarget": "نشستیں",
+        "seatsFilled": "پُر نشستیں",
+        "seatFillRate": "پُر نشستیں (%)",
+        "owner": "ذمہ دار",
+        "overdueFollowUps": "تاخیر شدہ فالو اپ",
+        "applicationNo": "درخواست",
+        "applicant": "درخواست گزار",
+        "guardian": "سرپرست",
+        "guardianPhone": "سرپرست کا فون",
+        "class": "جماعت",
+        "submitted": "جمع کرائی گئی",
+        "documentsVerified": "تصدیق شدہ دستاویزات",
+        "documentsPending": "زیر التوا دستاویزات",
+        "documentsRejected": "مسترد دستاویزات",
+        "interview": "انٹرویو",
+        "interviewScore": "انٹرویو اسکور",
+        "decision": "فیصلہ",
+        "decisionStatus": "فیصلے کی حیثیت",
+        "offerExpires": "پیشکش کی میعاد",
+        "date": "تاریخ",
+        "interviewer": "انٹرویو لینے والا",
+        "scheduled": "طے شدہ",
+        "completed": "مکمل",
+        "noShow": "غیر حاضر",
+        "canceled": "منسوخ",
+        "recommended": "سفارش کردہ",
+        "averageScore": "اوسط اسکور",
+        "position": "نمبر",
+        "waitlisted": "فہرست میں شامل",
+        "offersLapsed": "جماعت میں ختم شدہ پیشکشیں",
+        "lastLapsedOffer": "آخری ختم شدہ پیشکش"
+      },
+      "invalid": {
+        "title": "ان تاریخوں پر رپورٹ نہیں چل سکتی",
+        "description": "اختتامی تاریخ ابتدائی تاریخ سے پہلے ہے۔"
+      },
+      "tooLarge": {
+        "title": "دکھانے کے لیے بہت بڑی — برآمد کریں",
+        "description": "اس رپورٹ میں {limit} سے زیادہ قطاریں ہیں، جو یہاں دکھانے کے لیے بہت زیادہ ہیں۔ اسے فائل کی صورت میں برآمد کریں۔",
+        "noExport": "اس رپورٹ میں {limit} سے زیادہ قطاریں ہیں، جو یہاں دکھانے کے لیے بہت زیادہ ہیں۔ تاریخیں یا فلٹرز محدود کریں، یا برآمد کی اجازت مانگیں۔"
       }
     }
   },

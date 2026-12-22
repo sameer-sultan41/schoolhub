@@ -1239,7 +1239,8 @@
       "leads": "Leads",
       "applications": "Applications",
       "interviews": "Interviews",
-      "decisions": "Decisions"
+      "decisions": "Decisions",
+      "reports": "Reports"
     },
     "filters": {
       "all": "All",
@@ -1896,6 +1897,107 @@
           "legal_guardian": "Legal guardian",
           "other": "Other"
         }
+      }
+    },
+    "reports": {
+      "title": "Admissions reports",
+      "summary": "The funnel, campaigns, leads, applications, interviews and the waitlist, as a table or a file.",
+      "loading": "Running the report…",
+      "loadError": "The report could not be run.",
+      "emptyDescription": "No rows match these dates and filters.",
+      "percent": "{value}%",
+      "unassigned": "Unassigned",
+      "form": {
+        "label": "Report options",
+        "kind": "Report",
+        "from": "From",
+        "to": "To",
+        "source": "Source",
+        "allSources": "All sources",
+        "stage": "Stage",
+        "allStages": "All stages",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "campaign": "Campaign",
+        "allCampaigns": "All campaigns",
+        "session": "Academic session",
+        "allSessions": "All sessions",
+        "campus": "Campus",
+        "allCampuses": "All campuses",
+        "class": "Class",
+        "allClasses": "All classes"
+      },
+      "kinds": {
+        "funnel": "Funnel",
+        "campaign-performance": "Campaign performance",
+        "lead-pipeline": "Lead pipeline",
+        "application-register": "Application register",
+        "interview-outcomes": "Interview outcomes",
+        "waitlist": "Waitlist"
+      },
+      "funnelStages": {
+        "enquiry": "Enquiries",
+        "lead": "Leads",
+        "application": "Applications",
+        "interviewed": "Interviewed",
+        "accepted": "Accepted",
+        "enrolled": "Enrolled"
+      },
+      "columns": {
+        "stage": "Stage",
+        "count": "Count",
+        "conversionRate": "Conversion",
+        "overallRate": "Of enquiries",
+        "campaign": "Campaign",
+        "session": "Session",
+        "campus": "Campus",
+        "status": "Status",
+        "enquiries": "Enquiries",
+        "leads": "Leads",
+        "applications": "Applications",
+        "interviewed": "Interviewed",
+        "accepted": "Accepted",
+        "enrolled": "Enrolled",
+        "seatsTarget": "Seats",
+        "seatsFilled": "Seats filled",
+        "seatFillRate": "Seats filled (%)",
+        "owner": "Owner",
+        "overdueFollowUps": "Overdue follow-ups",
+        "applicationNo": "Application",
+        "applicant": "Applicant",
+        "guardian": "Guardian",
+        "guardianPhone": "Guardian phone",
+        "class": "Class",
+        "submitted": "Submitted",
+        "documentsVerified": "Documents verified",
+        "documentsPending": "Documents pending",
+        "documentsRejected": "Documents rejected",
+        "interview": "Interview",
+        "interviewScore": "Interview score",
+        "decision": "Decision",
+        "decisionStatus": "Decision status",
+        "offerExpires": "Offer expires",
+        "date": "Date",
+        "interviewer": "Interviewer",
+        "scheduled": "Scheduled",
+        "completed": "Completed",
+        "noShow": "No-show",
+        "canceled": "Canceled",
+        "recommended": "Recommended",
+        "averageScore": "Average score",
+        "position": "Position",
+        "waitlisted": "Waitlisted",
+        "offersLapsed": "Lapsed offers in class",
+        "lastLapsedOffer": "Last offer lapsed"
+      },
+      "invalid": {
+        "title": "These dates can't run",
+        "description": "The end date comes before the start date."
+      },
+      "tooLarge": {
+        "title": "Too large to show — export instead",
+        "description": "This report has more than {limit} rows, too many to show here. Export it as a file.",
+        "noExport": "This report has more than {limit} rows, too many to show here. Narrow the dates or filters, or ask for permission to export it."
       }
     }
   },

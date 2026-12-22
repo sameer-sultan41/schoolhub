@@ -52,6 +52,7 @@ export const Paths = {
   ADMISSIONS_APPLICATIONS: "/admissions/applications",
   ADMISSIONS_INTERVIEWS: "/admissions/interviews",
   ADMISSIONS_DECISIONS: "/admissions/decisions",
+  ADMISSIONS_REPORTS: "/admissions/reports",
   /** One application's page; a converted lead lands on it. */
   ADMISSIONS_APPLICATION: (applicationId: string) => `/admissions/applications/${applicationId}`,
   TIMETABLE: "/timetable",

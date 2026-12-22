@@ -43,6 +43,7 @@ function ReportExportButton({
   start,
   filenameFor,
   disabledReason,
+  fetchDownloadUrl,
   format,
 }: ReportExportButtonsProps & { format: ReportFormat }) {
   const t = useTranslations("reports");
@@ -59,6 +60,7 @@ function ReportExportButton({
       failed: t("export.failed"),
       success: () => t("export.success"),
     },
+    fetchDownloadUrl,
   });
 
   return (
