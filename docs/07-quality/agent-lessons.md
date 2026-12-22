@@ -16,7 +16,7 @@
 1. Every type imported from a barrel is exported by it (L1).
 2. Generated files came from the generators, never from an editor (L2).
 3. Every decision that rests on a premise has the premise checked end to end, including what the user can do after a failure (L3, L4).
-4. Fixtures, mocks and comments say what the real server says and does; a list mock pages the way the viewset's `pagination_class` does (L5, L12, L136).
+4. Fixtures, mocks and comments say what the real server says and does; a list mock pages the way the viewset's `pagination_class` does (L5, L12, L145).
 5. Every wait and timeout is sized from the real path, using the existing named constant (L6).
 6. You searched other specs and PRs for behaviour your change alters (L7).
 7. Ids used as row or React keys are unique in the shape the API returns (L8).
@@ -26,14 +26,14 @@
 11. A viewset you edited is the one `config/api_v1.py` routes to (L40), and every fixture of a type the regenerated contract changed was updated in the same commit (L41).
 12. Every value Terraform passes to an app is read by that app, under that name, at that port or path (L91).
 13. A service that must never run twice has `deployment_maximum_percent` ≤ 100 in code, with a test (L95).
-14. No `AnyOf` you add or plan lists a `.view` key; a wider reader is widened in `get_queryset` (L127).
-15. Every attach checks who uploaded the file, or its purpose is private to the record kind (L133).
-16. Every `useQuery` whose request carries a filter names that filter in its key (L134).
-17. A "my X" screen sends `mine=true` when its endpoint returns more than the caller's own rows (L135).
-18. A list endpoint that fills a form's options takes every key that can save that form (L137).
-19. A failed job shows a fixed message, never the raw `error` (L138).
-20. After merging a stacked branch, no `export *` barrel exports one name twice (L139).
-21. A field made required on the wire is in every fixture builder, including ones a merge brought in (L140).
+14. No `AnyOf` you add or plan lists a `.view` key; a wider reader is widened in `get_queryset` (L136).
+15. Every attach checks who uploaded the file, or its purpose is private to the record kind (L142).
+16. Every `useQuery` whose request carries a filter names that filter in its key (L143).
+17. A "my X" screen sends `mine=true` when its endpoint returns more than the caller's own rows (L144).
+18. A list endpoint that fills a form's options takes every key that can save that form (L146).
+19. A failed job shows a fixed message, never the raw `error` (L147).
+20. After merging a stacked branch, no `export *` barrel exports one name twice (L148).
+21. A field made required on the wire is in every fixture builder, including ones a merge brought in (L149).
 
 ## 3. Lessons
 
@@ -708,72 +708,72 @@
 - **Mistake.** The public form throttle used DRF's `get_ident`, which trusts `X-Forwarded-For` unless `NUM_PROXIES` is set, so a client could rotate the header to escape its limit (website CMS PR C, fixed in `07446368`).
 - **Check.** Every throttle and stored IP reads `core.api.client_ip.client_ip`. A throttle test sends two requests with different `X-Forwarded-For` values from one address and expects the second refused, with `NUM_PROXIES` unset and set.
 
-### L127. An `AnyOf` never lists a `.view` key
+### L136. An `AnyOf` never lists a `.view` key
 
 - **Mistake.** The hr-leave plan keyed `/leave-types` reads on `AnyOf("attendance.leave-request.view", …)` and `/leave-balances` reads on `AnyOf("hr.leave-balance.view", "hr.leave-balance.update")`. `test_an_any_of_never_lists_a_read_key` (`apps/api/tests/test_endpoint_contracts.py:185`) failed the build both times (hr-leave PR A, Tasks A2 `f3537e8e` and A3 `276de2cf`).
 - **Check.** Before a plan or viewset names an `AnyOf`, confirm no key in it ends in `.view`. To let a wider key read too, declare the narrower key as the read key and widen the rows in `get_queryset` by the wider key's scope (`apps/hr_leave/leave_balances/viewset.py`); for reads several roles share, list their non-view keys (`/leave-types`).
 
-### L128. A new `# noqa` grows the lint baseline: fix the cause
+### L137. A new `# noqa` grows the lint baseline: fix the cause
 
 - **Mistake.** The year-close job caught `Exception` with `# noqa: BLE001`. Repo-hygiene's "Lint baselines only shrink" job (`.github/scripts/check_baselines_shrink.py`) rejected the grown backend baseline (hr-leave PR A, Task A4, fixed in `e2b8926d`).
 - **Check.** Never add a `noqa`, `eslint-disable` or baseline entry to pass a rule (stop rule 2). Satisfy the rule instead: here, `logger.exception(...)` plus `mark_failed(...)` makes the broad catch a handled, logged failure.
 
-### L129. A serializer field's queryset on a tenant-scoped manager is built per request
+### L138. A serializer field's queryset on a tenant-scoped manager is built per request
 
 - **Mistake.** `LeavePolicySerializer` declared `PrimaryKeyRelatedField(queryset=LeaveType.objects.alive())`. `.alive()` runs the scoped manager's `get_queryset` at import, with no tenant bound, so the field held `.none()` and every policy create was a 400 (hr-leave PR A final fix, CI on `9edbf24e`). A bare `LeaveType.objects` works only because DRF calls `.all()` on a Manager per request.
 - **Check.** Never call `.alive()`, `.filter()` or any QuerySet method on a tenant-scoped manager in a class body. To narrow a related field, subclass it and override `get_queryset()` (`leave_policies/serializers.py` `_AliveLeaveTypeField`).
 
-### L130. `is_feature_enabled` in a sweep runs under `tenant_atomic`
+### L139. `is_feature_enabled` in a sweep runs under `tenant_atomic`
 
 - **Mistake.** The hr-leave sweeps checked `module.hr` with `is_feature_enabled` before binding the tenant. `tenant_feature_overrides` has RLS, so the override was invisible and every school looked off; the sweeps did nothing (hr-leave PR A final fix, `test_tasks.py` on `9edbf24e`). The request path hides this: the middleware binds the tenant first.
 - **Check.** Outside a request, call `is_feature_enabled` inside `tenant_atomic(tenant_id)`, as `website_cms/custom_domains/services.py` does. A test grants the flag through an override, so an unbound read fails it.
 
-### L131. A savepoint test raises a database error, not a Python one
+### L140. A savepoint test raises a database error, not a Python one
 
 - **Mistake.** `FailureIsolationTests` patched `_close_balance` to raise `RuntimeError`. A Python exception never aborts the Postgres transaction, so the test still passed with the per-balance savepoint removed (hr-leave PR A, change-reviewer on `2e8aaf65`).
 - **Check.** To prove a savepoint isolates a failure, make the failure a real database error (`cursor.execute("SELECT 1/0")`, or an `IntegrityError`), run it both before and after the unit that must survive, and state the result the test gets without the savepoint.
 
-### L132. A permission check reads validated data, never raw `request.data`
+### L141. A permission check reads validated data, never raw `request.data`
 
 - **Mistake.** `PATCH /hr-settings` refused `hr_staff` a leave year change when `"leave_year" in request.data`. A form body (`leave_year.basis=fiscal`) has no such key, but DRF's nested serializer still parses it, so the check was skipped (hr-leave PR A review, fixed in `d0240f5d`). Security-relevant.
 - **Check.** Decide a field-level permission after `is_valid()`, on `validated_data`, and only when the value actually changes. Pin `parser_classes = [JSONParser]` on a route that has no use for form bodies. Test it with a form-encoded body.
 
-### L133. A file field checks who uploaded it unless the purpose is private to the filer
+### L142. A file field checks who uploaded it unless the purpose is private to the filer
 
 - **Mistake.** Staff leave attachments shared `attendance.leave-attachment` with student leave. The student submit path calls `assert_file_usable(uploaded_by=None)` for any non-portal caller, so a staff document of that purpose could be attached to a student request and read through it (hr-leave PR B final review, finding 1). `uploaded_by=None` accepts anyone's upload: it fails open.
 - **Check.** Pass `uploaded_by` on every attach unless every file of the purpose is one the caller may read anyway. Give each record kind whose readers differ its own upload purpose, and filter the download on that purpose. Test that a file of the other purpose is a 422 on the field.
 
-### L134. A list read with a narrowing filter carries the filter in its query key
+### L143. A list read with a narrowing filter carries the filter in its query key
 
 - **Mistake.** `balance-cards.tsx` fetched `/leave-balances` with `{ mine: true }` under `queryKeys.list("leave-balances", "list")`, the key an unfiltered balances list would use, so HR's list and My leave would have shared one cache entry (hr-leave PR E review; fixed in `9dba583d`).
 - **Check.** For every `useQuery` whose `queryFn` passes a filter, the key's resource (`…_MINE_RESOURCE`) or its params name that filter. Test that the key differs from the unfiltered list's.
 
-### L135. A "my X" screen narrows explicitly when the endpoint's visible set is wider than own
+### L144. A "my X" screen narrows explicitly when the endpoint's visible set is wider than own
 
 - **Mistake.** My leave listed `/staff-leave-requests` and `/leave-balances` as returned. Their `get_queryset` also unions the requests whose step the caller decides and, for HR, every row in scope, so a manager saw their reports' requests and HR saw everyone's (hr-leave PR E, ruling 38).
 - **Check.** Before building a "my" screen, read the endpoint's `get_queryset`. If it returns more than the caller's own rows, send `mine=true`; if the filter does not exist, add it with backend tests (a manager, scoped HR, and a plain user's own row) and regenerate the contract.
 
-### L136. A list's paging and its mocks follow the viewset's `pagination_class`
+### L145. A list's paging and its mocks follow the viewset's `pagination_class`
 
 - **Mistake.** HR's balances, leave policies and adjustment history were wired to cursor paging, and their Jest and e2e mocks answered with cursor pages. The viewsets use `PageNumberPagination`, so only page 1 ever rendered and every test passed (hr-leave PR F, #224).
 - **Check.** Before wiring a list or mocking it, read the viewset's `pagination_class` (no attribute means the default `CursorPagination`). Page-numbered lists use `usePagedList` and `pageOf`/`numberedPage`; cursor lists use `useCollectionList` and `cursorPageOf`/`cursorPage`. Add a test that a page-2 request sends `page: 2`.
 
-### L137. A list that feeds a form is readable by every key that can save the form
+### L146. A list that feeds a form is readable by every key that can save the form
 
 - **Mistake.** `GET /leave-policies/approver-roles` fills the role picker of every approval chain, but it was gated on `hr.leave-policy.create` alone. `/hr-settings` and policy edits also save chains, so `school_owner`, `it_admin` and update-only roles got a 403 and could neither pick nor see a role step (hr-leave PR F, fixed in `9325da12`).
 - **Check.** For each list endpoint a form reads for its options, list every endpoint that saves that form and its permission key. Gate the list with an `AnyOf` of all of them, and add a backend test that each key alone gets a 200.
 
-### L138. A failed job shows a fixed, translated message, never its raw `error`
+### L147. A failed job shows a fixed, translated message, never its raw `error`
 
 - **Mistake.** The year-close dialog rendered `job.error`, which `hr_leave/tasks.py` fills with `str(exc)`: a raw exception string, untranslated and possibly naming internals (hr-leave PR F, fixed in `e6e8a8c8`).
 - **Check.** A job's failure shows a message key of its own (`…failed`). Use the payload only for documented, name-free fields such as a result's counts. Test that a job with an `error` string shows the fixed message and not that string.
 
-### L139. After merging stacked branches, grep the barrels for a name exported twice
+### L148. After merging stacked branches, grep the barrels for a name exported twice
 
 - **Mistake.** Merging PR E into PR F left `e2e/src/mocks/domains/hr-leave.ts` and F's `hr-approvals.ts`/`hr-config.ts` exporting the same record types and builders. The `export *` barrel then failed with TS2308, seen only on push (hr-leave PR F, fixed in `3e81d916`).
 - **Check.** After merging a stacked branch, list the names each module behind an `export *` barrel exports (`apps/dashboard/src/services/`, `e2e/src/mocks/domains/`) and confirm none appears twice. Import a shared type from one module, and rename builders that build different shapes.
 
-### L140. A field made required on the wire is added to every fixture builder in the same commit
+### L149. A field made required on the wire is added to every fixture builder in the same commit
 
 - **Mistake.** PR F made `subject_user_id` (staff leave requests) and `staff_user_id` (balances) required on the wire, but PR E's fixture builders, merged in later, still built the old shape. The typecheck failed on push (hr-leave PR F, fixed in `90375d77`).
 - **Check.** When a regenerated contract turns a field required, grep every builder of that type (`test-fixtures/`, `__tests__/*fixtures*`, `e2e/src/mocks/`) and add the field in the same commit. Repeat after merging a branch that adds builders.

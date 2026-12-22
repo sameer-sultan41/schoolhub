@@ -2815,7 +2815,7 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Per-approver queries in the step rule.** `steps.eligible_user_ids` calls `approver_for` once per candidate, and `decision_recipients` / `hr_recipients` call `scopes_for` once per `.manage` holder. `:bulk-approve` repeats both per request. Batching them needs one roles-and-scopes read for a set of users, which `core.rbac` does not offer yet.
 - **`decidable_request_ids` runs twice with `?awaiting_me`.** Once for the visible set and once for the filter. Passing the first result through to the filter is a small refactor of the filter set.
 - **"Step N of M" counts skipped steps.** The intermediate `hr.leave-decided` notice numbers steps by level, so a skipped step still counts in M.
-- **No test of the `IntegrityError` retry in `_apply_approved_staff_leave`.** It needs a real conflicting insert between the read and the write (L131), which a `TestCase` cannot stage without a second connection.
+- **No test of the `IntegrityError` retry in `_apply_approved_staff_leave`.** It needs a real conflicting insert between the read and the write (L140), which a `TestCase` cannot stage without a second connection.
 - **No test of an `on_step_current` callback that writes with `.update()`.** `move_to_next_pending_step` re-reads `decision` after the callback, so it would work, but nothing proves it.
 - **The student submit path reads `days_count` twice.** Harmless; folding the two reads is a cleanup.
 
