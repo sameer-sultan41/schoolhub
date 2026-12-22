@@ -51,6 +51,7 @@ from apps.admissions.tests.factories import (
     StaffFactory,
 )
 from apps.website_cms.models import WebsiteSettings
+from core.audit.models import AuditLog
 from core.notifications.models import Notification
 from core.tenancy.context import tenant_context
 
@@ -549,6 +550,19 @@ class PublicTokenTests(PublicApplicationCase):
             self.assertEqual(
                 Interview.objects.get(pk=interview.pk).status, InterviewStatus.CANCELED
             )
+
+    def test_withdraw_keeps_the_reason_on_the_row_and_out_of_the_audit(self) -> None:
+        token = self.applied_token()
+        reason = "We moved to Lahore; call 0300-1234567."
+
+        withdrawn = self.act("withdraw", token, {"reason": reason})
+
+        self.assertEqual(withdrawn.status_code, 200, withdrawn.content)
+        row = self.application()
+        self.assertEqual(row.withdrawal_reason, reason)
+        with tenant_context(self.tenant.id):
+            entry = AuditLog.objects.get(action="withdraw", resource_id=row.pk)
+        self.assertEqual(entry.after, {"via": "public_website", "reason_length": len(reason)})
 
     def test_token_throttle_per_token(self) -> None:
         first = self.applied_token()
