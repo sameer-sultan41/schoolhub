@@ -9,7 +9,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.inventory_assets.models import Asset, AssetStatus, SupplierStatus
-from apps.inventory_assets.tests.base import ASSETS_URL, InventoryAPITestCase
+from apps.inventory_assets.tests.base import ASSETS_URL, AssetTestCase
 from apps.inventory_assets.tests.factories import (
     UserFactory,
     asset,
@@ -28,23 +28,6 @@ from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
 VIEW, CREATE, UPDATE = (f"inventory.asset.{action}" for action in ("view", "create", "update"))
-
-
-class AssetTestCase(InventoryAPITestCase):
-    def setUp(self) -> None:
-        super().setUp()
-        self.campus = campus(self.tenant)
-
-    def create(self, **body):
-        body = {"name": "Projector", "campus_id": str(self.campus.pk)} | body
-        return self.client.post(ASSETS_URL, body, format="json")
-
-    def patch(self, row: Asset, **body):
-        return self.client.patch(f"{ASSETS_URL}/{row.pk}", body, format="json")
-
-    def stored(self, row: Asset) -> Asset:
-        with tenant_context(self.tenant.id):
-            return Asset.objects.get(pk=row.pk)
 
 
 class AssetTests(AssetTestCase):
@@ -148,6 +131,26 @@ class AssetTests(AssetTestCase):
                 else:
                     self.assert_refused(response, "campus_id")
                     self.assertEqual(self.stored(row).campus_id, self.campus.pk)
+
+    def test_an_inactive_campus_cannot_be_chosen(self) -> None:
+        row = asset(self.tenant, campus=self.campus)
+        closed = str(campus(self.tenant, is_active=False).pk)
+
+        self.assert_refused(self.create(campus_id=closed), "campus_id")
+        self.assert_refused(self.patch(row, campus_id=closed), "campus_id")
+        self.assertEqual(self.stored(row).campus_id, self.campus.pk)
+
+    def test_an_asset_at_an_inactive_campus_can_be_edited_and_moved_out(self) -> None:
+        closed = campus(self.tenant, is_active=False)
+        row = asset(self.tenant, campus=closed)
+
+        edited = self.patch(row, name="Renamed", campus_id=str(closed.pk))
+        self.assertEqual(edited.status_code, 200, edited.content)
+        self.assertEqual(self.stored(row).name, "Renamed")
+
+        moved = self.patch(row, campus_id=str(self.campus.pk))
+        self.assertEqual(moved.status_code, 200, moved.content)
+        self.assertEqual(self.stored(row).campus_id, self.campus.pk)
 
     def test_an_asset_that_has_left_the_store_keeps_its_details_editable(self) -> None:
         rows = {
@@ -303,6 +306,17 @@ class AssetCampusScopeTests(AssetTestCase):
 
         self.assertEqual(accepted.status_code, 201, accepted.content)
         self.assert_refused(self.create(campus_id=str(self.other_campus.pk)), "campus_id")
+
+    def test_an_inactive_campus_out_of_reach_answers_as_unknown(self) -> None:
+        closed = campus(self.tenant, is_active=False)
+
+        answers = [
+            self.create(campus_id=str(campus_id)).json()["error"]["details"]
+            for campus_id in (closed.pk, uuid.uuid4())
+        ]
+
+        self.assertEqual(answers[0][0]["field"], "campus_id")
+        self.assertEqual(answers[0], answers[1])
 
     def test_a_campus_scoped_keeper_cannot_move_an_asset_out_of_reach(self) -> None:
         self.assert_refused(self.patch(self.own, campus_id=str(self.other_campus.pk)), "campus_id")

@@ -61,8 +61,8 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 every role that approves or disposes, so an approver can open what they decide on.
 
 **Registered today:** `inventory.setting.*`, `inventory.supplier.*`, `inventory.asset-category.*`
-and `inventory.asset.view/create/update`. Each other key is registered in the pull request that adds its first
-endpoint.
+and `inventory.asset.view/create/update`. Each other key is registered in the pull request that
+adds its first endpoint.
 
 ## 5. Main Features
 
@@ -251,7 +251,7 @@ The app is `apps/api/apps/inventory_assets`, with one package per resource
 | Settings (`settings/`) | `GET/PATCH /inventory/settings` reads and writes `tenant_settings.inventory`: asset tag and PO number patterns, auto-approve limit, approval tiers, whether stock requests need approval, default expense category. A malformed stored value falls back to its default |
 | Suppliers (`suppliers/`) | Register with contact details, tags and an active/inactive status. No delete: a supplier is made inactive. `resolve_supplier` is how other modules accept a supplier id; a missing, foreign, deleted or inactive one gets the same 422. `supplier_summaries` names suppliers on existing rows, inactive ones included |
 | Asset categories (`asset_categories/`) | Tree with an optional yearly depreciation rate (0–100). A category cannot sit under itself or its own subcategories |
-| Assets (`assets/`) | Register of tagged items. A blank tag takes the next number of the school's pattern and skips tags already in use, so numbers can have gaps. Campus is required, must be within the caller's scope, and changes only while the asset is `in_store`. Status and disposal fields are read-only; descriptive fields stay editable in every status, disposed and lost included. A supplier that became inactive stays on its assets but cannot be newly chosen. `needs_details=true` lists assets with no serial number that are neither disposed nor lost. `asset_summaries` names assets for other modules. No delete |
+| Assets (`assets/`) | Register of tagged items. A blank tag takes the next number of the school's pattern and skips tags already in use, so numbers can have gaps. Campus is required, must be active and within the caller's scope when chosen, and changes only while the asset is `in_store`; an asset at a campus that became inactive stays editable and can move out. Status and disposal fields are read-only; descriptive fields stay editable in every status, disposed and lost included. A supplier that became inactive stays on its assets but cannot be newly chosen. `needs_details=true` lists assets with no serial number that are neither disposed nor lost. `asset_summaries` names assets for other modules. No delete |
 | Asset photo (`uploads.py`) | Purpose `inventory.asset-photo` (JPEG, PNG or WebP, up to 10 MB). It is module-gated: only `GET /assets/{id}/photo` serves it, with `inventory.asset.view` |
 | Finance link | `record_module_expense` and `GET /expenses/{id}/receipt` in fees-finance. No inventory code calls them yet |
 

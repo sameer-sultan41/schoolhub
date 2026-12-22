@@ -25,11 +25,13 @@ from core.files.services import get_download_url, servable_file
 CREATE_KEY = "inventory.asset.create"
 UPDATE_KEY = "inventory.asset.update"
 
+TAG_EXISTS = "An asset with this tag already exists."
+# The caller typed no tag, so it is not theirs to correct.
+ALLOCATED_TAG_TAKEN = "The next tag was just taken by another asset. Try again."
 
-def _refuse_duplicate_tag() -> AbstractContextManager[None]:
-    return refuse_duplicate(
-        "assets_tag_unique", field="asset_tag", message="An asset with this tag already exists."
-    )
+
+def _refuse_duplicate_tag(message: str = TAG_EXISTS) -> AbstractContextManager[None]:
+    return refuse_duplicate("assets_tag_unique", field="asset_tag", message=message)
 
 
 class AssetViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
@@ -64,9 +66,11 @@ class AssetViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         services.assert_references_usable(
             fields, tenant_id=tenant_id, user=self.request.user, permission=CREATE_KEY, asset=None
         )
+        message = TAG_EXISTS
         if not fields.get("asset_tag"):
             (fields["asset_tag"],) = services.allocate_asset_tags(tenant_id=tenant_id, count=1)
-        with _refuse_duplicate_tag():
+            message = ALLOCATED_TAG_TAKEN
+        with _refuse_duplicate_tag(message):
             super().perform_create(serializer)
 
     def perform_update(self, serializer):

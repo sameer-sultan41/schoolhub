@@ -8,10 +8,12 @@ from __future__ import annotations
 
 from rest_framework.test import APITestCase
 
+from apps.inventory_assets.models import Asset
 from apps.inventory_assets.tests.factories import (
     TenantFactory,
     UserFactory,
     authenticate,
+    campus,
     enable_feature,
     grant,
 )
@@ -70,3 +72,20 @@ class InventoryAPITestCase(APITestCase):
         """A rule refusal naming exactly ``fields``."""
         self.assertEqual(response.status_code, 422, response.content)
         self.assertEqual(self.field_errors(response), set(fields))
+
+
+class AssetTestCase(InventoryAPITestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.campus = campus(self.tenant)
+
+    def create(self, **body):
+        body = {"name": "Projector", "campus_id": str(self.campus.pk)} | body
+        return self.client.post(ASSETS_URL, body, format="json")
+
+    def patch(self, row: Asset, **body):
+        return self.client.patch(f"{ASSETS_URL}/{row.pk}", body, format="json")
+
+    def stored(self, row: Asset) -> Asset:
+        with tenant_context(self.tenant.id):
+            return Asset.objects.get(pk=row.pk)

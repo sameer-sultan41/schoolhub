@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+from unittest import mock
+
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from apps.inventory_assets.assets import services
 from apps.inventory_assets.assets.services import allocate_asset_tags
-from apps.inventory_assets.tests.base import ASSETS_URL, InventoryAPITestCase
+from apps.inventory_assets.tests.base import ASSETS_URL, AssetTestCase
 from apps.inventory_assets.tests.factories import (
+    AssetFactory,
     TenantFactory,
     asset,
-    campus,
     configure_inventory,
 )
 from core.tenancy.context import tenant_context
@@ -62,15 +65,10 @@ class AllocateAssetTagsTests(TestCase):
         self.assertLessEqual(len(checks), 6)
 
 
-class AssetTagTests(InventoryAPITestCase):
+class AssetTagTests(AssetTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.allow_everything()
-        self.campus = campus(self.tenant)
-
-    def create(self, **body):
-        body = {"name": "Projector", "campus_id": str(self.campus.pk)} | body
-        return self.client.post(ASSETS_URL, body, format="json")
 
     def test_tag_is_allocated_when_blank_and_kept_when_given(self) -> None:
         cases = (
@@ -95,6 +93,24 @@ class AssetTagTests(InventoryAPITestCase):
         )
         corrected = self.client.patch(detail, {"asset_tag": "OLD-9"}, format="json")
         self.assertEqual(corrected.status_code, 200, corrected.content)
+
+    def test_a_lost_race_for_an_allocated_tag_asks_for_a_retry(self) -> None:
+        def allocate_then_lose(**kwargs) -> list[str]:
+            tags = allocate_asset_tags(**kwargs)
+            AssetFactory(tenant=self.tenant, campus=self.campus, asset_tag=tags[0])
+            return tags
+
+        with mock.patch.object(services, "allocate_asset_tags", side_effect=allocate_then_lose):
+            lost = self.create()
+        typed = self.create(asset_tag=asset(self.tenant).asset_tag)
+
+        for response, message in (
+            (lost, "The next tag was just taken by another asset. Try again."),
+            (typed, "An asset with this tag already exists."),
+        ):
+            with self.subTest(message):
+                self.assert_refused(response, "asset_tag")
+                self.assertEqual(response.json()["error"]["details"][0]["issue"], message)
 
     def test_a_tag_cannot_be_blanked(self) -> None:
         row = asset(self.tenant, asset_tag="OLD-7")

@@ -91,7 +91,10 @@ def _assert_photo_usable(photo_file_id: uuid.UUID) -> None:
 
 
 def _assert_campus_usable(campus_id: uuid.UUID, *, user: RbacUser, permission: str) -> None:
-    """The campus must be one the caller's role reaches; otherwise it answers as unknown."""
+    """An active campus the caller's role reaches; one out of reach answers as unknown."""
     campuses = Campus.objects.alive().filter(pk=campus_id)
-    if not scope_queryset(campuses, user, permission=permission, campus_field="id").exists():
+    campus = scope_queryset(campuses, user, permission=permission, campus_field="id").first()
+    if campus is None:
         raise DomainRuleViolation({"campus_id": "Choose a campus you can manage."})
+    if not campus.is_active:
+        raise DomainRuleViolation({"campus_id": f"Campus '{campus.name}' is inactive."})
