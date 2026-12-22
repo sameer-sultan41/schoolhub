@@ -11,6 +11,8 @@ from django.utils import timezone
 
 from apps.admissions.interviews.tests.base import SCHEDULED_EVENT, InterviewsTestCase
 from apps.admissions.models import Interview, InterviewStatus
+from apps.admissions.tests.factories import disable_feature
+from apps.admissions.views import FEATURE
 from core.notifications.models import Notification
 from core.notifications.services import Recipient, notify
 from core.tenancy.context import tenant_atomic, tenant_context
@@ -114,6 +116,16 @@ class InterviewReminderTests(InterviewsTestCase):
 
         self.assertEqual(self.sweep(), 0)
         self.assertEqual(self.notices(interview), [])
+
+    def test_a_school_with_admissions_off_is_not_reminded(self) -> None:
+        interview = self.make_interview(scheduled_at=self.local_day(1))
+        disable_feature(self.tenant, FEATURE)
+
+        self.assertEqual(self.sweep(), 0)
+
+        self.assertEqual(self.notices(interview), [])
+        self.assertIsNone(self.reload(interview).reminder_sent_at)
+        self.assertEqual(self.reload(interview).status, InterviewStatus.SCHEDULED)
 
     def test_the_reminder_sweep_runs_daily_at_seven(self) -> None:
         entry = settings.CELERY_BEAT_SCHEDULE["admissions-interview-reminders"]

@@ -29,7 +29,8 @@ from apps.admissions.models import (
     DecisionOutcome,
     DecisionStatus,
 )
-from apps.admissions.tests.factories import CampusFactory, ClassFactory, grant
+from apps.admissions.tests.factories import CampusFactory, ClassFactory, disable_feature, grant
+from apps.admissions.views import FEATURE
 from core.audit.models import AuditLog
 from core.notifications.models import Notification
 from core.rbac.models import RecordScope
@@ -351,6 +352,40 @@ class OfferLapseTests(OffersTestCase):
         sent = self.notices(decision, LAPSED_EVENT)
         self.assertEqual(len(sent), 1)
         self.assertIn("No applicant is on the waitlist", sent[0].body)
+
+    def test_a_lapse_never_names_a_waitlisted_applicant_on_another_campus(self) -> None:
+        # A school-wide campaign, so one (campaign, class) queue spans both campuses.
+        self.assertIsNone(self.campaign.campus_id)
+        self.make_staff("school_admin", campus=self.campus)
+        with tenant_context(self.tenant.id):
+            other_campus = CampusFactory(tenant=self.tenant)
+        elsewhere = self.make_application(applicant_name="Omar Farooq", campus=other_campus)
+        here = self.make_application(applicant_name="Zara Ali", campus=self.campus)
+        self.approved_waitlist(elsewhere, position=1)
+        self.approved_waitlist(here, position=2)
+        decision = self.expired_offer()
+
+        self.sweep()
+
+        sent = self.notices(decision, LAPSED_EVENT)
+        self.assertEqual(len(sent), 1)
+        self.assertIn("Zara Ali", sent[0].body)
+        self.assertNotIn("Omar Farooq", sent[0].body)
+
+    def test_a_school_with_admissions_off_has_no_offer_lapsed_or_reminded(self) -> None:
+        self.make_staff("principal")
+        expired = self.expired_offer()
+        other = self.make_application()
+        due = self.offer(other, expires_in=days(1))
+        disable_feature(self.tenant, FEATURE)
+
+        self.assertEqual(self.sweep(), 0)
+
+        self.assertEqual(self.reload(self.application).status, ApplicationStatus.ACCEPTED)
+        self.assertEqual(self.reload(other).status, ApplicationStatus.ACCEPTED)
+        self.assertFalse(self.reload(due).offer_reminder_stage)
+        self.assertEqual(self.notices(expired, LAPSED_EVENT), [])
+        self.assertEqual(self.notices(due, OUTCOME_EVENT, source="admission_decision_reminder"), [])
 
     def test_one_failing_offer_does_not_stop_the_others(self) -> None:
         from apps.admissions import notifications
