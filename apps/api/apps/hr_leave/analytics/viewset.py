@@ -11,7 +11,6 @@ from __future__ import annotations
 import datetime
 from typing import TYPE_CHECKING
 
-from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework.views import APIView
 
@@ -54,9 +53,9 @@ class HrAnomaliesView(TenantScopedViewSetMixin, APIView):
     def get(self, request: Request) -> Response:
         if not detector_enabled(ANOMALIES_FEATURE, tenant_id=request.tenant.pk):
             raise ModuleDisabled(DETECTOR_OFF)
-        query = HrAnomaliesQuerySerializer(data=request.query_params)
+        query = HrAnomaliesQuerySerializer(data=request.query_params, context={"request": request})
         query.is_valid(raise_exception=True)
-        as_of = query.validated_data.get("as_of") or timezone.localdate()
+        as_of = query.validated_data.get("as_of") or request.tenant.local_date()
         window_days = query.validated_data["window_days"]
 
         config = anomalies.anomaly_config()

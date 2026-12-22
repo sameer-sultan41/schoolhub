@@ -4,20 +4,24 @@ from __future__ import annotations
 
 import datetime
 from unittest import mock
+from zoneinfo import ZoneInfo
 
+from django.db import connection
 from django.utils import timezone
 
 from apps.attendance.models import LeaveApproval, LeaveRequest
-from apps.hr_leave import reminders, tasks
+from apps.hr_leave import notifications, reminders, tasks
 from apps.hr_leave.leave_requests.services import MANAGE_KEY
 from apps.hr_leave.leave_requests.tests.base import StaffLeaveAPITestCase
 from apps.hr_leave.notifications import LEAVE_COVERAGE, LEAVE_ESCALATION
+from apps.hr_leave.tests.base import KARACHI
 from apps.hr_leave.tests.factories import CampusFactory, disable_feature
 from apps.school_organization.tests.factories import grant_default_role
 from core.notifications.models import Notification
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 from core.tenancy.features import invalidate_feature_cache
+from core.tenancy.models import Tenant
 
 ANY = {"kind": "any"}
 DAY = datetime.timedelta(days=1)
@@ -44,7 +48,8 @@ class ReminderTestCase(StaffLeaveAPITestCase):
 class EscalationTests(ReminderTestCase):
     def due_on(self, day: datetime.date) -> list:
         with tenant_context(self.tenant.id):
-            return [step.pk for step in reminders.due_escalations(day)]
+            zone = ZoneInfo(Tenant.objects.get(pk=self.tenant.pk).timezone)
+            return [step.pk for step in reminders.due_escalations(day, zone)]
 
     def test_escalation_sent_on_day_3_and_6_not_4(self) -> None:
         self.set_chain(ANY)
@@ -83,6 +88,37 @@ class EscalationTests(ReminderTestCase):
         self.assertEqual(self.due_on(created + 3 * DAY), [])
         self.assertEqual(self.due_on(decided + 3 * DAY), [second_id])
 
+    def test_wait_counts_from_the_school_date_of_the_previous_decision(self) -> None:
+        """22:00 UTC is 03:00 the next day in Karachi: the second step became current then."""
+        self.set_chain(ANY, ANY)
+        self.make_user("hr.leave-request.approve", "hr.leave-request.create")  # step 2 decider
+        request = self.submitted()
+        self.assertEqual(self.act(self.approver, request, "approve").status_code, 200)
+        decided = self.created_on(request) + 2 * DAY
+        Tenant.objects.filter(pk=self.tenant.pk).update(timezone=str(KARACHI))
+        with tenant_context(self.tenant.id):
+            first = request.approvals.alive().get(level=1)
+            LeaveApproval.objects.filter(pk=first.pk).update(
+                decided_at=datetime.datetime.combine(decided, datetime.time(22), datetime.UTC)
+            )
+            second_id = request.approvals.alive().get(level=2).pk
+
+        self.assertEqual(self.due_on(decided + 3 * DAY), [])
+        self.assertEqual(self.due_on(decided + 4 * DAY), [second_id])
+
+    def test_coverage_is_sent_on_the_school_start_date(self) -> None:
+        """At 02:00 on the start day in Karachi it is still the day before in UTC."""
+        self.set_chain(ANY)
+        request = self.submitted()
+        self.assertEqual(self.act(self.approver, request, "approve").status_code, 200)
+        start = self.reload(request.pk).start_date
+
+        with self.school_clock(datetime.datetime.combine(start, datetime.time(2), KARACHI)):
+            sent = reminders.send_coverage_notices(tenant_id=self.tenant.id)
+
+        self.assertGreater(sent, 0)
+        self.assertEqual(sent, len(self.notified(LEAVE_COVERAGE)))
+
     def test_coverage_notice_once_on_start_day(self) -> None:
         manager_user = self.make_user()
         with tenant_context(self.tenant.id):
@@ -119,6 +155,46 @@ class IdempotencyTests(ReminderTestCase):
         self.assertGreater(first, 0)
         self.assertEqual(again, 0)
         self.assertEqual(later, first)
+
+
+class FailureTests(ReminderTestCase):
+    def test_a_failing_notice_rolls_back_alone_and_the_sweep_goes_on(self) -> None:
+        """A real database error (L131) on the first notice; the second is still sent."""
+        self.set_chain(ANY)
+        first = self.submitted()
+        self.assertEqual(self.act(self.approver, first, "approve").status_code, 200)
+        start = self.reload(first.pk).start_date
+        other_user = self.make_user("hr.leave-request.create")
+        self.make_staff(other_user)
+        second = self.submitted(other_user, start=start)
+        self.assertEqual(self.act(self.approver, second, "approve").status_code, 200)
+        notify = notifications.notify_leave_coverage
+        calls = []
+
+        def first_fails(**kwargs):
+            calls.append(kwargs["request"].pk)
+            if len(calls) == 1:
+                with connection.cursor() as cursor:
+                    cursor.execute("SELECT 1/0")
+            return notify(**kwargs)
+
+        with (
+            mock.patch.object(notifications, "notify_leave_coverage", side_effect=first_fails),
+            self.assertLogs("apps.hr_leave.reminders", "ERROR") as logs,
+        ):
+            sent = reminders.send_coverage_notices(tenant_id=self.tenant.id, today=start)
+
+        self.assertEqual(calls, [first.pk, second.pk])
+        self.assertIn(str(first.pk), logs.output[0])
+        self.assertGreater(sent, 0)
+        self.assertEqual(sent, len(self.notified(LEAVE_COVERAGE)))
+        with tenant_context(self.tenant.id):
+            sources = set(
+                Notification.objects.filter(event_key=LEAVE_COVERAGE).values_list(
+                    "source_id", flat=True
+                )
+            )
+        self.assertEqual(sources, {second.pk})
 
 
 class RecipientTests(ReminderTestCase):

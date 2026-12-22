@@ -9,7 +9,8 @@ Read-only. Each event is `{kind, date, detail}`, `detail` typed per kind (ADR-00
 - `leave_approved`: approved staff leave, dated by the decision;
 - `attendance_month`: status counts per month for the last `ATTENDANCE_MONTHS` months.
 
-One query per source, whatever the number of events: `timeline` makes at most five.
+One query per source, whatever the number of events: `timeline` makes at most five. Dates are
+the school's: `zone` is its timezone, and a timestamp is read as a date there.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from __future__ import annotations
 import datetime
 from collections import defaultdict
 from typing import TYPE_CHECKING, Any
+from zoneinfo import ZoneInfo
 
 from django.db.models import Count
 from django.db.models.functions import TruncMonth
@@ -69,21 +71,23 @@ KINDS = (
 )
 
 
-def timeline(staff: Staff, *, kinds: frozenset[str] = frozenset(KINDS)) -> list[HistoryEvent]:
+def timeline(
+    staff: Staff, *, zone: ZoneInfo, kinds: frozenset[str] = frozenset(KINDS)
+) -> list[HistoryEvent]:
     """Every event of `kinds` for `staff`, oldest first. A kind left out is never queried."""
     events: list[HistoryEvent] = []
     if "joined" in kinds:
         events.append(_event("joined", staff.joining_date, employee_number=staff.employee_number))
     if kinds & {kind for kind, _ in _TRACKED_CHANGES}:
-        events.extend(event for event in _changes(staff) if event["kind"] in kinds)
+        events.extend(event for event in _changes(staff, zone) if event["kind"] in kinds)
     if "qualification_added" in kinds:
-        events.extend(_qualifications(staff))
+        events.extend(_qualifications(staff, zone))
     if "document_added" in kinds:
-        events.extend(_documents(staff))
+        events.extend(_documents(staff, zone))
     if "leave_approved" in kinds:
-        events.extend(_leave(staff))
+        events.extend(_leave(staff, zone))
     if "attendance_month" in kinds:
-        events.extend(_attendance_months(staff))
+        events.extend(_attendance_months(staff, zone))
     if "exited" in kinds and staff.exit_date is not None:
         events.append(
             _event(
@@ -127,7 +131,7 @@ def _event(kind: str, date: datetime.date, **detail) -> HistoryEvent:
     return {"kind": kind, "date": date, "detail": detail}
 
 
-def _changes(staff: Staff) -> list[HistoryEvent]:
+def _changes(staff: Staff, zone: ZoneInfo) -> list[HistoryEvent]:
     """Designation and department changes, from the staff record's audited updates."""
     rows = AuditLog.objects.filter(
         tenant_id=staff.tenant_id,
@@ -145,7 +149,7 @@ def _changes(staff: Staff) -> list[HistoryEvent]:
             events.append(
                 _event(
                     kind,
-                    timezone.localdate(row["created_at"]),
+                    timezone.localdate(row["created_at"], timezone=zone),
                     from_id=old,
                     from_name=before.get(f"{prefix}_name"),
                     to_id=new,
@@ -156,12 +160,12 @@ def _changes(staff: Staff) -> list[HistoryEvent]:
     return events
 
 
-def _qualifications(staff: Staff) -> list[HistoryEvent]:
+def _qualifications(staff: Staff, zone: ZoneInfo) -> list[HistoryEvent]:
     rows = StaffQualification.objects.alive().filter(staff_id=staff.pk).order_by("created_at")
     return [
         _event(
             "qualification_added",
-            timezone.localdate(row.created_at),
+            timezone.localdate(row.created_at, timezone=zone),
             qualification_id=row.pk,
             title=row.title,
             qualification_type=row.qualification_type,
@@ -172,12 +176,12 @@ def _qualifications(staff: Staff) -> list[HistoryEvent]:
     ]
 
 
-def _documents(staff: Staff) -> list[HistoryEvent]:
+def _documents(staff: Staff, zone: ZoneInfo) -> list[HistoryEvent]:
     rows = StaffDocument.objects.alive().filter(staff_id=staff.pk).order_by("created_at")
     return [
         _event(
             "document_added",
-            timezone.localdate(row.created_at),
+            timezone.localdate(row.created_at, timezone=zone),
             document_id=row.pk,
             title=row.title,
             document_type=row.document_type,
@@ -187,7 +191,7 @@ def _documents(staff: Staff) -> list[HistoryEvent]:
     ]
 
 
-def _leave(staff: Staff) -> list[HistoryEvent]:
+def _leave(staff: Staff, zone: ZoneInfo) -> list[HistoryEvent]:
     rows = (
         LeaveRequest.objects.alive()
         .filter(staff_id=staff.pk, requester_type=RequesterType.STAFF, status=LeaveStatus.APPROVED)
@@ -197,7 +201,7 @@ def _leave(staff: Staff) -> list[HistoryEvent]:
     return [
         _event(
             "leave_approved",
-            timezone.localdate(row.decided_at) if row.decided_at else row.start_date,
+            timezone.localdate(row.decided_at, timezone=zone) if row.decided_at else row.start_date,
             leave_request_id=row.pk,
             leave_type_id=row.leave_type_id,
             leave_type_name=row.leave_type.name,
@@ -209,9 +213,9 @@ def _leave(staff: Staff) -> list[HistoryEvent]:
     ]
 
 
-def _attendance_months(staff: Staff) -> list[HistoryEvent]:
+def _attendance_months(staff: Staff, zone: ZoneInfo) -> list[HistoryEvent]:
     """Status counts per month, this month and the `ATTENDANCE_MONTHS - 1` before it."""
-    today = timezone.localdate()
+    today = timezone.localdate(timezone=zone)
     months_back = today.year * 12 + today.month - 1 - (ATTENDANCE_MONTHS - 1)
     since = datetime.date(months_back // 12, months_back % 12 + 1, 1)
     rows = (

@@ -16,6 +16,7 @@ from __future__ import annotations
 import datetime
 import uuid
 from typing import NamedTuple
+from zoneinfo import ZoneInfo
 
 from apps.hr_leave.settings.services import BASIS_FISCAL, hr_settings
 from apps.school_organization.models import AcademicSession
@@ -31,6 +32,11 @@ class LeaveYear(NamedTuple):
 def school_today(tenant_id: uuid.UUID) -> datetime.date:
     """Today in the school's own timezone; `timezone.localdate()` is the UTC date here."""
     return Tenant.objects.only("timezone").get(pk=tenant_id).local_date()
+
+
+def school_zone(tenant_id: uuid.UUID) -> ZoneInfo:
+    """The school's timezone, to read a stored timestamp as a date there."""
+    return ZoneInfo(Tenant.objects.only("timezone").get(pk=tenant_id).timezone)
 
 
 def leave_year_for(day: datetime.date) -> LeaveYear:
