@@ -425,3 +425,5 @@ otpauth
 timecode
 unskip
 unskipped
+bonafides
+requestable
