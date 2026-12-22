@@ -139,3 +139,101 @@ class LastSeatRaceTests(ApprovalRaceTestCase):
                 Application.objects.get(pk=self.second.application_id).status,
                 ApplicationStatus.DECISION_PENDING,
             )
+
+
+class OfferLapseConfirmRaceTests(TransactionTestCase):
+    """The offer sweep and `:confirm-offer` take the same application and decision locks.
+
+    Whichever holds them first wins, and the other re-reads the row after it commits.
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.tenant = TenantFactory()
+        with tenant_atomic(self.tenant.id):
+            school_class = ClassFactory(tenant=self.tenant)
+            campaign = AdmissionCampaignFactory(
+                tenant=self.tenant,
+                academic_session=AcademicSessionFactory(tenant=self.tenant, is_current=True),
+                target_class_ids=[str(school_class.pk)],
+            )
+            self.application = ApplicationFactory(
+                tenant=self.tenant,
+                admission_campaign=campaign,
+                school_class=school_class,
+                status=ApplicationStatus.ACCEPTED,
+            )
+
+    def offer(self, expires_in: datetime.timedelta) -> AdmissionDecision:
+        with tenant_atomic(self.tenant.id):
+            return AdmissionDecisionFactory(
+                tenant=self.tenant,
+                application=self.application,
+                decision=DecisionOutcome.ACCEPTED,
+                status=DecisionStatus.APPROVED,
+                offer_expires_at=timezone.now() + expires_in,
+                decided_by=uuid.uuid4(),
+                decided_at=timezone.now(),
+            )
+
+    def sweep(self) -> int:
+        from apps.admissions.admission_decisions.services import lapse_and_remind_offers
+
+        return lapse_and_remind_offers(self.tenant.id)
+
+    def confirm(self, decision: AdmissionDecision) -> AdmissionDecision:
+        from apps.admissions.admission_decisions.services.offers import confirm_offer
+
+        return confirm_offer(decision=decision, actor_id=None)
+
+    def held_while(self, hold, contend, what: str):
+        """Run ``hold`` in an open transaction until ``contend`` waits on its locks."""
+        pid = ContenderPid()
+
+        def contender():
+            try:
+                with tenant_atomic(self.tenant.id):
+                    pid.record()
+                    return contend()
+            except APIException as exc:
+                return exc
+            finally:
+                connections.close_all()  # this thread's own connection
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with tenant_atomic(self.tenant.id):
+                held = hold()
+                contending = pool.submit(contender)
+                wait_until_blocked(self, contending, pid, what)
+            return held, contending.result(timeout=LOCK_WAIT_SECONDS)
+
+    def test_a_sweep_waiting_on_a_confirm_skips_the_offer(self) -> None:
+        """Due for its T-1 reminder when the sweep read it, confirmed by the time it locks it."""
+        decision = self.offer(datetime.timedelta(hours=12))
+
+        _, acted = self.held_while(lambda: self.confirm(decision), self.sweep, "offer sweep")
+
+        self.assertEqual(acted, 0)
+        with tenant_atomic(self.tenant.id):
+            decision.refresh_from_db()
+            self.application.refresh_from_db()
+        self.assertIsNotNone(decision.offer_confirmed_at)
+        self.assertEqual(decision.offer_reminder_stage, "")
+        self.assertEqual(self.application.status, ApplicationStatus.ACCEPTED)
+
+    def test_a_confirm_waiting_on_a_lapse_is_409_offer_expired(self) -> None:
+        decision = self.offer(-datetime.timedelta(hours=1))
+
+        acted, refused = self.held_while(
+            self.sweep, lambda: self.confirm(decision), "offer confirmation"
+        )
+
+        self.assertEqual(acted, 1)
+        assert isinstance(refused, APIException)
+        self.assertEqual(refused.status_code, 409)
+        self.assertEqual(refused.get_codes(), "offer_expired")
+        with tenant_atomic(self.tenant.id):
+            decision.refresh_from_db()
+            self.application.refresh_from_db()
+        self.assertIsNone(decision.offer_confirmed_at)
+        self.assertEqual(self.application.status, ApplicationStatus.OFFER_LAPSED)

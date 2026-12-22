@@ -7810,6 +7810,371 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/admissions-application-register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Application status register
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["reports_admissions_application_register_retrieve"];
+        put?: never;
+        /**
+         * Export: application status register
+         * @description Always a job, in `format` (CSV, XLSX or PDF). Audited: the register holds PII.
+         */
+        post: operations["reports_admissions_application_register_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/admissions-campaign-performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Campaign volumes, conversion and seat fill
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["reports_admissions_campaign_performance_retrieve"];
+        put?: never;
+        /**
+         * Export: campaign volumes, conversion and seat fill
+         * @description Always a job, in `format` (CSV, XLSX or PDF). Audited: the register holds PII.
+         */
+        post: operations["reports_admissions_campaign_performance_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/admissions-exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A signed link to your finished report export
+         * @description `POST /reports/admissions-exports/{job_id}:download` — a finished export's file.
+         *
+         *     Only the requester's own job: the file holds the rows their record scope reads, which
+         *     another exporter's may not. Anyone else's job id is a 404.
+         */
+        post: operations["reports_admissions_export_download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/admissions-funnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admissions funnel with stage conversion rates
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["reports_admissions_funnel_retrieve"];
+        put?: never;
+        /**
+         * Export: admissions funnel with stage conversion rates
+         * @description Always a job, in `format` (CSV, XLSX or PDF). Audited: the register holds PII.
+         */
+        post: operations["reports_admissions_funnel_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/admissions-interview-outcomes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Interview outcomes per interviewer and day
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["reports_admissions_interview_outcomes_retrieve"];
+        put?: never;
+        /**
+         * Export: interview outcomes per interviewer and day
+         * @description Always a job, in `format` (CSV, XLSX or PDF). Audited: the register holds PII.
+         */
+        post: operations["reports_admissions_interview_outcomes_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/admissions-lead-pipeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Leads by owner and stage
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["reports_admissions_lead_pipeline_retrieve"];
+        put?: never;
+        /**
+         * Export: leads by owner and stage
+         * @description Always a job, in `format` (CSV, XLSX or PDF). Audited: the register holds PII.
+         */
+        post: operations["reports_admissions_lead_pipeline_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/admissions-waitlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ordered waitlist with offer-lapse history
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["reports_admissions_waitlist_retrieve"];
+        put?: never;
+        /**
+         * Export: ordered waitlist with offer-lapse history
+         * @description Always a job, in `format` (CSV, XLSX or PDF). Audited: the register holds PII.
+         */
+        post: operations["reports_admissions_waitlist_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/attendance-summary": {
         parameters: {
             query?: never;
@@ -10630,6 +10995,31 @@ export interface components {
          */
         AdmissionDecisionStatusEnum: "pending_approval" | "approved" | "returned" | "superseded";
         /**
+         * @description §13's filters. `format` is read only by the export `POST`.
+         *
+         *     The view passes its kind as ``context["kind"]``: a filter that kind does not take is a
+         *     400 on the field rather than silently ignored.
+         */
+        AdmissionReportQuery: {
+            /** Format: uuid */
+            campaign_id?: string;
+            /** Format: uuid */
+            academic_session_id?: string;
+            /** Format: uuid */
+            campus_id?: string;
+            /** Format: uuid */
+            class_id?: string;
+            source?: components["schemas"]["EnquirySourceEnum"];
+            /** @description A lead stage (lead-pipeline) or an application status (application-register). */
+            stage?: string;
+            /** Format: date */
+            date_from?: string;
+            /** Format: date */
+            date_to?: string;
+            /** @default csv */
+            format: components["schemas"]["FormatEnum"];
+        };
+        /**
          * @description `admit_cards` — read-only on the wire (§5.3).
          *
          *     Every field a client might want to set is set by the module: the number is
@@ -10802,6 +11192,30 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        ApplicationRegisterRow: {
+            /** Format: uuid */
+            application_id: string;
+            application_no: string;
+            applicant_name: string;
+            guardian_name: string;
+            guardian_phone: string;
+            campaign_name: string;
+            class_name: string;
+            campus: string;
+            status: string;
+            /** Format: date-time */
+            submitted_at: string | null;
+            documents_verified: number;
+            documents_pending: number;
+            documents_rejected: number;
+            interview_status: string;
+            /** Format: decimal */
+            interview_score: string | null;
+            decision: string;
+            decision_status: string;
+            /** Format: date-time */
+            offer_expires_at: string | null;
         };
         /**
          * @description * `draft` - Draft
@@ -11237,6 +11651,29 @@ export interface components {
             entered: number;
             updated: number;
             rows: number;
+        };
+        CampaignPerformanceRow: {
+            /** Format: uuid */
+            campaign_id: string;
+            campaign_name: string;
+            academic_session: string;
+            campus: string;
+            status: string;
+            enquiries: number;
+            leads: number;
+            applications: number;
+            interviewed: number;
+            accepted: number;
+            enrolled: number;
+            /**
+             * Format: decimal
+             * @description Enrolled per application.
+             */
+            conversion_rate: string | null;
+            seats_target: number | null;
+            seats_filled: number;
+            /** Format: decimal */
+            seat_fill_rate: string | null;
         };
         Campus: {
             /** Format: uuid */
@@ -12724,6 +13161,21 @@ export interface components {
          * @enum {string}
          */
         FormatEnum: "csv" | "xlsx" | "pdf";
+        FunnelRow: {
+            /** @description enquiry, lead, application, interviewed, accepted or enrolled, in that order. */
+            stage: string;
+            count: number;
+            /**
+             * Format: decimal
+             * @description Percent of the stage before; null when that stage is empty.
+             */
+            conversion_rate: string | null;
+            /**
+             * Format: decimal
+             * @description Percent of enquiries.
+             */
+            overall_rate: string | null;
+        };
         GalleryAlbum: {
             /** Format: uuid */
             readonly id: string;
@@ -13189,6 +13641,20 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        InterviewOutcomeRow: {
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            interviewer_id: string;
+            interviewer_name: string;
+            scheduled: number;
+            completed: number;
+            no_show: number;
+            canceled: number;
+            recommended: number;
+            /** Format: decimal */
+            average_score: string | null;
+        };
         /**
          * @description * `scheduled` - Scheduled
          *     * `completed` - Completed
@@ -13286,6 +13752,14 @@ export interface components {
         LeadImportRequest: {
             /** Format: uri */
             file: string;
+        };
+        LeadPipelineRow: {
+            /** Format: uuid */
+            owner_id: string | null;
+            owner_name: string;
+            stage: string;
+            leads: number;
+            overdue_follow_ups: number;
         };
         /** @description One step of §7.2's chain, nested on the request it belongs to. */
         LeaveApproval: {
@@ -19726,6 +20200,18 @@ export interface components {
          * @enum {string}
          */
         VoucherStatusEnum: "issued" | "paid" | "void" | "expired";
+        WaitlistRow: {
+            campaign_name: string;
+            class_name: string;
+            waitlist_position: number | null;
+            application_no: string;
+            applicant_name: string;
+            /** Format: date-time */
+            waitlisted_at: string | null;
+            offers_lapsed_in_class: number;
+            /** Format: date-time */
+            last_lapsed_offer_expired_at: string | null;
+        };
         /**
          * @description Shared by `:waive` and `:revoke`. A reason is not optional.
          *
@@ -31675,6 +32161,442 @@ export interface operations {
             };
             /** @description Not this caller's card, not published to them, or not rendered. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reports_admissions_application_register_retrieve: {
+        parameters: {
+            query?: {
+                academic_session_id?: string;
+                campaign_id?: string;
+                campus_id?: string;
+                class_id?: string;
+                date_from?: string;
+                date_to?: string;
+                /**
+                 * @description * `csv` - csv
+                 *     * `xlsx` - xlsx
+                 *     * `pdf` - pdf
+                 */
+                format?: "csv" | "xlsx" | "pdf";
+                /**
+                 * @description * `website` - Website
+                 *     * `walk_in` - Walk-in
+                 *     * `phone` - Phone
+                 *     * `referral` - Referral
+                 *     * `event` - Event
+                 *     * `other` - Other
+                 */
+                source?: "website" | "walk_in" | "phone" | "referral" | "event" | "other";
+                /** @description A lead stage (lead-pipeline) or an application status (application-register). */
+                stage?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind` and `row_count`. Over 1000 rows the response is a 422 carrying `meta.row_limit`; `POST` the same parameters for an export job. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationRegisterRow"][];
+                };
+            };
+        };
+    };
+    reports_admissions_application_register_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdmissionReportQuery"];
+                "application/x-www-form-urlencoded": components["schemas"]["AdmissionReportQuery"];
+                "multipart/form-data": components["schemas"]["AdmissionReportQuery"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reports_admissions_campaign_performance_retrieve: {
+        parameters: {
+            query?: {
+                academic_session_id?: string;
+                campaign_id?: string;
+                campus_id?: string;
+                class_id?: string;
+                date_from?: string;
+                date_to?: string;
+                /**
+                 * @description * `csv` - csv
+                 *     * `xlsx` - xlsx
+                 *     * `pdf` - pdf
+                 */
+                format?: "csv" | "xlsx" | "pdf";
+                /**
+                 * @description * `website` - Website
+                 *     * `walk_in` - Walk-in
+                 *     * `phone` - Phone
+                 *     * `referral` - Referral
+                 *     * `event` - Event
+                 *     * `other` - Other
+                 */
+                source?: "website" | "walk_in" | "phone" | "referral" | "event" | "other";
+                /** @description A lead stage (lead-pipeline) or an application status (application-register). */
+                stage?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind` and `row_count`. Over 1000 rows the response is a 422 carrying `meta.row_limit`; `POST` the same parameters for an export job. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignPerformanceRow"][];
+                };
+            };
+        };
+    };
+    reports_admissions_campaign_performance_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdmissionReportQuery"];
+                "application/x-www-form-urlencoded": components["schemas"]["AdmissionReportQuery"];
+                "multipart/form-data": components["schemas"]["AdmissionReportQuery"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reports_admissions_export_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the export has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reports_admissions_funnel_retrieve: {
+        parameters: {
+            query?: {
+                academic_session_id?: string;
+                campaign_id?: string;
+                campus_id?: string;
+                class_id?: string;
+                date_from?: string;
+                date_to?: string;
+                /**
+                 * @description * `csv` - csv
+                 *     * `xlsx` - xlsx
+                 *     * `pdf` - pdf
+                 */
+                format?: "csv" | "xlsx" | "pdf";
+                /**
+                 * @description * `website` - Website
+                 *     * `walk_in` - Walk-in
+                 *     * `phone` - Phone
+                 *     * `referral` - Referral
+                 *     * `event` - Event
+                 *     * `other` - Other
+                 */
+                source?: "website" | "walk_in" | "phone" | "referral" | "event" | "other";
+                /** @description A lead stage (lead-pipeline) or an application status (application-register). */
+                stage?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind` and `row_count`. Over 1000 rows the response is a 422 carrying `meta.row_limit`; `POST` the same parameters for an export job. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FunnelRow"][];
+                };
+            };
+        };
+    };
+    reports_admissions_funnel_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdmissionReportQuery"];
+                "application/x-www-form-urlencoded": components["schemas"]["AdmissionReportQuery"];
+                "multipart/form-data": components["schemas"]["AdmissionReportQuery"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reports_admissions_interview_outcomes_retrieve: {
+        parameters: {
+            query?: {
+                academic_session_id?: string;
+                campaign_id?: string;
+                campus_id?: string;
+                class_id?: string;
+                date_from?: string;
+                date_to?: string;
+                /**
+                 * @description * `csv` - csv
+                 *     * `xlsx` - xlsx
+                 *     * `pdf` - pdf
+                 */
+                format?: "csv" | "xlsx" | "pdf";
+                /**
+                 * @description * `website` - Website
+                 *     * `walk_in` - Walk-in
+                 *     * `phone` - Phone
+                 *     * `referral` - Referral
+                 *     * `event` - Event
+                 *     * `other` - Other
+                 */
+                source?: "website" | "walk_in" | "phone" | "referral" | "event" | "other";
+                /** @description A lead stage (lead-pipeline) or an application status (application-register). */
+                stage?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind` and `row_count`. Over 1000 rows the response is a 422 carrying `meta.row_limit`; `POST` the same parameters for an export job. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterviewOutcomeRow"][];
+                };
+            };
+        };
+    };
+    reports_admissions_interview_outcomes_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdmissionReportQuery"];
+                "application/x-www-form-urlencoded": components["schemas"]["AdmissionReportQuery"];
+                "multipart/form-data": components["schemas"]["AdmissionReportQuery"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reports_admissions_lead_pipeline_retrieve: {
+        parameters: {
+            query?: {
+                academic_session_id?: string;
+                campaign_id?: string;
+                campus_id?: string;
+                class_id?: string;
+                date_from?: string;
+                date_to?: string;
+                /**
+                 * @description * `csv` - csv
+                 *     * `xlsx` - xlsx
+                 *     * `pdf` - pdf
+                 */
+                format?: "csv" | "xlsx" | "pdf";
+                /**
+                 * @description * `website` - Website
+                 *     * `walk_in` - Walk-in
+                 *     * `phone` - Phone
+                 *     * `referral` - Referral
+                 *     * `event` - Event
+                 *     * `other` - Other
+                 */
+                source?: "website" | "walk_in" | "phone" | "referral" | "event" | "other";
+                /** @description A lead stage (lead-pipeline) or an application status (application-register). */
+                stage?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind` and `row_count`. Over 1000 rows the response is a 422 carrying `meta.row_limit`; `POST` the same parameters for an export job. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeadPipelineRow"][];
+                };
+            };
+        };
+    };
+    reports_admissions_lead_pipeline_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdmissionReportQuery"];
+                "application/x-www-form-urlencoded": components["schemas"]["AdmissionReportQuery"];
+                "multipart/form-data": components["schemas"]["AdmissionReportQuery"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reports_admissions_waitlist_retrieve: {
+        parameters: {
+            query?: {
+                academic_session_id?: string;
+                campaign_id?: string;
+                campus_id?: string;
+                class_id?: string;
+                date_from?: string;
+                date_to?: string;
+                /**
+                 * @description * `csv` - csv
+                 *     * `xlsx` - xlsx
+                 *     * `pdf` - pdf
+                 */
+                format?: "csv" | "xlsx" | "pdf";
+                /**
+                 * @description * `website` - Website
+                 *     * `walk_in` - Walk-in
+                 *     * `phone` - Phone
+                 *     * `referral` - Referral
+                 *     * `event` - Event
+                 *     * `other` - Other
+                 */
+                source?: "website" | "walk_in" | "phone" | "referral" | "event" | "other";
+                /** @description A lead stage (lead-pipeline) or an application status (application-register). */
+                stage?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report's rows; `meta` carries `kind` and `row_count`. Over 1000 rows the response is a 422 carrying `meta.row_limit`; `POST` the same parameters for an export job. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitlistRow"][];
+                };
+            };
+        };
+    };
+    reports_admissions_waitlist_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdmissionReportQuery"];
+                "application/x-www-form-urlencoded": components["schemas"]["AdmissionReportQuery"];
+                "multipart/form-data": components["schemas"]["AdmissionReportQuery"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

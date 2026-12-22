@@ -231,6 +231,66 @@ def import_leads_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> No
         mark_failed(job=job, error=IMPORT_FAILED_MESSAGE)
 
 
+#: Shown to the requester when a build fails for a reason the job's own error should not name.
+EXPORT_FAILED_MESSAGE = "The export could not be built. Request it again."
+
+
+@shared_task(base=TenantAwareTask, bind=True)
+def export_admissions_report_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
+    """§13's export: the rows `GET` would return, rebuilt here and rendered to a file.
+
+    The rows are rebuilt under the requester's record scope and the key the request was
+    admitted on (`scope_permission`, core/exports/scope.py), so the file never holds more
+    than the requester could read inline. A job without that key fails closed.
+    `core.exports.tabular.render` neutralises formula-leading cells in CSV and XLSX.
+    """
+    from apps.admissions import uploads
+    from apps.admissions.reports import services
+    from core.exports import tabular
+    from core.exports.scope import MISSING_SCOPE_PERMISSION, job_scope_permission
+    from core.files.services import create_ready_file
+    from core.rbac.models import User
+
+    tenant = uuid.UUID(tenant_id)
+    with tenant_atomic(tenant):
+        job = BackgroundJob.objects.get(pk=job_id)
+    mark_running(job=job)
+
+    permission = job_scope_permission(job.payload)
+    if permission is None:
+        mark_failed(job=job, error=MISSING_SCOPE_PERMISSION)
+        return
+
+    payload = job.payload
+    try:
+        with tenant_atomic(tenant):
+            rows = services.build_report_rows(
+                kind=payload["kind"],
+                filters=services.AdmissionReportFilters.from_payload(payload["filters"]),
+                user=User.objects.get(pk=payload["requested_by"]),
+                permission=permission,
+            )
+            fmt = payload.get("format", "csv")
+            title = f"Admissions {payload['kind'].replace('-', ' ')}"
+            data, mime_type, extension = tabular.render(rows, fmt=fmt, title=title)
+            file = create_ready_file(
+                tenant_id=tenant,
+                purpose=uploads.REPORT_EXPORT.key,
+                original_name=f"admissions-{payload['kind']}.{extension}",
+                mime_type=mime_type,
+                data=data,
+                actor_id=uuid.UUID(actor_id),
+            )
+        mark_succeeded(
+            job=job, result={"result_file_id": str(file.pk), "rows": len(rows), "format": fmt}
+        )
+    except tabular.ReportTooLargeForFormat as exc:
+        mark_failed(job=job, error=str(exc))
+    except Exception:
+        logger.exception("admissions report export failed for job %s", job_id)
+        mark_failed(job=job, error=EXPORT_FAILED_MESSAGE)
+
+
 @shared_task
 def remind_follow_ups() -> dict[str, int]:
     """Hourly: one `admissions.followup-due` per due follow-up, school by school (D10).
