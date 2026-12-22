@@ -606,7 +606,10 @@ def offer_lapse_recipients(tenant_id, campus_id) -> list[Recipient]:
 
 def _waitlist_next(next_in_line: AdmissionDecision | None) -> str:
     if next_in_line is None:
-        return "No applicant is on the waitlist for this class."
+        return (
+            "No applicant on this application's campus, or without a campus, is waiting "
+            "on the waitlist for this class."
+        )
     waiting = next_in_line.application
     return (
         f"First on the waitlist: {waiting.applicant_name} (application "
