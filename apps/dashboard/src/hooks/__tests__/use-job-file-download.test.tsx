@@ -426,4 +426,37 @@ describe("useJobFileDownload", () => {
     // Exactly one argument: TanStack's own mutation context must not leak into `start`.
     expect(start.mock.calls[0]).toEqual([{ studentIds: ["s1", "s2"] }]);
   });
+
+  it("downloads through a custom fetchDownloadUrl with the job id, not the generic file link", async () => {
+    mockFetchJob.mockResolvedValue(succeededJob("job-14", "f14"));
+    const fetchDownloadUrl = jest
+      .fn<Promise<string>, [{ jobId: string; result: Record<string, unknown> | null }]>()
+      .mockResolvedValue("https://storage.test/own-export");
+    const { result } = renderHook(
+      () =>
+        useJobFileDownload({
+          module: "admissions",
+          start: startReturning("job-14"),
+          filename: "export.csv",
+          messages: MESSAGES,
+          fetchDownloadUrl,
+        }),
+      { wrapper: makeWrapper() },
+    );
+
+    act(() => {
+      result.current.run();
+    });
+
+    await waitFor(() => {
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(fetchDownloadUrl).toHaveBeenCalledWith({
+      jobId: "job-14",
+      result: { result_file_id: "f14" },
+    });
+    expect(mockFetchFileDownloadUrl).not.toHaveBeenCalled();
+    const anchor = clickSpy.mock.contexts[0] as HTMLAnchorElement;
+    expect(anchor.href).toBe("https://storage.test/own-export");
+  });
 });

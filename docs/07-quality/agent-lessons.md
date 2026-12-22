@@ -648,6 +648,7 @@
 
 - **Mistake.** The announcement and notice forms prefilled a saved class audience and sent `audience_filter` on every `PATCH`. A class deactivated since then is not in the picker's active list, and the server answers an id it cannot find with `404` (G5), so a title fix failed with an error the author could not clear (PR #210 review).
 - **Check.** When an edit form prefills ids that point at other records (classes, sections, campuses), compare them with the list the picker loads: show how many no longer resolve, drop them on any change, and send the field only when the user changed it (L72). Test it with a saved id missing from the mocked list: an unrelated edit's body omits the field, and a changed one carries only live ids.
+- **Again.** The admissions campaign form (PR #221) sent its whole body on every edit, so a campaign holding a deactivated target class refused even a seats-only change (422). For a form with many such fields, build the PATCH from `formState.dirtyFields` (read it during render: it is a proxy) and keep each saved id that no longer resolves visible, ticked, so it can be unticked (`buildCampaignUpdateInput`, `campaign-target-fields.tsx`).
 
 ### L93. A page test mocks the shell's `Container`
 
@@ -698,6 +699,46 @@
 
 - **Mistake.** The public form throttle used DRF's `get_ident`, which trusts `X-Forwarded-For` unless `NUM_PROXIES` is set, so a client could rotate the header to escape its limit (website CMS PR C, fixed in `07446368`).
 - **Check.** Every throttle and stored IP reads `core.api.client_ip.client_ip`. A throttle test sends two requests with different `X-Forwarded-For` values from one address and expects the second refused, with `NUM_PROXIES` unset and set.
+
+### L127. A test reads a tenant row back inside `tenant_context`
+
+- **Mistake.** Admissions campaign tests called `refresh_from_db()` after a request, outside any tenant context. The tenant-scoped manager fails closed with no tenant bound, so the read raised `DoesNotExist` (admissions PR B, B2, fixed in `c0e4934c`; caught again before push in `8b116659`).
+- **Check.** Every ORM read or write in a test body after the request, `refresh_from_db()` included, goes inside `with tenant_context(<the row's tenant>.id):`. For a cross-tenant "untouched" check, that is the other tenant's id.
+
+### L128. A RED push includes the new package's `__init__.py`
+
+- **Mistake.** Admissions B3 pushed its failing tests under `enquiries/tests/` and `leads/tests/` before `enquiries/__init__.py` and `leads/__init__.py` existed. Django's runner does not descend into a directory that is not a package, so none of those tests ran and the RED run failed only on the cross-tenant module (`cf04938a`, rerun with the packages in `e27cb39e`).
+- **Check.** A RED commit for a new resource package carries `<resource>/__init__.py` as well as `<resource>/tests/__init__.py`. Before calling a run RED, find one test name from each new test module in its log.
+
+### L129. A second record named in a body resolves through the viewset's scoped queryset
+
+- **Mistake.** Admissions B3's `:merge` took `drop_id` as a `PrimaryKeyRelatedField(queryset=Enquiry.objects)`. RLS kept it inside the school, but not inside the caller's record scope, so an own-scope user could merge, and read, any enquiry in the school (ADR-0031; fixed in review round 1).
+- **Check.** When an action takes the id of another row of the same resource, look it up with `get_object_or_404(self.get_queryset(), pk=...)`, never the model manager, and add an own-scope test that expects a 404 with nothing changed.
+
+### L130. L129 holds across resources: a related id in a body resolves through its own viewset's scope
+
+- **Mistake.** After L129, admissions PR B still resolved `admission_campaign_id` on enquiries, leads and `:convert` through `AdmissionCampaign.objects`, so a campus-B user could convert into a campus-A campaign and probe campaign ids (change-reviewer, PR #216).
+- **Check.** For every foreign key a write accepts, ask which viewset serves that model. If it narrows by record scope, resolve the id with `scope_queryset(..., **ThatViewSet.scope_kwargs())` (see `admissions/campaigns/reach.py`), and test a campus- or own-scoped caller naming an out-of-scope row.
+
+### L131. A test helper that sets defaults resets the state you built
+
+- **Mistake.** Two admissions C4 campus tests cleared the applicant's campus with `DecisionsTestCase.ready(application, campus=None)`. `ready()` also writes its defaults (`status=under_review`), so the accepted applicant stopped being accepted, `:enroll` answered 409, and the tests never reached the campus rule they named (CI caught it; fixed in `8255d6d4`).
+- **Check.** Before changing one field through a shared helper, read the helper: if it writes defaults, pass every field the test depends on (`ready(app, campus=None, status=ApplicationStatus.ACCEPTED)`), or use `Model.objects.filter(pk=...).update(field=...)`. Then assert the response's error `code` or field, not only its status, so a test failing for another reason shows it.
+
+### L132. Before a fix commit, the staged paths match what its message says it fixes
+
+- **Mistake.** Admissions C4's follow-up fix `a7e62651` described the fail-closed `HoldsAlsoRequiredKeys` rule, but its `apps/admissions/views.py` edit was never staged, so the test it added stayed red and needed a second fix commit, `e0899d04` (api run 48636528467). L80 is the opposite case: a path staged that should not be.
+- **Check.** Before every `fix` commit, run `git diff --cached --stat` and tick each file the message names, or the fix needs, against that list; then confirm `git status --short` shows nothing of the fix left unstaged.
+
+### L133. A client-supplied string inside a signed S3 policy or key is not data
+
+- **Mistake.** Admissions D3 built the POST-policy key from `original_name`. botocore turns a key ending in `${filename}` into a `starts-with $key` condition, so `original_name="a${filename}"` widened the exact-key policy to the whole tenant prefix for 15 minutes (change-reviewer, PR #219; fixed by `storage_key_for` in `core/files/storage.py`).
+- **Check.** Never put a client string into an object key, policy condition or header. Build keys from a uuid plus a whitelisted extension, keep the name in the database, and assert the policy's `conditions` hold the exact key. Test the helper with `$`, `{`, `}`, `/`, `..`, unicode and no extension.
+
+### L134. A derived flag's fixtures disagree with the values it is derived from
+
+- **Mistake.** Admissions PR F replaced the lead queue's own overdue rule with the server's `is_follow_up_due`, but every Jest and e2e fixture paired a past date with `true` and a future date with `false`, so a client still recomputing from the date passed them all (final review, PR #221).
+- **Check.** For each server-derived field a client renders, give the test one row where the source says yes and the flag says no, and one the other way round (a future date with `true`, a past date with `false`). Then name the change that fails it: replacing the flag with the client's own computation.
 
 ### L136. An `AnyOf` never lists a `.view` key
 

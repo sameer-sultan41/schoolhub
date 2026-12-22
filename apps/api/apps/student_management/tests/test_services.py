@@ -53,7 +53,7 @@ class TokenSubstitutionTests(SimpleTestCase):
 
     def test_two_patterns_differing_only_in_sequence_width_share_one_series(self) -> None:
         """admission_number_series and render_admission_number both dispatch through
-        the same _substitute_tokens helper now — this pins that the series key
+        core.tenancy.numbering's shared substitution — this pins that the series key
         it produces is unaffected by an unrelated change in zero-padding width."""
         narrow = services.admission_number_series(
             pattern="{campus}-{seq:02d}", campus_code="MAIN", admission_date=date(2026, 4, 1)
