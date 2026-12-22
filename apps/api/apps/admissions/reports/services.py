@@ -30,7 +30,7 @@ from django.db.models import (
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
 
-from apps.admissions.campaigns.services import with_seats_filled
+from apps.admissions.campaigns.services import seats_filled_expression
 from apps.admissions.models import (
     AdmissionCampaign,
     AdmissionDecision,
@@ -322,13 +322,14 @@ def campaign_performance(
     date range narrow the volumes. Seat fill is the campaign's own (`seat_holders`).
     """
     reader = _Reader(user, permission)
-    campaigns = with_seats_filled(
+    campaigns = (
         _narrow(
             reader.rows(AdmissionCampaign.objects.alive(), CAMPAIGN),
             filters,
             CAMPAIGN,
             dates=False,
         )
+        .annotate(seats_filled=seats_filled_expression())
         .order_by("name", "pk")
         .values(
             "pk",
