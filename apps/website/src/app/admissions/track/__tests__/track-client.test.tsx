@@ -407,6 +407,86 @@ describe("uploading, when the API says no", () => {
   });
 });
 
+describe("other documents", () => {
+  const FILE = new File(["pdf bytes"], "letter.pdf", { type: "application/pdf" });
+
+  function other(n: number, title: string, status = "pending") {
+    return {
+      id: `55555555-5555-4555-8555-55555555555${n}`,
+      document_type: "other",
+      title,
+      verification_status: status,
+      rejection_reason: "",
+    };
+  }
+
+  async function show(documents: ReturnType<typeof other>[]) {
+    visit("#t=tok");
+    mockFetch.mockResolvedValueOnce(
+      fetchReply(application({ required_documents: ["other"], documents })),
+    );
+    renderTrack();
+    await screen.findByText("APP-2027-0001");
+  }
+
+  it("lists every other document by its name and still offers one more", async () => {
+    await show([other(1, "Medical letter", "verified"), other(2, "Custody order")]);
+
+    expect(screen.getByText("Medical letter")).toBeVisible();
+    expect(screen.getByText("Custody order")).toBeVisible();
+    expect(screen.getByText("Verified")).toBeVisible();
+    expect(screen.getByText("Waiting for review")).toBeVisible();
+    expect(screen.getAllByLabelText("Upload Other document")).toHaveLength(1);
+  });
+
+  it("offers no more once three are waiting or verified", async () => {
+    await show([other(1, "One"), other(2, "Two"), other(3, "Three", "verified")]);
+
+    expect(screen.getByText("Three")).toBeVisible();
+    expect(screen.queryByLabelText("Upload Other document")).toBeNull();
+    expect(screen.queryByLabelText("Name the document")).toBeNull();
+  });
+
+  it("does not count a rejected one against the cap", async () => {
+    await show([other(1, "One"), other(2, "Two"), other(3, "Three", "rejected")]);
+
+    expect(screen.getByLabelText("Upload Other document")).toBeVisible();
+  });
+
+  it("clears the name after a successful upload", async () => {
+    await show([]);
+    mockFetch
+      .mockResolvedValueOnce(
+        fetchReply({
+          upload_id: "up-1",
+          upload: { url: S3_URL, expires_at: "2026-12-21T10:00:00Z", fields: { key: "k" } },
+        }),
+      )
+      .mockResolvedValueOnce({ type: "opaque", ok: false, status: 0 })
+      .mockResolvedValueOnce(fetchReply(other(1, "Medical letter")))
+      .mockResolvedValueOnce(
+        fetchReply(
+          application({
+            required_documents: ["other"],
+            documents: [other(1, "Medical letter")],
+          }),
+        ),
+      );
+
+    fireEvent.change(screen.getByLabelText("Name the document"), {
+      target: { value: "Medical letter" },
+    });
+    fireEvent.change(screen.getByLabelText("Upload Other document"), {
+      target: { files: [FILE] },
+    });
+
+    expect(await screen.findByText("Medical letter")).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getByLabelText("Name the document")).toHaveValue("");
+    });
+  });
+});
+
 describe("asking for the link again", () => {
   const CHECK_INBOX = /check your inbox/i;
 
