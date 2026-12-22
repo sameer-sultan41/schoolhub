@@ -46,6 +46,12 @@ class PublicDocumentUploadView(PublicApplicationTokenView):
     # A family makes many of these calls: the browse rate, not the form's 5 a minute.
     throttle_classes = PublicApplicationTokenView.read_throttle_classes
 
+    def spend_upload_budget(self, request: Request, application: Application) -> None:
+        """Count one reserved slot against the application's bucket; 429 when it is spent."""
+        throttle = PublicApplicationUploadThrottle(application.pk)
+        if not throttle.allow_request(request, self):
+            raise Throttled(wait=throttle.wait())
+
     @extend_schema(
         operation_id="public_admissions_application_documents_create",
         request=PublicDocumentUploadRequestSerializer,
@@ -75,12 +81,6 @@ class PublicDocumentUploadView(PublicApplicationTokenView):
         },
         auth=[],
     )
-    def spend_upload_budget(self, request: Request, application: Application) -> None:
-        """Count one reserved slot against the application's bucket; 429 when it is spent."""
-        throttle = PublicApplicationUploadThrottle(application.pk)
-        if not throttle.allow_request(request, self):
-            raise Throttled(wait=throttle.wait())
-
     def post(self, request: Request) -> Response:
         with self.applicant(request) as (_, application):
             body = json_body(request, max_bytes=PUBLIC_BODY_MAX_BYTES)
