@@ -12,6 +12,7 @@ from __future__ import annotations
 import uuid
 
 from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework.exceptions import Throttled
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -20,6 +21,7 @@ from apps.admissions.constants import (
     MAX_UPLOADS_PER_TYPE,
     PUBLIC_BODY_MAX_BYTES,
 )
+from apps.admissions.models import Application
 from apps.admissions.public import services
 from apps.admissions.public.application_views import (
     TOKEN_NOT_FOUND,
@@ -35,6 +37,7 @@ from apps.admissions.public.serializers import (
 )
 from apps.admissions.public.views import TENANT_SLUG_PARAMETER
 from apps.website_cms.public.request import json_body
+from core.api.throttling import PublicApplicationUploadThrottle
 
 
 class PublicDocumentUploadView(PublicApplicationTokenView):
@@ -72,6 +75,12 @@ class PublicDocumentUploadView(PublicApplicationTokenView):
         },
         auth=[],
     )
+    def spend_upload_budget(self, request: Request, application: Application) -> None:
+        """Count one reserved slot against the application's bucket; 429 when it is spent."""
+        throttle = PublicApplicationUploadThrottle(application.pk)
+        if not throttle.allow_request(request, self):
+            raise Throttled(wait=throttle.wait())
+
     def post(self, request: Request) -> Response:
         with self.applicant(request) as (_, application):
             body = json_body(request, max_bytes=PUBLIC_BODY_MAX_BYTES)
@@ -80,9 +89,9 @@ class PublicDocumentUploadView(PublicApplicationTokenView):
             slot, upload = services.start_document_upload(
                 application=application, **serializer.validated_data
             )
-            # Only a presign that reserved storage spends the school's bucket; a 429 here rolls
-            # the slot back with the request's transaction.
-            self.spend_tenant_budget(request)
+            # Only a presign that reserved storage spends the application's bucket; a 429 here
+            # rolls the slot back with the request's transaction.
+            self.spend_upload_budget(request, application)
         data = {
             "upload_id": slot.pk,
             "upload": {

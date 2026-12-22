@@ -307,6 +307,8 @@ THROTTLE_RATES: dict[str, str] = {
     "public_admissions_tenant": "200/hour",
     # The applicant's token routes, per session token hash (admissions D5).
     "public_application_token": "60/min",
+    # The applicant's upload requests, per application: twice its 20-upload cap (ADR-0043).
+    "public_application_upload": "40/hour",
     # Endpoints that call the AI provider (core.api.throttling.AIRequestThrottle).
     "ai": "10/min",
     # The public payment callback: per (school, callback token), and failed signatures per IP.

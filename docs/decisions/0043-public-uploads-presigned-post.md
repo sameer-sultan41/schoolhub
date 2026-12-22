@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (part 1: the upload transport; part 2: the applicant session token and the admissions upload routes)
 - **Date:** 2026-12-10
-- **Enforced by:** `core/files/tests/test_presigned_post.py` (`test_post_presign_pins_exact_length_and_type`, `test_post_presign_uses_public_signing_endpoint`, `test_anonymous_upload_requires_public_uploadable_purpose`, `test_copy_file_creates_new_ready_row_with_new_purpose`, `test_expire_pending_uploads_frees_quota`, `test_the_sweep_deletes_the_stored_object_of_each_expired_upload`, `test_confirm_of_a_swept_row_is_a_conflict_and_stays_unready`, `test_put_mode_unchanged_for_existing_callers`); `apps/admissions/public/tests/test_applications.py` (`test_raw_token_in_no_table`, `test_replay_issues_fresh_token_and_old_one_is_404`, `test_token_from_other_tenant_is_404_and_indistinguishable`, `test_every_token_route_refuses_alike`, `test_token_throttle_keys_on_the_hash_never_the_raw_token`, `test_exchange_link_single_use`); `apps/admissions/applications/tests/test_tokens.py` (`PublicTokenLifetimeTests`); `apps/admissions/public/tests/test_documents.py` (`test_presign_returns_post_policy_for_allowed_type`, `test_per_type_and_total_caps_count_confirmed_and_live_pending`, `test_confirm_without_object_is_409_and_slot_stays_open`, `test_confirm_of_a_swept_file_is_409`, `test_confirm_of_another_applications_file_is_404`); `test_document_races.py`
+- **Enforced by:** `core/files/tests/test_presigned_post.py` (`test_post_presign_pins_exact_length_and_type`, `test_post_presign_uses_public_signing_endpoint`, `test_anonymous_upload_requires_public_uploadable_purpose`, `test_copy_file_creates_new_ready_row_with_new_purpose`, `test_expire_pending_uploads_frees_quota`, `test_the_sweep_deletes_the_stored_object_of_each_expired_upload`, `test_confirm_of_a_swept_row_is_a_conflict_and_stays_unready`, `test_put_mode_unchanged_for_existing_callers`); `apps/admissions/public/tests/test_applications.py` (`test_raw_token_in_no_table`, `test_replay_issues_fresh_token_and_old_one_is_404`, `test_token_from_other_tenant_is_404_and_indistinguishable`, `test_every_token_route_refuses_alike`, `test_token_throttle_keys_on_the_hash_never_the_raw_token`, `test_exchange_link_single_use`); `apps/admissions/applications/tests/test_tokens.py` (`PublicTokenLifetimeTests`); `apps/admissions/public/tests/test_documents.py` (`test_presign_returns_post_policy_for_allowed_type`, `test_per_type_and_total_caps_count_confirmed_and_live_pending`, `test_confirm_without_object_is_409_and_slot_stays_open`, `test_confirm_of_a_swept_file_is_409`, `test_confirm_of_another_applications_file_is_404`, `test_a_spent_upload_bucket_leaves_creates_and_other_applications_alone`); `test_document_races.py`
 
 ## Context
 
@@ -157,9 +157,12 @@ The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchang
     refused by this cap. The check runs under a per-school `PUBLIC_UPLOADS` advisory lock, taken
     after the application row lock and before the quota lock (application, public-uploads, quota),
     so the count and the insert cannot interleave. It sits in core, at the producer, so every
-    future public purpose gets it. The upload-request route also spends the school's
-    `public_admissions_tenant` bucket (200 per hour), only after the presign has
-    reserved its slot (a refused presign spends nothing, and a 429 rolls the slot back). Token
+    future public purpose gets it. The upload-request route also spends the application's own
+    `public_application_upload` bucket (40 per hour, twice point 14's cap), only after the
+    presign has reserved its slot (a refused presign spends nothing, and a 429 rolls the slot
+    back). Not the school's `public_admissions_tenant` bucket: a presign has no CAPTCHA, so one
+    token holder could otherwise spend the 200 an hour the school's CAPTCHA-checked creates
+    need. Token
     write routes `:submit`, `:confirm-offer`, `:withdraw` and PATCH, which are the family's
     decisions and edits, use the `public_form` rate (5 a minute per IP);
     reads and the two document routes use the browse rate (20 a minute per IP), because a family
