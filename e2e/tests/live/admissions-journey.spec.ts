@@ -128,13 +128,16 @@ test.describe("admissions journey (real API, public applicant to enrolled studen
       query: { campaign: campaign.id },
     });
     expect(listed.data).toHaveLength(1);
-    const application = listed.data[0];
+    const [application] = listed.data;
+    if (!application) throw new Error("expected the public application in the campaign's list");
     await admin.post(`/applications/${application.id}:review`, { review_notes: "Complete." });
     const documents = await admin.get<Identified[]>("/application-documents", {
       query: { application: application.id },
     });
     expect(documents.data).toHaveLength(1);
-    await admin.post(`/application-documents/${documents.data[0].id}:verify`, {});
+    const [document] = documents.data;
+    if (!document) throw new Error("expected the confirmed birth certificate");
+    await admin.post(`/application-documents/${document.id}:verify`, {});
 
     // --- 4. An interview with the seeded teacher, scored once it has started. ---
     const staff = await admin.get<Array<Identified & { employee_number: string }>>("/staff", {
@@ -143,11 +146,11 @@ test.describe("admissions journey (real API, public applicant to enrolled studen
     const interviewer = staff.data.find(
       (row) => row.employee_number === E2E_TEACHER_LOGIN_EMPLOYEE_NUMBER,
     );
-    expect(interviewer).toBeDefined();
+    if (!interviewer) throw new Error("expected the seeded teacher login's staff row");
     const interview = (
       await admin.post("/interviews", {
         application_id: application.id,
-        interviewer_id: interviewer?.id,
+        interviewer_id: interviewer.id,
         scheduled_at: new Date(Date.now() + INTERVIEW_LEAD_MS).toISOString(),
         duration_minutes: 5,
         mode: "in_person",
