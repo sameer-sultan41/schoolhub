@@ -8,6 +8,7 @@ import uuid
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
+from apps.fees_finance.tests.factories import ExpenseFactory
 from apps.inventory_assets.asset_maintenance.tests.base import (
     CREATE,
     UPDATE,
@@ -30,6 +31,7 @@ from apps.inventory_assets.tests.factories import (
     campus,
     disable_feature,
     disposed_asset,
+    expense_category,
     finished_repair,
     grant,
     grant_default_role,
@@ -396,16 +398,29 @@ class QueryCountTests(MaintenanceTestCase):
     def test_list_query_count_is_constant(self) -> None:
         self.allow(VIEW)
 
+        def add_row() -> None:
+            """A record with its own asset, supplier and expense."""
+            category = expense_category(self.tenant)
+            with tenant_context(self.tenant.id):
+                expense = ExpenseFactory(tenant=self.tenant, expense_category=category)
+            finished_repair(self.tenant, supplier=supplier(self.tenant), expense=expense)
+
         def count(rows: int) -> int:
             with CaptureQueriesContext(connection) as queries:
                 response = self.client.get(ASSET_MAINTENANCE_URL)
-            self.assertEqual(len(response.json()["data"]), rows)
+            data = response.json()["data"]
+            self.assertEqual(len(data), rows)
+            # An empty relation costs no query, so it would hide a missing join.
+            for field in ("asset_tag", "supplier_name", "expense_status"):
+                self.assertNotIn(None, [row[field] for row in data], field)
+            for field in ("asset_id", "supplier_id", "expense_id"):
+                self.assertEqual(len({row[field] for row in data}), rows, field)
             return len(queries)
 
-        maintenance(self.tenant, supplier=supplier(self.tenant))
+        add_row()
         count(1)  # Fills the permission and feature caches.
         one = count(1)
         for _ in range(3):
-            maintenance(self.tenant, supplier=supplier(self.tenant))
+            add_row()
 
         self.assertEqual(count(4), one)
