@@ -2871,4 +2871,11 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   school issues certificates in Urdu or Arabic: the labels then need translations per language.
 - **Opening a stored signature image.** `certificates.signature` files are module-gated, so
   `/files/{id}` refuses them, and this module has no download route of its own. The image shows
-  only in `:preview`. Add a route when the template editor needs a thumbnail.
+  only in `:preview`, to a holder of `certificates.template.update`. Add a route when the template
+  editor needs a thumbnail.
+- **A limit on the pages of a rendered certificate.** Extreme `padding`, `line-height` or
+  `font-size` values can make a short body fill any number of pages
+  ([ADR-0049](decisions/0049-school-written-templates-are-untrusted-html.md)). A `:preview` is
+  stopped only by gunicorn's default 30-second worker timeout, which kills one of three workers.
+  Limit the CSS values on save, or render in a job with its own time limit. Do it before issue
+  renders in bulk, or when a preview timeout appears in the logs.

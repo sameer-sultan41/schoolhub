@@ -9,7 +9,7 @@ import zlib
 from unittest import mock
 
 from apps.certificates_documents.models import TemplateStatus
-from apps.certificates_documents.templates.tests.base import VIEW, TemplateAPITestCase
+from apps.certificates_documents.templates.tests.base import UPDATE, VIEW, TemplateAPITestCase
 from core.documents.tests.test_pdf import EMBEDDED_IMAGE, PNG
 from core.files.tests.factories import FileFactory
 from core.tenancy.context import tenant_context
@@ -50,7 +50,8 @@ class PreviewTests(TemplateAPITestCase):
         self.assertRegex(readable(urdu), ARABIC_FONT)
         self.assertNotRegex(readable(english), ARABIC_FONT)
 
-    def test_a_preview_embeds_the_signature_of_a_fixed_signatory(self) -> None:
+    def signed_and_unsigned(self) -> tuple[bytes, bytes]:
+        """Previews of a template with a stored signature, and of one with no signatory."""
         with tenant_context(self.tenant.id):
             signature = FileFactory(tenant=self.tenant, purpose="certificates.signature")
         signatory = {
@@ -62,11 +63,23 @@ class PreviewTests(TemplateAPITestCase):
 
         with mock.patch(PRESIGNER) as presigner:
             presigner.return_value.open.side_effect = lambda *, storage_key: io.BytesIO(PNG)
-            signed = self.preview(signatory_config=[signatory])
-            unsigned = self.preview(signatory_config=[])
+            return (
+                self.preview(signatory_config=[signatory]),
+                self.preview(signatory_config=[]),
+            )
+
+    def test_an_editor_sees_the_signature_of_a_fixed_signatory(self) -> None:
+        self.allow(UPDATE)
+
+        signed, unsigned = self.signed_and_unsigned()
 
         self.assertIn(EMBEDDED_IMAGE, signed)
         self.assertNotIn(EMBEDDED_IMAGE, unsigned)
+
+    def test_the_view_key_alone_does_not_show_a_signature(self) -> None:
+        signed, _ = self.signed_and_unsigned()
+
+        self.assertNotIn(EMBEDDED_IMAGE, signed)
 
     def test_every_status_can_be_previewed_and_the_file_is_named_as_a_sample(self) -> None:
         for state in TemplateStatus.values:

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Enforced by:** `certificates_documents/templates/tests/test_sanitise.py`, `merge/tests/test_placeholders.py`, `rendering/tests/test_layout.py` and `test_images.py`, and `templates/tests/test_endpoints.py` (all six starters pass the same rules)
+- **Enforced by:** `certificates_documents/templates/tests/test_sanitise.py`, `merge/tests/test_placeholders.py`, `rendering/tests/test_layout.py` and `test_images.py`, `templates/tests/test_preview.py` (who sees a signature), and `templates/tests/test_endpoints.py` (nesting depth, and all six starters pass the same rules)
 
 ## Context
 
@@ -29,7 +29,8 @@ loads `data:` URIs only.
 1. **The body is cleaned with nh3 against an allow-list** of tags, attributes and CSS properties
    (`templates/sanitise.py`). Links, images, scripts, style elements and `id` attributes are
    removed. No allowed CSS property can load a URL or position an element. A cell span above 50 is
-   dropped.
+   dropped. A body whose tags nest more than 30 deep after cleaning is refused, because the PDF
+   renderer is recursive; formatted text in a list in a table cell is about 10 deep.
 2. **The body is cleaned when it is saved, and again when it is rendered.** The stored value is
    what the author gets back, and a row written around the API still cannot place its own markup.
 3. **Placeholders are plain substitution.** `{{key}}` is replaced by the escaped value of a
@@ -44,6 +45,10 @@ loads `data:` URIs only.
    school, the upload purpose and the ready state, and takes the image type from the bytes.
 7. **An issued document keeps its version.** Only a draft can be edited, so the text behind a
    certificate cannot change after it is issued.
+8. **A stored signature image reaches only a caller who may edit templates.** It can be copied out
+   of a PDF, so a preview for a caller without `certificates.template.update` prints a labelled
+   placeholder of similar size. `document_html` takes `show_signatures` with no default, so each
+   new caller has to decide.
 
 ## Alternatives considered
 
@@ -64,7 +69,13 @@ loads `data:` URIs only.
   `:preview` shows the page.
 - Adding a CSS property to the allow-list needs a check that it cannot load a URL or move the body
   over the footer.
-- nh3 filters CSS by property name, not by value. An author can still choose an extreme font size,
-  which spoils only their own body, because the footer is painted on top.
+- nh3 filters CSS by property name, not by value. Extreme `line-height` or `font-size` values can
+  paint body text over the header or the signatories. They cannot cover the footer, which is
+  painted over the body.
+- Extreme `padding`, `line-height` or `font-size` values can also make a short body fill any number
+  of pages, so the cost of a render has no limit of its own. `:preview` renders in the request:
+  `apps/api/Dockerfile` starts gunicorn without `--timeout`, so its default of 30 seconds applies,
+  and the worker is killed and restarted. Until then the preview holds one of the three workers.
+  See [`deferred-work.md`](../deferred-work.md), "certificates-documents".
 - Tightening the allow-list changes how an existing version renders, because the body is cleaned
   again at render time. Issued PDFs are stored files and do not change.

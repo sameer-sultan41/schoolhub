@@ -4,12 +4,21 @@ from __future__ import annotations
 
 import re
 import uuid
+from unittest import mock
 
+from django.db import IntegrityError
 from rest_framework import status
 
 from apps.certificates_documents.merge.catalog import MERGE_FIELDS as CATALOGUE
 from apps.certificates_documents.merge.placeholders import used_keys
-from apps.certificates_documents.models import DocumentTemplate, TemplateStatus
+from apps.certificates_documents.models import DocumentTemplate, PaperSize, TemplateStatus
+from apps.certificates_documents.templates import services
+from apps.certificates_documents.templates.sanitise import MAX_NESTING_DEPTH
+from apps.certificates_documents.templates.serial_format import (
+    LONGEST_TOKEN_VALUES,
+    MAX_SEQUENCE_WIDTH,
+    MAX_SERIAL_LENGTH,
+)
 from apps.certificates_documents.templates.serializers import (
     MAX_BODY_LENGTH,
     MAX_MERGE_FIELDS,
@@ -26,6 +35,7 @@ from apps.certificates_documents.templates.tests.base import (
     VIEW,
     TemplateAPITestCase,
 )
+from apps.certificates_documents.templates.viewset import DocumentTemplateViewSet
 from apps.certificates_documents.tests.factories import (
     UserFactory,
     authenticate,
@@ -86,6 +96,16 @@ class TemplatePermissionTests(TemplateAPITestCase):
         for path in (TEMPLATES, f"{TEMPLATES}/{template.pk}", MERGE_FIELDS, STARTERS):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_a_bearer_token_without_a_session_reads_both_catalogues(self) -> None:
+        self.allow(VIEW)
+
+        for path in (MERGE_FIELDS, STARTERS):
+            with self.subTest(path=path):
+                response = self.bearer_client().get(path)
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+                self.assertTrue(response.json()["data"])
 
     def test_it_admin_can_list_but_not_delete(self) -> None:
         grant_default_role(self.user, "it_admin")
@@ -247,6 +267,19 @@ class TemplateCreateTests(TemplateAPITestCase):
 
                 self.assert_refused(response, "body_html")
 
+    def test_tags_can_nest_only_to_the_limit(self) -> None:
+        for depth, refused in ((MAX_NESTING_DEPTH, False), (MAX_NESTING_DEPTH + 1, True)):
+            with self.subTest(depth=depth):
+                # The line break holds nothing, so it adds no level.
+                body = "<div>" * depth + "<br>{{student.full_name}}" + "</div>" * depth
+
+                response = self.create(code=f"deep-{depth}", body_html=body)
+
+                if refused:
+                    self.assert_refused(response, "body_html")
+                else:
+                    self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
     def test_undeclared_placeholder_is_422_with_names(self) -> None:
         response = self.create(
             body_html="<p>{{student.roll_no}} {{student.full_name}} {{campus.name}}</p>"
@@ -318,6 +351,34 @@ class TemplateCreateTests(TemplateAPITestCase):
 
         response = self.create(serial_format="BON/{session}/{year}/{seq:05d}")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+
+    def test_a_sequence_can_be_padded_only_to_the_limit(self) -> None:
+        for width in (MAX_SEQUENCE_WIDTH + 1, 80, 999999999):
+            with self.subTest(width=width):
+                response = self.create(serial_format=f"TC/{{seq:0{width}d}}")
+                self.assert_refused(response, "serial_format")
+
+        response = self.create(serial_format=f"TC/{{seq:0{MAX_SEQUENCE_WIDTH}d}}")
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+
+    def test_the_longest_serial_must_fit_its_column(self) -> None:
+        room = MAX_SERIAL_LENGTH - len(LONGEST_TOKEN_VALUES["session"]) - MAX_SEQUENCE_WIDTH
+        tokens = f"{{session}}{{seq:0{MAX_SEQUENCE_WIDTH}d}}"
+
+        self.assert_refused(self.create(serial_format="X" * (room + 1) + tokens), "serial_format")
+        response = self.create(serial_format="X" * room + tokens)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+
+    def test_an_unrelated_integrity_error_is_not_reported_as_a_code_in_use(self) -> None:
+        # A negative version breaks the column's own check, which has nothing to do with the code.
+        with (
+            tenant_context(self.tenant.id),
+            mock.patch.object(services, "_next_version", return_value=-1),
+            self.assertRaises(IntegrityError),
+        ):
+            services.create_template(
+                tenant_id=self.tenant.id, values=self.payload(), actor_id=self.user.pk
+            )
 
     def test_a_code_in_use_is_refused_until_every_version_is_retired(self) -> None:
         self.template(code="bonafide", status=TemplateStatus.SUPERSEDED)
@@ -422,13 +483,13 @@ class TemplateLifecycleTests(TemplateAPITestCase):
         self.allow_everything()
 
     def test_a_draft_can_be_edited_one_field_at_a_time(self) -> None:
-        template = self.template(paper_size="letter")
+        template = self.template(paper_size=PaperSize.LETTER)
 
         response = self.patch(template, {"name": "Renamed"})
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         row = self.stored(template.pk)
-        self.assertEqual((row.name, row.paper_size), ("Renamed", "letter"))
+        self.assertEqual((row.name, row.paper_size), ("Renamed", PaperSize.LETTER))
         self.assertEqual(row.body_html, template.body_html)
         self.assertEqual(row.updated_by, self.user.pk)
 
@@ -504,6 +565,12 @@ class TemplateLifecycleTests(TemplateAPITestCase):
         self.assertEqual(self.field_errors(response), {"approval_chain"})
         self.assertEqual(self.stored(template.pk).status, TemplateStatus.DRAFT)
 
+    def test_activation_refuses_a_stored_serial_format_that_is_too_wide(self) -> None:
+        template = self.template(serial_format="TC/{seq:080d}")
+
+        self.assert_refused(self.action(template, "activate"), "serial_format")
+        self.assertEqual(self.stored(template.pk).status, TemplateStatus.DRAFT)
+
     def test_a_new_version_copies_the_content_into_a_draft(self) -> None:
         active = self.template(
             status=TemplateStatus.ACTIVE,
@@ -564,6 +631,41 @@ class TemplateLifecycleTests(TemplateAPITestCase):
                 (active.pk, "supersede"),
                 (draft.pk, "deactivate"),
             },
+        )
+
+    def test_the_audited_before_is_the_locked_row_and_not_the_request_copy(self) -> None:
+        """The row the view fetched may have changed before the service took the lock."""
+        for action, send, field, expected in (
+            ("update", lambda row: self.patch(row, {"name": "Renamed"}), "name", "Stored"),
+            ("activate", lambda row: self.action(row, "activate"), "status", "draft"),
+            (
+                "deactivate",
+                lambda row: self.client.delete(f"{TEMPLATES}/{row.pk}"),
+                "status",
+                "draft",
+            ),
+        ):
+            with self.subTest(action=action):
+                stale = self.template(code=action, name="Stored")
+                stale.name, stale.status = "Stale", TemplateStatus.SUPERSEDED
+
+                with mock.patch.object(DocumentTemplateViewSet, "get_object", return_value=stale):
+                    response = send(stale)
+
+                self.assertIn(response.status_code, (200, 204), response.content)
+                with tenant_context(self.tenant.id):
+                    entry = AuditLog.objects.get(resource_id=stale.pk, action=action)
+                self.assertEqual(entry.before[field], expected)
+
+    def test_a_superseded_version_is_audited_with_its_earlier_status(self) -> None:
+        active = self.template(code="tc", status=TemplateStatus.ACTIVE)
+        self.action(self.template(code="tc", version=2), "activate")
+
+        with tenant_context(self.tenant.id):
+            entry = AuditLog.objects.get(resource_id=active.pk, action="supersede")
+
+        self.assertEqual(
+            (entry.before, entry.after), ({"status": "active"}, {"status": "superseded"})
         )
 
 

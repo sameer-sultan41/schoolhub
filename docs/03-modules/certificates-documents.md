@@ -130,7 +130,7 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 
 ## 11. Validations
 
-- Template body: disallowed markup is removed on save. A placeholder inside a tag is refused, and so is one that is not declared; the error names them. A declared field must be in the catalogue for the template's subject, or be a `manual.<slug>` field with a label.
+- Template body: disallowed markup is removed on save, and tags nested more than 30 deep are refused. A placeholder inside a tag is refused, and so is one that is not declared; the error names them. A declared field must be in the catalogue for the template's subject, or be a `manual.<slug>` field with a label.
 - Template category and subject must match: bonafide, transfer and character certificates are about a student, the staff letters about a staff member, `custom` about either or neither. Code, language, category and subject cannot change after creation.
 - `requires_approval = false` is accepted for bonafide only. `one_per_session` and `requestable_in_portal` are for student templates only, and `one_per_session` is always on for transfer certificates.
 - An approval chain has 1 to 5 steps. A `reports_to` step is accepted on staff templates only.
@@ -139,6 +139,7 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 - Template merge fields must all resolve; unresolved required fields block generation with a field-level error.
 - Transfer certificate: student must have no outstanding fee dues (cross-module check against fees-finance) and enrollment status must be `withdrawn`/`transferred` per student-management *(dues check configurable per tenant)*.
 - One active (non-revoked) certificate per (student, type, session) for uniqueness-sensitive types like transfer certificates; duplicates must be issued as marked duplicate copies.
+- Serial format: `{seq}` is required and can be padded to 12 digits at most. The longest serial it is expected to make must fit in 60 characters, counting a session as `2026-2027` and a sequence of 999,999. A session name can be longer than that, so issue checks the finished serial again.
 - Serial numbers are tenant-unique and gapless per sequence; verification codes globally unique and unguessable (≥ 128-bit random).
 - Approver ≠ generator; revocation requires a non-empty reason.
 
@@ -185,7 +186,7 @@ Referenced (not owned): `students`, `staff` ([`people.md`](../05-database/entiti
 Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) (envelope, cursor pagination, filtering whitelists, colon-actions).
 
 - `GET/POST /api/v1/document-templates` · `GET/PATCH/DELETE /api/v1/document-templates/{id}` (PATCH edits a draft; DELETE deactivates)
-- `POST /api/v1/document-templates/{id}:activate` · `POST /api/v1/document-templates/{id}:new-version` · `POST /api/v1/document-templates/{id}:preview` (a PDF with sample data)
+- `POST /api/v1/document-templates/{id}:activate` · `POST /api/v1/document-templates/{id}:new-version` · `POST /api/v1/document-templates/{id}:preview` (a PDF with sample data; stored signatures print only for a holder of `certificates.template.update`)
 - `GET /api/v1/document-templates/approver-roles` · `GET /api/v1/certificate-merge-fields` · `GET /api/v1/document-template-starters`
 - `GET/POST /api/v1/generated-documents` (POST = generate; bulk generation returns `202` + job) · `GET /api/v1/generated-documents/{id}`
 - `POST /api/v1/generated-documents/{id}:submit-for-approval` · `POST /api/v1/generated-documents/{id}:approve` · `POST /api/v1/generated-documents/{id}:reject`
@@ -229,5 +230,6 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **Every page that is not an original says so.** A preview prints SAMPLE across the page, a draft DRAFT and a duplicate DUPLICATE. Previews and drafts have no serial number, and `document.date` shows today at the school. On an issued document it is the issue date.
 - **Language:** the template's, or the school's when blank. Arabic, Persian, Hebrew, Pashto, Sindhi and Urdu print right to left. The API image and the CI job install `fonts-noto-core` for the Arabic and Urdu fonts.
 - **A missing image prints as a blank space** and logs a warning; it does not stop the document.
+- **A preview shows a stored signature only to a holder of `certificates.template.update`.** Anyone else with the view key gets a "Signature on file" box in its place.
 - **Audited:** create, edit, activate, supersede and deactivate.
 - **Not built yet:** generation, approval, issue, revocation, the public check and the dashboard.

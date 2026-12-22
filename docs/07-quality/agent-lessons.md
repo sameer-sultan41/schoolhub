@@ -95,7 +95,8 @@
 ### L9. Test inputs must be the values the code branches on
 
 - **Mistake.** Several PR tests failed in CI for input reasons: a plain `Error` stood in for a refused job poll the code now tells apart from an `ApiError`; an on-commit callback was never run; a click landed before the component that owns the control had mounted; an aggregate test did not list the new module.
-- **Check.** For each branch under test, build the exact input that takes it (the right error class, the callback, the awaited element). When you add a module or section, update every test that enumerates them.
+- **Mistake (again, certificates PR A).** Two tests stored `paper_size="letter"`, but the choice is `"Letter"`. The factory does not validate choices, so one test hit a `KeyError` and the other tested a row the API could never store.
+- **Check.** For each branch under test, build the exact input that takes it (the right error class, the callback, the awaited element). Take a choice from its enum (`PaperSize.LETTER`), never as a typed string. When you add a module or section, update every test that enumerates them.
 
 ### L10. Fix a hook rejection at its cause, on the files it names
 
@@ -251,7 +252,8 @@
   fails on the old code: hold one side's transaction open and make the other wait on it (a
   `TransactionTestCase`, two connections, `pg_locks` to know it is waiting), or stub the
   atomic step to report the loss while a read would still say "go". Running it twice proves only
-  idempotence.
+  idempotence. Wait on `pg_blocking_pids(<the contender's pid>)`, not on a count of waiting
+  `pg_locks` rows: that count covers the whole cluster, so a parallel test worker's wait ends it early.
 
 ### L31. Strict `tsc` rejects what jest never types: defaulted params and enum casts
 
@@ -658,7 +660,7 @@
 ### L90. A user-supplied value bound for a bounded column, a parser that can raise or a header is validated in the service, as a 422
 
 - **Mistake.** Three times in website CMS PR B a value reached something that could not take it: a gallery embed URL over the `varchar(500)` column and one that made `urlsplit` raise (B1, a 500), page rules held only in a serializer so a second caller skipped them (B2), and a contact subject of 200 characters that overflowed `Notification.title` once the notice prefix was added, so the notify task died and nobody was told (change review).
-- **Check.** For every field a caller supplies, name where it ends up (a `max_length` column, `urlsplit`/`UUID`/`json` parsing, an email subject or other header, a title with a prefix) and enforce that limit in the service as a field-keyed `DomainRuleViolation`, so no caller can bypass it. Where text is derived (prefix, truncation), compute the budget from one constant and test the maximum-length input end to end.
+- **Check.** For every field a caller supplies, name where it ends up (a `max_length` column, `urlsplit`/`UUID`/`json` parsing, an email subject or other header, a title with a prefix) and enforce that limit in the service as a field-keyed `DomainRuleViolation`, so no caller can bypass it. Where text is derived (prefix, truncation), compute the budget from one constant and test the maximum-length input end to end. A format string counts too: limit its widths before rendering it, because `{seq:0999999999d}` is 17 characters long and renders a billion (certificates PR A).
 
 ### L91. Every value Terraform passes to an app is checked against the file that reads it
 
@@ -859,6 +861,16 @@
 
 - **Mistake.** hr-leave read "today" from `timezone.localdate()`. `TIME_ZONE` is UTC, so before 05:00 in Karachi balances, year close, notice checks, reminders, staff history and the anomaly report all used yesterday (hr-leave PRs A to D, review finding).
 - **Check.** In tenant code, take today from `request.tenant.local_date()` in a view and `core.tenancy.dates.local_date_for(tenant_id)` elsewhere; date a timestamp with `timezone.localdate(ts, timezone=zone)`, where `zone` is `request.tenant.zone` or `zone_for(tenant_id)`. Never add a module-local copy of these. Test with `core.tenancy.tests.clock.school_clock()` at 02:00 Karachi, where the UTC date is the day before, and with `zone=` a west-of-UTC zone in the evening.
+
+### L150. An audit entry's `before` is read under the lock that protects the write
+
+- **Mistake.** Certificates PR A built `before` from the row the view fetched, then the service locked and re-read it. An edit committed in between was missing from the log, which then showed a change that never happened.
+- **Check.** When a service locks and re-reads a row, it also returns the state it read, and the view audits that. Test it by handing the view a stale copy (patch `get_object`) and asserting the stored values are in `before`.
+
+### L151. A read key does not cover every asset inside the response
+
+- **Mistake.** `:preview` on certificate templates needed only the view key and embedded the real signature image, which any reader could copy out of the PDF (certificates PR A).
+- **Check.** For each rendered or composed response, list the files and personal data inside it and name the key that protects each. Where the route's key is weaker, leave the item out or print a placeholder, make that an explicit argument without a default, and test a caller on each side.
 
 ## 4. Adding a lesson
 

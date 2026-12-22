@@ -120,6 +120,14 @@ class CertificateSettingsAccessTests(CertificatesAPITestCase):
         response = self.client.patch(SETTINGS, {"tc_requires_clear_dues": False}, format="json")
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
+    def test_a_bearer_token_without_a_session_reads_the_settings(self) -> None:
+        self.allow(VIEW)
+
+        response = self.bearer_client().get(SETTINGS)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(response.json()["data"], DEFAULTS)
+
     def test_a_disabled_module_refuses_both_methods(self) -> None:
         self.allow_everything()
         disable_feature(self.tenant, "module.certificates")

@@ -7,8 +7,11 @@ Every write locks the whole family, the versions of one code and locale, before 
 
 from __future__ import annotations
 
+import copy
 import uuid
+from typing import NamedTuple
 
+import psycopg
 from django.db import IntegrityError, transaction
 from rest_framework.exceptions import ValidationError
 
@@ -17,19 +20,20 @@ from apps.certificates_documents.merge.placeholders import (
     assert_no_placeholder_in_a_tag,
 )
 from apps.certificates_documents.models import (
+    TEMPLATE_VERSION_CONSTRAINT,
     DocumentTemplate,
     SubjectType,
     TemplateCategory,
     TemplateStatus,
 )
 from apps.certificates_documents.rendering.layout import NameSource
-from apps.certificates_documents.templates.sanitise import clean_body
+from apps.certificates_documents.templates.sanitise import assert_nesting_is_shallow, clean_body
+from apps.certificates_documents.templates.serial_format import assert_serial_format_is_valid
 from apps.certificates_documents.uploads import SIGNATURE
 from core.api.exceptions import DomainRuleViolation
 from core.approvals.chain import validate_chain
 from core.files.models import File
 from core.files.services import assert_file_usable
-from core.tenancy.number_patterns import assert_pattern_is_valid
 
 # The approver is skipped for these only (decision 8).
 AUTO_APPROVABLE_CATEGORIES = frozenset({TemplateCategory.BONAFIDE})
@@ -45,8 +49,6 @@ CATEGORY_SUBJECTS = {
     TemplateCategory.STAFF_NOC: {SubjectType.STAFF},
     TemplateCategory.CUSTOM: set(SubjectType),
 }
-
-SERIAL_TOKENS = ("session", "year")
 
 # What makes versions one family, and what a family is about: fixed once created.
 IDENTITY_FIELDS = ("code", "locale", "category", "subject_type")
@@ -70,6 +72,13 @@ CODE_IN_USE = "A template with this code and language already exists. Start a ne
 SIGNATURE_NOT_USABLE = "This file is not a ready signature image."
 
 
+class Change(NamedTuple):
+    """One row before and after a write, both read under the family lock."""
+
+    before: DocumentTemplate
+    after: DocumentTemplate
+
+
 def create_template(*, tenant_id: uuid.UUID, values: dict, actor_id: uuid.UUID) -> DocumentTemplate:
     """A new draft. A code whose every version is retired can be used again."""
     fields = _with_defaults(values)
@@ -87,15 +96,16 @@ def create_template(*, tenant_id: uuid.UUID, values: dict, actor_id: uuid.UUID) 
                 **fields,
             )
     except IntegrityError as error:
-        # A new code has no row to lock, so two creates can both reach the insert.
+        # A new code has no row to lock, so two creates can both insert version 1.
+        if not _violates(error, TEMPLATE_VERSION_CONSTRAINT):
+            raise
         raise DomainRuleViolation({"code": CODE_IN_USE}) from error
 
 
 @transaction.atomic
-def update_template(
-    *, template: DocumentTemplate, changes: dict, actor_id: uuid.UUID
-) -> DocumentTemplate:
+def update_template(*, template: DocumentTemplate, changes: dict, actor_id: uuid.UUID) -> Change:
     row, _ = _locked(template)
+    before = copy.copy(row)
     if row.status != TemplateStatus.DRAFT:
         raise DomainRuleViolation({"status": NOT_A_DRAFT})
     for field in IDENTITY_FIELDS:
@@ -103,29 +113,31 @@ def update_template(
             raise DomainRuleViolation({field: "This cannot change after the template is created."})
     _apply_content(row, changes, actor_id=actor_id)
     row.save()
-    return row
+    return Change(before, row)
 
 
 @transaction.atomic
 def activate_template(
     *, template: DocumentTemplate, actor_id: uuid.UUID
-) -> tuple[DocumentTemplate, DocumentTemplate | None]:
-    """Make a draft the version in use; returns it and the version it superseded, if any.
+) -> tuple[Change, Change | None]:
+    """Make a draft the version in use; returns its change and the superseded version's, if any.
 
     The content is checked again: a role or a signature file may have gone since the last edit.
     """
     row, family = _locked(template)
+    before = copy.copy(row)
     if row.status != TemplateStatus.DRAFT:
         raise DomainRuleViolation({"status": "Only a draft can be activated."})
     _apply_content(row, {}, actor_id=actor_id)
 
+    superseded = None
     previous = next((other for other in family if other.status == TemplateStatus.ACTIVE), None)
     if previous is not None:
         # First, because the database allows one active version per code and locale.
-        _set_status(previous, TemplateStatus.SUPERSEDED, actor_id=actor_id)
+        superseded = _set_status(previous, TemplateStatus.SUPERSEDED, actor_id=actor_id)
     row.status = TemplateStatus.ACTIVE
     row.save()
-    return row, previous
+    return Change(before, row), superseded
 
 
 @transaction.atomic
@@ -145,13 +157,17 @@ def new_version(*, template: DocumentTemplate, actor_id: uuid.UUID) -> DocumentT
 
 
 @transaction.atomic
-def deactivate_template(*, template: DocumentTemplate, actor_id: uuid.UUID) -> DocumentTemplate:
+def deactivate_template(*, template: DocumentTemplate, actor_id: uuid.UUID) -> Change:
     """Take a draft or the active version out of use. The row stays: documents point at it."""
     row, _ = _locked(template)
     if row.status not in (TemplateStatus.DRAFT, TemplateStatus.ACTIVE):
         raise DomainRuleViolation({"status": "This version is already out of use."})
-    _set_status(row, TemplateStatus.DEACTIVATED, actor_id=actor_id)
-    return row
+    return _set_status(row, TemplateStatus.DEACTIVATED, actor_id=actor_id)
+
+
+def _violates(error: IntegrityError, constraint: str) -> bool:
+    cause = error.__cause__
+    return isinstance(cause, psycopg.Error) and cause.diag.constraint_name == constraint
 
 
 def _lock_family(*, code: str, locale: str) -> list[DocumentTemplate]:
@@ -175,10 +191,12 @@ def _next_version(family: list[DocumentTemplate]) -> int:
     return max((row.version for row in family), default=0) + 1
 
 
-def _set_status(row: DocumentTemplate, status: TemplateStatus, *, actor_id: uuid.UUID) -> None:
+def _set_status(row: DocumentTemplate, status: TemplateStatus, *, actor_id: uuid.UUID) -> Change:
+    before = copy.copy(row)
     row.status = status
     row.updated_by = actor_id
     row.save(update_fields=["status", "updated_by", "updated_at"])
+    return Change(before, row)
 
 
 def _with_defaults(values: dict) -> dict:
@@ -209,12 +227,11 @@ def _checked_content(
     category, subject_type = values["category"], values["subject_type"]
     _assert_subject_rules(values)
     if values["serial_format"]:
-        assert_pattern_is_valid(
-            values["serial_format"], field="serial_format", tokens=SERIAL_TOKENS, require_seq=True
-        )
+        assert_serial_format_is_valid(values["serial_format"])
     # Checked before cleaning as well, because cleaning drops some attributes silently.
     assert_no_placeholder_in_a_tag(values["body_html"])
     body = clean_body(values["body_html"])
+    assert_nesting_is_shallow(body)
     assert_body_is_valid(body, values["merge_fields"], subject_type)
     return {
         **{field: values[field] for field in CONTENT_FIELDS},

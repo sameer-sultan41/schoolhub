@@ -35,7 +35,7 @@ from core.api.viewsets import ActionResponse, TenantModelViewSet, TenantScopedVi
 from core.approvals.chain import assignable_roles
 from core.audit.services import record_audit
 from core.documents.pdf import render_pdf
-from core.rbac.permissions import AnyOf
+from core.rbac.permissions import AnyOf, effective_permission_keys
 
 if TYPE_CHECKING:
     from rest_framework.request import Request
@@ -68,7 +68,7 @@ class DocumentTemplateViewSet(TenantModelViewSet):
         "destroy": "certificates.template.delete",
         "activate": UPDATE_KEY,
         "new_version": UPDATE_KEY,
-        # A POST that writes nothing: it returns what a reader of the template may see anyway.
+        # A POST that writes nothing. Signatures print only for a holder of the update key.
         "preview": VIEW_KEY,
     }
     # `approver_roles` reads roles, not a template row, so no template read key applies to it.
@@ -84,6 +84,15 @@ class DocumentTemplateViewSet(TenantModelViewSet):
 
     def _state(self, template: DocumentTemplate) -> dict:
         return DocumentTemplateSerializer(template).data
+
+    def _audit_status(self, action: str, change: services.Change) -> None:
+        record_audit(
+            self.request,
+            action,
+            change.after,
+            before={"status": change.before.status},
+            after={"status": change.after.status},
+        )
 
     def perform_create(self, serializer) -> None:
         with transaction.atomic():
@@ -101,15 +110,14 @@ class DocumentTemplateViewSet(TenantModelViewSet):
     )
     def partial_update(self, request: Request, *args, **kwargs) -> Response:
         template = self.get_object()
-        before = self._state(template)
         body = DocumentTemplateUpdateSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         with transaction.atomic():
-            updated = services.update_template(
+            before, updated = services.update_template(
                 template=template, changes=body.validated_data, actor_id=request.user.pk
             )
             state = self._state(updated)
-            record_audit(request, "update", updated, before=before, after=state)
+            record_audit(request, "update", updated, before=self._state(before), after=state)
         return ActionResponse.ok(state)
 
     @extend_schema(summary="Deactivate a template", responses={204: None})
@@ -117,11 +125,9 @@ class DocumentTemplateViewSet(TenantModelViewSet):
         return super().destroy(request, *args, **kwargs)
 
     def perform_destroy(self, instance: DocumentTemplate) -> None:
-        before = {"status": instance.status}
         with transaction.atomic():
-            row = services.deactivate_template(template=instance, actor_id=self.request.user.pk)
-            after = {"status": row.status}
-            record_audit(self.request, "deactivate", row, before=before, after=after)
+            change = services.deactivate_template(template=instance, actor_id=self.request.user.pk)
+            self._audit_status("deactivate", change)
 
     @extend_schema(
         summary="Put a draft template into use",
@@ -131,19 +137,13 @@ class DocumentTemplateViewSet(TenantModelViewSet):
     def activate(self, request: Request, pk: str | None = None) -> Response:
         template = self.get_object()
         with transaction.atomic():
-            active, superseded = services.activate_template(
+            activated, superseded = services.activate_template(
                 template=template, actor_id=request.user.pk
             )
-            record_audit(
-                request,
-                "activate",
-                active,
-                before={"status": template.status},
-                after={"status": active.status},
-            )
+            self._audit_status("activate", activated)
             if superseded is not None:
-                record_audit(request, "supersede", superseded, after={"status": superseded.status})
-        return ActionResponse.ok(self._state(active), message="Template activated.")
+                self._audit_status("supersede", superseded)
+        return ActionResponse.ok(self._state(activated.after), message="Template activated.")
 
     @extend_schema(
         summary="Copy a template into a new draft version",
@@ -170,6 +170,7 @@ class DocumentTemplateViewSet(TenantModelViewSet):
             merge_data=sample_merge_data(template.merge_fields, school_name=template.tenant.name),
             mode="sample",
             issue=None,
+            show_signatures=UPDATE_KEY in effective_permission_keys(request.user),
         )
         response = HttpResponse(render_pdf(html), content_type="application/pdf")
         response["Content-Disposition"] = f'inline; filename="{template.code}-sample.pdf"'

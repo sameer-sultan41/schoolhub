@@ -7,7 +7,8 @@ registers through `allow_everything`, so a denial can only come from what the te
 
 from __future__ import annotations
 
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
+from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.certificates_documents.tests.factories import (
     CampusFactory,
@@ -41,6 +42,12 @@ class CertificatesAPITestCase(APITestCase):
         """Every key the module declares, plus the settings keys its settings route reads."""
         keys = [spec.key for spec in registry.for_module("certificates")]
         self.allow(*keys, "school.settings.view", "school.settings.update", user=user)
+
+    def bearer_client(self, user=None) -> APIClient:
+        """A client with `user`'s (default: `self.user`) access token and no session (L63)."""
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {AccessToken.for_user(user or self.user)}")
+        return client
 
     def field_errors(self, response) -> set[str]:
         return {detail["field"] for detail in response.json()["error"]["details"]}

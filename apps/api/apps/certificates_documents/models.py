@@ -16,6 +16,8 @@ from core.approvals.chain import StepKind
 from core.tenancy.models import Tenant, TenantOwnedModel, TimestampedModel
 
 VERIFICATION_CODE_LENGTH = 43
+# `create_template` tells a code race from any other integrity error by this name.
+TEMPLATE_VERSION_CONSTRAINT = "document_templates_unique_version"
 
 
 class TemplateCategory(models.TextChoices):
@@ -157,7 +159,7 @@ class DocumentTemplate(TenantOwnedModel):
         constraints = [
             models.UniqueConstraint(
                 fields=["tenant", "code", "locale", "version"],
-                name="document_templates_unique_version",
+                name=TEMPLATE_VERSION_CONSTRAINT,
                 condition=Q(deleted_at__isnull=True),
             ),
             models.UniqueConstraint(

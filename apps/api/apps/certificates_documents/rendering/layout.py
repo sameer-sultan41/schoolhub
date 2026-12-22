@@ -43,6 +43,8 @@ class NameSource(models.TextChoices):
 _WATERMARKS = {"sample": "SAMPLE", "draft": "DRAFT", "duplicate": "DUPLICATE"}
 _NUMBERED_MODES = frozenset({"issued", "duplicate"})
 _UNNUMBERED_FOOTERS = {"sample": "Sample, not a certificate", "draft": "Draft, not issued"}
+# Stands in for a signature the reader may not see; `#signatories p` gives it a similar size.
+_SIGNATURE_PLACEHOLDER = "<p>Signature on file</p>"
 
 _PAPER = {PaperSize.A4.value: "A4", PaperSize.LETTER.value: "letter"}
 _ORIENTATION = {
@@ -71,6 +73,10 @@ body { margin: 0; direction: %(direction)s; font-family: %(fonts)s; font-size: 1
 #signatories { width: 100%%; margin-top: 16mm; table-layout: fixed; break-inside: avoid; }
 #signatories td { text-align: center; vertical-align: bottom; padding: 0 4mm; }
 #signatories img { max-height: 18mm; max-width: 45mm; }
+#signatories p {
+  height: 18mm; max-width: 45mm; margin: 0 auto; line-height: 18mm;
+  border: 0.3mm dashed #888; color: #888; font-size: 9pt;
+}
 #footer { position: running(footer); background: #fff; font-size: 8pt; direction: ltr; }
 #footer table { width: 100%%; }
 #footer td { vertical-align: middle; }
@@ -134,14 +140,17 @@ def _header(template: DocumentTemplate) -> str:
     )
 
 
-def _signatories(template: DocumentTemplate, *, approver_name: str) -> str:
+def _signatories(template: DocumentTemplate, *, approver_name: str, show_signatures: bool) -> str:
     cells = []
     for signatory in template.signatory_config:
         fixed = signatory.get("name_source") == NameSource.FIXED
         name = signatory.get("name") if fixed else approver_name
         # Only a fixed person has a stored signature: another's must not appear over an approver.
         image_id = signatory.get("signature_file_id") if fixed else None
-        signature = _image(image_data_uri(image_id, purpose=SIGNATURE.key))
+        if image_id and not show_signatures:
+            signature = _SIGNATURE_PLACEHOLDER
+        else:
+            signature = _image(image_data_uri(image_id, purpose=SIGNATURE.key))
         cells.append(
             f"<td>{signature}<div>{text(name)}</div><div>{text(signatory.get('title'))}</div></td>"
         )
@@ -170,11 +179,14 @@ def document_html(
     merge_data: dict,
     mode: DocumentMode,
     issue: IssueStamp | None,
+    show_signatures: bool,
 ) -> str:
     """The page to hand to `core.documents.pdf.render_pdf`. Call with the tenant bound.
 
     ``issued`` and ``duplicate`` need an ``issue``, whose date is the one `document.date` prints;
     ``sample`` and ``draft`` refuse one and print today's date at the school.
+    Without ``show_signatures`` a placeholder prints where each stored signature would be: a
+    signature image can be copied out of a PDF, so only a caller allowed to manage it may get it.
     """
     if (mode in _NUMBERED_MODES) != (issue is not None):
         raise ValueError(f"Mode '{mode}' was given the wrong issue stamp: {issue!r}.")
@@ -198,11 +210,14 @@ def document_html(
     # Cleaned again here, so a row written around the API still cannot place its own markup.
     body = fill(clean_body(template.body_html), {**merge_data, DOCUMENT_DATE: printed_on})
     approver_name = issue.approver_name if issue else ""
+    signatories = _signatories(
+        template, approver_name=approver_name, show_signatures=show_signatures
+    )
     return (
         f'<!DOCTYPE html><html lang="{attr(language)}" dir="{direction}">'
         f'<head><meta charset="utf-8"><title>{text(template.name)}</title>'
         f"<style>{css}</style></head><body>"
         f"{_footer(mode, issue)}{_line('watermark', _WATERMARKS.get(mode))}{_header(template)}"
         f'<div id="content">{body}</div>'
-        f"{_signatories(template, approver_name=approver_name)}</body></html>"
+        f"{signatories}</body></html>"
     )

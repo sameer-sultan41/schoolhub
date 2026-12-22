@@ -7,7 +7,7 @@ from unittest import mock
 
 from django.test import SimpleTestCase
 
-from apps.certificates_documents.models import DocumentTemplate
+from apps.certificates_documents.models import DocumentTemplate, PaperSize
 from apps.certificates_documents.rendering.layout import IssueStamp, document_html
 from apps.certificates_documents.tests.base import CertificatesAPITestCase
 from apps.certificates_documents.tests.factories import DocumentTemplateFactory
@@ -50,7 +50,9 @@ class DocumentHtmlTests(CertificatesAPITestCase):
         with tenant_context(self.tenant.id):
             return DocumentTemplateFactory(tenant=self.tenant, **fields)
 
-    def render(self, template=None, *, mode="sample", issue=None, merge_data=None) -> str:
+    def render(
+        self, template=None, *, mode="sample", issue=None, merge_data=None, show_signatures=True
+    ) -> str:
         template = template or self.template()
         with tenant_context(self.tenant.id):
             return document_html(
@@ -58,6 +60,7 @@ class DocumentHtmlTests(CertificatesAPITestCase):
                 merge_data=merge_data or {"student.full_name": "Ayesha Khan"},
                 mode=mode,
                 issue=issue,
+                show_signatures=show_signatures,
             )
 
     def test_everything_outside_the_body_is_escaped(self) -> None:
@@ -111,7 +114,9 @@ class DocumentHtmlTests(CertificatesAPITestCase):
     def test_the_page_uses_the_templates_paper_and_alignment(self) -> None:
         html = self.render(
             self.template(
-                paper_size="letter", orientation="landscape", header_config={"align": "end"}
+                paper_size=PaperSize.LETTER,
+                orientation="landscape",
+                header_config={"align": "end"},
             )
         )
 
@@ -216,6 +221,29 @@ class DocumentHtmlTests(CertificatesAPITestCase):
             f'<td><img src="{IMAGE}" alt=""><div>Omar Shah</div><div>Registrar</div></td>', html
         )
         self.assertNotIn("Somebody Else", html)
+
+    def test_a_hidden_signature_is_a_labelled_placeholder_and_is_never_read(self) -> None:
+        template = self.template(
+            header_config={"show_logo": False},
+            signatory_config=[
+                {
+                    "title": "Registrar",
+                    "name_source": "fixed",
+                    "name": "Omar Shah",
+                    "signature_file_id": "22222222-2222-4222-8222-222222222222",
+                },
+                {"title": "Clerk", "name_source": "fixed", "name": "Bilal Aziz"},
+            ],
+        )
+
+        with mock.patch(IMAGES, side_effect=lambda file_id, *, purpose: IMAGE if file_id else ""):
+            html = self.render(template, show_signatures=False)
+
+        self.assertNotIn(IMAGE, html)
+        self.assertIn(
+            "<td><p>Signature on file</p><div>Omar Shah</div><div>Registrar</div></td>", html
+        )
+        self.assertIn("<td><div>Bilal Aziz</div><div>Clerk</div></td>", html)
 
     def test_the_header_prints_the_logo_and_name_unless_turned_off(self) -> None:
         with tenant_context(self.tenant.id):

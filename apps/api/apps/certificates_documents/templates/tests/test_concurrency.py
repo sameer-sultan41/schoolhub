@@ -1,22 +1,23 @@
-"""The family lock that serialises activation (L30).
+"""Two callers at once: creating one code twice, and activating one family twice (L30).
 
-`TransactionTestCase`, as in `apps/website_cms/pages/tests/test_concurrency.py`: one activation
-holds its transaction open here while a second runs on its own connection, and `pg_locks` shows
-when the second is waiting. Without the family lock the second still waits, on the uncommitted
-entry of the one-active index, and then fails with an IntegrityError, so each test is decided by
-the outcome and not by the wait.
+`TransactionTestCase`, as in `apps/website_cms/pages/tests/test_concurrency.py`: the first call
+holds its transaction open here while the second runs on its own connection, and
+`pg_blocking_pids` shows when the second is waiting for this one. A wait alone proves nothing,
+because an insert also waits on another transaction's uncommitted index entry, so each test is
+decided by the outcome.
 """
 
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 
 from django.db import IntegrityError, connection, connections
 from django.test import TransactionTestCase
 
 from apps.certificates_documents.models import DocumentTemplate, TemplateStatus
-from apps.certificates_documents.templates.services import activate_template
+from apps.certificates_documents.templates.services import activate_template, create_template
 from apps.certificates_documents.tests.factories import (
     DocumentTemplateFactory,
     TenantFactory,
@@ -29,64 +30,93 @@ LOCK_WAIT_SECONDS = 10
 LOCK_POLL_SECONDS = 0.05
 
 
-class ActivationLockTests(TransactionTestCase):
+class TwoCallersTestCase(TransactionTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.tenant = TenantFactory()
         self.user = UserFactory(tenant=self.tenant)
 
-    def draft(self, version: int) -> DocumentTemplate:
-        with tenant_atomic(self.tenant.id):
-            return DocumentTemplateFactory(
-                tenant=self.tenant, code="bonafide", version=version, status=TemplateStatus.DRAFT
-            )
+    def race(self, first: Callable[[], object], second: Callable[[], object]) -> Exception | None:
+        """What ``second`` raised, having started before ``first``'s transaction committed."""
+        second_pid: Future[int] = Future()
+
+        def contender() -> Exception | None:
+            try:
+                with tenant_atomic(self.tenant.id):
+                    with connection.cursor() as cursor:
+                        cursor.execute("SELECT pg_backend_pid()")
+                        second_pid.set_result(cursor.fetchone()[0])
+                    second()
+                return None
+            except (IntegrityError, DomainRuleViolation) as error:
+                return error
+            finally:
+                connections.close_all()  # this thread's own connection
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with tenant_atomic(self.tenant.id):
+                first()
+                contending = pool.submit(contender)
+                self.wait_until_blocked(second_pid.result(timeout=LOCK_WAIT_SECONDS), contending)
+            return contending.result(timeout=LOCK_WAIT_SECONDS)
+
+    def wait_until_blocked(self, pid: int, contending: Future) -> None:
+        """Until backend ``pid`` waits for this connection; other workers' waits do not count."""
+        deadline = time.monotonic() + LOCK_WAIT_SECONDS
+        while time.monotonic() < deadline:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_backend_pid() = ANY(pg_blocking_pids(%s))", [pid])
+                (blocked,) = cursor.fetchone()
+            if blocked:
+                return
+            self.assertFalse(contending.done(), "the contending call returned without waiting")
+            time.sleep(LOCK_POLL_SECONDS)
+        self.fail("the contending call never waited for the first one")
 
     def statuses(self) -> list[str]:
         with tenant_atomic(self.tenant.id):
             rows = DocumentTemplate.objects.filter(code="bonafide").order_by("version")
             return list(rows.values_list("status", flat=True))
 
+
+class CreateRaceTests(TwoCallersTestCase):
+    def test_creating_one_new_code_twice_at_once_refuses_the_second(self) -> None:
+        """A new code has no row to lock, so only the version constraint stops the second."""
+        values = {
+            "name": "Bonafide",
+            "code": "bonafide",
+            "category": "bonafide",
+            "subject_type": "student",
+            "body_html": "<p>{{student.full_name}}</p>",
+            "merge_fields": [{"key": "student.full_name"}],
+        }
+
+        def create() -> None:
+            create_template(tenant_id=self.tenant.id, values=values, actor_id=self.user.pk)
+
+        outcome = self.race(create, create)
+
+        self.assertIsInstance(outcome, DomainRuleViolation)
+        self.assertEqual(set(outcome.detail), {"code"})
+        self.assertEqual(self.statuses(), [TemplateStatus.DRAFT])
+
+
+class ActivationLockTests(TwoCallersTestCase):
+    def draft(self, version: int) -> DocumentTemplate:
+        with tenant_atomic(self.tenant.id):
+            return DocumentTemplateFactory(
+                tenant=self.tenant, code="bonafide", version=version, status=TemplateStatus.DRAFT
+            )
+
     def activate(self, template: DocumentTemplate) -> None:
         activate_template(
             template=DocumentTemplate.objects.get(pk=template.pk), actor_id=self.user.pk
         )
 
-    def wait_until_blocked(self, contending: Future) -> None:
-        deadline = time.monotonic() + LOCK_WAIT_SECONDS
-        while time.monotonic() < deadline:
-            with connection.cursor() as cursor:
-                cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
-                (waiting,) = cursor.fetchone()
-            if waiting:
-                return
-            self.assertFalse(contending.done(), "the contending call returned without waiting")
-            time.sleep(LOCK_POLL_SECONDS)
-        self.fail("the contending call never waited on the family lock")
-
-    def activate_both(
-        self, first: DocumentTemplate, second: DocumentTemplate
-    ) -> type[Exception] | None:
-        """What ``second`` raised when activated before ``first``'s activation commits."""
-
-        def contender() -> type[Exception] | None:
-            try:
-                with tenant_atomic(self.tenant.id):
-                    self.activate(second)
-                return None
-            except (IntegrityError, DomainRuleViolation) as error:
-                return type(error)
-            finally:
-                connections.close_all()  # this thread's own connection
-
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            with tenant_atomic(self.tenant.id):
-                self.activate(first)
-                contending = pool.submit(contender)
-                self.wait_until_blocked(contending)
-            return contending.result(timeout=LOCK_WAIT_SECONDS)
-
     def test_concurrent_activation_leaves_one_active(self) -> None:
-        outcome = self.activate_both(self.draft(1), self.draft(2))
+        first, second = self.draft(1), self.draft(2)
+
+        outcome = self.race(lambda: self.activate(first), lambda: self.activate(second))
 
         self.assertIsNone(outcome)
         self.assertEqual(self.statuses(), [TemplateStatus.SUPERSEDED, TemplateStatus.ACTIVE])
@@ -94,7 +124,7 @@ class ActivationLockTests(TransactionTestCase):
     def test_activating_one_draft_twice_at_once_refuses_the_second(self) -> None:
         draft = self.draft(1)
 
-        outcome = self.activate_both(draft, draft)
+        outcome = self.race(lambda: self.activate(draft), lambda: self.activate(draft))
 
-        self.assertIs(outcome, DomainRuleViolation)
+        self.assertIsInstance(outcome, DomainRuleViolation)
         self.assertEqual(self.statuses(), [TemplateStatus.ACTIVE])

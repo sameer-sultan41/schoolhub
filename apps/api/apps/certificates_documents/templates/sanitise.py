@@ -2,15 +2,23 @@
 
 from __future__ import annotations
 
+from html.parser import HTMLParser
+
 import nh3
 
+from core.api.exceptions import DomainRuleViolation
+
 MAX_CELL_SPAN = 50
+# Formatted text in a list in a table cell is about 10 deep. The PDF renderer is recursive.
+MAX_NESTING_DEPTH = 30
 
 _TAGS = {
     *("p", "br", "hr", "div", "span", "strong", "b", "em", "i", "u", "s", "small", "sub", "sup"),
     *("h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "dl", "dt", "dd", "blockquote"),
     *("table", "caption", "colgroup", "col", "thead", "tbody", "tfoot", "tr", "th", "td"),
 }
+# The allowed tags that have no end tag, so they hold nothing.
+_VOID_TAGS = frozenset({"br", "hr", "col"})
 _SPANS = {"colspan", "rowspan"}
 _SIDES = ("top", "right", "bottom", "left")
 
@@ -50,3 +58,31 @@ _CLEANER = nh3.Cleaner(
 def clean_body(html: str) -> str:
     """``html`` with only the allowed tags, attributes and CSS properties left in it."""
     return _CLEANER.clean(html)
+
+
+class _Nesting(HTMLParser):
+    """Counts how deeply tags nest. Give it cleaned HTML, where every other tag is closed."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.depth = 0
+        self.deepest = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag not in _VOID_TAGS:
+            self.depth += 1
+            self.deepest = max(self.deepest, self.depth)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag not in _VOID_TAGS:
+            self.depth -= 1
+
+
+def assert_nesting_is_shallow(cleaned_body: str) -> None:
+    parser = _Nesting()
+    parser.feed(cleaned_body)
+    parser.close()
+    if parser.deepest > MAX_NESTING_DEPTH:
+        raise DomainRuleViolation(
+            {"body_html": f"HTML tags can be nested {MAX_NESTING_DEPTH} deep at most."}
+        )

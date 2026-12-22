@@ -30,7 +30,7 @@ Versioned, tenant-scoped merge-field template for a certificate or letter catego
 | approval_chain | jsonb | yes | — | `[{kind, role_id?}]` (ADR-0047); null = `tenant_settings.certificates.default_approval_chain` |
 | one_per_session | boolean | no | `false` | One active certificate per student, type and session; student templates only, and always true for `transfer_certificate` (service rules) |
 | requestable_in_portal | boolean | no | `false` | Students and guardians may request it |
-| serial_format | varchar(60) | no | `''` | Tokens `{session}`, `{year}`, `{seq}` (required), e.g. `BON/{session}/{seq:05d}`; blank = the default format |
+| serial_format | varchar(60) | no | `''` | Tokens `{session}`, `{year}`, `{seq}` (required), e.g. `BON/{session}/{seq:05d}`; blank = the default format. Padding is at most 12 digits, and the longest expected serial must fit `issued_certificates.serial_number` |
 
 Indexes: unique(tenant_id, code, locale, version) where not deleted (`document_templates_unique_version`); unique(tenant_id, code, locale) where `status = 'active'` and not deleted (`document_templates_one_active`); (tenant_id, category, status).
 Relationships: 1:N `generated_documents`. A new version is a new draft row (same `code` and `locale`, incremented `version`); activating it flips the active row to `superseded`. Deactivating keeps the row: `deleted_at` is not used.
