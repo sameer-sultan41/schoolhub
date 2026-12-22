@@ -306,8 +306,7 @@ with its reasoning. Read the entry for the area you are about to touch before re
    classes 6-10 guardians"). `publish_notice` enforces the approver ≠ drafter
    segregation of duties (auth-and-rbac §2.4), mirroring fees_finance's
    refund-approval gate, and allocates a gapless `notice_no` through
-   `numbering.py` (copies fees_finance/numbering.py's blank-the-`{seq}`-token
-   pattern). PR C added message threads (membership-based visibility, read receipts, class-teacher routing with a configurable fallback role), audited oversight (ADR-0030) and the emergency broadcast with a count + digest confirmed send (ADR-0029); see `docs/03-modules/communication.md` §20. PR D built the dashboard for them: the Messages inbox, oversight and the emergency broadcast (§20, "Built (PR D)").
+   `numbering.py` (on the shared `core/tenancy/number_patterns.py`, ADR-0047). PR C added message threads (membership-based visibility, read receipts, class-teacher routing with a configurable fallback role), audited oversight (ADR-0030) and the emergency broadcast with a count + digest confirmed send (ADR-0029); see `docs/03-modules/communication.md` §20. PR D built the dashboard for them: the Messages inbox, oversight and the emergency broadcast (§20, "Built (PR D)").
    Scope decisions recorded in the plan's Context section: locale variants
    deferred (no `User.locale` field yet — only `en` templates are created),
    SMS/push/WhatsApp providers deferred (no `core/integrations`, same

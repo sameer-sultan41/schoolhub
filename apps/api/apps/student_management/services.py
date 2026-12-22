@@ -10,9 +10,8 @@ serializer.
 from __future__ import annotations
 
 import hashlib
-import re
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from datetime import date
 
 from django.db import DataError, IntegrityError, connection, transaction
@@ -46,6 +45,7 @@ from core.exports.tabular import spreadsheet_safe_row
 from core.files.services import assert_file_usable
 from core.imports.tabular import ROW_NUMBER_KEY
 from core.rbac.permissions import ScopeKwargs
+from core.tenancy import number_patterns
 from core.tenancy.context import tenant_atomic
 from core.tenancy.quotas import QuotaExceeded, check_quota
 from core.tenancy.sequences import allocate_number
@@ -60,16 +60,8 @@ STUDENT_SCOPE: ScopeKwargs = {
     "campus_allows_null": False,
 }
 
-# Pattern tokens the admission-number template may use. Anything else in the
-# pattern is left as a literal character, never evaluated — see
-# render_admission_number's docstring for why.
-_PATTERN_TOKEN = re.compile(r"\{(campus|year)\}|\{seq(?::0(\d+)d)?\}")
-# Any `{...}` span at all, used only to catch a pattern that LOOKS like it meant
-# to use a token but doesn't match one of the three known-good shapes above
-# (e.g. a typo'd `{seq:2d}` missing the leading zero) — see
-# assert_pattern_tokens_valid's docstring for why that must be a loud, rejected
-# config error rather than a silently-literal substring.
-_ANY_BRACE_TOKEN = re.compile(r"\{[^}]*\}")
+# The names an admission-number pattern may use besides `seq`.
+_PATTERN_TOKENS = ("campus", "year")
 
 _DEFAULT_PATTERN = "{year}-{seq:04d}"
 
@@ -90,82 +82,30 @@ def enrollment_roll_order() -> tuple[OrderBy | str, ...]:
 
 
 def assert_pattern_tokens_valid(pattern: str) -> None:
-    """Reject a pattern containing a `{...}` block that isn't a known token.
-
-    _PATTERN_TOKEN's substitution is a deliberate allowlist (see
-    _substitute_tokens's docstring) that leaves anything it doesn't recognize as
-    a literal, unsubstituted substring — silently correct for a pattern with no
-    braces, but silently *wrong* for a typo'd token like `{seq:2d}` (missing the
-    leading zero): every student in that campus+year would render that literal
-    text verbatim, with no sequence number ever substituted in. Fail loudly at
-    config-read time instead of producing that garbage.
-    """
-    for token in _ANY_BRACE_TOKEN.findall(pattern):
-        if not _PATTERN_TOKEN.fullmatch(token):
-            raise DomainRuleViolation(
-                {
-                    "admission_number_pattern": (
-                        f"'{token}' is not a recognized token. Use {{campus}}, {{year}}, "
-                        "{seq}, or {seq:0Nd}."
-                    )
-                }
-            )
-
-
-def _substitute_tokens(
-    pattern: str, *, campus: str, year: str, seq: Callable[[str | None], str]
-) -> str:
-    """Shared {campus}/{year}/{seq[:0Nd]} token dispatch against _PATTERN_TOKEN.
-
-    Deliberately NOT ``pattern.format(**ctx)``: a tenant-controlled format string
-    is an injection surface (``"{__class__}"``, ``"{0.__init__.__globals__}"``
-    would both be valid ``str.format`` attribute-access syntax). A regex
-    allowlist substitution can only ever produce the three token shapes it knows
-    about; every other ``{...}`` in the pattern is left untouched rather than
-    evaluated (assert_pattern_tokens_valid is what turns "untouched" into a
-    loud config error instead of silent garbage).
-    """
-
-    def _sub(match: re.Match) -> str:
-        name, width = match.group(1), match.group(2)
-        if name == "campus":
-            return campus
-        if name == "year":
-            return year
-        return seq(width)
-
-    return _PATTERN_TOKEN.sub(_sub, pattern)
-
-
-def _render_pattern(pattern: str, *, campus_code: str, year: str, sequence: int) -> str:
-    return _substitute_tokens(
-        pattern,
-        campus=campus_code,
-        year=year,
-        seq=lambda width: str(sequence).zfill(int(width)) if width else str(sequence),
+    """Reject a pattern containing a `{...}` block that isn't a known token."""
+    number_patterns.assert_pattern_is_valid(
+        pattern, field="admission_number_pattern", tokens=_PATTERN_TOKENS, require_seq=False
     )
 
 
-def admission_number_series(*, pattern: str, campus_code: str, admission_date: date) -> str:
-    """The counter's series key: the pattern rendered with the sequence token blanked.
+def _pattern_values(*, campus_code: str, admission_date: date) -> dict[str, str]:
+    return {"campus": campus_code, "year": str(admission_date.year)}
 
-    Two admission numbers sharing everything except the sequence must share one
-    counter; two whose campus or year differ must not — this is what makes that
-    true without a second table. Blanking (not rendering `sequence=0`) matters:
-    a pattern like `"{campus}{year}-{seq:04d}"` with a literal zero-padded `0000`
-    baked into the series would make every sequence collide on a stray `0`
-    appearing elsewhere in the rendered string.
-    """
-    return _substitute_tokens(
-        pattern, campus=campus_code, year=str(admission_date.year), seq=lambda width: ""
+
+def admission_number_series(*, pattern: str, campus_code: str, admission_date: date) -> str:
+    """The counter's series key (`number_patterns.series_for`)."""
+    return number_patterns.series_for(
+        pattern, values=_pattern_values(campus_code=campus_code, admission_date=admission_date)
     )
 
 
 def render_admission_number(
     *, pattern: str, campus_code: str, admission_date: date, sequence: int
 ) -> str:
-    return _render_pattern(
-        pattern, campus_code=campus_code, year=str(admission_date.year), sequence=sequence
+    return number_patterns.render(
+        pattern,
+        values=_pattern_values(campus_code=campus_code, admission_date=admission_date),
+        sequence=sequence,
     )
 
 

@@ -21148,6 +21148,16 @@ components:
         * `staff` - Staff
         * `student` - Student
         * `both` - Both
+    ApprovalStepKindEnum:
+      enum:
+      - reports_to
+      - role
+      - any
+      type: string
+      description: |-
+        * `reports_to` - The subject's manager
+        * `role` - A holder of a role
+        * `any` - Any holder of the approve key
     ApproverRole:
       type: object
       description: A role a chain's `role` step may name (`GET /leave-policies/approver-roles`).
@@ -22163,7 +22173,7 @@ components:
       type: object
       properties:
         kind:
-          $ref: '#/components/schemas/LeaveApprovalStepKindEnum'
+          $ref: '#/components/schemas/ApprovalStepKindEnum'
         role_id:
           type: string
           format: uuid
@@ -26445,16 +26455,6 @@ components:
         * `approved` - Approved
         * `rejected` - Rejected
         * `skipped` - Skipped
-    LeaveApprovalStepKindEnum:
-      enum:
-      - reports_to
-      - role
-      - any
-      type: string
-      description: |-
-        * `reports_to` - The subject's manager
-        * `role` - A holder of a role
-        * `any` - Any holder of the approve key
     LeaveBalance:
       type: object
       properties:
@@ -37619,7 +37619,7 @@ components:
           description: 1-based step order.
         step_kind:
           allOf:
-          - $ref: '#/components/schemas/LeaveApprovalStepKindEnum'
+          - $ref: '#/components/schemas/ApprovalStepKindEnum'
           readOnly: true
           nullable: true
         assignee_role_id:

@@ -9737,6 +9737,13 @@ export interface components {
          * @enum {string}
          */
         AppliesToEnum: "staff" | "student" | "both";
+        /**
+         * @description * `reports_to` - The subject's manager
+         *     * `role` - A holder of a role
+         *     * `any` - Any holder of the approve key
+         * @enum {string}
+         */
+        ApprovalStepKindEnum: "reports_to" | "role" | "any";
         /** @description A role a chain's `role` step may name (`GET /leave-policies/approver-roles`). */
         ApproverRole: {
             /** Format: uuid */
@@ -10212,7 +10219,7 @@ export interface components {
             download_url: string;
         };
         ChainStep: {
-            kind: components["schemas"]["LeaveApprovalStepKindEnum"];
+            kind: components["schemas"]["ApprovalStepKindEnum"];
             /** Format: uuid */
             role_id?: string;
         };
@@ -12270,13 +12277,6 @@ export interface components {
          * @enum {string}
          */
         LeaveApprovalDecisionEnum: "pending" | "approved" | "rejected" | "skipped";
-        /**
-         * @description * `reports_to` - The subject's manager
-         *     * `role` - A holder of a role
-         *     * `any` - Any holder of the approve key
-         * @enum {string}
-         */
-        LeaveApprovalStepKindEnum: "reports_to" | "role" | "any";
         LeaveBalance: {
             /** Format: uuid */
             readonly id: string;
@@ -17537,7 +17537,7 @@ export interface components {
             readonly id: string;
             /** @description 1-based step order. */
             readonly level: number;
-            readonly step_kind: components["schemas"]["LeaveApprovalStepKindEnum"] | null;
+            readonly step_kind: components["schemas"]["ApprovalStepKindEnum"] | null;
             /**
              * Format: uuid
              * @description roles(id) for a `role` step; copied from the chain.

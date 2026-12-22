@@ -4,7 +4,7 @@ import type { ApiSchemas } from "@schoolhub/api-client";
 export type LeavePolicyRecord = ApiSchemas["LeavePolicy"];
 export type ApproverRoleRecord = ApiSchemas["ApproverRole"];
 export type ChainStep = ApiSchemas["ChainStep"];
-export type ChainStepKind = ApiSchemas["LeaveApprovalStepKindEnum"];
+export type ChainStepKind = ApiSchemas["ApprovalStepKindEnum"];
 export type AccrualFrequency = ApiSchemas["BillingPeriodEnum"];
 export type PolicyStaffType = ApiSchemas["StaffTypeEnum"];
 export type PolicyApplicability = ApiSchemas["Applicability"];

@@ -368,7 +368,7 @@ SPECTACULAR_SETTINGS = {
         "OnboardingStepKeyEnum": "apps.platform_admin.onboarding.services.OnboardingStepKey",
         "PromotionDecisionEnum": "apps.academics.models.PromotionDecision",
         # An approval step's `kind`: report and import bodies elsewhere also have a `kind`.
-        "LeaveApprovalStepKindEnum": "apps.hr_leave.settings.services.StepKind",
+        "ApprovalStepKindEnum": "core.approvals.chain.StepKind",
         # An hr anomaly rule (AI-HRL-01): `rule` is too generic a field name to own `RuleEnum`.
         "HrAnomalyRuleEnum": "apps.hr_leave.analytics.anomalies.AnomalyRule",
         # A leave policy's `accrual_frequency` has the same choices (annual, monthly) as a

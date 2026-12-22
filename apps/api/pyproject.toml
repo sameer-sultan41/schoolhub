@@ -111,7 +111,8 @@ ignore_errors = true
 # core packages that already pass (CI report, 2026-09-26); add a package the moment it does, never
 # remove one. generate-baselines.yml's Python job reports which packages are clean.
 module = [
-    "core.ai.*", "core.common.*", "core.documents.*", "core.imports.*", "core.money.*",
+    "core.ai.*", "core.approvals.*", "core.common.*", "core.documents.*", "core.imports.*",
+    "core.money.*",
 ]
 disallow_untyped_defs = true
 
