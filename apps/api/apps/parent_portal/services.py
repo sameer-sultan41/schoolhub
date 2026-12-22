@@ -32,8 +32,8 @@ from core.rbac.permissions import (
     is_restricted_principal,
     scope_queryset,
 )
+from core.tenancy.dates import local_date_for
 from core.tenancy.features import is_feature_enabled
-from core.tenancy.models import Tenant
 
 STUDENT_VIEW_KEY = "students.student.view"
 
@@ -90,11 +90,6 @@ def portal_children(user) -> list[Student]:
     return list(students.order_by("first_name", "id"))
 
 
-def tenant_today(tenant_id: uuid.UUID) -> datetime.date:
-    """Today in the school's timezone."""
-    return Tenant.objects.only("timezone").get(pk=tenant_id).local_date()
-
-
 def build_dashboard(*, user, today: datetime.date | None = None) -> dict:
     """The portal's landing summary: one card set per child, plus the caller's unread counts.
 
@@ -104,7 +99,7 @@ def build_dashboard(*, user, today: datetime.date | None = None) -> dict:
     """
     tenant_id = user.tenant_id
     modules = module_access(user, tenant_id=tenant_id)
-    today = today or tenant_today(tenant_id)
+    today = today or local_date_for(tenant_id)
     children = portal_children(user)
     ids = [child.pk for child in children]
 

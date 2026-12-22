@@ -6,6 +6,7 @@ import datetime
 import uuid
 from decimal import Decimal
 from unittest import mock
+from zoneinfo import ZoneInfo
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -53,6 +54,9 @@ from core.notifications.models import Notification
 from core.rbac.models import RecordScope
 from core.rbac.registry import registry
 from core.tenancy.context import tenant_context
+
+# UTC-5 (UTC-4 in summer): from 19:00 or 20:00 there, the UTC date is already the next day.
+NEW_YORK = ZoneInfo("America/New_York")
 
 ELIGIBILITY = "apps.hr_leave.leave_requests.eligibility.staff_step_eligibility"
 
@@ -190,6 +194,16 @@ class SubmitTests(StaffLeaveAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
         self.assertEqual(self.field_errors(response), {"start_date"})
+
+    def test_same_day_is_accepted_at_nine_in_the_evening_in_new_york(self) -> None:
+        """At 21:00 in New York it is already tomorrow in UTC; today is still today there."""
+        monday = next_monday()
+        evening = datetime.datetime.combine(monday, datetime.time(21), NEW_YORK)
+
+        with self.school_clock(evening, zone=NEW_YORK):
+            response = self.submit(start=monday, days=1)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
 
     def test_request_crossing_leave_year_is_refused(self) -> None:
         response = self.submit(start=self.year.end - datetime.timedelta(days=1), days=3)
@@ -485,7 +499,10 @@ class QueueTests(StaffLeaveAPITestCase):
             ) as lock,
         ):
             outcomes = services.bulk_approve(
-                requests=newest_first, actor_id=self.approver.pk, note=None
+                requests=newest_first,
+                actor_id=self.approver.pk,
+                note=None,
+                today=self.tenant.local_date(),
             )
 
         locked = [call.args[0] for call in lock.call_args_list]
