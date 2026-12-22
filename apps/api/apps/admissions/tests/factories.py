@@ -28,6 +28,7 @@ from apps.admissions.models import (
     Interview,
     Lead,
 )
+from apps.fees_finance.tests.factories import disable_feature
 from apps.school_organization.tests.factories import (
     SESSION_END,
     SESSION_START,
@@ -123,6 +124,7 @@ __all__ = [
     "TenantFactory",
     "UserFactory",
     "authenticate",
+    "disable_feature",
     "enable_feature",
     "grant",
 ]

@@ -24,6 +24,7 @@ import uuid
 from zoneinfo import ZoneInfo
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import status
 
@@ -40,9 +41,11 @@ from apps.admissions.models import (
     DecisionStatus,
     OfferReminderStage,
 )
+from apps.admissions.views import FEATURE
 from core.api.exceptions import CodedAPIException, Conflict
 from core.audit.services import record_system_audit
 from core.notifications.services import Recipient
+from core.tenancy.features import is_feature_enabled
 from core.tenancy.models import Tenant
 
 logger = logging.getLogger(__name__)
@@ -125,10 +128,15 @@ def due_reminder(
 
 
 def top_waitlisted(application: Application) -> AdmissionDecision | None:
-    """The approved waitlist place first in line for the application's (campaign, class)."""
+    """The approved waitlist place first in line for the application's (campaign, class).
+
+    Only places on the application's campus or on none: the notice goes to approvers who
+    may be scoped to that campus.
+    """
     return (
         AdmissionDecision.objects.alive()
         .filter(
+            Q(application__campus_id=application.campus_id) | Q(application__campus__isnull=True),
             status=DecisionStatus.APPROVED,
             decision=DecisionOutcome.WAITLISTED,
             application__admission_campaign_id=application.admission_campaign_id,
@@ -195,8 +203,11 @@ def _sweep_one(
 def lapse_and_remind_offers(tenant_id: uuid.UUID) -> int:
     """One school's offers: lapse the expired, remind at T-3 and T-1. The caller binds the tenant.
 
-    Returns how many offers were lapsed or reminded.
+    Returns how many offers were lapsed or reminded. A school with the module switched off
+    is skipped: a lapse is terminal.
     """
+    if not is_feature_enabled(FEATURE, tenant_id=tenant_id):
+        return 0
     tenant = Tenant.objects.get(pk=tenant_id)
     zone = ZoneInfo(tenant.timezone)
     now = timezone.now()
