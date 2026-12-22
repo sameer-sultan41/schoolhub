@@ -42,6 +42,7 @@ KEYS = {VIEW, CREATE, FULFIL, APPROVE}
 SERVICES = "apps.inventory_assets.stock_requests.services"
 
 WAITING = "This request is waiting for approval."
+UNKNOWN_CAMPUS = "Choose a campus you can manage."
 UNKNOWN_ITEM = "Choose an existing stock item."
 LISTED_TWICE = "List each item once."
 
@@ -96,6 +97,9 @@ class StockRequestTestCase(StockTestCase):
         response = self.client.get(STOCK_REQUESTS_URL, params)
         self.assertEqual(response.status_code, 200, response.content)
         return [row["id"] for row in response.json()["data"]]
+
+    def catalog(self, **params) -> list[str]:
+        return self.names(self.client.get(STOCK_CATALOG_URL, params))
 
     def retrieve(self, row: StockRequest):
         return self.client.get(f"{STOCK_REQUESTS_URL}/{row.pk}")
@@ -346,11 +350,10 @@ class SubmitTests(StockRequestTestCase):
         authenticate(self.client, caller)
         outside = stock_item(self.tenant)
         in_closed = stock_item(self.tenant, campus=closed)
-        unknown = "Choose a campus you can manage."
 
         cases = (
-            (outside, outside.campus_id, unknown),
-            (outside, uuid.uuid4(), unknown),
+            (outside, outside.campus_id, UNKNOWN_CAMPUS),
+            (outside, uuid.uuid4(), UNKNOWN_CAMPUS),
             (in_closed, closed.pk, f"Campus '{closed.name}' is inactive."),
         )
         for item, campus_id, message in cases:
@@ -702,9 +705,6 @@ class StockRequestListTests(StockRequestTestCase):
 class StockCatalogTests(StockRequestTestCase):
     keys = (VIEW,)
 
-    def catalog(self, **params) -> list[str]:
-        return self.names(self.client.get(STOCK_CATALOG_URL, params))
-
     def test_catalog_hides_quantity_and_cost(self) -> None:
         stock_item(
             self.tenant, name="Glue", sku="GL-1", campus=self.campus, quantity=3, unit_cost=20
@@ -741,6 +741,85 @@ class StockCatalogTests(StockRequestTestCase):
 
         authenticate(self.client, caller)
         self.assertEqual(self.catalog(), ["Chalk", "Pens"])
+
+
+class RequestCampusTests(StockRequestTestCase):
+    """The catalog and a new request agree: the caller's own campus plus the role's."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.far = stock_item(self.tenant, name="Far", quantity=5)
+        self.caller = UserFactory(tenant=self.tenant)
+        authenticate(self.client, self.caller)
+
+    def allow_at(self, campus_id: uuid.UUID, *keys: str) -> None:
+        grant(self.caller, *keys, scope=RecordScope.CAMPUS, scope_ref=campus_id)
+
+    def employ(self, **fields) -> None:
+        staff_member(self.tenant, **({"campus": self.campus, "user_id": self.caller.pk} | fields))
+
+    def request_at(self, item):
+        return self.request_stock([(item, 1)], campus_id=item.campus_id)
+
+    def assert_requested(self, item) -> None:
+        response = self.request_at(item)
+        self.assertEqual(response.status_code, 201, response.content)
+
+    def assert_refused_at(self, item, message: str = UNKNOWN_CAMPUS) -> None:
+        before = self.row_counts()
+        self.assert_says(self.request_at(item), campus_id=message)
+        self.assertEqual(self.row_counts(), before)
+
+    def test_a_role_that_reaches_no_campus_can_request_at_the_own_one(self) -> None:
+        for scope in (RecordScope.OWN, RecordScope.ASSIGNED):
+            with self.subTest(scope):
+                self.caller = UserFactory(tenant=self.tenant)
+                authenticate(self.client, self.caller)
+                grant(self.caller, VIEW, CREATE, scope=scope)
+                self.employ()
+
+                self.assertEqual(self.catalog(), ["Chalk", "Pens"])
+                self.assertEqual(self.catalog(campus_id=str(self.far.campus_id)), [])
+                self.assert_requested(self.pens)
+                self.assert_refused_at(self.far)
+
+    def test_a_role_on_another_campus_adds_to_the_own_one(self) -> None:
+        third = stock_item(self.tenant, name="Third")
+        self.allow_at(self.far.campus_id, VIEW, CREATE)
+        self.employ()
+
+        self.assertEqual(self.catalog(), ["Chalk", "Far", "Pens"])
+        self.assert_requested(self.pens)
+        self.assert_requested(self.far)
+        self.assert_refused_at(third)
+
+    def test_the_catalog_follows_the_view_key_and_a_request_the_create_key(self) -> None:
+        self.allow_at(self.far.campus_id, VIEW)
+        grant(self.caller, CREATE, scope=RecordScope.OWN)
+        self.employ()
+
+        self.assertEqual(self.catalog(), ["Chalk", "Far", "Pens"])
+        self.assert_refused_at(self.far)
+        self.assert_requested(self.pens)
+
+    def test_a_deleted_staff_record_adds_no_campus(self) -> None:
+        self.allow_at(self.far.campus_id, VIEW, CREATE)
+        self.employ(deleted_at=timezone.now())
+        self.assertEqual(self.catalog(), ["Far"])
+
+        # A second, live record elsewhere: the deleted one still adds nothing.
+        self.employ(campus=campus(self.tenant))
+        self.assertEqual(self.catalog(), ["Far"])
+        self.assert_refused_at(self.pens)
+        self.assert_requested(self.far)
+
+    def test_an_inactive_own_campus_is_refused(self) -> None:
+        closed = campus(self.tenant, is_active=False)
+        grant(self.caller, VIEW, CREATE, scope=RecordScope.OWN)
+        self.employ(campus=closed)
+
+        item = stock_item(self.tenant, campus=closed)
+        self.assert_refused_at(item, f"Campus '{closed.name}' is inactive.")
 
 
 class StockRequestNoticeTests(StockRequestTestCase):

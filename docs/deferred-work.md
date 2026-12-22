@@ -2947,8 +2947,6 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   cannot decline a request. An approver can reject it, or the requester can cancel it.
 - **Closing a partly issued stock request.** One that nobody will complete stays `partially_issued`.
   Purchase orders will have `closed_short` for the same case.
-- **The stock catalog for `assigned` and `own` roles.** These scopes reach no campus, so such a staff
-  member sees an empty catalog and cannot submit a request. Give the role `all` or `campus` scope.
 - **Suppliers in the asset import.** The file has no supplier column; the supplier is chosen on the
   asset afterwards.
 - **Removing the "Store - Admin" demo menu.** It goes when the inventory screens replace it.

@@ -43,13 +43,16 @@ class StockCatalogViewSet(TenantScopedViewSetMixin, mixins.ListModelMixin, views
     pagination_class = PageNumberPagination
     ordering_fields = ["name"]
     ordering = ["name", "id"]
-    scope_campus_field = "campus_id"
     required_feature = FEATURE
     required_permission = services.VIEW_KEY
     http_method_names = ["get", "head", "options"]
 
     def get_queryset(self):
-        return super().get_queryset().filter(status=StockItemStatus.ACTIVE)
+        """The mixin's scope replaced: everyone reaches their own staff campus as well."""
+        campuses = services.request_campuses(self.request.user, permission=services.VIEW_KEY)
+        return StockItem.objects.alive().filter(
+            status=StockItemStatus.ACTIVE, campus_id__in=campuses.values("pk")
+        )
 
 
 class StockRequestViewSet(

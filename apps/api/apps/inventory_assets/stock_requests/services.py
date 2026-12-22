@@ -13,7 +13,7 @@ from decimal import Decimal
 from typing import NamedTuple
 
 from django.db import transaction
-from django.db.models import Prefetch, QuerySet, prefetch_related_objects
+from django.db.models import Prefetch, Q, QuerySet, prefetch_related_objects
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -28,18 +28,19 @@ from apps.inventory_assets.models import (
     StockRequestStatus,
 )
 from apps.inventory_assets.references import (
-    assert_campus_usable,
+    assert_active_campus_in,
     assert_can_receive,
     lock_staff_if_exists,
 )
 from apps.inventory_assets.settings.services import inventory_settings
 from apps.inventory_assets.stock_movements.services import UNKNOWN_ITEM, Posting, record_posting
+from apps.school_organization.models import Campus
 from apps.staff_management.models import Staff
 from core.api.exceptions import DomainRuleViolation
 from core.idempotency.services import IdempotencyKeyReused
 from core.money import quantize_money
 from core.notifications.services import Recipient, notify
-from core.rbac.permissions import RbacUser, holders_reaching_campus
+from core.rbac.permissions import RbacUser, holders_reaching_campus, own_or_wider_scope
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +66,17 @@ def request_lines() -> Prefetch:
     return Prefetch("items", queryset=StockRequestItem.objects.select_related("stock_item"))
 
 
+def request_campuses(user: RbacUser, *, permission: str) -> QuerySet[Campus]:
+    """Where the caller can request: their own staff campus, plus those the key reaches.
+
+    An `own` or `assigned` role reaches no campus, yet its holder still works at one.
+    """
+    own = Staff.objects.alive().filter(user_id=user.pk).values("campus_id")
+    return own_or_wider_scope(
+        Campus.objects.alive(), user, own=Q(pk__in=own), wider=permission, campus_field="id"
+    )
+
+
 @transaction.atomic
 def submit_request(
     *,
@@ -81,7 +93,7 @@ def submit_request(
             {"requested_by_staff_id": "Your account is not linked to a staff record."}
         )
     assert_can_receive(staff, field="requested_by_staff_id")
-    assert_campus_usable(campus_id, user=user, permission=CREATE_KEY)
+    assert_active_campus_in(request_campuses(user, permission=CREATE_KEY), campus_id)
     _assert_can_request(lines, campus_id=campus_id)
     request = StockRequest.objects.create(
         tenant_id=staff.tenant_id,

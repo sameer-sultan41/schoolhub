@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import uuid
 
+from django.db.models import QuerySet
+
 from apps.inventory_assets.models import AssetCategory
 from apps.school_organization.models import Campus
 from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES, Staff
@@ -24,8 +26,14 @@ def assert_category_usable(category_id: uuid.UUID) -> None:
 
 def assert_campus_usable(campus_id: uuid.UUID, *, user: RbacUser, permission: str) -> None:
     """An active campus the caller's role reaches; one out of reach answers as unknown."""
-    campuses = Campus.objects.alive().filter(pk=campus_id)
-    campus = scope_queryset(campuses, user, permission=permission, campus_field="id").first()
+    campuses = Campus.objects.alive()
+    assert_active_campus_in(
+        scope_queryset(campuses, user, permission=permission, campus_field="id"), campus_id
+    )
+
+
+def assert_active_campus_in(campuses: QuerySet[Campus], campus_id: uuid.UUID) -> None:
+    campus = campuses.filter(pk=campus_id).first()
     if campus is None:
         raise DomainRuleViolation({"campus_id": UNKNOWN_CAMPUS})
     if not campus.is_active:
