@@ -120,7 +120,8 @@ class IssueRaceTests(InventoryConcurrencyTestCase):
                 locks = [q["sql"] for q in queries if "FOR NO KEY UPDATE" in q["sql"]]
                 tables = [sql.split(" FROM ")[1].split()[0] for sql in locks]
                 self.assertEqual(tables[:2], ['"staff"', '"stock_requests"'])
-                # All items at once in id order, then each line's item again.
-                self.assertEqual(tables[2:], ['"stock_items"'] * 3)
+                # All items at once in id order, then per line the staff row and its item again.
+                per_line = ['"staff"', '"stock_items"']
+                self.assertEqual(tables[2:], ['"stock_items"', *per_line, *per_line])
                 self.assertIn('ORDER BY "stock_items"."id"', locks[2])
                 self.assertEqual([row.stock_item_id for row in movements], by_id)
