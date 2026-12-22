@@ -325,7 +325,7 @@ class LateResolutionTests(StaffLeaveAPITestCase):
         first_hour = datetime.datetime.combine(self.year.start, datetime.time(1), KARACHI)
 
         with self.school_clock(first_hour):
-            response = self.act(self.approver, self.request, "reject")
+            response = self.act(self.approver, self.request, "reject", {"note": "Needed."})
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         self.assertEqual(self.carried(), Decimal("12.0"))
