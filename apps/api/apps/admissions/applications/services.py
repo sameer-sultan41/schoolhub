@@ -380,8 +380,8 @@ def review_application(
 
 @transaction.atomic
 def soft_delete_application(*, application: Application, actor_id: uuid.UUID | None) -> None:
-    """Soft-delete the application, its documents and upload slots, its interviews and its
-    applicant notifications.
+    """Soft-delete the application, its documents, its upload slots,
+    its interviews and its applicant notifications.
 
     The applicant's notifications are stamped with the application, a document, an
     interview or a decision, so all four sources are swept. Decisions stay: the list
@@ -405,6 +405,8 @@ def soft_delete_application(*, application: Application, actor_id: uuid.UUID | N
     ApplicationDocument.objects.alive().filter(application=application).update(
         deleted_at=now, updated_by=actor_id, updated_at=now
     )
+    # Their pending Files stay live: core's sweep removes row and object together once the
+    # POST policy has expired, so a late POST cannot leave an untracked object.
     ApplicationDocumentUpload.objects.alive().filter(application=application).update(
         deleted_at=now, updated_by=actor_id, updated_at=now
     )

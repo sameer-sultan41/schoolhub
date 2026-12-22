@@ -29,6 +29,8 @@ class AdvisoryLockNamespace(IntEnum):
     CUSTOM_DOMAINS = 3
     # One admission campaign's seats: approving a decision and enrolling (admissions).
     ADMISSION_SEATS = 4
+    # A school's anonymous pending upload bytes, counted then reserved (core.files).
+    PUBLIC_UPLOADS = 5
 
 
 def advisory_lock_key(key: uuid.UUID) -> int:

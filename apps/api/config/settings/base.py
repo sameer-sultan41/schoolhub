@@ -285,6 +285,10 @@ PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
 ]
 
+# The most pending bytes anonymous uploads may reserve in one school at once. They count toward
+# the school's storage quota, so without this cap a few drafts could fill it for staff (ADR-0043).
+PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL = 500 * 1024 * 1024
+
 # api-architecture.md §2.5's limits, fixed here and in production. Only the dev settings
 # (local and e2e-live) let the environment lift them.
 THROTTLE_RATES: dict[str, str] = {

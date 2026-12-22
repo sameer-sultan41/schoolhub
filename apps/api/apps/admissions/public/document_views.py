@@ -40,6 +40,9 @@ from apps.website_cms.public.request import json_body
 class PublicDocumentUploadView(PublicApplicationTokenView):
     """`POST application/documents`: a slot and the S3 POST policy for one file."""
 
+    # A family makes many of these calls: the browse rate, not the form's 5 a minute.
+    throttle_classes = PublicApplicationTokenView.read_throttle_classes
+
     @extend_schema(
         operation_id="public_admissions_application_documents_create",
         request=PublicDocumentUploadRequestSerializer,
@@ -55,7 +58,9 @@ class PublicDocumentUploadView(PublicApplicationTokenView):
                 description="`upload_limit_reached` (at most "
                 f"{MAX_UPLOADS_PER_TYPE} per type, not counting rejected ones, and "
                 f"{MAX_UPLOADS_PER_APPLICATION} per application, counting unconfirmed "
-                "uploads), or the application no longer takes uploads."
+                "uploads), `public_upload_budget_exhausted` (the school's anonymous "
+                "uploads waiting to finish hold the most bytes they may), or the application "
+                "no longer takes uploads."
             ),
             413: OpenApiResponse(
                 description=f"The body is over {PUBLIC_BODY_MAX_BYTES // 1024} KB."
@@ -75,6 +80,9 @@ class PublicDocumentUploadView(PublicApplicationTokenView):
             slot, upload = services.start_document_upload(
                 application=application, **serializer.validated_data
             )
+            # Only a presign that reserved storage spends the school's bucket; a 429 here rolls
+            # the slot back with the request's transaction.
+            self.spend_tenant_budget(request)
         data = {
             "upload_id": slot.pk,
             "upload": {
@@ -88,6 +96,9 @@ class PublicDocumentUploadView(PublicApplicationTokenView):
 
 class PublicDocumentConfirmView(PublicApplicationTokenView):
     """`POST application/documents/{upload_id}:confirm`: the file arrived; attach it."""
+
+    # A family makes many of these calls: the browse rate, not the form's 5 a minute.
+    throttle_classes = PublicApplicationTokenView.read_throttle_classes
 
     @extend_schema(
         operation_id="public_admissions_application_documents_confirm",

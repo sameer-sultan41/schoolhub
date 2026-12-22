@@ -61,6 +61,16 @@ class S3PresignedPostTests(SimpleTestCase):
         self.assertEqual(post.fields["Content-Type"], "application/pdf")
         self.assertEqual(post.fields["key"], "tenants/t/demo.public/a.pdf")
 
+    @override_settings(**STORAGE, S3_PUBLIC_ENDPOINT_URL="")
+    def test_a_key_with_a_template_variable_is_refused(self) -> None:
+        # boto3 turns a key ending in `${filename}` into a `starts-with` prefix condition.
+        with self.assertRaises(ValueError):
+            S3Presigner().presign_post(
+                storage_key="tenants/t/demo.public/a${filename}",
+                mime_type="application/pdf",
+                size_bytes=1,
+            )
+
     @override_settings(**STORAGE, S3_PUBLIC_ENDPOINT_URL="http://localhost:9000")
     def test_post_presign_uses_public_signing_endpoint(self) -> None:
         post = S3Presigner().presign_post(

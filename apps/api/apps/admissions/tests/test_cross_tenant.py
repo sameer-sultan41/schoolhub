@@ -15,6 +15,7 @@ from __future__ import annotations
 import datetime
 import uuid
 
+from django.core.cache import cache
 from django.db import InternalError, ProgrammingError, transaction
 from django.utils import timezone
 
@@ -861,6 +862,7 @@ class PublicRouteIsolationTests(PublicAdmissionsCase):
 
         for label, call in routes.items():
             with self.subTest(label):
+                cache.clear()  # token writes share one per-IP rate; each route starts fresh
                 self.assertEqual(call().status_code, 404)
         with tenant_context(self.tenant.id):
             application.refresh_from_db()

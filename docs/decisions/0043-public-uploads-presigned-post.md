@@ -28,11 +28,18 @@ Two pieces of infrastructure rule out reusing that transport from a public page:
    public-endpoint client PUT links use. The policy is bound to the key, carries
    `Content-Type` both in `fields` and as a condition, and has
    `content-length-range [size_bytes, size_bytes]`. Its expiry is the PUT link's 900 s.
+   The key is `tenants/{tenant}/{purpose}/{uuid}` plus a lowercased extension matching
+   `[a-z0-9]{1,10}`; no other part of the client's name reaches it (`File.original_name` keeps
+   the name, and downloads take their `Content-Disposition` from it). boto3 signs a key that
+   ends in `${filename}` as a `starts-with $key` prefix condition, which would let a caller
+   write any number of objects under the tenant's prefix until the policy expires. So
+   `presign_post` refuses a key containing `${` and passes the exact `{"key": key}` condition
+   itself.
 2. **The exact declared size, not a range.** `confirm_upload` already checks the stored size
    against the declared one. Pinning the policy to that exact size means a second POST with a
    larger object cannot replace the file after `:confirm`. S3 enforces the limit; the client
-   is not trusted with it. A same-size replacement stays possible until the policy expires;
-   bucket versioning keeps the original object, and content checks are deferred (point 4).
+   is not trusted with it. A same-size replacement stays possible until the policy expires
+   (point 17), and content checks are deferred (point 4).
 3. **The browser posts straight to S3** with `fetch(url, {method: "POST", mode: "no-cors",
    body: formData})`, the file as the last form part. A multipart `POST` is a CORS-simple
    request, so the bucket's CORS list is unchanged, and the bytes never pass the WAF. The
@@ -110,7 +117,8 @@ The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchang
     (ADR-0013). `POST application/documents/{upload_id}:confirm` runs `confirm_upload` (HEAD)
     and `attach_document` in one transaction. Core's missing-object refusal becomes 409
     `upload_missing` in the admissions view only, so `confirm_upload`'s other callers are
-    unchanged; the slot stays open for another post and confirm.
+    unchanged; the slot stays open for another post and confirm. A retried confirm returns the
+    document it already made, even after staff have decided.
 14. **Caps and the sweep.** At most 20 uploads per application, counting live documents
     (rejected ones too) and live pending slots: the bound on what an anonymous caller can make
     the school store. At most 3 per document type, not counting rejected documents, so
@@ -120,6 +128,47 @@ The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchang
 15. **Verification is HEAD-only** (point 4): existence and size. Magic-byte checks and AV
     scanning are deferred (`docs/deferred-work.md`), and staff open every applicant document
     through a signed link.
+16. **The `HEAD` runs under the application's row lock.** `:confirm` holds the lock across
+    one storage call, so a slow store delays that application's other uploads and staff
+    writes. Accepted for now: one application's traffic is small, and the lock is what makes
+    the caps and the confirm-or-sweep outcome exact.
+17. **Same-size overwrite after `:confirm` is a residual risk.** Until the policy expires,
+    a second POST of different bytes with the same size replaces the object, even after
+    `:confirm` accepted the first. The `HEAD` checks size, not content, so nothing notices.
+    Bucket versioning (on in staging, production and local MinIO) keeps the confirmed bytes as
+    a noncurrent version for `noncurrent_version_retention_days` (30 days staging, 90
+    production), restorable by an operator. The app stores no version id, so downloads and
+    enrollment's copy serve the latest object. Content checks are deferred (point 4).
+18. **Retention.** `soft_delete_application` soft-deletes the application's slots and leaves
+    their still-`pending` files live. The pending sweep soft-deletes each row and deletes its
+    object once the POST policy has expired (15 minutes plus grace). Deleting the object at
+    retirement would let an applicant who still holds a valid policy POST again and leave an
+    object no row tracks.
+19. **A per-school budget on anonymous pending bytes.** Pending files count toward the storage
+    quota (point 14's bound is per application, not per school), so unauthenticated upload requests could
+    hold a school's quota and block staff uploads. A slot holds its bytes from the presign until a
+    confirm or the sweep removes it: the policy lasts 15 minutes, the sweep waits 5 more, and it
+    runs every 15, so an abandoned slot can hold up to about 35 minutes (an expired but unswept
+    file still counts). `create_upload`
+    with no `actor_id` therefore first checks `PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL`
+    (`config/settings/base.py`, 500 MB): the sum of live `pending` files with no creator and a
+    public-uploadable purpose, plus the new size, may not pass it, else 409
+    `public_upload_budget_exhausted`. Staff uploads have a creator, are not counted, and are not
+    refused by this cap. The check runs under a per-school `PUBLIC_UPLOADS` advisory lock, taken
+    after the application row lock and before the quota lock (application, public-uploads, quota),
+    so the count and the insert cannot interleave. It sits in core, at the producer, so every
+    future public purpose gets it. The upload-request route also spends the school's
+    `public_admissions_tenant` bucket (200 per hour), only after the presign has
+    reserved its slot (a refused presign spends nothing, and a 429 rolls the slot back). Token
+    write routes `:submit`, `:confirm-offer`, `:withdraw` and PATCH, which are the family's
+    decisions and edits, use the `public_form` rate (5 a minute per IP);
+    reads and the two document routes use the browse rate (20 a minute per IP), because a family
+    makes a presign and a confirm per file. The per-token throttle (60 a minute) bounds both.
+20. **Known exposure: replay within the idempotency window.** An enquiry or application create
+    replayed with the same `Idempotency-Key` and body within 24 hours returns the stored receipt
+    and, for an application, mints a fresh token (point 9) and invalidates the previous one. Whoever
+    holds the key and the body can therefore take over the session for 24 hours. The key is a
+    client-held secret in practice; it is not bound to the IP. Accepted for now.
 
 ## Alternatives considered
 
