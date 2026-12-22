@@ -40,7 +40,7 @@ from apps.hr_leave.leave_requests.services import hr_recipients
 from apps.hr_leave.leave_requests.steps import eligible_user_ids, manager_user_id
 from apps.hr_leave.settings.services import hr_settings
 from core.tenancy.context import tenant_atomic
-from core.tenancy.models import Tenant
+from core.tenancy.dates import local_date_for, zone_for
 
 logger = logging.getLogger(__name__)
 
@@ -106,15 +106,18 @@ def _in_savepoint(send: Callable[[], int], request: LeaveRequest) -> int:
         with transaction.atomic():
             return send()
     except Exception:
-        logger.exception("the reminder failed for staff leave request %s", request.pk)
+        logger.exception(
+            "the reminder failed for staff leave request %s in tenant %s",
+            request.pk,
+            request.tenant_id,
+        )
         return 0
 
 
 def send_escalations(*, tenant_id: uuid.UUID, today: datetime.date | None = None) -> int:
     """Notify for every escalation due today in one school; returns the notices sent."""
-    school = Tenant.objects.only("timezone").get(pk=tenant_id)
-    today = today or school.local_date()
-    zone = ZoneInfo(school.timezone)
+    zone = zone_for(tenant_id)
+    today = today or timezone.localdate(timezone=zone)
     sent = 0
     with tenant_atomic(tenant_id):
         for step in due_escalations(today, zone):
@@ -135,7 +138,7 @@ def _escalate(step: LeaveApproval, today: datetime.date, zone: ZoneInfo) -> int:
 
 def send_coverage_notices(*, tenant_id: uuid.UUID, today: datetime.date | None = None) -> int:
     """Notify for every approved leave starting today in one school; returns the notices sent."""
-    today = today or Tenant.objects.only("timezone").get(pk=tenant_id).local_date()
+    today = today or local_date_for(tenant_id)
     sent = 0
     with tenant_atomic(tenant_id):
         for request in coverage_today(today):

@@ -10,7 +10,6 @@ discloses more than staff-management would.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from zoneinfo import ZoneInfo
 
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import PolymorphicProxySerializer, extend_schema
@@ -48,7 +47,7 @@ class StaffHistoryView(TenantScopedViewSetMixin, APIView):
         user = request.user
         staff = get_object_or_404(services.readable_staff(Staff.objects.alive(), user), pk=pk)
 
-        zone = ZoneInfo(request.tenant.timezone)
+        zone = request.tenant.zone
         events = services.timeline(staff, zone=zone, kinds=services.visible_kinds(user, staff))
         # PolymorphicProxySerializer documents the events; this dict serializes them (ADR-0022).
         return ActionResponse.ok([EVENT_SERIALIZERS[event["kind"]](event).data for event in events])

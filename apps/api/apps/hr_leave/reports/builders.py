@@ -27,7 +27,6 @@ from apps.attendance.models import DayPart, LeaveBalance, LeaveRequest, LeaveSta
 from apps.attendance.services import staff_exceptions
 from apps.hr_leave.leave_balances.services import available_days
 from apps.hr_leave.leave_requests.eligibility import alive_approvals, subject_of
-from apps.hr_leave.leave_year import school_zone
 from apps.hr_leave.lop.services import MAX_LOP_RANGE_DAYS, lop_summary
 from apps.hr_leave.staff_history.services import readable_staff, timeline, visible_kinds
 from apps.school_organization import calendar
@@ -36,6 +35,7 @@ from apps.staff_management.services import STAFF_SCOPE
 from core.exports.tabular import PDF_ROW_LIMIT
 from core.rbac.models import User
 from core.rbac.permissions import RbacUser, scope_queryset
+from core.tenancy.dates import zone_for
 
 if TYPE_CHECKING:
     from django.db.models import QuerySet
@@ -440,7 +440,7 @@ def staff_history(
     Qualification and document events follow that endpoint's rule (`visible_kinds`).
     """
     member = history_subject(staff=staff, user=user, staff_id=filters.staff_id)
-    zone = school_zone(member.tenant_id)
+    zone = zone_for(member.tenant_id)
     events = timeline(member, zone=zone, kinds=visible_kinds(user, member))
     start, end = filters.start_date, filters.end_date
     if start is not None and end is not None:
