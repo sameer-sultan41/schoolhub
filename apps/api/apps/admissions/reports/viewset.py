@@ -16,6 +16,7 @@ import uuid
 
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework.exceptions import NotFound
+from rest_framework.permissions import BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -26,6 +27,7 @@ from apps.admissions.reports.serializers import (
     AdmissionReportQuerySerializer,
     ReportMetaSerializer,
 )
+from apps.admissions.reports.services import APPLICATION_VIEW_PERMISSION
 from apps.admissions.views import FEATURE, STAFF_PERMISSIONS
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
@@ -36,9 +38,18 @@ from core.files.serializers import AttachmentDownloadSerializer
 from core.files.services import get_download_url, servable_file
 from core.jobs.models import BackgroundJob, JobStatus
 from core.jobs.services import create_job, enqueue_job
-from core.rbac.permissions import route_permission
+from core.rbac.permissions import effective_permission_keys, route_permission
 
 EXPORT_JOB_TYPE = "admissions.report-export"
+
+
+class HoldsApplicationView(BasePermission):
+    """403 without the application read key; added to the route's own report key."""
+
+    message = "You do not have permission to perform this action."
+
+    def has_permission(self, request, view) -> bool:
+        return APPLICATION_VIEW_PERMISSION in effective_permission_keys(request.user)
 
 
 class AdmissionReportView(TenantScopedViewSetMixin, APIView):
@@ -194,6 +205,7 @@ class LeadPipelineReportView(AdmissionReportView):
 @_documented(services.APPLICATION_REGISTER, "Application status register")
 class ApplicationRegisterReportView(AdmissionReportView):
     kind = services.APPLICATION_REGISTER
+    permission_classes = [*STAFF_PERMISSIONS, HoldsApplicationView]
 
 
 @_documented(services.INTERVIEW_OUTCOMES, "Interview outcomes per interviewer and day")
