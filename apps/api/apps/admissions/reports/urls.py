@@ -7,9 +7,16 @@ from __future__ import annotations
 
 from django.urls import path
 
-from apps.admissions.reports.viewset import REPORT_VIEWS
+from apps.admissions.reports.viewset import REPORT_VIEWS, AdmissionReportExportDownloadView
 
 urlpatterns = [
-    path(f"reports/admissions-{kind}", view.as_view(), name=f"reports-admissions-{kind}")
-    for kind, view in REPORT_VIEWS.items()
+    *(
+        path(f"reports/admissions-{kind}", view.as_view(), name=f"reports-admissions-{kind}")
+        for kind, view in REPORT_VIEWS.items()
+    ),
+    path(
+        "reports/admissions-exports/<uuid:job_id>:download",
+        AdmissionReportExportDownloadView.as_view(),
+        name="reports-admissions-exports-download",
+    ),
 ]

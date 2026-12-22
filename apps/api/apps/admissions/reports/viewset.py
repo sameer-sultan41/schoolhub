@@ -1,15 +1,21 @@
-"""`GET/POST /reports/admissions-<kind>` — §13's six reports.
+"""`GET/POST /reports/admissions-<kind>` — §13's six reports, and their export download.
 
 One view per kind, so each path documents its own row shape in the contract. `GET`
 serves rows inline under `admissions.report.view`; `POST` to the same path queues an
 export under `admissions.report.export` (as fees' `/reports/finance-summary` does). Both
 build the rows with `services.build_report_rows` under the caller's record scope, so an
 export never holds more than the requester could read inline.
+
+The export's file purpose is module-gated, so `/files` never signs it: the requester gets
+it from `POST /reports/admissions-exports/{job_id}:download` (ADR-0021).
 """
 
 from __future__ import annotations
 
+import uuid
+
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
+from rest_framework.exceptions import NotFound
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -21,10 +27,14 @@ from apps.admissions.reports.serializers import (
     ReportMetaSerializer,
 )
 from apps.admissions.views import FEATURE, STAFF_PERMISSIONS
-from core.api.exceptions import DomainRuleViolation
+from core.api.exceptions import Conflict, DomainRuleViolation
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 from core.exports.scope import SCOPE_PERMISSION, scope_permission_payload
+from core.files.models import File
+from core.files.serializers import AttachmentDownloadSerializer
+from core.files.services import get_download_url, servable_file
+from core.jobs.models import BackgroundJob, JobStatus
 from core.jobs.services import create_job, enqueue_job
 from core.rbac.permissions import route_permission
 
@@ -95,6 +105,46 @@ class AdmissionReportView(TenantScopedViewSetMixin, APIView):
             after={"kind": self.kind, "format": query.validated_data["format"]},
         )
         return ActionResponse.accepted(str(job.pk), message="Report export queued.")
+
+
+class AdmissionReportExportDownloadView(TenantScopedViewSetMixin, APIView):
+    """`POST /reports/admissions-exports/{job_id}:download` — a finished export's file.
+
+    Only the requester's own job: the file holds the rows their record scope reads, which
+    another exporter's may not. Anyone else's job id is a 404.
+    """
+
+    permission_classes = STAFF_PERMISSIONS
+    required_feature = FEATURE
+    required_permission = "admissions.report.export"
+
+    @extend_schema(
+        summary="A signed link to your finished report export",
+        request=None,
+        responses={
+            200: AttachmentDownloadSerializer,
+            409: OpenApiResponse(description="conflict: the export has not succeeded."),
+        },
+        operation_id="reports_admissions_export_download",
+    )
+    def post(self, request: Request, job_id: uuid.UUID) -> Response:
+        job = BackgroundJob.objects.filter(
+            tenant_id=request.tenant.pk,
+            pk=job_id,
+            job_type=EXPORT_JOB_TYPE,
+            created_by=request.user.pk,
+        ).first()
+        if job is None:
+            raise NotFound("Export not found.")
+        if job.status != JobStatus.SUCCEEDED:
+            raise Conflict("The export has not succeeded, so there is nothing to download.")
+        file = servable_file(File.objects.alive().filter(pk=job.result["result_file_id"]).first())
+        if file is None:
+            raise NotFound("The export's file is not available.")
+        response = ActionResponse.ok({"download_url": get_download_url(file)})
+        # The link is a bearer credential.
+        response["Cache-Control"] = "no-store"
+        return response
 
 
 def _documented(kind: str, summary: str):

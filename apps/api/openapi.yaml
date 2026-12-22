@@ -15974,6 +15974,35 @@ paths:
       responses:
         '202':
           description: A job resource; poll GET /jobs/{id}.
+  /api/v1/reports/admissions-exports/{job_id}:download:
+    post:
+      operationId: reports_admissions_export_download
+      description: |-
+        `POST /reports/admissions-exports/{job_id}:download` — a finished export's file.
+
+        Only the requester's own job: the file holds the rows their record scope reads, which
+        another exporter's may not. Anyone else's job id is a 404.
+      summary: A signed link to your finished report export
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '409':
+          description: 'conflict: the export has not succeeded.'
   /api/v1/reports/admissions-funnel:
     get:
       operationId: reports_admissions_funnel_retrieve

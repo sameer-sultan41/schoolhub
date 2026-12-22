@@ -1,8 +1,9 @@
 """File purposes owned by this module (core/files/purposes.py).
 
-`APPLICATION_DOCUMENT` is module-gated: applicant documents are served only through the
-module's own record-gated endpoints. Public-uploadable: an applicant with no account
-uploads them through the application token (ADR-0043).
+Both are module-gated (applicant PII): `platform.file.view` never lists or signs them, and
+each is served only through the module's own endpoint. `APPLICATION_DOCUMENT` is
+public-uploadable: an applicant with no account uploads them through the application token
+(ADR-0043).
 """
 
 from core.files.purposes import MEGABYTE, registry
@@ -26,4 +27,7 @@ REPORT_EXPORT = registry.register(
         "application/pdf",
     },
     max_size_bytes=25 * MEGABYTE,
+    # Signed only by `/reports/admissions-exports/{job_id}:download`, for the requester
+    # (ADR-0021).
+    module_gated=True,
 )

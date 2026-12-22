@@ -2169,9 +2169,9 @@ first_name, id) > (<previous chunk's last row>) ORDER BY last_name, first_name, 
   student's or staff member's record in one file). Students Phase 4 adds the first dashboard
   buttons that generate the two student ones but changes nothing in `core/files`; these
   purposes need the same per-purpose permission check (`students.student.export`,
-  `students.id-card.generate`, `staff.staff.export`). `admissions.report-export` is in the
-  same position: the application register export holds applicant and guardian names and
-  phones, and needs `admissions.report.export`.
+  `students.id-card.generate`, `staff.staff.export`). The fees and attendance
+  `report-export` purposes are not gated either. `admissions.report-export` is, with its own
+  download at `/reports/admissions-exports/{job_id}:download`.
 
 - **The students Phase 2 branch's final pre-PR review (`change-reviewer`, round 8) found
   eleven gaps** — two Medium-severity bugs (`guardian-picker-dialog.tsx`'s retry-safety
@@ -2797,6 +2797,7 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   - **`:enroll` checks one student-management key.** D11 runs the handoff under `admissions.application.enroll` plus `students.student.create`. It does not also check `students.guardian.create`, `students.enrollment.enroll` or `students.document.create`, although it creates a guardian, an enrollment and documents in the caller's name. A role holding the two keys but not those can therefore create them through `:enroll`. The follow-up is to list those keys in `also_required_permissions["enroll"]` once the default roles are checked to hold them.
   - **The handoff's student-management rows have no audit entries of their own.** The student, guardian, guardian link, emergency contact, enrollment and document rows `enroll_applicant` creates are written through services that leave auditing to their views, so the only trail is the decision's `enroll` entry (with `student_id` and `guardian_created`). The follow-up is a `record_audit` call per created row (or a service-level audit hook in student-management), so the student's own history shows how it was created.
   - **A campus-scoped enroller cannot pick an unlinked guardian.** Guardians reach a campus scope only through their students' campuses (`GUARDIAN_SCOPE`), so a guardian with no student yet is visible only to a school-wide `students.guardian.view`; a campus-scoped enroller sends `new_guardian` instead, which can duplicate that guardian.
+  - **Campaign performance does not group by source.** §13.2 gives one row per campaign, and `source` only filters it. A per-(campaign, source) grouping is the follow-up, with seat target and seat fill staying per campaign, since seats have no source.
   - **The application fee (D1).** `admission_campaigns.application_fee` is stored and shown, but nothing invoices it: no fee-finance invoice on submit, no payment gate before a decision (§11), `applications.application_fee_invoice_id` stays null, and campaign performance has no fee income (§13.2). The module doc marks §5.4, §7.1's fee branch, §11 and §13.2 deferred. The follow-up is the fee work: an invoice through fees-finance's services on submit, the gate in `draft_decision`, and an income column read from fees-finance.
   - **No lead score band in the lead pipeline (D4).** `leads.lead_score` stays null until AI-ADM-01 ships, so §13.3's score band is left out of the report and lists sort by follow-up date. It is a grouping column to add with the scorer.
   - **Campaign seat fill in the reports is campaign-wide.** A campus-scoped reader sees a school-wide campaign's `seats_filled` across every campus, as the campaign list shows it, because seats belong to the campaign. A per-campus seat target would need a per-campus split of `seats_target` first.

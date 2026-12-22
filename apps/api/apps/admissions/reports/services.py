@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 
 from django.db.models import (
     Avg,
+    Case,
     Count,
     Exists,
     Max,
@@ -26,6 +27,8 @@ from django.db.models import (
     Q,
     QuerySet,
     Subquery,
+    Value,
+    When,
 )
 from django.db.models.functions import Coalesce, TruncDate
 from django.utils import timezone
@@ -450,8 +453,14 @@ def _count_of(queryset: QuerySet) -> Coalesce:
     )
 
 
-def _latest(queryset: QuerySet, field: str, order: str) -> Subquery:
-    return Subquery(queryset.filter(application=OuterRef("pk")).order_by(order).values(field)[:1])
+def _first(queryset: QuerySet, field: str, *order) -> Subquery:
+    """``field`` of the application's first row in ``order``."""
+    return Subquery(queryset.filter(application=OuterRef("pk")).order_by(*order).values(field)[:1])
+
+
+def _preferring(**condition) -> Case:
+    """An ordering term that puts the rows matching ``condition`` first."""
+    return Case(When(**condition, then=Value(0)), default=Value(1))
 
 
 def application_register(
@@ -467,7 +476,9 @@ def application_register(
     interviews = Interview.objects.filter(deleted_at__isnull=True).exclude(
         status=InterviewStatus.RESCHEDULED
     )
+    completed_first = (_preferring(status=InterviewStatus.COMPLETED), "-scheduled_at")
     # The decision that stands: an approved one, else the draft awaiting approval.
+    standing_first = (_preferring(status=DecisionStatus.APPROVED), "-created_at")
     decisions = AdmissionDecision.objects.filter(
         deleted_at__isnull=True,
         status__in=[DecisionStatus.APPROVED, DecisionStatus.PENDING_APPROVAL],
@@ -484,11 +495,11 @@ def application_register(
             documents_rejected=_count_of(
                 documents.filter(verification_status=VerificationStatus.REJECTED)
             ),
-            interview_status=_latest(interviews, "status", "-scheduled_at"),
-            interview_score=_latest(interviews, "score", "-scheduled_at"),
-            decision_outcome=_latest(decisions, "decision", "-created_at"),
-            decision_status=_latest(decisions, "status", "-created_at"),
-            offer_expires_at=_latest(decisions, "offer_expires_at", "-created_at"),
+            interview_status=_first(interviews, "status", *completed_first),
+            interview_score=_first(interviews, "score", *completed_first),
+            decision_outcome=_first(decisions, "decision", *standing_first),
+            decision_status=_first(decisions, "status", *standing_first),
+            offer_expires_at=_first(decisions, "offer_expires_at", *standing_first),
         )
         .order_by("application_no", "pk")
         .values(

@@ -7731,6 +7731,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/admissions-exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A signed link to your finished report export
+         * @description `POST /reports/admissions-exports/{job_id}:download` — a finished export's file.
+         *
+         *     Only the requester's own job: the file holds the rows their record scope reads, which
+         *     another exporter's may not. Anyone else's job id is a 404.
+         */
+        post: operations["reports_admissions_export_download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/admissions-funnel": {
         parameters: {
             query?: never;
@@ -31249,6 +31272,34 @@ export interface operations {
         responses: {
             /** @description A job resource; poll GET /jobs/{id}. */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reports_admissions_export_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the export has not succeeded. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
