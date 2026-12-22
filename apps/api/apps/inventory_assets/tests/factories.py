@@ -26,6 +26,9 @@ from apps.inventory_assets.models import (
     StockAdjustmentKind,
     StockItem,
     StockMovementType,
+    StockRequest,
+    StockRequestItem,
+    StockRequestStatus,
     Supplier,
 )
 from apps.inventory_assets.stock_movements.services import post_movement
@@ -79,6 +82,7 @@ __all__ = [
     "staff_member",
     "stock_adjustment",
     "stock_item",
+    "stock_request",
     "supplier",
 ]
 
@@ -181,6 +185,31 @@ def stock_adjustment(tenant, **fields) -> StockAdjustment:
     }
     with tenant_context(tenant.id):
         return StockAdjustment.objects.create(tenant=tenant, **(values | fields))
+
+
+def stock_request(tenant, *, lines=None, **fields) -> StockRequest:
+    """A submitted request of a new staff member for 4 of 10, unless the fields say more.
+
+    ``lines`` is a list of (stock item, quantity). A decided status brings its decision.
+    """
+    if lines is None:
+        lines = [(stock_item(tenant, quantity=10), 4)]
+    if "campus" not in fields:
+        with tenant_context(tenant.id):
+            fields["campus"] = lines[0][0].campus
+    if "requested_by_staff" not in fields:
+        fields["requested_by_staff"] = staff_member(tenant, campus=fields["campus"])
+    if fields.get("status") in (StockRequestStatus.APPROVED, StockRequestStatus.REJECTED):
+        fields = {"decided_by": uuid.uuid4(), "decided_at": timezone.now()} | fields
+    if fields.get("status") == StockRequestStatus.REJECTED:
+        fields = {"decision_note": "Not this term"} | fields
+    with tenant_context(tenant.id):
+        request = StockRequest.objects.create(tenant=tenant, **fields)
+        for item, quantity in lines:
+            StockRequestItem.objects.create(
+                tenant=tenant, stock_request=request, stock_item=item, quantity=Decimal(quantity)
+            )
+    return request
 
 
 def staff_member(tenant, **fields) -> Staff:

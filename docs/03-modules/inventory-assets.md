@@ -1,9 +1,9 @@
 # Module: Inventory & Asset Management
 
 > **Agent Context** — Load this block first.
-> **Summary:** Tracks everything the school owns and consumes: fixed **assets** (tagged equipment with assignment and maintenance history), consumable **stock** (quantities via an auditable movement ledger), **suppliers**, and **purchase orders** with approval and receiving. Assets can be assigned to staff or rooms; supplier invoices and maintenance costs go to finance as submitted expenses. **Built so far: settings, suppliers, asset categories, and the asset register with custody, disposal, maintenance, and each staff member's own items with fault reports, asset import, labels and the daily notices, and stock items with their movement ledger (§20); everything else here is planned.** Business value: no untracked school property, no stock-outs, and procurement with a paper trail.
+> **Summary:** Tracks everything the school owns and consumes: fixed **assets** (tagged equipment with assignment and maintenance history), consumable **stock** (quantities via an auditable movement ledger), **suppliers**, and **purchase orders** with approval and receiving. Assets can be assigned to staff or rooms; supplier invoices and maintenance costs go to finance as submitted expenses. **Built so far: settings, suppliers, asset categories, and the asset register with custody, disposal, maintenance, and each staff member's own items with fault reports, asset import, labels and the daily notices, and stock items with their movement ledger, adjustments and staff requests (§20); everything else here is planned.** Business value: no untracked school property, no stock-outs, and procurement with a paper trail.
 > **Co-load with:** `../02-architecture/auth-and-rbac.md` · `../05-database/entities/library-transport-inventory.md` · `fees-finance.md`
-> **Owns entities:** suppliers, asset_categories, assets, asset_assignments, asset_maintenance, stock_items, stock_movements, stock_adjustments, purchase_orders, purchase_order_items (planned additions: stock_requests, stock_request_items, stock_audits, stock_audit_items, purchase_receipts, purchase_receipt_items, purchase_invoices)
+> **Owns entities:** suppliers, asset_categories, assets, asset_assignments, asset_maintenance, stock_items, stock_movements, stock_adjustments, stock_requests, stock_request_items, purchase_orders, purchase_order_items (planned additions: stock_audits, stock_audit_items, purchase_receipts, purchase_receipt_items, purchase_invoices)
 > **Depends on modules:** fees-finance, staff-management, school-organization, communication
 
 ## 1. Purpose
@@ -29,7 +29,7 @@ This module gives the school a single register of physical property and consumab
 
 ## 4. Permissions
 
-Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/auth-and-rbac.md). Module-specific action verbs declared here: `assign`, `receive`, `adjust`, `dispose`, `report-fault`.
+Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/auth-and-rbac.md). Module-specific action verbs declared here: `assign`, `receive`, `adjust`, `dispose`, `fulfil`, `report-fault`.
 
 | Permission key | Description | Default roles |
 | -------------- | ----------- | ------------- |
@@ -47,9 +47,9 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `inventory.custody.report-fault` | Report a fault on an asset assigned to me | all staff (own only) |
 | `inventory.stock-movement.view` | Stock ledger | `store_keeper`, `school_admin` |
 | `inventory.stock-adjustment.view/approve` | Adjustments and write-offs awaiting a decision | view: `store_keeper`, `school_admin`, `school_owner`; approve: `school_admin`, `school_owner` |
-| `inventory.stock-request.view/create` | Consumable requests and the item list they are made from | all staff (own only) |
-| `inventory.stock-request.fulfil` | Issue against a request | `store_keeper` |
-| `inventory.stock-request.approve` | Approve a request, when the school requires it | `school_admin` |
+| `inventory.stock-request.view/create` | Own consumable requests, and the catalog they are made from; `create` also cancels | all staff (own only) |
+| `inventory.stock-request.fulfil` | See the requests of a campus and issue against them | `store_keeper` |
+| `inventory.stock-request.approve` | See the requests of a campus and approve or reject them | `school_admin` |
 | `inventory.stock-audit.view/create/update` | Physical count sessions | `store_keeper` (view also `school_admin`) |
 | `inventory.insight.view` | Reorder and repair insights | `store_keeper`, `school_admin` |
 | `inventory.purchase-order.view/create/update` | Draft and manage POs | `store_keeper` |
@@ -62,9 +62,11 @@ every role that approves or disposes, so an approver can open what they decide o
 
 **Registered today:** `inventory.setting.*`, `inventory.supplier.*`, `inventory.asset-category.*`,
 `inventory.asset.view/create/update/assign/dispose/import`, `inventory.maintenance.*`,
-`inventory.custody.*`, `inventory.stock-item.*`, `inventory.stock-movement.*` and
-`inventory.stock-adjustment.*`. Each other key is registered in the pull request that adds its first
-endpoint. The custody keys reach only the caller's own items, whatever scope the role is given.
+`inventory.custody.*`, `inventory.stock-item.*`, `inventory.stock-movement.*`,
+`inventory.stock-adjustment.*` and `inventory.stock-request.*`. Each other key is registered in the
+pull request that adds its first endpoint. The custody keys reach only the caller's own items,
+whatever scope the role is given. `inventory.stock-request.view` shows only the caller's own
+requests, also at `all` scope; `fulfil` and `approve` add the requests their own scope reaches.
 
 ## 5. Main Features
 
@@ -110,7 +112,7 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 
 **Asset assignment/return:** staff/room selected → open `asset_assignments` row, asset `assigned` → on return: condition check → damaged items branch to maintenance or write-off approval → asset `in_store`.
 
-**Stock issue:** requester (any staff role) submits request → `store_keeper` issues → `issue_out` movement with recipient reference → balance decremented → reorder alert when balance ≤ reorder level.
+**Stock issue:** requester (any staff role) submits request → `school_admin` approves, when the school requires it → `store_keeper` issues all or part → one `issue_out` movement per item, naming the recipient → balance decremented → reorder alert when balance ≤ reorder level. States: `submitted → approved → partially_issued → issued`, or `rejected` or `canceled`. Without approval, `submitted` goes straight to `partially_issued` or `issued`.
 
 ## 8. User Journeys
 
@@ -138,6 +140,7 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 - A fault report needs a description (up to 1,000 characters) and an asset the caller holds. It is refused while the asset has an open fault report or work in progress.
 - A stock item's campus never changes, and its unit is fixed once it has a movement. Its balance and average cost are read-only; opening quantity and unit cost are accepted on create only.
 - Stock issue cannot drive balance negative (hard block); adjustments and write-offs need a reason and the approval of a user other than the requester, a write-off must reduce stock, and a rejection needs a note; every movement row is immutable once posted (corrections are counter-movements).
+- A stock request is always for the caller's own staff record. It lists 1 to 100 items, each once, all active and on the request's campus; an item that is unknown, inactive or on another campus gets one message. The quantity issued never exceeds the quantity requested. The requester cannot decide their own request, a rejection needs a note, and only the requester can cancel, before the first issue.
 - PO approval tiers by amount are tenant-configured; receiving quantity per line ≤ ordered quantity; each supplier invoice has at most one live finance expense ([ADR-0046](../decisions/0046-module-expenses.md)).
 - Amounts are in the tenant's configured currency ([`multi-tenancy.md`](../02-architecture/multi-tenancy.md) §5); no currency assumed.
 - Cross-module references (staff, rooms, expense categories) re-validated against the tenant.
@@ -149,6 +152,10 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 | Stock reaches its reorder level | Holders of `inventory.stock-movement.view` whose scope reaches the item's campus | in-app, email | `inventory.stock-reorder-alert` |
 | Stock adjustment or write-off requested | Holders of `inventory.stock-adjustment.approve` whose scope reaches the item's campus, except the requester | in-app, email | `inventory.stock-adjustment-request` |
 | Stock adjustment or write-off approved / rejected | Requester | in-app, push | `inventory.stock-adjustment-decision` |
+| Stock request submitted, approval required | Holders of `inventory.stock-request.approve` whose scope reaches the request's campus, except the requester | in-app, email | `inventory.stock-request-submitted` |
+| Stock request ready to issue (submitted without approval, or approved) | Holders of `inventory.stock-request.fulfil` whose scope reaches the request's campus, except the requester | in-app, email | `inventory.stock-request-to-issue` |
+| Stock request approved / rejected | Requester | in-app, push | `inventory.stock-request-decision` |
+| Stock request issued, in part or in full | Requester | in-app, push | `inventory.stock-request-issued` |
 | PO pending approval / approved / rejected | Approver / `store_keeper` | in-app, email | `inventory.po-approval-request`, `inventory.po-decision` |
 | Asset assigned | Holder | in-app, push | `inventory.asset-assignment` |
 | Return overdue | Holder with an account; holders of `inventory.asset.assign` whose scope reaches the asset's campus | in-app, push | `inventory.asset-overdue-return` |
@@ -162,6 +169,9 @@ which carries the asset tag, not the reporter or the description. Push is record
 it has an adapter.
 
 The stock adjustment notices give the item and the change, and name nobody.
+
+The stock request notices give the campus, the number of items or the new status, and name nobody.
+Canceling a request sends none.
 
 The warranty, overdue return and maintenance due notices are built too. A daily task sends them at
 5:50, by the school's own date, as one digest per campus or per holder: a count and up to ten tags,
@@ -209,7 +219,7 @@ Owned tables (tenant-scoped, RLS; column specs in [`entities/library-transport-i
 - `stock_requests` / `stock_request_items` — staff requests for consumables.
 - `stock_audits` / `stock_audit_items` — physical count sessions and counted quantities.
 
-Only `suppliers`, `asset_categories`, `assets`, `asset_assignments`, `asset_maintenance`, `stock_items` and `stock_movements` exist today; the others arrive with their pull requests (§20).
+Only `suppliers`, `asset_categories`, `assets`, `asset_assignments`, `asset_maintenance`, `stock_items`, `stock_movements`, `stock_adjustments`, `stock_requests` and `stock_request_items` exist today; the others arrive with their pull requests (§20).
 
 Related but not owned: `expenses`, `expense_categories`, `budgets` ([`entities/finance.md`](../05-database/entities/finance.md)); `rooms` ([`entities/academics.md`](../05-database/entities/academics.md)); `staff` ([`entities/people.md`](../05-database/entities/people.md)).
 
@@ -241,10 +251,14 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `POST /api/v1/stock-movements:transfer` — `from_item_id`, `to_item_id`, `quantity`, `reason`; 201 with the `outgoing` and `incoming` movements
 - `GET/POST /api/v1/stock-adjustments` — `stock_item_id`, `kind`, `quantity_delta` (signed), `reason`; filters: `status`, `kind`, `stock_item_id`, `campus_id`, `search`
 - `POST /api/v1/stock-adjustments/{id}:approve` · `:reject` (with a `decision_note`) — accepted only while `pending`, so a repeat is refused with 422 and posts no second movement
+- `GET /api/v1/stock-catalog` — active items a staff member can request: `id`, `name`, `unit`, `campus_id`, never a quantity or cost; filters: `campus_id`, `search` (name)
+- `GET/POST /api/v1/stock-requests` — `campus_id`, `needed_by`, `purpose`, `items` (`[{item_id, quantity}]`); filters: `status`, `campus_id`; ordering: `created_at`, `needed_by`
+- `POST /api/v1/stock-requests/{id}:approve` · `:reject` (with a `decision_note`) · `:cancel` — a repeat is refused with 422
+- `POST /api/v1/stock-requests/{id}:issue` — `items` (`[{item_id, quantity}]`); every line is issued or none is
 
-Both stock movement `POST` routes require an `Idempotency-Key` of up to 64 characters. A repeat
-answers 201 with the first movement; the same key with other values answers 422
-`idempotency_key_reused`.
+Both stock movement `POST` routes and `:issue` require an `Idempotency-Key` of up to 64 characters.
+A repeat answers with the first result (201 for a movement, 200 for an issue) and posts nothing; the
+same key with other values answers 422 `idempotency_key_reused`.
 
 **Planned:**
 
@@ -303,6 +317,7 @@ The app is `apps/api/apps/inventory_assets`, with one package per resource
 | Stock items (`stock_items/`) | One row per item per campus. Campus must be active and within the caller's scope when chosen. Opening quantity and unit cost are posted as an adjustment with the reason "Opening balance". No delete: an item is made inactive. An inactive item takes no purchase or incoming transfer, but what it still holds can be issued, returned, adjusted, written off or transferred out |
 | Stock movements (`stock_movements/`) | The ledger and its only writer ([ADR-0048](../decisions/0048-stock-ledger.md)). Other modules call `post_movement`, `issue_stock` or `transfer_stock` from `services.py`, or `record_posting` and `record_transfer` when they pass a `request_key`; the caller audits. An issue may name a staff member who has not left; a return may name one who has. A transfer needs the same SKU, ignoring case, and the same unit, and is refused for a blank SKU or an inactive destination item or campus. An item that is unknown, or out of the caller's scope, gets one message with 422. The reorder notice is sent when a movement takes the balance from above the level to it or below, and a notice that fails does not undo the movement |
 | Stock adjustments (`stock_adjustments/`) | A request moves nothing, reserves no stock and does not check the balance; an item may have several pending, and may be inactive. Approval by another user posts one `adjustment` or `write_off` movement, whose `reference` is the request's id. When the stock is too low by then, the approval is refused with 422 and the request stays pending. Decisions lock the request, then its item. Other modules call `request_adjustment` from `services.py`; the caller checks scope and audits |
+| Stock requests (`stock_requests/`) | A request reserves no stock. The approval setting is read when an issue is attempted, not when the request was made: turning it off lets the store issue what was waiting, and an approved request stays issuable when it is turned on. An approver can decide a `submitted` request whatever the setting. With approval off, a keeper cannot decline a request; only an approver or the requester can close it. A partly issued request that nobody will complete stays open. An issue locks the requester's staff row, the request, then its items by id, and posts one `issue_out` movement per line whose `reference` is the request's id. A repeated `Idempotency-Key` is answered before the status is checked, and writes no audit entry and no notice. Low stock is the ledger's refusal, named by line. Nothing can be issued to a requester who left the school. The requester comes from the caller's account, so a user without a staff record gets 422. Reading uses `own_or_wider_scope` in `core/rbac/permissions.py` |
 
 `numbering.py` allocates asset tags; purchase orders will use it too. `references.py` resolves the
 campus and category ids that assets and stock items accept.
@@ -341,7 +356,7 @@ R8 for `/suppliers` and the filter in R9 hold today; the others describe planned
 | A | App, settings, suppliers, asset categories, finance service | In progress |
 | B | Asset register, custody, disposal | In progress |
 | C | Maintenance, my items, fault reports, import, labels, daily notices | Built, not merged |
-| D | Stock items, movements, adjustments, requests, audits | In progress: items, movements and adjustments built |
+| D | Stock items, movements, adjustments, requests, audits | In progress: items, movements, adjustments and requests built |
 | E | Purchase orders, receipts, invoices | Planned |
 | F | Reports and insights | Planned |
 | G–I | Dashboard screens | Planned |

@@ -17,6 +17,7 @@ from apps.inventory_assets.models import (
     StockAdjustment,
     StockItem,
     StockMovement,
+    StockRequest,
 )
 from apps.inventory_assets.stock_movements.services import post_movement
 from apps.inventory_assets.tests.factories import (
@@ -45,6 +46,8 @@ STOCK_ITEMS_URL = "/api/v1/stock-items"
 STOCK_MOVEMENTS_URL = "/api/v1/stock-movements"
 STOCK_TRANSFER_URL = f"{STOCK_MOVEMENTS_URL}:transfer"
 STOCK_ADJUSTMENTS_URL = "/api/v1/stock-adjustments"
+STOCK_REQUESTS_URL = "/api/v1/stock-requests"
+STOCK_CATALOG_URL = "/api/v1/stock-catalog"
 
 
 class InventoryAPITestCase(APITestCase):
@@ -198,3 +201,33 @@ class StockTestCase(InventoryAPITestCase):
     def stored_adjustment(self, row: StockAdjustment) -> StockAdjustment:
         with tenant_context(self.tenant.id):
             return StockAdjustment.objects.get(pk=row.pk)
+
+    def request_stock(self, lines, *, campus_id=None, **body):
+        """`POST /stock-requests` for ``lines``, a list of (stock item, quantity)."""
+        body = {
+            "campus_id": str(campus_id or self.campus.pk),
+            "items": self.line_bodies(lines),
+        } | body
+        return self.client.post(STOCK_REQUESTS_URL, body, format="json")
+
+    def change_request(self, row: StockRequest, action: str, **body):
+        """`POST /stock-requests/{id}:{action}`, for every action but `issue`."""
+        url = f"{STOCK_REQUESTS_URL}/{row.pk}:{action}"
+        return self.client.post(url, body, format="json")
+
+    def issue(self, row: StockRequest, lines, *, key: str | None = None):
+        """`POST /stock-requests/{id}:issue`."""
+        url = f"{STOCK_REQUESTS_URL}/{row.pk}:issue"
+        return self.send(url, {"items": self.line_bodies(lines)}, key=key)
+
+    def line_bodies(self, lines) -> list[dict]:
+        return [{"item_id": str(item.pk), "quantity": str(quantity)} for item, quantity in lines]
+
+    def stored_request(self, row: StockRequest) -> StockRequest:
+        with tenant_context(self.tenant.id):
+            return StockRequest.objects.get(pk=row.pk)
+
+    def issued(self, row: StockRequest) -> dict[uuid.UUID, Decimal]:
+        """How much of each stock item the request has had handed over."""
+        with tenant_context(self.tenant.id):
+            return dict(row.items.values_list("stock_item_id", "issued_quantity"))

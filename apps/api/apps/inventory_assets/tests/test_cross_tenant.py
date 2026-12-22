@@ -21,8 +21,10 @@ from apps.inventory_assets.tests.base import (
     MY_ASSETS_URL,
     SETTINGS_URL,
     STOCK_ADJUSTMENTS_URL,
+    STOCK_CATALOG_URL,
     STOCK_ITEMS_URL,
     STOCK_MOVEMENTS_URL,
+    STOCK_REQUESTS_URL,
     SUPPLIERS_URL,
     AssetTestCase,
     InventoryAPITestCase,
@@ -45,6 +47,7 @@ from apps.inventory_assets.tests.factories import (
     staff_member,
     stock_adjustment,
     stock_item,
+    stock_request,
     supplier,
 )
 from core.files.tests.factories import FileFactory
@@ -467,6 +470,54 @@ class StockCrossTenantTests(StockTestCase):
             theirs.refresh_from_db()
         self.assertEqual(theirs.status, "pending")
         self.assert_theirs_unchanged()
+
+    def test_the_other_schools_requests_are_not_found(self) -> None:
+        me = staff_member(self.tenant, user_id=self.user.pk)
+        # Raised by a staff record with the caller's own user id: only the school differs.
+        theirs = stock_request(
+            self.other,
+            lines=[(self.theirs, 1)],
+            requested_by_staff=staff_member(self.other, user_id=self.user.pk),
+        )
+        attempts = {
+            "retrieve": lambda row, item: self.client.get(f"{STOCK_REQUESTS_URL}/{row.pk}"),
+            "approve": lambda row, item: self.change_request(row, "approve"),
+            "reject": lambda row, item: self.change_request(row, "reject", decision_note="No"),
+            "issue": lambda row, item: self.issue(row, [(item, 1)]),
+            "cancel": lambda row, item: self.change_request(row, "cancel"),
+        }
+        mine = []
+        for name, send in attempts.items():
+            with self.subTest(name):
+                fields = {"requested_by_staff": me} if name == "cancel" else {}
+                own = stock_request(self.tenant, lines=[(self.mine, 1)], **fields)
+                mine.append(str(own.pk))
+                self.assertEqual(send(theirs, self.theirs).status_code, 404)
+                self.assertEqual(send(own, self.mine).status_code, 200)
+
+        listed = self.client.get(STOCK_REQUESTS_URL).json()["data"]
+        self.assertEqual({row["id"] for row in listed}, set(mine))
+        with tenant_context(self.other.id):
+            theirs.refresh_from_db()
+        self.assertEqual(theirs.status, "submitted")
+        self.assert_theirs_unchanged()
+
+    def test_a_request_cannot_name_the_other_schools_records(self) -> None:
+        staff_member(self.tenant, user_id=self.user.pk)
+        here, there = self.mine.campus_id, self.theirs.campus_id
+
+        by_item = self.request_stock([(self.theirs, 1)], campus_id=here)
+        self.assert_refused(by_item, "items.0.item_id")
+        by_campus = self.request_stock([(self.theirs, 1)], campus_id=there)
+        self.assert_refused(by_campus, "campus_id")
+
+        accepted = self.request_stock([(self.mine, 1)], campus_id=here)
+        self.assertEqual(accepted.status_code, 201, accepted.content)
+
+    def test_the_catalog_holds_only_this_schools_items(self) -> None:
+        listed = self.client.get(STOCK_CATALOG_URL).json()["data"]
+
+        self.assertEqual([row["id"] for row in listed], [str(self.mine.pk)])
 
     def test_a_stock_item_cannot_name_the_other_schools_records(self) -> None:
         for field, make in (("campus_id", campus), ("asset_category_id", asset_category)):

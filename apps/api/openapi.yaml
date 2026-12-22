@@ -22146,6 +22146,51 @@ paths:
           description: ''
         '422':
           description: Already decided, or requested by the caller.
+  /api/v1/stock-catalog:
+    get:
+      operationId: stock_catalog_list
+      description: The stock items a staff member can request.
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - stock-catalog
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockCatalogItemList'
+          description: ''
   /api/v1/stock-items:
     get:
       operationId: stock_items_list
@@ -22456,6 +22501,259 @@ paths:
           description: ''
         '422':
           description: Not enough stock, items that do not match, or a reused key.
+  /api/v1/stock-requests:
+    get:
+      operationId: stock_requests_list
+      description: 'Requests for consumables: staff read their own, the store and
+        approvers a campus''s.'
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - approved
+          - canceled
+          - issued
+          - partially_issued
+          - rejected
+          - submitted
+        description: |-
+          * `submitted` - Submitted
+          * `approved` - Approved
+          * `rejected` - Rejected
+          * `partially_issued` - Partially issued
+          * `issued` - Issued
+          * `canceled` - Canceled
+      tags:
+      - stock-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockRequestList'
+          description: ''
+    post:
+      operationId: stock_requests_create
+      description: '`POST /stock-requests` — for the caller''s own staff record; reserves
+        no stock.'
+      summary: Request stock
+      tags:
+      - stock-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockRequestCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockRequestCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockRequestCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockRequest'
+          description: ''
+        '422':
+          description: The caller has no staff record, or a campus or item that cannot
+            be used.
+  /api/v1/stock-requests/{id}:
+    get:
+      operationId: stock_requests_retrieve
+      description: 'Requests for consumables: staff read their own, the store and
+        approvers a campus''s.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this stock request.
+        required: true
+      tags:
+      - stock-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockRequest'
+          description: ''
+  /api/v1/stock-requests/{id}:approve:
+    post:
+      operationId: stock_requests_:approve_create
+      description: '`POST /stock-requests/{id}:approve` — lets the store issue it.'
+      summary: Approve a stock request
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockRequest'
+          description: ''
+        '422':
+          description: Not waiting for a decision, or the caller's own.
+  /api/v1/stock-requests/{id}:cancel:
+    post:
+      operationId: stock_requests_:cancel_create
+      description: '`POST /stock-requests/{id}:cancel` — by the requester, before
+        the first issue.'
+      summary: Cancel your own stock request
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-requests
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockRequest'
+          description: ''
+        '422':
+          description: Already issued in part, or closed.
+  /api/v1/stock-requests/{id}:issue:
+    post:
+      operationId: stock_requests_:issue_create
+      description: '`POST /stock-requests/{id}:issue` — hands over every listed line,
+        or none.'
+      summary: Issue items of a stock request
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A retry with the same key and body returns the first answer and
+          posts nothing.
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockRequestIssue'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockRequestIssue'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockRequestIssue'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockRequest'
+          description: ''
+        '422':
+          description: Not ready to issue, more than remains or is in stock, or a
+            key already used for another issue.
+  /api/v1/stock-requests/{id}:reject:
+    post:
+      operationId: stock_requests_:reject_create
+      description: '`POST /stock-requests/{id}:reject` — closes it with a reason.'
+      summary: Reject a stock request
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-requests
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockRequestReject'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockRequestReject'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockRequestReject'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockRequest'
+          description: ''
+        '422':
+          description: Not waiting for a decision, or the caller's own.
   /api/v1/student-attendance:
     get:
       operationId: student_attendance_list
@@ -38654,6 +38952,27 @@ components:
                   type: integer
                 total_pages:
                   type: integer
+    PaginatedStockCatalogItemList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockCatalogItem'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedStockItemList:
       type: object
       properties:
@@ -38682,6 +39001,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StockMovement'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedStockRequestList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockRequest'
         meta:
           type: object
           properties:
@@ -48033,6 +48373,31 @@ components:
         * `pending` - Pending
         * `approved` - Approved
         * `rejected` - Rejected
+    StockCatalogItem:
+      type: object
+      description: 'What any staff member may see of a stock item: no quantity, cost,
+        SKU or reorder data.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+          description: For example pcs, box, ream or liter.
+        campus_id:
+          type: string
+          format: uuid
+          readOnly: true
+      required:
+      - campus_id
+      - id
+      - name
+      - unit
     StockItem:
       type: object
       properties:
@@ -48260,6 +48625,172 @@ components:
         * `transfer_in` - Transfer in
         * `transfer_out` - Transfer out
         * `write_off` - Write off
+    StockRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        requested_by_staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+        requested_by_staff_name:
+          type: string
+          readOnly: true
+        campus_id:
+          type: string
+          format: uuid
+          readOnly: true
+        campus_name:
+          type: string
+          readOnly: true
+        needed_by:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        purpose:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StockRequestStatusEnum'
+          readOnly: true
+        decided_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id).
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        decision_note:
+          type: string
+          readOnly: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockRequestItem'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - campus_id
+      - campus_name
+      - created_at
+      - decided_at
+      - decided_by
+      - decision_note
+      - id
+      - items
+      - needed_by
+      - purpose
+      - requested_by_staff_id
+      - requested_by_staff_name
+      - status
+    StockRequestCreate:
+      type: object
+      properties:
+        campus_id:
+          type: string
+          format: uuid
+        needed_by:
+          type: string
+          format: date
+          nullable: true
+        purpose:
+          type: string
+          maxLength: 500
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockRequestLine'
+      required:
+      - campus_id
+      - items
+    StockRequestIssue:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockRequestLine'
+      required:
+      - items
+    StockRequestItem:
+      type: object
+      properties:
+        item_id:
+          type: string
+          format: uuid
+          readOnly: true
+        item_name:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        issued_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - issued_quantity
+      - item_id
+      - item_name
+      - quantity
+      - unit
+    StockRequestLine:
+      type: object
+      properties:
+        item_id:
+          type: string
+          format: uuid
+          description: A stock item.
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - item_id
+      - quantity
+    StockRequestReject:
+      type: object
+      properties:
+        decision_note:
+          type: string
+          maxLength: 500
+      required:
+      - decision_note
+    StockRequestStatusEnum:
+      enum:
+      - submitted
+      - approved
+      - rejected
+      - partially_issued
+      - issued
+      - canceled
+      type: string
+      description: |-
+        * `submitted` - Submitted
+        * `approved` - Approved
+        * `rejected` - Rejected
+        * `partially_issued` - Partially issued
+        * `issued` - Issued
+        * `canceled` - Canceled
     StockTransfer:
       type: object
       properties:

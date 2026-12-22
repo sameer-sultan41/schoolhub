@@ -2940,6 +2940,15 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Moving HR's callers to the shared scope helper.** `scope_reaches_campus` in
   `core/rbac/permissions.py` follows the rule in HR leave's `leave_requests/eligibility.py`. HR's
   own copy moves over once both are on `main`.
+- **HR leave on the shared own-or-campus reader.** `own_or_wider_scope` in `core/rbac/permissions.py`
+  gives stock requests the rule HR leave's `leave_balances/viewset.py` writes by hand. HR can adopt
+  it once both are on `main`.
+- **Declining a stock request without an approver.** While a school has approval off, a store keeper
+  cannot decline a request. An approver can reject it, or the requester can cancel it.
+- **Closing a partly issued stock request.** One that nobody will complete stays `partially_issued`.
+  Purchase orders will have `closed_short` for the same case.
+- **The stock catalog for `assigned` and `own` roles.** These scopes reach no campus, so such a staff
+  member sees an empty catalog and cannot submit a request. Give the role `all` or `campus` scope.
 - **Suppliers in the asset import.** The file has no supplier column; the supplier is chosen on the
   asset afterwards.
 - **Removing the "Store - Admin" demo menu.** It goes when the inventory screens replace it.

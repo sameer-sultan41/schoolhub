@@ -10379,6 +10379,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The stock items a staff member can request. */
+        get: operations["stock_catalog_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-items": {
         parameters: {
             query?: never;
@@ -10450,6 +10467,124 @@ export interface paths {
          * @description `POST /stock-movements:transfer` — out of one campus's item, into another's.
          */
         post: operations["stock_movements:transfer_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requests for consumables: staff read their own, the store and approvers a campus's. */
+        get: operations["stock_requests_list"];
+        put?: never;
+        /**
+         * Request stock
+         * @description `POST /stock-requests` — for the caller's own staff record; reserves no stock.
+         */
+        post: operations["stock_requests_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requests for consumables: staff read their own, the store and approvers a campus's. */
+        get: operations["stock_requests_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-requests/{id}:approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a stock request
+         * @description `POST /stock-requests/{id}:approve` — lets the store issue it.
+         */
+        post: operations["stock_requests_:approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-requests/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel your own stock request
+         * @description `POST /stock-requests/{id}:cancel` — by the requester, before the first issue.
+         */
+        post: operations["stock_requests_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-requests/{id}:issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue items of a stock request
+         * @description `POST /stock-requests/{id}:issue` — hands over every listed line, or none.
+         */
+        post: operations["stock_requests_:issue_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-requests/{id}:reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a stock request
+         * @description `POST /stock-requests/{id}:reject` — closes it with a reason.
+         */
+        post: operations["stock_requests_:reject_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17966,6 +18101,17 @@ export interface components {
                 };
             };
         };
+        PaginatedStockCatalogItemList: {
+            data?: components["schemas"]["StockCatalogItem"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedStockItemList: {
             data?: components["schemas"]["StockItem"][];
             meta?: {
@@ -17979,6 +18125,17 @@ export interface components {
         };
         PaginatedStockMovementList: {
             data?: components["schemas"]["StockMovement"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedStockRequestList: {
+            data?: components["schemas"]["StockRequest"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -22417,6 +22574,16 @@ export interface components {
          * @enum {string}
          */
         StockAdjustmentStatusEnum: "pending" | "approved" | "rejected";
+        /** @description What any staff member may see of a stock item: no quantity, cost, SKU or reorder data. */
+        StockCatalogItem: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            /** @description For example pcs, box, ream or liter. */
+            readonly unit: string;
+            /** Format: uuid */
+            readonly campus_id: string;
+        };
         StockItem: {
             /** Format: uuid */
             readonly id: string;
@@ -22525,6 +22692,74 @@ export interface components {
          * @enum {string}
          */
         StockMovementMovementTypeEnum: "purchase_in" | "issue_out" | "return_in" | "adjustment" | "transfer_in" | "transfer_out" | "write_off";
+        StockRequest: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly requested_by_staff_id: string;
+            readonly requested_by_staff_name: string;
+            /** Format: uuid */
+            readonly campus_id: string;
+            readonly campus_name: string;
+            /** Format: date */
+            readonly needed_by: string | null;
+            readonly purpose: string;
+            readonly status: components["schemas"]["StockRequestStatusEnum"];
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly decided_by: string | null;
+            /** Format: date-time */
+            readonly decided_at: string | null;
+            readonly decision_note: string;
+            readonly items: components["schemas"]["StockRequestItem"][];
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        StockRequestCreate: {
+            /** Format: uuid */
+            campus_id: string;
+            /** Format: date */
+            needed_by?: string | null;
+            purpose?: string;
+            items: components["schemas"]["StockRequestLine"][];
+        };
+        StockRequestIssue: {
+            items: components["schemas"]["StockRequestLine"][];
+        };
+        StockRequestItem: {
+            /** Format: uuid */
+            readonly item_id: string;
+            readonly item_name: string;
+            readonly unit: string;
+            /** Format: decimal */
+            readonly quantity: string;
+            /** Format: decimal */
+            readonly issued_quantity: string;
+        };
+        StockRequestLine: {
+            /**
+             * Format: uuid
+             * @description A stock item.
+             */
+            item_id: string;
+            /** Format: decimal */
+            quantity: string;
+        };
+        StockRequestReject: {
+            decision_note: string;
+        };
+        /**
+         * @description * `submitted` - Submitted
+         *     * `approved` - Approved
+         *     * `rejected` - Rejected
+         *     * `partially_issued` - Partially issued
+         *     * `issued` - Issued
+         *     * `canceled` - Canceled
+         * @enum {string}
+         */
+        StockRequestStatusEnum: "submitted" | "approved" | "rejected" | "partially_issued" | "issued" | "canceled";
         StockTransfer: {
             /** Format: uuid */
             from_item_id: string;
@@ -39717,6 +39952,35 @@ export interface operations {
             };
         };
     };
+    stock_catalog_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStockCatalogItemList"];
+                };
+            };
+        };
+    };
     stock_items_list: {
         parameters: {
             query?: {
@@ -39935,6 +40199,225 @@ export interface operations {
                 };
             };
             /** @description Not enough stock, items that do not match, or a reused key. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stock_requests_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `submitted` - Submitted
+                 *     * `approved` - Approved
+                 *     * `rejected` - Rejected
+                 *     * `partially_issued` - Partially issued
+                 *     * `issued` - Issued
+                 *     * `canceled` - Canceled
+                 */
+                status?: "approved" | "canceled" | "issued" | "partially_issued" | "rejected" | "submitted";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStockRequestList"];
+                };
+            };
+        };
+    };
+    stock_requests_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockRequestCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["StockRequestCreate"];
+                "multipart/form-data": components["schemas"]["StockRequestCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequest"];
+                };
+            };
+            /** @description The caller has no staff record, or a campus or item that cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stock_requests_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this stock request. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequest"];
+                };
+            };
+        };
+    };
+    "stock_requests_:approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequest"];
+                };
+            };
+            /** @description Not waiting for a decision, or the caller's own. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "stock_requests_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequest"];
+                };
+            };
+            /** @description Already issued in part, or closed. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "stock_requests_:issue_create": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A retry with the same key and body returns the first answer and posts nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockRequestIssue"];
+                "application/x-www-form-urlencoded": components["schemas"]["StockRequestIssue"];
+                "multipart/form-data": components["schemas"]["StockRequestIssue"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequest"];
+                };
+            };
+            /** @description Not ready to issue, more than remains or is in stock, or a key already used for another issue. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "stock_requests_:reject_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockRequestReject"];
+                "application/x-www-form-urlencoded": components["schemas"]["StockRequestReject"];
+                "multipart/form-data": components["schemas"]["StockRequestReject"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockRequest"];
+                };
+            };
+            /** @description Not waiting for a decision, or the caller's own. */
             422: {
                 headers: {
                     [name: string]: unknown;

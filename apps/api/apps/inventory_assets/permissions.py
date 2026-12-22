@@ -99,3 +99,21 @@ registry.register(
 registry.register(
     "inventory.custody.report-fault", "Report a fault on an asset assigned to yourself.", ALL_STAFF
 )
+registry.register(
+    "inventory.stock-request.view",
+    "View the stock catalog and your own stock requests.",
+    ALL_STAFF,
+)
+registry.register(
+    "inventory.stock-request.create", "Request stock and cancel your own request.", ALL_STAFF
+)
+registry.register(
+    "inventory.stock-request.fulfil",
+    "View the stock requests of a campus and issue their items.",
+    ("store_keeper",),
+)
+registry.register(
+    "inventory.stock-request.approve",
+    "View the stock requests of a campus and approve or reject them.",
+    ("school_admin",),
+)

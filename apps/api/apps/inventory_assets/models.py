@@ -593,3 +593,110 @@ class StockAdjustment(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.stock_item_id} {self.kind} {self.quantity_delta} {self.status}"
+
+
+class StockRequestStatus(models.TextChoices):
+    SUBMITTED = "submitted", "Submitted"
+    APPROVED = "approved", "Approved"
+    REJECTED = "rejected", "Rejected"
+    PARTIALLY_ISSUED = "partially_issued", "Partially issued"
+    ISSUED = "issued", "Issued"
+    CANCELED = "canceled", "Canceled"
+
+
+class StockRequest(TenantOwnedModel):
+    """A staff member's request for consumables from the store of one campus."""
+
+    requested_by_staff = models.ForeignKey(
+        "staff_management.Staff", on_delete=models.PROTECT, related_name="+"
+    )
+    campus = models.ForeignKey(
+        "school_organization.Campus", on_delete=models.PROTECT, related_name="+"
+    )
+    needed_by = models.DateField(null=True, blank=True)
+    purpose = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=20, choices=StockRequestStatus.choices, default=StockRequestStatus.SUBMITTED
+    )
+    decided_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "stock_requests"
+        ordering = ["-created_at", "id"]
+        constraints = [
+            # Issued and canceled requests carry a decision only if the school required one.
+            models.CheckConstraint(
+                condition=models.Q(
+                    status__in=[
+                        StockRequestStatus.SUBMITTED,
+                        StockRequestStatus.PARTIALLY_ISSUED,
+                        StockRequestStatus.ISSUED,
+                        StockRequestStatus.CANCELED,
+                    ],
+                    decided_by__isnull=True,
+                    decided_at__isnull=True,
+                    decision_note="",
+                )
+                | models.Q(
+                    status__in=[
+                        StockRequestStatus.APPROVED,
+                        StockRequestStatus.PARTIALLY_ISSUED,
+                        StockRequestStatus.ISSUED,
+                        StockRequestStatus.CANCELED,
+                    ],
+                    decided_by__isnull=False,
+                    decided_at__isnull=False,
+                    decision_note="",
+                )
+                | models.Q(
+                    status=StockRequestStatus.REJECTED,
+                    decided_by__isnull=False,
+                    decided_at__isnull=False,
+                    decision_note__regex=r"\S",
+                ),
+                name="stock_requests_decision_complete",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "campus", "status"], name="stock_requests_campus_idx"),
+            models.Index(fields=["tenant", "requested_by_staff"], name="stock_requests_staff_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.requested_by_staff_id} {self.status}"
+
+
+class StockRequestItem(TenantOwnedModel):
+    """One stock item on a request, and how much of it was handed over."""
+
+    stock_request = models.ForeignKey(StockRequest, on_delete=models.PROTECT, related_name="items")
+    stock_item = models.ForeignKey(StockItem, on_delete=models.PROTECT, related_name="+")
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+    issued_quantity = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+
+    class Meta:
+        db_table = "stock_request_items"
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "stock_request", "stock_item"],
+                name="stock_request_items_item_unique",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity__gt=0), name="stock_request_items_quantity_positive"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    issued_quantity__gte=0, issued_quantity__lte=models.F("quantity")
+                ),
+                name="stock_request_items_issued_within",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "stock_request"], name="stock_request_items_req_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.stock_item_id} {self.issued_quantity}/{self.quantity}"

@@ -512,31 +512,36 @@ Relationships: N:1 `stock_items`, `stock_audits`, `users`; 1:1 `stock_movements`
 
 ### stock_requests
 
-**Planned.** A staff request for consumables.
+A staff request for consumables.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | requested_by_staff_id | uuid | NO | — | FK → `staff.id` |
 | campus_id | uuid | NO | — | FK → `campuses.id` |
 | needed_by | date | YES | — | |
-| purpose | text | YES | — | |
+| purpose | text | NO | `''` | |
 | status | varchar(20) | NO | `'submitted'` | Enum: `submitted`, `approved`, `rejected`, `partially_issued`, `issued`, `canceled`; approval applies only when the school requires it |
+| decided_by | uuid | YES | — | FK → `users.id` |
+| decided_at | timestamptz | YES | — | |
+| decision_note | text | NO | `''` | The reason of a rejection; blank otherwise |
+
+CHECK: `submitted` has no decision; `approved` has a decider and a time; `rejected` has a decider, a time and a note; `partially_issued`, `issued` and `canceled` have both a decider and a time, or neither.
 
 Indexes: `(tenant_id, campus_id, status)`; `(tenant_id, requested_by_staff_id)`.
 Relationships: N:1 `staff`, `campuses`; 1:N `stock_request_items`.
 
 ### stock_request_items
 
-**Planned.** One item on a request.
+One item on a request.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | stock_request_id | uuid | NO | — | FK → `stock_requests.id` |
 | stock_item_id | uuid | NO | — | FK → `stock_items.id` |
-| quantity | numeric(12,2) | NO | — | > 0 |
-| issued_quantity | numeric(12,2) | NO | `0` | ≤ quantity |
+| quantity | numeric(12,2) | NO | — | CHECK: > 0 |
+| issued_quantity | numeric(12,2) | NO | `0` | CHECK: from 0 to `quantity` |
 
-Indexes: `(tenant_id, stock_request_id)`.
+Indexes: UNIQUE `(tenant_id, stock_request_id, stock_item_id)`; `(tenant_id, stock_request_id)`.
 Relationships: N:1 `stock_requests`, `stock_items`.
 
 ### stock_audits

@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, status, viewsets
-from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from apps.inventory_assets.idempotency import IDEMPOTENCY_KEY, request_key
 from apps.inventory_assets.models import StockMovement
 from apps.inventory_assets.stock_movements import services
 from apps.inventory_assets.stock_movements.filters import StockMovementFilterSet
@@ -22,27 +22,6 @@ from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 from core.rbac.permissions import required_declaration, scope_queryset
-
-MAX_KEY_LENGTH = 64
-
-IDEMPOTENCY_KEY = OpenApiParameter(
-    name="Idempotency-Key",
-    type=str,
-    location=OpenApiParameter.HEADER,
-    required=True,
-    description="A retry with the same key and body returns the first answer and posts nothing.",
-)
-
-
-def _request_key(request: Request) -> str:
-    key = (request.headers.get("Idempotency-Key") or "").strip()
-    if not key:
-        raise ValidationError({"idempotency_key": "An Idempotency-Key header is required."})
-    if len(key) > MAX_KEY_LENGTH:
-        raise ValidationError(
-            {"idempotency_key": f"Use a key of at most {MAX_KEY_LENGTH} characters."}
-        )
-    return key
 
 
 class StockMovementViewSet(
@@ -90,16 +69,14 @@ class StockMovementViewSet(
     )
     def create(self, request: Request) -> Response:
         """`POST /stock-movements` — issue to a staff member or take a return."""
-        request_key = _request_key(request)
+        key = request_key(request)
         serializer = StockMovementCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         fields = serializer.validated_data
         item_id = fields.pop("stock_item_id")
         services.assert_item_reachable(item_id, field="stock_item_id", user=request.user)
         movement, created = services.record_posting(
-            services.Posting(
-                item_id=item_id, actor_id=request.user.pk, request_key=request_key, **fields
-            )
+            services.Posting(item_id=item_id, actor_id=request.user.pk, request_key=key, **fields)
         )
         data = self.get_serializer(movement).data
         if created:
@@ -121,14 +98,14 @@ class StockMovementViewSet(
     )
     def transfer(self, request: Request) -> Response:
         """`POST /stock-movements:transfer` — out of one campus's item, into another's."""
-        request_key = _request_key(request)
+        key = request_key(request)
         serializer = StockTransferSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         fields = serializer.validated_data
         for field in ("from_item_id", "to_item_id"):
             services.assert_item_reachable(fields[field], field=field, user=request.user)
         outgoing, incoming, created = services.record_transfer(
-            **fields, actor_id=request.user.pk, request_key=request_key
+            **fields, actor_id=request.user.pk, request_key=key
         )
         data = StockTransferResultSerializer({"outgoing": outgoing, "incoming": incoming}).data
         if created:
