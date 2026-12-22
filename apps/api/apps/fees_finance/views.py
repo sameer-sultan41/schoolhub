@@ -181,7 +181,7 @@ from core.tenancy.context import tenant_atomic
 from core.tenancy.features import is_feature_enabled
 from core.tenancy.models import Tenant
 
-FEATURE = "module.fees_finance"
+FEATURE = services.FEATURE
 
 # `?format=` on the receipt and voucher downloads; declared once so the contract
 # carries the enum and the dashboard stops hand-typing it.
