@@ -11,23 +11,8 @@ from apps.library.models import COPY_ACCESSION_UNIQUE, BookCopy, BookTitle, Copy
 from apps.library.numbering import next_accession_no
 from apps.library.titles.services import lock_title, recount_title
 from core.api.exceptions import DomainRuleViolation
-from core.rbac.models import RecordScope
-from core.rbac.permissions import AnyOf, RbacUser, scopes_for
 
 ISSUED_BY_LOAN = "A copy becomes issued only through a loan."
-
-
-def may_place_copy(user: RbacUser, permission: str | AnyOf, campus_id: UUID | None) -> bool:
-    """Whether `permission` lets `user` put a copy in this campus, or share it (None).
-
-    The reach the copy list gives the same key: a campus-scoped holder has their own campuses
-    and the shared copies.
-    """
-    scopes = scopes_for(user, permission)
-    if RecordScope.ALL in scopes:
-        return True
-    campuses = {ref for ref in scopes.get(RecordScope.CAMPUS, []) if ref is not None}
-    return bool(campuses) and (campus_id is None or campus_id in campuses)
 
 
 def create_copy(*, book_title: BookTitle, accession_no: str | None = None, **fields) -> BookCopy:

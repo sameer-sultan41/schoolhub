@@ -109,18 +109,19 @@ def record_audit(
 
 
 def record_system_audit(
-    tenant_id, action: str, instance, *, context: dict | None = None
+    tenant_id, action: str, instance, *, context: dict | None = None, actor_id=None
 ) -> AuditLog | None:
-    """``record_audit`` for work no user performed: a gateway callback, a sweep, a reconcile.
+    """``record_audit`` with no request: a gateway callback, a sweep, a service hook.
 
-    No request, so no actor, IP or request id; ``context`` says what happened (e.g. the
-    provider reference) and is stored as ``after``. Never raises, for ``record_audit``'s reason.
+    No IP or request id. ``actor_id`` is the user a service ran for, None for work no user
+    performed. ``context`` says what happened and is stored as ``after``. Never raises, for
+    ``record_audit``'s reason.
     """
     try:
         with transaction.atomic():
             return AuditLog.objects.create(
                 tenant_id=tenant_id,
-                actor=None,
+                actor_id=actor_id,
                 action=action,
                 resource_type=instance._meta.label_lower,
                 resource_id=getattr(instance, "pk", None),

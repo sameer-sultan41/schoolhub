@@ -713,6 +713,11 @@
 - **Mistake.** `update_title(title, **fields)` in `apps/library/titles/services.py` received the serializer's `title` field as well, so renaming a book raised `TypeError` and would have returned 500. The test helper `patch(self, title, **body)` had the same clash, so its own error came first (library PR A, caught by CI).
 - **Check.** When a service or test helper takes a record plus `**fields`, write `def update_x(x, /, **fields)`. Each update service has a test that edits every kind of field through the API, including one that shares the record's name.
 
+### L153. A colon action on another package's resource goes in that resource's `urls.py`
+
+- **Mistake.** `book-copies/<uuid:pk>:issue` was declared in `apps/library/circulation/urls.py`, which `apps/library/urls.py` includes after `copies/urls.py`. The `book-copies` router's detail pattern `[^/.]+` accepts a colon, so it matched first and every issue request would have returned 405. The path still appeared in `openapi.yaml` (library PR B review).
+- **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

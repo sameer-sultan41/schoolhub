@@ -34,12 +34,12 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 
 | Permission key | Description | Default roles |
 | -------------- | ----------- | ------------- |
-| `library.book.view` | Search catalog & availability | all tenant roles |
+| `library.book.view` | Search catalog & availability; students and guardians through `/library-catalogue` only | all tenant roles |
 | `library.book.create/update/delete` | Manage titles, copies, categories | `librarian` |
 | `library.book.import/export` | Bulk catalog import/export (CSV) | `librarian`, `it_admin` |
 | `library.member.view/create/update` | Manage library members | `librarian` |
 | `library.book.issue` / `library.book.return` / `library.book.renew` | Circulation desk actions | `librarian` |
-| `library.issue.view` | See loans; without `library.member.view`, only the caller's own | all tenant roles |
+| `library.issue.view` | See loans: a student sees their own, a guardian their children's, and staff without `library.member.view` only their own | all tenant roles |
 | `library.fine.view` | See fines (guardian/student scope `own`) | `librarian`, `school_admin`, `principal`, `accountant`, `guardian`, `student` |
 | `library.fine.create/update` | Assess/adjust fines pre-posting | `librarian` |
 | `library.fine.waive` | Waive a fine (audited, segregation of duties) | `school_admin`, `principal` |
@@ -150,23 +150,33 @@ Actors: `librarian` (issue/return/assess), nightly Celery job (overdue detection
 - `issued` is never set or cleared by editing a copy; only a loan and its return do that. `total_copies` counts copies that are not `lost` or `withdrawn`; `available_copies` counts copies that are `available`.
 - A copy with no campus is shared by every campus. A campus-scoped user sees and edits copies of their own campuses and shared copies, and cannot put a copy in another campus. A copy cannot be added to or moved to a deleted campus; a copy already there can still be edited.
 - A copy can be in at most one open `book_issues` row (partial unique on open status).
-- Issue blocked: member inactive/suspended, quota reached, copy not `available`, blocking unpaid fines over threshold.
-- Renewals ≤ policy limit and refused when a reservation queue exists (phase 2).
-- Returns require condition selection; `damaged` triggers a fine draft, never an automatic post without librarian confirmation.
+- Issuing is refused with 422 when the member is not `active`, the person has left the school, the member already has `max_books` open loans (overdue ones count), or the copy is not `available`. Two requests for one copy give one loan and one refusal. Blocking on unpaid fines comes with fines (not built yet).
+- `due_on` defaults to the issue date plus the member's `max_loan_days`. Any other date needs an `override_reason` and is audited as `due_date_overridden`; a date before today is refused.
+- "Today" is the date in the school's time zone. An open loan is overdue when its `due_on` is before today, and the API reports and filters it as `overdue` from that moment, whatever status is stored.
+- A renewal sets `due_on` to today plus `max_loan_days`. It is refused with 422, and no renewal is used, when the loan is overdue, has used the school's `max_renewals`, or already has a due date on or after the new one (a later date set at issue, or a second renewal on the same day). Refusal when a reservation queue exists is phase 2.
+- A return needs a `condition`. `damaged` makes the copy `damaged`; any other condition makes it `available` and is recorded on the copy. A lost loan makes the copy `lost`. Fine drafts for damaged, lost and overdue books are not built yet; they will never post without a librarian's confirmation.
+- A loan that is `returned` or `lost` never changes again: returning, renewing or losing it is a 409. When a lost book is found, the loan stays `lost` and the librarian sets the copy back to `available`.
+- Suspended members and people who have left can still return a book, renew a loan that is not overdue, or have a book marked lost.
 - Fine waivers require `library.fine.waive`, a reason, and approver ≠ assessor; already-posted fines are waived through the fees-finance waiver flow (cross-module consistency).
-- A student member has a `student_id` and no `user_id`; a staff member has a `user_id`. Each person has at most one membership. Student members are suspended when the student transfers out, graduates or withdraws ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)).
+- A student member has a `student_id` and no `user_id`; a staff member has a `user_id`. Each person has at most one membership. A member is suspended when the student withdraws, transfers to another school, graduates or is deleted, or when the staff member exits or is deleted, even while `module.library` is off ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)). A transfer between campuses changes nothing.
+- An open loan, overdue or not, blocks a student withdrawal (422, waivable with `students.withdrawal.approve`), a staff exit (422, no waiver) and the deletion of either (409, no waiver). The message names up to five books by title and accession number and counts the rest. A transfer to another school and a graduation are allowed with books outstanding. A book marked lost does not block. With `module.library` off, nothing blocks.
+- A membership's person and type never change. A staff member is one with a live staff record and an account. A new membership starts `active` and needs an active student or a staff member who has not exited; so does making a membership `active` again, which is how a closed member rejoins. A campus-scoped user cannot add a student of another campus.
+- Graduation suspends the membership but leaves the student's record `active`, so these rules do not refuse a graduate: a librarian can set the member back to `active`, or create a membership, and lend to someone who has left.
+- `max_books` (1-100) and `max_loan_days` (1-366) left out at creation are copied from the school's limits for the member type (§5.8). Later policy changes do not alter existing members.
+- A status change over one committed since the record was read returns 409 and asks the user to reload; a limits-only change still succeeds.
+- A membership with a loan still `issued` or `overdue` cannot be closed (422). `member_no` follows `member_no_pattern`, skipping numbers already taken.
 
 ## 12. Notifications
 
 | Event | Recipients | Channels | Template ref |
 | ----- | ---------- | -------- | ------------ |
-| Book issued | Member (guardian if student) | in-app, push | `library.book-issued` |
+| Book issued | Staff member, or student and guardians with portal access | in-app, email | `library.book-issued` |
 | Due-date reminder (D-2, D0) | Member (guardian if student) | push, SMS | `library.due-reminder` |
 | Overdue + fine assessed | Member + guardian | push, SMS, email | `library.overdue-fine` |
 | Fine posted to invoice | Guardian | per preferences | `library.fine-posted` |
 | Reservation available (phase 2) | Member | push | `library.reservation-ready` |
 
-Channels and delivery behavior follow [`notifications.md`](../02-architecture/notifications.md).
+Channels and delivery behavior follow [`notifications.md`](../02-architecture/notifications.md). Only `library.book-issued` is built. It is sent after the loan is saved, and a failed notice does not undo the loan. No push or SMS adapter exists yet, so the push and SMS rows above cannot be delivered.
 
 ## 13. Reports
 
@@ -202,9 +212,13 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST /api/v1/book-titles` · `GET/PATCH/DELETE /api/v1/book-titles/{id}` — filters: `search`, `category_id`, `language`, `available=true`. `search` finds titles whose title, subtitle and authors contain a word starting with each search word, and an exact ISBN, barcode or accession number
 - `GET/POST /api/v1/book-copies` · `GET/PATCH /api/v1/book-copies/{id}` — filters: `book_title_id`, `status`, `campus_id`, `search` (accession number, barcode or title)
 - `GET/POST /api/v1/book-categories` · `GET/PATCH/DELETE /api/v1/book-categories/{id}` — filters: `search`, `parent_id`
-- `GET/POST/PATCH /api/v1/library-members` — filters: `member_type`, `status`, `search`
-- `POST /api/v1/book-copies/{id}:issue` · `POST /api/v1/book-issues/{id}:return` · `POST /api/v1/book-issues/{id}:renew` — colon-actions, permission-guarded, audited
-- `GET /api/v1/book-issues?member_id=…&status=overdue`
+- `GET/POST/PATCH /api/v1/library-members` — filters: `member_type`, `status`, `search` (member number or name); PATCH changes `status`, `max_books` and `max_loan_days` only
+- `GET /api/v1/library-catalogue` — read-only title list for every role, students and guardians included; title, subtitle, authors, category name, language, cover and available count only. Same filters as `/book-titles`
+- `POST /api/v1/book-copies/{id}:issue` — `{member_id, due_on?, override_reason?}`; returns the loan
+- `POST /api/v1/book-issues/{id}:return` — `{condition}` (`good`, `fair` or `damaged`)
+- `POST /api/v1/book-issues/{id}:renew` · `POST /api/v1/book-issues/{id}:mark-lost` — no body; `:mark-lost` uses `library.book.return`
+- `:issue`, `:return` and `:renew` accept `Idempotency-Key`; a repeated key returns the first answer and changes nothing. Every action is audited
+- `GET /api/v1/book-issues` · `GET /api/v1/book-issues/{id}` — filters: `member_id`, `student_id`, `book_title_id`, `status`, `due_before` (exclusive)
 - `GET /api/v1/library-fines` · `POST /api/v1/library-fines/{id}:waive` · `POST /api/v1/library-fines/{id}:post` (creates the finance `fines` row; idempotent via `Idempotency-Key`)
 - `GET/PATCH /api/v1/library-settings` — the library policy (§5.8)
 - `POST /api/v1/book-titles:import` — 202 + job resource (bulk CSV, api-architecture §2.7)
@@ -221,7 +235,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
 | Module | Direction | What is shared |
 | ------ | --------- | -------------- |
-| student-management / staff-management | reads | member identity (students, staff), withdrawal/transfer events |
+| student-management / staff-management | reads | member identity (students, staff); registers the open-loan check and the membership suspension in each module's `exit_hooks.py` from `LibraryConfig.ready()` |
 | fees-finance | writes | posted `fines`; reads collection/waiver status |
 | communication | uses | all reminder/overdue notifications |
 | school-organization | reads | campuses (copy location), classes (recommendations, reports) |

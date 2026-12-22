@@ -1222,6 +1222,178 @@ export interface paths {
         patch: operations["book_copies_partial_update"];
         trace?: never;
     };
+    "/api/v1/book-copies/{id}:issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Issue a copy to a member. Accepts `Idempotency-Key`. */
+        post: operations["book_copies_:issue_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/book-issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["book_issues_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/book-issues/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["book_issues_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/book-issues/{id}:mark-lost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Record that the member lost the book. The copy leaves circulation. */
+        post: operations["book_issues_:mark_lost_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/book-issues/{id}:renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Renew a loan from today. Accepts `Idempotency-Key`. */
+        post: operations["book_issues_:renew_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/book-issues/{id}:return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Return a copy in the condition given. Accepts `Idempotency-Key`. */
+        post: operations["book_issues_:return_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/book-titles": {
         parameters: {
             query?: never;
@@ -4130,6 +4302,234 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library-catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["library_catalogue_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library-members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["library_members_list"];
+        put?: never;
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["library_members_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library-members/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        get: operations["library_members_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        patch: operations["library_members_partial_update"];
         trace?: never;
     };
     "/api/v1/library-settings": {
@@ -9596,7 +9996,7 @@ export interface components {
         AttendanceCorrection: {
             /** Format: uuid */
             readonly id: string;
-            readonly subject_type: components["schemas"]["AttendanceCorrectionSubjectTypeEnum"];
+            readonly subject_type: components["schemas"]["PersonTypeEnum"];
             /** Format: uuid */
             student_attendance_id?: string | null;
             /** Format: uuid */
@@ -9646,12 +10046,6 @@ export interface components {
          * @enum {string}
          */
         AttendanceCorrectionStatusEnum: "pending" | "approved" | "rejected" | "cancelled";
-        /**
-         * @description * `student` - Student
-         *     * `staff` - Staff
-         * @enum {string}
-         */
-        AttendanceCorrectionSubjectTypeEnum: "student" | "staff";
         /**
          * @description `POST /student-attendance-imports` (multipart) — §9's onboarding migration.
          *
@@ -9823,13 +10217,21 @@ export interface components {
             purchase_date?: string | null;
             /** Format: decimal */
             purchase_price?: string | null;
-            condition?: components["schemas"]["ConditionEnum"];
+            condition?: components["schemas"]["BookCopyConditionEnum"];
             status?: components["schemas"]["BookCopyStatusEnum"];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /**
+         * @description * `new` - New
+         *     * `good` - Good
+         *     * `fair` - Fair
+         *     * `damaged` - Damaged
+         * @enum {string}
+         */
+        BookCopyConditionEnum: "new" | "good" | "fair" | "damaged";
         /**
          * @description * `available` - Available
          *     * `issued` - Issued
@@ -9840,6 +10242,44 @@ export interface components {
          * @enum {string}
          */
         BookCopyStatusEnum: "available" | "issued" | "reserved" | "lost" | "damaged" | "withdrawn";
+        /** @description A loan as the API shows it; every write goes through a colon-action. */
+        BookIssue: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly book_copy_id: string;
+            readonly accession_no: string;
+            /** Format: uuid */
+            readonly book_title_id: string;
+            readonly book_title: string;
+            /** Format: uuid */
+            readonly member_id: string;
+            readonly member_no: string;
+            readonly member_name: string;
+            /** Format: uuid */
+            readonly student_id: string | null;
+            /** Format: date */
+            readonly issued_on: string;
+            /** Format: date */
+            readonly due_on: string;
+            /** Format: date */
+            readonly returned_on: string | null;
+            readonly renewals_count: number;
+            readonly status: components["schemas"]["BookIssueStatusEnum"];
+            readonly condition_on_return: ("good" | "fair" | "damaged") | "";
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `issued` - Issued
+         *     * `overdue` - Overdue
+         *     * `returned` - Returned
+         *     * `lost` - Lost
+         * @enum {string}
+         */
+        BookIssueStatusEnum: "issued" | "overdue" | "returned" | "lost";
         BookTitle: {
             /** Format: uuid */
             readonly id: string;
@@ -10135,14 +10575,6 @@ export interface components {
          * @enum {string}
          */
         CommunicationAudienceTypeEnum: "all" | "staff" | "students" | "guardians" | "class" | "section" | "custom";
-        /**
-         * @description * `new` - New
-         *     * `good` - Good
-         *     * `fair` - Fair
-         *     * `damaged` - Damaged
-         * @enum {string}
-         */
-        ConditionEnum: "new" | "good" | "fair" | "damaged";
         /**
          * @description * `hard` - hard
          *     * `soft` - soft
@@ -11863,6 +12295,20 @@ export interface components {
         InviteRequest: {
             role_ids?: string[];
         };
+        IssueCopy: {
+            /** Format: uuid */
+            member_id: string;
+            /**
+             * Format: date
+             * @description Left out, the member's own loan period.
+             */
+            due_on?: string | null;
+            /**
+             * @description Required with a due date other than the usual one.
+             * @default
+             */
+            override_reason: string;
+        };
         IssueVoucher: {
             provider: components["schemas"]["VoucherProviderEnum"];
             validity_days?: number;
@@ -11958,7 +12404,7 @@ export interface components {
         LeaveRequest: {
             /** Format: uuid */
             readonly id: string;
-            readonly requester_type: components["schemas"]["AttendanceCorrectionSubjectTypeEnum"];
+            readonly requester_type: components["schemas"]["PersonTypeEnum"];
             /** Format: uuid */
             student_id: string;
             readonly student_name: string;
@@ -12113,6 +12559,47 @@ export interface components {
          * @enum {string}
          */
         LedgerReferenceTypeEnum: "payment" | "refund" | "expense" | "payroll_run" | "fine" | "manual" | "reversal";
+        /** @description What students and guardians may see of a title: no prices, shelves or accession numbers. */
+        LibraryCatalogue: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly title: string;
+            readonly subtitle: string;
+            readonly authors: string;
+            readonly category_name: string | null;
+            readonly language: string;
+            readonly cover_url: string | null;
+            readonly available_copies: number;
+        };
+        LibraryMember: {
+            /** Format: uuid */
+            readonly id: string;
+            member_type: components["schemas"]["PersonTypeEnum"];
+            /** Format: uuid */
+            student_id?: string | null;
+            /** Format: uuid */
+            user_id?: string | null;
+            readonly member_name: string;
+            readonly member_no: string;
+            /** @description Left out, the school's limit for the member type. */
+            max_books?: number;
+            /** @description Left out, the school's loan period for the member type. */
+            max_loan_days?: number;
+            status?: components["schemas"]["LibraryMemberStatusEnum"];
+            /** Format: date */
+            readonly joined_on: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /**
+         * @description * `active` - Active
+         *     * `suspended` - Suspended
+         *     * `closed` - Closed
+         * @enum {string}
+         */
+        LibraryMemberStatusEnum: "active" | "suspended" | "closed";
         /** @description `GET /library-settings`: the effective policy, defaults applied. */
         LibrarySettings: {
             readonly student_max_books: number;
@@ -12823,6 +13310,17 @@ export interface components {
                 };
             };
         };
+        PaginatedBookIssueList: {
+            data?: components["schemas"]["BookIssue"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedBookTitleList: {
             data?: components["schemas"]["BookTitle"][];
             meta?: {
@@ -13184,6 +13682,28 @@ export interface components {
                     next_cursor?: string | null;
                     previous_cursor?: string | null;
                     page_size?: number;
+                };
+            };
+        };
+        PaginatedLibraryCatalogueList: {
+            data?: components["schemas"]["LibraryCatalogue"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedLibraryMemberList: {
+            data?: components["schemas"]["LibraryMember"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
                 };
             };
         };
@@ -13774,7 +14294,7 @@ export interface components {
             purchase_date?: string | null;
             /** Format: decimal */
             purchase_price?: string | null;
-            condition?: components["schemas"]["ConditionEnum"];
+            condition?: components["schemas"]["BookCopyConditionEnum"];
             status?: components["schemas"]["BookCopyStatusEnum"];
             /** Format: date-time */
             readonly created_at?: string;
@@ -14452,6 +14972,28 @@ export interface components {
             readonly is_system?: boolean;
             /** @description Archived accounts reject new postings but keep their history. */
             is_active?: boolean;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        PatchedLibraryMember: {
+            /** Format: uuid */
+            readonly id?: string;
+            member_type?: components["schemas"]["PersonTypeEnum"];
+            /** Format: uuid */
+            student_id?: string | null;
+            /** Format: uuid */
+            user_id?: string | null;
+            readonly member_name?: string;
+            readonly member_no?: string;
+            /** @description Left out, the school's limit for the member type. */
+            max_books?: number;
+            /** @description Left out, the school's loan period for the member type. */
+            max_loan_days?: number;
+            status?: components["schemas"]["LibraryMemberStatusEnum"];
+            /** Format: date */
+            readonly joined_on?: string;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -15319,6 +15861,12 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /**
+         * @description * `student` - Student
+         *     * `staff` - Staff
+         * @enum {string}
+         */
+        PersonTypeEnum: "student" | "staff";
         /** @description A plan as the catalog shows it. */
         Plan: {
             /** Format: uuid */
@@ -16346,6 +16894,16 @@ export interface components {
         ResultsSentBack: {
             reopened: number;
             reason: string;
+        };
+        /**
+         * @description * `good` - Good
+         *     * `fair` - Fair
+         *     * `damaged` - Damaged
+         * @enum {string}
+         */
+        ReturnConditionEnum: "good" | "fair" | "damaged";
+        ReturnCopy: {
+            condition: components["schemas"]["ReturnConditionEnum"];
         };
         /** @description `rooms` — physical rooms, labs and halls (§5.4). */
         Room: {
@@ -19391,6 +19949,165 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BookCopy"];
+                };
+            };
+        };
+    };
+    "book_copies_:issue_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueCopy"];
+                "application/x-www-form-urlencoded": components["schemas"]["IssueCopy"];
+                "multipart/form-data": components["schemas"]["IssueCopy"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookIssue"];
+                };
+            };
+        };
+    };
+    book_issues_list: {
+        parameters: {
+            query?: {
+                book_title_id?: string;
+                due_before?: string;
+                member_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description An open loan past its due date is `overdue`, never `issued`.
+                 *
+                 *     * `issued` - Issued
+                 *     * `overdue` - Overdue
+                 *     * `returned` - Returned
+                 *     * `lost` - Lost
+                 */
+                status?: "issued" | "lost" | "overdue" | "returned";
+                student_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedBookIssueList"];
+                };
+            };
+        };
+    };
+    book_issues_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this book issue. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookIssue"];
+                };
+            };
+        };
+    };
+    "book_issues_:mark_lost_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookIssue"];
+                };
+            };
+        };
+    };
+    "book_issues_:renew_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookIssue"];
+                };
+            };
+        };
+    };
+    "book_issues_:return_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnCopy"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReturnCopy"];
+                "multipart/form-data": components["schemas"]["ReturnCopy"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookIssue"];
                 };
             };
         };
@@ -24429,6 +25146,151 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedLedgerEntryList"];
+                };
+            };
+        };
+    };
+    library_catalogue_list: {
+        parameters: {
+            query?: {
+                available?: boolean;
+                category_id?: string;
+                language?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedLibraryCatalogueList"];
+                };
+            };
+        };
+    };
+    library_members_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `student` - Student
+                 *     * `staff` - Staff
+                 */
+                member_type?: "staff" | "student";
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `active` - Active
+                 *     * `suspended` - Suspended
+                 *     * `closed` - Closed
+                 */
+                status?: "active" | "closed" | "suspended";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedLibraryMemberList"];
+                };
+            };
+        };
+    };
+    library_members_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryMember"];
+                "application/x-www-form-urlencoded": components["schemas"]["LibraryMember"];
+                "multipart/form-data": components["schemas"]["LibraryMember"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryMember"];
+                };
+            };
+        };
+    };
+    library_members_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this library member. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryMember"];
+                };
+            };
+        };
+    };
+    library_members_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this library member. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedLibraryMember"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedLibraryMember"];
+                "multipart/form-data": components["schemas"]["PatchedLibraryMember"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryMember"];
                 };
             };
         };

@@ -24,6 +24,7 @@ from rest_framework import viewsets
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 
+from apps.staff_management import exit_hooks
 from apps.staff_management.models import Staff
 from apps.staff_management.services import STAFF_SCOPE
 from apps.staff_management.staff.filters import StaffFilterSet
@@ -35,7 +36,7 @@ from apps.staff_management.staff.serializers import (
 )
 from apps.staff_management.staff.services.access import end_staff_access
 from apps.staff_management.staff.services.create import create_staff
-from apps.staff_management.staff.services.exit import exit_staff
+from apps.staff_management.staff.services.exit import exit_staff, lock_staff_for_delete
 from apps.staff_management.staff.services.invite import invite_staff
 from apps.staff_management.tasks import export_staff_task, import_staff_task
 from apps.staff_management.views import _StaffModuleViewSetMixin
@@ -165,9 +166,13 @@ class StaffViewSet(_StaffModuleViewSetMixin, viewsets.ModelViewSet):
         )
         record_audit(self.request, "create", serializer.instance, after=serializer.data)
 
+    @transaction.atomic
     def perform_destroy(self, instance: Staff) -> None:
         """Soft-delete, then end the login as `:exit` does, so a deleted record signs nobody in."""
+        lock_staff_for_delete(instance)
         super().perform_destroy(instance)
+        # Before `end_staff_access`, which can unlink the account the handlers go by.
+        exit_hooks.run_exit_handlers(user_id=instance.user_id, actor_id=self.request.user.pk)
         end_staff_access(instance, actor_id=self.request.user.pk, reason="delete")
         sync_staff_photos({instance.photo_file_id})
 

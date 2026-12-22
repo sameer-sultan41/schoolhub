@@ -69,7 +69,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 
 **Implementation note (as shipped):** the ID-card template carries a QR code only (encoding `{tenant_id}:{admission_number}`), no barcode — there is no verification endpoint yet to resolve either against, and api-architecture.md §17 does not mandate both appear on one card. `POST /student-imports` requires the exact template column headers (`first_name`, `last_name`, `date_of_birth`, `gender`, `campus_code`, `admission_date`, plus the optional fields) — mapping arbitrary legacy headers is not built; `gender` is matched case-insensitively against `male|female|other|unspecified`; each date and over-length column is reported against its own field. `POST /student-exports` is not record-scope-narrowed (it exports every tenant student); `students.student.export` is admin-only in practice, so this has not needed a per-caller filter yet.
 - **Transfers:** inter-campus keeps the student record, moves campus + section; outbound sets status `transferred` and feeds certificate issuance.
-- **Withdrawal:** clearance checklist aggregated cross-module (outstanding invoices, un-returned books, transport/asset assignments); refund handling delegated to fees-finance.
+- **Withdrawal:** clearance checklist aggregated cross-module (un-returned library books today; outstanding invoices and transport/asset assignments are not checked yet); refund handling delegated to fees-finance.
 - **Guardians:** one guardian may link to multiple children (and vice versa); per-link `relationship`, `is_primary`, `can_pick_up`, `is_fee_responsible`, `receives_communications`; guardian portal account optional; change-request flow via parent-portal.
 - **Documents:** typed uploads (birth certificate, prior transfer certificate, immunization, etc. — tenant-extensible types), verification status, expiry tracking with reminders.
 
@@ -108,7 +108,7 @@ flowchart TD
 
 Transfers follow the same shape (`requested → approved/rejected → completed`), with inter-campus transfers additionally re-allocating section and outbound transfers ending in status `transferred` plus certificate issuance.
 
-**Implementation note (as shipped):** no `student_withdrawals` entity exists — withdrawal is a single audited `POST /api/v1/students/{id}:withdraw` (`students.student.withdraw`), not a separate initiate/approve pair. It is blocked while clearance blockers are non-empty; a caller who both passes `waive_clearance` and holds `students.withdrawal.approve` with a record scope reaching that student may override. Clearance checks (fees, library, transport) always return "clear" today, since none of those owning modules exist yet — this is a documented gap, not a false all-clear. `:cancel` is not implemented for transfers (only `:approve`/`:reject`/`:complete`), and `incoming` transfers have no defined execution workflow — completing one is a status-only change.
+**Implementation note (as shipped):** no `student_withdrawals` entity exists — withdrawal is a single audited `POST /api/v1/students/{id}:withdraw` (`students.student.withdraw`), not a separate initiate/approve pair. It is blocked while clearance blockers are non-empty; a caller who both passes `waive_clearance` and holds `students.withdrawal.approve` with a record scope reaching that student may override. The only clearance check today is the library's: a student with an unreturned library book cannot withdraw without the waiver, and the message names the books. Fees and transport have no check yet, so neither ever blocks a withdrawal. Other modules add a check through `apps/student_management/exit_hooks.py` (`register_clearance_check`), and a step that runs when a student leaves through `register_exit_handler`; this module never imports them ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)). An outgoing transfer and a graduation run the exit steps but no clearance check, so an open loan does not stop them. An inter-campus transfer runs neither. `DELETE /api/v1/students/{id}` is refused with 409 while a clearance check finds something, has no waiver, and otherwise runs the exit steps. `:cancel` is not implemented for transfers (only `:approve`/`:reject`/`:complete`), and `incoming` transfers have no defined execution workflow — completing one is a status-only change.
 
 ## 8. User Journeys
 
@@ -216,7 +216,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 | academics | inbound | Approved promotion batches executed as enrollment transitions |
 | attendance / examinations | outbound | Student + enrollment identity for marking and results |
 | fees-finance | both | Enrollment triggers fee schedules; dues checked at withdrawal |
-| library / transport / inventory-assets | both | Membership/assignments; clearance checks at withdrawal |
+| library / transport / inventory-assets | both | Membership/assignments; clearance checks at withdrawal and deletion, through `exit_hooks.py` (library only today; it also suspends the membership) |
 | parent-portal / communication | outbound | Profile data, guardian links, consent flags |
 | certificates & documents module | outbound | Transfer/character/bonafide certificate issuance from student data |
 
@@ -235,8 +235,9 @@ read-only profile detail view (`StudentDetailSheet`: Personal, Academic and
 Medical sections, the read-only admission number, and no address section yet), and
 withdrawal (`WithdrawStudentDialog`, single or bulk, offered only for `active` students and
 honoring `Idempotency-Key`). `photo_url` was added to `StudentSerializer`, mirroring
-`staff_management/staff/serializers.py`. `waive_clearance` is not exposed — `clearance_blockers()`
-always returns `[]` until a fees/library/transport module ships (`deferred-work.md`). Wire types
+`staff_management/staff/serializers.py`. `waive_clearance` is not exposed — a
+withdrawal blocked by an unreturned library book shows the server's message, and the waiver
+checkbox ships with the library dashboard (`deferred-work.md`). Wire types
 are the generated `ApiSchemas["Student"]`, not a hand-maintained duplicate (ADR-0017). Guardians,
 emergency contacts, documents, enrollment/transfers, and bulk import/export/ID-cards are
 sequenced as later phases — see `docs/project-status.md`.

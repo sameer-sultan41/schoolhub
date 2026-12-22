@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 from typing import TYPE_CHECKING
 
+from django.db import transaction
 from django.db.models import F
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
     from apps.school_organization.models import Section
 
 from apps.school_organization.services import SECTION_SCOPE
+from apps.student_management import exit_hooks
 from apps.student_management.filters import StudentFilterSet, StudentTransferFilterSet
 from apps.student_management.models import (
     EmergencyContact,
@@ -79,6 +81,7 @@ from apps.student_management.services import (
     create_student,
     enroll_student,
     link_guardian,
+    lock_student_for_delete,
     reject_transfer,
     request_transfer,
     sync_student_portal_accounts,
@@ -413,9 +416,12 @@ class StudentViewSet(TenantModelViewSet):
             execute=execute,
         )
 
+    @transaction.atomic
     def perform_destroy(self, instance: Student) -> None:
-        """Soft-delete, then end the portal accounts that hung on this student (ADR-0033)."""
+        """Soft-delete, then end the memberships and portal accounts that hung on this student."""
+        lock_student_for_delete(instance)
         super().perform_destroy(instance)
+        exit_hooks.run_exit_handlers(student_id=instance.pk, actor_id=self.request.user.pk)
         sync_student_portal_accounts(student_id=instance.pk, actor_id=self.request.user.pk)
 
     @extend_schema(
