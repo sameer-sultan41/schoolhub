@@ -115,9 +115,14 @@ class Tenant(TimestampedModel):
     def is_operational(self) -> bool:
         return self.status in {TenantStatus.TRIAL, TenantStatus.ACTIVE, TenantStatus.PAST_DUE}
 
+    @property
+    def zone(self) -> ZoneInfo:
+        """The school's own timezone; the server's clock is UTC (`TIME_ZONE`)."""
+        return ZoneInfo(self.timezone)
+
     def local_date(self) -> datetime.date:
-        """Today in the school's own timezone; the server's clock is UTC (`TIME_ZONE`)."""
-        return localdate(timezone=ZoneInfo(self.timezone))
+        """Today in the school's own timezone."""
+        return localdate(timezone=self.zone)
 
 
 class TenantSettings(TimestampedModel):

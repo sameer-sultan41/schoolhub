@@ -44,11 +44,12 @@ from apps.hr_leave.leave_balances.services import (
     recompute_entitlement,
 )
 from apps.hr_leave.leave_policies.services import resolve_policy
-from apps.hr_leave.leave_year import LeaveYear, next_leave_year, school_today
+from apps.hr_leave.leave_year import LeaveYear, next_leave_year
 from apps.hr_leave.locks import staff_leave_lock
 from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES, Staff
 from core.api.exceptions import DomainRuleViolation
 from core.tenancy.context import tenant_atomic
+from core.tenancy.dates import local_date_for
 
 NO_NEXT_SESSION = "no_next_session"
 # The sweep looks back this far for an unclosed year; an older one needs `:year-close` by hand.
@@ -191,7 +192,7 @@ def close_year(
     Locks are taken per staff member in `staff_id` order; one failure is logged and counted,
     and the rest still run. The caller binds no tenant and opens no transaction.
     """
-    today = today or school_today(tenant_id)
+    today = today or local_date_for(tenant_id)
     with tenant_atomic(tenant_id):
         following = next_leave_year(year)
         targets = list(
@@ -286,7 +287,7 @@ def close_year_for_balance(
         balance.pk,
         following=following,
         actor_id=actor_id,
-        today=today or school_today(balance.tenant_id),
+        today=today or local_date_for(balance.tenant_id),
     )
     if outcome is not None:
         carry, overdrawn = outcome
@@ -303,7 +304,7 @@ def close_tenant_ended_years(*, tenant_id: uuid.UUID, today: datetime.date | Non
 
     Returns the number of balances closed. The caller binds no tenant and opens no transaction.
     """
-    today = today or school_today(tenant_id)
+    today = today or local_date_for(tenant_id)
     with tenant_atomic(tenant_id):
         years = unclosed_years(today=today)
     return sum(
