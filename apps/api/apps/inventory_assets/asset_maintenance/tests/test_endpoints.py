@@ -9,6 +9,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
 from apps.fees_finance.tests.factories import ExpenseFactory
+from apps.inventory_assets.asset_maintenance.services import open_fault_report
 from apps.inventory_assets.asset_maintenance.tests.base import (
     CREATE,
     UPDATE,
@@ -16,6 +17,7 @@ from apps.inventory_assets.asset_maintenance.tests.base import (
     MaintenanceTestCase,
 )
 from apps.inventory_assets.models import (
+    AssetAssignment,
     AssetMaintenance,
     AssetStatus,
     MaintenanceStatus,
@@ -151,6 +153,11 @@ class StatusTests(MaintenanceTestCase):
         super().setUp()
         self.allow(VIEW, CREATE, UPDATE, "inventory.asset.view", "inventory.asset.assign")
 
+    def fault_report(self, row) -> AssetMaintenance:
+        """An open fault report on ``row``, as its holder's request leaves it."""
+        with tenant_context(self.tenant.id):
+            return open_fault_report(row, description="Dead screen", reported_by=uuid.uuid4())
+
     def test_start_moves_the_asset_to_under_maintenance(self) -> None:
         record = maintenance(self.tenant)
 
@@ -221,6 +228,42 @@ class StatusTests(MaintenanceTestCase):
         self.moved(planned, "cancel")
 
         self.assert_asset_status(running.asset, "under_maintenance")
+
+    def test_cancel_of_a_scheduled_fault_report_frees_the_asset(self) -> None:
+        held, returned = (self.fault_report(assignment(self.tenant).asset) for _ in range(2))
+        with tenant_context(self.tenant.id):
+            back = AssetAssignment.objects.get(asset=returned.asset)
+        self.assertEqual(self.give_back(back).status_code, 200)
+        for record, expected in ((held, "assigned"), (returned, "in_store")):
+            with self.subTest(expected):
+                self.assert_asset_status(record.asset, "under_maintenance")
+
+                self.moved(record, "cancel")
+
+                self.assert_asset_status(record.asset, expected)
+                entry = self.audit_entry("cancel", record.asset)
+                self.assertEqual(entry.after["status"], expected)
+
+    def test_cancel_of_an_ordinary_scheduled_record_leaves_the_asset_untouched(self) -> None:
+        reported = self.fault_report(asset(self.tenant)).asset
+        # No open record explains this status, so only a needless release would change it.
+        unexplained = asset(self.tenant, status=AssetStatus.UNDER_MAINTENANCE)
+        for name, row in (("fault reported", reported), ("no other record", unexplained)):
+            with self.subTest(name):
+                self.moved(maintenance(self.tenant, asset=row), "cancel")
+
+                self.assert_asset_status(row, "under_maintenance")
+
+    def test_an_open_fault_report_outlasts_other_work_on_the_asset(self) -> None:
+        for last in ("complete", "cancel"):
+            with self.subTest(last):
+                row = self.fault_report(asset(self.tenant)).asset
+                service = maintenance(self.tenant, asset=row)
+                self.moved(service, "start")
+
+                self.moved(service, last)
+
+                self.assert_asset_status(row, "under_maintenance")
 
     def test_an_action_out_of_order_is_refused(self) -> None:
         allowed = {

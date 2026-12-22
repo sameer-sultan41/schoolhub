@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -28,6 +28,7 @@ from apps.inventory_assets.models import (
     AssetStatus,
     AssignmentStatus,
     MaintenanceStatus,
+    MaintenanceType,
 )
 from apps.inventory_assets.services import resolve_supplier
 from apps.inventory_assets.settings.services import (
@@ -79,6 +80,36 @@ def assert_can_edit(record: AssetMaintenance, changes: Mapping[str, Any]) -> Non
     _assert_dates(record, changed)
 
 
+def out_of_service_records() -> QuerySet[AssetMaintenance]:
+    """Records that keep their asset out of service: work in progress or an open fault report."""
+    return AssetMaintenance.objects.alive().filter(
+        Q(status=MaintenanceStatus.IN_PROGRESS)
+        | Q(status=MaintenanceStatus.SCHEDULED, reported_by__isnull=False)
+    )
+
+
+@transaction.atomic
+def open_fault_report(
+    asset: Asset, *, description: str, reported_by: uuid.UUID
+) -> AssetMaintenance:
+    """Schedule a repair of the locked ``asset`` and take it out of service at once."""
+    if out_of_service_records().filter(asset=asset).exists():
+        raise DomainRuleViolation(
+            {"asset_id": "A fault is already reported, or work is in progress, on this asset."}
+        )
+    record = AssetMaintenance.objects.create(
+        tenant_id=asset.tenant_id,
+        asset=asset,
+        maintenance_type=MaintenanceType.REPAIR,
+        reported_by=reported_by,
+        fault_description=description,
+        created_by=reported_by,
+        updated_by=reported_by,
+    )
+    _set_asset_status(asset, AssetStatus.UNDER_MAINTENANCE, actor_id=reported_by)
+    return record
+
+
 @transaction.atomic
 def start_maintenance(record: AssetMaintenance, *, actor_id: uuid.UUID) -> AssetMaintenance:
     """Begin the work, which takes the asset out of service."""
@@ -126,16 +157,16 @@ def complete_maintenance(
 
 @transaction.atomic
 def cancel_maintenance(record: AssetMaintenance, *, actor_id: uuid.UUID) -> AssetMaintenance:
-    """Call the work off; the asset is freed when it had started."""
+    """Call the work off; the asset is freed when this record kept it out of service."""
     if record.status not in OPEN_MAINTENANCE_STATUSES:
         raise DomainRuleViolation(
             {"status": "Only a scheduled record or one in progress can be canceled."}
         )
-    had_started = record.status == MaintenanceStatus.IN_PROGRESS
+    kept_out = out_of_service_records().filter(pk=record.pk).exists()
     record.status = MaintenanceStatus.CANCELED
     record.updated_by = actor_id
     record.save(update_fields=["status", "updated_by", "updated_at"])
-    if had_started:
+    if kept_out:
         _release_asset(record, actor_id=actor_id)
     return record
 
@@ -192,10 +223,7 @@ def _release_asset(record: AssetMaintenance, *, actor_id: uuid.UUID) -> None:
     asset = record.asset
     if asset.status != AssetStatus.UNDER_MAINTENANCE:
         return
-    in_progress = AssetMaintenance.objects.alive().filter(
-        asset=asset, status=MaintenanceStatus.IN_PROGRESS
-    )
-    if in_progress.exclude(pk=record.pk).exists():
+    if out_of_service_records().filter(asset=asset).exclude(pk=record.pk).exists():
         return
     is_held = (
         AssetAssignment.objects.alive().filter(asset=asset, status=AssignmentStatus.ACTIVE).exists()

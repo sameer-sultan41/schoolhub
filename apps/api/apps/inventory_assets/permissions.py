@@ -5,6 +5,7 @@ a key that does nothing.
 """
 
 from core.rbac.registry import registry
+from core.rbac.roles import ALL_TENANT_ROLES, PORTAL_ROLES
 
 registry.register(
     "inventory.setting.view",
@@ -53,4 +54,14 @@ registry.register(
     "inventory.maintenance.update",
     "Edit, start, complete and cancel asset maintenance, and send its cost to finance.",
     ("store_keeper",),
+)
+
+# Only ever the caller's own items, whatever scope the role is given.
+ALL_STAFF = tuple(role for role in ALL_TENANT_ROLES if role not in PORTAL_ROLES)
+
+registry.register(
+    "inventory.custody.view", "View the school assets assigned to yourself.", ALL_STAFF
+)
+registry.register(
+    "inventory.custody.report-fault", "Report a fault on an asset assigned to yourself.", ALL_STAFF
 )

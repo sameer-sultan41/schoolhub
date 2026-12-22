@@ -9,4 +9,5 @@ urlpatterns = [
     path("", include("apps.inventory_assets.assets.urls")),
     path("", include("apps.inventory_assets.asset_assignments.urls")),
     path("", include("apps.inventory_assets.asset_maintenance.urls")),
+    path("", include("apps.inventory_assets.my_assets.urls")),
 ]

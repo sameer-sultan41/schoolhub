@@ -328,8 +328,8 @@ Maintenance events for assets/equipment, with cost posting to finance.
 | cost | numeric(12,2) | YES | — | Net of tax. CHECK `asset_maintenance_amounts_not_negative`: `cost` and `tax_amount` ≥ 0 |
 | supplier_id | uuid | YES | — | FK → `suppliers.id` |
 | expense_id | uuid | YES | — | FK → `expenses.id` ([`finance.md`](finance.md)); the latest one recorded; at most one live expense per event ([ADR-0046](../../decisions/0046-module-expenses.md)) |
-| reported_by | uuid | YES | — | `users.id` of the reporter (no FK constraint); set by a fault report (planned) |
-| fault_description | text | NO | `''` | Set by a fault report (planned) |
+| reported_by | uuid | YES | — | `users.id` of the reporter (no FK constraint); set by a fault report |
+| fault_description | text | NO | `''` | Set by a fault report |
 | started_at | timestamptz | YES | — | |
 | finished_at | timestamptz | YES | — | |
 | completed_by | uuid | YES | — | `users.id` of the actor (no FK constraint) |

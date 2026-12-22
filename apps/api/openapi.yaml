@@ -13100,6 +13100,84 @@ paths:
               schema:
                 $ref: '#/components/schemas/ThreadRecipientListResponse'
           description: ''
+  /api/v1/my-assets:
+    get:
+      operationId: my_assets_list
+      description: The school assets the caller holds, one row per active assignment.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - my-assets
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMyAssetList'
+          description: ''
+  /api/v1/my-assets/{asset_id}:report-fault:
+    post:
+      operationId: my_assets_:report_fault_create
+      description: '`POST /my-assets/{asset_id}:report-fault` — the asset leaves service
+        at once.'
+      summary: Report a fault on an asset you hold
+      parameters:
+      - in: path
+        name: asset_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - my-assets
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FaultReport'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FaultReport'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FaultReport'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyAsset'
+          description: ''
+        '422':
+          description: A fault is already reported or being repaired.
   /api/v1/navigation-menus:
     get:
       operationId: navigation_menus_list
@@ -31003,6 +31081,15 @@ components:
       required:
       - download_url
       - expires_in
+    FaultReport:
+      type: object
+      properties:
+        description:
+          type: string
+          description: What is wrong. Not blank.
+          maxLength: 1000
+      required:
+      - description
     FeatureFlag:
       type: object
       properties:
@@ -35422,6 +35509,57 @@ components:
       description: |-
         * `in_person` - In person
         * `online` - Online
+    MyAsset:
+      type: object
+      description: 'An item as its holder sees it: no cost, supplier or repair notes.'
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+          readOnly: true
+        asset_tag:
+          type: string
+          readOnly: true
+        asset_name:
+          type: string
+          readOnly: true
+        category_name:
+          type: string
+          readOnly: true
+          nullable: true
+        serial_no:
+          type: string
+          readOnly: true
+        asset_status:
+          allOf:
+          - $ref: '#/components/schemas/AssetStatusEnum'
+          readOnly: true
+        assigned_on:
+          type: string
+          format: date
+          readOnly: true
+        due_back_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        repair_status:
+          allOf:
+          - $ref: '#/components/schemas/RepairStatusEnum'
+          description: The open repair that keeps the asset out of service; null when
+            there is none.
+          nullable: true
+          readOnly: true
+      required:
+      - asset_id
+      - asset_name
+      - asset_status
+      - asset_tag
+      - assigned_on
+      - category_name
+      - due_back_on
+      - repair_status
+      - serial_no
     MyRegister:
       type: object
       description: One register the caller marks on a date. The period fields are
@@ -37377,6 +37515,27 @@ components:
                   type: string
                   nullable: true
                 page_size:
+                  type: integer
+    PaginatedMyAssetList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyAsset'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
                   type: integer
     PaginatedNewsPostListList:
       type: object
@@ -44522,6 +44681,11 @@ components:
             format: uuid
       required:
       - ids
+    RepairStatusEnum:
+      enum:
+      - scheduled
+      - in_progress
+      type: string
     ReplaceSections:
       type: object
       properties:

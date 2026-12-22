@@ -6228,6 +6228,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my-assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The school assets the caller holds, one row per active assignment. */
+        get: operations["my_assets_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-assets/{asset_id}:report-fault": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a fault on an asset you hold
+         * @description `POST /my-assets/{asset_id}:report-fault` — the asset leaves service at once.
+         */
+        post: operations["my_assets_:report_fault_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/navigation-menus": {
         parameters: {
             query?: never;
@@ -14440,6 +14477,10 @@ export interface components {
             /** @description Seconds the link stays valid. */
             expires_in: number;
         };
+        FaultReport: {
+            /** @description What is wrong. Not blank. */
+            description: string;
+        };
         FeatureFlag: {
             /** Format: uuid */
             readonly id: string;
@@ -16498,6 +16539,22 @@ export interface components {
          * @enum {string}
          */
         ModeEnum: "in_person" | "online";
+        /** @description An item as its holder sees it: no cost, supplier or repair notes. */
+        MyAsset: {
+            /** Format: uuid */
+            readonly asset_id: string;
+            readonly asset_tag: string;
+            readonly asset_name: string;
+            readonly category_name: string | null;
+            readonly serial_no: string;
+            readonly asset_status: components["schemas"]["AssetStatusEnum"];
+            /** Format: date */
+            readonly assigned_on: string;
+            /** Format: date */
+            readonly due_back_on: string | null;
+            /** @description The open repair that keeps the asset out of service; null when there is none. */
+            readonly repair_status: components["schemas"]["RepairStatusEnum"] | null;
+        };
         /** @description One register the caller marks on a date. The period fields are null in daily mode. */
         MyRegister: {
             /** Format: uuid */
@@ -17406,6 +17463,17 @@ export interface components {
                     next_cursor?: string | null;
                     previous_cursor?: string | null;
                     page_size?: number;
+                };
+            };
+        };
+        PaginatedMyAssetList: {
+            data?: components["schemas"]["MyAsset"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
                 };
             };
         };
@@ -20840,6 +20908,8 @@ export interface components {
         ReorderItems: {
             ids: string[];
         };
+        /** @enum {string} */
+        RepairStatusEnum: "scheduled" | "in_progress";
         ReplaceSections: {
             sections: components["schemas"]["SectionInput"][];
         };
@@ -32287,6 +32357,68 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ThreadRecipientListResponse"];
                 };
+            };
+        };
+    };
+    my_assets_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMyAssetList"];
+                };
+            };
+        };
+    };
+    "my_assets_:report_fault_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FaultReport"];
+                "application/x-www-form-urlencoded": components["schemas"]["FaultReport"];
+                "multipart/form-data": components["schemas"]["FaultReport"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAsset"];
+                };
+            };
+            /** @description A fault is already reported or being repaired. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -14,6 +14,7 @@ from apps.inventory_assets.tests.base import (
     ASSET_CATEGORIES_URL,
     ASSET_MAINTENANCE_URL,
     ASSETS_URL,
+    MY_ASSETS_URL,
     SETTINGS_URL,
     SUPPLIERS_URL,
     AssetTestCase,
@@ -302,3 +303,26 @@ class MaintenanceCrossTenantTests(AssetTestCase):
                         self.assertEqual(response.status_code, 201, response.content)
                     else:
                         self.assert_refused(response, field)
+
+
+class MyAssetsCrossTenantTests(AssetTestCase):
+    """Items held in another school under the same account id stay there."""
+
+    def test_the_other_schools_items_are_not_listed_or_reported(self) -> None:
+        self.allow_everything()
+        other = TenantFactory()
+        mine, theirs = (
+            assignment(school, staff=staff_member(school, user_id=self.user.pk)).asset
+            for school in (self.tenant, other)
+        )
+
+        listed = self.client.get(MY_ASSETS_URL).json()["data"]
+        self.assertEqual([row["asset_id"] for row in listed], [str(mine.pk)])
+        for row, expected in ((theirs, 404), (mine, 201)):
+            url = f"{MY_ASSETS_URL}/{row.pk}:report-fault"
+            response = self.client.post(url, {"description": "Dead screen"}, format="json")
+            self.assertEqual(response.status_code, expected, response.content)
+        with tenant_context(other.id):
+            theirs.refresh_from_db()
+            self.assertEqual(theirs.status, "assigned")
+            self.assertFalse(theirs.maintenance.exists())
