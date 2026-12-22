@@ -49,6 +49,21 @@ class InterviewSerializer(serializers.ModelSerializer):
         return f"{staff.first_name} {staff.last_name}".strip()
 
 
+class InterviewWithActionsSerializer(InterviewSerializer):
+    """The list and detail rows: the interview plus the writes it still admits."""
+
+    allowed_actions = serializers.SerializerMethodField()
+
+    class Meta(InterviewSerializer.Meta):
+        fields = (*InterviewSerializer.Meta.fields, "allowed_actions")
+        read_only_fields = fields
+
+    def get_allowed_actions(self, interview: Interview) -> list[str]:
+        if interview.status == InterviewStatus.SCHEDULED:
+            return ["record_result", "reschedule", "cancel"]
+        return []
+
+
 def _duration(**kwargs) -> serializers.IntegerField:
     return serializers.IntegerField(
         min_value=MIN_DURATION_MINUTES, max_value=MAX_DURATION_MINUTES, **kwargs

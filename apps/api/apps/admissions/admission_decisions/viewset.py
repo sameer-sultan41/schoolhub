@@ -25,6 +25,7 @@ from apps.admissions.admission_decisions import services
 from apps.admissions.admission_decisions.filters import AdmissionDecisionFilterSet
 from apps.admissions.admission_decisions.serializers import (
     AdmissionDecisionSerializer,
+    AdmissionDecisionWithActionsSerializer,
     ApproveDecisionSerializer,
     DraftDecisionSerializer,
     EnrollApplicantSerializer,
@@ -92,6 +93,12 @@ class AdmissionDecisionViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     # All-of, beside the route key: enrolling creates a student in the caller's name.
     also_required_permissions = {"enroll": (STUDENT_CREATE_KEY,)}
     http_method_names = ["get", "post", "head", "options"]
+
+    def get_serializer_class(self):
+        # Reads carry the viewer's next actions; every write answers, and is audited, with the base.
+        if self.action in ("list", "retrieve"):
+            return AdmissionDecisionWithActionsSerializer
+        return super().get_serializer_class()
 
     def get_queryset(self):
         # A decision goes with its application: a deleted application's are not served.

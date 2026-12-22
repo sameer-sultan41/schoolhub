@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from apps.admissions.admission_decisions import actions
 from apps.admissions.models import AdmissionDecision, DecisionOutcome
 from apps.student_management.models import Gender, Guardian, Relationship
 
@@ -47,6 +48,24 @@ class AdmissionDecisionSerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = fields
+
+
+class AdmissionDecisionWithActionsSerializer(AdmissionDecisionSerializer):
+    """The list and detail rows: the decision plus what the requesting user may do next.
+
+    Not the base serializer's job: the audit trail snapshots that one, and a viewer-specific
+    field would put the writer's own view in every entry.
+    """
+
+    allowed_actions = serializers.SerializerMethodField()
+
+    class Meta(AdmissionDecisionSerializer.Meta):
+        fields = (*AdmissionDecisionSerializer.Meta.fields, "allowed_actions")
+        read_only_fields = fields
+
+    def get_allowed_actions(self, decision: AdmissionDecision) -> list[str]:
+        user = getattr(self.context.get("request"), "user", None)
+        return actions.allowed_actions(decision, viewer_id=getattr(user, "pk", None))
 
 
 class DraftDecisionSerializer(serializers.Serializer):

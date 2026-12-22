@@ -10635,6 +10635,53 @@ export interface components {
          */
         AdmissionDecisionStatusEnum: "pending_approval" | "approved" | "returned" | "superseded";
         /**
+         * @description The list and detail rows: the decision plus what the requesting user may do next.
+         *
+         *     Not the base serializer's job: the audit trail snapshots that one, and a viewer-specific
+         *     field would put the writer's own view in every entry.
+         */
+        AdmissionDecisionWithActions: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly application_id: string;
+            readonly application_no: string;
+            readonly applicant_name: string;
+            /** Format: uuid */
+            readonly admission_campaign_id: string;
+            /** Format: uuid */
+            readonly class_id: string;
+            readonly decision: components["schemas"]["AdmissionDecisionOutcomeEnum"];
+            readonly status: components["schemas"]["AdmissionDecisionStatusEnum"];
+            readonly reason: string;
+            /** Format: date-time */
+            readonly offer_expires_at: string | null;
+            /** Format: date-time */
+            readonly offer_confirmed_at: string | null;
+            /** @description Why an accept beyond seats_target was approved. */
+            readonly seat_override_reason: string;
+            /** @description Ordered within (campaign, class) when waitlisted. */
+            readonly waitlist_position: number | null;
+            /** Format: uuid */
+            readonly created_by: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); the approver, never created_by.
+             */
+            readonly decided_by: string | null;
+            /** Format: date-time */
+            readonly decided_at: string | null;
+            /** Format: uuid */
+            readonly enrolled_student_id: string | null;
+            /** Format: date-time */
+            readonly enrolled_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            readonly allowed_actions: string[];
+        };
+        /**
          * @description `admit_cards` — read-only on the wire (§5.3).
          *
          *     Every field a client might want to set is set by the module: the number is
@@ -13248,6 +13295,36 @@ export interface components {
          * @enum {string}
          */
         InterviewStatusEnum: "scheduled" | "completed" | "no_show" | "canceled" | "rescheduled";
+        /** @description The list and detail rows: the interview plus the writes it still admits. */
+        InterviewWithActions: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly application_id: string;
+            readonly application_no: string;
+            readonly applicant_name: string;
+            /** Format: date-time */
+            readonly scheduled_at: string;
+            readonly duration_minutes: number;
+            readonly mode: components["schemas"]["ModeEnum"];
+            /** @description Room name or meeting URL. */
+            readonly location: string;
+            /** Format: uuid */
+            readonly interviewer_id: string;
+            readonly interviewer_name: string;
+            readonly status: components["schemas"]["InterviewStatusEnum"];
+            /** Format: decimal */
+            readonly score: string | null;
+            readonly recommendation: components["schemas"]["RecommendationEnum"];
+            readonly remarks: string;
+            /** Format: uuid */
+            readonly rescheduled_from_id: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            readonly allowed_actions: string[];
+        };
         InvitationAccept: {
             /** @description Tenant slug, from the link's `school` fragment. */
             school: string;
@@ -14245,8 +14322,8 @@ export interface components {
                 };
             };
         };
-        PaginatedAdmissionDecisionList: {
-            data?: components["schemas"]["AdmissionDecision"][];
+        PaginatedAdmissionDecisionWithActionsList: {
+            data?: components["schemas"]["AdmissionDecisionWithActions"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -14632,8 +14709,8 @@ export interface components {
                 };
             };
         };
-        PaginatedInterviewList: {
-            data?: components["schemas"]["Interview"][];
+        PaginatedInterviewWithActionsList: {
+            data?: components["schemas"]["InterviewWithActions"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -20341,7 +20418,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedAdmissionDecisionList"];
+                    "application/json": components["schemas"]["PaginatedAdmissionDecisionWithActionsList"];
                 };
             };
         };
@@ -20388,7 +20465,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdmissionDecision"];
+                    "application/json": components["schemas"]["AdmissionDecisionWithActions"];
                 };
             };
         };
@@ -26370,7 +26447,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedInterviewList"];
+                    "application/json": components["schemas"]["PaginatedInterviewWithActionsList"];
                 };
             };
         };
@@ -26417,7 +26494,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Interview"];
+                    "application/json": components["schemas"]["InterviewWithActions"];
                 };
             };
         };
