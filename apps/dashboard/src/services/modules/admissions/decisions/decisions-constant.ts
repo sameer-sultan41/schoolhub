@@ -1,0 +1,20 @@
+import type { AdmissionDecisionOutcome, AdmissionDecisionStatus } from "./decisions-type";
+
+/** The admission decisions' constants. Reads live under `ADMISSIONS_QUERY_MODULE`. */
+export const DECISIONS_RESOURCE = "decisions";
+
+/** Every outcome and status, keyed so the compiler checks each set against its enum. */
+const OUTCOME_SET: Record<AdmissionDecisionOutcome, true> = {
+  accepted: true,
+  rejected: true,
+  waitlisted: true,
+};
+export const DECISION_OUTCOMES = Object.keys(OUTCOME_SET) as AdmissionDecisionOutcome[];
+
+const DECISION_STATUS_SET: Record<AdmissionDecisionStatus, true> = {
+  pending_approval: true,
+  approved: true,
+  returned: true,
+  superseded: true,
+};
+export const DECISION_STATUSES = Object.keys(DECISION_STATUS_SET) as AdmissionDecisionStatus[];

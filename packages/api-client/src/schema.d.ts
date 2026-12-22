@@ -13742,6 +13742,7 @@ export interface components {
              * @description When the reminder for the current next_follow_up_at went out (D10).
              */
             readonly follow_up_reminded_at: string | null;
+            readonly is_follow_up_due: boolean;
             notes?: string;
             /** Format: date-time */
             readonly created_at: string;
@@ -16436,6 +16437,7 @@ export interface components {
              * @description When the reminder for the current next_follow_up_at went out (D10).
              */
             readonly follow_up_reminded_at?: string | null;
+            readonly is_follow_up_due?: boolean;
             notes?: string;
             /** Format: date-time */
             readonly created_at?: string;

@@ -1,0 +1,75 @@
+import { fetchPage } from "@schoolhub/api-client";
+import type { Page } from "@schoolhub/types";
+
+import { apiClient } from "@/lib/auth";
+import { endpoints } from "@/services/endpoints";
+import { readDuplicateIds, toApplicationQueryParams } from "./applications-helper";
+import type {
+  ApplicationInput,
+  ApplicationQuery,
+  ApplicationRecord,
+  ApplicationUpdateInput,
+  IssuedToken,
+  ReviewApplicationInput,
+  SubmittedApplication,
+  WithdrawApplicationInput,
+} from "./applications-type";
+
+/** The applications API calls (`/applications`), reached through `Services.applications.*`. */
+
+const paths = endpoints.admissions.applications;
+
+export async function fetchApplicationPage(
+  query: ApplicationQuery = {},
+): Promise<Page<ApplicationRecord>> {
+  return fetchPage<ApplicationRecord>(apiClient, paths.list, {
+    query: toApplicationQueryParams(query),
+  });
+}
+
+export async function fetchApplication(id: string): Promise<ApplicationRecord> {
+  const { data } = await apiClient.get<ApplicationRecord>(paths.detail(id));
+  return data;
+}
+
+/** A staff entry is always a draft, submitted via the dashboard. */
+export async function createApplication(input: ApplicationInput): Promise<ApplicationRecord> {
+  const { data } = await apiClient.post<ApplicationRecord>(paths.list, input);
+  return data;
+}
+
+export async function updateApplication(
+  id: string,
+  input: ApplicationUpdateInput,
+): Promise<ApplicationRecord> {
+  const { data } = await apiClient.patch<ApplicationRecord>(paths.detail(id), input);
+  return data;
+}
+
+/** `draft -> submitted`, with any duplicates the server flags. */
+export async function submitApplication(id: string): Promise<SubmittedApplication> {
+  const { data, meta } = await apiClient.post<ApplicationRecord>(paths.submit(id));
+  return { application: data, duplicateIds: readDuplicateIds(meta) };
+}
+
+export async function reviewApplication(
+  id: string,
+  input: ReviewApplicationInput,
+): Promise<ApplicationRecord> {
+  const { data } = await apiClient.post<ApplicationRecord>(paths.review(id), input);
+  return data;
+}
+
+export async function withdrawApplication(
+  id: string,
+  input: WithdrawApplicationInput,
+): Promise<ApplicationRecord> {
+  const { data } = await apiClient.post<ApplicationRecord>(paths.withdraw(id), input);
+  return data;
+}
+
+/** A fresh tracking token, returned once (D5): the previous one stops working. */
+export async function reissueApplicationToken(id: string): Promise<IssuedToken> {
+  const { data } = await apiClient.post<IssuedToken>(paths.reissueToken(id));
+  return data;
+}

@@ -647,6 +647,7 @@
 
 - **Mistake.** The announcement and notice forms prefilled a saved class audience and sent `audience_filter` on every `PATCH`. A class deactivated since then is not in the picker's active list, and the server answers an id it cannot find with `404` (G5), so a title fix failed with an error the author could not clear (PR #210 review).
 - **Check.** When an edit form prefills ids that point at other records (classes, sections, campuses), compare them with the list the picker loads: show how many no longer resolve, drop them on any change, and send the field only when the user changed it (L72). Test it with a saved id missing from the mocked list: an unrelated edit's body omits the field, and a changed one carries only live ids.
+- **Again.** The admissions campaign form (PR #221) sent its whole body on every edit, so a campaign holding a deactivated target class refused even a seats-only change (422). For a form with many such fields, build the PATCH from `formState.dirtyFields` (read it during render: it is a proxy) and keep each saved id that no longer resolves visible, ticked, so it can be unticked (`buildCampaignUpdateInput`, `campaign-target-fields.tsx`).
 
 ### L93. A page test mocks the shell's `Container`
 
@@ -732,6 +733,11 @@
 
 - **Mistake.** Admissions D3 built the POST-policy key from `original_name`. botocore turns a key ending in `${filename}` into a `starts-with $key` condition, so `original_name="a${filename}"` widened the exact-key policy to the whole tenant prefix for 15 minutes (change-reviewer, PR #219; fixed by `storage_key_for` in `core/files/storage.py`).
 - **Check.** Never put a client string into an object key, policy condition or header. Build keys from a uuid plus a whitelisted extension, keep the name in the database, and assert the policy's `conditions` hold the exact key. Test the helper with `$`, `{`, `}`, `/`, `..`, unicode and no extension.
+
+### L134. A derived flag's fixtures disagree with the values it is derived from
+
+- **Mistake.** Admissions PR F replaced the lead queue's own overdue rule with the server's `is_follow_up_due`, but every Jest and e2e fixture paired a past date with `true` and a future date with `false`, so a client still recomputing from the date passed them all (final review, PR #221).
+- **Check.** For each server-derived field a client renders, give the test one row where the source says yes and the flag says no, and one the other way round (a future date with `true`, a past date with `false`). Then name the change that fails it: replacing the flag with the client's own computation.
 
 ## 4. Adding a lesson
 

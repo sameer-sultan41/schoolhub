@@ -11,6 +11,7 @@ from apps.admissions.models import Enquiry, EnquirySource, EnquiryStatus, Lead, 
 from apps.admissions.tests.base import AdmissionsAPITestCase
 from apps.admissions.tests.factories import AdmissionCampaignFactory
 from apps.school_organization.tests.factories import CampusFactory, grant
+from core.audit.models import AuditLog
 from core.notifications.models import Notification
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
@@ -339,6 +340,10 @@ class EnquiryConversionTests(EnquiryTestCase):
         )
         self.assertEqual(lead.admission_campaign_id, self.campaign.pk)
         self.assertEqual(self.reload(enquiry).status, EnquiryStatus.CONVERTED)
+        # Clock-derived: the append-only audit must not hold it.
+        with tenant_context(self.tenant.id):
+            entry = AuditLog.objects.get(action="create", resource_id=lead.pk)
+        self.assertNotIn("is_follow_up_due", entry.after)
 
     def test_converting_twice_is_409(self) -> None:
         self.allow("admissions.enquiry.view", "admissions.lead.create")

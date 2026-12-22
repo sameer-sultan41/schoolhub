@@ -29480,6 +29480,9 @@ components:
           nullable: true
           description: When the reminder for the current next_follow_up_at went out
             (D10).
+        is_follow_up_due:
+          type: boolean
+          readOnly: true
         notes:
           type: string
         created_at:
@@ -29496,6 +29499,7 @@ components:
       - follow_up_reminded_at
       - guardian_name
       - id
+      - is_follow_up_due
       - lead_score
       - phone
       - score_factors
@@ -35082,6 +35086,9 @@ components:
           nullable: true
           description: When the reminder for the current next_follow_up_at went out
             (D10).
+        is_follow_up_due:
+          type: boolean
+          readOnly: true
         notes:
           type: string
         created_at:
