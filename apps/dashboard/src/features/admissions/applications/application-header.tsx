@@ -114,12 +114,12 @@ export function ApplicationHeader({ application, campaignName }: ApplicationHead
               {t("actions.backToList")}
             </Link>
           </Button>
-          {canUpdate && actions.has("submit") && (
+          {
             <Button onClick={onSubmitClick} disabled={lateBlocked || submit.isPending}>
               {t("actions.submit")}
             </Button>
-          )}
-          {canUpdate && actions.has("review") && (
+          }
+          {
             <Button
               onClick={() => {
                 setActionError(null);
@@ -129,8 +129,8 @@ export function ApplicationHeader({ application, campaignName }: ApplicationHead
             >
               {t("actions.review")}
             </Button>
-          )}
-          {canDecide && actions.has("draftDecision") && isComplete && (
+          }
+          {canDecide && isComplete && (
             <Button
               onClick={() => {
                 setDialog("decision");
@@ -139,7 +139,7 @@ export function ApplicationHeader({ application, campaignName }: ApplicationHead
               {t("actions.draftDecision")}
             </Button>
           )}
-          {canUpdate && actions.has("reissueToken") && (
+          {
             <Button
               variant="outline"
               onClick={() => {
@@ -148,8 +148,8 @@ export function ApplicationHeader({ application, campaignName }: ApplicationHead
             >
               {t("actions.reissue")}
             </Button>
-          )}
-          {canUpdate && actions.has("withdraw") && (
+          }
+          {
             <Button
               variant="outline"
               onClick={() => {
@@ -158,7 +158,7 @@ export function ApplicationHeader({ application, campaignName }: ApplicationHead
             >
               {t("actions.withdraw")}
             </Button>
-          )}
+          }
         </ToolbarActions>
       </Toolbar>
       <div className="space-y-4 pb-5">
