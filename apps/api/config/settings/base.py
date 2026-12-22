@@ -538,6 +538,9 @@ SPECTACULAR_SETTINGS = {
         "CertificateHeaderAlignEnum": "apps.certificates_documents.rendering.layout.HeaderAlign",
         "CertificateNameSourceEnum": "apps.certificates_documents.rendering.layout.NameSource",
         "GeneratedDocumentStatusEnum": "apps.certificates_documents.models.DocumentStatus",
+        "CertificateBulkOutcomeEnum": (
+            "apps.certificates_documents.approvals.serializers.BULK_OUTCOMES"
+        ),
     },
 }
 
@@ -641,6 +644,8 @@ CELERY_TASK_ROUTES = {
     "apps.examinations.tasks.export_exam_report_task": {"queue": "bulk"},
     # One notice to the office about a family's request.
     "apps.certificates_documents.tasks.notify_certificate_requested": {"queue": "transactional"},
+    "apps.certificates_documents.tasks.notify_certificate_approvers": {"queue": "transactional"},
+    "apps.certificates_documents.tasks.notify_certificate_rejected": {"queue": "transactional"},
     # Opening and recomputing every staff member's leave balances: nobody is waiting on it.
     "apps.hr_leave.tasks.*": {"queue": "bulk"},
     "core.idempotency.tasks.*": {"queue": "bulk"},

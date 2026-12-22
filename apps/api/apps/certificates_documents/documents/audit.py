@@ -8,7 +8,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from apps.certificates_documents.models import GeneratedDocument
+from apps.certificates_documents.models import (
+    ApprovalStepDecision,
+    CertificateApproval,
+    GeneratedDocument,
+)
 
 
 def document_state(document: GeneratedDocument) -> dict[str, Any]:
@@ -36,3 +40,32 @@ def edited_state(before: GeneratedDocument, after: GeneratedDocument) -> dict[st
 
 def cancelled_state(document: GeneratedDocument) -> dict[str, Any]:
     return {**document_state(document), "reason_given": bool(document.cancel_reason)}
+
+
+def submitted_state(before: GeneratedDocument, after: GeneratedDocument) -> dict[str, Any]:
+    """An approval nobody gave shows as `approved` with no steps."""
+    return {**edited_state(before, after), "steps": after.approvals.count()}
+
+
+def decided_state(document: GeneratedDocument, step: CertificateApproval) -> dict[str, Any]:
+    """The step decided, and the levels skipped because nobody could decide them."""
+    return {
+        **document_state(document),
+        "level": step.level,
+        "decision": step.decision,
+        "note_given": bool(step.note),
+        "skipped_levels": [
+            other.level
+            for other in document.approvals.all()
+            if other.decision == ApprovalStepDecision.SKIPPED
+        ],
+    }
+
+
+def reassigned_state(document: GeneratedDocument, step: CertificateApproval) -> dict[str, Any]:
+    return {
+        **document_state(document),
+        "level": step.level,
+        "assignee_user_id": step.assignee_user_id,
+        "reason_given": bool(step.note),
+    }

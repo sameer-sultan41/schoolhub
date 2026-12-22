@@ -2,13 +2,57 @@
 
 from __future__ import annotations
 
+import uuid
+
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.certificates_documents.documents.services import MAX_PURPOSE_LENGTH
 from apps.certificates_documents.merge.resolve import MAX_MANUAL_LENGTH, missing_fields
-from apps.certificates_documents.models import GeneratedDocument, TemplateCategory
+from apps.certificates_documents.models import (
+    CertificateApproval,
+    GeneratedDocument,
+    TemplateCategory,
+)
+from core.api.serializers import UserNamesListSerializer, UserNamesModelSerializer
 
 MAX_CANCEL_REASON_LENGTH = 1000
+
+
+class CertificateApprovalSerializer(UserNamesModelSerializer):
+    """One step of the chain: who it waits for, and its decision."""
+
+    approver_name = serializers.SerializerMethodField()
+    assignee_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CertificateApproval
+        list_serializer_class = UserNamesListSerializer
+        fields = [
+            "id",
+            "level",
+            "step_kind",
+            "assignee_role_id",
+            "assignee_user_id",
+            "assignee_name",
+            "approver_id",
+            "approver_name",
+            "decision",
+            "decided_at",
+            "note",
+        ]
+        read_only_fields = fields
+
+    def user_ids(self, instance: CertificateApproval) -> list[uuid.UUID | None]:
+        return [instance.approver_id, instance.assignee_user_id]
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_approver_name(self, step: CertificateApproval) -> str | None:
+        return self.user_name(step.approver_id)
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_assignee_name(self, step: CertificateApproval) -> str | None:
+        return self.user_name(step.assignee_user_id)
 
 
 class GeneratedDocumentSerializer(serializers.ModelSerializer):
@@ -29,6 +73,9 @@ class GeneratedDocumentSerializer(serializers.ModelSerializer):
         child=serializers.CharField(),
         read_only=True,
         help_text="The value of each merge field. The document's date is set when it is issued.",
+    )
+    approvals = CertificateApprovalSerializer(
+        many=True, read_only=True, help_text="The approval steps in order; none on a draft."
     )
 
     missing_fields = serializers.SerializerMethodField(
@@ -55,6 +102,9 @@ class GeneratedDocumentSerializer(serializers.ModelSerializer):
             "cancel_reason",
             "merge_data",
             "preparer_ids",
+            "approvals",
+            "approved_by",
+            "approved_at",
             "created_at",
             "updated_at",
         ]
@@ -69,13 +119,13 @@ class GeneratedDocumentSerializer(serializers.ModelSerializer):
 
 
 class GeneratedDocumentListSerializer(GeneratedDocumentSerializer):
-    """A list row: everything but the printed values, which hold personal details."""
+    """A list row: no printed values, which hold personal details, and no approval steps."""
 
     class Meta(GeneratedDocumentSerializer.Meta):
         fields = [
             field
             for field in GeneratedDocumentSerializer.Meta.fields
-            if field not in ("merge_data", "preparer_ids")
+            if field not in ("merge_data", "preparer_ids", "approvals")
         ]
         read_only_fields = fields
 

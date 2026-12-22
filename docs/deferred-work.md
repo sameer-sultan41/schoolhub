@@ -2879,3 +2879,8 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   stopped only by gunicorn's default 30-second worker timeout, which kills one of three workers.
   Limit the CSS values on save, or render in a job with its own time limit. Do it before issue
   renders in bulk, or when a preview timeout appears in the logs.
+- **One permission lookup per possible approver.** `approvals/steps.py` reads the roles and scopes
+  of each candidate separately when a step becomes current, so a submission, an approval and
+  `eligible-approvers` cost more queries as more people hold the approve key. The approval queue
+  does not. HR leave has the same cost. Fix both with one batched reader in `core/approvals` when
+  a school has dozens of approvers.

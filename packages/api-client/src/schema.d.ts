@@ -1000,6 +1000,60 @@ export interface paths {
         patch: operations["campuses_partial_update"];
         trace?: never;
     };
+    "/api/v1/certificate-approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Rows come from the step rule and not the record scope: a manager's staff may be anywhere. */
+        get: operations["certificate_approvals_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Rows come from the step rule and not the record scope: a manager's staff may be anywhere. */
+        get: operations["certificate_approvals_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificate-approvals/{id}:preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Render a document waiting for the caller as a PDF marked as a draft
+         * @description Rows come from the step rule and not the record scope: a manager's staff may be anywhere.
+         */
+        get: operations["certificate_approvals_:preview_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/certificate-merge-fields": {
         parameters: {
             query?: never;
@@ -2966,6 +3020,47 @@ export interface paths {
         patch: operations["generated_documents_partial_update"];
         trace?: never;
     };
+    "/api/v1/generated-documents/{id}/eligible-approvers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who a document's current step may be given to
+         * @description Empty when the document is not waiting for approval, or when nobody is left who could
+         *     decide it; such a document can still be cancelled.
+         */
+        get: operations["generated_documents_eligible_approvers_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a document's current step
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_:approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/generated-documents/{id}:cancel": {
         parameters: {
             query?: never;
@@ -2995,11 +3090,93 @@ export interface paths {
         };
         /**
          * Render a document as a PDF marked as a draft
-         * @description Whatever its status, this copy is marked as a draft and carries no serial number.
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
          */
         get: operations["generated_documents_:preview_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a document's current step to one person
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_:reassign_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a document for good
+         * @description Record scope comes from the document's student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["generated_documents_:reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents/{id}:submit-for-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a draft for approval
+         * @description Reads the record a last time and freezes the values. A bonafide certificate whose
+         *     template needs no approval is approved at once.
+         */
+        post: operations["generated_documents_:submit_for_approval_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents:bulk-approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve the current step of up to 100 documents
+         * @description Each id is decided on its own and reports its own outcome, in the order sent. An id the
+         *     caller cannot see is `not_found`, as an unknown one is.
+         */
+        post: operations["generated_documents:bulk_approve_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10565,12 +10742,94 @@ export interface components {
         CardDownload: {
             download_url: string;
         };
+        /** @description One step of the chain: who it waits for, and its decision. */
+        CertificateApproval: {
+            /** Format: uuid */
+            readonly id: string;
+            /** @description 1-based step order. */
+            readonly level: number;
+            readonly step_kind: components["schemas"]["ApprovalStepKindEnum"];
+            /**
+             * Format: uuid
+             * @description roles(id) for a `role` step; copied from the chain.
+             */
+            readonly assignee_role_id: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); filled when the step becomes current.
+             */
+            readonly assignee_user_id: string | null;
+            readonly assignee_name: string | null;
+            /**
+             * Format: uuid
+             * @description users(id); set on decision, never a preparer.
+             */
+            readonly approver_id: string | null;
+            readonly approver_name: string | null;
+            readonly decision: components["schemas"]["LeaveApprovalDecisionEnum"];
+            /** Format: date-time */
+            readonly decided_at: string | null;
+            readonly note: string;
+        };
+        /** @description A document waiting for the caller, and which of its steps is theirs. */
+        CertificateApprovalQueue: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly document_template_id: string;
+            readonly template_name: string;
+            readonly template_code: string;
+            readonly category: components["schemas"]["CertificateCategoryEnum"];
+            readonly subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            /** Format: uuid */
+            readonly student_id: string | null;
+            /** Format: uuid */
+            readonly staff_id: string | null;
+            /** @description Blank for a document about neither a student nor a staff member. */
+            readonly subject_name: string;
+            readonly purpose: string;
+            readonly status: components["schemas"]["GeneratedDocumentStatusEnum"];
+            /** @description A student or guardian (`created_by`) asked for it through the portal. */
+            readonly requested_in_portal: boolean;
+            /** @description Keys of the required fields that are still blank, as on a new portal request. */
+            readonly missing_fields: string[];
+            readonly rejection_reason: string;
+            /** @description Required once the document was submitted. */
+            readonly cancel_reason: string;
+            /**
+             * Format: uuid
+             * @description users(id) of the final approver; never a preparer.
+             */
+            readonly approved_by: string | null;
+            /** Format: date-time */
+            readonly approved_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            /** @description 1-based level of the open step. */
+            readonly current_level: number | null;
+            /** @description How many steps the chain has. */
+            readonly level_count: number;
+        };
         /** @description A role an approval chain step may name. */
         CertificateApproverRole: {
             /** Format: uuid */
             readonly id: string;
             readonly name: string;
         };
+        CertificateBulkApproveResult: {
+            results: components["schemas"]["DocumentBulkOutcome"][];
+        };
+        /**
+         * @description * `approved` - approved
+         *     * `pending_approval` - waiting for its next step
+         *     * `refused` - refused
+         *     * `not_found` - not found
+         *     * `failed` - failed
+         * @enum {string}
+         */
+        CertificateBulkOutcomeEnum: "approved" | "pending_approval" | "refused" | "not_found" | "failed";
         /**
          * @description * `bonafide` - Bonafide certificate
          *     * `transfer_certificate` - Transfer certificate
@@ -11140,6 +11399,22 @@ export interface components {
             value: string;
             keep_after_verification: boolean;
         };
+        DocumentApprove: {
+            /** @default  */
+            note: string;
+        };
+        DocumentBulkApprove: {
+            /** @default  */
+            note: string;
+            ids: string[];
+        };
+        DocumentBulkOutcome: {
+            /** Format: uuid */
+            id: string;
+            outcome: components["schemas"]["CertificateBulkOutcomeEnum"];
+            code: string | null;
+            message: string | null;
+        };
         DocumentDetail: {
             /** Format: uuid */
             document_id: string;
@@ -11147,6 +11422,16 @@ export interface components {
             document_type: string;
             /** Format: date */
             expires_at: string | null;
+        };
+        DocumentReassign: {
+            /** Format: uuid */
+            assignee_user_id: string;
+            /** @default  */
+            reason: string;
+        };
+        DocumentReject: {
+            /** @description Shown to whoever asked for the document. A rejection is final. */
+            reason: string;
         };
         DocumentTemplate: {
             /** Format: uuid */
@@ -11261,6 +11546,11 @@ export interface components {
             /** @description Per-cell note, e.g. "double period". */
             notes?: string | null;
             readonly substitution: components["schemas"]["SlotSubstitution"] | null;
+        };
+        EligibleApprover: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
         };
         EmergencyContact: {
             /** Format: uuid */
@@ -12251,6 +12541,15 @@ export interface components {
             };
             /** @description users(id) of everyone who created or edited it; append-only. */
             readonly preparer_ids: string[];
+            /** @description The approval steps in order; none on a draft. */
+            readonly approvals: components["schemas"]["CertificateApproval"][];
+            /**
+             * Format: uuid
+             * @description users(id) of the final approver; never a preparer.
+             */
+            readonly approved_by: string | null;
+            /** Format: date-time */
+            readonly approved_at: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -12277,7 +12576,7 @@ export interface components {
             /** Format: uuid */
             staff_id?: string | null;
         };
-        /** @description A list row: everything but the printed values, which hold personal details. */
+        /** @description A list row: no printed values, which hold personal details, and no approval steps. */
         GeneratedDocumentList: {
             /** Format: uuid */
             readonly id: string;
@@ -12302,6 +12601,13 @@ export interface components {
             readonly rejection_reason: string;
             /** @description Required once the document was submitted. */
             readonly cancel_reason: string;
+            /**
+             * Format: uuid
+             * @description users(id) of the final approver; never a preparer.
+             */
+            readonly approved_by: string | null;
+            /** Format: date-time */
+            readonly approved_at: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -14050,6 +14356,17 @@ export interface components {
         };
         PaginatedCampusList: {
             data?: components["schemas"]["Campus"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedCertificateApprovalQueueList: {
+            data?: components["schemas"]["CertificateApprovalQueue"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -21288,6 +21605,106 @@ export interface operations {
             };
         };
     };
+    certificate_approvals_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `bonafide` - Bonafide certificate
+                 *     * `transfer_certificate` - Transfer certificate
+                 *     * `character_certificate` - Character certificate
+                 *     * `staff_experience_letter` - Experience letter
+                 *     * `staff_appointment_letter` - Appointment letter
+                 *     * `staff_noc` - No objection certificate
+                 *     * `custom` - Custom
+                 */
+                category?: "bonafide" | "character_certificate" | "custom" | "staff_appointment_letter" | "staff_experience_letter" | "staff_noc" | "transfer_certificate";
+                document_template_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                requested_in_portal?: boolean;
+                /** @description A search term. */
+                search?: string;
+                staff_id?: string;
+                /**
+                 * @description * `draft` - Draft
+                 *     * `pending_approval` - Pending approval
+                 *     * `approved` - Approved
+                 *     * `rejected` - Rejected
+                 *     * `cancelled` - Cancelled
+                 *     * `issued` - Issued
+                 */
+                status?: "approved" | "cancelled" | "draft" | "issued" | "pending_approval" | "rejected";
+                student_id?: string;
+                /**
+                 * @description * `student` - Student
+                 *     * `staff` - Staff
+                 *     * `other` - Other
+                 */
+                subject_type?: "other" | "staff" | "student";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedCertificateApprovalQueueList"];
+                };
+            };
+        };
+    };
+    certificate_approvals_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this generated document. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "certificate_approvals_:preview_retrieve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
     certificate_merge_fields_list: {
         parameters: {
             query?: never;
@@ -25096,6 +25513,52 @@ export interface operations {
             };
         };
     };
+    generated_documents_eligible_approvers_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EligibleApprover"][];
+                };
+            };
+        };
+    };
+    "generated_documents_:approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DocumentApprove"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
     "generated_documents_:cancel_create": {
         parameters: {
             query?: never;
@@ -25138,6 +25601,100 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
+                };
+            };
+        };
+    };
+    "generated_documents_:reassign_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentReassign"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "generated_documents_:reject_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentReject"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "generated_documents_:submit_for_approval_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratedDocument"];
+                };
+            };
+        };
+    };
+    "generated_documents:bulk_approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentBulkApprove"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateBulkApproveResult"];
                 };
             };
         };
