@@ -27,9 +27,13 @@ class AdvisoryLockNamespace(IntEnum):
     QUOTA = 2
     # Every custom-domain write in one school: the limit, the primary flag, activation (website).
     CUSTOM_DOMAINS = 3
+    # One admission campaign's seats: approving a decision and enrolling (admissions).
+    ADMISSION_SEATS = 4
+    # A school's anonymous pending upload bytes, counted then reserved (core.files).
+    PUBLIC_UPLOADS = 5
     # Everything that touches one staff member's leave: submit, decide, cancel, adjust, accrue,
     # year close (hr_leave). The key is the staff member's id.
-    HR_LEAVE = 4
+    HR_LEAVE = 6
 
 
 def advisory_lock_key(key: uuid.UUID) -> int:

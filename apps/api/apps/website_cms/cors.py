@@ -20,8 +20,10 @@ from apps.website_cms.hosts import resolve_host
 
 logger = logging.getLogger(__name__)
 
-#: The one public route a browser calls cross-origin: the visitor's contact form.
+#: The public routes a browser calls cross-origin: the visitor's contact form, and every
+#: route of the admissions applicant API (campaigns, enquiries, applications).
 CONTACT_PATH = "/api/v1/public/contact-submissions"
+PUBLIC_ADMISSIONS_PREFIX = "/api/v1/public/admissions/"
 
 
 def origin_host(origin: str) -> str | None:
@@ -38,12 +40,12 @@ def origin_host(origin: str) -> str | None:
 
 
 def allow_tenant_origin(sender: object, request: HttpRequest, **kwargs: Any) -> bool:
-    """True for the contact-form route when the `Origin` host serves an operational school.
+    """True for a browser-called public route when the `Origin` host serves an operational school.
 
     Fails closed on any database or cache error. The answer is cached for a short time so a
     stream of preflights costs no query each.
     """
-    if request.path != CONTACT_PATH:
+    if request.path != CONTACT_PATH and not request.path.startswith(PUBLIC_ADMISSIONS_PREFIX):
         return False
     host = origin_host(request.headers.get("Origin", ""))
     if host is None:
