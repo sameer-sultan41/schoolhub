@@ -15,6 +15,7 @@ from apps.inventory_assets.models import (
     AssetStatus,
     AssigneeType,
     AssignmentStatus,
+    MaintenanceStatus,
     ReturnCondition,
     SupplierStatus,
 )
@@ -31,6 +32,8 @@ from apps.inventory_assets.tests.factories import (
     asset_category,
     assignment,
     disposed_asset,
+    finished_repair,
+    maintenance,
     returned_assignment,
     room,
     staff_member,
@@ -194,7 +197,7 @@ class AssetConstraintTests(TestCase):
         asset(TenantFactory(), asset_tag="A-1")
 
 
-class AssignmentConstraintTests(TestCase):
+class ConstraintTestCase(TestCase):
     def setUp(self) -> None:
         super().setUp()
         self.tenant = TenantFactory()
@@ -207,6 +210,8 @@ class AssignmentConstraintTests(TestCase):
         ):
             make(self.tenant, **fields)
 
+
+class AssignmentConstraintTests(ConstraintTestCase):
     def test_the_database_allows_one_active_assignment_per_asset(self) -> None:
         row = asset(self.tenant, status=AssetStatus.ASSIGNED)
         returned_assignment(self.tenant, asset=row)
@@ -246,6 +251,35 @@ class AssignmentConstraintTests(TestCase):
         for constraint, make, field in cases:
             self.assert_violates(constraint, make, assigned_on=given, **{field: before})
             make(self.tenant, assigned_on=given, **{field: given})
+
+
+class MaintenanceConstraintTests(ConstraintTestCase):
+    def test_the_database_refuses_a_negative_amount(self) -> None:
+        for field in ("cost", "tax_amount"):
+            self.assert_violates(
+                "asset_maintenance_amounts_not_negative", maintenance, **{field: Decimal("-0.01")}
+            )
+            maintenance(self.tenant, **{field: Decimal(0)})
+
+    def test_the_database_wants_both_dates_on_a_completed_record(self) -> None:
+        name = "asset_maintenance_completed_has_dates"
+        self.assert_violates(name, finished_repair, performed_on=None)
+        self.assert_violates(name, finished_repair, finished_at=None)
+        self.assert_violates(name, maintenance, status=MaintenanceStatus.COMPLETED)
+
+        finished_repair(self.tenant)
+
+    def test_the_database_wants_the_next_due_date_after_the_work(self) -> None:
+        done = datetime.date(2026, 6, 5)
+        self.assert_violates(
+            "asset_maintenance_due_after_performed",
+            finished_repair,
+            performed_on=done,
+            next_due_on=done,
+        )
+
+        finished_repair(self.tenant, performed_on=done, next_due_on=datetime.date(2026, 6, 6))
+        maintenance(self.tenant, next_due_on=done)
 
 
 class DepreciationRateConstraintTests(TestCase):

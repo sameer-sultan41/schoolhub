@@ -62,6 +62,11 @@ def lock_asset(assets: QuerySet[Asset], asset_id: uuid.UUID) -> Asset:
     return get_object_or_404(lock_assets(assets), pk=asset_id)
 
 
+def asset_state(asset: Asset) -> dict[str, str]:
+    """What custody and maintenance change on an asset, with its tag: for the audit log."""
+    return {"asset_tag": asset.asset_tag, "condition": asset.condition, "status": asset.status}
+
+
 def assert_references_usable(
     changes: Mapping[str, Any],
     *,

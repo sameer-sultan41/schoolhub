@@ -1338,6 +1338,122 @@ export interface paths {
         patch: operations["asset_categories_partial_update"];
         trace?: never;
     };
+    "/api/v1/asset-maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Repairs and services of tagged assets, from scheduling to the expense in finance. */
+        get: operations["asset_maintenance_list"];
+        put?: never;
+        /** @description Repairs and services of tagged assets, from scheduling to the expense in finance. */
+        post: operations["asset_maintenance_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset-maintenance/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Repairs and services of tagged assets, from scheduling to the expense in finance. */
+        get: operations["asset_maintenance_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Repairs and services of tagged assets, from scheduling to the expense in finance. */
+        patch: operations["asset_maintenance_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/asset-maintenance/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel maintenance
+         * @description `POST /asset-maintenance/{id}:cancel` — before the work is completed.
+         */
+        post: operations["asset_maintenance_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset-maintenance/{id}:complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete maintenance
+         * @description `POST /asset-maintenance/{id}:complete` — a cost becomes a submitted expense.
+         */
+        post: operations["asset_maintenance_:complete_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset-maintenance/{id}:post-expense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the cost in finance
+         * @description `POST /asset-maintenance/{id}:post-expense` — safe to repeat.
+         */
+        post: operations["asset_maintenance_:post_expense_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asset-maintenance/{id}:start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start maintenance
+         * @description `POST /asset-maintenance/{id}:start` — the asset goes out of service.
+         */
+        post: operations["asset_maintenance_:start_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets": {
         parameters: {
             query?: never;
@@ -12611,6 +12727,108 @@ export interface components {
             outcome: components["schemas"]["AssetDisposalOutcomeEnum"];
             reason: string;
         };
+        /** @description What finance is sent; `:complete` takes these fields as the record itself does. */
+        AssetMaintenance: {
+            /** Format: uuid */
+            readonly id: string;
+            /**
+             * Format: uuid
+             * @description Cannot be changed later.
+             */
+            asset_id: string;
+            readonly asset_tag: string;
+            readonly asset_name: string;
+            maintenance_type: components["schemas"]["AssetMaintenanceTypeEnum"];
+            description?: string;
+            readonly status: components["schemas"]["AssetMaintenanceStatusEnum"];
+            /** Format: date */
+            scheduled_on?: string | null;
+            /** Format: date */
+            performed_on?: string | null;
+            /** Format: date */
+            next_due_on?: string | null;
+            /** Format: date-time */
+            readonly started_at: string | null;
+            /** Format: date-time */
+            readonly finished_at: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly completed_by: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly reported_by: string | null;
+            readonly fault_description: string;
+            /** Format: uuid */
+            supplier_id?: string | null;
+            readonly supplier_name: string | null;
+            /**
+             * Format: decimal
+             * @description Net of tax.
+             */
+            cost?: string | null;
+            /** Format: decimal */
+            tax_amount?: string | null;
+            /**
+             * Format: uuid
+             * @description Without one, the default category of the inventory settings is used.
+             */
+            expense_category_id?: string | null;
+            payment_method?: components["schemas"]["PaymentMethodEnum"] | null;
+            /** Format: uuid */
+            readonly expense_id: string | null;
+            /** @description Finance's decision on the recorded expense; null when none is recorded. */
+            readonly expense_status: components["schemas"]["ExpenseStatusEnum"] | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description What is known once the work is done; a field left out keeps the record's value. */
+        AssetMaintenanceComplete: {
+            /**
+             * Format: decimal
+             * @description Net of tax.
+             */
+            cost?: string | null;
+            /** Format: decimal */
+            tax_amount?: string | null;
+            /**
+             * Format: uuid
+             * @description Without one, the default category of the inventory settings is used.
+             */
+            expense_category_id?: string | null;
+            payment_method?: components["schemas"]["PaymentMethodEnum"] | null;
+            /**
+             * Format: date
+             * @description Today when left out. Not in the future.
+             */
+            performed_on?: string | null;
+            /**
+             * Format: date
+             * @description After `performed_on`.
+             */
+            next_due_on?: string | null;
+        };
+        /**
+         * @description * `scheduled` - Scheduled
+         *     * `in_progress` - In progress
+         *     * `completed` - Completed
+         *     * `canceled` - Canceled
+         * @enum {string}
+         */
+        AssetMaintenanceStatusEnum: "scheduled" | "in_progress" | "completed" | "canceled";
+        /**
+         * @description * `repair` - Repair
+         *     * `service` - Service
+         *     * `inspection` - Inspection
+         *     * `calibration` - Calibration
+         * @enum {string}
+         */
+        AssetMaintenanceTypeEnum: "repair" | "service" | "inspection" | "calibration";
         AssetRecover: {
             reason: string;
         };
@@ -14205,15 +14423,7 @@ export interface components {
          * @enum {string}
          */
         ExpenseRegisterReportRowKindEnum: "expense-register";
-        /**
-         * @description * `draft` - Draft
-         *     * `submitted` - Submitted
-         *     * `approved` - Approved
-         *     * `paid` - Paid
-         *     * `rejected` - Rejected
-         *     * `reversed` - Reversed
-         * @enum {string}
-         */
+        /** @enum {string} */
         ExpenseStatusEnum: "draft" | "submitted" | "approved" | "paid" | "rejected" | "reversed";
         ExportAccepted: {
             /**
@@ -16729,6 +16939,17 @@ export interface components {
                 };
             };
         };
+        PaginatedAssetMaintenanceList: {
+            data?: components["schemas"]["AssetMaintenance"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedAttendanceCorrectionList: {
             data?: components["schemas"]["AttendanceCorrection"][];
             meta?: {
@@ -17855,6 +18076,66 @@ export interface components {
              * @description Percent per year.
              */
             depreciation_rate?: string | null;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        /** @description What finance is sent; `:complete` takes these fields as the record itself does. */
+        PatchedAssetMaintenance: {
+            /** Format: uuid */
+            readonly id?: string;
+            /**
+             * Format: uuid
+             * @description Cannot be changed later.
+             */
+            asset_id?: string;
+            readonly asset_tag?: string;
+            readonly asset_name?: string;
+            maintenance_type?: components["schemas"]["AssetMaintenanceTypeEnum"];
+            description?: string;
+            readonly status?: components["schemas"]["AssetMaintenanceStatusEnum"];
+            /** Format: date */
+            scheduled_on?: string | null;
+            /** Format: date */
+            performed_on?: string | null;
+            /** Format: date */
+            next_due_on?: string | null;
+            /** Format: date-time */
+            readonly started_at?: string | null;
+            /** Format: date-time */
+            readonly finished_at?: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly completed_by?: string | null;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly reported_by?: string | null;
+            readonly fault_description?: string;
+            /** Format: uuid */
+            supplier_id?: string | null;
+            readonly supplier_name?: string | null;
+            /**
+             * Format: decimal
+             * @description Net of tax.
+             */
+            cost?: string | null;
+            /** Format: decimal */
+            tax_amount?: string | null;
+            /**
+             * Format: uuid
+             * @description Without one, the default category of the inventory settings is used.
+             */
+            expense_category_id?: string | null;
+            payment_method?: components["schemas"]["PaymentMethodEnum"] | null;
+            /** Format: uuid */
+            readonly expense_id?: string | null;
+            /** @description Finance's decision on the recorded expense; null when none is recorded. */
+            readonly expense_status?: components["schemas"]["ExpenseStatusEnum"] | null;
             /** Format: date-time */
             readonly created_at?: string;
             /** Format: date-time */
@@ -24468,6 +24749,245 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AssetCategory"];
                 };
+            };
+        };
+    };
+    asset_maintenance_list: {
+        parameters: {
+            query?: {
+                asset_id?: string;
+                campus_id?: string;
+                /**
+                 * @description * `repair` - Repair
+                 *     * `service` - Service
+                 *     * `inspection` - Inspection
+                 *     * `calibration` - Calibration
+                 */
+                maintenance_type?: "calibration" | "inspection" | "repair" | "service";
+                next_due_before?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `scheduled` - Scheduled
+                 *     * `in_progress` - In progress
+                 *     * `completed` - Completed
+                 *     * `canceled` - Canceled
+                 */
+                status?: "canceled" | "completed" | "in_progress" | "scheduled";
+                supplier_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAssetMaintenanceList"];
+                };
+            };
+        };
+    };
+    asset_maintenance_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetMaintenance"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssetMaintenance"];
+                "multipart/form-data": components["schemas"]["AssetMaintenance"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMaintenance"];
+                };
+            };
+        };
+    };
+    asset_maintenance_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this asset maintenance. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMaintenance"];
+                };
+            };
+        };
+    };
+    asset_maintenance_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this asset maintenance. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedAssetMaintenance"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedAssetMaintenance"];
+                "multipart/form-data": components["schemas"]["PatchedAssetMaintenance"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMaintenance"];
+                };
+            };
+        };
+    };
+    "asset_maintenance_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMaintenance"];
+                };
+            };
+            /** @description Already completed or canceled. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "asset_maintenance_:complete_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AssetMaintenanceComplete"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssetMaintenanceComplete"];
+                "multipart/form-data": components["schemas"]["AssetMaintenanceComplete"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMaintenance"];
+                };
+            };
+            /** @description Not in progress, an impossible date, or an expense finance refuses. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "asset_maintenance_:post_expense_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMaintenance"];
+                };
+            };
+            /** @description Not completed, no cost, finance is off, or finance refuses it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "asset_maintenance_:start_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMaintenance"];
+                };
+            };
+            /** @description Not scheduled, or the asset is disposed or lost. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

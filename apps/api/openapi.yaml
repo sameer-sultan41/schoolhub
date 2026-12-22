@@ -2483,6 +2483,294 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetCategory'
           description: ''
+  /api/v1/asset-maintenance:
+    get:
+      operationId: asset_maintenance_list
+      description: Repairs and services of tagged assets, from scheduling to the expense
+        in finance.
+      parameters:
+      - in: query
+        name: asset_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: maintenance_type
+        schema:
+          type: string
+          enum:
+          - calibration
+          - inspection
+          - repair
+          - service
+        description: |-
+          * `repair` - Repair
+          * `service` - Service
+          * `inspection` - Inspection
+          * `calibration` - Calibration
+      - in: query
+        name: next_due_before
+        schema:
+          type: string
+          format: date
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - canceled
+          - completed
+          - in_progress
+          - scheduled
+        description: |-
+          * `scheduled` - Scheduled
+          * `in_progress` - In progress
+          * `completed` - Completed
+          * `canceled` - Canceled
+      - in: query
+        name: supplier_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - asset-maintenance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAssetMaintenanceList'
+          description: ''
+    post:
+      operationId: asset_maintenance_create
+      description: Repairs and services of tagged assets, from scheduling to the expense
+        in finance.
+      tags:
+      - asset-maintenance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetMaintenance'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssetMaintenance'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssetMaintenance'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetMaintenance'
+          description: ''
+  /api/v1/asset-maintenance/{id}:
+    get:
+      operationId: asset_maintenance_retrieve
+      description: Repairs and services of tagged assets, from scheduling to the expense
+        in finance.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this asset maintenance.
+        required: true
+      tags:
+      - asset-maintenance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetMaintenance'
+          description: ''
+    patch:
+      operationId: asset_maintenance_partial_update
+      description: Repairs and services of tagged assets, from scheduling to the expense
+        in finance.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this asset maintenance.
+        required: true
+      tags:
+      - asset-maintenance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAssetMaintenance'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAssetMaintenance'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAssetMaintenance'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetMaintenance'
+          description: ''
+  /api/v1/asset-maintenance/{id}:cancel:
+    post:
+      operationId: asset_maintenance_:cancel_create
+      description: '`POST /asset-maintenance/{id}:cancel` — before the work is completed.'
+      summary: Cancel maintenance
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - asset-maintenance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetMaintenance'
+          description: ''
+        '422':
+          description: Already completed or canceled.
+  /api/v1/asset-maintenance/{id}:complete:
+    post:
+      operationId: asset_maintenance_:complete_create
+      description: '`POST /asset-maintenance/{id}:complete` — a cost becomes a submitted
+        expense.'
+      summary: Complete maintenance
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - asset-maintenance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetMaintenanceComplete'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssetMaintenanceComplete'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssetMaintenanceComplete'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetMaintenance'
+          description: ''
+        '422':
+          description: Not in progress, an impossible date, or an expense finance
+            refuses.
+  /api/v1/asset-maintenance/{id}:post-expense:
+    post:
+      operationId: asset_maintenance_:post_expense_create
+      description: '`POST /asset-maintenance/{id}:post-expense` — safe to repeat.'
+      summary: Record the cost in finance
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - asset-maintenance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetMaintenance'
+          description: ''
+        '422':
+          description: Not completed, no cost, finance is off, or finance refuses
+            it.
+  /api/v1/asset-maintenance/{id}:start:
+    post:
+      operationId: asset_maintenance_:start_create
+      description: '`POST /asset-maintenance/{id}:start` — the asset goes out of service.'
+      summary: Start maintenance
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - asset-maintenance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetMaintenance'
+          description: ''
+        '422':
+          description: Not scheduled, or the asset is disposed or lost.
   /api/v1/assets:
     get:
       operationId: assets_list
@@ -27069,6 +27357,196 @@ components:
       required:
       - outcome
       - reason
+    AssetMaintenance:
+      type: object
+      description: What finance is sent; `:complete` takes these fields as the record
+        itself does.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        asset_id:
+          type: string
+          format: uuid
+          description: Cannot be changed later.
+        asset_tag:
+          type: string
+          readOnly: true
+        asset_name:
+          type: string
+          readOnly: true
+        maintenance_type:
+          $ref: '#/components/schemas/AssetMaintenanceTypeEnum'
+        description:
+          type: string
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AssetMaintenanceStatusEnum'
+          readOnly: true
+        scheduled_on:
+          type: string
+          format: date
+          nullable: true
+        performed_on:
+          type: string
+          format: date
+          nullable: true
+        next_due_on:
+          type: string
+          format: date
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        completed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id).
+        reported_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id).
+        fault_description:
+          type: string
+          readOnly: true
+        supplier_id:
+          type: string
+          format: uuid
+          nullable: true
+        supplier_name:
+          type: string
+          nullable: true
+          readOnly: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+          description: Net of tax.
+        tax_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        expense_category_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Without one, the default category of the inventory settings
+            is used.
+        payment_method:
+          allOf:
+          - $ref: '#/components/schemas/PaymentMethodEnum'
+          nullable: true
+        expense_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        expense_status:
+          allOf:
+          - $ref: '#/components/schemas/ExpenseStatusEnum'
+          description: Finance's decision on the recorded expense; null when none
+            is recorded.
+          nullable: true
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - asset_id
+      - asset_name
+      - asset_tag
+      - completed_by
+      - created_at
+      - expense_id
+      - expense_status
+      - fault_description
+      - finished_at
+      - id
+      - maintenance_type
+      - reported_by
+      - started_at
+      - status
+      - supplier_name
+      - updated_at
+    AssetMaintenanceComplete:
+      type: object
+      description: What is known once the work is done; a field left out keeps the
+        record's value.
+      properties:
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+          description: Net of tax.
+        tax_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        expense_category_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Without one, the default category of the inventory settings
+            is used.
+        payment_method:
+          allOf:
+          - $ref: '#/components/schemas/PaymentMethodEnum'
+          nullable: true
+        performed_on:
+          type: string
+          format: date
+          nullable: true
+          description: Today when left out. Not in the future.
+        next_due_on:
+          type: string
+          format: date
+          nullable: true
+          description: After `performed_on`.
+    AssetMaintenanceStatusEnum:
+      enum:
+      - scheduled
+      - in_progress
+      - completed
+      - canceled
+      type: string
+      description: |-
+        * `scheduled` - Scheduled
+        * `in_progress` - In progress
+        * `completed` - Completed
+        * `canceled` - Canceled
+    AssetMaintenanceTypeEnum:
+      enum:
+      - repair
+      - service
+      - inspection
+      - calibration
+      type: string
+      description: |-
+        * `repair` - Repair
+        * `service` - Service
+        * `inspection` - Inspection
+        * `calibration` - Calibration
     AssetRecover:
       type: object
       properties:
@@ -30500,13 +30978,6 @@ components:
       - rejected
       - reversed
       type: string
-      description: |-
-        * `draft` - Draft
-        * `submitted` - Submitted
-        * `approved` - Approved
-        * `paid` - Paid
-        * `rejected` - Rejected
-        * `reversed` - Reversed
     ExportAccepted:
       type: object
       properties:
@@ -35962,6 +36433,27 @@ components:
                   type: integer
                 total_pages:
                   type: integer
+    PaginatedAssetMaintenanceList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssetMaintenance'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedAttendanceCorrectionList:
       type: object
       properties:
@@ -38243,6 +38735,119 @@ components:
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
           nullable: true
           description: Percent per year.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedAssetMaintenance:
+      type: object
+      description: What finance is sent; `:complete` takes these fields as the record
+        itself does.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        asset_id:
+          type: string
+          format: uuid
+          description: Cannot be changed later.
+        asset_tag:
+          type: string
+          readOnly: true
+        asset_name:
+          type: string
+          readOnly: true
+        maintenance_type:
+          $ref: '#/components/schemas/AssetMaintenanceTypeEnum'
+        description:
+          type: string
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AssetMaintenanceStatusEnum'
+          readOnly: true
+        scheduled_on:
+          type: string
+          format: date
+          nullable: true
+        performed_on:
+          type: string
+          format: date
+          nullable: true
+        next_due_on:
+          type: string
+          format: date
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        completed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id).
+        reported_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id).
+        fault_description:
+          type: string
+          readOnly: true
+        supplier_id:
+          type: string
+          format: uuid
+          nullable: true
+        supplier_name:
+          type: string
+          nullable: true
+          readOnly: true
+        cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+          description: Net of tax.
+        tax_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        expense_category_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Without one, the default category of the inventory settings
+            is used.
+        payment_method:
+          allOf:
+          - $ref: '#/components/schemas/PaymentMethodEnum'
+          nullable: true
+        expense_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        expense_status:
+          allOf:
+          - $ref: '#/components/schemas/ExpenseStatusEnum'
+          description: Finance's decision on the recorded expense; null when none
+            is recorded.
+          nullable: true
+          readOnly: true
         created_at:
           type: string
           format: date-time

@@ -27,6 +27,7 @@ SUPPLIERS_URL = "/api/v1/suppliers"
 ASSET_CATEGORIES_URL = "/api/v1/asset-categories"
 ASSETS_URL = "/api/v1/assets"
 ASSET_ASSIGNMENTS_URL = "/api/v1/asset-assignments"
+ASSET_MAINTENANCE_URL = "/api/v1/asset-maintenance"
 
 
 class InventoryAPITestCase(APITestCase):

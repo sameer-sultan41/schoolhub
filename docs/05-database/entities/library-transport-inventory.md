@@ -233,7 +233,7 @@ Relationships: N:1 `vehicles`, `suppliers`; 1:1 finance `expenses` once posted.
 
 ## Inventory & Assets
 
-**Built:** `suppliers`, `asset_categories`, `assets` and `asset_assignments`. Every other table in this section is **planned**, and
+**Built:** `suppliers`, `asset_categories`, `assets`, `asset_assignments` and `asset_maintenance`. Every other table in this section is **planned**, and
 its columns may still change in the pull request that creates it
 ([module doc §20](../../03-modules/inventory-assets.md)).
 
@@ -316,31 +316,31 @@ Relationships: N:1 `assets`, `staff`, `rooms`.
 
 ### asset_maintenance
 
-**Planned.** Maintenance events for assets/equipment, with cost posting to finance.
+Maintenance events for assets/equipment, with cost posting to finance.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | asset_id | uuid | NO | — | FK → `assets.id` |
 | maintenance_type | varchar(15) | NO | — | Enum: `repair`, `service`, `inspection`, `calibration` |
-| description | text | YES | — | |
+| description | text | NO | `''` | |
 | scheduled_on | date | YES | — | |
-| performed_on | date | YES | — | |
-| cost | numeric(12,2) | YES | — | |
+| performed_on | date | YES | — | Set at completion |
+| cost | numeric(12,2) | YES | — | Net of tax. CHECK `asset_maintenance_amounts_not_negative`: `cost` and `tax_amount` ≥ 0 |
 | supplier_id | uuid | YES | — | FK → `suppliers.id` |
-| expense_id | uuid | YES | — | FK → `expenses.id` ([`finance.md`](finance.md)); one submitted expense per event ([ADR-0046](../../decisions/0046-module-expenses.md)) |
-| reported_by | uuid | YES | — | FK → `users.id`; set by a fault report |
-| fault_description | text | YES | — | |
+| expense_id | uuid | YES | — | FK → `expenses.id` ([`finance.md`](finance.md)); the latest one recorded; at most one live expense per event ([ADR-0046](../../decisions/0046-module-expenses.md)) |
+| reported_by | uuid | YES | — | `users.id` of the reporter (no FK constraint); set by a fault report (planned) |
+| fault_description | text | NO | `''` | Set by a fault report (planned) |
 | started_at | timestamptz | YES | — | |
 | finished_at | timestamptz | YES | — | |
-| completed_by | uuid | YES | — | FK → `users.id` |
+| completed_by | uuid | YES | — | `users.id` of the actor (no FK constraint) |
 | expense_category_id | uuid | YES | — | FK → `expense_categories.id` |
-| tax_amount | numeric(12,2) | YES | — | |
-| payment_method | varchar(20) | YES | — | Passed to finance |
-| next_due_on | date | YES | — | |
-| status | varchar(15) | NO | `'scheduled'` | Enum: `scheduled`, `in_progress`, `completed`, `canceled` |
+| tax_amount | numeric(12,2) | YES | — | Sent to finance as 0 when null |
+| payment_method | varchar(20) | NO | `''` | One of finance's payment methods; passed to finance |
+| next_due_on | date | YES | — | CHECK `asset_maintenance_due_after_performed`: after `performed_on` when both are set |
+| status | varchar(15) | NO | `'scheduled'` | Enum: `scheduled`, `in_progress`, `completed`, `canceled`. CHECK `asset_maintenance_completed_has_dates`: a completed row has `performed_on` and `finished_at` |
 
 Indexes: `(tenant_id, asset_id, status)`; `(tenant_id, next_due_on)`.
-Relationships: N:1 `assets`, `suppliers`; 1:1 finance `expenses` once posted.
+Relationships: N:1 `assets`, `suppliers`; N:1 finance `expenses` and `expense_categories`.
 
 ### stock_items
 

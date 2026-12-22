@@ -13,16 +13,12 @@ from apps.inventory_assets.asset_assignments.serializers import (
     AssetAssignmentSerializer,
     AssetReturnSerializer,
 )
-from apps.inventory_assets.models import Asset, AssetAssignment
+from apps.inventory_assets.assets.services import asset_state
+from apps.inventory_assets.models import AssetAssignment
 from apps.inventory_assets.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
-
-
-def _asset_state(asset: Asset) -> dict[str, str]:
-    """What a return may change on the asset, with the tag that names it."""
-    return {"asset_tag": asset.asset_tag, "condition": asset.condition, "status": asset.status}
 
 
 class AssetAssignmentViewSet(
@@ -61,7 +57,7 @@ class AssetAssignmentViewSet(
         serializer = AssetReturnSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         before = self.get_serializer(assignment).data
-        asset_before = _asset_state(assignment.asset)
+        asset_before = asset_state(assignment.asset)
         returned = services.return_asset(
             assignment=assignment, actor_id=request.user.pk, **serializer.validated_data
         )
@@ -69,5 +65,5 @@ class AssetAssignmentViewSet(
         record_audit(request, "return", returned, before=before, after=data)
         # The return also overwrites the asset, so the asset's own history shows it.
         asset = returned.asset
-        record_audit(request, "return", asset, before=asset_before, after=_asset_state(asset))
+        record_audit(request, "return", asset, before=asset_before, after=asset_state(asset))
         return ActionResponse.ok(data, message="Asset returned.")

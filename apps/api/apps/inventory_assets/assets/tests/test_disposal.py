@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from apps.inventory_assets.models import AssetStatus
-from apps.inventory_assets.tests.base import AssetTestCase
+from apps.inventory_assets.tests.base import ASSET_MAINTENANCE_URL, AssetTestCase
 from apps.inventory_assets.tests.factories import (
     UserFactory,
     asset,
@@ -11,8 +11,10 @@ from apps.inventory_assets.tests.factories import (
     authenticate,
     campus,
     disposed_asset,
+    finished_repair,
     grant,
     grant_default_role,
+    maintenance,
 )
 from core.rbac.models import RecordScope
 
@@ -116,6 +118,24 @@ class DisposalTests(AssetTestCase):
         self.assertEqual(response.status_code, 400, response.content)
         self.assertEqual(self.field_errors(response), {"reason"})
         self.assertEqual(self.stored(row).status, AssetStatus.LOST)
+
+
+class DisposalWithOpenRepairTests(AssetTestCase):
+    def test_dispose_refused_with_a_scheduled_record(self) -> None:
+        self.allow(VIEW, DISPOSE, "inventory.maintenance.view", "inventory.maintenance.update")
+        for outcome in ("disposed", "lost"):
+            with self.subTest(outcome):
+                row = asset(self.tenant)
+                planned = maintenance(self.tenant, asset=row)
+                finished_repair(self.tenant, asset=row)
+
+                refused = self.act(row, "dispose", outcome=outcome, reason="Broken")
+                self.assert_refused(refused, "status")
+                self.assertEqual(self.stored(row).status, AssetStatus.IN_STORE)
+
+                self.client.post(f"{ASSET_MAINTENANCE_URL}/{planned.pk}:cancel")
+                accepted = self.act(row, "dispose", outcome=outcome, reason="Broken")
+                self.assertEqual(accepted.status_code, 200, accepted.content)
 
 
 class DisposalAccessTests(AssetTestCase):

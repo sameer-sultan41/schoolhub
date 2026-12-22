@@ -6,6 +6,7 @@ import datetime
 import uuid
 
 import factory
+from django.utils import timezone
 
 from apps.fees_finance.models import ExpenseCategory, LedgerAccountType
 from apps.fees_finance.tests.factories import ExpenseCategoryFactory, LedgerAccountFactory
@@ -13,9 +14,12 @@ from apps.inventory_assets.models import (
     Asset,
     AssetAssignment,
     AssetCategory,
+    AssetMaintenance,
     AssetStatus,
     AssigneeType,
     AssignmentStatus,
+    MaintenanceStatus,
+    MaintenanceType,
     ReturnCondition,
     Supplier,
 )
@@ -58,8 +62,11 @@ __all__ = [
     "disposed_asset",
     "enable_feature",
     "expense_category",
+    "finished_repair",
     "grant",
     "grant_default_role",
+    "maintenance",
+    "repair_in_progress",
     "returned_assignment",
     "room",
     "staff_member",
@@ -161,6 +168,33 @@ def returned_assignment(tenant, **fields) -> AssetAssignment:
     if "asset" not in fields:
         fields["asset"] = asset(tenant)
     return assignment(tenant, **(details | fields))
+
+
+def maintenance(tenant, **fields) -> AssetMaintenance:
+    """A scheduled repair of a new asset in store, unless the fields say more."""
+    if "asset" not in fields:
+        fields["asset"] = asset(tenant)
+    values = {"maintenance_type": MaintenanceType.REPAIR} | fields
+    with tenant_context(tenant.id):
+        return AssetMaintenance.objects.create(tenant=tenant, **values)
+
+
+def repair_in_progress(tenant, **fields) -> AssetMaintenance:
+    """A started repair; its asset is out of service unless ``asset`` is given."""
+    if "asset" not in fields:
+        fields["asset"] = asset(tenant, status=AssetStatus.UNDER_MAINTENANCE)
+    details = {"status": MaintenanceStatus.IN_PROGRESS, "started_at": timezone.now()}
+    return maintenance(tenant, **(details | fields))
+
+
+def finished_repair(tenant, **fields) -> AssetMaintenance:
+    """A completed repair, with no expense recorded; its asset is back in store."""
+    details = {
+        "status": MaintenanceStatus.COMPLETED,
+        "performed_on": datetime.date(2026, 6, 1),
+        "finished_at": timezone.now(),
+    }
+    return maintenance(tenant, **(details | fields))
 
 
 def asset_photo(tenant, **fields) -> File:

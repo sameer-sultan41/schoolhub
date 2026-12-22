@@ -20,6 +20,7 @@ from django.utils import timezone
 from apps.inventory_assets import notifications
 from apps.inventory_assets.assets.services import lock_asset, lock_assets
 from apps.inventory_assets.constraints import refuse_duplicate
+from apps.inventory_assets.dates import assert_not_future
 from apps.inventory_assets.models import (
     Asset,
     AssetAssignment,
@@ -31,7 +32,6 @@ from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES, Staff
 from apps.timetable.models import Room
 from core.api.exceptions import DomainRuleViolation
 from core.notifications.services import Recipient, notify
-from core.tenancy.models import Tenant
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +92,7 @@ def _assign(
     """Check the dates and every locked asset, then assign; ``asset_field`` names a refusal."""
     tenant_id = locked[0].tenant_id
     assigned_on, due_back_on = handover.assigned_on, handover.due_back_on
-    _assert_not_future(assigned_on, tenant_id=tenant_id, field="assigned_on")
+    assert_not_future(assigned_on, tenant_id=tenant_id, field="assigned_on")
     if due_back_on is not None and due_back_on < assigned_on:
         raise DomainRuleViolation({"due_back_on": "This is before the assignment date."})
     for asset in locked:
@@ -154,7 +154,7 @@ def return_asset(
     """Close an assignment from `lock_assignment` and copy the condition to the asset."""
     if assignment.status != AssignmentStatus.ACTIVE:
         raise DomainRuleViolation({"status": "This asset was already returned."})
-    _assert_not_future(returned_on, tenant_id=assignment.tenant_id, field="returned_on")
+    assert_not_future(returned_on, tenant_id=assignment.tenant_id, field="returned_on")
     if returned_on < assignment.assigned_on:
         raise DomainRuleViolation({"returned_on": "This is before the assignment date."})
 
@@ -174,11 +174,6 @@ def return_asset(
     asset.updated_by = actor_id
     asset.save(update_fields=["condition", "status", "updated_by", "updated_at"])
     return assignment
-
-
-def _assert_not_future(value: datetime.date, *, tenant_id: uuid.UUID, field: str) -> None:
-    if value > Tenant.objects.get(pk=tenant_id).local_date():
-        raise DomainRuleViolation({field: "This date is in the future."})
 
 
 def _assert_after_last_return(assigned_on: datetime.date, *, assets: Sequence[Asset]) -> None:

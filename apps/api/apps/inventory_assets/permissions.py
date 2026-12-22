@@ -46,3 +46,11 @@ registry.register(
     "Dispose of assets, record them as lost and recover them.",
     ("school_admin",),
 )
+
+registry.register("inventory.maintenance.view", "View asset maintenance.", ("store_keeper",))
+registry.register("inventory.maintenance.create", "Schedule asset maintenance.", ("store_keeper",))
+registry.register(
+    "inventory.maintenance.update",
+    "Edit, start, complete and cancel asset maintenance, and send its cost to finance.",
+    ("store_keeper",),
+)

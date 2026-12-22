@@ -12,6 +12,7 @@ from apps.inventory_assets.models import AssetStatus
 from apps.inventory_assets.tests.base import (
     ASSET_ASSIGNMENTS_URL,
     ASSET_CATEGORIES_URL,
+    ASSET_MAINTENANCE_URL,
     ASSETS_URL,
     SETTINGS_URL,
     SUPPLIERS_URL,
@@ -26,7 +27,11 @@ from apps.inventory_assets.tests.factories import (
     assignment,
     campus,
     configure_inventory,
+    enable_feature,
     expense_category,
+    finished_repair,
+    maintenance,
+    repair_in_progress,
     room,
     staff_member,
     supplier,
@@ -237,3 +242,63 @@ class CustodyCrossTenantTests(AssetTestCase):
                 f"{ASSETS_URL}:bulk-assign", body | {"asset_ids": ids}, format="json"
             )
             self.assertEqual(response.status_code, expected, response.content)
+
+
+class MaintenanceCrossTenantTests(AssetTestCase):
+    """Another school's maintenance is not listed, read, changed or named."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        enable_feature(self.tenant, "module.fees_finance")
+        self.other = TenantFactory()
+
+    def test_list_read_and_edit_do_not_reach_the_other_school(self) -> None:
+        mine, theirs = maintenance(self.tenant), maintenance(self.other)
+
+        listed = self.client.get(ASSET_MAINTENANCE_URL).json()["data"]
+        self.assertEqual([row["id"] for row in listed], [str(mine.pk)])
+        for row, expected in ((theirs, 404), (mine, 200)):
+            url = f"{ASSET_MAINTENANCE_URL}/{row.pk}"
+            edited = self.client.patch(url, {"description": "Changed"}, format="json")
+            self.assertEqual(self.client.get(url).status_code, expected)
+            self.assertEqual(edited.status_code, expected, edited.content)
+        with tenant_context(self.other.id):
+            theirs.refresh_from_db()
+        self.assertEqual(theirs.description, "")
+
+    def test_each_maintenance_action_answers_404(self) -> None:
+        cases = (
+            ("start", maintenance, {}),
+            ("complete", repair_in_progress, {}),
+            ("cancel", maintenance, {}),
+            ("post-expense", finished_repair, {"cost": "10.00"}),
+        )
+        for action, make, fields in cases:
+            for school, expected in ((self.other, 404), (self.tenant, 200)):
+                with self.subTest(action, expected=expected):
+                    row = make(school, expense_category=expense_category(school), **fields)
+                    before = row.status
+                    url = f"{ASSET_MAINTENANCE_URL}/{row.pk}:{action}"
+                    response = self.client.post(url, {}, format="json")
+                    self.assertEqual(response.status_code, expected, response.content)
+                    if expected == 404:
+                        with tenant_context(school.id):
+                            row.refresh_from_db()
+                        self.assertEqual((row.status, row.expense_id), (before, None))
+
+    def test_the_other_schools_records_cannot_be_named(self) -> None:
+        for field, make in (
+            ("asset_id", asset),
+            ("supplier_id", supplier),
+            ("expense_category_id", expense_category),
+        ):
+            for school, accepted in ((self.other, False), (self.tenant, True)):
+                with self.subTest(field, accepted=accepted):
+                    body = {"asset_id": str(asset(self.tenant).pk), "maintenance_type": "repair"}
+                    body[field] = str(make(school).pk)
+                    response = self.client.post(ASSET_MAINTENANCE_URL, body, format="json")
+                    if accepted:
+                        self.assertEqual(response.status_code, 201, response.content)
+                    else:
+                        self.assert_refused(response, field)
