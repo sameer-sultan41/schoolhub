@@ -28,8 +28,10 @@ from apps.admissions.models import (
     SubmittedVia,
 )
 from apps.admissions.numbering import allocate_application_number
+from apps.admissions.views import FEATURE
 from apps.school_organization.models import Campus, Class
 from core.api.exceptions import Conflict, DomainRuleViolation
+from core.tenancy.features import is_feature_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -219,8 +221,11 @@ def remind_tenant_follow_ups(tenant_id: uuid.UUID) -> int:
     `update_lead` clears it when `next_follow_up_at` moves, so each due time is reminded
     exactly once (D10). Locked rows are skipped: an overlapping sweep leaves them to the
     one holding them. A lead whose reminder fails is logged and left unstamped, so the
-    next sweep retries it; the rest are still reminded.
+    next sweep retries it; the rest are still reminded. A school with the module switched off
+    is skipped.
     """
+    if not is_feature_enabled(FEATURE, tenant_id=tenant_id):
+        return 0
     from apps.admissions.notifications import front_desk_recipients, notify_follow_up_due
 
     now = timezone.now()
