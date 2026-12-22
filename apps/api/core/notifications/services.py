@@ -66,6 +66,7 @@ from dataclasses import dataclass
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
+from django.db.models import Q
 
 from core.notifications.adapters import available_channels
 from core.notifications.catalog import MANDATORY_CHANNEL, Trigger
@@ -183,26 +184,33 @@ def _validate_external_email(email: str) -> None:
         raise ValueError("An external recipient's email is not a valid address.") from exc
 
 
-def role_recipients(tenant_id: uuid.UUID, role_slugs: tuple[str, ...]) -> list[Recipient]:
+def role_recipients(
+    tenant_id: uuid.UUID, role_slugs: tuple[str, ...], *, campus_id: uuid.UUID | None = None
+) -> list[Recipient]:
     """The school's active users holding any of the roles, once each.
 
     For a staff message with no named owner (a website enquiry nobody handles yet).
     Shared by every module that addresses "whoever holds this role".
-    """
-    from core.rbac.models import UserRole
 
-    user_ids = (
-        UserRole.objects.filter(
-            role__slug__in=role_slugs,
-            role__deleted_at__isnull=True,
-            deleted_at__isnull=True,
-            user__tenant_id=tenant_id,
-            user__is_active=True,
-            user__deleted_at__isnull=True,
-        )
-        .values_list("user_id", flat=True)
-        .distinct()
+    With ``campus_id``, only assignments that reach that campus count: school-wide
+    (`all`) ones, and `campus` ones on that campus. A campus role is not told about
+    a record it cannot open. Without it, every assignment counts.
+    """
+    from core.rbac.models import RecordScope, UserRole
+
+    assignments = UserRole.objects.filter(
+        role__slug__in=role_slugs,
+        role__deleted_at__isnull=True,
+        deleted_at__isnull=True,
+        user__tenant_id=tenant_id,
+        user__is_active=True,
+        user__deleted_at__isnull=True,
     )
+    if campus_id is not None:
+        assignments = assignments.filter(
+            Q(scope=RecordScope.ALL) | Q(scope=RecordScope.CAMPUS, scope_ref=campus_id)
+        )
+    user_ids = assignments.values_list("user_id", flat=True).distinct()
     return [Recipient(user_id=user_id) for user_id in user_ids]
 
 

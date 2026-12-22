@@ -434,6 +434,8 @@ SPECTACULAR_SETTINGS = {
         "QuestionTypeEnum": "apps.examinations.models.QuestionType",
         "QuestionDifficultyEnum": "apps.examinations.models.QuestionDifficulty",
         "QuestionSourceEnum": "apps.examinations.models.QuestionSource",
+        # An enquiry's `source`, on the enquiry and the admissions reports' filter alike.
+        "EnquirySourceEnum": "apps.admissions.models.EnquirySource",
         # And for fees-finance. `LedgerReferenceType` in particular has to be
         # named: it is a polymorphic origin discriminator the TypeScript client
         # switches on, so a hash-suffixed name would make every consumer's
@@ -512,6 +514,13 @@ SPECTACULAR_SETTINGS = {
         "SubscriptionStatusEnum": "apps.platform_admin.models.SubscriptionStatus",
         "WebsiteStatusEnum": "apps.website_cms.constants.WebsiteStatus",
         "TextDirectionEnum": "apps.website_cms.constants.TextDirection",
+        # An application's `status`, on `/applications` and on the draft a lead `:convert` returns.
+        "ApplicationStatusEnum": "apps.admissions.models.ApplicationStatus",
+        # An interview's `status`, on `/interviews` and in the `:record-result` body.
+        "InterviewStatusEnum": "apps.admissions.models.InterviewStatus",
+        # A decision's `status` and outcome, on `/admission-decisions`.
+        "AdmissionDecisionStatusEnum": "apps.admissions.models.DecisionStatus",
+        "AdmissionDecisionOutcomeEnum": "apps.admissions.models.DecisionOutcome",
     },
 }
 
@@ -574,6 +583,7 @@ CELERY_TASK_ROUTES = {
     "apps.attendance.tasks.lock_expired_attendance": {"queue": "bulk"},
     # Exports and the history import are bulk, as every other module's are.
     "apps.attendance.tasks.export_attendance_report_task": {"queue": "bulk"},
+    "apps.admissions.tasks.export_admissions_report_task": {"queue": "bulk"},
     "apps.attendance.tasks.import_attendance_task": {"queue": "bulk"},
     # Rendering a hall's worth of admit-card PDFs is the heaviest thing this
     # platform does; nobody is waiting on it in real time.
@@ -646,7 +656,14 @@ CELERY_TASK_ROUTES = {
     # prospective family waiting on a call back, so its notice is transactional.
     "apps.admissions.tasks.import_leads_task": {"queue": "bulk"},
     "apps.admissions.tasks.remind_follow_ups": {"queue": "bulk"},
+    "apps.admissions.tasks.sweep_offers": {"queue": "bulk"},
+    "apps.admissions.tasks.remind_interviews": {"queue": "bulk"},
     "apps.admissions.tasks.notify_enquiry_received": {"queue": "transactional"},
+    "apps.admissions.tasks.notify_application_submitted": {"queue": "transactional"},
+    "apps.admissions.tasks.notify_document_rejected": {"queue": "transactional"},
+    "apps.admissions.tasks.notify_interview_scheduled": {"queue": "transactional"},
+    "apps.admissions.tasks.notify_decision_pending": {"queue": "transactional"},
+    "apps.admissions.tasks.notify_decision_outcome": {"queue": "transactional"},
 }
 # An unrouted task goes to a queue the workers consume. Celery's own default, "celery",
 # is consumed by nothing here, so an unrouted task would wait on it forever.
@@ -789,6 +806,17 @@ CELERY_BEAT_SCHEDULE = {
     "admissions-follow-ups": {
         "task": "apps.admissions.tasks.remind_follow_ups",
         "schedule": crontab(minute="5"),
+    },
+    # Daily, UTC: lapse unconfirmed offers past their expiry and send the T-3/T-1
+    # reminders (D9). Day boundaries are each school's own timezone, read in the sweep.
+    "admissions-offers": {
+        "task": "apps.admissions.tasks.sweep_offers",
+        "schedule": crontab(hour=6, minute=30),
+    },
+    # Daily, UTC: remind tomorrow's interviews (tomorrow in each school's timezone).
+    "admissions-interview-reminders": {
+        "task": "apps.admissions.tasks.remind_interviews",
+        "schedule": crontab(hour=7, minute=0),
     },
 }
 

@@ -11,6 +11,7 @@ can drive the same flow without going through HTTP.
 from __future__ import annotations
 
 import io
+import logging
 import uuid
 from typing import IO, Literal
 
@@ -26,6 +27,8 @@ from core.files.purposes import registry as upload_purposes
 from core.files.storage import NullPresigner, get_presigner, storage_key_for
 from core.tenancy.context import tenant_atomic
 from core.tenancy.quotas import check_quota
+
+logger = logging.getLogger(__name__)
 
 
 def assert_upload_allowed(*, purpose: str, mime_type: str, size_bytes: int) -> None:
@@ -322,3 +325,17 @@ def copy_file(*, source: File, purpose: str, actor_id: uuid.UUID | None) -> File
         # No row will ever point at the copy, so nothing else would remove it.
         presigner.delete(storage_key=storage_key)
         raise
+
+
+def discard_copies(storage_keys: list[str]) -> None:
+    """Delete objects ``copy_file`` made for a caller whose transaction is rolling back.
+
+    Best effort: a failed delete is logged, never raised, so the caller's own error is
+    the one that surfaces.
+    """
+    presigner = get_presigner()
+    for key in storage_keys:
+        try:
+            presigner.delete(storage_key=key)
+        except Exception:
+            logger.exception("Could not delete the copied object %s", key)

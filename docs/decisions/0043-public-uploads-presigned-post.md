@@ -64,6 +64,11 @@ Two pieces of infrastructure rule out reusing that transport from a public page:
    purpose, leaving the source untouched. The target purpose must accept the source's type and
    size (`assert_upload_allowed`), and if the row insert fails the copied object is deleted.
    Admissions uses it when an applicant's document becomes the enrolled student's.
+   A caller copying several files in one transaction cleans up after itself: the admissions
+   enrollment copies documents last, records each copied key, and on any exception inside
+   its service calls `discard_copies(keys)` before re-raising. A rollback after that service
+   has returned (the request's own transaction) can still leave the copies as orphans; that
+   remaining risk is in `docs/deferred-work.md`.
 
 The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchanged.
 

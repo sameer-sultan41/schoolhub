@@ -29,6 +29,8 @@ logger = logging.getLogger(__name__)
 
 # Past the presign expiry, so an upload still in flight when its policy lapses can finish.
 PENDING_GRACE = datetime.timedelta(minutes=5)
+# Per tenant per run; a backlog drains over later ticks.
+SWEEP_BATCH_SIZE = 500
 
 
 def expire_tenant_pending_uploads(tenant_id: uuid.UUID) -> int:
@@ -43,7 +45,9 @@ def expire_tenant_pending_uploads(tenant_id: uuid.UUID) -> int:
         expired = list(
             File.objects.filter(
                 status=FileStatus.PENDING, created_at__lt=cutoff, deleted_at__isnull=True
-            ).values_list("pk", "storage_key")
+            )
+            .order_by("created_at", "pk")
+            .values_list("pk", "storage_key")[:SWEEP_BATCH_SIZE]
         )
 
     presigner = get_presigner()

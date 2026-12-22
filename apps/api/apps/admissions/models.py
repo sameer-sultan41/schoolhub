@@ -434,6 +434,12 @@ class ApplicationDocument(TenantOwnedModel):
 
     application = models.ForeignKey(Application, on_delete=models.PROTECT, related_name="documents")
     document_type = models.CharField(max_length=30, choices=DocumentType.choices)
+    title = models.CharField(
+        max_length=160,
+        blank=True,
+        default="",
+        help_text="Names an `other` document; enrollment keeps it on the student's copy (D11).",
+    )
     file = models.ForeignKey(
         "files.File", on_delete=models.PROTECT, related_name="+", db_column="file_id"
     )
@@ -455,6 +461,13 @@ class ApplicationDocument(TenantOwnedModel):
                 condition=~models.Q(verification_status=VerificationStatus.REJECTED)
                 | _reason_given("rejection_reason"),
                 name="application_documents_rejection_reason_required",
+            ),
+            # One live document per file: a file is attached once (`attach_document` checks
+            # first; this holds against a concurrent attach).
+            models.UniqueConstraint(
+                fields=["file"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="application_documents_file_live_uniq",
             ),
         ]
         indexes = [
@@ -496,10 +509,36 @@ class Interview(TenantOwnedModel):
     recommendation = models.CharField(
         max_length=15, choices=Recommendation.choices, blank=True, default=""
     )
+    rescheduled_from = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="The `rescheduled` row this one replaced; null for a first booking.",
+    )
+    reminder_sent_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When the day-before reminder was sent; it is sent once.",
+    )
 
     class Meta:
         db_table = "interviews"
         ordering = ["scheduled_at"]
+        constraints = [
+            # One live booking per application: a new time goes through `:reschedule`.
+            models.UniqueConstraint(
+                fields=["application"],
+                condition=models.Q(status=InterviewStatus.SCHEDULED, deleted_at__isnull=True),
+                name="interviews_one_scheduled_per_application",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(status=InterviewStatus.COMPLETED)
+                | (models.Q(score__isnull=False) & _reason_given("recommendation")),
+                name="interviews_completed_has_score_and_recommendation",
+            ),
+        ]
         indexes = [
             models.Index(fields=["tenant", "application"], name="interviews_application_idx"),
             models.Index(

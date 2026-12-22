@@ -15,7 +15,7 @@ from django.db.models import Q, QuerySet
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from apps.admissions.campaigns.services import campaign_is_open
+from apps.admissions.campaigns.services import campaign_is_open, class_admission_error
 from apps.admissions.contacts import assert_staff_user, required_phone
 from apps.admissions.models import (
     AdmissionCampaign,
@@ -27,8 +27,10 @@ from apps.admissions.models import (
     SubmittedVia,
 )
 from apps.admissions.numbering import allocate_application_number
-from apps.school_organization.models import Class
+from apps.admissions.views import FEATURE
+from apps.school_organization.models import Campus, Class
 from core.api.exceptions import Conflict, DomainRuleViolation
+from core.tenancy.features import is_feature_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -142,6 +144,7 @@ def convert_lead(
     actor_id: uuid.UUID,
     applicant_dob=None,
     school_class: Class | None = None,
+    campus: Campus | None = None,
 ) -> Application:
     """A `draft` dashboard application for the lead; the lead moves to `application_started`.
 
@@ -168,19 +171,19 @@ def convert_lead(
         errors["applicant_dob"] = "The lead has no date of birth; give one."
     if target_class is None:
         errors["class_id"] = "The lead has no class; give one."
-    elif target_class.deleted_at is not None or not target_class.is_active:
-        errors["class_id"] = "This class is no longer active."
-    elif campaign.target_class_ids and str(target_class.pk) not in {
-        str(pk) for pk in campaign.target_class_ids
-    }:
-        errors["class_id"] = "The campaign does not admit into this class."
+    elif (problem := class_admission_error(campaign, target_class)) is not None:
+        errors["class_id"] = problem
+    # The view has checked the caller's reach; a campus campaign admits only into its own.
+    if campus is not None and campaign.campus_id not in (None, campus.pk):
+        errors["campus_id"] = "The campaign admits only into its own campus."
+    placed_on = campus or campaign.campus
     if errors:
         raise ValidationError(errors)
 
     application = Application.objects.create(
         tenant_id=lead.tenant_id,
         application_no=allocate_application_number(
-            tenant_id=lead.tenant_id, on_date=today, campus=campaign.campus
+            tenant_id=lead.tenant_id, on_date=today, campus=placed_on
         ),
         admission_campaign=campaign,
         lead=lead,
@@ -190,7 +193,7 @@ def convert_lead(
         guardian_phone=lead.phone,
         guardian_email=lead.email,
         school_class=target_class,
-        campus_id=campaign.campus_id,
+        campus=placed_on,
         submitted_via=SubmittedVia.DASHBOARD,
         status=ApplicationStatus.DRAFT,
         created_by=actor_id,
@@ -211,8 +214,11 @@ def remind_tenant_follow_ups(tenant_id: uuid.UUID) -> int:
     `update_lead` clears it when `next_follow_up_at` moves, so each due time is reminded
     exactly once (D10). Locked rows are skipped: an overlapping sweep leaves them to the
     one holding them. A lead whose reminder fails is logged and left unstamped, so the
-    next sweep retries it; the rest are still reminded.
+    next sweep retries it; the rest are still reminded. A school with the module switched off
+    is skipped.
     """
+    if not is_feature_enabled(FEATURE, tenant_id=tenant_id):
+        return 0
     from apps.admissions.notifications import front_desk_recipients, notify_follow_up_due
 
     now = timezone.now()

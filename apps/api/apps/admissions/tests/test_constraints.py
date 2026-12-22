@@ -213,3 +213,26 @@ class ReasonRequiredTests(AdmissionsAPITestCase):
                 ):
                     LeadFactory(tenant=self.tenant, lead_score=score)
             LeadFactory(tenant=self.tenant, lead_score=100)
+
+
+class DocumentFilePartialUniqueTests(AdmissionsAPITestCase):
+    """A file backs one live application document; a soft-deleted one frees it."""
+
+    def document(self, file, **overrides):
+        with tenant_context(self.tenant.id):
+            return ApplicationDocumentFactory(
+                tenant=self.tenant, application=self.application, file=file, **overrides
+            )
+
+    def test_a_second_live_document_on_one_file_is_refused(self) -> None:
+        with tenant_context(self.tenant.id):
+            file = FileFactory(tenant=self.tenant, purpose="admissions.application-document")
+        self.document(file)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.document(file)
+
+    def test_a_soft_deleted_document_frees_its_file(self) -> None:
+        with tenant_context(self.tenant.id):
+            file = FileFactory(tenant=self.tenant, purpose="admissions.application-document")
+        self.document(file, deleted_at=timezone.now())
+        self.document(file)

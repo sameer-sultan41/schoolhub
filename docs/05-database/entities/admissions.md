@@ -120,10 +120,11 @@ Uploaded applicant documents with verification state and OCR extraction.
 | ------ | ---- | ---- | ------- | ----- |
 | application_id | uuid | no | — | FK → `applications.id` |
 | document_type | varchar(30) | no | — | Enum: `birth_certificate`, `photo`, `transfer_certificate`, `report_card`, `id_document`, `guardian_id`, `other` |
+| title | varchar(160) | no | `''` | Names the document; required when `document_type = 'other'`, and kept on the student's copy at enrollment (D11) |
 | file_id | uuid | no | — | FK → `files.id` (tenant-scoped object storage; purpose `admissions.application-document`) |
 | verification_status | varchar(15) | no | `'pending'` | Enum: `pending`, `verified`, `rejected` |
-| verified_by | uuid | yes | null | `users.id`; requires `admissions.application-document.verify` |
-| verified_at | timestamptz | yes | null | |
+| verified_by | uuid | yes | null | `users.id`; who verified or rejected it; requires `admissions.application-document.verify` |
+| verified_at | timestamptz | yes | null | When it was verified or rejected |
 | rejection_reason | varchar(255) | no | `''` | Required when status = `rejected` |
 | extracted_data | jsonb | yes | null | OCR field extraction from `AI-ADM-03` (advisory only; deferred, D4) |
 
@@ -147,9 +148,12 @@ Scheduled interviews with outcome scoring and recommendation.
 | score | numeric(5,2) | yes | null | Tenant-defined scale; set on completion |
 | remarks | text | no | `''` | |
 | recommendation | varchar(15) | no | `''` | Enum: `recommend`, `hold`, `reject`; set on completion |
+| rescheduled_from_id | uuid | yes | null | FK → `interviews.id`; the `rescheduled` row this booking replaced |
+| reminder_sent_at | timestamptz | yes | null | When the day-before reminder was sent; the daily sweep sends it once |
 
-Indexes: `(tenant_id, application_id)`; `(tenant_id, interviewer_id, scheduled_at)`; `(tenant_id, status, scheduled_at)`.
-Relationships: many→one `applications`, `staff`.
+Indexes: `(tenant_id, application_id)`; `(tenant_id, interviewer_id, scheduled_at)`; `(tenant_id, status, scheduled_at)`; unique partial `(application_id)` where `status = 'scheduled' AND deleted_at IS NULL` (one live booking per application).
+Checks: a `completed` interview has a `score` and a non-empty `recommendation`.
+Relationships: many→one `applications`, `staff`; self (reschedule history).
 
 ### admission_decisions
 
@@ -167,7 +171,7 @@ Drafted decisions with an approval lifecycle (D7), the offer window, waitlist or
 | offer_confirmed_at | timestamptz | yes | null | Guardian confirmation timestamp |
 | offer_reminder_stage | varchar(5) | no | `''` | Enum: `t3`, `t1`; the last offer reminder sent, so each goes once (D9) |
 | seat_override_reason | text | no | `''` | Why an accept beyond `seats_target` was approved |
-| waitlist_position | smallint | yes | null | Ordered within `(campaign, class)` when `waitlisted` |
+| waitlist_position | smallint | yes | null | Ordered within `(campaign, class)` when `waitlisted`; given on approval, under the campaign's seat lock, as one past the last approved place (a re-waitlisted application keeps its place) |
 | enrolled_student_id | uuid | yes | null | FK → `students.id` (see `people.md`); set by student-management handoff |
 | enrolled_at | timestamptz | yes | null | |
 

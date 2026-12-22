@@ -27,6 +27,8 @@ class AdvisoryLockNamespace(IntEnum):
     QUOTA = 2
     # Every custom-domain write in one school: the limit, the primary flag, activation (website).
     CUSTOM_DOMAINS = 3
+    # One admission campaign's seats: approving a decision and enrolling (admissions).
+    ADMISSION_SEATS = 4
 
 
 def advisory_lock_key(key: uuid.UUID) -> int:

@@ -22,7 +22,11 @@ from core.files.purposes import MEGABYTE, UploadPurposeSpec
 from core.files.purposes import registry as upload_purposes
 from core.files.services import confirm_upload, copy_file, create_upload
 from core.files.storage import UPLOAD_EXPIRY_SECONDS, NullPresigner, S3Presigner
-from core.files.tasks import PENDING_GRACE, expire_pending_uploads
+from core.files.tasks import (
+    PENDING_GRACE,
+    expire_pending_uploads,
+    expire_tenant_pending_uploads,
+)
 from core.files.tests.factories import FileFactory
 from core.files.tests.test_storage import STORAGE
 from core.tenancy.context import tenant_context
@@ -305,6 +309,20 @@ class ExpirePendingUploadsTests(TestCase):
             self.assertIsNone(File.objects.get(pk=ready.pk).deleted_at)
             # The storage_gb counter sums alive files only.
             self.assertFalse(File.objects.alive().filter(pk=stale.pk).exists())
+
+    def test_one_run_sweeps_at_most_a_batch_oldest_first(self) -> None:
+        cutoff = datetime.timedelta(seconds=UPLOAD_EXPIRY_SECONDS) + PENDING_GRACE
+        newest = self._pending(age=cutoff + datetime.timedelta(minutes=1))
+        oldest = self._pending(age=cutoff + datetime.timedelta(minutes=3))
+        middle = self._pending(age=cutoff + datetime.timedelta(minutes=2))
+
+        with mock.patch("core.files.tasks.SWEEP_BATCH_SIZE", 2):
+            swept = expire_tenant_pending_uploads(self.tenant.id)
+
+        self.assertEqual(swept, 2)
+        with tenant_context(self.tenant.id):
+            alive = set(File.objects.alive().values_list("pk", flat=True))
+        self.assertEqual(alive & {oldest.pk, middle.pk, newest.pk}, {newest.pk})
 
     def test_the_sweep_deletes_the_stored_object_of_each_expired_upload(self) -> None:
         cutoff = datetime.timedelta(seconds=UPLOAD_EXPIRY_SECONDS) + PENDING_GRACE
