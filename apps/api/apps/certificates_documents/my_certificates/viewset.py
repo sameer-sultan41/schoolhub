@@ -11,7 +11,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.parsers import JSONParser
 
-from apps.certificates_documents.documents.serializers import GeneratedDocumentSerializer
+from apps.certificates_documents.documents.audit import cancelled_state, document_state
 from apps.certificates_documents.models import (
     DocumentStatus,
     DocumentTemplate,
@@ -27,6 +27,7 @@ from apps.certificates_documents.my_certificates.serializers import (
 )
 from apps.certificates_documents.views import FEATURE, PORTAL_PERMISSIONS
 from core.api.pagination import PageNumberPagination
+from core.api.throttling import CertificateRequestThrottle
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 
@@ -34,6 +35,7 @@ if TYPE_CHECKING:
     from django.db.models import QuerySet
     from rest_framework.request import Request
     from rest_framework.response import Response
+    from rest_framework.throttling import BaseThrottle
 
 REQUEST_KEY = "certificates.certificate.request"
 
@@ -62,6 +64,11 @@ class MyCertificateViewSet(
         "template_options": REQUEST_KEY,
     }
     http_method_names = ["get", "post", "head", "options"]
+
+    def get_throttles(self) -> list[BaseThrottle]:
+        """Each request can notify the whole office, so asking has its own limit."""
+        throttles = super().get_throttles()
+        return [*throttles, CertificateRequestThrottle()] if self.action == "create" else throttles
 
     def get_queryset(self) -> QuerySet[GeneratedDocument]:
         """The caller's own requests, and what the school issued for their students."""
@@ -92,10 +99,8 @@ class MyCertificateViewSet(
                 purpose=values["purpose"],
                 actor_id=request.user.pk,
             )
-            record_audit(
-                request, "create", document, after=GeneratedDocumentSerializer(document).data
-            )
-            services.tell_office(document)
+            record_audit(request, "create", document, after=document_state(document))
+            services.queue_office_notice(document)
         return ActionResponse.ok(
             MyCertificateSerializer(document).data, status=status.HTTP_201_CREATED
         )
@@ -113,8 +118,8 @@ class MyCertificateViewSet(
                 request,
                 "cancel",
                 cancelled,
-                before={"status": before.status},
-                after={"status": cancelled.status, "cancel_reason": cancelled.cancel_reason},
+                before=document_state(before),
+                after=cancelled_state(cancelled),
             )
         return ActionResponse.ok(
             MyCertificateSerializer(cancelled).data, message="Request cancelled."

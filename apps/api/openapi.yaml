@@ -26586,7 +26586,9 @@ components:
         reason:
           type: string
           default: ''
-          description: Required once the document was sent for approval.
+          description: Required once the document was sent for approval, and for a
+            portal request that someone other than its requester cancels, whose family
+            sees it.
           maxLength: 1000
     GeneratedDocumentCreate:
       type: object
@@ -29516,6 +29518,10 @@ components:
         rejection_reason:
           type: string
           readOnly: true
+        cancel_reason:
+          type: string
+          readOnly: true
+          description: What the office wrote when it cancelled the request.
         created_at:
           type: string
           format: date-time
@@ -29525,6 +29531,7 @@ components:
           format: date-time
           readOnly: true
       required:
+      - cancel_reason
       - category
       - created_at
       - id

@@ -23,6 +23,10 @@ UNPAID_DUES = "This student has unpaid fees, so a transfer certificate cannot be
 ALREADY_ISSUED = "This student already has one for this session. Issue a duplicate of it instead."
 
 
+class AlreadyIssuedThisSession(DomainRuleViolation):
+    """Its own type, so the portal can answer a family in other words."""
+
+
 def assert_subject_eligible(template: DocumentTemplate, subject: Student | Staff | None) -> None:
     """Decisions 12 and 13. Run when a draft is made, submitted and issued: the record can change.
 
@@ -67,4 +71,4 @@ def _assert_none_this_session(
     if template.category == TemplateCategory.CUSTOM:
         issued = issued.filter(template_code=template.code)
     if issued.exists():
-        raise DomainRuleViolation({"student_id": ALREADY_ISSUED})
+        raise AlreadyIssuedThisSession({"student_id": ALREADY_ISSUED})

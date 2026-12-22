@@ -878,6 +878,16 @@
 - **Mistake.** `/generated-documents` declared `queryset = GeneratedDocument.objects.select_related(...)`. The class body runs at import, when no tenant is bound, so the tenant manager returned `.none()` and every list was empty and every detail a 404 (certificates PR B, `3c4a2efd`, 50 tests failed in CI).
 - **Check.** Declare `queryset = Model.objects` and chain `select_related`, `filter` and the rest in `get_queryset()` on `super().get_queryset()`. Before pushing, grep the diff for `queryset = \w+\.objects\.`; any match in a class body on a tenant-scoped model is this bug.
 
+### L153. An audit row names what changed, never the typed value
+
+- **Mistake.** `/generated-documents` and `/my-certificates` wrote `merge_data` and the purpose into `before` and `after`, so a national ID typed on a certificate stayed in a table nobody can delete from (certificates PR B review).
+- **Check.** Give `record_audit` ids, statuses and field names, not a response serializer's output. For free text, record only that it was given or changed. Test it by posting a recognisable value through every write route and asserting it is in no audit row.
+
+### L154. A per-person scope check over a group belongs in a task
+
+- **Mistake.** A guardian's request ran `holds_key_for` twice for every staff member with the key before it answered, so its cost grew with the size of the school (certificates PR B review).
+- **Check.** When a write must find everyone who may see a record, queue a task with `transaction.on_commit` and do the search there. Make the task safe to deliver twice, and test that the request's query count is the same with one holder and with several.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

@@ -12,10 +12,14 @@ import uuid
 from apps.certificates_documents.documents.services import GENERATE_KEY, VIEW_KEY
 from apps.certificates_documents.models import GeneratedDocument
 from core.notifications.catalog import registry as catalog
-from core.notifications.models import NotificationCategory, NotificationChannel
+from core.notifications.models import Notification, NotificationCategory, NotificationChannel
 from core.notifications.services import Recipient, notify
 from core.notifications.templates import registry as templates
-from core.rbac.permissions import holders_of_permission, holds_key_for, is_restricted_principal
+from core.rbac.permissions import (
+    holders_of_permission,
+    holds_key_for,
+    live_restricted_role_assignments,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -42,8 +46,14 @@ for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
     )
 
 
+def already_notified(document: GeneratedDocument) -> bool:
+    return Notification.objects.filter(
+        event_key=REQUEST_RECEIVED, source_type=DOCUMENT_SOURCE, source_id=document.pk
+    ).exists()
+
+
 def notify_request_received(document: GeneratedDocument) -> int:
-    """Tell the office; returns how many were told. Call it inside the request's transaction."""
+    """Tell the office; returns how many were told. Checks scope for each key holder."""
     student = document.student
     recipients = [Recipient(user_id=user_id) for user_id in _office_of(document)]
     if student is None or not recipients:
@@ -65,11 +75,12 @@ def notify_request_received(document: GeneratedDocument) -> int:
 
 def _office_of(document: GeneratedDocument) -> list[uuid.UUID]:
     """Staff whose view and generate keys both reach this document's student."""
+    # Staff endpoints refuse a student or guardian whatever keys they hold.
+    holders = holders_of_permission(GENERATE_KEY, tenant_id=document.tenant_id).exclude(
+        pk__in=live_restricted_role_assignments().values("user_id")
+    )
     return [
         user.pk
-        for user in holders_of_permission(GENERATE_KEY, tenant_id=document.tenant_id)
-        if holds_key_for(user, GENERATE_KEY, document)
-        and holds_key_for(user, VIEW_KEY, document)
-        # Staff endpoints refuse a student or guardian whatever keys they hold.
-        and not is_restricted_principal(user)
+        for user in holders
+        if holds_key_for(user, GENERATE_KEY, document) and holds_key_for(user, VIEW_KEY, document)
     ]

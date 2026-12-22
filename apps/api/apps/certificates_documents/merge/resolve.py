@@ -52,9 +52,7 @@ def resolve(
 ) -> dict[str, str]:
     """`read_values`, refused with one 422 that names every required field with no value."""
     values = read_values(template=template, subject=subject, manual=manual, purpose=purpose)
-    missing = missing_fields(template, values)
-    if missing:
-        raise DomainRuleViolation(missing)
+    refuse_missing(missing_fields(template, values))
     return values
 
 
@@ -86,6 +84,17 @@ def missing_fields(template: DocumentTemplate, values: Mapping[str, str]) -> dic
         for field in _declared(template)
         if field.get("required", True) and not values.get(field["key"])
     }
+
+
+def refuse_missing(missing: Mapping[str, str]) -> None:
+    """422 for the fields of `missing_fields`, each named as the request body names it."""
+    if missing:
+        raise DomainRuleViolation(
+            {
+                "purpose" if key == DOCUMENT_PURPOSE else key: message
+                for key, message in missing.items()
+            }
+        )
 
 
 def requester_fields(template: DocumentTemplate) -> list[dict]:

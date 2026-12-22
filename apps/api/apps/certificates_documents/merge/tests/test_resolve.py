@@ -19,6 +19,8 @@ from apps.certificates_documents.tests.factories import (
     GuardianFactory,
     StudentGuardianFactory,
 )
+from apps.school_organization.tests.factories import DepartmentFactory
+from apps.staff_management.tests.factories import DesignationFactory
 from apps.student_management.models import (
     EnrollmentStatus,
     Relationship,
@@ -90,6 +92,31 @@ class ResolveTests(DocumentAPITestCase):
                 "session.name": self.session.name,
                 "campus.name": self.campus.name,
                 "tenant.name": self.tenant.name,
+            },
+        )
+
+    def test_a_leaving_staff_members_post_department_and_last_day_are_read(self) -> None:
+        with tenant_context(self.tenant.id):
+            self.staff.designation = DesignationFactory(tenant=self.tenant, name="Head Teacher")
+            self.staff.department = DepartmentFactory(tenant=self.tenant, name="Science")
+            self.staff.exit_date = datetime.date(2026, 8, 31)
+            self.staff.save(update_fields=["designation", "department", "exit_date", "updated_at"])
+
+        values = self.values(
+            "staff.designation",
+            "staff.department",
+            "staff.exit_date",
+            subject=self.staff,
+            subject_type=SubjectType.STAFF,
+            category=TemplateCategory.STAFF_NOC,
+        )
+
+        self.assertEqual(
+            values,
+            {
+                "staff.designation": "Head Teacher",
+                "staff.department": "Science",
+                "staff.exit_date": "2026-08-31",
             },
         )
 

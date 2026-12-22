@@ -6,7 +6,6 @@ through their own link to them (`Student.filter_owned_by_user`), never through s
 
 from __future__ import annotations
 
-import logging
 import uuid
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
@@ -16,26 +15,30 @@ from django.db.models import QuerySet
 from django.http import Http404
 
 from apps.certificates_documents.documents import services as documents
+from apps.certificates_documents.documents.rules import AlreadyIssuedThisSession
 from apps.certificates_documents.integrity import violates
 from apps.certificates_documents.merge.resolve import requester_fields
 from apps.certificates_documents.models import (
     ONE_OPEN_REQUEST_CONSTRAINT,
+    OPEN_DOCUMENT_STATUSES,
     DocumentTemplate,
     GeneratedDocument,
     SubjectType,
     TemplateStatus,
 )
-from apps.certificates_documents.notifications import notify_request_received
+from apps.certificates_documents.tasks import notify_certificate_requested
 from apps.student_management.models import Student
 from core.api.exceptions import DomainRuleViolation
 
 if TYPE_CHECKING:
     from core.rbac.models import User
 
-logger = logging.getLogger(__name__)
-
 NOT_REQUESTABLE = "This certificate cannot be requested here."
 ALREADY_REQUESTED = "A request for this certificate is already open for this student."
+ALREADY_ISSUED = (
+    "The student already has this certificate for this session. The school office can help if you "
+    "need another copy."
+)
 NOT_YOURS_TO_FILL = "This certificate has no such field for you to fill in."
 NOT_CANCELLABLE = "Only a request the office has not sent for approval can be cancelled."
 
@@ -71,6 +74,8 @@ def request_certificate(
     # The same answer for an office-only field and an unknown one.
     if set(manual) - {field["key"] for field in requester_fields(template)}:
         raise DomainRuleViolation({"manual": NOT_YOURS_TO_FILL})
+    if _has_open_request(template, student):
+        raise DomainRuleViolation({"template_id": ALREADY_REQUESTED})
     try:
         with transaction.atomic():
             return documents.create_draft(
@@ -81,10 +86,28 @@ def request_certificate(
                 actor_id=actor_id,
                 requested_in_portal=True,
             )
+    except AlreadyIssuedThisSession as error:
+        # The staff wording tells the reader to issue a duplicate.
+        raise DomainRuleViolation({"student_id": ALREADY_ISSUED}) from error
     except IntegrityError as error:
+        # Two requests at once both pass the check above.
         if not violates(error, ONE_OPEN_REQUEST_CONSTRAINT):
             raise
         raise DomainRuleViolation({"template_id": ALREADY_REQUESTED}) from error
+
+
+def _has_open_request(template: DocumentTemplate, student: Student) -> bool:
+    """For any version or language: the constraint knows only the template row."""
+    return (
+        GeneratedDocument.objects.alive()
+        .filter(
+            student=student,
+            requested_in_portal=True,
+            status__in=OPEN_DOCUMENT_STATUSES,
+            document_template__code=template.code,
+        )
+        .exists()
+    )
 
 
 def cancel_request(document: GeneratedDocument, *, actor_id: uuid.UUID) -> documents.Change:
@@ -95,10 +118,10 @@ def cancel_request(document: GeneratedDocument, *, actor_id: uuid.UUID) -> docum
         raise DomainRuleViolation({"status": NOT_CANCELLABLE}) from error
 
 
-def tell_office(document: GeneratedDocument) -> None:
-    """A failed notice does not undo the request."""
-    try:
-        with transaction.atomic():
-            notify_request_received(document)
-    except Exception:
-        logger.exception("the office notice failed for certificate request %s", document.pk)
+def queue_office_notice(document: GeneratedDocument) -> None:
+    """Tell the office once the request is saved. A queue that is down does not fail the request."""
+    tenant_id, document_id = str(document.tenant_id), str(document.pk)
+    transaction.on_commit(
+        lambda: notify_certificate_requested.delay(tenant_id=tenant_id, document_id=document_id),
+        robust=True,
+    )

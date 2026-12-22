@@ -109,5 +109,8 @@ class GeneratedDocumentCancelSerializer(serializers.Serializer):
         required=False,
         allow_blank=True,
         default="",
-        help_text="Required once the document was sent for approval.",
+        help_text=(
+            "Required once the document was sent for approval, and for a portal request that "
+            "someone other than its requester cancels, whose family sees it."
+        ),
     )

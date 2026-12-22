@@ -13,6 +13,11 @@ from rest_framework import mixins, status, viewsets
 from rest_framework.parsers import JSONParser
 
 from apps.certificates_documents.documents import services
+from apps.certificates_documents.documents.audit import (
+    cancelled_state,
+    document_state,
+    edited_state,
+)
 from apps.certificates_documents.documents.filters import GeneratedDocumentFilterSet
 from apps.certificates_documents.documents.serializers import (
     GeneratedDocumentCancelSerializer,
@@ -111,9 +116,8 @@ class GeneratedDocumentViewSet(
             # A document its preparer could not open again (a class teacher's letter to a colleague)
             # is refused as out of scope, and the transaction undoes it.
             document = get_object_or_404(self.get_queryset(), pk=document.pk)
-            state = self._state(document)
-            record_audit(request, "create", document, after=state)
-        return ActionResponse.ok(state, status=status.HTTP_201_CREATED)
+            record_audit(request, "create", document, after=document_state(document))
+        return ActionResponse.ok(self._state(document), status=status.HTTP_201_CREATED)
 
     @extend_schema(
         summary="Edit a draft and read its record again",
@@ -128,9 +132,14 @@ class GeneratedDocumentViewSet(
             before, updated = services.update_draft(
                 document, actor_id=request.user.pk, **body.validated_data
             )
-            state = self._state(updated)
-            record_audit(request, "update", updated, before=self._state(before), after=state)
-        return ActionResponse.ok(state)
+            record_audit(
+                request,
+                "update",
+                updated,
+                before=document_state(before),
+                after=edited_state(before, updated),
+            )
+        return ActionResponse.ok(self._state(updated))
 
     @extend_schema(
         summary="Render a document as a PDF marked as a draft",
@@ -169,7 +178,7 @@ class GeneratedDocumentViewSet(
                 request,
                 "cancel",
                 cancelled,
-                before={"status": before.status},
-                after={"status": cancelled.status, "cancel_reason": cancelled.cancel_reason},
+                before=document_state(before),
+                after=cancelled_state(cancelled),
             )
         return ActionResponse.ok(self._state(cancelled), message="Document cancelled.")

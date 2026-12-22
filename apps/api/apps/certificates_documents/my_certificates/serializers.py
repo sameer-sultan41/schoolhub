@@ -38,10 +38,14 @@ class MyCertificateSerializer(serializers.ModelSerializer):
             "purpose",
             "status",
             "rejection_reason",
+            "cancel_reason",
             "created_at",
             "updated_at",
         ]
         read_only_fields = fields
+        extra_kwargs = {
+            "cancel_reason": {"help_text": "What the office wrote when it cancelled the request."}
+        }
 
 
 class MyCertificateCreateSerializer(serializers.Serializer):

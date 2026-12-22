@@ -12258,7 +12258,7 @@ export interface components {
         };
         GeneratedDocumentCancel: {
             /**
-             * @description Required once the document was sent for approval.
+             * @description Required once the document was sent for approval, and for a portal request that someone other than its requester cancels, whose family sees it.
              * @default
              */
             reason: string;
@@ -13641,6 +13641,8 @@ export interface components {
             readonly purpose: string;
             readonly status: components["schemas"]["GeneratedDocumentStatusEnum"];
             readonly rejection_reason: string;
+            /** @description What the office wrote when it cancelled the request. */
+            readonly cancel_reason: string;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */

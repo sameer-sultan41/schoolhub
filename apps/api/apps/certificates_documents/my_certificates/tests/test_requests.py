@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import uuid
 
+from apps.certificates_documents.documents import rules
+from apps.certificates_documents.documents.services import MAX_PURPOSE_LENGTH
 from apps.certificates_documents.documents.tests.base import PREPARER_KEYS, field
 from apps.certificates_documents.models import DocumentStatus, SubjectType, TemplateStatus
 from apps.certificates_documents.my_certificates.services import (
+    ALREADY_ISSUED,
     ALREADY_REQUESTED,
     NOT_CANCELLABLE,
     NOT_YOURS_TO_FILL,
@@ -16,6 +19,7 @@ from apps.certificates_documents.my_certificates.tests.base import (
     PortalAPITestCase,
     fillable,
 )
+from apps.certificates_documents.tests.factories import IssuedCertificateFactory
 from apps.school_organization.tests.factories import grant_default_role
 from apps.student_management.tests.portal_helpers import portal_account
 from core.audit.models import AuditLog
@@ -50,6 +54,31 @@ class RequestTests(PortalAPITestCase):
         self.assertEqual(response.status_code, 201, response.json())
         self.assertEqual(self.listed(client=client), {response.json()["data"]["id"]})
         self.assertEqual(self.listed(), set())
+
+    def test_no_audit_row_holds_a_value_someone_typed(self) -> None:
+        self.allow(*PREPARER_KEYS)
+        number, edited_number = "42101-7654321-9", "42101-1234567-8"
+        typed = {"manual": {"manual.national_id": number}, "purpose": f"For {number}"}
+        edited = {"manual": {"manual.national_id": edited_number}, "purpose": edited_number}
+
+        asked = self.ask(self.requestable(fillable("manual.national_id")), **typed)
+        self.assertEqual(asked.status_code, 201, asked.json())
+        self.assertEqual(self.drop(asked.json()["data"]["id"]).status_code, 200)
+        prepared = self.create(self.template(field("manual.national_id")), **typed)
+        self.assertEqual(prepared.status_code, 201, prepared.json())
+        draft = self.stored(prepared.json()["data"]["id"])
+        self.assertEqual(self.edit(draft, edited).status_code, 200)
+        self.assertEqual(self.cancel(draft, reason=f"Not {number}").status_code, 200)
+
+        ids = [asked.json()["data"]["id"], draft.pk]
+        with tenant_context(self.tenant.id):
+            rows = list(AuditLog.objects.filter(resource_id__in=ids).values())
+        self.assertEqual(
+            sorted(row["action"] for row in rows),
+            ["cancel", "cancel", "create", "create", "update"],
+        )
+        self.assertNotIn(number, str(rows))
+        self.assertNotIn(edited_number, str(rows))
 
     def test_a_request_is_audited(self) -> None:
         document_id = self.ask(self.requestable()).json()["data"]["id"]
@@ -117,7 +146,13 @@ class RequestTests(PortalAPITestCase):
             fillable("manual.address"), field("document.purpose"), field("manual.conduct")
         )
 
-        self.assert_refused(self.ask(template), "manual.address", "document.purpose")
+        self.assert_refused(self.ask(template), "manual.address", "purpose")
+
+    def test_a_purpose_that_is_too_long_is_named_like_a_missing_one(self) -> None:
+        response = self.ask(self.requestable(), purpose="x" * (MAX_PURPOSE_LENGTH + 1))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.field_errors(response), {"purpose"})
 
     def test_a_blank_only_the_office_can_fill_reaches_the_office(self) -> None:
         template = self.requestable(fillable("manual.address"), field("manual.conduct"))
@@ -188,6 +223,39 @@ class OneOpenRequestTests(PortalAPITestCase):
         self.assertEqual(self.ask(template, client=client).status_code, 201)
         self.assertEqual(self.ask(template, client=client, student=sibling).status_code, 201)
         self.assertEqual(self.ask(self.requestable(), client=client).status_code, 201)
+
+    def test_a_new_version_of_a_requested_certificate_is_refused_too(self) -> None:
+        first = self.requestable(code="bonafide", version=1, status=TemplateStatus.SUPERSEDED)
+        self.document(first, requested_in_portal=True)
+        second = self.requestable(code="bonafide", version=2)
+
+        response = self.ask(second)
+
+        self.assert_refused(response, "template_id")
+        self.assertIn(ALREADY_REQUESTED, str(response.json()))
+        self.assertEqual(self.document_count(), 1)
+
+
+class OnePerSessionTests(PortalAPITestCase):
+    def test_the_family_is_sent_to_the_office_instead_of_told_to_issue_a_duplicate(self) -> None:
+        template = self.requestable(one_per_session=True)
+        document = self.document(template, status=DocumentStatus.ISSUED)
+        with tenant_context(self.tenant.id):
+            IssuedCertificateFactory(
+                tenant=self.tenant,
+                generated_document=document,
+                student=self.student,
+                academic_session=self.session,
+                certificate_type=template.category,
+                template_code=template.code,
+                one_per_session=True,
+            )
+
+        response = self.ask(template)
+
+        self.assert_refused(response, "student_id")
+        self.assertIn(ALREADY_ISSUED, str(response.json()))
+        self.assertNotIn(rules.ALREADY_ISSUED, str(response.json()))
 
 
 class CancelTests(PortalAPITestCase):

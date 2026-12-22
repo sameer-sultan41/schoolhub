@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from apps.certificates_documents.documents.serializers import MAX_CANCEL_REASON_LENGTH
 from apps.certificates_documents.documents.tests.base import (
     PREPARER_KEYS,
     DocumentAPITestCase,
@@ -71,20 +72,38 @@ class EditDraftTests(DocumentAPITestCase):
         self.assertEqual(document.preparer_ids, [self.user.pk, colleague.pk])
         self.assertEqual(document.updated_by, self.user.pk)
 
-    def test_the_audit_row_holds_the_values_before_and_after(self) -> None:
+    def test_the_audit_row_names_the_changed_fields_and_not_their_values(self) -> None:
         colleague = UserFactory(tenant=self.tenant)
         self.allow(*PREPARER_KEYS, user=colleague)
 
         self.edit(
-            self.draft, {"manual": {"manual.conduct": "Fair"}}, client=self.bearer_client(colleague)
+            self.draft,
+            {"manual": {"manual.conduct": "Fair"}, "purpose": "Visa application"},
+            client=self.bearer_client(colleague),
         )
 
         with tenant_context(self.tenant.id):
             log = AuditLog.objects.get(action="update", resource_id=self.draft.pk)
-        self.assertEqual(log.before["merge_data"]["manual.conduct"], "Good")
-        self.assertEqual(log.after["merge_data"]["manual.conduct"], "Fair")
-        self.assertEqual(log.before["preparer_ids"], [str(self.user.pk)])
-        self.assertEqual(log.after["preparer_ids"], [str(self.user.pk), str(colleague.pk)])
+        unchanged = {
+            "status": DocumentStatus.DRAFT,
+            "document_template_id": str(self.draft.document_template_id),
+            "student_id": str(self.student.pk),
+            "staff_id": None,
+        }
+        self.assertEqual(
+            log.before,
+            {**unchanged, "preparer_ids": [str(self.user.pk)], "purpose_given": False},
+        )
+        self.assertEqual(
+            log.after,
+            {
+                **unchanged,
+                "preparer_ids": [str(self.user.pk), str(colleague.pk)],
+                "purpose_given": True,
+                "changed_fields": ["manual.conduct"],
+                "purpose_changed": True,
+            },
+        )
 
     def test_only_a_draft_can_be_edited(self) -> None:
         template = self.template()
@@ -142,11 +161,31 @@ class CancelTests(DocumentAPITestCase):
                 self.assertEqual(self.stored(document.pk).cancel_reason, "Wrong student")
                 with tenant_context(self.tenant.id):
                     log = AuditLog.objects.get(action="cancel", resource_id=document.pk)
-                self.assertEqual(log.before, {"status": state})
-                self.assertEqual(
-                    log.after,
-                    {"status": DocumentStatus.CANCELLED, "cancel_reason": "Wrong student"},
-                )
+                self.assertEqual(log.before["status"], state)
+                self.assertEqual(log.after["status"], DocumentStatus.CANCELLED)
+                self.assertIs(log.after["reason_given"], True)
+
+    def test_a_portal_request_needs_a_reason_unless_the_requester_cancels(self) -> None:
+        requester = UserFactory(tenant=self.tenant)
+        theirs = self.document(requested_in_portal=True, created_by=requester.pk)
+
+        self.assert_refused(self.cancel(theirs), "reason")
+        self.assertEqual(self.stored(theirs.pk).status, DocumentStatus.DRAFT)
+        self.assertEqual(self.cancel(theirs, reason="Ask in person.").status_code, 200)
+
+        own = self.document(requested_in_portal=True, created_by=self.user.pk)
+        self.assertEqual(self.cancel(own).status_code, 200)
+
+    def test_a_reason_has_a_length_limit(self) -> None:
+        document = self.document()
+
+        response = self.cancel(document, reason="x" * (MAX_CANCEL_REASON_LENGTH + 1))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.field_errors(response), {"reason"})
+        self.assertEqual(self.stored(document.pk).status, DocumentStatus.DRAFT)
+        response = self.cancel(document, reason="x" * MAX_CANCEL_REASON_LENGTH)
+        self.assertEqual(response.status_code, 200, response.json())
 
     def test_a_finished_document_cannot_be_cancelled(self) -> None:
         for state in (DocumentStatus.REJECTED, DocumentStatus.CANCELLED, DocumentStatus.ISSUED):

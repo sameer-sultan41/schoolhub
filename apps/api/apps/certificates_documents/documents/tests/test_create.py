@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 from decimal import Decimal
 
-from apps.certificates_documents.documents.services import create_draft
+from apps.certificates_documents.documents.services import MAX_PURPOSE_LENGTH, create_draft
 from apps.certificates_documents.documents.tests.base import (
     PREPARER_KEYS,
     DocumentAPITestCase,
@@ -100,8 +100,14 @@ class CreateDraftTests(DocumentAPITestCase):
 
         response = self.create(template)
 
-        self.assert_refused(response, "student.father_name", "document.purpose", "manual.conduct")
+        self.assert_refused(response, "student.father_name", "purpose", "manual.conduct")
         self.assertEqual(self.document_count(), 0)
+
+    def test_a_purpose_that_is_too_long_is_named_like_a_missing_one(self) -> None:
+        response = self.create(self.template(), purpose="x" * (MAX_PURPOSE_LENGTH + 1))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.field_errors(response), {"purpose"})
 
     def test_a_manual_value_must_be_declared_and_short(self) -> None:
         template = self.template(field("manual.conduct"))

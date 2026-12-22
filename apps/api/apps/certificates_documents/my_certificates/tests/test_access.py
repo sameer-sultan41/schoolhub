@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import uuid
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
 from apps.certificates_documents.documents.tests.base import (
     DOCUMENTS,
     PREPARER_KEYS,
@@ -81,11 +84,34 @@ class VisibilityTests(PortalAPITestCase):
                 "purpose",
                 "status",
                 "rejection_reason",
+                "cancel_reason",
                 "created_at",
                 "updated_at",
             },
         )
         self.assertEqual(body["rejection_reason"], "The photo is unclear.")
+
+    def test_the_family_reads_why_the_office_cancelled_their_request(self) -> None:
+        document = self.document(requested_in_portal=True, created_by=self.guardian_user.pk)
+        self.allow(*PREPARER_KEYS)
+        self.assertEqual(self.cancel(document, reason="Ask in person.").status_code, 200)
+
+        body = self.portal.get(f"{MY_CERTIFICATES}/{document.pk}").json()["data"]
+
+        self.assertEqual(body["cancel_reason"], "Ask in person.")
+
+    def test_list_query_count_is_constant(self) -> None:
+        self.document(status=DocumentStatus.ISSUED)
+        self.listed()  # fills the permission and feature caches
+
+        with CaptureQueriesContext(connection) as one:
+            self.assertEqual(len(self.listed()), 1)
+        for _ in range(3):
+            self.document(status=DocumentStatus.ISSUED)
+        with CaptureQueriesContext(connection) as several:
+            self.assertEqual(len(self.listed()), 4)
+
+        self.assertEqual(len(several), len(one))
 
     def test_the_student_filter_keeps_one_child(self) -> None:
         sibling = self.another_student()
@@ -126,6 +152,22 @@ class OptionsTests(PortalAPITestCase):
                 }
             ],
         )
+
+    def test_options_query_count_is_constant(self) -> None:
+        def offered() -> int:
+            return len(self.portal.get(OPTIONS, {"student": self.student.pk}).json()["data"])
+
+        self.requestable()
+        offered()  # fills the permission and feature caches
+
+        with CaptureQueriesContext(connection) as one:
+            self.assertEqual(offered(), 1)
+        for _ in range(3):
+            self.requestable()
+        with CaptureQueriesContext(connection) as several:
+            self.assertEqual(offered(), 4)
+
+        self.assertEqual(len(several), len(one))
 
     def test_the_student_must_be_named_and_be_the_callers(self) -> None:
         self.assertEqual(self.portal.get(OPTIONS).status_code, 400)

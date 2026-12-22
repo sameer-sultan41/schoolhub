@@ -283,6 +283,8 @@ THROTTLE_RATES: dict[str, str] = {
     "public_form_tenant": "200/hour",
     # Endpoints that call the AI provider (core.api.throttling.AIRequestThrottle).
     "ai": "10/min",
+    # Portal certificate requests, each of which can notify the whole school office.
+    "certificate_request": "20/hour",
     # The public payment callback: per (school, callback token), and failed signatures per IP.
     "payment_callback": "600/min",
     "payment_callback_failure": "30/min",
@@ -637,6 +639,8 @@ CELERY_TASK_ROUTES = {
     "apps.examinations.tasks.notify_report_cards_ready": {"queue": "transactional"},
     "apps.examinations.tasks.assemble_paper_task": {"queue": "bulk"},
     "apps.examinations.tasks.export_exam_report_task": {"queue": "bulk"},
+    # One notice to the office about a family's request.
+    "apps.certificates_documents.tasks.notify_certificate_requested": {"queue": "transactional"},
     # Opening and recomputing every staff member's leave balances: nobody is waiting on it.
     "apps.hr_leave.tasks.*": {"queue": "bulk"},
     "core.idempotency.tasks.*": {"queue": "bulk"},

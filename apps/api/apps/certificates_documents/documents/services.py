@@ -20,6 +20,7 @@ from apps.certificates_documents.merge.placeholders import MANUAL_KEY
 from apps.certificates_documents.merge.resolve import (
     missing_fields,
     read_values,
+    refuse_missing,
     requester_fields,
     resolve,
 )
@@ -179,13 +180,18 @@ def update_draft(
 
 @transaction.atomic
 def cancel(document: GeneratedDocument, *, actor_id: uuid.UUID, reason: str) -> Change:
-    """Drop a document that is not issued yet. Once it was submitted, a reason is required."""
+    """Drop a document that is not issued yet.
+
+    A reason is required once it was submitted, and whenever a family asked for it and someone
+    else cancels, because the family is shown the reason.
+    """
     row = _locked(document)
     before = copy.copy(row)
     if row.status not in CANCELLABLE_STATUSES:
         raise DomainRuleViolation({"status": NOT_CANCELLABLE})
     reason = reason.strip()
-    if row.status != DocumentStatus.DRAFT and not reason:
+    someone_elses_request = row.requested_in_portal and row.created_by != actor_id
+    if not reason and (row.status != DocumentStatus.DRAFT or someone_elses_request):
         raise DomainRuleViolation({"reason": REASON_NEEDED})
     row.status = DocumentStatus.CANCELLED
     row.cancel_reason = reason
@@ -204,11 +210,8 @@ def _requested_values(
     """`resolve`, refusing only the blanks the requester could have filled in."""
     values = read_values(template=template, subject=subject, manual=manual, purpose=purpose)
     fillable = {DOCUMENT_PURPOSE, *(field["key"] for field in requester_fields(template))}
-    missing = {
-        key: message for key, message in missing_fields(template, values).items() if key in fillable
-    }
-    if missing:
-        raise DomainRuleViolation(missing)
+    missing = missing_fields(template, values)
+    refuse_missing({key: message for key, message in missing.items() if key in fillable})
     return values
 
 

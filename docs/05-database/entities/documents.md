@@ -52,13 +52,13 @@ Every rendered document instance with its workflow status and reproducibility sn
 | approved_by | uuid | yes | — | users(id) of the final approver; never in `preparer_ids` |
 | approved_at | timestamptz | yes | — | |
 | rejection_reason | text | no | `''` | Required when status = `rejected` |
-| cancel_reason | text | no | `''` | Required when a submitted document is cancelled |
+| cancel_reason | text | no | `''` | Required when a submitted document is cancelled, and when staff cancel a portal request they did not make; the requester sees it |
 | file_id | uuid | yes | — | FK → files; frozen PDF (immutable once status = `issued`) |
 | batch_job_id | uuid | yes | — | FK → background_jobs for bulk generation; set null if the job row is removed |
 
 Check: `generated_documents_subject_matches` — `student` has a student and no staff, `staff` has staff and no student, `other` has neither.
 
-Unique: `generated_documents_one_open_request` — (tenant_id, student_id, document_template_id) where `requested_in_portal`, status is `draft`, `pending_approval` or `approved`, and the row is not deleted.
+Unique: `generated_documents_one_open_request` — (tenant_id, student_id, document_template_id) where `requested_in_portal`, status is `draft`, `pending_approval` or `approved`, and the row is not deleted. The service also refuses a request while one is open for another version or language of the same template `code`.
 
 Indexes: (tenant_id, status); (tenant_id, student_id); (tenant_id, staff_id); (document_template_id).
 Relationships: N:1 `document_templates`, `students`, `staff`, `files`, `background_jobs`; 1:N `certificate_approvals`; 1:1 optional `issued_certificates`.
