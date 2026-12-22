@@ -37,6 +37,11 @@ class AllocateAssetTagsTests(TestCase):
 
         self.assertEqual(self.allocate(3), ["AST-00001", "AST-00004", "AST-00005"])
 
+    def test_allocation_skips_a_number_taken_in_lowercase(self) -> None:
+        asset(self.tenant, asset_tag="ast-00001")
+
+        self.assertEqual(self.allocate(2), ["AST-00002", "AST-00003"])
+
     def test_a_later_allocation_repeats_no_tag(self) -> None:
         asset(self.tenant, asset_tag="AST-00001")
 
@@ -93,6 +98,20 @@ class AssetTagTests(AssetTestCase):
         )
         corrected = self.client.patch(detail, {"asset_tag": "OLD-9"}, format="json")
         self.assertEqual(corrected.status_code, 200, corrected.content)
+
+    def test_letter_case_does_not_make_a_tag_different(self) -> None:
+        asset(self.tenant, asset_tag="AST-1")
+        other = asset(self.tenant, asset_tag="OLD-8")
+        detail = f"{ASSETS_URL}/{other.pk}"
+
+        self.assert_refused(self.create(asset_tag="ast-1"), "asset_tag")
+        self.assert_refused(
+            self.client.patch(detail, {"asset_tag": "ast-1"}, format="json"), "asset_tag"
+        )
+        # The row's own tag may change its case, and is kept as typed.
+        renamed = self.client.patch(detail, {"asset_tag": "old-8"}, format="json")
+        self.assertEqual(renamed.status_code, 200, renamed.content)
+        self.assertEqual(self.stored(other).asset_tag, "old-8")
 
     def test_a_lost_race_for_an_allocated_tag_asks_for_a_retry(self) -> None:
         def allocate_then_lose(**kwargs) -> list[str]:

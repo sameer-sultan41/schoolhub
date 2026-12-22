@@ -6,7 +6,8 @@ import uuid
 from collections.abc import Mapping
 from typing import Any
 
-from django.db.models import QuerySet
+from django.db.models import QuerySet, Value
+from django.db.models.functions import Upper
 from django.shortcuts import get_object_or_404
 
 from apps.inventory_assets.models import Asset, AssetCategory, AssetStatus
@@ -38,13 +39,15 @@ def allocate_asset_tags(*, tenant_id: uuid.UUID, count: int) -> list[str]:
         candidates = allocate_from_pattern(
             scope="asset_tag", pattern=pattern, tenant_id=tenant_id, on_date=on_date, count=batch
         )
-        # Deleted assets included: the unique constraint covers them.
-        taken = set(
-            Asset.objects.filter(tenant_id=tenant_id, asset_tag__in=candidates).values_list(
-                "asset_tag", flat=True
-            )
+        # As the unique constraint does: deleted assets count, letter case does not.
+        used = (
+            Asset.objects.filter(tenant_id=tenant_id)
+            .alias(tag_key=Upper("asset_tag"))
+            .filter(tag_key__in=[Upper(Value(tag)) for tag in candidates])
+            .values_list("asset_tag", flat=True)
         )
-        tags.extend(tag for tag in candidates if tag not in taken)
+        taken = {tag.upper() for tag in used}
+        tags.extend(tag for tag in candidates if tag.upper() not in taken)
         batch = count - len(tags) + min(2 * len(taken), MAX_EXTRA_TAGS)
     return tags[:count]
 

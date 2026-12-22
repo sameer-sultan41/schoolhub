@@ -54,7 +54,7 @@ class DisposalRaceTests(InventoryConcurrencyTestCase):
                 response = self.post_during(rename, f"{ASSETS_URL}/{row.pk}:{action}", body)
 
                 self.assertEqual(response.status_code, 200, response.content)
-                self.assertEqual(self.audit_before(action)["name"], name)
+                self.assertEqual(self.audit_before(action, row)["name"], name)
 
 
 class AssetCampusMoveTests(CampusMoveTestCase):

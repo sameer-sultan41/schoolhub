@@ -275,7 +275,7 @@ Individually tagged fixed assets with lifecycle status and custody.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
-| asset_tag | varchar(50) | NO | — | Unique in the school, deleted rows included; allocated from the school's pattern when left blank; printable QR/barcode |
+| asset_tag | varchar(50) | NO | — | Unique in the school, deleted rows included. Uniqueness ignores case, and the tag is kept as typed. Allocated from the school's pattern when left blank; printable QR/barcode |
 | name | varchar(150) | NO | — | |
 | asset_category_id | uuid | YES | — | FK → `asset_categories.id` |
 | serial_no | varchar(100) | NO | `''` | Manufacturer serial; blank means the asset still needs details |
@@ -292,7 +292,7 @@ Individually tagged fixed assets with lifecycle status and custody.
 | disposed_by | uuid | YES | — | `users.id` of the actor (no FK constraint) |
 | disposal_reason | text | NO | `''` | CHECK `assets_disposed_has_details`: a `disposed` asset has `disposed_on`, `disposed_by` and a non-empty reason |
 
-Indexes: UNIQUE `(tenant_id, asset_tag)` (`assets_tag_unique`, not partial: a printed tag is never reused); `(tenant_id, status)`; `(tenant_id, asset_category_id)`.
+Indexes: UNIQUE `(tenant_id, UPPER(asset_tag))` (`assets_tag_unique`, not partial: a printed tag is never reused); `(tenant_id, status)`; `(tenant_id, asset_category_id)`.
 Relationships: N:1 `asset_categories`, `campuses`, `suppliers`, `purchase_orders`; 1:N `asset_assignments`, `asset_maintenance`.
 
 ### asset_assignments

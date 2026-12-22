@@ -7,7 +7,7 @@ Columns: docs/05-database/entities/library-transport-inventory.md. The module's 
 from __future__ import annotations
 
 from django.db import models
-from django.db.models.functions import Lower
+from django.db.models.functions import Lower, Upper
 
 from core.tenancy.models import TenantOwnedModel
 
@@ -146,7 +146,7 @@ class Asset(TenantOwnedModel):
         ordering = ["asset_tag", "id"]
         constraints = [
             # Deleted rows count too: the tag may still be stuck on the item.
-            models.UniqueConstraint(fields=["tenant", "asset_tag"], name="assets_tag_unique"),
+            models.UniqueConstraint("tenant", Upper("asset_tag"), name="assets_tag_unique"),
             models.CheckConstraint(
                 condition=~models.Q(status=AssetStatus.DISPOSED)
                 | (

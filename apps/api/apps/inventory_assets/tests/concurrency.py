@@ -42,9 +42,14 @@ class InventoryConcurrencyTestCase(APITransactionTestCase):
             grant(self.user, *self.keys)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {AccessToken.for_user(self.user)}")
 
-    def audit_before(self, action: str) -> dict:
+    def audit_before(self, action: str, instance) -> dict:
         with tenant_atomic(self.tenant.id):
-            return AuditLog.objects.get(action=action, actor=self.user).before
+            return AuditLog.objects.get(
+                action=action,
+                resource_type=instance._meta.label_lower,
+                resource_id=str(instance.pk),
+                actor=self.user,
+            ).before
 
     def in_thread(self, call: Callable):
         """``call``'s result; the thread's own connection is closed afterwards."""

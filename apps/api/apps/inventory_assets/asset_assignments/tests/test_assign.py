@@ -15,6 +15,7 @@ from apps.inventory_assets.tests.factories import (
     asset,
     campus,
     disposed_asset,
+    returned_assignment,
     room,
     staff_member,
 )
@@ -142,6 +143,19 @@ class AssignTests(CustodyTestCase):
         response = self.assign(row, staff_id=self.teacher.pk, due_back_on=self.today)
         self.assertEqual(response.status_code, 201, response.content)
 
+    def test_an_assignment_does_not_start_before_the_last_return(self) -> None:
+        row = asset(self.tenant)
+        returned_assignment(self.tenant, asset=row, returned_on=datetime.date(2026, 6, 5))
+        returned_assignment(self.tenant, asset=row, returned_on=datetime.date(2026, 6, 10))
+
+        early = self.assign(row, staff_id=self.teacher.pk, assigned_on="2026-06-09")
+        self.assert_refused(early, "assigned_on")
+        self.assertIn("2026-06-10", early.json()["error"]["details"][0]["issue"])
+        self.assertEqual(self.stored(row).status, AssetStatus.IN_STORE)
+
+        same_day = self.assign(row, staff_id=self.teacher.pk, assigned_on="2026-06-10")
+        self.assertEqual(same_day.status_code, 201, same_day.content)
+
     def test_today_is_the_schools_local_date(self) -> None:
         local = datetime.date(2026, 6, 5)
 
@@ -185,7 +199,21 @@ class BulkAssignTests(CustodyTestCase):
         response = self.bulk_assign([free, lost], staff_id=self.teacher.pk)
 
         self.assert_refused(response, "asset_ids")
-        self.assertIn("LOST-7", response.json()["error"]["details"][0]["message"])
+        self.assertIn("LOST-7", response.json()["error"]["details"][0]["issue"])
+        self.assertEqual(self.assignments_of(free), [])
+        self.assertEqual(self.stored(free).status, AssetStatus.IN_STORE)
+
+    def test_a_date_before_one_assets_last_return_refuses_the_whole_request(self) -> None:
+        free = asset(self.tenant)
+        used = asset(self.tenant, asset_tag="USED-3")
+        returned_assignment(self.tenant, asset=used, returned_on=datetime.date(2026, 6, 10))
+
+        response = self.bulk_assign(
+            [free, used], staff_id=self.teacher.pk, assigned_on="2026-06-09"
+        )
+
+        self.assert_refused(response, "assigned_on")
+        self.assertIn("USED-3", response.json()["error"]["details"][0]["issue"])
         self.assertEqual(self.assignments_of(free), [])
         self.assertEqual(self.stored(free).status, AssetStatus.IN_STORE)
 
@@ -197,7 +225,7 @@ class BulkAssignTests(CustodyTestCase):
         response = self.bulk_assign([near, far], room_id=lab.pk)
 
         self.assert_refused(response, "room_id")
-        self.assertIn("FAR-1", response.json()["error"]["details"][0]["message"])
+        self.assertIn("FAR-1", response.json()["error"]["details"][0]["issue"])
         self.assertEqual(self.assignments_of(near), [])
 
     def test_an_unknown_or_deleted_asset_refuses_the_whole_request(self) -> None:

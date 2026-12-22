@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import Max, QuerySet
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -101,6 +101,7 @@ def _assign(
             raise DomainRuleViolation(
                 {asset_field: f"{asset.asset_tag} is {state}. Only an asset in store is assigned."}
             )
+    _assert_after_last_return(assigned_on, assets=locked)
     room_id = handover.room_id
     room = _usable_room(room_id, assets=locked) if room_id is not None else None
 
@@ -178,6 +179,23 @@ def return_asset(
 def _assert_not_future(value: datetime.date, *, tenant_id: uuid.UUID, field: str) -> None:
     if value > Tenant.objects.get(pk=tenant_id).local_date():
         raise DomainRuleViolation({field: "This date is in the future."})
+
+
+def _assert_after_last_return(assigned_on: datetime.date, *, assets: Sequence[Asset]) -> None:
+    """Refuse a date on which an earlier holder still had one of the locked ``assets``."""
+    later_returns = (
+        AssetAssignment.objects.filter(asset__in=assets, returned_on__gt=assigned_on)
+        .values("asset_id")
+        .annotate(latest=Max("returned_on"))
+    )
+    held_until = {row["asset_id"]: row["latest"] for row in later_returns}
+    for asset in assets:
+        if asset.pk in held_until:
+            message = (
+                f"{asset.asset_tag} was returned on {held_until[asset.pk]}. "
+                "Choose that date or a later one."
+            )
+            raise DomainRuleViolation({"assigned_on": message})
 
 
 def _lock_staff(staff_id: uuid.UUID) -> Staff:

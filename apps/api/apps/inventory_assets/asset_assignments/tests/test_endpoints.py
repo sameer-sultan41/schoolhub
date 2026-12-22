@@ -46,6 +46,19 @@ class ReturnTests(CustodyTestCase):
         entry = self.audit_entry("return", row)
         self.assertEqual((entry.before["status"], entry.after["status"]), ("active", "returned"))
 
+    def test_a_return_is_in_the_assets_own_audit_history(self) -> None:
+        held = asset(self.tenant, asset_tag="A-1", status=AssetStatus.ASSIGNED, condition="fair")
+
+        self.give_back(assignment(self.tenant, asset=held), condition="poor")
+
+        entry = self.audit_entry("return", held)
+        self.assertEqual(
+            entry.before, {"asset_tag": "A-1", "condition": "fair", "status": "assigned"}
+        )
+        self.assertEqual(
+            entry.after, {"asset_tag": "A-1", "condition": "poor", "status": "in_store"}
+        )
+
     def test_a_return_during_a_repair_leaves_the_asset_under_maintenance(self) -> None:
         in_repair = asset(self.tenant, status=AssetStatus.UNDER_MAINTENANCE)
         row = assignment(self.tenant, asset=in_repair)

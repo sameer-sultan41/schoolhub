@@ -55,7 +55,7 @@ class AssignmentRaceTests(InventoryConcurrencyTestCase):
         self.assertEqual(response.status_code, 422, response.content)
         # The status read under the lock refuses it, not the unique index.
         (detail,) = response.json()["error"]["details"]
-        self.assertIn("is assigned. Only an asset in store", detail["message"])
+        self.assertIn("is assigned. Only an asset in store", detail["issue"])
         self.assertEqual(self.holders(), [self.first.pk])
 
     def test_an_exit_that_commits_first_refuses_the_assignment(self) -> None:
@@ -91,7 +91,7 @@ class ReturnRaceTests(InventoryConcurrencyTestCase):
         )
 
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(self.audit_before("return")["due_back_on"], str(today))
+        self.assertEqual(self.audit_before("return", row)["due_back_on"], str(today))
 
 
 class CustodyCampusMoveTests(CampusMoveTestCase):
@@ -130,7 +130,7 @@ class CustodyCampusMoveTests(CampusMoveTestCase):
         self.assertEqual(response.status_code, 422, response.content)
         (detail,) = response.json()["error"]["details"]
         self.assertEqual(
-            (detail["field"], detail["message"]), ("asset_ids", "Choose existing assets.")
+            (detail["field"], detail["issue"]), ("asset_ids", "Choose existing assets.")
         )
         self.assert_not_assigned()
 
