@@ -4605,6 +4605,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my-certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Always the caller's own students, however wide the scope their key was granted at. */
+        get: operations["my_certificates_list"];
+        put?: never;
+        /**
+         * Ask the school for a certificate
+         * @description Always the caller's own students, however wide the scope their key was granted at.
+         */
+        post: operations["my_certificates_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-certificates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Always the caller's own students, however wide the scope their key was granted at. */
+        get: operations["my_certificates_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-certificates/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an own request the office has not sent for approval
+         * @description Always the caller's own students, however wide the scope their key was granted at.
+         */
+        post: operations["my_certificates_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-certificates:options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The certificates that can be asked for
+         * @description Only for a student the caller may ask for, paged like every list.
+         */
+        get: operations["my_certificates:options_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/navigation-menus": {
         parameters: {
             query?: never;
@@ -12160,6 +12238,10 @@ export interface components {
             readonly subject_name: string;
             readonly purpose: string;
             readonly status: components["schemas"]["GeneratedDocumentStatusEnum"];
+            /** @description A student or guardian (`created_by`) asked for it through the portal. */
+            readonly requested_in_portal: boolean;
+            /** @description Keys of the required fields that are still blank, as on a new portal request. */
+            readonly missing_fields: string[];
             readonly rejection_reason: string;
             /** @description Required once the document was submitted. */
             readonly cancel_reason: string;
@@ -12213,6 +12295,10 @@ export interface components {
             readonly subject_name: string;
             readonly purpose: string;
             readonly status: components["schemas"]["GeneratedDocumentStatusEnum"];
+            /** @description A student or guardian (`created_by`) asked for it through the portal. */
+            readonly requested_in_portal: boolean;
+            /** @description Keys of the required fields that are still blank, as on a new portal request. */
+            readonly missing_fields: string[];
             readonly rejection_reason: string;
             /** @description Required once the document was submitted. */
             readonly cancel_reason: string;
@@ -13541,6 +13627,48 @@ export interface components {
             code?: string;
             recovery_code?: string;
         };
+        /** @description Leaves out the printed values, who prepared it and who approved it. */
+        MyCertificate: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly template_id: string;
+            readonly template_name: string;
+            readonly category: components["schemas"]["CertificateCategoryEnum"];
+            /** Format: uuid */
+            readonly student_id: string;
+            readonly student_name: string;
+            readonly purpose: string;
+            readonly status: components["schemas"]["GeneratedDocumentStatusEnum"];
+            readonly rejection_reason: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        MyCertificateCreate: {
+            /** Format: uuid */
+            student_id: string;
+            /** Format: uuid */
+            template_id: string;
+            /** @default  */
+            purpose: string;
+            /** @description Values of the fields the option lists, by key, such as manual.address. */
+            manual?: {
+                [key: string]: string;
+            };
+        };
+        /** @description One certificate that can be asked for, with the fields the requester fills in. */
+        MyCertificateOption: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            readonly category: components["schemas"]["CertificateCategoryEnum"];
+            /** @description Blank: the school's default language. */
+            readonly locale: string;
+            readonly fields_to_fill: components["schemas"]["RequesterField"][];
+            readonly purpose_required: boolean;
+        };
         /** @description One register the caller marks on a date. The period fields are null in daily mode. */
         MyRegister: {
             /** Format: uuid */
@@ -14354,6 +14482,28 @@ export interface components {
                     next_cursor?: string | null;
                     previous_cursor?: string | null;
                     page_size?: number;
+                };
+            };
+        };
+        PaginatedMyCertificateList: {
+            data?: components["schemas"]["MyCertificate"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedMyCertificateOptionList: {
+            data?: components["schemas"]["MyCertificateOption"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
                 };
             };
         };
@@ -17394,6 +17544,11 @@ export interface components {
             /** Format: decimal */
             amount: string;
             reason: string;
+        };
+        RequesterField: {
+            key: string;
+            label: string;
+            required: boolean;
         };
         ResolveGatewayIssue: {
             action: components["schemas"]["GatewayIssueActionEnum"];
@@ -24831,6 +24986,7 @@ export interface operations {
                 page?: number;
                 /** @description Number of results to return per page. */
                 page_size?: number;
+                requested_in_portal?: boolean;
                 /** @description A search term. */
                 search?: string;
                 staff_id?: string;
@@ -27137,6 +27293,127 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ThreadRecipientListResponse"];
+                };
+            };
+        };
+    };
+    my_certificates_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                student?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMyCertificateList"];
+                };
+            };
+        };
+    };
+    my_certificates_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyCertificateCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCertificate"];
+                };
+            };
+        };
+    };
+    my_certificates_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this generated document. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCertificate"];
+                };
+            };
+        };
+    };
+    "my_certificates_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCertificate"];
+                };
+            };
+        };
+    };
+    "my_certificates:options_list": {
+        parameters: {
+            query: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description The caller's own record, or their child's. */
+                student: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMyCertificateOptionList"];
                 };
             };
         };

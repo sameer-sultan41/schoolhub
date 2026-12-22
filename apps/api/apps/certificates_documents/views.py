@@ -7,9 +7,5 @@ from core.api.permissions import RequiresModuleFeature
 from core.rbac.permissions import DenyRestrictedPrincipals, HasPermissionKey
 
 FEATURE = CERTIFICATES_FEATURE
-STAFF_PERMISSIONS = [
-    IsAuthenticated,
-    RequiresModuleFeature,
-    HasPermissionKey,
-    DenyRestrictedPrincipals,
-]
+PORTAL_PERMISSIONS = [IsAuthenticated, RequiresModuleFeature, HasPermissionKey]
+STAFF_PERMISSIONS = [*PORTAL_PERMISSIONS, DenyRestrictedPrincipals]

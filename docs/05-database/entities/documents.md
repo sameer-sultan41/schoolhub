@@ -47,6 +47,7 @@ Every rendered document instance with its workflow status and reproducibility sn
 | merge_data | jsonb | no | `'{}'` | Resolved merge values snapshot — re-render reproducible even after source records change |
 | purpose | varchar(300) | no | `''` | Free-text purpose (e.g. "visa application"), printed if the template uses it |
 | status | varchar(30) | no | `'draft'` | Enum: `draft` `pending_approval` `approved` `rejected` `cancelled` `issued` |
+| requested_in_portal | boolean | no | `false` | A student or guardian (`created_by`) asked for it through the portal |
 | preparer_ids | uuid[] | no | `'{}'` | users(id) of everyone who created or edited it, append-only; none of them may approve it (segregation of duties) |
 | approved_by | uuid | yes | — | users(id) of the final approver; never in `preparer_ids` |
 | approved_at | timestamptz | yes | — | |
@@ -55,9 +56,9 @@ Every rendered document instance with its workflow status and reproducibility sn
 | file_id | uuid | yes | — | FK → files; frozen PDF (immutable once status = `issued`) |
 | batch_job_id | uuid | yes | — | FK → background_jobs for bulk generation; set null if the job row is removed |
 
-The origin of a self-service request (`requested_by_role`) is added with portal requests.
-
 Check: `generated_documents_subject_matches` — `student` has a student and no staff, `staff` has staff and no student, `other` has neither.
+
+Unique: `generated_documents_one_open_request` — (tenant_id, student_id, document_template_id) where `requested_in_portal`, status is `draft`, `pending_approval` or `approved`, and the row is not deleted.
 
 Indexes: (tenant_id, status); (tenant_id, student_id); (tenant_id, staff_id); (document_template_id).
 Relationships: N:1 `document_templates`, `students`, `staff`, `files`, `background_jobs`; 1:N `certificate_approvals`; 1:1 optional `issued_certificates`.

@@ -108,7 +108,7 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 
 ## 8. User Journeys
 
-- **Guardian:** opens child's profile → "Request certificate" → picks Bonafide → sees fee (if tenant charges, cross-ref fees-finance) → submits → gets notified on issue → downloads PDF with QR.
+- **Guardian or student:** opens the student's profile → "Request certificate" → picks one of the certificates the school offers in the portal → sees the fee (if the tenant charges one, cross-ref fees-finance; not built) → gives the purpose and the fields the template lets a requester fill → submits. The office is told and completes the draft. The requester follows the status and can cancel until the office sends it for approval. On issue they are told and download the PDF with its QR code (not built yet).
 - **School admin:** reviews the pending queue each morning → bulk-generates transfer certificates for departing students flagged by student-management → sends to principal for approval → issues and prints.
 - **HR staff:** generates an experience letter for a resigning teacher from the staff-letter template → principal approves → letter emailed to the staff member.
 - **External verifier (embassy/bank):** scans the QR / enters the code on the public verify page → sees "Valid · Bonafide Certificate · issued 2026-05-02".
@@ -149,7 +149,7 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 
 | Event | Recipients | Channels | Template ref |
 | ----- | ---------- | -------- | ------------ |
-| Certificate request submitted | Approvers (pending queue) | In-app, email | `crt-request-submitted` |
+| Certificate request submitted | Staff whose `certificates.document.view` and `certificates.document.generate` both reach the student | In-app, email | `certificates.request-received` |
 | Request approved & issued | Requester; guardian/student subject | In-app, email, SMS | `crt-issued` |
 | Request rejected | Requester | In-app, email | `crt-rejected` |
 | Certificate revoked | Subject (student/guardian or staff) | In-app, email | `crt-revoked` |
@@ -190,8 +190,9 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - `GET/POST /api/v1/document-templates` · `GET/PATCH/DELETE /api/v1/document-templates/{id}` (PATCH edits a draft; DELETE deactivates)
 - `POST /api/v1/document-templates/{id}:activate` · `POST /api/v1/document-templates/{id}:new-version` · `POST /api/v1/document-templates/{id}:preview` (a PDF with sample data; stored signatures print only for a holder of `certificates.template.update`)
 - `GET /api/v1/document-templates/approver-roles` · `GET /api/v1/certificate-merge-fields` · `GET /api/v1/document-template-starters`
-- `GET/POST /api/v1/generated-documents` (POST = generate; bulk generation returns `202` + job; filters: `status`, `subject_type`, `category`, `document_template_id`, `student_id`, `staff_id`, `search`) · `GET/PATCH /api/v1/generated-documents/{id}` (PATCH edits a draft's typed values and reads the record again)
+- `GET/POST /api/v1/generated-documents` (POST = generate; bulk generation returns `202` + job; filters: `status`, `subject_type`, `category`, `document_template_id`, `student_id`, `staff_id`, `requested_in_portal`, `search`; `missing_fields` names the required fields still blank) · `GET/PATCH /api/v1/generated-documents/{id}` (PATCH edits a draft's typed values and reads the record again)
 - `GET /api/v1/generated-documents/{id}:preview` (a PDF marked as a draft; stored signatures print only for a holder of `certificates.template.update`) · `POST /api/v1/generated-documents/{id}:cancel`
+- `GET/POST /api/v1/my-certificates` (filter: `student`; POST takes `student_id`, `template_id`, `purpose`, `manual`) · `GET /api/v1/my-certificates/{id}` · `POST /api/v1/my-certificates/{id}:cancel` (own draft request only) · `GET /api/v1/my-certificates:options?student=…` (the certificates that can be asked for, and what the requester fills in). All use `certificates.certificate.request`.
 - `POST /api/v1/generated-documents/{id}:submit-for-approval` · `POST /api/v1/generated-documents/{id}:approve` · `POST /api/v1/generated-documents/{id}:reject`
 - `GET /api/v1/issued-certificates` (filters: `type`, `student`, `staff`, `issued_at__gte`) · `POST /api/v1/generated-documents/{id}:issue` · `POST /api/v1/issued-certificates/{id}:revoke`
 - `GET /api/v1/public/certificates:verify?code=…` — unauthenticated, rate-limited, minimal-PII response.
@@ -235,7 +236,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **A missing image prints as a blank space** and logs a warning; it does not stop the document.
 - **A preview shows a stored signature only to a holder of `certificates.template.update`.** Anyone else with the view key gets a "Signature on file" box in its place.
 - **Audited:** create, edit, activate, supersede and deactivate.
-- **Not built yet:** bulk generation, portal requests, approval, issue, revocation, the public check and the dashboard.
+- **Not built yet:** bulk generation, approval, issue, revocation, the public check and the dashboard.
 
 ### Drafts
 
@@ -248,3 +249,13 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **Each write locks the document** and reads its status, values and preparers under that lock, so two people editing at once both stay in `preparer_ids`.
 - **A class teacher prepares for current students of their own section only.** They cannot reach a student who has left, so transfer certificates need a campus or school-wide role. They cannot write staff letters either: `assigned` never matches a staff document (entity doc), so they could not open one again. A document about nobody needs a school-wide role for the same reason.
 - **Audited:** create, edit and cancel.
+
+### Portal requests
+
+- **Code:** `my_certificates/` (endpoints, services) and `notifications.py`. A request is an ordinary draft with `requested_in_portal` set. The requester is its `created_by` and first preparer, so they can never approve it.
+- **Whose student:** the caller's own student record, or a child they are linked to with portal access. Anyone else answers 404, however wide the scope of the caller's key.
+- **What a person sees:** their own requests in any status, and every issued certificate of the student. A staff draft and another guardian's open request answer 404. The response leaves out the printed values, the preparers and the approver.
+- **One open request** (draft, waiting for approval or approved) per student and template version, held by a partial unique constraint. A staff draft does not count. The refusal does not say who asked first.
+- **Blank fields:** a required field the requester can fill, or a required purpose, is refused with 422 when blank. A required field that only the office can supply is stored blank, and `missing_fields` on `/generated-documents` names it. Every office edit demands it, and submission must too.
+- **A failed notice does not undo the request.** A request that nobody can be told of logs a warning.
+- **Audited:** create and cancel.

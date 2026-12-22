@@ -5,7 +5,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.certificates_documents.documents.services import MAX_PURPOSE_LENGTH
-from apps.certificates_documents.merge.resolve import MAX_MANUAL_LENGTH
+from apps.certificates_documents.merge.resolve import MAX_MANUAL_LENGTH, missing_fields
 from apps.certificates_documents.models import GeneratedDocument, TemplateCategory
 
 MAX_CANCEL_REASON_LENGTH = 1000
@@ -31,6 +31,10 @@ class GeneratedDocumentSerializer(serializers.ModelSerializer):
         help_text="The value of each merge field. The document's date is set when it is issued.",
     )
 
+    missing_fields = serializers.SerializerMethodField(
+        help_text="Keys of the required fields that are still blank, as on a new portal request."
+    )
+
     class Meta:
         model = GeneratedDocument
         fields = [
@@ -45,6 +49,8 @@ class GeneratedDocumentSerializer(serializers.ModelSerializer):
             "subject_name",
             "purpose",
             "status",
+            "requested_in_portal",
+            "missing_fields",
             "rejection_reason",
             "cancel_reason",
             "merge_data",
@@ -57,6 +63,9 @@ class GeneratedDocumentSerializer(serializers.ModelSerializer):
     def get_subject_name(self, document: GeneratedDocument) -> str:
         subject = document.student or document.staff
         return subject.full_name if subject else ""
+
+    def get_missing_fields(self, document: GeneratedDocument) -> list[str]:
+        return list(missing_fields(document.document_template, document.merge_data))
 
 
 class GeneratedDocumentListSerializer(GeneratedDocumentSerializer):

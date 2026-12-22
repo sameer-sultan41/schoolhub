@@ -11,10 +11,10 @@ import copy
 import uuid
 from typing import NamedTuple
 
-import psycopg
 from django.db import IntegrityError, transaction
 from rest_framework.exceptions import ValidationError
 
+from apps.certificates_documents.integrity import violates
 from apps.certificates_documents.merge.placeholders import (
     assert_body_is_valid,
     assert_no_placeholder_in_a_tag,
@@ -97,7 +97,7 @@ def create_template(*, tenant_id: uuid.UUID, values: dict, actor_id: uuid.UUID) 
             )
     except IntegrityError as error:
         # A new code has no row to lock, so two creates can both insert version 1.
-        if not _violates(error, TEMPLATE_VERSION_CONSTRAINT):
+        if not violates(error, TEMPLATE_VERSION_CONSTRAINT):
             raise
         raise DomainRuleViolation({"code": CODE_IN_USE}) from error
 
@@ -163,11 +163,6 @@ def deactivate_template(*, template: DocumentTemplate, actor_id: uuid.UUID) -> C
     if row.status not in (TemplateStatus.DRAFT, TemplateStatus.ACTIVE):
         raise DomainRuleViolation({"status": "This version is already out of use."})
     return _set_status(row, TemplateStatus.DEACTIVATED, actor_id=actor_id)
-
-
-def _violates(error: IntegrityError, constraint: str) -> bool:
-    cause = error.__cause__
-    return isinstance(cause, psycopg.Error) and cause.diag.constraint_name == constraint
 
 
 def _lock_family(*, code: str, locale: str) -> list[DocumentTemplate]:

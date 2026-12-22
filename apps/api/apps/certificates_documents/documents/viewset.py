@@ -62,7 +62,7 @@ class GeneratedDocumentViewSet(
     pagination_class = PageNumberPagination
     ordering = ["-created_at", "id"]
     ordering_fields = ["status", "created_at", "updated_at"]
-    required_permission = "certificates.document.view"
+    required_permission = services.VIEW_KEY
     required_permission_map = {
         "create": services.GENERATE_KEY,
         "partial_update": services.GENERATE_KEY,

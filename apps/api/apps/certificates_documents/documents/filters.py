@@ -19,4 +19,8 @@ class GeneratedDocumentFilterSet(django_filters.FilterSet):
 
     class Meta:
         model = GeneratedDocument
-        fields = {"status": ["exact"], "subject_type": ["exact"]}
+        fields = {
+            "status": ["exact"],
+            "subject_type": ["exact"],
+            "requested_in_portal": ["exact"],
+        }

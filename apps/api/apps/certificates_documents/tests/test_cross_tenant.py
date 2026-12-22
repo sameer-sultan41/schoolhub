@@ -26,8 +26,10 @@ from apps.certificates_documents.tests.factories import (
     CampusFactory,
     DocumentTemplateFactory,
     GeneratedDocumentFactory,
+    GuardianFactory,
     StaffFactory,
     StudentFactory,
+    StudentGuardianFactory,
     TenantFactory,
     configure_certificates,
     enable_feature,
@@ -40,6 +42,7 @@ from core.tenancy.models import TenantSettings
 SETTINGS = "/api/v1/certificate-settings"
 TEMPLATES = "/api/v1/document-templates"
 DOCUMENTS = "/api/v1/generated-documents"
+MY_CERTIFICATES = "/api/v1/my-certificates"
 
 
 class CertificateSettingsCrossTenantTests(CertificatesAPITestCase):
@@ -257,3 +260,77 @@ class GeneratedDocumentCrossTenantTests(CertificatesAPITestCase):
                 self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND, response.json())
         with tenant_context(self.tenant.id):
             self.assertEqual(GeneratedDocument.objects.count(), 0)
+
+
+class MyCertificateCrossTenantTests(CertificatesAPITestCase):
+    """The caller is a guardian here, and the other school linked a guardian to the same login."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        self.other = TenantFactory()
+        enable_feature(self.other, "module.certificates")
+        with tenant_context(self.other.id):
+            self.other_student = StudentFactory(
+                tenant=self.other, campus=CampusFactory(tenant=self.other)
+            )
+            self.link(self.other, self.other_student)
+            self.other_template = DocumentTemplateFactory(
+                tenant=self.other, requestable_in_portal=True
+            )
+            # The caller's own draft request, so that only the tenant can hide it.
+            self.other_document = GeneratedDocumentFactory(
+                tenant=self.other,
+                document_template=self.other_template,
+                student=self.other_student,
+                requested_in_portal=True,
+                created_by=self.user.pk,
+            )
+        with tenant_context(self.tenant.id):
+            self.student = StudentFactory(tenant=self.tenant, campus=self.campus)
+            self.link(self.tenant, self.student)
+            self.template = DocumentTemplateFactory(tenant=self.tenant, requestable_in_portal=True)
+
+    def link(self, tenant, student) -> None:
+        guardian = GuardianFactory(tenant=tenant, user_id=self.user.pk)
+        StudentGuardianFactory(
+            tenant=tenant, student=student, guardian=guardian, has_portal_access=True
+        )
+
+    def other_rows(self) -> list[dict]:
+        with tenant_context(self.other.id):
+            return list(GeneratedDocument.objects.values())
+
+    def test_every_route_naming_the_other_school_answers_404(self) -> None:
+        before = self.other_rows()
+        detail = f"{MY_CERTIFICATES}/{self.other_document.pk}"
+
+        for name, response in (
+            ("read", self.client.get(detail)),
+            ("cancel", self.client.post(f"{detail}:cancel")),
+            (
+                "options",
+                self.client.get(f"{MY_CERTIFICATES}:options", {"student": self.other_student.pk}),
+            ),
+            ("student", self.ask(self.other_student, self.template)),
+            ("template", self.ask(self.student, self.other_template)),
+        ):
+            with self.subTest(name):
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.other_rows(), before)
+
+    def test_the_lists_leave_out_the_other_school(self) -> None:
+        listed = self.client.get(MY_CERTIFICATES)
+        filtered = self.client.get(MY_CERTIFICATES, {"student": self.other_student.pk})
+        offered = self.client.get(f"{MY_CERTIFICATES}:options", {"student": self.student.pk})
+
+        self.assertEqual(listed.json()["data"], [])
+        self.assertEqual(filtered.json()["data"], [])
+        self.assertEqual([row["id"] for row in offered.json()["data"]], [str(self.template.pk)])
+
+    def ask(self, student, template):
+        return self.client.post(
+            MY_CERTIFICATES,
+            {"student_id": str(student.pk), "template_id": str(template.pk)},
+            format="json",
+        )

@@ -6771,6 +6771,10 @@ paths:
         description: Number of results to return per page.
         schema:
           type: integer
+      - in: query
+        name: requested_in_portal
+        schema:
+          type: boolean
       - name: search
         required: false
         in: query
@@ -10220,6 +10224,158 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadRecipientListResponse'
+          description: ''
+  /api/v1/my-certificates:
+    get:
+      operationId: my_certificates_list
+      description: Always the caller's own students, however wide the scope their
+        key was granted at.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: student
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - my-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMyCertificateList'
+          description: ''
+    post:
+      operationId: my_certificates_create
+      description: Always the caller's own students, however wide the scope their
+        key was granted at.
+      summary: Ask the school for a certificate
+      tags:
+      - my-certificates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MyCertificateCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyCertificate'
+          description: ''
+  /api/v1/my-certificates/{id}:
+    get:
+      operationId: my_certificates_retrieve
+      description: Always the caller's own students, however wide the scope their
+        key was granted at.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this generated document.
+        required: true
+      tags:
+      - my-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyCertificate'
+          description: ''
+  /api/v1/my-certificates/{id}:cancel:
+    post:
+      operationId: my_certificates_:cancel_create
+      description: Always the caller's own students, however wide the scope their
+        key was granted at.
+      summary: Cancel an own request the office has not sent for approval
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - my-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyCertificate'
+          description: ''
+  /api/v1/my-certificates:options:
+    get:
+      operationId: my_certificates:options_list
+      description: Only for a student the caller may ask for, paged like every list.
+      summary: The certificates that can be asked for
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: student
+        schema:
+          type: string
+          format: uuid
+        description: The caller's own record, or their child's.
+        required: true
+      tags:
+      - my-certificates:options
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMyCertificateOptionList'
           description: ''
   /api/v1/navigation-menus:
     get:
@@ -26363,6 +26519,18 @@ components:
           allOf:
           - $ref: '#/components/schemas/GeneratedDocumentStatusEnum'
           readOnly: true
+        requested_in_portal:
+          type: boolean
+          readOnly: true
+          description: A student or guardian (`created_by`) asked for it through the
+            portal.
+        missing_fields:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: Keys of the required fields that are still blank, as on a new
+            portal request.
         rejection_reason:
           type: string
           readOnly: true
@@ -26399,9 +26567,11 @@ components:
       - document_template_id
       - id
       - merge_data
+      - missing_fields
       - preparer_ids
       - purpose
       - rejection_reason
+      - requested_in_portal
       - staff_id
       - status
       - student_id
@@ -26493,6 +26663,18 @@ components:
           allOf:
           - $ref: '#/components/schemas/GeneratedDocumentStatusEnum'
           readOnly: true
+        requested_in_portal:
+          type: boolean
+          readOnly: true
+          description: A student or guardian (`created_by`) asked for it through the
+            portal.
+        missing_fields:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: Keys of the required fields that are still blank, as on a new
+            portal request.
         rejection_reason:
           type: string
           readOnly: true
@@ -26514,8 +26696,10 @@ components:
       - created_at
       - document_template_id
       - id
+      - missing_fields
       - purpose
       - rejection_reason
+      - requested_in_portal
       - staff_id
       - status
       - student_id
@@ -29295,6 +29479,120 @@ components:
           maxLength: 64
       required:
       - mfa_token
+    MyCertificate:
+      type: object
+      description: Leaves out the printed values, who prepared it and who approved
+        it.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        template_id:
+          type: string
+          format: uuid
+          readOnly: true
+        template_name:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CertificateCategoryEnum'
+          readOnly: true
+        student_id:
+          type: string
+          format: uuid
+          readOnly: true
+        student_name:
+          type: string
+          readOnly: true
+        purpose:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/GeneratedDocumentStatusEnum'
+          readOnly: true
+        rejection_reason:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - category
+      - created_at
+      - id
+      - purpose
+      - rejection_reason
+      - status
+      - student_id
+      - student_name
+      - template_id
+      - template_name
+      - updated_at
+    MyCertificateCreate:
+      type: object
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        template_id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+          default: ''
+          maxLength: 300
+        manual:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 500
+          description: Values of the fields the option lists, by key, such as manual.address.
+      required:
+      - student_id
+      - template_id
+    MyCertificateOption:
+      type: object
+      description: One certificate that can be asked for, with the fields the requester
+        fills in.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CertificateCategoryEnum'
+          readOnly: true
+        locale:
+          type: string
+          readOnly: true
+          description: 'Blank: the school''s default language.'
+        fields_to_fill:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequesterField'
+          readOnly: true
+        purpose_required:
+          type: boolean
+          readOnly: true
+      required:
+      - category
+      - fields_to_fill
+      - id
+      - locale
+      - name
+      - purpose_required
     MyRegister:
       type: object
       description: One register the caller marks on a date. The period fields are
@@ -31056,6 +31354,48 @@ components:
                   type: string
                   nullable: true
                 page_size:
+                  type: integer
+    PaginatedMyCertificateList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyCertificate'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedMyCertificateOptionList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyCertificateOption'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
                   type: integer
     PaginatedNewsPostListList:
       type: object
@@ -37382,6 +37722,19 @@ components:
       - amount
       - payment
       - reason
+    RequesterField:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        required:
+          type: boolean
+      required:
+      - key
+      - label
+      - required
     ResolveGatewayIssue:
       type: object
       properties:

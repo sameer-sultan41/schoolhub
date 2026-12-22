@@ -8,16 +8,23 @@ from __future__ import annotations
 
 import copy
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, NamedTuple
 
 from django.db import transaction
 from django.http import Http404
 
 from apps.certificates_documents.documents.rules import assert_subject_eligible
+from apps.certificates_documents.merge.catalog import DOCUMENT_PURPOSE
 from apps.certificates_documents.merge.placeholders import MANUAL_KEY
-from apps.certificates_documents.merge.resolve import resolve
+from apps.certificates_documents.merge.resolve import (
+    missing_fields,
+    read_values,
+    requester_fields,
+    resolve,
+)
 from apps.certificates_documents.models import (
+    OPEN_DOCUMENT_STATUSES,
     DocumentStatus,
     DocumentTemplate,
     GeneratedDocument,
@@ -32,6 +39,7 @@ from core.rbac.permissions import scope_queryset
 if TYPE_CHECKING:
     from core.rbac.models import User
 
+VIEW_KEY = "certificates.document.view"
 GENERATE_KEY = "certificates.document.generate"
 STUDENT_VIEW_KEY = "students.student.view"
 STAFF_VIEW_KEY = "staff.staff.view"
@@ -41,9 +49,7 @@ assert _purpose_length is not None  # a CharField always has one
 MAX_PURPOSE_LENGTH: int = _purpose_length
 
 # `rejected` is final and an issued certificate is revoked instead (decision 9).
-CANCELLABLE_STATUSES = frozenset(
-    {DocumentStatus.DRAFT, DocumentStatus.PENDING_APPROVAL, DocumentStatus.APPROVED}
-)
+CANCELLABLE_STATUSES = frozenset(OPEN_DOCUMENT_STATUSES)
 
 TEMPLATE_NOT_ACTIVE = "Only an active template can be used."
 SUBJECT_NEEDED = "Choose the person this document is about."
@@ -107,22 +113,30 @@ def create_draft(
     manual: Mapping[str, str],
     purpose: str = "",
     actor_id: uuid.UUID,
+    requested_in_portal: bool = False,
 ) -> GeneratedDocument:
-    """A draft with its values read from the record now. The caller has scoped `subject`."""
+    """A draft with its values read from the record now. The caller has scoped `subject`.
+
+    A portal request may leave blank what only the office can supply. An edit and a submission
+    call `resolve`, which refuses those blanks.
+    """
     if template.status != TemplateStatus.ACTIVE:
         raise DomainRuleViolation({"document_template_id": TEMPLATE_NOT_ACTIVE})
     if _subject_type(subject) != template.subject_type:
         raise DomainRuleViolation({"document_template_id": WRONG_SUBJECT})
     _assert_purpose_fits(purpose)
     assert_subject_eligible(template, subject)
+    read: Callable[..., dict[str, str]]
+    read = _requested_values if requested_in_portal else resolve
     return GeneratedDocument.objects.create(
         tenant_id=template.tenant_id,
         document_template=template,
         subject_type=template.subject_type,
         student=subject if isinstance(subject, Student) else None,
         staff=subject if isinstance(subject, Staff) else None,
-        merge_data=resolve(template=template, subject=subject, manual=manual, purpose=purpose),
+        merge_data=read(template=template, subject=subject, manual=manual, purpose=purpose),
         purpose=purpose,
+        requested_in_portal=requested_in_portal,
         preparer_ids=[actor_id],
         created_by=actor_id,
         updated_by=actor_id,
@@ -178,6 +192,24 @@ def cancel(document: GeneratedDocument, *, actor_id: uuid.UUID, reason: str) -> 
     row.updated_by = actor_id
     row.save(update_fields=["status", "cancel_reason", "updated_by", "updated_at"])
     return Change(before, row)
+
+
+def _requested_values(
+    *,
+    template: DocumentTemplate,
+    subject: Student | Staff | None,
+    manual: Mapping[str, str],
+    purpose: str,
+) -> dict[str, str]:
+    """`resolve`, refusing only the blanks the requester could have filled in."""
+    values = read_values(template=template, subject=subject, manual=manual, purpose=purpose)
+    fillable = {DOCUMENT_PURPOSE, *(field["key"] for field in requester_fields(template))}
+    missing = {
+        key: message for key, message in missing_fields(template, values).items() if key in fillable
+    }
+    if missing:
+        raise DomainRuleViolation(missing)
+    return values
 
 
 def _locked(document: GeneratedDocument) -> GeneratedDocument:

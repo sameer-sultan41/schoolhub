@@ -10,7 +10,11 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 
-from apps.certificates_documents.merge.catalog import DOCUMENT_DATE, TENANT_NAME
+from apps.certificates_documents.merge.catalog import (
+    DOCUMENT_DATE,
+    DOCUMENT_PURPOSE,
+    TENANT_NAME,
+)
 from apps.certificates_documents.merge.placeholders import MANUAL_KEY
 from apps.certificates_documents.models import DocumentTemplate
 from apps.school_organization.models import AcademicSession
@@ -46,29 +50,51 @@ def resolve(
     manual: Mapping[str, str],
     purpose: str = "",
 ) -> dict[str, str]:
-    """A value for every key the template declares except `document.date`, blank if not required.
+    """`read_values`, refused with one 422 that names every required field with no value."""
+    values = read_values(template=template, subject=subject, manual=manual, purpose=purpose)
+    missing = missing_fields(template, values)
+    if missing:
+        raise DomainRuleViolation(missing)
+    return values
 
-    One 422 names every required field with no value, keyed by the field.
-    """
-    declared = [field for field in template.merge_fields if field["key"] != DOCUMENT_DATE]
+
+def read_values(
+    *,
+    template: DocumentTemplate,
+    subject: Student | Staff | None,
+    manual: Mapping[str, str],
+    purpose: str = "",
+) -> dict[str, str]:
+    """A value, blank if there is none, for every key declared except `document.date`."""
+    declared = _declared(template)
     typed = {field["key"] for field in declared if MANUAL_KEY.fullmatch(field["key"])}
     _assert_manual_is_valid(manual, typed)
 
     known = {
         **_record_values(subject),
         TENANT_NAME: template.tenant.name,
-        "document.purpose": purpose,
+        DOCUMENT_PURPOSE: purpose,
         **manual,
     }
-    values = {field["key"]: (known.get(field["key"]) or "").strip() for field in declared}
-    missing = {
+    return {field["key"]: (known.get(field["key"]) or "").strip() for field in declared}
+
+
+def missing_fields(template: DocumentTemplate, values: Mapping[str, str]) -> dict[str, str]:
+    """A message for each required field that ``values`` leaves blank, keyed by the field."""
+    return {
         field["key"]: f"{field.get('label') or field['key']} has no value."
-        for field in declared
-        if field.get("required", True) and not values[field["key"]]
+        for field in _declared(template)
+        if field.get("required", True) and not values.get(field["key"])
     }
-    if missing:
-        raise DomainRuleViolation(missing)
-    return values
+
+
+def requester_fields(template: DocumentTemplate) -> list[dict]:
+    """The manual fields a student or guardian may fill in on their own request."""
+    return [
+        field
+        for field in template.merge_fields
+        if field.get("requester_may_fill") and MANUAL_KEY.fullmatch(field["key"])
+    ]
 
 
 def current_or_last_enrolment(student: Student) -> StudentEnrollment | None:
@@ -81,6 +107,10 @@ def current_or_last_enrolment(student: Student) -> StudentEnrollment | None:
     )
     active = (row for row in enrolments if row.status == EnrollmentStatus.ACTIVE)
     return next(active, enrolments[0] if enrolments else None)
+
+
+def _declared(template: DocumentTemplate) -> list[dict]:
+    return [field for field in template.merge_fields if field["key"] != DOCUMENT_DATE]
 
 
 def _assert_manual_is_valid(manual: Mapping[str, str], typed: set[str]) -> None:
