@@ -29,12 +29,18 @@ from apps.admissions.tests.factories import (
     FileFactory,
     InterviewFactory,
     StaffFactory,
+    TenantFactory,
     UserFactory,
     authenticate,
+    enable_feature,
     grant,
 )
+from apps.admissions.views import FEATURE
 from core.audit.models import AuditLog
+from core.files.models import File
 from core.files.storage import NullPresigner
+from core.jobs.models import BackgroundJob
+from core.jobs.services import create_job
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
@@ -308,6 +314,46 @@ class WaitlistTests(ReportTestCase):
         self.assertEqual(self.rows("waitlist"), [])
 
 
+class RegisterStandingRowTests(ReportTestCase):
+    """Which decision and which interview stand for an application in the register."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow(VIEW)
+
+    def register_row(self, application) -> dict:
+        rows = {row["application_no"]: row for row in self.rows("application-register")}
+        return rows[application.application_no]
+
+    def test_an_approved_decision_outranks_a_newer_pending_redraft(self) -> None:
+        application = self.make_application(status=ApplicationStatus.WAITLISTED)
+        self.approved(application, DecisionOutcome.WAITLISTED, waitlist_position=1)
+        with tenant_context(self.tenant.id):
+            AdmissionDecisionFactory(tenant=self.tenant, application=application)
+
+        row = self.register_row(application)
+
+        self.assertEqual(
+            (row["decision"], row["decision_status"], row["offer_expires_at"]),
+            ("waitlisted", "approved", None),
+        )
+
+    def test_a_completed_interview_outranks_a_later_canceled_one(self) -> None:
+        application = self.make_application(status=ApplicationStatus.UNDER_REVIEW)
+        self.interviewed(application, scheduled_at=timezone.now() - datetime.timedelta(days=2))
+        self.interviewed(
+            application,
+            scheduled_at=timezone.now() + datetime.timedelta(days=2),
+            status=InterviewStatus.CANCELED,
+            score=None,
+            recommendation="",
+        )
+
+        row = self.register_row(application)
+
+        self.assertEqual((row["interview_status"], row["interview_score"]), ("completed", "8.00"))
+
+
 class PermissionTests(ReportTestCase):
     def test_every_report_needs_the_view_key(self) -> None:
         for kind in KINDS:
@@ -340,7 +386,9 @@ class PermissionTests(ReportTestCase):
         self.assertEqual(self.client.get(url("fee-income")).status_code, 404)
 
 
-class ExportTests(ReportTestCase):
+class ExportTestCase(ReportTestCase):
+    """Runs an export job inline, with the storage presigner mocked."""
+
     def setUp(self) -> None:
         super().setUp()
         self.allow(VIEW, EXPORT)
@@ -349,18 +397,22 @@ class ExportTests(ReportTestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def export_csv(self, kind: str) -> list[list[str]]:
-        from core.jobs.models import BackgroundJob
-
+    def export(self, kind: str) -> BackgroundJob:
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(url(kind), {"format": "csv"}, format="json")
         self.assertEqual(response.status_code, 202, response.json())
         with tenant_context(self.tenant.id):
             job = BackgroundJob.objects.get(pk=response.json()["data"]["job_id"])
         self.assertEqual(job.status, "succeeded", job.error)
+        return job
+
+    def export_csv(self, kind: str) -> list[list[str]]:
+        self.export(kind)
         data = self.presigner.put.call_args.kwargs["data"]
         return list(csv.reader(io.StringIO(data.decode())))
 
+
+class ExportTests(ExportTestCase):
     def test_csv_cells_spreadsheet_safe(self) -> None:
         """All four formula prefixes in user-typed text come out as text, not formulas."""
         hostile = {
@@ -403,15 +455,114 @@ class ExportTests(ReportTestCase):
         self.assertNotIn(other.application_no, numbers)
 
 
+class ExportDownloadTests(ExportTestCase):
+    """An export holds applicant PII, so only its requester gets it, never `/files`."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.presigner.presign_download.side_effect = lambda **kwargs: (
+            f"https://signed.invalid/{kwargs['storage_key']}"
+        )
+        self.make_application()
+        self.job = self.export("application-register")
+        self.file_id = self.job.result["result_file_id"]
+
+    def download(self, job_id):
+        return self.client.post(f"/api/v1/reports/admissions-exports/{job_id}:download")
+
+    def sign_in(self, tenant, *keys: str) -> None:
+        user = UserFactory(tenant=tenant)
+        grant(user, *keys)
+        authenticate(self.client, user)
+
+    def test_generic_files_never_lists_or_signs_an_export(self) -> None:
+        self.allow("platform.file.view")
+        with tenant_context(self.tenant.id):
+            ungated = FileFactory(tenant=self.tenant)
+
+        listing = self.client.get("/api/v1/files", {"purpose": "admissions.report-export"})
+        signed = self.client.post(f"/api/v1/files/{self.file_id}:download")
+
+        self.assertEqual(listing.status_code, 200, listing.json())
+        listed = {row["id"] for row in listing.json()["data"]}
+        # The control: the list is not empty for some unrelated reason.
+        self.assertIn(str(ungated.pk), listed)
+        self.assertNotIn(self.file_id, listed)
+        self.assertEqual(signed.status_code, 404)
+
+    def test_the_requester_downloads_their_export(self) -> None:
+        with tenant_context(self.tenant.id):
+            stored = File.objects.get(pk=self.file_id)
+
+        response = self.download(self.job.pk)
+
+        self.assertEqual(response.status_code, 200, response.json())
+        self.assertEqual(
+            response.json()["data"]["download_url"],
+            f"https://signed.invalid/{stored.storage_key}",
+        )
+        self.assertEqual(response["Cache-Control"], "no-store")
+
+    def test_another_exporter_of_the_school_gets_404(self) -> None:
+        self.sign_in(self.tenant, VIEW, EXPORT)
+
+        self.assertEqual(self.download(self.job.pk).status_code, 404)
+
+    def test_another_schools_export_is_404(self) -> None:
+        other = TenantFactory()
+        enable_feature(other, FEATURE)
+        self.sign_in(other, VIEW, EXPORT)
+
+        self.assertEqual(self.download(self.job.pk).status_code, 404)
+
+    def test_the_download_needs_the_export_key(self) -> None:
+        reader = UserFactory(tenant=self.tenant)
+        grant(reader, VIEW)
+        authenticate(self.client, reader)
+
+        self.assertEqual(self.download(self.job.pk).status_code, 403)
+
+    def test_another_kind_of_job_is_404(self) -> None:
+        with tenant_context(self.tenant.id):
+            job = create_job(
+                tenant_id=self.tenant.pk,
+                job_type="import.leads",
+                payload={},
+                actor_id=self.user.pk,
+            )
+
+        self.assertEqual(self.download(job.pk).status_code, 404)
+
+    def test_an_unfinished_export_is_409(self) -> None:
+        with tenant_context(self.tenant.id):
+            job = create_job(
+                tenant_id=self.tenant.pk,
+                job_type="admissions.report-export",
+                payload={},
+                actor_id=self.user.pk,
+            )
+
+        self.assertEqual(self.download(job.pk).status_code, 409)
+
+
 class QueryCountTests(ReportTestCase):
     populated = 0
 
     def populate(self, count: int) -> None:
         for index in range(self.populated, self.populated + count):
-            self.make_enquiry(admission_campaign=self.campaign)
+            # A campaign per index, so campaign-performance grows a row each time too.
+            campaign = self.campaign
+            if index:
+                with tenant_context(self.tenant.id):
+                    campaign = AdmissionCampaignFactory(
+                        tenant=self.tenant, academic_session=self.session
+                    )
+            self.make_enquiry(admission_campaign=campaign)
             owner = UserFactory(tenant=self.tenant)
-            self.make_lead(admission_campaign=self.campaign, assigned_to=owner.pk)
-            application = self.make_application(status=ApplicationStatus.WAITLISTED)
+            self.make_lead(admission_campaign=campaign, assigned_to=owner.pk)
+            application = self.make_application(
+                admission_campaign=campaign, status=ApplicationStatus.WAITLISTED
+            )
             with tenant_context(self.tenant.id):
                 ApplicationDocumentFactory(
                     tenant=self.tenant,
@@ -447,5 +598,6 @@ class QueryCountTests(ReportTestCase):
         for kind in KINDS:
             with self.subTest(kind=kind):
                 self.assertEqual(few[kind][0], many[kind][0], (few[kind], many[kind]))
+        self.assertEqual((few["campaign-performance"][1], many["campaign-performance"][1]), (5, 50))
         self.assertEqual(many["application-register"][1], 51)
         self.assertEqual(many["waitlist"][1], 50)
