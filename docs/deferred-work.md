@@ -2861,6 +2861,15 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 
 ## certificates-documents
 
+- **Certificate codes in the CDN's access log.** CloudFront's standard log records query strings, so
+  it would hold the codes of checked certificates
+  ([ADR-0050](decisions/0050-public-certificate-check.md)). It is off until
+  `cloudfront_log_bucket_domain_name` is set. Before setting it, give the bucket a short retention
+  and few readers, or use a log format without the query string.
+- **Certificate codes in PostgreSQL's slow-statement log.** A code lookup slower than
+  `log_min_duration_statement` is logged with its code. The lookup uses a unique index, so this
+  should be rare. The code is part of the logged statement's text, so limit who can read the
+  database log before the first school issues certificates.
 - **Birthday cards** ([`03-modules/certificates-documents.md`](03-modules/certificates-documents.md) §7.3).
   The module doc marks them a recommendation, not a confirmed requirement. The `birthday_card`
   template category and the `delivered` document status are left out of the tables, because

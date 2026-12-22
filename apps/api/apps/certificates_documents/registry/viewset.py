@@ -1,6 +1,7 @@
 """`/issued-certificates`: the permanent register. A row is made by issuing a document.
 
 Its PDF is rendered by a task (`registry.pdfs`): `:render` tries again, `:download` links to it.
+`:issue-duplicate` makes another copy, and `:revoke` ends a certificate and its copies.
 """
 
 from __future__ import annotations
@@ -13,21 +14,24 @@ from rest_framework import mixins, viewsets
 from rest_framework.exceptions import NotFound
 from rest_framework.parsers import JSONParser
 
+from apps.certificates_documents.documents.audit import duplicated_state, revoked_state
 from apps.certificates_documents.documents.services import VIEW_KEY
-from apps.certificates_documents.models import IssuedCertificate
-from apps.certificates_documents.registry import pdfs
+from apps.certificates_documents.models import CertificateStatus, IssuedCertificate
+from apps.certificates_documents.registry import pdfs, services
 from apps.certificates_documents.registry.filters import IssuedCertificateFilterSet
 from apps.certificates_documents.registry.serializers import (
     CertificateDownloadSerializer,
     CertificateRenderAcceptedSerializer,
+    CertificateRevokeSerializer,
     IssuedCertificateSerializer,
 )
-from apps.certificates_documents.registry.services import ISSUE_KEY
-from apps.certificates_documents.views import FEATURE, STAFF_PERMISSIONS
+from apps.certificates_documents.registry.services import ISSUE_KEY, REVOKE_KEY
+from apps.certificates_documents.views import FEATURE, IDEMPOTENCY_KEY, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 from core.files.services import get_download_url, servable_file
+from core.idempotency.services import replay_or_execute
 
 if TYPE_CHECKING:
     from rest_framework.request import Request
@@ -58,7 +62,11 @@ class IssuedCertificateViewSet(
     ordering = ["-issued_at", "id"]
     ordering_fields = ["issued_at", "serial_number", "status"]
     required_permission = VIEW_KEY
-    required_permission_map = {"render": ISSUE_KEY}
+    required_permission_map = {
+        "render": ISSUE_KEY,
+        "issue_duplicate": ISSUE_KEY,
+        "revoke": REVOKE_KEY,
+    }
     http_method_names = ["get", "post", "head", "options"]
 
     def get_queryset(self):
@@ -94,3 +102,71 @@ class IssuedCertificateViewSet(
         if file is None:
             raise NotFound("This certificate has no PDF yet.")
         return ActionResponse.ok({"download_url": get_download_url(file)})
+
+    @extend_schema(
+        summary="Issue a duplicate of a certificate",
+        request=None,
+        parameters=[IDEMPOTENCY_KEY],
+        responses={202: CertificateRenderAcceptedSerializer},
+    )
+    def issue_duplicate(self, request: Request, pk: str | None = None) -> Response:
+        original = self.get_object()
+
+        def execute() -> Response:
+            with transaction.atomic():
+                duplicate = services.issue_duplicate(original, actor_id=request.user.pk)
+                record_audit(
+                    request,
+                    "issue_duplicate",
+                    duplicate.generated_document,
+                    after=duplicated_state(duplicate),
+                )
+                job = pdfs.queue_render(duplicate, actor_id=request.user.pk)
+            return ActionResponse.accepted(
+                str(job.pk),
+                message="Duplicate issued. Its PDF is being made.",
+                data={"certificate": IssuedCertificateSerializer(duplicate).data},
+            )
+
+        return replay_or_execute(
+            tenant_id=original.tenant_id,
+            key=request.headers.get("Idempotency-Key"),
+            endpoint="issued-certificates.issue-duplicate",
+            request_data={"certificate_id": original.pk},
+            execute=execute,
+        )
+
+    @extend_schema(
+        summary="Revoke a certificate and its duplicates",
+        request=CertificateRevokeSerializer,
+        parameters=[IDEMPOTENCY_KEY],
+        responses={200: IssuedCertificateSerializer},
+    )
+    def revoke(self, request: Request, pk: str | None = None) -> Response:
+        certificate = self.get_object()
+        body = CertificateRevokeSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        reason = body.validated_data["reason"]
+
+        def execute() -> Response:
+            with transaction.atomic():
+                revoked = services.revoke(certificate, actor_id=request.user.pk, reason=reason)
+                record_audit(
+                    request,
+                    "revoke",
+                    revoked.certificate,
+                    before={"status": CertificateStatus.ISSUED},
+                    after=revoked_state(revoked.certificate, revoked.duplicate_ids),
+                )
+            return ActionResponse.ok(
+                IssuedCertificateSerializer(revoked.certificate).data,
+                message="Certificate revoked.",
+            )
+
+        return replay_or_execute(
+            tenant_id=certificate.tenant_id,
+            key=request.headers.get("Idempotency-Key"),
+            endpoint="issued-certificates.revoke",
+            request_data={"certificate_id": certificate.pk, "reason": reason},
+            execute=execute,
+        )

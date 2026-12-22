@@ -7,6 +7,7 @@ import uuid
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.certificates_documents.documents.serializers import MAX_CANCEL_REASON_LENGTH
 from apps.certificates_documents.models import IssuedCertificate
 from apps.certificates_documents.registry.verification import verification_url
 from core.api.serializers import UserNamesListSerializer, UserNamesModelSerializer
@@ -84,6 +85,16 @@ class CertificateRenderAcceptedSerializer(serializers.Serializer):
 
 class CertificateDownloadSerializer(serializers.Serializer):
     download_url = serializers.URLField()
+
+
+class CertificateRevokeSerializer(serializers.Serializer):
+    reason = serializers.CharField(
+        max_length=MAX_CANCEL_REASON_LENGTH,
+        required=False,
+        allow_blank=True,
+        default="",
+        help_text="Required. Shown only to holders of `certificates.revocation.view`.",
+    )
 
 
 class CertificateIssueSerializer(serializers.Serializer):

@@ -16,7 +16,7 @@ from apps.certificates_documents.models import (
     TemplateCategory,
     TemplateStatus,
 )
-from apps.certificates_documents.registry.services import ISSUE_KEY, issue
+from apps.certificates_documents.registry.services import ISSUE_KEY, REVOKE_KEY, issue
 from apps.certificates_documents.registry.tests.base import CERTIFICATES, IssueAPITestCase
 from apps.certificates_documents.tests.factories import (
     AcademicSessionFactory,
@@ -233,6 +233,23 @@ class TransferLinkTests(IssueAPITestCase):
 
         self.assertIsNone(self.linked_document(transfer))
 
+    def test_reissue_allowed_after_revocation(self) -> None:
+        """The new certificate replaces the revoked one on the transfer record."""
+        self.allow(REVOKE_KEY)
+        transfer = self.transfer()
+        once = self.template(
+            category=TemplateCategory.TRANSFER_CERTIFICATE, code="tc-once", one_per_session=True
+        )
+        first, second = self.approved(once), self.approved(once)
+        certificate = self.issued(first)
+        self.assert_refused(self.issue(second), "student_id")
+        self.assertEqual(self.linked_document(transfer), first.pk)
+
+        self.assertEqual(self.post_revoke(certificate).status_code, 200)
+        self.issued(second)
+
+        self.assertEqual(self.linked_document(transfer), second.pk)
+
 
 class SerialNumberTests(IssueAPITestCase):
     def test_serials_restart_per_session(self) -> None:
@@ -383,6 +400,7 @@ class WhoMayIssueTests(IssueAPITestCase):
     def test_the_module_flag_closes_issue_and_the_registry(self) -> None:
         document = self.approved()
         certificate = self.issued(document)
+        self.allow(REVOKE_KEY)
         disable_feature(self.tenant, "module.certificates")
 
         for response in (
@@ -391,6 +409,8 @@ class WhoMayIssueTests(IssueAPITestCase):
             self.client.get(f"{CERTIFICATES}/{certificate.pk}"),
             self.client.post(f"{CERTIFICATES}/{certificate.pk}:render"),
             self.client.get(f"{CERTIFICATES}/{certificate.pk}:download"),
+            self.post_duplicate(certificate),
+            self.post_revoke(certificate),
         ):
             self.assertEqual(response.status_code, 403)
             self.assertEqual(response.json()["error"]["code"], "module_disabled")

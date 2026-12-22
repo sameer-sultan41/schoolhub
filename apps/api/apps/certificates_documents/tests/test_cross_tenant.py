@@ -461,6 +461,8 @@ class IssuedCertificateCrossTenantTests(CertificatesAPITestCase):
         for method, path in (
             ("get", detail),
             ("post", f"{detail}:render"),
+            ("post", f"{detail}:revoke"),
+            ("post", f"{detail}:issue-duplicate"),
             ("get", f"{detail}:download"),
         ):
             with self.subTest(method=method, path=path):

@@ -47,6 +47,42 @@ class IssueAPITestCase(DocumentAPITestCase):
         self.assertEqual(response.status_code, 202, response.json())
         return self.certificate_of(document)
 
+    def post_revoke(
+        self,
+        certificate: IssuedCertificate,
+        *,
+        client=None,
+        key: str | None = None,
+        reason: str = "Issued by mistake.",
+    ):
+        headers = {"HTTP_IDEMPOTENCY_KEY": key} if key else {}
+        return (client or self.client).post(
+            f"{CERTIFICATES}/{certificate.pk}:revoke", {"reason": reason}, format="json", **headers
+        )
+
+    def post_duplicate(
+        self, certificate: IssuedCertificate, *, client=None, key: str | None = None
+    ):
+        headers = {"HTTP_IDEMPOTENCY_KEY": key} if key else {}
+        return (client or self.client).post(
+            f"{CERTIFICATES}/{certificate.pk}:issue-duplicate", format="json", **headers
+        )
+
+    def duplicated(self, certificate: IssuedCertificate) -> IssuedCertificate:
+        """Issue a duplicate of ``certificate`` and return its registry row."""
+        response = self.post_duplicate(certificate)
+        self.assertEqual(response.status_code, 202, response.json())
+        return self.certificate(response.json()["data"]["certificate"]["id"])
+
+    def certificate(self, certificate_id: uuid.UUID | str) -> IssuedCertificate:
+        with tenant_context(self.tenant.id):
+            return IssuedCertificate.objects.select_related("generated_document").get(
+                pk=certificate_id
+            )
+
+    def status_of(self, certificate: IssuedCertificate) -> str:
+        return self.certificate(certificate.pk).status
+
     def certificate_of(self, document: GeneratedDocument) -> IssuedCertificate:
         with tenant_context(self.tenant.id):
             return IssuedCertificate.objects.select_related("generated_document").get(

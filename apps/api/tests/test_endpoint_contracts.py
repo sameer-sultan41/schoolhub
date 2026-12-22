@@ -680,6 +680,9 @@ PUBLIC_ANONYMOUS_ROUTES = {
     "api/v1/public/contact-submissions": (
         "the public contact form; throttled per IP and per school, honeypot, Origin check"
     ),
+    "api/v1/public/certificates:verify": (
+        "the public certificate check, opened by a random 256-bit code; throttled per IP"
+    ),
 }
 
 

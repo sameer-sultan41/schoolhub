@@ -3778,6 +3778,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/issued-certificates/{id}:issue-duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a duplicate of a certificate
+         * @description Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["issued_certificates_:issue_duplicate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/issued-certificates/{id}:render": {
         parameters: {
             query?: never;
@@ -3792,6 +3812,26 @@ export interface paths {
          * @description Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
          */
         post: operations["issued_certificates_:render_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/issued-certificates/{id}:revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a certificate and its duplicates
+         * @description Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+         */
+        post: operations["issued_certificates_:revoke_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6338,6 +6378,23 @@ export interface paths {
          * @description `GET/PATCH /platform/tenants/{tenant_pk}` and its lifecycle colon-actions.
          */
         post: operations["platform_tenants_:suspend_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/certificates:verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check a certificate by the code printed on it */
+        get: operations["public_certificates:verify_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11013,6 +11070,13 @@ export interface components {
             job_id: string;
             status: string;
             certificate: components["schemas"]["IssuedCertificate"];
+        };
+        CertificateRevoke: {
+            /**
+             * @description Required. Shown only to holders of `certificates.revocation.view`.
+             * @default
+             */
+            reason: string;
         };
         /** @description `GET /certificate-settings`: the effective values, defaults applied. */
         CertificateSettings: {
@@ -17497,6 +17561,26 @@ export interface components {
             favicon_url: string | null;
             radius: string | null;
         };
+        /** @description No serial, reason, duplicate mark or id: each would tell more than the check needs. */
+        PublicCertificate: {
+            certificate_type: components["schemas"]["CertificateCategoryEnum"];
+            /** @description Blank for a certificate about nobody. */
+            holder_name: string;
+            /**
+             * Format: date
+             * @description The issue date in the school's time zone.
+             */
+            issued_on: string;
+            status: components["schemas"]["PublicCertificateStatusEnum"];
+            school_name: string;
+        };
+        /**
+         * @description * `valid` - Valid
+         *     * `expired` - Expired
+         *     * `revoked` - Revoked
+         * @enum {string}
+         */
+        PublicCertificateStatusEnum: "valid" | "expired" | "revoked";
         PublicClass: {
             /** Format: uuid */
             id: string;
@@ -26850,6 +26934,30 @@ export interface operations {
             };
         };
     };
+    "issued_certificates_:issue_duplicate_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeat with the same key within 24 hours gets the first answer again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateRenderAccepted"];
+                };
+            };
+        };
+    };
     "issued_certificates_:render_create": {
         parameters: {
             query?: never;
@@ -26867,6 +26975,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CertificateRenderAccepted"];
+                };
+            };
+        };
+    };
+    "issued_certificates_:revoke_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeat with the same key within 24 hours gets the first answer again. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CertificateRevoke"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedCertificate"];
                 };
             };
         };
@@ -30521,6 +30657,34 @@ export interface operations {
             };
             /** @description invalid_transition: the tenant's status does not allow this action. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "public_certificates:verify_retrieve": {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicCertificate"];
+                };
+            };
+            /** @description No certificate has this code, or it is malformed. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

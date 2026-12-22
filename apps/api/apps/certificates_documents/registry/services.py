@@ -1,6 +1,10 @@
-"""Issuing an approved document into the permanent registry (decision 11).
+"""The permanent registry: issuing an approved document, duplicating and revoking a certificate.
 
-Lock order: the document's row, then the serial counter, then the new certificate's row.
+Lock order, everywhere: a document's row, then its certificate's (`pdfs.lock_certificate`).
+- `issue` then takes the serial counter, just before it writes the new certificate's row.
+- `issue_duplicate` locks the original pair first and takes the serial counter last.
+- `revoke` locks the original pair first, then each duplicate's pair in id order.
+So a duplicate is either made before its original is revoked, and revoked with it, or refused.
 """
 
 from __future__ import annotations
@@ -9,7 +13,8 @@ import copy
 import datetime
 import secrets
 import uuid
-from typing import NamedTuple
+from functools import partial
+from typing import Any, NamedTuple
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -23,6 +28,7 @@ from apps.certificates_documents.documents.services import lock_document
 from apps.certificates_documents.integrity import violates
 from apps.certificates_documents.merge.resolve import current_or_last_enrolment, current_session
 from apps.certificates_documents.models import (
+    CertificateStatus,
     CertificateVerificationRoute,
     DocumentStatus,
     GeneratedDocument,
@@ -30,7 +36,9 @@ from apps.certificates_documents.models import (
     TemplateCategory,
 )
 from apps.certificates_documents.registry.numbering import allocate_serial
+from apps.certificates_documents.registry.pdfs import lock_certificate
 from apps.certificates_documents.rendering.layout import assert_images_readable
+from apps.certificates_documents.tasks import notify_certificate_revoked
 from apps.school_organization.models import AcademicSession
 from apps.staff_management.models import Staff
 from apps.student_management.models import Student
@@ -38,6 +46,7 @@ from apps.student_management.services import attach_transfer_certificate
 from core.api.exceptions import DomainRuleViolation
 
 ISSUE_KEY = "certificates.certificate.issue"
+REVOKE_KEY = "certificates.certificate.revoke"
 
 VERIFICATION_CODE_BYTES = 32  # 43 characters, `VERIFICATION_CODE_LENGTH`
 
@@ -48,6 +57,10 @@ SERIAL_TAKEN = (
     "Another certificate already has this serial number. Two templates' serial formats make the "
     "same numbers: change one of them."
 )
+DUPLICATE_OF_DUPLICATE = "This is a duplicate. Issue another one from the original certificate."
+DUPLICATE_OF_REVOKED = "A revoked certificate cannot be duplicated."
+ALREADY_REVOKED = "This certificate is already revoked."
+REASON_REQUIRED = "Give a reason for revoking this certificate."
 
 _holder_length = IssuedCertificate._meta.get_field("holder_name").max_length
 assert _holder_length is not None  # a CharField always has one
@@ -61,6 +74,11 @@ class Issued(NamedTuple):
     before: GeneratedDocument
     after: GeneratedDocument
     transfer_linked: bool
+
+
+class Revoked(NamedTuple):
+    certificate: IssuedCertificate
+    duplicate_ids: list[uuid.UUID]
 
 
 @transaction.atomic
@@ -90,42 +108,14 @@ def issue(
     assert_subject_eligible(template, subject)
     assert_images_readable(template)
 
-    session = _session_of(subject)
-    printed_session = session or current_session()
-    code = secrets.token_urlsafe(VERIFICATION_CODE_BYTES)
-    try:
-        with transaction.atomic():
-            certificate = IssuedCertificate.objects.create(
-                tenant_id=before.tenant_id,
-                generated_document=before,
-                certificate_type=template.category,
-                template_code=template.code,
-                student=before.student,
-                staff=before.staff,
-                academic_session=session,
-                one_per_session=template.one_per_session,
-                verification_code=code,
-                holder_name=_holder_name(before)[:MAX_HOLDER_LENGTH],
-                issued_at=now,
-                approved_by=before.approved_by,
-                auto_approved=before.approved_by is None,
-                expires_at=expires_at,
-                created_by=actor_id,
-                updated_by=actor_id,
-                serial_number=allocate_serial(
-                    template,
-                    session_name=printed_session.name if printed_session else "",
-                    issued_on=timezone.localdate(now, before.tenant.zone),
-                ),
-            )
-    except IntegrityError as error:
-        refusal = _refusal(error)
-        if refusal is None:
-            raise
-        # `from None`: the database's message quotes the row it refused.
-        raise refusal from None
-    CertificateVerificationRoute.objects.create(
-        code=code, tenant_id=before.tenant_id, certificate=certificate
+    certificate = _register(
+        before,
+        issued_at=now,
+        session=_session_of(subject),
+        actor_id=actor_id,
+        one_per_session=template.one_per_session,
+        holder_name=_holder_name(before)[:MAX_HOLDER_LENGTH],
+        expires_at=expires_at,
     )
 
     after = copy.copy(before)
@@ -140,6 +130,144 @@ def issue(
         )
     )
     return Issued(certificate, before, after, transfer_linked)
+
+
+@transaction.atomic
+def issue_duplicate(original: IssuedCertificate, *, actor_id: uuid.UUID) -> IssuedCertificate:
+    """Issue another copy of a certificate, with its own serial, code, date and PDF.
+
+    It prints what the original printed, so the holder's eligibility and the approval are not asked
+    again, and the original's expiry still applies.
+    """
+    locked = lock_certificate(original.pk)
+    if locked.is_duplicate:
+        raise DomainRuleViolation({"original_certificate_id": DUPLICATE_OF_DUPLICATE})
+    if locked.status == CertificateStatus.REVOKED:
+        raise DomainRuleViolation({"status": DUPLICATE_OF_REVOKED})
+    source = locked.generated_document
+    assert_images_readable(source.document_template)
+    document = GeneratedDocument.objects.create(
+        tenant_id=source.tenant_id,
+        document_template=source.document_template,
+        subject_type=source.subject_type,
+        student=source.student,
+        staff=source.staff,
+        merge_data=source.merge_data,
+        purpose=source.purpose,
+        status=DocumentStatus.ISSUED,
+        preparer_ids=[actor_id],
+        approved_by=source.approved_by,
+        approved_at=source.approved_at,
+        created_by=actor_id,
+        updated_by=actor_id,
+    )
+    return _register(
+        document,
+        issued_at=timezone.now(),
+        session=locked.academic_session,
+        actor_id=actor_id,
+        one_per_session=locked.one_per_session,
+        holder_name=locked.holder_name,
+        expires_at=locked.expires_at,
+        is_duplicate=True,
+        original_certificate=locked,
+    )
+
+
+@transaction.atomic
+def revoke(certificate: IssuedCertificate, *, actor_id: uuid.UUID, reason: str) -> Revoked:
+    """Revoke a certificate and its duplicates; revoking a duplicate leaves the original valid.
+
+    A duplicate revoked earlier keeps its own reason, person and time.
+    """
+    reason = reason.strip()
+    if not reason:
+        raise DomainRuleViolation({"reason": REASON_REQUIRED})
+    locked = lock_certificate(certificate.pk)
+    if locked.status == CertificateStatus.REVOKED:
+        raise DomainRuleViolation({"status": ALREADY_REVOKED})
+    # The original's lock keeps out a new duplicate, so this list is complete.
+    copies = [
+        lock_certificate(pk)
+        for pk in IssuedCertificate.objects.filter(original_certificate=locked)
+        .order_by("id")
+        .values_list("pk", flat=True)
+    ]
+    duplicates = [row for row in copies if row.status == CertificateStatus.ISSUED]
+    now = timezone.now()
+    for row in (locked, *duplicates):
+        row.status = CertificateStatus.REVOKED
+        row.revoked_at = now
+        row.revoked_by = actor_id
+        row.revoke_reason = reason
+        row.updated_by = actor_id
+        row.save(
+            update_fields=[
+                "status",
+                "revoked_at",
+                "revoked_by",
+                "revoke_reason",
+                "updated_by",
+                "updated_at",
+            ]
+        )
+    # One notice for the request. A queue that is down does not undo the revocation.
+    transaction.on_commit(
+        partial(
+            notify_certificate_revoked.delay,
+            tenant_id=str(locked.tenant_id),
+            certificate_id=str(locked.pk),
+        ),
+        robust=True,
+    )
+    return Revoked(locked, [row.pk for row in duplicates])
+
+
+def _register(
+    document: GeneratedDocument,
+    *,
+    issued_at: datetime.datetime,
+    session: AcademicSession | None,
+    actor_id: uuid.UUID,
+    **values: Any,
+) -> IssuedCertificate:
+    """Number the document and write its registry row and public route."""
+    template = document.document_template
+    printed_session = session or current_session()
+    code = secrets.token_urlsafe(VERIFICATION_CODE_BYTES)
+    try:
+        with transaction.atomic():
+            certificate = IssuedCertificate.objects.create(
+                tenant_id=document.tenant_id,
+                generated_document=document,
+                certificate_type=template.category,
+                template_code=template.code,
+                student=document.student,
+                staff=document.staff,
+                academic_session=session,
+                verification_code=code,
+                issued_at=issued_at,
+                approved_by=document.approved_by,
+                auto_approved=document.approved_by is None,
+                created_by=actor_id,
+                updated_by=actor_id,
+                serial_number=allocate_serial(
+                    template,
+                    session_name=printed_session.name if printed_session else "",
+                    issued_on=timezone.localdate(issued_at, document.tenant.zone),
+                ),
+                **values,
+            )
+    except IntegrityError as error:
+        refusal = _refusal(error)
+        if refusal is None:
+            raise
+        # `from None`: the database's message quotes the row it refused.
+        raise refusal from None
+    CertificateVerificationRoute.objects.create(
+        code=code, tenant_id=document.tenant_id, certificate=certificate
+    )
+    return certificate
 
 
 def _session_of(subject: Student | Staff | None) -> AcademicSession | None:

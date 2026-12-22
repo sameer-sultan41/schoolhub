@@ -2,7 +2,7 @@
 
 A render prints the document's `merge_data` and its own template version, and reads nothing again
 from the student or staff record. Lock order: the document's row, then the certificate's, the order
-`registry.services.issue` takes them in.
+`registry.services` takes them in.
 """
 
 from __future__ import annotations
@@ -103,7 +103,7 @@ def render_certificate(
     """Render and store one PDF; False when another run stored it first."""
     with tenant_atomic(tenant_id):
         certificate = IssuedCertificate.objects.select_related(
-            "tenant", "generated_document__document_template__tenant"
+            "tenant", "original_certificate", "generated_document__document_template__tenant"
         ).get(pk=certificate_id)
         page = _page(certificate)
     # Outside a transaction: a render takes seconds and must not hold a lock or a connection.
@@ -125,18 +125,22 @@ def lock_certificate(certificate_id: uuid.UUID | str) -> IssuedCertificate:
 
 def _page(certificate: IssuedCertificate) -> str:
     document = certificate.generated_document
+    original = certificate.original_certificate
+    zone = certificate.tenant.zone
     link = verification_url(certificate)
     stamp = IssueStamp(
         serial_number=certificate.serial_number,
-        issued_on=timezone.localdate(certificate.issued_at, certificate.tenant.zone),
+        issued_on=timezone.localdate(certificate.issued_at, zone),
         verify_url=link,
         qr_image=qr_data_uri(link),
         approver_name=_approver_name(certificate),
+        original_serial=original.serial_number if original else "",
+        original_issued_on=timezone.localdate(original.issued_at, zone) if original else None,
     )
     return document_html(
         template=document.document_template,
         merge_data=document.merge_data,
-        mode="issued",
+        mode="duplicate" if original else "issued",
         issue=stamp,
         show_signatures=True,
     )

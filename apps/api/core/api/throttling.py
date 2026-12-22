@@ -70,6 +70,15 @@ class PublicFormThrottle(SimpleRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": client_ip(request) or "unknown"}
 
 
+class CertificateVerifyThrottle(SimpleRateThrottle):
+    """The public certificate check, per `client_ip`, apart from the other anonymous limits."""
+
+    scope = "certificate_verify"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": client_ip(request) or "unknown"}
+
+
 class PublicFormTenantThrottle(SimpleRateThrottle):
     """The public contact form, per school (the `X-Tenant-Slug` it names).
 

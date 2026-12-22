@@ -126,6 +126,24 @@ def notify_certificate_issued(*, tenant_id: str, certificate_id: str) -> None:
             notifications.notify_issued(document)
 
 
+@shared_task(base=TenantAwareTask)
+def notify_certificate_revoked(*, tenant_id: str, certificate_id: str) -> None:
+    """Tell the family and the preparers, once per revoke request.
+
+    The duplicates revoked with an original have no notice of their own.
+    """
+    from apps.certificates_documents import notifications
+    from apps.certificates_documents.registry.pdfs import lock_certificate
+    from core.tenancy.context import tenant_atomic
+
+    with tenant_atomic(UUID(tenant_id)):
+        certificate = lock_certificate(certificate_id)
+        if not notifications.already_notified(
+            certificate.generated_document, notifications.REVOKED
+        ):
+            notifications.notify_revoked(certificate)
+
+
 def _locked(document_id: str, status: DocumentStatus) -> GeneratedDocument | None:
     """The document while it has ``status``, locked: a second delivery of a task waits here, then
     sees the first one's notice."""

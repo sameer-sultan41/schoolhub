@@ -16,7 +16,7 @@ from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
+from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import mixins, status, viewsets
 from rest_framework.parsers import JSONParser
 
@@ -64,7 +64,7 @@ from apps.certificates_documents.registry.serializers import (
 )
 from apps.certificates_documents.rendering.layout import document_html
 from apps.certificates_documents.templates.viewset import UPDATE_KEY as TEMPLATE_UPDATE_KEY
-from apps.certificates_documents.views import FEATURE, STAFF_PERMISSIONS
+from apps.certificates_documents.views import FEATURE, IDEMPOTENCY_KEY, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
@@ -83,12 +83,6 @@ if TYPE_CHECKING:
 REASSIGN_KEY = "certificates.document.reassign"
 RELATED = ("document_template__tenant", "student", "staff")
 DECIDING_ACTIONS = frozenset({"approve", "reject"})
-IDEMPOTENCY_KEY = OpenApiParameter(
-    "Idempotency-Key",
-    str,
-    OpenApiParameter.HEADER,
-    description="A repeat with the same key within 24 hours gets the first answer again.",
-)
 
 
 def draft_pdf_response(document: GeneratedDocument, user: User) -> HttpResponse:

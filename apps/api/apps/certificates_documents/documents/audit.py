@@ -6,6 +6,7 @@ deleted. So a row names what changed, and the document itself keeps the text.
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 from apps.certificates_documents.approvals.steps import skipped_levels
@@ -75,6 +76,24 @@ def issued_state(
         "auto_approved": certificate.auto_approved,
         "expiry_given": certificate.expires_at is not None,
         "transfer_linked": transfer_linked,
+    }
+
+
+def duplicated_state(certificate: IssuedCertificate) -> dict[str, Any]:
+    return {
+        **issued_state(certificate.generated_document, certificate, transfer_linked=False),
+        "original_certificate_id": certificate.original_certificate_id,
+    }
+
+
+def revoked_state(certificate: IssuedCertificate, duplicate_ids: list[uuid.UUID]) -> dict[str, Any]:
+    return {
+        "status": certificate.status,
+        "document_id": certificate.generated_document_id,
+        "certificate_type": certificate.certificate_type,
+        "is_duplicate": certificate.is_duplicate,
+        "revoked_duplicate_ids": duplicate_ids,
+        "reason_given": bool(certificate.revoke_reason),
     }
 
 

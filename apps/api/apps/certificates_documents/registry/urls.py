@@ -19,5 +19,15 @@ urlpatterns = [
         IssuedCertificateViewSet.as_view({"get": "download"}),
         name="issued-certificates-download",
     ),
+    path(
+        "issued-certificates/<uuid:pk>:revoke",
+        IssuedCertificateViewSet.as_view({"post": "revoke"}),
+        name="issued-certificates-revoke",
+    ),
+    path(
+        "issued-certificates/<uuid:pk>:issue-duplicate",
+        IssuedCertificateViewSet.as_view({"post": "issue_duplicate"}),
+        name="issued-certificates-issue-duplicate",
+    ),
     *router.urls,
 ]

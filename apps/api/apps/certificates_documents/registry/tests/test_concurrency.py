@@ -1,18 +1,28 @@
-"""Two issues at once (L30): one document twice, and one session's certificate twice."""
+"""Two callers at once (L30): two issues, and a revocation against a duplicate or a render."""
 
 from __future__ import annotations
 
 import uuid
 
 from apps.certificates_documents.documents.rules import AlreadyIssuedThisSession
+from apps.certificates_documents.documents.tests.base import PREPARER_KEYS
 from apps.certificates_documents.models import (
+    CertificateStatus,
     DocumentStatus,
     DocumentTemplate,
     GeneratedDocument,
     IssuedCertificate,
     TemplateCategory,
 )
-from apps.certificates_documents.registry.services import NOT_APPROVED, issue
+from apps.certificates_documents.notifications import ISSUED, REVOKED
+from apps.certificates_documents.registry import pdfs
+from apps.certificates_documents.registry.services import (
+    DUPLICATE_OF_REVOKED,
+    NOT_APPROVED,
+    issue,
+    issue_duplicate,
+    revoke,
+)
 from apps.certificates_documents.templates.tests.test_concurrency import TwoCallersTestCase
 from apps.certificates_documents.tests.factories import (
     AcademicSessionFactory,
@@ -23,12 +33,16 @@ from apps.certificates_documents.tests.factories import (
     SectionFactory,
     StudentEnrollmentFactory,
     StudentFactory,
+    grant,
 )
 from core.api.exceptions import DomainRuleViolation
+from core.notifications.models import Notification
 from core.tenancy.context import tenant_atomic
 
 
-class IssueRaceTests(TwoCallersTestCase):
+class RegistryRaceTestCase(TwoCallersTestCase):
+    """An enrolled student, and approved documents about them."""
+
     def setUp(self) -> None:
         super().setUp()
         with tenant_atomic(self.tenant.id):
@@ -57,8 +71,11 @@ class IssueRaceTests(TwoCallersTestCase):
                 student=self.student,
                 status=DocumentStatus.APPROVED,
                 approved_by=uuid.uuid4(),
+                preparer_ids=[self.user.pk],
             )
 
+
+class IssueRaceTests(RegistryRaceTestCase):
     def race_issue(self, first: GeneratedDocument, second: GeneratedDocument) -> Exception | None:
         return self.race(
             lambda: issue(first, actor_id=self.user.pk),
@@ -91,3 +108,60 @@ class IssueRaceTests(TwoCallersTestCase):
                 self.assertIsInstance(error, AlreadyIssuedThisSession)
                 self.assertIn(f"{category}-1", self.serials())
                 self.assertNotIn(f"{category}-2", self.serials())
+
+
+class RevokeRaceTests(RegistryRaceTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        grant(self.user, *PREPARER_KEYS)
+        document = self.document(self.template(serial_format="A-{seq}"))
+        with tenant_atomic(self.tenant.id):
+            self.certificate = issue(document, actor_id=self.user.pk).certificate
+
+    def duplicate(self) -> None:
+        issue_duplicate(self.certificate, actor_id=self.user.pk)
+
+    def revoke(self) -> None:
+        revoke(self.certificate, actor_id=self.user.pk, reason="Issued by mistake.")
+
+    def store(self) -> None:
+        pdfs._store(self.certificate, b"%PDF-1.7 stand-in", actor_id=self.user.pk)
+
+    def statuses_by_serial(self) -> dict[str, str]:
+        with tenant_atomic(self.tenant.id):
+            return dict(IssuedCertificate.objects.values_list("serial_number", "status"))
+
+    def has_pdf(self) -> bool:
+        with tenant_atomic(self.tenant.id):
+            document = GeneratedDocument.objects.get(pk=self.certificate.generated_document_id)
+            return document.file_id is not None
+
+    def test_concurrent_duplicate_and_revoke_leaves_nothing_valid(self) -> None:
+        self.assertIsNone(self.race(self.duplicate, self.revoke))
+
+        self.assertEqual(
+            self.statuses_by_serial(),
+            {"A-1": CertificateStatus.REVOKED, "A-2": CertificateStatus.REVOKED},
+        )
+
+    def test_a_duplicate_that_waited_for_a_revocation_is_refused(self) -> None:
+        error = self.race(self.revoke, self.duplicate)
+
+        self.assertIsInstance(error, DomainRuleViolation)
+        self.assertIn(DUPLICATE_OF_REVOKED, str(error))
+        self.assertEqual(self.statuses_by_serial(), {"A-1": CertificateStatus.REVOKED})
+
+    def test_a_pdf_stored_after_a_revocation_is_kept_and_not_announced(self) -> None:
+        self.assertIsNone(self.race(self.revoke, self.store))
+
+        self.assertEqual(self.statuses_by_serial(), {"A-1": CertificateStatus.REVOKED})
+        self.assertTrue(self.has_pdf())
+        with tenant_atomic(self.tenant.id):
+            told = Notification.objects.filter(event_key__in=(ISSUED, REVOKED))
+            self.assertEqual([notice.event_key for notice in told], [REVOKED])
+
+    def test_a_revocation_that_waited_for_the_pdf_loses_neither(self) -> None:
+        self.assertIsNone(self.race(self.store, self.revoke))
+
+        self.assertEqual(self.statuses_by_serial(), {"A-1": CertificateStatus.REVOKED})
+        self.assertTrue(self.has_pdf())
