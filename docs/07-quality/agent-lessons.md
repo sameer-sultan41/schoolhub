@@ -734,6 +734,11 @@
 - **Mistake.** Admissions D3 built the POST-policy key from `original_name`. botocore turns a key ending in `${filename}` into a `starts-with $key` condition, so `original_name="a${filename}"` widened the exact-key policy to the whole tenant prefix for 15 minutes (change-reviewer, PR #219; fixed by `storage_key_for` in `core/files/storage.py`).
 - **Check.** Never put a client string into an object key, policy condition or header. Build keys from a uuid plus a whitelisted extension, keep the name in the database, and assert the policy's `conditions` hold the exact key. Test the helper with `$`, `{`, `}`, `/`, `..`, unicode and no extension.
 
+### L134. A derived flag's fixtures disagree with the values it is derived from
+
+- **Mistake.** Admissions PR F replaced the lead queue's own overdue rule with the server's `is_follow_up_due`, but every Jest and e2e fixture paired a past date with `true` and a future date with `false`, so a client still recomputing from the date passed them all (final review, PR #221).
+- **Check.** For each server-derived field a client renders, give the test one row where the source says yes and the flag says no, and one the other way round (a future date with `true`, a past date with `false`). Then name the change that fails it: replacing the flag with the client's own computation.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

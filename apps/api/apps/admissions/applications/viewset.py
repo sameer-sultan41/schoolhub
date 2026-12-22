@@ -216,8 +216,13 @@ class ApplicationViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             application=application, reason=reason, actor_id=request.user.pk
         )
         after = self.get_serializer(application).data
+        # The free text stays in `withdrawal_reason`; the append-only audit gets its length.
         record_audit(
-            request, "withdraw", application, before=before, after={**after, "reason": reason}
+            request,
+            "withdraw",
+            application,
+            before=before,
+            after={**after, "reason_length": len(reason)},
         )
         return ActionResponse.ok(after, message="Application withdrawn.")
 

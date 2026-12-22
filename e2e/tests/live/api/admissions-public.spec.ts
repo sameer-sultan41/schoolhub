@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { buildLiveAcademicSession, buildLiveClass } from "@/data/live-factories";
+import { buildLiveClass } from "@/data/live-factories";
 import { env } from "@/env";
 import { expect, test } from "@/fixtures";
 import { day, publicCall, postToStore, type UploadSlot } from "@/lib/live-admissions";
+import { todaysSession } from "@/lib/live-attendance-register";
 
 /**
  * Live API lane — no browser. See campuses.spec.ts's header for the shared rationale.
@@ -13,7 +14,8 @@ import { day, publicCall, postToStore, type UploadSlot } from "@/lib/live-admiss
  * session token looked up by its hash under RLS, and a document posted straight to the
  * stack's S3-compatible store with the returned POST policy, then confirmed by a real HEAD.
  * What only a real stack can prove: the policy's exact-size pin is enforced by the store, a
- * confirm before the bytes arrive is 409 `upload_missing`, and this school's token under the
+ * confirm before the bytes arrive is 409 `upload_missing` and releases the slot, and this
+ * school's token under the
  * other school's slug is the same 404 as a wrong token.
  *
  * Needs `module.admissions` on for both seeded schools (`seed_e2e_data`).
@@ -32,14 +34,15 @@ test.describe("admissions public API (live API, fake CAPTCHA)", () => {
   test("apply, upload a document through the POST policy, confirm, and track it", async ({
     liveApiClient,
   }) => {
-    // A run-unique campaign that asks for a birth certificate, published to the website.
-    const sessionBody = buildLiveAcademicSession();
-    const session = (await liveApiClient.post("/academic-sessions", sessionBody)).data;
+    // A run-unique campaign that asks for a birth certificate, published to the website. It
+    // must be open today, so it sits in the seeded session containing today: sessions cannot
+    // overlap, so a run-unique session is far in the future and could not hold it.
+    const session = await todaysSession(liveApiClient);
     const schoolClass = (await liveApiClient.post("/classes", buildLiveClass())).data;
     const campaign = (
       await liveApiClient.post("/admission-campaigns", {
         name: `E2E intake ${randomUUID().slice(0, 8)}`,
-        academic_session_id: (session as Identified).id,
+        academic_session_id: session.id,
         target_class_ids: [(schoolClass as Identified).id],
         start_date: day(-2),
         end_date: day(30),
@@ -75,24 +78,31 @@ test.describe("admissions public API (live API, fake CAPTCHA)", () => {
 
     // A slot and its policy, pinned to the declared size.
     const bytes = new TextEncoder().encode(`%PDF-1.4 e2e ${randomUUID()}\n`);
-    const presigned = await publicCall("application/documents", {
-      token,
-      body: {
-        document_type: "birth_certificate",
-        original_name: "birth.pdf",
-        mime_type: "application/pdf",
-        size_bytes: bytes.length,
-      },
-    });
-    expect(presigned.status).toBe(201);
-    const slot = ((await presigned.json()) as { data: UploadSlot }).data;
-    const confirmPath = `application/documents/${slot.upload_id}:confirm`;
+    const presign = async (): Promise<UploadSlot> => {
+      const presigned = await publicCall("application/documents", {
+        token,
+        body: {
+          document_type: "birth_certificate",
+          original_name: "birth.pdf",
+          mime_type: "application/pdf",
+          size_bytes: bytes.length,
+        },
+      });
+      expect(presigned.status).toBe(201);
+      return ((await presigned.json()) as { data: UploadSlot }).data;
+    };
 
-    // Nothing at the key yet: a real HEAD finds nothing, and the slot stays open.
-    const early = await publicCall(confirmPath, { token, body: {} });
+    // Nothing at the key yet: a real HEAD finds nothing, and the slot is released.
+    const abandoned = await presign();
+    const abandonedPath = `application/documents/${abandoned.upload_id}:confirm`;
+    const early = await publicCall(abandonedPath, { token, body: {} });
     expect(early.status).toBe(409);
     const earlyError = (await early.json()) as { error: { code: string } };
     expect(earlyError.error.code).toBe("upload_missing");
+    expect((await publicCall(abandonedPath, { token, body: {} })).status).toBe(404);
+
+    const slot = await presign();
+    const confirmPath = `application/documents/${slot.upload_id}:confirm`;
 
     // The store refuses a body larger than the policy's exact size.
     const larger = new Uint8Array(bytes.length + 1);

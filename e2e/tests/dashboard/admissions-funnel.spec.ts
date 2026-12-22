@@ -75,19 +75,37 @@ test.describe("admissions funnel", () => {
     signedIn: _signedIn,
     leadsPage,
   }) => {
+    // Each date disagrees with its flag: only the server's flag may mark a row overdue.
     const overdue = buildLead({
       student_name: "Hamza Ali",
-      next_follow_up_at: "2020-01-10T09:00:00Z",
+      next_follow_up_at: "2099-01-10T09:00:00Z",
       is_follow_up_due: true,
     });
-    const upcoming = buildLead({ student_name: "Ali Raza" });
+    const notDue = buildLead({
+      student_name: "Ali Raza",
+      next_follow_up_at: "2020-01-10T09:00:00Z",
+      is_follow_up_due: false,
+    });
+    const converted = buildLead({
+      student_name: "Sana Malik",
+      stage: "converted",
+      next_follow_up_at: "2020-01-10T09:00:00Z",
+      is_follow_up_due: false,
+    });
     const received = emptyFunnelRequests();
-    mockApi.use(organization(), admissionsFunnelModule({ leads: [upcoming, overdue], received }));
+    mockApi.use(
+      organization(),
+      admissionsFunnelModule({ leads: [notDue, overdue, converted], received }),
+    );
     await leadsPage.goto();
 
     await expect(leadsPage.row("Hamza Ali", "Overdue")).toBeVisible();
     await expect(leadsPage.row("Ali Raza")).toBeVisible();
     await expect(leadsPage.row("Ali Raza", "Overdue")).toHaveCount(0);
+    await expect(leadsPage.row("Sana Malik", "Converted")).toBeVisible();
+    await expect(leadsPage.row("Sana Malik", "Overdue")).toHaveCount(0);
+    await expect(leadsPage.stageButton("Sana Malik")).toHaveCount(0);
+    await expect(leadsPage.convertButton("Sana Malik")).toHaveCount(0);
 
     await leadsPage.stageButton("Hamza Ali").click();
     const dialog = leadsPage.stageDialog("Hamza Ali");

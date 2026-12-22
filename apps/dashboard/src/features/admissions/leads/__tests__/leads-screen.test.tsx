@@ -95,28 +95,29 @@ function renderScreen() {
 }
 
 describe("lead queue", () => {
+  // Each date disagrees with its flag: only the server's flag may mark a row overdue.
   it("lead queue sorted by next_follow_up_at, overdue highlighted", async () => {
     leads.fetchLeadPage.mockResolvedValue(
       leadPage([
         leadRecord({
           id: OVERDUE_LEAD_ID,
           student_name: "Hamza Ali",
-          next_follow_up_at: "2020-01-10T09:00:00Z",
+          next_follow_up_at: "2099-01-10T09:00:00Z",
           is_follow_up_due: true,
         }),
-        leadRecord(),
+        leadRecord({ next_follow_up_at: "2020-01-10T09:00:00Z", is_follow_up_due: false }),
       ]),
     );
     renderScreen();
 
     const overdueRow = (await screen.findByText("Hamza Ali")).closest("tr") as HTMLElement;
-    const futureRow = screen.getByText("Ali Raza").closest("tr") as HTMLElement;
+    const notDueRow = screen.getByText("Ali Raza").closest("tr") as HTMLElement;
 
     expect(leads.fetchLeadPage).toHaveBeenCalledWith(
       expect.objectContaining({ ordering: "next_follow_up_at" }),
     );
     expect(within(overdueRow).getByText("Overdue")).toBeInTheDocument();
-    expect(within(futureRow).queryByText("Overdue")).not.toBeInTheDocument();
+    expect(within(notDueRow).queryByText("Overdue")).not.toBeInTheDocument();
   });
 
   it("does not mark a lost lead's past follow-up overdue, and offers no follow-up edit", async () => {
@@ -137,6 +138,24 @@ describe("lead queue", () => {
     expect(
       within(row).queryByRole("button", { name: "Update follow-up for Ali Raza" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("does not mark a converted lead's past follow-up overdue, and offers no actions", async () => {
+    leads.fetchLeadPage.mockResolvedValue(
+      leadPage([
+        leadRecord({
+          stage: "converted",
+          next_follow_up_at: "2020-01-10T09:00:00Z",
+          is_follow_up_due: false,
+        }),
+      ]),
+    );
+    renderScreen();
+
+    const row = (await screen.findByText("Ali Raza")).closest("tr") as HTMLElement;
+    expect(within(row).getByText("Converted")).toBeInTheDocument();
+    expect(within(row).queryByText("Overdue")).not.toBeInTheDocument();
+    expect(within(row).queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("marks an application_started lead's due follow-up overdue and lets staff move it", async () => {

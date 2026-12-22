@@ -289,22 +289,27 @@ class ApplicationLifecycleTests(ApplicationsTestCase):
         self.assertEqual(self.error_fields(response), {"class_id"})
         self.assertEqual(self.reload(self.application).status, ApplicationStatus.DRAFT)
 
-    def test_withdraw_requires_a_reason_and_is_audited(self) -> None:
+    def test_withdraw_keeps_the_reason_on_the_row_and_audits_only_its_length(self) -> None:
         self.allow(*UPDATE)
         application = self.make_application(status=ApplicationStatus.UNDER_REVIEW)
+        reason = "Moving city; call 0300-1234567."
 
         refused = self.client.post(f"{URL}/{application.pk}:withdraw", {}, format="json")
         self.assertEqual(refused.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("reason", self.error_fields(refused))
 
         response = self.client.post(
-            f"{URL}/{application.pk}:withdraw", {"reason": "Moving city."}, format="json"
+            f"{URL}/{application.pk}:withdraw", {"reason": reason}, format="json"
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
-        self.assertEqual(self.reload(application).status, ApplicationStatus.WITHDRAWN)
+        row = self.reload(application)
+        self.assertEqual(row.status, ApplicationStatus.WITHDRAWN)
+        self.assertEqual(row.withdrawal_reason, reason)
         entry = self.audit_entry(action="withdraw", resource_id=application.pk)
-        self.assertEqual(entry.after["reason"], "Moving city.")
+        self.assertEqual(entry.after["reason_length"], len(reason))
+        self.assertNotIn("reason", entry.after)
+        self.assertNotIn(reason, str(entry.after))
 
     def test_withdrawing_an_enrolled_application_is_409(self) -> None:
         self.allow(*UPDATE)

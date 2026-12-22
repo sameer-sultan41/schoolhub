@@ -21,6 +21,7 @@ from apps.admissions.leads.filters import LeadFilterSet
 from apps.admissions.leads.serializers import (
     ConvertedApplicationSerializer,
     ConvertLeadSerializer,
+    LeadAuditSerializer,
     LeadImportRequestSerializer,
     LeadSerializer,
 )
@@ -65,8 +66,8 @@ class LeadViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         lead = services.create_lead(
             data=serializer.validated_data, actor_id=request.user.pk, tenant_id=request.tenant.pk
         )
+        record_audit(request, "create", lead, after=LeadAuditSerializer(lead).data)
         data = self.get_serializer(lead).data
-        record_audit(request, "create", lead, after=data)
         meta: dict[str, str] = {}
         duplicate = services.find_open_duplicate(lead, among=self.get_queryset())
         if duplicate is not None:
@@ -74,12 +75,13 @@ class LeadViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         return Response({"data": data, "meta": meta}, status=status.HTTP_201_CREATED)
 
     def perform_update(self, serializer) -> None:
-        before = self.get_serializer(serializer.instance).data
+        before = LeadAuditSerializer(serializer.instance).data
         lead = services.update_lead(
             lead=serializer.instance, data=serializer.validated_data, actor_id=self.request.user.pk
         )
         serializer.instance = lead
-        record_audit(self.request, "update", lead, before=before, after=serializer.data)
+        after = LeadAuditSerializer(lead).data
+        record_audit(self.request, "update", lead, before=before, after=after)
 
     def _convert_campus(self, campaign: AdmissionCampaign, campus: Campus | None) -> Campus | None:
         """The campus the new application lands on, in reach of `application.create`; else 400.

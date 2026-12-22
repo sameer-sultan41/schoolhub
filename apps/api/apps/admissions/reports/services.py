@@ -61,6 +61,8 @@ FUNNEL = "funnel"
 CAMPAIGN_PERFORMANCE = "campaign-performance"
 LEAD_PIPELINE = "lead-pipeline"
 APPLICATION_REGISTER = "application-register"
+#: The register lists applicants, so it needs their read key besides the report key.
+APPLICATION_VIEW_PERMISSION = "admissions.application.view"
 INTERVIEW_OUTCOMES = "interview-outcomes"
 WAITLIST = "waitlist"
 REPORT_KINDS = (
@@ -483,8 +485,15 @@ def application_register(
         deleted_at__isnull=True,
         status__in=[DecisionStatus.APPROVED, DecisionStatus.PENDING_APPROVAL],
     )
+    # Narrowed by both keys, so an export job stays inside the requester's application scope.
+    applications = _scoped_rows(
+        reader.rows(_live_applications(), APPLICATION),
+        APPLICATION,
+        user,
+        APPLICATION_VIEW_PERMISSION,
+    )
     queryset = (
-        _narrow(reader.rows(_live_applications(), APPLICATION), filters, APPLICATION)
+        _narrow(applications, filters, APPLICATION)
         .annotate(
             documents_verified=_count_of(
                 documents.filter(verification_status=VerificationStatus.VERIFIED)

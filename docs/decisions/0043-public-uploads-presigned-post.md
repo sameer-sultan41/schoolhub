@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (part 1: the upload transport; part 2: the applicant session token and the admissions upload routes)
 - **Date:** 2026-12-10
-- **Enforced by:** `core/files/tests/test_presigned_post.py` (`test_post_presign_pins_exact_length_and_type`, `test_post_presign_uses_public_signing_endpoint`, `test_anonymous_upload_requires_public_uploadable_purpose`, `test_copy_file_creates_new_ready_row_with_new_purpose`, `test_expire_pending_uploads_frees_quota`, `test_the_sweep_deletes_the_stored_object_of_each_expired_upload`, `test_confirm_of_a_swept_row_is_a_conflict_and_stays_unready`, `test_put_mode_unchanged_for_existing_callers`); `apps/admissions/public/tests/test_applications.py` (`test_raw_token_in_no_table`, `test_replay_issues_fresh_token_and_old_one_is_404`, `test_token_from_other_tenant_is_404_and_indistinguishable`, `test_every_token_route_refuses_alike`, `test_token_throttle_keys_on_the_hash_never_the_raw_token`, `test_exchange_link_single_use`); `apps/admissions/public/tests/test_documents.py` (`test_presign_returns_post_policy_for_allowed_type`, `test_per_type_and_total_caps_count_confirmed_and_live_pending`, `test_confirm_without_object_is_409_and_slot_stays_open`, `test_confirm_of_a_swept_file_is_409`, `test_confirm_of_another_applications_file_is_404`); `test_document_races.py`
+- **Enforced by:** `core/files/tests/test_presigned_post.py` (`test_post_presign_pins_exact_length_and_type`, `test_post_presign_uses_public_signing_endpoint`, `test_anonymous_upload_requires_public_uploadable_purpose`, `test_copy_file_creates_new_ready_row_with_new_purpose`, `test_expire_pending_uploads_frees_quota`, `test_the_sweep_deletes_the_stored_object_of_each_expired_upload`, `test_confirm_of_a_swept_row_is_a_conflict_and_stays_unready`, `test_put_mode_unchanged_for_existing_callers`); `apps/admissions/public/tests/test_applications.py` (`test_raw_token_in_no_table`, `test_replay_issues_fresh_token_and_old_one_is_404`, `test_token_from_other_tenant_is_404_and_indistinguishable`, `test_every_token_route_refuses_alike`, `test_token_throttle_keys_on_the_hash_never_the_raw_token`, `test_exchange_link_single_use`); `apps/admissions/applications/tests/test_tokens.py` (`PublicTokenLifetimeTests`); `apps/admissions/public/tests/test_documents.py` (`test_presign_returns_post_policy_for_allowed_type`, `test_per_type_and_total_caps_count_confirmed_and_live_pending`, `test_confirm_without_object_is_409_and_slot_stays_open`, `test_confirm_of_a_swept_file_is_409`, `test_confirm_of_another_applications_file_is_404`, `test_a_spent_upload_bucket_leaves_creates_and_other_applications_alone`, `test_failed_confirms_do_not_use_up_the_per_type_cap`); `test_document_races.py`
 
 ## Context
 
@@ -96,8 +96,8 @@ The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchang
 10. **Fragment in, header out.** The website's tracking page takes the token from the URL
     fragment (`/admissions/track#t=…`), which no server, CDN log or `Referer` sees, and sends it
     in `X-Application-Token`, never a path or query. Every refusal (missing, wrong or malformed
-    token, another school's, a deleted application's, an unknown school, the module off) is the
-    same 404, with the same body and headers on every token route.
+    token, another school's, a deleted application's, an expired one, an unknown school, the
+    module off) is the same 404, with the same body and headers on every token route.
 11. **Request-a-link, with an accepted 15-minute exposure.** `POST application:request-link`
     (`{application_no, guardian_email}`, CAPTCHA) always answers 202 and does no lookup on the
     request path; a task matches a keyed digest of the address and emails
@@ -117,7 +117,10 @@ The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchang
     (ADR-0013). `POST application/documents/{upload_id}:confirm` runs `confirm_upload` (HEAD)
     and `attach_document` in one transaction. Core's missing-object refusal becomes 409
     `upload_missing` in the admissions view only, so `confirm_upload`'s other callers are
-    unchanged; the slot stays open for another post and confirm. A retried confirm returns the
+    unchanged. The view then soft-deletes the slot (returning the 409 rather than raising, so the
+    release commits under `ATOMIC_REQUESTS`) and the applicant requests a new upload; failed tries
+    therefore never fill point 14's caps. The slot's pending File stays for the sweep, as on
+    delete, so a late POST leaves no untracked object. A retried confirm returns the
     document it already made, even after staff have decided.
 14. **Caps and the sweep.** At most 20 uploads per application, counting live documents
     (rejected ones too) and live pending slots: the bound on what an anonymous caller can make
@@ -157,9 +160,12 @@ The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchang
     refused by this cap. The check runs under a per-school `PUBLIC_UPLOADS` advisory lock, taken
     after the application row lock and before the quota lock (application, public-uploads, quota),
     so the count and the insert cannot interleave. It sits in core, at the producer, so every
-    future public purpose gets it. The upload-request route also spends the school's
-    `public_admissions_tenant` bucket (200 per hour), only after the presign has
-    reserved its slot (a refused presign spends nothing, and a 429 rolls the slot back). Token
+    future public purpose gets it. The upload-request route also spends the application's own
+    `public_application_upload` bucket (40 per hour, twice point 14's cap), only after the
+    presign has reserved its slot (a refused presign spends nothing, and a 429 rolls the slot
+    back). Not the school's `public_admissions_tenant` bucket: a presign has no CAPTCHA, so one
+    token holder could otherwise spend the 200 an hour the school's CAPTCHA-checked creates
+    need. Token
     write routes `:submit`, `:confirm-offer`, `:withdraw` and PATCH, which are the family's
     decisions and edits, use the `public_form` rate (5 a minute per IP);
     reads and the two document routes use the browse rate (20 a minute per IP), because a family
@@ -168,7 +174,20 @@ The existing `POST /api/v1/files` keeps `presign="put"`; its response is unchang
     replayed with the same `Idempotency-Key` and body within 24 hours returns the stored receipt
     and, for an application, mints a fresh token (point 9) and invalidates the previous one. Whoever
     holds the key and the body can therefore take over the session for 24 hours. The key is a
-    client-held secret in practice; it is not bound to the IP. Accepted for now.
+    client-held secret in practice; it is not bound to the IP. The replay also mints that token
+    without a CAPTCHA: the receipt short-circuits before `verify_captcha`, so the CAPTCHA guards
+    only the first create (D5). Accepted for now; the token's 30-day lifetime (point 21) bounds
+    what a replayed session can do.
+21. **A session token lasts 30 days (D5).** `issue_public_token` records
+    `applications.public_token_issued_at`, and `application_for_token` refuses a token issued
+    `ADMISSIONS_PUBLIC_TOKEN_TTL_DAYS` (`config/settings/base.py`, 30) or more days ago, with the
+    same 404 as a wrong token (point 10). Every path that mints a token goes through
+    `issue_public_token`: `POST applications` and its replay, `:exchange-link` and the desk's
+    `:reissue-token`, so each restarts the clock. A row with no issue time (none was issued
+    before this column) opens nothing. Without a lifetime, a token copied from a shared device,
+    a screenshot or browser history would open the application for as long as it exists. 30 days
+    covers an admissions cycle's back-and-forth; a family that needs longer asks for a link
+    (point 11) or the desk (point 12).
 
 ## Alternatives considered
 

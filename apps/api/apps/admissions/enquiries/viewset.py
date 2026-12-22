@@ -19,7 +19,7 @@ from apps.admissions.enquiries.serializers import (
     EnquirySerializer,
     MergeEnquirySerializer,
 )
-from apps.admissions.leads.serializers import LeadSerializer
+from apps.admissions.leads.serializers import LeadAuditSerializer, LeadSerializer
 from apps.admissions.models import Enquiry, EnquirySource
 from apps.admissions.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
@@ -104,6 +104,6 @@ class EnquiryViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             actor_id=request.user.pk,
             student_name=body.validated_data.get("student_name", ""),
         )
+        record_audit(request, "create", lead, after=LeadAuditSerializer(lead).data)
         data = LeadSerializer(lead).data
-        record_audit(request, "create", lead, after=data)
         return ActionResponse.ok(data, message="Lead created.", status=status.HTTP_201_CREATED)
