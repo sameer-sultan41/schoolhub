@@ -409,6 +409,19 @@ describe("documents tab", () => {
     });
   });
 
+  it("disables the file link while its download is being fetched", async () => {
+    documents.fetchApplicationDocumentDownload.mockReturnValue(new Promise(() => undefined));
+    const user = await openDocuments();
+
+    const link = await screen.findByRole("button", { name: "birth-certificate.pdf" });
+    expect(link).toBeEnabled();
+    await user.click(link);
+
+    await waitFor(() => {
+      expect(link).toBeDisabled();
+    });
+  });
+
   it("reject document requires reason", async () => {
     documents.rejectApplicationDocument.mockResolvedValue(
       documentRecord({ verification_status: "rejected", rejection_reason: "Blurry scan" }),

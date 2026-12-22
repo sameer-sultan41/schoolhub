@@ -372,6 +372,50 @@ describe("enroll dialog, more paths", () => {
   });
 });
 
+describe("a retry of a step that already happened", () => {
+  function conflict(code: string, url: string) {
+    return new ApiError({ code, message: "Already done.", status: 409, url, details: [] });
+  }
+
+  it("treats already_enrolled as done and refreshes the queue", async () => {
+    decisions.enrollApplicant.mockRejectedValueOnce(
+      conflict("already_enrolled", "/admission-decisions/x:enroll"),
+    );
+    const { user, dialog } = await openEnrollDialog();
+    await fillEnrollRequired(user, dialog);
+    await user.click(within(dialog).getByRole("combobox", { name: "Guardian" }));
+    await user.click(await screen.findByRole("option", { name: /Sara Raza/ }));
+    decisions.fetchDecisionPage.mockClear();
+    await user.click(within(dialog).getByRole("button", { name: "Enroll student" }));
+
+    expect(await screen.findByRole("link", { name: "View student" })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(decisions.fetchDecisionPage).toHaveBeenCalled();
+    });
+  });
+
+  it("treats offer_already_confirmed as done, closes and refreshes the queue", async () => {
+    decisions.confirmOffer.mockRejectedValueOnce(
+      conflict("offer_already_confirmed", "/admission-decisions/x:confirm-offer"),
+    );
+    decisions.fetchDecisionPage.mockResolvedValue(
+      decisionPage([{ ...acceptedDecision(), allowed_actions: ["confirm_offer"] }]),
+    );
+    mockFetchCurrentUser.mockResolvedValue(buildUser(["admissions.application.update"]));
+    renderWithProviders(<DecisionsList />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Confirm offer" }));
+    const dialog = await screen.findByRole("alertdialog");
+    decisions.fetchDecisionPage.mockClear();
+    await user.click(within(dialog).getByRole("button", { name: "Confirm offer" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+    expect(decisions.fetchDecisionPage).toHaveBeenCalled();
+  });
+});
+
 describe("decision row actions", () => {
   it("returns a decision with a required comment", async () => {
     decisions.returnDecision.mockResolvedValue(decisionRecord({ status: "returned" }));
