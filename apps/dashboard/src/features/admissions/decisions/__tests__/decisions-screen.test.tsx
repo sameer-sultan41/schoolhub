@@ -60,7 +60,8 @@ const GUARDIAN_ID = "8c9d0e1f-2a3b-4c4d-8e5f-6a7b8c9d0e1f";
 function acceptedDecision() {
   return decisionRecord({
     status: "approved",
-    allowed_actions: ["confirm_offer", "enroll"],
+    offer_confirmed_at: "2027-01-10T09:00:00Z",
+    allowed_actions: ["enroll"],
   });
 }
 
@@ -106,6 +107,16 @@ async function openEnrollDialog() {
   const dialog = await screen.findByRole("dialog", { name: "Enroll Ali Raza" });
   await within(dialog).findByLabelText("First name");
   return { user, dialog };
+}
+
+async function chooseGuardianAndRelationship(
+  user: ReturnType<typeof userEvent.setup>,
+  dialog: HTMLElement,
+) {
+  await user.click(within(dialog).getByRole("combobox", { name: "Guardian" }));
+  await user.click(await screen.findByRole("option", { name: /Sara Raza/ }));
+  await user.click(within(dialog).getByRole("combobox", { name: "Relationship to the student" }));
+  await user.click(await screen.findByRole("option", { name: "Mother" }));
 }
 
 describe("decision approval", () => {
@@ -176,10 +187,18 @@ describe("enroll dialog", () => {
       expect.objectContaining({ classId: CLASS_ID }),
     );
 
+    await chooseGuardianAndRelationship(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: "Enroll student" }));
-    // Section is required (and so are the guardian and relationship).
-    expect((await within(dialog).findAllByText("This field is required.")).length).toBeGreaterThan(
-      0,
+    await waitFor(() => {
+      expect(within(dialog).getByRole("combobox", { name: "Section" })).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      );
+    });
+    // Positive control: the fields that were filled are not flagged.
+    expect(within(dialog).getByRole("combobox", { name: "Guardian" })).not.toHaveAttribute(
+      "aria-invalid",
+      "true",
     );
     expect(decisions.enrollApplicant).not.toHaveBeenCalled();
   });
@@ -197,10 +216,18 @@ describe("enroll dialog", () => {
     expect(screen.getByRole("option", { name: "Create a new guardian" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
 
+    await user.click(within(dialog).getByRole("combobox", { name: "Section" }));
+    await user.click(await screen.findByRole("option", { name: "A" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Relationship to the student" }));
+    await user.click(await screen.findByRole("option", { name: "Mother" }));
     await user.click(within(dialog).getByRole("button", { name: "Enroll student" }));
     await waitFor(() => {
-      expect(within(dialog).getAllByText("This field is required.").length).toBeGreaterThan(0);
+      expect(guardian).toHaveAttribute("aria-invalid", "true");
     });
+    expect(within(dialog).getByRole("combobox", { name: "Section" })).not.toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
     expect(decisions.enrollApplicant).not.toHaveBeenCalled();
 
     // Choosing "create" reveals the new guardian's fields.
@@ -351,7 +378,7 @@ describe("decision row actions", () => {
     renderWithProviders(<DecisionsList />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Return" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog", { name: "Return decision for Ali Raza" });
     await user.click(within(dialog).getByRole("button", { name: "Return decision" }));
     expect(await within(dialog).findByText("This field is required.")).toBeInTheDocument();
     expect(decisions.returnDecision).not.toHaveBeenCalled();
@@ -390,5 +417,54 @@ describe("decision row actions", () => {
     decisions.fetchDecisionPage.mockRejectedValueOnce(new Error("down"));
     renderWithProviders(<DecisionsList />);
     expect(await screen.findByText("The decisions couldn't be loaded.")).toBeInTheDocument();
+  });
+});
+
+describe("decisions list paging and URL state", () => {
+  function pagedDecisions(page: number) {
+    return {
+      items: [decisionRecord()],
+      pagination: { page, page_size: 10, total_count: 25, total_pages: 3 },
+    };
+  }
+
+  it("pages the queue through the URL instead of fetching one capped page", async () => {
+    decisions.fetchDecisionPage.mockImplementation((query) =>
+      Promise.resolve(pagedDecisions(query?.page ?? 1)),
+    );
+    renderWithProviders(<DecisionsList />);
+    const user = userEvent.setup();
+
+    await screen.findByText("Ali Raza");
+    expect(decisions.fetchDecisionPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, pageSize: 10 }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Go to page 2" }));
+    await waitFor(() => {
+      expect(decisions.fetchDecisionPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 2, pageSize: 10 }),
+      );
+    });
+    expect(window.location.search).toBe("?page=2");
+  });
+
+  it("reads the status filter and page from the address and writes a filter change back", async () => {
+    setUrl("/admissions/decisions?status=approved&page=2");
+    decisions.fetchDecisionPage.mockImplementation((query) =>
+      Promise.resolve(pagedDecisions(query?.page ?? 1)),
+    );
+    renderWithProviders(<DecisionsList />);
+    const user = userEvent.setup();
+
+    await screen.findByText("Ali Raza");
+    expect(decisions.fetchDecisionPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: "approved", page: 2 }),
+    );
+
+    await user.click(screen.getByRole("combobox", { name: "Status" }));
+    await user.click(await screen.findByRole("option", { name: "Returned" }));
+    await waitFor(() => {
+      expect(window.location.search).toBe("?status=returned");
+    });
   });
 });

@@ -108,3 +108,48 @@ describe("interviews screen", () => {
     expect(screen.queryByRole("button", { name: "Cancel interview" })).not.toBeInTheDocument();
   });
 });
+
+describe("interviews list paging and URL state", () => {
+  function pagedInterviews(page: number) {
+    return {
+      items: [FIRST],
+      pagination: { page, page_size: 10, total_count: 25, total_pages: 3 },
+    };
+  }
+
+  it("pages through the URL and asks for the latest interviews first", async () => {
+    interviews.fetchInterviewPage.mockImplementation((query) =>
+      Promise.resolve(pagedInterviews(query?.page ?? 1)),
+    );
+    renderWithProviders(<InterviewsList />);
+    const user = userEvent.setup();
+
+    await screen.findByText(/Ali Raza/);
+    expect(interviews.fetchInterviewPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, pageSize: 10, ordering: "-scheduled_at" }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Go to page 2" }));
+    await waitFor(() => {
+      expect(interviews.fetchInterviewPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 2, pageSize: 10 }),
+      );
+    });
+    expect(window.location.search).toBe("?page=2");
+  });
+
+  it("reads the status filter from the address and writes a change back", async () => {
+    setUrl("/admissions/interviews?status=completed");
+    renderWithProviders(<InterviewsList />);
+    const user = userEvent.setup();
+
+    await screen.findByText(/Ali Raza/);
+    expect(interviews.fetchInterviewPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: "completed" }),
+    );
+    await user.click(screen.getByRole("combobox", { name: "Status" }));
+    await user.click(await screen.findByRole("option", { name: "Scheduled" }));
+    await waitFor(() => {
+      expect(window.location.search).toBe("?status=scheduled");
+    });
+  });
+});
