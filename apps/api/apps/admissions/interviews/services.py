@@ -37,8 +37,10 @@ from apps.admissions.models import (
     InterviewStatus,
 )
 from apps.admissions.tasks import notify_interview_scheduled
+from apps.admissions.views import FEATURE
 from apps.staff_management.models import EmploymentStatus, Staff
 from core.api.exceptions import DomainRuleViolation
+from core.tenancy.features import is_feature_enabled
 from core.tenancy.models import Tenant
 
 logger = logging.getLogger(__name__)
@@ -324,8 +326,10 @@ def remind_interviews(tenant_id: uuid.UUID) -> int:
     rescheduled interview is a new row and is reminded for its new day. Deduping on the
     notification source would not work: the booking announcement already carries it. Locked
     rows are skipped. A failing reminder is logged and not retried: by the next run its
-    interview is no longer tomorrow's.
+    interview is no longer tomorrow's. A school with the module switched off is skipped.
     """
+    if not is_feature_enabled(FEATURE, tenant_id=tenant_id):
+        return 0
     tenant = Tenant.objects.get(pk=tenant_id)
     zone = ZoneInfo(tenant.timezone)
     tomorrow = tenant.local_date() + datetime.timedelta(days=1)
