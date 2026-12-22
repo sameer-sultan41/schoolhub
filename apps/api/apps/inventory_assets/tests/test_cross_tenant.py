@@ -20,9 +20,12 @@ from apps.inventory_assets.tests.base import (
     ASSETS_URL,
     MY_ASSETS_URL,
     SETTINGS_URL,
+    STOCK_ITEMS_URL,
+    STOCK_MOVEMENTS_URL,
     SUPPLIERS_URL,
     AssetTestCase,
     InventoryAPITestCase,
+    StockTestCase,
 )
 from apps.inventory_assets.tests.factories import (
     TenantFactory,
@@ -39,6 +42,7 @@ from apps.inventory_assets.tests.factories import (
     repair_in_progress,
     room,
     staff_member,
+    stock_item,
     supplier,
 )
 from core.files.tests.factories import FileFactory
@@ -94,7 +98,7 @@ class SettingsCrossTenantTests(InventoryAPITestCase):
 
 
 class RecordCrossTenantTests(InventoryAPITestCase):
-    """Another school's supplier, category or asset is not listed, read or changed."""
+    """Another school's supplier, category, asset or stock item is not listed, read or changed."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -112,6 +116,10 @@ class RecordCrossTenantTests(InventoryAPITestCase):
             ASSETS_URL: (
                 asset(self.tenant, name="Mine"),
                 asset(self.other, name="Theirs"),
+            ),
+            STOCK_ITEMS_URL: (
+                stock_item(self.tenant, name="Mine"),
+                stock_item(self.other, name="Theirs"),
             ),
         }
 
@@ -382,3 +390,73 @@ class AssetJobsCrossTenantTests(AssetTestCase):
                 )
             response = self.client.get(f"{ASSETS_URL}/label-jobs/{job.pk}/file")
             self.assertEqual(response.status_code, expected, response.content)
+
+
+class StockCrossTenantTests(StockTestCase):
+    """Another school's stock is not listed, moved or named."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        self.other = TenantFactory()
+        self.mine = stock_item(self.tenant, sku="PAPER", quantity=10)
+        self.theirs = stock_item(self.other, sku="PAPER", quantity=10)
+
+    def assert_theirs_unchanged(self) -> None:
+        with tenant_context(self.other.id):
+            self.theirs.refresh_from_db()
+            self.assertEqual(self.theirs.movements.count(), 1)
+        self.assertEqual(self.theirs.current_quantity, 10)
+
+    def test_the_ledger_holds_only_this_schools_movements(self) -> None:
+        for params in ({}, {"stock_item_id": str(self.theirs.pk)}):
+            with self.subTest(params):
+                response = self.client.get(STOCK_MOVEMENTS_URL, params)
+                self.assertEqual(response.status_code, 200, response.content)
+                items = [row["stock_item_id"] for row in response.json()["data"]]
+                self.assertEqual(items, [] if params else [str(self.mine.pk)])
+
+    def test_a_movement_cannot_name_the_other_schools_records(self) -> None:
+        self.assert_refused(self.move(self.theirs, "issue_out", 1), "stock_item_id")
+        for school, accepted in ((self.other, False), (self.tenant, True)):
+            with self.subTest(accepted=accepted):
+                staff_id = str(staff_member(school).pk)
+                response = self.move(self.mine, "issue_out", 1, issued_to_staff_id=staff_id)
+                if accepted:
+                    self.assertEqual(response.status_code, 201, response.content)
+                else:
+                    self.assert_refused(response, "issued_to_staff_id")
+        self.assert_theirs_unchanged()
+
+    def test_a_transfer_cannot_name_the_other_schools_items(self) -> None:
+        self.assert_refused(self.transfer(self.mine, self.theirs, 1), "to_item_id")
+        self.assert_refused(self.transfer(self.theirs, self.mine, 1), "from_item_id")
+        annex = stock_item(self.tenant, sku="PAPER")
+
+        accepted = self.transfer(self.mine, annex, 1)
+
+        self.assertEqual(accepted.status_code, 201, accepted.content)
+        self.assert_theirs_unchanged()
+
+    def test_a_stock_item_cannot_name_the_other_schools_records(self) -> None:
+        for field, make in (("campus_id", campus), ("asset_category_id", asset_category)):
+            for school, accepted in ((self.other, False), (self.tenant, True)):
+                with self.subTest(field, accepted=accepted):
+                    body = {"name": "New", "unit": "pcs", "campus_id": str(self.campus.pk)}
+                    body[field] = str(make(school).pk)
+                    response = self.client.post(STOCK_ITEMS_URL, body, format="json")
+                    if accepted:
+                        self.assertEqual(response.status_code, 201, response.content)
+                    else:
+                        self.assert_refused(response, field)
+
+    def test_an_edit_cannot_name_the_other_schools_category(self) -> None:
+        for school, accepted in ((self.other, False), (self.tenant, True)):
+            with self.subTest(accepted=accepted):
+                body = {"asset_category_id": str(asset_category(school).pk)}
+                url = f"{STOCK_ITEMS_URL}/{self.mine.pk}"
+                response = self.client.patch(url, body, format="json")
+                if accepted:
+                    self.assertEqual(response.status_code, 200, response.content)
+                else:
+                    self.assert_refused(response, "asset_category_id")

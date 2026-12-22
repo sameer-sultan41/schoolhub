@@ -11,11 +11,13 @@ ASSET_FAULT = "inventory.asset-fault"
 WARRANTY_EXPIRY = "inventory.asset-warranty-expiry"
 OVERDUE_RETURN = "inventory.asset-overdue-return"
 MAINTENANCE_DUE = "inventory.asset-maintenance-due"
+STOCK_REORDER = "inventory.stock-reorder-alert"
 
 _ASSIGNMENT_VARS = {"asset.count"}
 _FAULT_VARS = {"asset.tag"}
 # `asset.tags` lists the first few only, so a large digest stays readable.
 _DIGEST_VARS = {"asset.count", "asset.tags"}
+_REORDER_VARS = {"item.name", "item.quantity", "item.reorder_level", "item.unit"}
 
 catalog.register(
     ASSET_ASSIGNMENT,
@@ -101,3 +103,23 @@ templates.register(
     body="Assets due for maintenance: {{ asset.count }} ({{ asset.tags }}).",
     variables=_DIGEST_VARS,
 )
+
+catalog.register(
+    STOCK_REORDER,
+    template_code=STOCK_REORDER,
+    category=NotificationCategory.INVENTORY,
+    channels={NotificationChannel.IN_APP, NotificationChannel.EMAIL},
+    variables=_REORDER_VARS,
+    description="A stock item fell to its reorder level.",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
+    templates.register(
+        STOCK_REORDER,
+        channel=_channel,
+        subject="Stock to reorder",
+        body=(
+            "{{ item.name }} is at its reorder level: {{ item.quantity }} {{ item.unit }} left, "
+            "reorder level {{ item.reorder_level }}."
+        ),
+        variables=_REORDER_VARS,
+    )

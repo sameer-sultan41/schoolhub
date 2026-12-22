@@ -21959,6 +21959,316 @@ paths:
               schema:
                 $ref: '#/components/schemas/StaffQualification'
           description: ''
+  /api/v1/stock-items:
+    get:
+      operationId: stock_items_list
+      description: The consumables of each campus. One is deactivated through `status`,
+        never deleted.
+      parameters:
+      - in: query
+        name: asset_category_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: below_reorder
+        schema:
+          type: boolean
+        description: At or below the reorder level.
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - inactive
+        description: |-
+          * `active` - Active
+          * `inactive` - Inactive
+      tags:
+      - stock-items
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockItemList'
+          description: ''
+    post:
+      operationId: stock_items_create
+      description: The consumables of each campus. One is deactivated through `status`,
+        never deleted.
+      tags:
+      - stock-items
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockItem'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockItem'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockItem'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItem'
+          description: ''
+  /api/v1/stock-items/{id}:
+    get:
+      operationId: stock_items_retrieve
+      description: The consumables of each campus. One is deactivated through `status`,
+        never deleted.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this stock item.
+        required: true
+      tags:
+      - stock-items
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItem'
+          description: ''
+    patch:
+      operationId: stock_items_partial_update
+      description: The consumables of each campus. One is deactivated through `status`,
+        never deleted.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this stock item.
+        required: true
+      tags:
+      - stock-items
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedStockItem'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedStockItem'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedStockItem'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItem'
+          description: ''
+  /api/v1/stock-movements:
+    get:
+      operationId: stock_movements_list
+      description: The stock ledger. A row is never edited or deleted; another movement
+        corrects it.
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: date__gte
+        schema:
+          type: string
+          format: date
+        description: Moved on this day or later, in the school's time zone.
+      - in: query
+        name: date__lte
+        schema:
+          type: string
+          format: date
+        description: Moved on this day or earlier, in the school's time zone.
+      - in: query
+        name: movement_type
+        schema:
+          type: string
+          enum:
+          - adjustment
+          - issue_out
+          - purchase_in
+          - return_in
+          - transfer_in
+          - transfer_out
+          - write_off
+        description: |-
+          * `purchase_in` - Purchase in
+          * `issue_out` - Issue out
+          * `return_in` - Return in
+          * `adjustment` - Adjustment
+          * `transfer_in` - Transfer in
+          * `transfer_out` - Transfer out
+          * `write_off` - Write off
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: stock_item_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - stock-movements
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockMovementList'
+          description: ''
+    post:
+      operationId: stock_movements_create
+      description: '`POST /stock-movements` — issue to a staff member or take a return.'
+      summary: Issue stock or take it back
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A retry with the same key and body returns the first answer and
+          posts nothing.
+        required: true
+      tags:
+      - stock-movements
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockMovementCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockMovementCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockMovementCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockMovement'
+          description: ''
+        '422':
+          description: Not enough stock, a record that is refused, or a reused key.
+  /api/v1/stock-movements:transfer:
+    post:
+      operationId: stock_movements:transfer_create
+      description: '`POST /stock-movements:transfer` — out of one campus''s item,
+        into another''s.'
+      summary: Transfer stock to another campus
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A retry with the same key and body returns the first answer and
+          posts nothing.
+        required: true
+      tags:
+      - stock-movements:transfer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockTransfer'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockTransfer'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockTransfer'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockTransferResult'
+          description: ''
+        '422':
+          description: Not enough stock, items that do not match, or a reused key.
   /api/v1/student-attendance:
     get:
       operationId: student_attendance_list
@@ -38136,6 +38446,48 @@ components:
                   nullable: true
                 page_size:
                   type: integer
+    PaginatedStockItemList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockItem'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedStockMovementList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockMovement'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedStudentAttendanceList:
       type: object
       properties:
@@ -41681,6 +42033,72 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedStockItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        sku:
+          type: string
+          maxLength: 50
+        asset_category_id:
+          type: string
+          format: uuid
+          nullable: true
+        unit:
+          type: string
+          description: Fixed once the item has a movement.
+          maxLength: 20
+        campus_id:
+          type: string
+          format: uuid
+          description: Cannot change after creation.
+        storage_location:
+          type: string
+          maxLength: 100
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        current_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          description: Moving average.
+        status:
+          $ref: '#/components/schemas/SupplierStatusEnum'
+        opening_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          writeOnly: true
+          description: 'On create only: recorded as the first movement.'
+        opening_unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          writeOnly: true
+          description: On create only, with an opening quantity.
         created_at:
           type: string
           format: date-time
@@ -47272,6 +47690,268 @@ components:
         * `application_started` - Application started
         * `converted` - Converted
         * `lost` - Lost
+    StockItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        sku:
+          type: string
+          maxLength: 50
+        asset_category_id:
+          type: string
+          format: uuid
+          nullable: true
+        unit:
+          type: string
+          description: Fixed once the item has a movement.
+          maxLength: 20
+        campus_id:
+          type: string
+          format: uuid
+          description: Cannot change after creation.
+        storage_location:
+          type: string
+          maxLength: 100
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        current_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          description: Moving average.
+        status:
+          $ref: '#/components/schemas/SupplierStatusEnum'
+        opening_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          writeOnly: true
+          description: 'On create only: recorded as the first movement.'
+        opening_unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          writeOnly: true
+          description: On create only, with an opening quantity.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - campus_id
+      - created_at
+      - current_quantity
+      - id
+      - name
+      - unit
+      - unit_cost
+      - updated_at
+    StockMovement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        stock_item_id:
+          type: string
+          format: uuid
+          readOnly: true
+        stock_item_name:
+          type: string
+          readOnly: true
+        unit:
+          type: string
+          readOnly: true
+        campus_id:
+          type: string
+          format: uuid
+          readOnly: true
+        movement_type:
+          allOf:
+          - $ref: '#/components/schemas/StockMovementMovementTypeEnum'
+          readOnly: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        quantity_delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+          description: Price of this movement.
+        average_cost_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+        balance_after:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        transfer_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: Shared by the two rows of a transfer.
+        issued_to_staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        issued_to_staff_name:
+          type: string
+          readOnly: true
+          nullable: true
+        reference:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        moved_at:
+          type: string
+          format: date-time
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+      required:
+      - average_cost_after
+      - balance_after
+      - campus_id
+      - created_by
+      - id
+      - issued_to_staff_id
+      - issued_to_staff_name
+      - moved_at
+      - movement_type
+      - quantity
+      - quantity_delta
+      - reason
+      - reference
+      - stock_item_id
+      - stock_item_name
+      - transfer_id
+      - unit
+      - unit_cost
+    StockMovementCreate:
+      type: object
+      properties:
+        stock_item_id:
+          type: string
+          format: uuid
+        movement_type:
+          $ref: '#/components/schemas/StockMovementCreateMovementTypeEnum'
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        issued_to_staff_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Who received an issue, or brought a return back.
+        reference:
+          type: string
+          maxLength: 150
+      required:
+      - movement_type
+      - quantity
+      - stock_item_id
+    StockMovementCreateMovementTypeEnum:
+      enum:
+      - issue_out
+      - return_in
+      type: string
+      description: |-
+        * `issue_out` - Issue out
+        * `return_in` - Return in
+    StockMovementMovementTypeEnum:
+      enum:
+      - purchase_in
+      - issue_out
+      - return_in
+      - adjustment
+      - transfer_in
+      - transfer_out
+      - write_off
+      type: string
+      description: |-
+        * `purchase_in` - Purchase in
+        * `issue_out` - Issue out
+        * `return_in` - Return in
+        * `adjustment` - Adjustment
+        * `transfer_in` - Transfer in
+        * `transfer_out` - Transfer out
+        * `write_off` - Write off
+    StockTransfer:
+      type: object
+      properties:
+        from_item_id:
+          type: string
+          format: uuid
+        to_item_id:
+          type: string
+          format: uuid
+          description: The same SKU and unit, on another campus.
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        reason:
+          type: string
+          maxLength: 500
+      required:
+      - from_item_id
+      - quantity
+      - to_item_id
+    StockTransferResult:
+      type: object
+      properties:
+        outgoing:
+          allOf:
+          - $ref: '#/components/schemas/StockMovement'
+          readOnly: true
+        incoming:
+          allOf:
+          - $ref: '#/components/schemas/StockMovement'
+          readOnly: true
+      required:
+      - incoming
+      - outgoing
     Student:
       type: object
       properties:

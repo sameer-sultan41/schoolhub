@@ -6,9 +6,13 @@ what the test is about.
 
 from __future__ import annotations
 
+import uuid
+from decimal import Decimal
+
 from rest_framework.test import APITestCase
 
-from apps.inventory_assets.models import Asset, AssetAssignment
+from apps.inventory_assets.models import Asset, AssetAssignment, StockItem, StockMovement
+from apps.inventory_assets.stock_movements.services import post_movement
 from apps.inventory_assets.tests.factories import (
     TenantFactory,
     UserFactory,
@@ -31,6 +35,9 @@ ASSETS_URL = "/api/v1/assets"
 ASSET_ASSIGNMENTS_URL = "/api/v1/asset-assignments"
 ASSET_MAINTENANCE_URL = "/api/v1/asset-maintenance"
 MY_ASSETS_URL = "/api/v1/my-assets"
+STOCK_ITEMS_URL = "/api/v1/stock-items"
+STOCK_MOVEMENTS_URL = "/api/v1/stock-movements"
+STOCK_TRANSFER_URL = f"{STOCK_MOVEMENTS_URL}:transfer"
 
 
 class InventoryAPITestCase(APITestCase):
@@ -109,3 +116,59 @@ class AssetTestCase(InventoryAPITestCase):
     def assignments_of(self, row: Asset) -> list[AssetAssignment]:
         with tenant_context(self.tenant.id):
             return list(AssetAssignment.objects.filter(asset=row))
+
+
+class StockTestCase(InventoryAPITestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.campus = campus(self.tenant)
+
+    def send(self, url: str, body: dict, *, key: str | None = None):
+        """A POST with ``key`` as its Idempotency-Key, or a new one."""
+        return self.client.post(
+            url, body, format="json", HTTP_IDEMPOTENCY_KEY=key or str(uuid.uuid4())
+        )
+
+    def move(self, item: StockItem, movement_type: str, quantity, *, key=None, **body):
+        """`POST /stock-movements`."""
+        body = {
+            "stock_item_id": str(item.pk),
+            "movement_type": movement_type,
+            "quantity": str(quantity),
+        } | body
+        return self.send(STOCK_MOVEMENTS_URL, body, key=key)
+
+    def transfer(self, source: StockItem, destination: StockItem, quantity, *, key=None, **body):
+        body = {
+            "from_item_id": str(source.pk),
+            "to_item_id": str(destination.pk),
+            "quantity": str(quantity),
+        } | body
+        return self.send(STOCK_TRANSFER_URL, body, key=key)
+
+    def post(self, item: StockItem, movement_type: str, quantity, **fields) -> StockMovement:
+        """`post_movement`, called as another module's service would."""
+        if (price := fields.get("unit_price")) is not None:
+            fields["unit_price"] = Decimal(price)
+        with tenant_context(self.tenant.id):
+            return post_movement(
+                item_id=item.pk,
+                movement_type=movement_type,
+                quantity=Decimal(quantity),
+                actor_id=self.user.pk,
+                **fields,
+            )
+
+    def stored(self, item: StockItem) -> StockItem:
+        with tenant_context(self.tenant.id):
+            return StockItem.objects.get(pk=item.pk)
+
+    def holding(self, item: StockItem) -> tuple[Decimal, Decimal | None]:
+        """The item's stored balance and average cost."""
+        stored = self.stored(item)
+        return stored.current_quantity, stored.unit_cost
+
+    def movements_of(self, item: StockItem) -> list[StockMovement]:
+        """Oldest first."""
+        with tenant_context(self.tenant.id):
+            return list(StockMovement.objects.filter(stock_item=item).order_by("moved_at"))

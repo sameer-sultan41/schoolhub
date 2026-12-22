@@ -9,7 +9,7 @@ from __future__ import annotations
 from django.db import models
 from django.db.models.functions import Lower, Upper
 
-from core.tenancy.models import TenantOwnedModel
+from core.tenancy.models import AppendOnlyTenantModel, TenantOwnedModel
 
 
 class SupplierStatus(models.TextChoices):
@@ -364,3 +364,150 @@ class AssetMaintenance(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.asset_id} {self.maintenance_type} {self.status}"
+
+
+class StockItemStatus(models.TextChoices):
+    ACTIVE = "active", "Active"
+    INACTIVE = "inactive", "Inactive"
+
+
+class StockItem(TenantOwnedModel):
+    """A consumable kept on one campus; each campus that stocks it has its own row."""
+
+    name = models.CharField(max_length=150)
+    sku = models.CharField(max_length=50, blank=True, default="")
+    asset_category = models.ForeignKey(
+        AssetCategory, on_delete=models.PROTECT, null=True, blank=True, related_name="stock_items"
+    )
+    unit = models.CharField(max_length=20, help_text="For example pcs, box, ream or liter.")
+    campus = models.ForeignKey(
+        "school_organization.Campus", on_delete=models.PROTECT, related_name="+"
+    )
+    storage_location = models.CharField(max_length=100, blank=True, default="")
+    reorder_level = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    # Written by `stock_movements/services.py` only (ADR-0048).
+    current_quantity = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    unit_cost = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True, help_text="Moving average."
+    )
+    status = models.CharField(
+        max_length=10, choices=StockItemStatus.choices, default=StockItemStatus.ACTIVE
+    )
+
+    class Meta:
+        db_table = "stock_items"
+        ordering = ["name", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                "tenant",
+                "campus",
+                Upper("sku"),
+                name="stock_items_sku_unique",
+                condition=~models.Q(sku=""),
+            ),
+            models.CheckConstraint(
+                condition=models.Q(current_quantity__gte=0, reorder_level__gte=0)
+                & (models.Q(unit_cost__isnull=True) | models.Q(unit_cost__gte=0)),
+                name="stock_items_amounts_not_negative",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "campus"], name="stock_items_campus_idx"),
+            models.Index(
+                fields=["tenant"],
+                name="stock_items_reorder_idx",
+                condition=models.Q(current_quantity__lte=models.F("reorder_level")),
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class StockMovementType(models.TextChoices):
+    PURCHASE_IN = "purchase_in", "Purchase in"
+    ISSUE_OUT = "issue_out", "Issue out"
+    RETURN_IN = "return_in", "Return in"
+    ADJUSTMENT = "adjustment", "Adjustment"
+    TRANSFER_IN = "transfer_in", "Transfer in"
+    TRANSFER_OUT = "transfer_out", "Transfer out"
+    WRITE_OFF = "write_off", "Write off"
+
+
+# An adjustment is in neither: it can go both ways.
+INCOMING_MOVEMENT_TYPES = (
+    StockMovementType.PURCHASE_IN,
+    StockMovementType.RETURN_IN,
+    StockMovementType.TRANSFER_IN,
+)
+OUTGOING_MOVEMENT_TYPES = (
+    StockMovementType.ISSUE_OUT,
+    StockMovementType.TRANSFER_OUT,
+    StockMovementType.WRITE_OFF,
+)
+
+
+class StockMovement(AppendOnlyTenantModel):
+    """One change of a stock item's balance. A correction is another movement."""
+
+    stock_item = models.ForeignKey(StockItem, on_delete=models.PROTECT, related_name="movements")
+    movement_type = models.CharField(max_length=15, choices=StockMovementType.choices)
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+    quantity_delta = models.DecimalField(max_digits=12, decimal_places=2)
+    unit_cost = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True, help_text="Price of this movement."
+    )
+    average_cost_after = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    balance_after = models.DecimalField(max_digits=12, decimal_places=2)
+    transfer_id = models.UUIDField(
+        null=True, blank=True, help_text="Shared by the two rows of a transfer."
+    )
+    issued_to_staff = models.ForeignKey(
+        "staff_management.Staff",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="Who received an issue, or brought a return back.",
+    )
+    reference = models.CharField(max_length=150, blank=True, default="")
+    reason = models.TextField(blank=True, default="")
+    # Blank for the postings no client request makes; the unique key skips those.
+    request_key = models.CharField(max_length=80, blank=True, default="")
+    # Read from the clock under the item's lock, so it follows the order of the balances.
+    moved_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "stock_movements"
+        ordering = ["-moved_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "request_key", "stock_item", "movement_type"],
+                name="stock_movements_request_key_unique",
+                condition=~models.Q(request_key=""),
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity__gt=0, balance_after__gte=0),
+                name="stock_movements_quantity_positive",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    movement_type__in=(*INCOMING_MOVEMENT_TYPES, StockMovementType.ADJUSTMENT),
+                    quantity_delta=models.F("quantity"),
+                )
+                | models.Q(
+                    movement_type__in=(*OUTGOING_MOVEMENT_TYPES, StockMovementType.ADJUSTMENT),
+                    quantity_delta=-models.F("quantity"),
+                ),
+                name="stock_movements_delta_matches_type",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["tenant", "stock_item", "-moved_at"], name="stock_movements_item_idx"
+            ),
+            models.Index(fields=["tenant", "movement_type"], name="stock_movements_type_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.stock_item_id} {self.movement_type} {self.quantity_delta}"

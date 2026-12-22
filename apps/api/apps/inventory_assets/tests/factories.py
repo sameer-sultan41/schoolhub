@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from decimal import Decimal
 
 import factory
 from django.utils import timezone
@@ -21,8 +22,11 @@ from apps.inventory_assets.models import (
     MaintenanceStatus,
     MaintenanceType,
     ReturnCondition,
+    StockItem,
+    StockMovementType,
     Supplier,
 )
+from apps.inventory_assets.stock_movements.services import post_movement
 from apps.inventory_assets.uploads import ASSET_PHOTO
 from apps.school_organization.models import Campus
 from apps.school_organization.tests.factories import (
@@ -48,6 +52,7 @@ __all__ = [
     "CampusFactory",
     "RoomFactory",
     "StaffFactory",
+    "StockItemFactory",
     "SupplierFactory",
     "TenantFactory",
     "UserFactory",
@@ -70,6 +75,7 @@ __all__ = [
     "returned_assignment",
     "room",
     "staff_member",
+    "stock_item",
     "supplier",
 ]
 
@@ -96,6 +102,16 @@ class AssetFactory(factory.django.DjangoModelFactory):
 
     asset_tag = factory.Sequence(lambda n: f"TAG-{n}")
     name = factory.Sequence(lambda n: f"Asset {n}")
+
+
+class StockItemFactory(factory.django.DjangoModelFactory):
+    """Pass ``campus``. The row holds no stock; `stock_item` adds it through the ledger."""
+
+    class Meta:
+        model = StockItem
+
+    name = factory.Sequence(lambda n: f"Stock item {n}")
+    unit = "pcs"
 
 
 def supplier(tenant, **fields) -> Supplier:
@@ -128,6 +144,26 @@ def disposed_asset(tenant, **fields) -> Asset:
         "disposal_reason": "Broken beyond repair",
     }
     return asset(tenant, status=AssetStatus.DISPOSED, **(details | fields))
+
+
+def stock_item(tenant, *, quantity=None, unit_cost=None, **fields) -> StockItem:
+    """A stock item holding ``quantity``; its own new campus unless ``campus`` is given."""
+    with tenant_context(tenant.id):
+        if "campus" not in fields:
+            fields["campus"] = CampusFactory(tenant=tenant)
+        item = StockItemFactory(tenant=tenant, **fields)
+        if quantity is not None:
+            post_movement(
+                item_id=item.pk,
+                movement_type=StockMovementType.ADJUSTMENT,
+                increase=True,
+                quantity=Decimal(quantity),
+                unit_price=None if unit_cost is None else Decimal(unit_cost),
+                reason="Opening balance",
+                actor_id=uuid.uuid4(),
+            )
+            item.refresh_from_db()
+        return item
 
 
 def staff_member(tenant, **fields) -> Staff:

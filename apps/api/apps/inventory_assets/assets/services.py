@@ -12,16 +12,16 @@ from django.db.models.functions import Upper
 from django.shortcuts import get_object_or_404
 
 from apps.inventory_assets.constraints import refuse_duplicate
-from apps.inventory_assets.models import Asset, AssetCategory, AssetStatus
+from apps.inventory_assets.models import Asset, AssetStatus
 from apps.inventory_assets.numbering import allocate_from_pattern
+from apps.inventory_assets.references import assert_campus_usable, assert_category_usable
 from apps.inventory_assets.services import resolve_supplier
 from apps.inventory_assets.settings.services import inventory_settings
 from apps.inventory_assets.uploads import ASSET_PHOTO
-from apps.school_organization.models import Campus
 from core.api.exceptions import DomainRuleViolation
 from core.files.models import File
 from core.files.services import assert_file_usable
-from core.rbac.permissions import RbacUser, scope_queryset
+from core.rbac.permissions import RbacUser
 from core.tenancy.models import Tenant
 
 MAX_EXTRA_TAGS = 1000
@@ -29,7 +29,6 @@ MAX_EXTRA_TAGS = 1000
 TAG_EXISTS = "An asset with this tag already exists."
 # The caller typed no tag, so it is not theirs to correct.
 ALLOCATED_TAG_TAKEN = "The next tag was just taken by another asset. Try again."
-UNKNOWN_CAMPUS = "Choose a campus you can manage."
 
 
 def allocate_asset_tags(*, tenant_id: uuid.UUID, count: int) -> list[str]:
@@ -113,7 +112,7 @@ def assert_references_usable(
         return None if asset is not None and value == getattr(asset, field) else value
 
     if (category_id := new_value("asset_category_id")) is not None:
-        _assert_category_usable(category_id)
+        assert_category_usable(category_id)
     if (supplier_id := new_value("supplier_id")) is not None:
         resolve_supplier(tenant_id=tenant_id, supplier_id=supplier_id)
     if (photo_file_id := new_value("photo_file_id")) is not None:
@@ -123,12 +122,7 @@ def assert_references_usable(
             raise DomainRuleViolation(
                 {"campus_id": "An asset can change campus only while it is in store."}
             )
-        _assert_campus_usable(campus_id, user=user, permission=permission)
-
-
-def _assert_category_usable(category_id: uuid.UUID) -> None:
-    if not AssetCategory.objects.alive().filter(pk=category_id).exists():
-        raise DomainRuleViolation({"asset_category_id": "Choose an existing category."})
+        assert_campus_usable(campus_id, user=user, permission=permission)
 
 
 def _assert_photo_usable(photo_file_id: uuid.UUID) -> None:
@@ -136,13 +130,3 @@ def _assert_photo_usable(photo_file_id: uuid.UUID) -> None:
     if file is None:
         raise DomainRuleViolation({"photo_file_id": "Choose an uploaded photo."})
     assert_file_usable(file=file, purpose=ASSET_PHOTO.key, field="photo_file_id")
-
-
-def _assert_campus_usable(campus_id: uuid.UUID, *, user: RbacUser, permission: str) -> None:
-    """An active campus the caller's role reaches; one out of reach answers as unknown."""
-    campuses = Campus.objects.alive().filter(pk=campus_id)
-    campus = scope_queryset(campuses, user, permission=permission, campus_field="id").first()
-    if campus is None:
-        raise DomainRuleViolation({"campus_id": UNKNOWN_CAMPUS})
-    if not campus.is_active:
-        raise DomainRuleViolation({"campus_id": f"Campus '{campus.name}' is inactive."})

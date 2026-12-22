@@ -15,7 +15,23 @@ from apps.inventory_assets.models import (
     Supplier,
     SupplierStatus,
 )
+from apps.inventory_assets.stock_movements.services import (
+    issue_stock,
+    post_movement,
+    transfer_stock,
+)
 from core.api.exceptions import DomainRuleViolation
+
+__all__ = [
+    "AssetSummary",
+    "SupplierSummary",
+    "asset_summaries",
+    "issue_stock",
+    "post_movement",
+    "resolve_supplier",
+    "supplier_summaries",
+    "transfer_stock",
+]
 
 
 @dataclass(frozen=True)

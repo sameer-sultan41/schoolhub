@@ -1,0 +1,44 @@
+"""Checks on the records a request names by id, shared by every resource of the module.
+
+An unknown id, another school's and one out of the caller's reach get one 422 (ADR-0031).
+"""
+
+from __future__ import annotations
+
+import uuid
+
+from apps.inventory_assets.models import AssetCategory
+from apps.school_organization.models import Campus
+from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES, Staff
+from core.api.exceptions import DomainRuleViolation
+from core.rbac.permissions import RbacUser, scope_queryset
+
+UNKNOWN_CAMPUS = "Choose a campus you can manage."
+
+
+def assert_category_usable(category_id: uuid.UUID) -> None:
+    if not AssetCategory.objects.alive().filter(pk=category_id).exists():
+        raise DomainRuleViolation({"asset_category_id": "Choose an existing category."})
+
+
+def assert_campus_usable(campus_id: uuid.UUID, *, user: RbacUser, permission: str) -> None:
+    """An active campus the caller's role reaches; one out of reach answers as unknown."""
+    campuses = Campus.objects.alive().filter(pk=campus_id)
+    campus = scope_queryset(campuses, user, permission=permission, campus_field="id").first()
+    if campus is None:
+        raise DomainRuleViolation({"campus_id": UNKNOWN_CAMPUS})
+    if not campus.is_active:
+        raise DomainRuleViolation({"campus_id": f"Campus '{campus.name}' is inactive."})
+
+
+def lock_staff(staff_id: uuid.UUID, *, field: str = "staff_id") -> Staff:
+    """The locked staff row, whatever its status: `assert_can_receive` refuses a leaver."""
+    staff = Staff.objects.alive().select_for_update(no_key=True).filter(pk=staff_id).first()
+    if staff is None:
+        raise DomainRuleViolation({field: "Choose an existing staff member."})
+    return staff
+
+
+def assert_can_receive(staff: Staff, *, field: str = "staff_id") -> None:
+    if staff.employment_status in EXITED_EMPLOYMENT_STATUSES:
+        raise DomainRuleViolation({field: "This staff member has left the school."})

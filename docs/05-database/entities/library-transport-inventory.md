@@ -347,47 +347,47 @@ Relationships: N:1 `assets`, `suppliers`; N:1 finance `expenses` and `expense_ca
 
 ### stock_items
 
-**Planned.** Consumable catalog; balance is derived from `stock_movements` and denormalized here.
+Consumable catalog; balance is derived from `stock_movements` and denormalized here ([ADR-0048](../../decisions/0048-stock-ledger.md)).
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | name | varchar(150) | NO | — | |
-| sku | varchar(50) | YES | — | UNIQUE `(tenant_id, campus_id, sku)` where not null |
+| sku | varchar(50) | NO | `''` | UNIQUE `(tenant_id, campus_id, upper(sku))` where `sku <> ''` |
 | asset_category_id | uuid | YES | — | FK → `asset_categories.id` (shared tree) |
-| unit | varchar(20) | NO | — | e.g. `pcs`, `box`, `ream`, `liter` |
-| campus_id | uuid | NO | — | FK → `campuses.id`; one row per item per campus |
-| storage_location | varchar(100) | YES | — | Shelf/bin |
-| reorder_level | numeric(12,2) | NO | `0` | Alert threshold |
+| unit | varchar(20) | NO | — | e.g. `pcs`, `box`, `ream`, `liter`; fixed once the item has a movement |
+| campus_id | uuid | NO | — | FK → `campuses.id`; one row per item per campus; never changes |
+| storage_location | varchar(100) | NO | `''` | Shelf/bin |
+| reorder_level | numeric(12,2) | NO | `0` | Alert threshold; CHECK ≥ 0 |
 | current_quantity | numeric(12,2) | NO | `0` | Denormalized from movement ledger; never edited directly; CHECK ≥ 0 |
-| unit_cost | numeric(12,2) | YES | — | Moving-average cost |
+| unit_cost | numeric(12,2) | YES | — | Moving-average cost, written with the balance; CHECK ≥ 0 |
 | status | varchar(10) | NO | `'active'` | Enum: `active`, `inactive` |
 
-Indexes: partial UNIQUE `(tenant_id, campus_id, sku)`; `(tenant_id, campus_id)`; partial `(tenant_id) WHERE current_quantity <= reorder_level` (reorder scan).
+Indexes: partial UNIQUE `(tenant_id, campus_id, upper(sku))`; `(tenant_id, campus_id)`; partial `(tenant_id) WHERE current_quantity <= reorder_level` (reorder scan).
 Relationships: N:1 `asset_categories`, `campuses`; 1:N `stock_movements`, `purchase_order_items`.
 
 ### stock_movements
 
-**Planned.** Immutable quantity ledger — every stock change is one row; corrections are counter-movements.
+Immutable quantity ledger — every stock change is one row; corrections are counter-movements.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | stock_item_id | uuid | NO | — | FK → `stock_items.id` |
 | movement_type | varchar(15) | NO | — | Enum: `purchase_in`, `issue_out`, `return_in`, `adjustment`, `transfer_in`, `transfer_out`, `write_off` |
-| quantity | numeric(12,2) | NO | — | Always positive |
-| quantity_delta | numeric(12,2) | NO | — | Signed effect on the balance; CHECK: the sign matches the type |
+| quantity | numeric(12,2) | NO | — | CHECK > 0 |
+| quantity_delta | numeric(12,2) | NO | — | Signed effect on the balance; CHECK: `quantity` with the sign of the type, either sign for `adjustment` |
 | unit_cost | numeric(12,2) | YES | — | Price of this movement |
 | average_cost_after | numeric(12,2) | YES | — | Moving average after it; with `balance_after`, gives the value on a past date |
 | transfer_id | uuid | YES | — | Joins the two rows of a transfer |
-| request_key | varchar | YES | — | Makes a repeated request post once |
-| purchase_order_item_id | uuid | YES | — | FK → `purchase_order_items.id` for `purchase_in` |
-| issued_to_staff_id | uuid | YES | — | FK → `staff.id` for `issue_out` |
-| reference | varchar(150) | YES | — | Free-text: requisition no., audit session |
-| reason | text | YES | — | Required for `adjustment`/`write_off` |
-| balance_after | numeric(12,2) | NO | — | Snapshot after applying the movement |
-| moved_at | timestamptz | NO | `now()` | |
+| request_key | varchar(80) | NO | `''` | The request's `Idempotency-Key`; makes a repeated request post once. Blank when no request made the posting |
+| purchase_order_item_id | uuid | YES | — | **Planned**, with purchase orders. FK → `purchase_order_items.id` for `purchase_in` |
+| issued_to_staff_id | uuid | YES | — | FK → `staff.id`; who received an `issue_out` or brought a `return_in` back |
+| reference | varchar(150) | NO | `''` | Free-text: requisition no., audit session |
+| reason | text | NO | `''` | Required for `adjustment`/`write_off`; opening stock is an `adjustment` with "Opening balance" |
+| balance_after | numeric(12,2) | NO | — | Snapshot after applying the movement; CHECK ≥ 0 |
+| moved_at | timestamptz | NO | — | Read from the clock after the item is locked, so its order is the order of the balances |
 
 Exceptions to standard columns: append-only — `updated_at/updated_by` unused; no soft delete (`deleted_at` unused).
-Indexes: `(tenant_id, stock_item_id, moved_at DESC)`; `(tenant_id, movement_type)`; partial UNIQUE `(tenant_id, request_key, stock_item_id, movement_type)` where `request_key` is not null.
+Indexes: `(tenant_id, stock_item_id, moved_at DESC)`; `(tenant_id, movement_type)`; partial UNIQUE `(tenant_id, request_key, stock_item_id, movement_type)` where `request_key <> ''`.
 Relationships: N:1 `stock_items`, `purchase_order_items`, `staff`.
 
 ### purchase_orders
