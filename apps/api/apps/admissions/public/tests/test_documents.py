@@ -340,7 +340,7 @@ class ConfirmTests(PublicDocumentCase):
                 self.assertEqual(retry.status_code, 200, retry.content)
                 self.assertEqual(retry.json()["data"], first.json()["data"])
 
-    def test_confirm_without_object_is_409_and_slot_stays_open(self) -> None:
+    def test_confirm_without_object_is_409_and_releases_the_slot(self) -> None:
         upload_id = self.slot()
 
         with mock.patch(PRESIGNER, return_value=presigner_finding(None)):
@@ -348,15 +348,28 @@ class ConfirmTests(PublicDocumentCase):
 
         self.assertEqual(missing.status_code, 409, missing.content)
         self.assertEqual(self.code(missing), "upload_missing")
-        self.assertEqual(self.file_of(upload_id).status, FileStatus.PENDING)
         with tenant_context(self.tenant.id):
+            slot = ApplicationDocumentUpload.objects.get(pk=upload_id)
+            self.assertIsNotNone(slot.deleted_at)
             self.assertEqual(ApplicationDocument.objects.count(), 0)
+        # The pending File stays for core's sweep, as on delete.
+        self.assertEqual(self.file_of(upload_id).status, FileStatus.PENDING)
         self.assertEqual(self.documents(), [])
-        # The same slot confirms once the file has arrived.
+        # The released slot opens nothing, even once the file arrives: start again.
         with mock.patch(PRESIGNER, return_value=presigner_finding({"size_bytes": 1234})):
-            arrived = self.confirm(upload_id)
-        self.assertEqual(arrived.status_code, 200, arrived.content)
-        self.assertEqual(self.file_of(upload_id).status, FileStatus.READY)
+            late = self.confirm(upload_id)
+        self.assertEqual(late.status_code, 404, late.content)
+
+    def test_failed_confirms_do_not_use_up_the_per_type_cap(self) -> None:
+        # More failed tries than the type's three places.
+        for _ in range(4):
+            upload_id = self.slot()
+            with mock.patch(PRESIGNER, return_value=presigner_finding(None)):
+                self.assertEqual(self.code(self.confirm(upload_id)), "upload_missing")
+
+        retry = self.presign()
+
+        self.assertEqual(retry.status_code, 201, retry.content)
 
     def test_confirm_of_another_applications_file_is_404(self) -> None:
         _, other_token = self.seeded(self.tenant)
