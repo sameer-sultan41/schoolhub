@@ -152,8 +152,8 @@ class OfferLapseConfirmRaceTests(TransactionTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.tenant = TenantFactory()
-        enable_feature(self.tenant, FEATURE)
         with tenant_atomic(self.tenant.id):
+            enable_feature(self.tenant, FEATURE)
             school_class = ClassFactory(tenant=self.tenant)
             campaign = AdmissionCampaignFactory(
                 tenant=self.tenant,
