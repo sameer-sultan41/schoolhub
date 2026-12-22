@@ -858,7 +858,7 @@
 ### L149. "Today" is the school's date, not the server's
 
 - **Mistake.** hr-leave read "today" from `timezone.localdate()`. `TIME_ZONE` is UTC, so before 05:00 in Karachi balances, year close, notice checks, reminders, staff history and the anomaly report all used yesterday (hr-leave PRs A to D, review finding).
-- **Check.** In tenant code, take today from `request.tenant.local_date()` in a view and `school_today(tenant_id)` elsewhere; date a timestamp with `timezone.localdate(ts, timezone=school_zone(tenant_id))`. Test it with `school_clock()` at 02:00 Karachi, where the UTC date is the day before.
+- **Check.** In tenant code, take today from `request.tenant.local_date()` in a view and `core.tenancy.dates.local_date_for(tenant_id)` elsewhere; date a timestamp with `timezone.localdate(ts, timezone=zone)`, where `zone` is `request.tenant.zone` or `zone_for(tenant_id)`. Never add a module-local copy of these. Test with `core.tenancy.tests.clock.school_clock()` at 02:00 Karachi, where the UTC date is the day before, and with `zone=` a west-of-UTC zone in the evening.
 
 ## 4. Adding a lesson
 
