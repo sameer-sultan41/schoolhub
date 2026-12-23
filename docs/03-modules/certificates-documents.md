@@ -38,7 +38,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | Permission key | Description | Default roles |
 | -------------- | ----------- | ------------- |
 | `certificates.template.view` | View document templates | `school_admin`, `hr_staff`, `principal`, `class_teacher`, `it_admin` |
-| `certificates.template.create` | Create templates | `school_admin`, `it_admin` |
+| `certificates.template.create` | Create templates, and ask AI for draft wording | `school_admin`, `it_admin` |
 | `certificates.template.update` | Edit a draft, activate it, start a new version | `school_admin`, `it_admin` |
 | `certificates.template.delete` | Deactivate templates (the row stays, because issued documents point at it) | `school_admin` |
 | `certificates.document.generate` | Render a document draft from a template | `school_admin`, `hr_staff`, `class_teacher` |
@@ -191,7 +191,7 @@ Each report needs one key and covers only the records its reader reaches under t
 Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md). All AI outputs here are drafts — **human approval is mandatory before anything is issued**.
 
 - **`AI-CRT-01` — AI document summarization** (scope §6): summarize uploaded student/staff documents (previous school records, medical notes) into profile-ready abstracts; summary stored as a draft annotation, never replaces the source file.
-- **`AI-CRT-02` — AI template drafting assistant** *(recommendation)*: draft certificate/letter wording from a prompt ("formal character certificate, British English"), emitting valid merge-field placeholders; admin reviews and saves as a draft template version.
+- **`AI-CRT-02` — AI template drafting assistant** *(recommendation)*: draft certificate/letter wording from a prompt ("formal character certificate, British English"), emitting valid merge-field placeholders; admin reviews and saves as a draft template version. **Built**, off by default (flag `ai.certificate-template-draft`); see §20 "AI drafting". `AI-CRT-01` and `AI-CRT-03` wait until the gateway accepts files.
 - **`AI-CRT-03` — OCR/document extraction** (scope §6 "OCR/document extraction"): extract structured fields (name, dates, marks) from scanned legacy certificates during data migration; extracted values flagged for human confirmation.
 
 ## 15. Database Entities
@@ -212,6 +212,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 
 - `GET/POST /api/v1/document-templates` · `GET/PATCH/DELETE /api/v1/document-templates/{id}` (PATCH edits a draft; DELETE deactivates)
 - `POST /api/v1/document-templates/{id}:activate` · `POST /api/v1/document-templates/{id}:new-version` · `POST /api/v1/document-templates/{id}:preview` (a PDF with sample data; stored signatures print only for a holder of `certificates.template.update`)
+- `POST /api/v1/document-templates:draft-with-ai` (`category`, `subject_type`, `locale`, `instructions` up to 1,000 characters; returns wording for the editor and saves nothing; key `certificates.template.create`)
 - `GET /api/v1/document-templates/approver-roles` · `GET /api/v1/certificate-merge-fields` · `GET /api/v1/document-template-starters`
 - `GET/POST /api/v1/generated-documents` (POST = generate; filters: `status`, `subject_type`, `category`, `document_template_id`, `student_id`, `staff_id`, `requested_in_portal`, `search`; `missing_fields` names the required fields still blank) · `GET/PATCH /api/v1/generated-documents/{id}` (PATCH edits a draft's typed values and reads the record again)
 - `GET /api/v1/generated-documents/{id}:preview` (a PDF marked as a draft; stored signatures print only for a holder of `certificates.template.update`) · `POST /api/v1/generated-documents/{id}:cancel`
@@ -370,6 +371,19 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **The file is private to the person who asked.** Its purpose, `certificates.report-export`, is refused by `/files/{id}`, because a file can hold revocation reasons. They need the report's key to download it, also later. The file is not made again, so it keeps the rows they could read when it was made.
 - **A PDF holds at most 2,000 rows.** A larger one fails with a message to choose CSV or Excel. A cell that starts like a formula is written as text.
 - **Audited:** `export`, with the job's id, also when a large read becomes a job.
+
+### AI drafting (AI-CRT-02)
+
+- **Code:** `ai.py` (prompt, checks and golden set), `prompts/template_draft_v1.txt` and `templates/draft_view.py`. The gateway key and the flag are both `ai.certificate-template-draft`. The flag is off by default, and `module.certificates` must be on too.
+- **Nothing is saved or activated.** The reply is `body_html` and the `merge_fields` it uses, in the shape a save takes. A person reviews, saves and activates it.
+- **The prompt holds** the category, the subject, the language, the user's instructions, and the keys and labels of the merge fields that fit the subject. No student, staff or school record is read, and the catalogue's sample values are left out.
+- **The instructions are untrusted.** They sit in their own fence, with angle brackets and double braces neutralised. They are sent as typed, so a name the user writes there reaches the provider; the field's help text says to leave names out.
+- **A draft passes the checks of a save** (`templates/body.py`, used by both): cleaning, nesting, style sizes and merge fields. An answer that fails, is not HTML or is cut off is a 503 `ai_unavailable`, which the user can retry. No part of it is returned.
+- **Only record fields are offered,** never `manual.*`, because a manual field is declared by the template. The model leaves a blank line for a detail with no field.
+- **A category that does not fit the subject** is a 422 on `subject_type`, before the provider is called.
+- **Language:** the one asked for, or the school's when blank.
+- **Not evaluated yet.** The golden set (`tests/evals/template_draft_golden.json`) has never been run, because the `ai-evals` environment has no provider key, and there is no baseline. Run the `ai-evals` workflow by hand with `feature=ai.certificate-template-draft` before any school gets the flag.
+- **Audited:** `draft-with-ai`, with the category, the subject and the `ai_requests` id, never the instructions or the wording. It has no resource id, because no template exists yet. A refused draft has only its `ai_requests` row.
 
 ### The public check
 

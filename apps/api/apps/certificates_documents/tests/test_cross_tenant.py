@@ -16,6 +16,7 @@ import uuid
 from django.utils import timezone
 from rest_framework import status
 
+from apps.certificates_documents import ai
 from apps.certificates_documents.bulk.services import BULK_GENERATE_JOB
 from apps.certificates_documents.models import (
     CertificateApproval,
@@ -48,6 +49,10 @@ from apps.certificates_documents.tests.factories import (
 )
 from apps.certificates_documents.uploads import CERTIFICATE_PDF, REPORT_EXPORT
 from apps.school_organization.tests.factories import DepartmentFactory
+from core.ai.models import AIRequest
+from core.ai.providers.fake import fake_provider, ok_result
+from core.api.tests.rollback import rollback_as_in_production
+from core.audit.models import AuditLog
 from core.files.tests.factories import FileFactory
 from core.jobs.models import BackgroundJob
 from core.rbac.models import Role
@@ -169,6 +174,36 @@ class DocumentTemplateCrossTenantTests(CertificatesAPITestCase):
 
         self.assertEqual(activated.status_code, status.HTTP_200_OK, activated.json())
         self.assertEqual(self.other_rows(), before)
+
+    def test_an_ai_draft_uses_only_the_callers_school(self) -> None:
+        rollback_as_in_production(self)
+        fake_provider.reset()
+        self.addCleanup(fake_provider.reset)
+        enable_feature(self.other, ai.FEATURE_KEY)
+        before = self.other_rows()
+        body = {
+            "category": "bonafide",
+            "subject_type": "student",
+            "instructions": "Formal and short.",
+        }
+
+        # The other school's flag does not switch the feature on here.
+        refused = self.client.post(f"{TEMPLATES}:draft-with-ai", body, format="json")
+        self.assertEqual(refused.status_code, status.HTTP_403_FORBIDDEN, refused.json())
+        self.assertEqual(fake_provider.calls, [])
+
+        enable_feature(self.tenant, ai.FEATURE_KEY)
+        fake_provider.script(ok_result("<p>{{student.full_name}}</p>"))
+        drafted = self.client.post(f"{TEMPLATES}:draft-with-ai", body, format="json")
+
+        self.assertEqual(drafted.status_code, status.HTTP_200_OK, drafted.json())
+        (call,) = fake_provider.calls
+        for value in (self.other.name, self.other_template.name):
+            self.assertNotIn(value, call.system + call.user)
+        self.assertEqual(self.other_rows(), before)
+        with tenant_context(self.other.id):
+            self.assertFalse(AIRequest.objects.exists())
+            self.assertFalse(AuditLog.objects.filter(action="draft-with-ai").exists())
 
     def test_another_schools_signature_is_refused_as_if_it_did_not_exist(self) -> None:
         with tenant_context(self.other.id):

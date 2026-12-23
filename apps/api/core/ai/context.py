@@ -42,10 +42,10 @@ class SummaryContext:
     grounding: GroundingContext
 
 
-def neutralise(value: str) -> str:
+def neutralise(value: str, *, limit: int | None = 80) -> str:
     """Record text cannot close the fence or start a new line of instructions."""
     cleaned = " ".join(value.split()).replace("<", "‹").replace(">", "›").replace('"', "'")
-    return cleaned.replace("{{", "{ {").replace("}}", "} }")[:80]
+    return cleaned.replace("{{", "{ {").replace("}}", "} }")[:limit]
 
 
 def period_years(facts: dict[str, str]) -> frozenset[str]:

@@ -2151,6 +2151,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/document-templates:draft-with-ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft template wording with AI
+         * @description Wording for the editor. Nothing is saved: a person reviews, saves and activates it.
+         */
+        post: operations["document_templates:draft_with_ai_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/exam-schedules": {
         parameters: {
             query?: never;
@@ -20493,6 +20513,32 @@ export interface components {
          * @enum {string}
          */
         TeacherSubstitutionStatusEnum: "proposed" | "confirmed" | "declined" | "completed" | "cancelled";
+        /** @description AI-drafted wording for the editor. `ai_generated` is always true, and nothing is saved. */
+        TemplateDraft: {
+            body_html: string;
+            /** @description The fields the wording uses, as a save must declare them. */
+            merge_fields: components["schemas"]["TemplateMergeField"][];
+            model: string;
+            prompt_version: string;
+            /** Format: uuid */
+            ai_request_id: string;
+            ai_generated: boolean;
+        };
+        TemplateDraftMeta: {
+            budget_warning: boolean;
+        };
+        TemplateDraftRequest: {
+            category: components["schemas"]["CertificateCategoryEnum"];
+            subject_type: components["schemas"]["CertificateSubjectTypeEnum"];
+            /** @description Blank: the school's default language. */
+            locale?: string;
+            /** @description What the wording should say. Sent to the AI provider, so leave out names. */
+            instructions: string;
+        };
+        TemplateDraftResponse: {
+            data: components["schemas"]["TemplateDraft"];
+            meta: components["schemas"]["TemplateDraftMeta"];
+        };
         TemplateHeader: {
             /** @default true */
             show_logo: boolean;
@@ -24324,6 +24370,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedCertificateApproverRoleList"];
+                };
+            };
+        };
+    };
+    "document_templates:draft_with_ai_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateDraftRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateDraftResponse"];
                 };
             };
         };

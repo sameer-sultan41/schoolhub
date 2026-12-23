@@ -4294,6 +4294,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedCertificateApproverRoleList'
           description: ''
+  /api/v1/document-templates:draft-with-ai:
+    post:
+      operationId: document_templates:draft_with_ai_create
+      description: 'Wording for the editor. Nothing is saved: a person reviews, saves
+        and activates it.'
+      summary: Draft template wording with AI
+      tags:
+      - document-templates:draft-with-ai
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateDraftRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateDraftResponse'
+          description: ''
   /api/v1/exam-schedules:
     get:
       operationId: exam_schedules_list
@@ -43438,6 +43461,76 @@ components:
         * `declined` - Declined
         * `completed` - Completed
         * `cancelled` - Cancelled
+    TemplateDraft:
+      type: object
+      description: AI-drafted wording for the editor. `ai_generated` is always true,
+        and nothing is saved.
+      properties:
+        body_html:
+          type: string
+        merge_fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateMergeField'
+          description: The fields the wording uses, as a save must declare them.
+        model:
+          type: string
+        prompt_version:
+          type: string
+        ai_request_id:
+          type: string
+          format: uuid
+        ai_generated:
+          type: boolean
+      required:
+      - ai_generated
+      - ai_request_id
+      - body_html
+      - merge_fields
+      - model
+      - prompt_version
+    TemplateDraftMeta:
+      type: object
+      properties:
+        budget_warning:
+          type: boolean
+      required:
+      - budget_warning
+    TemplateDraftRequest:
+      type: object
+      properties:
+        category:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        subject_type:
+          $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+        locale:
+          description: 'Blank: the school''s default language.'
+          oneOf:
+          - type: string
+            default: ''
+            pattern: ^[a-z]{2,3}(?:-[A-Z]{2})?$
+            maxLength: 10
+          - type: string
+            maxLength: 0
+        instructions:
+          type: string
+          description: What the wording should say. Sent to the AI provider, so leave
+            out names.
+          maxLength: 1000
+      required:
+      - category
+      - instructions
+      - subject_type
+    TemplateDraftResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TemplateDraft'
+        meta:
+          $ref: '#/components/schemas/TemplateDraftMeta'
+      required:
+      - data
+      - meta
     TemplateHeader:
       type: object
       properties:
