@@ -37765,7 +37765,7 @@ components:
           description: Blank without a category.
         campus:
           type: string
-        completed_repairs:
+        completed_work:
           type: integer
           description: Maintenance of any type finished in the period.
         cost:
@@ -37785,7 +37785,7 @@ components:
       - asset_tag
       - campus
       - category
-      - completed_repairs
+      - completed_work
       - cost
       - days_out_of_service
       - name

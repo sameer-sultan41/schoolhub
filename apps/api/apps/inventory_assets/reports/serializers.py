@@ -150,7 +150,7 @@ class MaintenanceCostRowSerializer(serializers.Serializer):
     name = serializers.CharField()
     category = serializers.CharField(help_text="Blank without a category.")
     campus = serializers.CharField()
-    completed_repairs = serializers.IntegerField(
+    completed_work = serializers.IntegerField(
         help_text="Maintenance of any type finished in the period."
     )
     cost = _money()

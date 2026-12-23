@@ -51,7 +51,7 @@ def build(
         .order_by()
         .values("asset_id")
         .annotate(
-            repairs=Count("pk"),
+            work_count=Count("pk"),
             cost_total=COST_TOTAL,
             tax_total=Sum("tax_amount", default=ZERO),
         )
@@ -61,14 +61,14 @@ def build(
         "asset_id", "out_from", "out_until"
     ):
         spans[asset_id].append((max(out_from, start) if start else out_from, min(out_until, end)))
-    nothing: dict[str, Any] = {"repairs": 0, "cost_total": ZERO, "tax_total": ZERO}
+    nothing: dict[str, Any] = {"work_count": 0, "cost_total": ZERO, "tax_total": ZERO}
     return [
         {
             "asset_tag": asset.asset_tag,
             "name": asset.name,
             "category": asset.asset_category.name if asset.asset_category else "",
             "campus": asset.campus.name,
-            "completed_repairs": done.get(asset.pk, nothing)["repairs"],
+            "completed_work": done.get(asset.pk, nothing)["work_count"],
             "cost": done.get(asset.pk, nothing)["cost_total"],
             "tax": done.get(asset.pk, nothing)["tax_total"],
             "days_out_of_service": elapsed_days(time_covered(spans[asset.pk])),

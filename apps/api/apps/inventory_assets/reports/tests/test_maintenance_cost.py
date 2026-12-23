@@ -48,7 +48,7 @@ class MaintenanceCostReportTests(ReportTestCase):
 
         body = self.report(MAINTENANCE_COST, **JUNE)
 
-        columns = ("asset_tag", "completed_repairs", "cost", "tax", "days_out_of_service")
+        columns = ("asset_tag", "completed_work", "cost", "tax", "days_out_of_service")
         self.assertEqual(
             [tuple(row[column] for column in columns) for row in body["data"]],
             [
@@ -105,6 +105,6 @@ class MaintenanceCostReportTests(ReportTestCase):
             self.repaired(name, moment, moment)
 
         self.assertEqual(
-            self.columns(MAINTENANCE_COST, "asset_tag", "completed_repairs", **EDGE_DAY),
+            self.columns(MAINTENANCE_COST, "asset_tag", "completed_work", **EDGE_DAY),
             [("first moment", 1), ("last second", 1)],
         )

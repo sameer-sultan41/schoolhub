@@ -17477,7 +17477,7 @@ export interface components {
             category: string;
             campus: string;
             /** @description Maintenance of any type finished in the period. */
-            completed_repairs: number;
+            completed_work: number;
             /** Format: decimal */
             cost: string;
             /** Format: decimal */
