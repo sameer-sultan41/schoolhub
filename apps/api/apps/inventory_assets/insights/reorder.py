@@ -9,7 +9,6 @@ from django.db.models import (
     BooleanField,
     Case,
     DateField,
-    DecimalField,
     DurationField,
     ExpressionWrapper,
     F,
@@ -17,7 +16,6 @@ from django.db.models import (
     OuterRef,
     Q,
     QuerySet,
-    Subquery,
     Sum,
     Value,
     When,
@@ -32,6 +30,7 @@ from django.db.models.functions import (
     TruncDate,
 )
 
+from apps.inventory_assets.insights.expressions import decimal_output, per_row
 from apps.inventory_assets.models import (
     OPEN_STATUSES,
     PurchaseOrderItem,
@@ -68,14 +67,16 @@ def with_reorder_figures(
         .select_related("campus")
         # A subquery each: joining movements and order lines would multiply the sums.
         .annotate(
-            first_moved_at=_per_item(movements, Min("moved_at")),
+            first_moved_at=per_row(movements, "stock_item", Min("moved_at")),
             net_use=Greatest(
-                Coalesce(_per_item(used, NET_QUANTITY), _zero()), _zero(), output_field=_quantity()
+                Coalesce(per_row(used, "stock_item", NET_QUANTITY), _zero()),
+                _zero(),
+                output_field=decimal_output(),
             ),
             on_order=Coalesce(
-                _per_item(open_lines, Sum(F("quantity") - F("received_quantity"))),
+                per_row(open_lines, "stock_item", Sum(F("quantity") - F("received_quantity"))),
                 _zero(),
-                output_field=_quantity(),
+                output_field=decimal_output(),
             ),
         )
         .annotate(
@@ -105,18 +106,13 @@ def with_reorder_figures(
                         - F("current_quantity")
                         - F("on_order"),
                         _zero(),
-                        output_field=_quantity(),
+                        output_field=decimal_output(),
                     )
                 ),
             ),
         )
         .order_by("insufficient_history", F("days_until_empty").asc(nulls_last=True), "name", "id")
     )
-
-
-def _per_item(rows: QuerySet[Any], figure: Any) -> Subquery:
-    # `order_by()` drops the default ordering, which would split the group.
-    return Subquery(rows.order_by().values("stock_item").annotate(figure=figure).values("figure"))
 
 
 def _days_since(field: str, today: datetime.date, window: InventoryReportFilters) -> ExtractDay:
@@ -127,12 +123,8 @@ def _days_since(field: str, today: datetime.date, window: InventoryReportFilters
 
 
 def _when(condition: Q, value: Any) -> Case:
-    return Case(When(condition, then=value), output_field=_quantity())
-
-
-def _quantity() -> DecimalField:
-    return DecimalField(max_digits=18, decimal_places=2)
+    return Case(When(condition, then=value), output_field=decimal_output())
 
 
 def _zero() -> Value:
-    return Value(ZERO, output_field=_quantity())
+    return Value(ZERO, output_field=decimal_output())

@@ -10,19 +10,18 @@ from typing import Any
 from django.db.models import (
     BooleanField,
     Count,
-    DecimalField,
     ExpressionWrapper,
     F,
     IntegerField,
     OuterRef,
     Q,
     QuerySet,
-    Subquery,
     TextChoices,
     Value,
 )
 from django.db.models.functions import Coalesce, NullIf
 
+from apps.inventory_assets.insights.expressions import decimal_output, per_row
 from apps.inventory_assets.models import GONE_ASSET_STATUSES, Asset, MaintenanceType
 from apps.inventory_assets.reports.filters import InventoryReportFilters
 from apps.inventory_assets.reports.maintenance_cost import COST_TOTAL, completed_in_period
@@ -54,9 +53,11 @@ def with_repair_figures(
         assets.exclude(status__in=GONE_ASSET_STATUSES)
         .select_related("campus")
         .annotate(
-            repair_count=Coalesce(_per_asset(repairs, Count("pk")), 0, output_field=IntegerField()),
+            repair_count=Coalesce(
+                per_row(repairs, "asset", Count("pk")), 0, output_field=IntegerField()
+            ),
             repair_cost=Coalesce(
-                _per_asset(repairs, COST_TOTAL), Value(ZERO), output_field=_money()
+                per_row(repairs, "asset", COST_TOTAL), Value(ZERO), output_field=decimal_output()
             ),
         )
         .annotate(
@@ -65,7 +66,8 @@ def with_repair_figures(
                 Q(purchase_cost__gt=0, repair_cost__gt=F("purchase_cost") * MAX_COST_RATIO)
             ),
             repair_cost_ratio=ExpressionWrapper(
-                F("repair_cost") / NullIf(F("purchase_cost"), Value(ZERO)), output_field=_money()
+                F("repair_cost") / NullIf(F("purchase_cost"), Value(ZERO)),
+                output_field=decimal_output(),
             ),
         )
         .filter(Q(repaired_often=True) | Q(repairs_cost_much=True))
@@ -89,14 +91,5 @@ def months_before(day: datetime.date, months: int) -> datetime.date:
     return datetime.date(year, month + 1, min(day.day, last))
 
 
-def _per_asset(rows: QuerySet[Any], figure: Any) -> Subquery:
-    # `order_by()` drops the default ordering, which would split the group.
-    return Subquery(rows.order_by().values("asset").annotate(figure=figure).values("figure"))
-
-
 def _is(condition: Q) -> ExpressionWrapper:
     return ExpressionWrapper(condition, output_field=BooleanField())
-
-
-def _money() -> DecimalField:
-    return DecimalField(max_digits=18, decimal_places=2)
