@@ -8,6 +8,7 @@ from unittest import mock
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
+from apps.inventory_assets.models import AssetStatus
 from apps.inventory_assets.reports import services
 from apps.inventory_assets.reports.tests.base import (
     EXPORT,
@@ -19,10 +20,15 @@ from apps.inventory_assets.reports.tests.base import (
 from apps.inventory_assets.tests.factories import (
     UserFactory,
     asset,
+    asset_category,
+    assignment,
     authenticate,
     campus,
     disable_feature,
+    room,
+    supplier,
 )
+from apps.school_organization.models import Campus
 from apps.school_organization.tests.factories import grant_default_role
 
 PERIOD_KINDS = (
@@ -130,21 +136,34 @@ class ReportEndpointTests(ReportTestCase):
 
 
 class ReportQueryCountTests(ReportTestCase):
-    def queries(self, kind: str, *, rows: int) -> int:
+    def fill(self, place: Campus, label: str) -> None:
+        """One row for every report, and a second in the register for an asset held by a room."""
+        fill_campus(self.tenant, place, label)
+        held = asset(
+            self.tenant,
+            campus=place,
+            asset_category=asset_category(self.tenant),
+            supplier=supplier(self.tenant),
+            status=AssetStatus.ASSIGNED,
+        )
+        assignment(self.tenant, asset=held, room=room(self.tenant, campus=place))
+
+    def queries(self, kind: str, *, campuses: int) -> int:
+        rows = campuses * 2 if kind == services.ASSET_REGISTER else campuses
         with CaptureQueriesContext(connection) as captured:
             body = self.report(kind)
         self.assertEqual(body["meta"]["row_count"], rows)
         return len(captured)
 
     def test_report_query_count_is_constant(self) -> None:
-        fill_campus(self.tenant, self.campus, "First")
+        self.fill(self.campus, "First")
         # The first request of a session also fills the permission and feature caches.
         self.report(services.ASSET_REGISTER)
-        with_one = {kind: self.queries(kind, rows=1) for kind in KINDS}
+        with_one = {kind: self.queries(kind, campuses=1) for kind in KINDS}
 
         for label in ("Second", "Third", "Fourth"):
-            fill_campus(self.tenant, campus(self.tenant), label)
-        with_four = {kind: self.queries(kind, rows=4) for kind in KINDS}
+            self.fill(campus(self.tenant), label)
+        with_four = {kind: self.queries(kind, campuses=4) for kind in KINDS}
 
         self.assertEqual(with_four, with_one)
         # The relations a query per row would come from are there to be read.
