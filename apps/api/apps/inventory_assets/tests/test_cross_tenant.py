@@ -12,7 +12,15 @@ from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 
-from apps.inventory_assets.models import Asset, AssetStatus, PurchaseOrder, StockAudit
+from apps.inventory_assets.models import (
+    Asset,
+    AssetStatus,
+    PurchaseOrder,
+    PurchaseReceipt,
+    PurchaseReceiptItem,
+    StockAudit,
+)
+from apps.inventory_assets.purchase_orders.services.receiving import UNKNOWN_LINE
 from apps.inventory_assets.settings.services import PO_APPROVE_KEY
 from apps.inventory_assets.tests.base import (
     ASSET_ASSIGNMENTS_URL,
@@ -603,6 +611,7 @@ class StockCrossTenantTests(StockTestCase):
             ("reject", "pending_approval", {"decision_note": "No"}),
             ("order", "approved", {}),
             ("cancel", "ordered", {"cancel_reason": "No"}),
+            ("close", "partially_received", {"closed_short_reason": "No"}),
         )
         for action, status, body in cases:
             with self.subTest(action):
@@ -614,6 +623,69 @@ class StockCrossTenantTests(StockTestCase):
                 with tenant_context(self.other.id):
                     theirs.refresh_from_db()
                 self.assertEqual(theirs.status, status)
+
+    def test_the_other_schools_purchase_orders_cannot_be_received(self) -> None:
+        placed = {"status": "ordered", "order_date": self.tenant.local_date()}
+        mine = purchase_order(self.tenant, lines=[{"stock_item": self.mine}], **placed)
+        theirs = purchase_order(self.other, lines=[{"stock_item": self.theirs}], **placed)
+        with tenant_context(self.other.id):
+            their_line = theirs.lines.get()
+        with tenant_context(self.tenant.id):
+            my_line = mine.lines.get()
+
+        def receive(row, line):
+            body = {
+                "received_on": str(self.tenant.local_date()),
+                "lines": [{"id": str(line.pk), "quantity": "1"}],
+            }
+            return self.send(f"{PURCHASE_ORDERS_URL}/{row.pk}:receive", body)
+
+        self.assertEqual(receive(theirs, their_line).status_code, 404)
+        self.assert_says(receive(mine, their_line), lines__0__id=UNKNOWN_LINE)
+        with tenant_context(self.other.id):
+            their_line.refresh_from_db()
+            self.theirs.refresh_from_db()
+            self.assertEqual(theirs.receipts.count(), 0)
+        self.assertEqual((their_line.received_quantity, self.theirs.current_quantity), (0, 10))
+
+        response = receive(mine, my_line)
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_the_other_schools_receipts_and_purchases_are_not_shown(self) -> None:
+        orders = {}
+        for tenant, item in ((self.tenant, self.mine), (self.other, self.theirs)):
+            row = purchase_order(tenant, lines=[{"stock_item": item}], status="partially_received")
+            with tenant_context(tenant.id):
+                receipt = PurchaseReceipt.objects.create(
+                    tenant=tenant,
+                    purchase_order=row,
+                    received_on=tenant.local_date(),
+                    idempotency_key="same in both schools",
+                    received_by=self.user.pk,
+                )
+                PurchaseReceiptItem.objects.create(
+                    tenant=tenant,
+                    purchase_receipt=receipt,
+                    purchase_order_item=row.lines.get(),
+                    quantity=1,
+                )
+            orders[tenant] = row
+        cases = (
+            (
+                f"{PURCHASE_ORDERS_URL}/{orders[self.other].pk}/receipts",
+                f"{PURCHASE_ORDERS_URL}/{orders[self.tenant].pk}/receipts",
+            ),
+            (
+                f"{STOCK_ITEMS_URL}/{self.theirs.pk}/purchase-history",
+                f"{STOCK_ITEMS_URL}/{self.mine.pk}/purchase-history",
+            ),
+        )
+        for theirs, mine in cases:
+            with self.subTest(theirs):
+                self.assertEqual(self.client.get(theirs).status_code, 404)
+                response = self.client.get(mine)
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertEqual(len(response.json()["data"]), 1)
 
     def test_a_purchase_order_cannot_name_the_other_schools_records(self) -> None:
         header = {

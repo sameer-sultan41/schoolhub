@@ -5,10 +5,9 @@ from __future__ import annotations
 import logging
 import uuid
 from decimal import Decimal
-from typing import Any
 
 from django.db import transaction
-from django.db.models import QuerySet, prefetch_related_objects
+from django.db.models import QuerySet
 from django.utils import timezone
 
 from apps.inventory_assets.models import PurchaseOrder, PurchaseOrderStatus
@@ -17,8 +16,9 @@ from apps.inventory_assets.notifications import PO_APPROVAL_REQUEST, PO_DECISION
 from apps.inventory_assets.purchase_orders.services.drafts import (
     OrderUpdate,
     assert_order_usable,
+    assert_status,
+    change_order,
     lock_order,
-    order_lines,
 )
 from apps.inventory_assets.services import resolve_supplier
 from apps.inventory_assets.settings.services import (
@@ -66,7 +66,7 @@ def submit_order(
 ) -> OrderUpdate:
     """Send a draft for approval, or approve it at once when its total is within the limit."""
     order = lock_order(orders, order_id)
-    _assert_status(order, PurchaseOrderStatus.DRAFT, refusal=SUBMIT_NOT_DRAFT)
+    assert_status(order, PurchaseOrderStatus.DRAFT, refusal=SUBMIT_NOT_DRAFT)
     if not order.lines.exists():
         raise DomainRuleViolation({"lines": NO_LINES})
     assert_order_usable(order, user=user)
@@ -76,7 +76,7 @@ def submit_order(
     config = inventory_settings()
     # A limit of 0 switches auto-approval off, also for an order that costs nothing.
     if 0 < config.po_auto_approve_limit >= order.total_amount:
-        update = _change(
+        update = change_order(
             order,
             user,
             status=PurchaseOrderStatus.APPROVED,
@@ -90,7 +90,7 @@ def submit_order(
     if config.po_approval_tiers_malformed:
         raise DomainRuleViolation({"approval_tier": TIERS_MALFORMED})
     tier = matching_tier(order.total_amount, config)
-    update = _change(
+    update = change_order(
         order,
         user,
         status=PurchaseOrderStatus.PENDING_APPROVAL,
@@ -114,13 +114,13 @@ def approve_order(
     orders: QuerySet[PurchaseOrder], order_id: uuid.UUID, *, user: RbacUser
 ) -> OrderUpdate:
     order = lock_order(orders, order_id)
-    _assert_status(order, PurchaseOrderStatus.PENDING_APPROVAL, refusal=NOT_PENDING)
+    assert_status(order, PurchaseOrderStatus.PENDING_APPROVAL, refusal=NOT_PENDING)
     if order.approval_tier is not None and tier_from(order.approval_tier) is None:
         raise DomainRuleViolation({"approval_tier": ORDER_TIER_MALFORMED})
     _assert_not_own(order, user)
     if user.pk not in eligible_approvers(order):
         raise DomainRuleViolation({"approved_by": NOT_IN_TIER})
-    update = _change(
+    update = change_order(
         order,
         user,
         status=PurchaseOrderStatus.APPROVED,
@@ -141,10 +141,10 @@ def reject_order(
     is also the way out when the tier's role was deleted.
     """
     order = lock_order(orders, order_id)
-    _assert_status(order, PurchaseOrderStatus.PENDING_APPROVAL, refusal=NOT_PENDING)
+    assert_status(order, PurchaseOrderStatus.PENDING_APPROVAL, refusal=NOT_PENDING)
     _assert_not_own(order, user)
     told = _parties(order)
-    update = _change(
+    update = change_order(
         order,
         user,
         status=PurchaseOrderStatus.DRAFT,
@@ -163,9 +163,9 @@ def place_order(
 ) -> OrderUpdate:
     """Record that an approved order was sent to its supplier, today in the school's zone."""
     order = lock_order(orders, order_id)
-    _assert_status(order, PurchaseOrderStatus.APPROVED, refusal=NOT_APPROVED)
+    assert_status(order, PurchaseOrderStatus.APPROVED, refusal=NOT_APPROVED)
     resolve_supplier(tenant_id=order.tenant_id, supplier_id=order.supplier_id)
-    return _change(
+    return change_order(
         order,
         user,
         status=PurchaseOrderStatus.ORDERED,
@@ -180,8 +180,8 @@ def cancel_order(
 ) -> OrderUpdate:
     """Cancel an order nothing was received for; its submission and approval stay on it."""
     order = lock_order(orders, order_id)
-    _assert_status(order, *CANCELABLE, refusal=NOT_CANCELABLE)
-    return _change(order, user, status=PurchaseOrderStatus.CANCELED, cancel_reason=reason)
+    assert_status(order, *CANCELABLE, refusal=NOT_CANCELABLE)
+    return change_order(order, user, status=PurchaseOrderStatus.CANCELED, cancel_reason=reason)
 
 
 def matching_tier(total: Decimal, settings: InventorySettings) -> ApprovalTier | None:
@@ -214,25 +214,9 @@ def _parties(order: PurchaseOrder) -> list[uuid.UUID]:
     return list(dict.fromkeys(user_id for user_id in people if user_id is not None))
 
 
-def _assert_status(order: PurchaseOrder, *allowed: PurchaseOrderStatus, refusal: str) -> None:
-    if order.status not in allowed:
-        raise DomainRuleViolation({"status": refusal})
-
-
 def _assert_not_own(order: PurchaseOrder, user: RbacUser) -> None:
     if user.pk in _parties(order):
         raise DomainRuleViolation({"approved_by": OWN_ORDER})
-
-
-def _change(order: PurchaseOrder, user: RbacUser, **values: Any) -> OrderUpdate:
-    before = {field: getattr(order, field) for field in values}
-    after = {field: value for field, value in values.items() if value != before[field]}
-    for field, value in after.items():
-        setattr(order, field, value)
-    order.updated_by = user.pk
-    order.save(update_fields=[*after, "updated_by", "updated_at"])
-    prefetch_related_objects([order], order_lines())
-    return OrderUpdate(order, {field: before[field] for field in after}, after)
 
 
 def _notify_decision(

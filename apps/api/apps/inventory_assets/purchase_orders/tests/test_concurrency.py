@@ -1,12 +1,20 @@
-"""Drafts written while another connection holds an uncommitted change (L30)."""
+"""Orders written while another connection holds an uncommitted change (L30)."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from decimal import Decimal
 
-from apps.inventory_assets.models import PurchaseOrder, PurchaseOrderStatus
+from apps.inventory_assets.models import (
+    PurchaseOrder,
+    PurchaseOrderStatus,
+    PurchaseReceipt,
+    StockItem,
+)
 from apps.inventory_assets.purchase_orders.services.approval import NOT_PENDING, approve_order
 from apps.inventory_assets.purchase_orders.services.drafts import NOT_DRAFT, create_draft
+from apps.inventory_assets.purchase_orders.services.receiving import ReceivedLine, receive_order
+from apps.inventory_assets.stock_movements.services import lock_items
 from apps.inventory_assets.tests.base import PURCHASE_ORDERS_URL
 from apps.inventory_assets.tests.concurrency import InventoryConcurrencyTestCase
 from apps.inventory_assets.tests.factories import (
@@ -15,6 +23,7 @@ from apps.inventory_assets.tests.factories import (
     grant,
     order_state,
     purchase_order,
+    stock_item,
     supplier,
 )
 from core.notifications.models import Notification
@@ -88,3 +97,97 @@ class PurchaseOrderRaceTests(InventoryConcurrencyTestCase):
             told = Notification.objects.filter(event_key="inventory.po-decision")
             self.assertEqual([notice.user_id for notice in told], [buyer.pk])
         self.assertEqual((row.status, row.approved_by), ("approved", first.pk))
+
+
+class ReceivingRaceTests(InventoryConcurrencyTestCase):
+    keys = ("inventory.purchase-order.view", "inventory.purchase-order.receive")
+
+    def setUp(self) -> None:
+        super().setUp()
+        with tenant_atomic(self.tenant.id):
+            self.row = self.place()
+
+    def place(self, *items: StockItem) -> PurchaseOrder:
+        """A placed order for 10 of each item, or of one new item; inside a transaction."""
+        lines = [{"stock_item": item} for item in items] or None
+        return purchase_order(
+            self.tenant,
+            lines=lines,
+            status=PurchaseOrderStatus.ORDERED,
+            order_date=self.tenant.local_date(),
+        )
+
+    def receive_first(self, row: PurchaseOrder, quantity: int, key: str) -> Callable[[], None]:
+        def receive() -> None:
+            receive_order(
+                PurchaseOrder.objects.all(),
+                row.pk,
+                received_on=self.tenant.local_date(),
+                delivery_note_no="",
+                lines=[ReceivedLine(line.pk, Decimal(quantity)) for line in row.lines.all()],
+                request_key=key,
+                user=self.user,
+            )
+
+        return receive
+
+    def receive_during(
+        self, change: Callable[[], None], row: PurchaseOrder, quantity: int, key: str, **options
+    ):
+        with tenant_atomic(self.tenant.id):
+            lines = [{"id": str(line.pk), "quantity": str(quantity)} for line in row.lines.all()]
+        body = {"received_on": str(self.tenant.local_date()), "lines": lines}
+        url = f"{PURCHASE_ORDERS_URL}/{row.pk}:receive"
+        return self.post_during(change, url, body, HTTP_IDEMPOTENCY_KEY=key, **options)
+
+    def assert_received(self, row: PurchaseOrder, quantity: int, *, receipts: int) -> None:
+        """On the order line, in the store and in the number of receipts."""
+        with tenant_atomic(self.tenant.id):
+            line = row.lines.select_related("stock_item").get()
+            self.assertEqual(line.received_quantity, quantity)
+            self.assertEqual(line.stock_item.current_quantity, quantity)
+            self.assertEqual(row.receipts.count(), receipts)
+
+    def test_same_key_on_two_connections_receives_3_of_10_once(self) -> None:
+        first = self.receive_first(self.row, 3, "delivery-1")
+
+        response = self.receive_during(first, self.row, 3, "delivery-1")
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assert_received(self.row, 3, receipts=1)
+        with tenant_atomic(self.tenant.id):
+            receipt = PurchaseReceipt.objects.get()
+        self.assertEqual(response.json()["data"]["id"], str(receipt.pk))
+
+    def test_different_keys_in_parallel_cannot_exceed_ordered(self) -> None:
+        first = self.receive_first(self.row, 6, "delivery-1")
+
+        response = self.receive_during(first, self.row, 6, "delivery-2")
+
+        self.assert_says(response, "lines.0.quantity", "Only 4.00 left to receive.")
+        self.assert_received(self.row, 6, receipts=1)
+
+    def test_the_same_key_on_two_orders_at_once_is_refused_for_the_second(self) -> None:
+        with tenant_atomic(self.tenant.id):
+            other = self.place()
+
+        response = self.receive_during(self.receive_first(self.row, 3, "k"), other, 3, "k")
+
+        self.assertEqual(response.status_code, 422, response.content)
+        self.assertEqual(response.json()["error"]["code"], "idempotency_key_reused")
+        self.assert_received(self.row, 3, receipts=1)
+        self.assert_received(other, 0, receipts=0)
+
+    def test_stock_items_are_locked_by_id_whatever_the_order_of_the_lines(self) -> None:
+        with tenant_atomic(self.tenant.id):
+            place = campus(self.tenant)
+            items = [stock_item(self.tenant, campus=place) for _ in range(2)]
+            low, high = sorted(items, key=lambda item: item.pk)
+            row = self.place(high, low)
+
+        # A request that already held `high` while waiting for `low` would deadlock here.
+        response = self.receive_during(
+            lambda: lock_items(low.pk), row, 1, "k", then=lambda: lock_items(high.pk)
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)

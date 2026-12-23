@@ -2946,8 +2946,10 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Declining a stock request without an approver.** While a school has approval off, a store keeper
   cannot decline a request. An approver can reject it, or the requester can cancel it.
 - **Closing a partly issued stock request.** One that nobody will complete stays `partially_issued`.
-  Purchase orders will have `closed_short` for the same case. An approved request whose requester
+  Purchase orders have `closed_short` for the same case. An approved request whose requester
   has left is stuck the same way: nothing can be issued to them, and only they could cancel it.
+- **Correcting a purchase receipt.** A receipt cannot be changed or reversed. A wrong quantity is put
+  right with a stock adjustment or an asset disposal, and the order keeps the quantity as received.
 - **The audit variance report.** `GET /stock-audits` and its items carry the differences; the
   shrinkage trend and the export come with the module's reports.
 - **Other pending adjustments on the approver's screen.** An adjustment requested between a count

@@ -102,13 +102,18 @@ registry.register(
 registry.register("inventory.purchase-order.create", "Draft purchase orders.", ("store_keeper",))
 registry.register(
     "inventory.purchase-order.update",
-    "Edit draft purchase orders, submit them, place approved ones and cancel.",
+    "Edit draft purchase orders, submit them, place approved ones, cancel and close short.",
     ("store_keeper",),
 )
 registry.register(
     "inventory.purchase-order.approve",
     "Approve or reject submitted purchase orders.",
     ("school_admin", "school_owner"),
+)
+registry.register(
+    "inventory.purchase-order.receive",
+    "Record the goods received on a purchase order.",
+    ("store_keeper",),
 )
 
 # Only ever the caller's own items, whatever scope the role is given.

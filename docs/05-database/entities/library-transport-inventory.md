@@ -423,7 +423,7 @@ Procurement headers with threshold-based approval and receiving lifecycle. Built
 CHECKs tie the columns to `status`: a `draft` has no submission, and every other status except `canceled` has one; an approval is there from `approved` on, by a person or `auto_approved`; `order_date` and `ordered_at` are there from `ordered` on. A `canceled` order keeps what it had reached.
 
 Indexes: UNIQUE `(tenant_id, upper(po_no))`; `(tenant_id, supplier_id, status)`; `(tenant_id, campus_id, status)`.
-Relationships: N:1 `suppliers`, `campuses`, finance `expense_categories`; 1:N `purchase_order_items`, `assets` (created on receipt); planned 1:N `purchase_receipts`, `purchase_invoices`.
+Relationships: N:1 `suppliers`, `campuses`, finance `expense_categories`; 1:N `purchase_order_items`, `assets` (created on receipt), `purchase_receipts`; planned 1:N `purchase_invoices`.
 
 ### purchase_order_items
 
@@ -444,34 +444,34 @@ Line items on a purchase order: more of a stock item, or new assets of a categor
 
 CHECK `purchase_order_items_type_fields` ties `stock_item_id`, `asset_category_id` and `description` to `item_type`.
 Indexes: UNIQUE `(tenant_id, purchase_order_id, line_no)`; partial UNIQUE `(tenant_id, purchase_order_id, stock_item_id)` where `stock_item_id` is set; `(tenant_id, stock_item_id)`.
-Relationships: N:1 `purchase_orders`, `stock_items`, `asset_categories`; 1:N `stock_movements` (receipts).
+Relationships: N:1 `purchase_orders`, `stock_items`, `asset_categories`; 1:N `stock_movements`, `purchase_receipt_items`.
 
 ### purchase_receipts
 
-**Planned.** One delivery received against a purchase order. Append-only.
+One delivery received against a purchase order. Append-only: the database refuses updates and deletes, and there is no `updated_at`, `updated_by` or `deleted_at`.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | purchase_order_id | uuid | NO | — | FK → `purchase_orders.id` |
-| received_on | date | NO | — | |
-| delivery_note_no | varchar(50) | YES | — | The supplier's delivery note |
-| idempotency_key | varchar(255) | NO | — | Makes a repeated request record one receipt |
-| received_by | uuid | NO | — | FK → `users.id` |
+| received_on | date | NO | — | Not before the order date, nor after the school's today |
+| delivery_note_no | varchar(50) | NO | `''` | The supplier's delivery note |
+| idempotency_key | varchar(64) | NO | — | Makes a repeated request record one receipt |
+| received_by | uuid | NO | — | `users.id`, without a foreign key |
 
 Indexes: UNIQUE `(tenant_id, idempotency_key)`; `(tenant_id, purchase_order_id)`.
 Relationships: N:1 `purchase_orders`; 1:N `purchase_receipt_items`.
 
 ### purchase_receipt_items
 
-**Planned.** Quantity received on one order line. Append-only.
+Quantity received on one order line. Append-only, like its receipt.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | purchase_receipt_id | uuid | NO | — | FK → `purchase_receipts.id` |
 | purchase_order_item_id | uuid | NO | — | FK → `purchase_order_items.id` |
-| quantity | numeric(12,2) | NO | — | > 0 |
+| quantity | numeric(12,2) | NO | — | CHECK > 0 |
 
-Indexes: `(tenant_id, purchase_receipt_id)`.
+Indexes: UNIQUE `(tenant_id, purchase_receipt_id, purchase_order_item_id)`.
 Relationships: N:1 `purchase_receipts`, `purchase_order_items`.
 
 ### purchase_invoices

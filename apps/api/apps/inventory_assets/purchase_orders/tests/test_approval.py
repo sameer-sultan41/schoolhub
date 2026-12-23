@@ -20,7 +20,7 @@ from apps.inventory_assets.models import (
 )
 from apps.inventory_assets.models import PurchaseOrderStatus as Status
 from apps.inventory_assets.purchase_orders.services import approval
-from apps.inventory_assets.purchase_orders.tests.test_endpoints import (
+from apps.inventory_assets.purchase_orders.tests.base import (
     APPROVE,
     CREATE,
     UNKNOWN_ITEM,

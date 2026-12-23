@@ -17259,6 +17259,54 @@ paths:
         '422':
           description: No longer a draft, a supplier, campus, category or line that
             cannot be used, or a total that is too large.
+  /api/v1/purchase-orders/{id}/receipts:
+    get:
+      operationId: purchase_orders_receipts_list
+      description: The deliveries of the order in the URL, newest first.
+      summary: List the receipts of a purchase order
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: The purchase order.
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - purchase-orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPurchaseReceiptList'
+          description: ''
   /api/v1/purchase-orders/{id}:approve:
     post:
       operationId: purchase_orders_:approve_create
@@ -17324,6 +17372,43 @@ paths:
           description: ''
         '422':
           description: Something was already received, or the order is closed or canceled.
+  /api/v1/purchase-orders/{id}:close:
+    post:
+      operationId: purchase_orders_:close_create
+      description: '`POST /purchase-orders/{id}:close` — the rest will not arrive.'
+      summary: Close a partially received purchase order
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchase-orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderClose'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderClose'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderClose'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+          description: ''
+        '422':
+          description: Nothing was received yet, or the order is over.
   /api/v1/purchase-orders/{id}:order:
     post:
       operationId: purchase_orders_:order_create
@@ -17349,6 +17434,54 @@ paths:
           description: ''
         '422':
           description: Not approved, or the supplier is no longer active.
+  /api/v1/purchase-orders/{id}:receive:
+    post:
+      operationId: purchase_orders_:receive_create
+      description: '`POST /purchase-orders/{id}:receive` — posts the stock and registers
+        the assets.'
+      summary: Receive goods on a purchase order
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A retry with the same key and body returns the first answer and
+          posts nothing.
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchase-orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseReceive'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseReceive'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseReceive'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseReceipt'
+          description: ''
+        '422':
+          description: Not placed or no longer open, a date before the order or in
+            the future, a line that is not on the order, is listed twice or exceeds
+            what is left, a stock item that is no longer active, or a key used for
+            something else. Nothing is received.
   /api/v1/purchase-orders/{id}:reject:
     post:
       operationId: purchase_orders_:reject_create
@@ -22921,6 +23054,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StockItem'
+          description: ''
+  /api/v1/stock-items/{id}/purchase-history:
+    get:
+      operationId: stock_items_purchase_history_list
+      description: What was received of the item in the URL, from whom and at which
+        price, newest first.
+      summary: List the purchases of a stock item
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: The stock item.
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - stock-items
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPurchaseHistoryList'
           description: ''
   /api/v1/stock-movements:
     get:
@@ -39208,6 +39390,27 @@ components:
                   type: integer
                 total_pages:
                   type: integer
+    PaginatedPurchaseHistoryList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseHistory'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedPurchaseOrderListList:
       type: object
       properties:
@@ -39215,6 +39418,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PurchaseOrderList'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedPurchaseReceiptList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseReceipt'
         meta:
           type: object
           properties:
@@ -45878,6 +46102,50 @@ components:
           maxLength: 500
       required:
       - reason
+    PurchaseHistory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        received_on:
+          type: string
+          format: date
+          readOnly: true
+        supplier_id:
+          type: string
+          format: uuid
+          readOnly: true
+        supplier_name:
+          type: string
+          readOnly: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        purchase_order_id:
+          type: string
+          format: uuid
+          readOnly: true
+        po_no:
+          type: string
+          readOnly: true
+      required:
+      - id
+      - po_no
+      - purchase_order_id
+      - quantity
+      - received_on
+      - supplier_id
+      - supplier_name
+      - unit_price
     PurchaseOrder:
       type: object
       properties:
@@ -46037,6 +46305,14 @@ components:
           maxLength: 500
       required:
       - cancel_reason
+    PurchaseOrderClose:
+      type: object
+      properties:
+        closed_short_reason:
+          type: string
+          maxLength: 500
+      required:
+      - closed_short_reason
     PurchaseOrderCreate:
       type: object
       properties:
@@ -46267,6 +46543,123 @@ components:
         * `received` - Received
         * `closed_short` - Closed short
         * `canceled` - Canceled
+    PurchaseReceipt:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        purchase_order_id:
+          type: string
+          format: uuid
+          readOnly: true
+        received_on:
+          type: string
+          format: date
+          readOnly: true
+        delivery_note_no:
+          type: string
+          readOnly: true
+          description: The supplier's delivery note.
+        received_by:
+          type: string
+          format: uuid
+          readOnly: true
+          description: users(id).
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseReceiptItem'
+          readOnly: true
+      required:
+      - created_at
+      - delivery_note_no
+      - id
+      - lines
+      - purchase_order_id
+      - received_by
+      - received_on
+    PurchaseReceiptItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        purchase_order_item_id:
+          type: string
+          format: uuid
+          readOnly: true
+        line_no:
+          type: integer
+          readOnly: true
+        item_type:
+          allOf:
+          - $ref: '#/components/schemas/PurchaseOrderItemTypeEnum'
+          readOnly: true
+        stock_item_name:
+          type: string
+          readOnly: true
+          nullable: true
+        unit:
+          type: string
+          readOnly: true
+          nullable: true
+        description:
+          type: string
+          readOnly: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - description
+      - id
+      - item_type
+      - line_no
+      - purchase_order_item_id
+      - quantity
+      - stock_item_name
+      - unit
+    PurchaseReceive:
+      type: object
+      properties:
+        received_on:
+          type: string
+          format: date
+          description: From the day the order was placed to the school's today.
+        delivery_note_no:
+          type: string
+          default: ''
+          maxLength: 50
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseReceiveLine'
+      required:
+      - lines
+      - received_on
+    PurchaseReceiveLine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The order line, listed once.
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: At most what is still to be received; whole on an asset line.
+      required:
+      - id
+      - quantity
     QualificationDetail:
       type: object
       properties:

@@ -8283,6 +8283,26 @@ export interface paths {
         patch: operations["purchase_orders_partial_update"];
         trace?: never;
     };
+    "/api/v1/purchase-orders/{id}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the receipts of a purchase order
+         * @description The deliveries of the order in the URL, newest first.
+         */
+        get: operations["purchase_orders_receipts_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase-orders/{id}:approve": {
         parameters: {
             query?: never;
@@ -8323,6 +8343,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/purchase-orders/{id}:close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a partially received purchase order
+         * @description `POST /purchase-orders/{id}:close` — the rest will not arrive.
+         */
+        post: operations["purchase_orders_:close_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase-orders/{id}:order": {
         parameters: {
             query?: never;
@@ -8337,6 +8377,26 @@ export interface paths {
          * @description `POST /purchase-orders/{id}:order` — sent to the supplier today.
          */
         post: operations["purchase_orders_:order_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive goods on a purchase order
+         * @description `POST /purchase-orders/{id}:receive` — posts the stock and registers the assets.
+         */
+        post: operations["purchase_orders_:receive_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10674,6 +10734,26 @@ export interface paths {
         head?: never;
         /** @description The consumables of each campus. One is deactivated through `status`, never deleted. */
         patch: operations["stock_items_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/stock-items/{id}/purchase-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the purchases of a stock item
+         * @description What was received of the item in the URL, from whom and at which price, newest first.
+         */
+        get: operations["stock_items_purchase_history_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/stock-movements": {
@@ -18182,8 +18262,30 @@ export interface components {
                 };
             };
         };
+        PaginatedPurchaseHistoryList: {
+            data?: components["schemas"]["PurchaseHistory"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedPurchaseOrderListList: {
             data?: components["schemas"]["PurchaseOrderList"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedPurchaseReceiptList: {
+            data?: components["schemas"]["PurchaseReceipt"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -21405,6 +21507,22 @@ export interface components {
         PublicWithdraw: {
             reason: string;
         };
+        PurchaseHistory: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date */
+            readonly received_on: string;
+            /** Format: uuid */
+            readonly supplier_id: string;
+            readonly supplier_name: string;
+            /** Format: decimal */
+            readonly quantity: string;
+            /** Format: decimal */
+            readonly unit_price: string;
+            /** Format: uuid */
+            readonly purchase_order_id: string;
+            readonly po_no: string;
+        };
         PurchaseOrder: {
             /** Format: uuid */
             readonly id: string;
@@ -21461,6 +21579,9 @@ export interface components {
         };
         PurchaseOrderCancel: {
             cancel_reason: string;
+        };
+        PurchaseOrderClose: {
+            closed_short_reason: string;
         };
         PurchaseOrderCreate: {
             /** Format: uuid */
@@ -21558,6 +21679,59 @@ export interface components {
          * @enum {string}
          */
         PurchaseOrderStatusEnum: "draft" | "pending_approval" | "approved" | "ordered" | "partially_received" | "received" | "closed_short" | "canceled";
+        PurchaseReceipt: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly purchase_order_id: string;
+            /** Format: date */
+            readonly received_on: string;
+            /** @description The supplier's delivery note. */
+            readonly delivery_note_no: string;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly received_by: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            readonly lines: components["schemas"]["PurchaseReceiptItem"][];
+        };
+        PurchaseReceiptItem: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly purchase_order_item_id: string;
+            readonly line_no: number;
+            readonly item_type: components["schemas"]["PurchaseOrderItemTypeEnum"];
+            readonly stock_item_name: string | null;
+            readonly unit: string | null;
+            readonly description: string;
+            /** Format: decimal */
+            readonly quantity: string;
+        };
+        PurchaseReceive: {
+            /**
+             * Format: date
+             * @description From the day the order was placed to the school's today.
+             */
+            received_on: string;
+            /** @default  */
+            delivery_note_no: string;
+            lines: components["schemas"]["PurchaseReceiveLine"][];
+        };
+        PurchaseReceiveLine: {
+            /**
+             * Format: uuid
+             * @description The order line, listed once.
+             */
+            id: string;
+            /**
+             * Format: decimal
+             * @description At most what is still to be received; whole on an asset line.
+             */
+            quantity: string;
+        };
         QualificationDetail: {
             /** Format: uuid */
             qualification_id: string;
@@ -37311,6 +37485,37 @@ export interface operations {
             };
         };
     };
+    purchase_orders_receipts_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The purchase order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPurchaseReceiptList"];
+                };
+            };
+        };
+    };
     "purchase_orders_:approve_create": {
         parameters: {
             query?: never;
@@ -37373,6 +37578,40 @@ export interface operations {
             };
         };
     };
+    "purchase_orders_:close_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderClose"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderClose"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderClose"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Nothing was received yet, or the order is over. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "purchase_orders_:order_create": {
         parameters: {
             query?: never;
@@ -37393,6 +37632,43 @@ export interface operations {
                 };
             };
             /** @description Not approved, or the supplier is no longer active. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:receive_create": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A retry with the same key and body returns the first answer and posts nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseReceive"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseReceive"];
+                "multipart/form-data": components["schemas"]["PurchaseReceive"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReceipt"];
+                };
+            };
+            /** @description Not placed or no longer open, a date before the order or in the future, a line that is not on the order, is listed twice or exceeds what is left, a stock item that is no longer active, or a key used for something else. Nothing is received. */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -41125,6 +41401,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockItem"];
+                };
+            };
+        };
+    };
+    stock_items_purchase_history_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The stock item. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPurchaseHistoryList"];
                 };
             };
         };

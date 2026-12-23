@@ -1092,3 +1092,60 @@ class PurchaseOrderItem(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.line_no} {self.item_type} {self.quantity}"
+
+
+class PurchaseReceipt(AppendOnlyTenantModel):
+    """One delivery against an order. Its key makes a repeated request record one receipt."""
+
+    purchase_order = models.ForeignKey(
+        PurchaseOrder, on_delete=models.PROTECT, related_name="receipts"
+    )
+    received_on = models.DateField()
+    delivery_note_no = models.CharField(
+        max_length=50, blank=True, default="", help_text="The supplier's delivery note."
+    )
+    idempotency_key = models.CharField(max_length=64)
+    received_by = models.UUIDField(help_text="users(id).")
+
+    class Meta:
+        db_table = "purchase_receipts"
+        ordering = ["-received_on", "-created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "idempotency_key"], name="purchase_receipts_key_unique"
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "purchase_order"], name="purchase_receipts_order_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.purchase_order_id} {self.received_on}"
+
+
+class PurchaseReceiptItem(AppendOnlyTenantModel):
+    """How much of one order line a receipt brought."""
+
+    purchase_receipt = models.ForeignKey(
+        PurchaseReceipt, on_delete=models.PROTECT, related_name="lines"
+    )
+    purchase_order_item = models.ForeignKey(
+        PurchaseOrderItem, on_delete=models.PROTECT, related_name="receipt_lines"
+    )
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+
+    class Meta:
+        db_table = "purchase_receipt_items"
+        ordering = ["purchase_order_item__line_no", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "purchase_receipt", "purchase_order_item"],
+                name="purchase_receipt_items_line_once",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity__gt=0), name="purchase_receipt_items_quantity"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.purchase_order_item_id} {self.quantity}"

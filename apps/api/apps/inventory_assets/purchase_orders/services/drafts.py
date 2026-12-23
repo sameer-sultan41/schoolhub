@@ -86,6 +86,23 @@ def lock_order(orders: QuerySet[PurchaseOrder], order_id: uuid.UUID) -> Purchase
     return get_object_or_404(orders.select_for_update(of=("self",), no_key=True), pk=order_id)
 
 
+def assert_status(order: PurchaseOrder, *allowed: PurchaseOrderStatus, refusal: str) -> None:
+    if order.status not in allowed:
+        raise DomainRuleViolation({"status": refusal})
+
+
+def change_order(order: PurchaseOrder, user: RbacUser, **values: Any) -> OrderUpdate:
+    """Write ``values`` on a locked order; the result names only the ones that changed."""
+    before = {field: getattr(order, field) for field in values}
+    after = {field: value for field, value in values.items() if value != before[field]}
+    for field, value in after.items():
+        setattr(order, field, value)
+    order.updated_by = user.pk
+    order.save(update_fields=[*after, "updated_by", "updated_at"])
+    prefetch_related_objects([order], order_lines())
+    return OrderUpdate(order, {field: before[field] for field in after}, after)
+
+
 @transaction.atomic
 def create_draft(
     fields: Mapping[str, Any], *, lines: Sequence[Line], tenant_id: uuid.UUID, user: RbacUser

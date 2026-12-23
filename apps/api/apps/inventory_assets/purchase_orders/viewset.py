@@ -3,29 +3,37 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 
 from django.db.models import Count
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from django.http import Http404
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.inventory_assets.models import PurchaseOrder
+from apps.inventory_assets.idempotency import IDEMPOTENCY_KEY, request_key
+from apps.inventory_assets.models import PurchaseOrder, PurchaseReceipt
 from apps.inventory_assets.purchase_orders.filters import PurchaseOrderFilterSet
 from apps.inventory_assets.purchase_orders.serializers import (
     PurchaseOrderCancelSerializer,
+    PurchaseOrderCloseSerializer,
     PurchaseOrderCreateSerializer,
     PurchaseOrderListSerializer,
     PurchaseOrderRejectSerializer,
     PurchaseOrderSerializer,
     PurchaseOrderUpdateSerializer,
+    PurchaseReceiptSerializer,
+    PurchaseReceiveSerializer,
 )
-from apps.inventory_assets.purchase_orders.services import approval, drafts
+from apps.inventory_assets.purchase_orders.services import approval, drafts, receiving
 from apps.inventory_assets.settings.services import PO_APPROVE_KEY
 from apps.inventory_assets.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
+from core.rbac.permissions import scope_queryset
 
 
 class PurchaseOrderViewSet(
@@ -54,6 +62,8 @@ class PurchaseOrderViewSet(
         "approve": PO_APPROVE_KEY,
         "reject": PO_APPROVE_KEY,
         "order": drafts.UPDATE_KEY,
+        "receive": receiving.RECEIVE_KEY,
+        "close": drafts.UPDATE_KEY,
         "cancel": drafts.UPDATE_KEY,
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
@@ -194,6 +204,61 @@ class PurchaseOrderViewSet(
         return self._act(approval.place_order, "Purchase order placed.")
 
     @extend_schema(
+        summary="Receive goods on a purchase order",
+        parameters=[IDEMPOTENCY_KEY],
+        request=PurchaseReceiveSerializer,
+        responses={
+            200: PurchaseReceiptSerializer,
+            422: OpenApiResponse(
+                description=(
+                    "Not placed or no longer open, a date before the order or in the future, a "
+                    "line that is not on the order, is listed twice or exceeds what is left, a "
+                    "stock item that is no longer active, or a key used for something else. "
+                    "Nothing is received."
+                )
+            ),
+        },
+    )
+    def receive(self, request: Request, pk: str | None = None) -> Response:
+        """`POST /purchase-orders/{id}:receive` — posts the stock and registers the assets."""
+        key = request_key(request)
+        serializer = PurchaseReceiveSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        fields = serializer.validated_data
+        lines = [receiving.ReceivedLine(**line) for line in fields.pop("lines")]
+        receipt, update, assets = receiving.receive_order(
+            self.get_queryset(),
+            self.kwargs["pk"],
+            lines=lines,
+            request_key=key,
+            user=request.user,
+            **fields,
+        )
+        # None on a retry, which changed nothing.
+        if update is not None:
+            record_audit(request, "receive", update.order, before=update.before, after=update.after)
+            for asset in assets:
+                record_audit(request, "create", asset, after=receiving.received_asset_state(asset))
+        return ActionResponse.ok(
+            PurchaseReceiptSerializer(receipt).data, message="Purchase order received."
+        )
+
+    @extend_schema(
+        summary="Close a partially received purchase order",
+        request=PurchaseOrderCloseSerializer,
+        responses={
+            200: PurchaseOrderSerializer,
+            422: OpenApiResponse(description="Nothing was received yet, or the order is over."),
+        },
+    )
+    def close(self, request: Request, pk: str | None = None) -> Response:
+        """`POST /purchase-orders/{id}:close` — the rest will not arrive."""
+        serializer = PurchaseOrderCloseSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        reason = serializer.validated_data["closed_short_reason"]
+        return self._act(receiving.close_order, "Purchase order closed.", reason=reason)
+
+    @extend_schema(
         summary="Cancel a purchase order",
         request=PurchaseOrderCancelSerializer,
         responses={
@@ -219,3 +284,42 @@ class PurchaseOrderViewSet(
         )
         record_audit(self.request, self.action, order, before=before, after=after)
         return ActionResponse.ok(self.get_serializer(order).data, message=message)
+
+
+class PurchaseReceiptViewSet(
+    TenantScopedViewSetMixin, mixins.ListModelMixin, viewsets.GenericViewSet
+):
+    """The deliveries of the order in the URL, newest first."""
+
+    permission_classes = STAFF_PERMISSIONS
+    queryset = PurchaseReceipt.objects
+    serializer_class = PurchaseReceiptSerializer
+    pagination_class = PageNumberPagination
+    ordering_fields: list[str] = []
+    ordering = ["-received_on", "-created_at", "id"]
+    scope_campus_field = "purchase_order__campus_id"
+    required_feature = FEATURE
+    required_permission = drafts.VIEW_KEY
+    http_method_names = ["get", "head", "options"]
+
+    def get_queryset(self):
+        receipts = super().get_queryset().filter(purchase_order_id=self.kwargs["pk"])
+        return receiving.with_lines(receipts)
+
+    @extend_schema(
+        summary="List the receipts of a purchase order",
+        parameters=[
+            OpenApiParameter(
+                "id", OpenApiTypes.UUID, OpenApiParameter.PATH, description="The purchase order."
+            )
+        ],
+        responses={200: PurchaseReceiptSerializer(many=True)},
+    )
+    def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        # An order without receipts is an empty list, so the order itself is looked up.
+        orders = scope_queryset(
+            PurchaseOrder.objects.all(), request.user, permission=drafts.VIEW_KEY
+        )
+        if not orders.filter(pk=self.kwargs["pk"]).exists():
+            raise Http404
+        return super().list(request, *args, **kwargs)

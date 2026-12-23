@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from apps.inventory_assets.models import PurchaseOrder, PurchaseOrderItem, PurchaseOrderItemType
+from apps.inventory_assets.models import (
+    PurchaseOrder,
+    PurchaseOrderItem,
+    PurchaseOrderItemType,
+    PurchaseReceipt,
+    PurchaseReceiptItem,
+)
 from apps.inventory_assets.purchase_orders.services.drafts import MAX_LINES
 from apps.inventory_assets.stock_movements.services import SMALLEST_QUANTITY
 from core.money import ZERO
@@ -158,3 +164,76 @@ class PurchaseOrderRejectSerializer(serializers.Serializer):
 
 class PurchaseOrderCancelSerializer(serializers.Serializer):
     cancel_reason = serializers.CharField(max_length=500)
+
+
+class PurchaseOrderCloseSerializer(serializers.Serializer):
+    closed_short_reason = serializers.CharField(max_length=500)
+
+
+class PurchaseReceiveLineSerializer(serializers.Serializer):
+    id = serializers.UUIDField(help_text="The order line, listed once.")
+    quantity = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        min_value=SMALLEST_QUANTITY,
+        help_text="At most what is still to be received; whole on an asset line.",
+    )
+
+
+class PurchaseReceiveSerializer(serializers.Serializer):
+    received_on = serializers.DateField(
+        help_text="From the day the order was placed to the school's today."
+    )
+    delivery_note_no = serializers.CharField(
+        max_length=50, required=False, allow_blank=True, default=""
+    )
+    lines = PurchaseReceiveLineSerializer(many=True, allow_empty=False, max_length=MAX_LINES)
+
+
+class PurchaseReceiptItemSerializer(serializers.ModelSerializer):
+    purchase_order_item_id = serializers.UUIDField(read_only=True)
+    line_no = serializers.IntegerField(source="purchase_order_item.line_no", read_only=True)
+    item_type = serializers.ChoiceField(
+        source="purchase_order_item.item_type",
+        choices=PurchaseOrderItemType.choices,
+        read_only=True,
+    )
+    stock_item_name = serializers.CharField(
+        source="purchase_order_item.stock_item.name", read_only=True, default=None, allow_null=True
+    )
+    unit = serializers.CharField(
+        source="purchase_order_item.stock_item.unit", read_only=True, default=None, allow_null=True
+    )
+    description = serializers.CharField(source="purchase_order_item.description", read_only=True)
+
+    class Meta:
+        model = PurchaseReceiptItem
+        fields = (
+            "id",
+            "purchase_order_item_id",
+            "line_no",
+            "item_type",
+            "stock_item_name",
+            "unit",
+            "description",
+            "quantity",
+        )
+        read_only_fields = fields
+
+
+class PurchaseReceiptSerializer(serializers.ModelSerializer):
+    purchase_order_id = serializers.UUIDField(read_only=True)
+    lines = PurchaseReceiptItemSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = PurchaseReceipt
+        fields = (
+            "id",
+            "purchase_order_id",
+            "received_on",
+            "delivery_note_no",
+            "received_by",
+            "created_at",
+            "lines",
+        )
+        read_only_fields = fields
