@@ -904,6 +904,11 @@
 - **Mistake.** `:issue-duplicate` looked the `Idempotency-Key` up first and locked the certificate inside the action. Two requests with one key at the same moment both found no record, so they made two duplicates (certificates PR D review). The test sent the two one after the other, which passes either way.
 - **Check.** For an action that no constraint makes unique, open a transaction, lock the row, then call `replay_or_execute` inside it. Test it through the endpoint with both callers sharing one key and one transaction held open (L30), and compare the two answers.
 
+### L158. A lock order sorts by the key that is locked
+
+- **Mistake.** `:bulk-issue` sorted its documents by the template's serial format, but the counter's key is that format with the student's session and the year filled in. Two batches with students of two sessions could take the counters in opposite orders and deadlock (certificates PR E review).
+- **Check.** Find the exact key of the row being locked and sort by it, with the function that builds the key, never a second copy of its rules or a value that usually matches. Test it with two connections that need the same two keys in opposite row orders (L30).
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

@@ -29,7 +29,11 @@ from apps.certificates_documents.models import (
 from apps.certificates_documents.registry import pdfs
 from apps.certificates_documents.registry.services import ISSUE_KEY, NOT_APPROVED
 from apps.certificates_documents.registry.tests.base import IssueAPITestCase
-from apps.certificates_documents.tests.factories import UserFactory
+from apps.certificates_documents.tests.factories import (
+    AcademicSessionFactory,
+    StudentFactory,
+    UserFactory,
+)
 from apps.student_management.models import (
     StudentStatus,
     StudentTransfer,
@@ -105,6 +109,39 @@ class BulkIssueTests(IssueAPITestCase):
         self.assertIn(str(broken.pk), line)
         self.assertIn("DataError", line)
         self.assertNotIn(MARKER, line)
+
+    def test_documents_are_issued_in_the_order_of_their_number_series(self) -> None:
+        """The counters' order. By id, or by the format alone, last year's would come second."""
+        template = self.template(serial_format="{session}-{seq}")
+        with tenant_context(self.tenant.id):
+            last_year = AcademicSessionFactory(tenant=self.tenant, name="1999-00")
+            returned, never_enrolled = StudentFactory.create_batch(
+                2, tenant=self.tenant, campus=self.campus
+            )
+        self.enrol(returned, session=last_year)
+        people = [self.student, returned, never_enrolled]
+        this_year, earlier, unenrolled = (
+            self.approved(template, id=uuid.UUID(int=number), student=person)
+            for number, person in enumerate(people, start=1)
+        )
+        issued = []
+        record = viewset.record_issued
+
+        def note(request, row) -> None:
+            issued.append((row.before.pk, row.certificate.serial_number))
+            record(request, row)
+
+        with mock.patch.object(viewset, "record_issued", side_effect=note):
+            self.bulk(this_year.pk, earlier.pk, unenrolled.pk)
+
+        self.assertEqual(
+            issued,
+            [
+                (earlier.pk, "1999-00-1"),
+                (this_year.pk, f"{self.session.name}-1"),
+                (unenrolled.pk, f"{self.session.name}-2"),
+            ],
+        )
 
     def test_results_keep_the_order_sent_and_one_job_renders_them_all(self) -> None:
         template = self.template()

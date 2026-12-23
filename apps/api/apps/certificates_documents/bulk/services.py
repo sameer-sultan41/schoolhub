@@ -46,7 +46,6 @@ from apps.certificates_documents.models import (
     TemplateStatus,
 )
 from apps.certificates_documents.registry import services as registry_services
-from apps.certificates_documents.registry.numbering import serial_format
 from apps.certificates_documents.tasks import bulk_generate_task
 from apps.school_organization.models import Class, Department, Section
 from apps.school_organization.services import SECTION_SCOPE
@@ -199,6 +198,8 @@ def bulk_issue(
 
     The caller has locked the documents. A refused one gives its number back with its savepoint.
     """
+    documents = list(documents)
+    series = registry_services.series_by_document(documents)
     certificates: list[IssuedCertificate] = []
 
     def issue(document: GeneratedDocument) -> str:
@@ -213,8 +214,9 @@ def bulk_issue(
         what="bulk issue",
         failed_message=NOT_ISSUED,
         log=logger,
-        # A number series stays locked until the commit, so every batch takes them in one order.
-        order=lambda document: (serial_format(document.document_template), document.pk),
+        # A series' counter stays locked until the commit, so every batch takes them in one order.
+        # The format alone is not the series: `{session}` differs between students.
+        order=lambda document: (series[document.pk], document.pk),
     )
     return outcomes, certificates
 

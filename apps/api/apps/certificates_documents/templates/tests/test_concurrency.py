@@ -38,6 +38,18 @@ class TwoCallersTestCase(TransactionTestCase):
 
     def race(self, first: Callable[[], object], second: Callable[[], object]) -> Exception | None:
         """What ``second`` raised, having started before ``first``'s transaction committed."""
+
+        def first_then_second(start_second: Callable[[], None]) -> None:
+            first()
+            start_second()
+
+        return self.race_from_inside(first_then_second, second)
+
+    def race_from_inside(
+        self, first: Callable[[Callable[[], None]], object], second: Callable[[], object]
+    ) -> Exception | None:
+        """`race`, where ``first`` starts ``second`` itself and does more once that one waits."""
+        contending: list[Future[Exception | None]] = []
         second_pid: Future[int] = Future()
 
         def contender() -> Exception | None:
@@ -54,11 +66,15 @@ class TwoCallersTestCase(TransactionTestCase):
                 connections.close_all()  # this thread's own connection
 
         with ThreadPoolExecutor(max_workers=1) as pool:
+
+            def start_second() -> None:
+                contending.append(pool.submit(contender))
+                pid = second_pid.result(timeout=LOCK_WAIT_SECONDS)
+                self.wait_until_blocked(pid, contending[0])
+
             with tenant_atomic(self.tenant.id):
-                first()
-                contending = pool.submit(contender)
-                self.wait_until_blocked(second_pid.result(timeout=LOCK_WAIT_SECONDS), contending)
-            return contending.result(timeout=LOCK_WAIT_SECONDS)
+                first(start_second)
+            return contending[0].result(timeout=LOCK_WAIT_SECONDS)
 
     def wait_until_blocked(self, pid: int, contending: Future) -> None:
         """Until backend ``pid`` waits for this connection; other workers' waits do not count."""

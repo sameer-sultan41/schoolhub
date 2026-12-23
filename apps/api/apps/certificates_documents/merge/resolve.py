@@ -8,7 +8,9 @@ fills it in.
 from __future__ import annotations
 
 import datetime
-from collections.abc import Mapping
+import uuid
+from collections import defaultdict
+from collections.abc import Collection, Mapping, Sequence
 
 from apps.certificates_documents.merge.catalog import (
     DOCUMENT_DATE,
@@ -108,14 +110,28 @@ def requester_fields(template: DocumentTemplate) -> list[dict]:
 
 def current_or_last_enrolment(student: Student) -> StudentEnrollment | None:
     """The active enrolment, else the latest one: what a certificate describes the student by."""
-    enrolments = list(
+    return current_or_last_enrolments([student.pk]).get(student.pk)
+
+
+def current_or_last_enrolments(
+    student_ids: Collection[uuid.UUID],
+) -> dict[uuid.UUID, StudentEnrollment]:
+    """The same for several students, in one query. A student never enrolled is absent."""
+    rows = (
         StudentEnrollment.objects.alive()
-        .filter(student=student)
+        .filter(student__in=student_ids)
         .select_related("academic_session", "school_class", "section")
         .order_by("-enrollment_date", "-created_at")
     )
-    active = (row for row in enrolments if row.status == EnrollmentStatus.ACTIVE)
-    return next(active, enrolments[0] if enrolments else None)
+    of_student: defaultdict[uuid.UUID, list[StudentEnrollment]] = defaultdict(list)
+    for row in rows:
+        of_student[row.student_id].append(row)
+    return {pk: _active_or_latest(enrolments) for pk, enrolments in of_student.items()}
+
+
+def _active_or_latest(latest_first: Sequence[StudentEnrollment]) -> StudentEnrollment:
+    active = (row for row in latest_first if row.status == EnrollmentStatus.ACTIVE)
+    return next(active, latest_first[0])
 
 
 def _declared(template: DocumentTemplate) -> list[dict]:

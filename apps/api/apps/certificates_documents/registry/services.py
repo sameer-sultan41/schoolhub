@@ -5,6 +5,7 @@ Lock order, everywhere: a document's row, then its certificate's (`pdfs.lock_cer
 - `issue_duplicate` locks the original pair first and takes the serial counter last.
 - `revoke` locks the original pair first, then each duplicate's pair in id order.
 So a duplicate is either made before its original is revoked, and revoked with it, or refused.
+A transaction that issues several certificates takes the counters in `series_by_document` order.
 """
 
 from __future__ import annotations
@@ -13,7 +14,8 @@ import copy
 import datetime
 import secrets
 import uuid
-from functools import partial
+from collections.abc import Callable, Collection
+from functools import cache, partial
 from typing import Any, NamedTuple
 
 from django.db import IntegrityError, transaction
@@ -26,22 +28,31 @@ from apps.certificates_documents.documents.rules import (
 )
 from apps.certificates_documents.documents.services import lock_document
 from apps.certificates_documents.integrity import violates
-from apps.certificates_documents.merge.resolve import current_or_last_enrolment, current_session
+from apps.certificates_documents.merge.resolve import (
+    current_or_last_enrolment,
+    current_or_last_enrolments,
+    current_session,
+)
 from apps.certificates_documents.models import (
     CertificateStatus,
     CertificateVerificationRoute,
     DocumentStatus,
+    DocumentTemplate,
     GeneratedDocument,
     IssuedCertificate,
     TemplateCategory,
 )
-from apps.certificates_documents.registry.numbering import allocate_serial
+from apps.certificates_documents.registry.numbering import (
+    allocate_serial,
+    serial_series,
+    serial_values,
+)
 from apps.certificates_documents.registry.pdfs import lock_certificate
 from apps.certificates_documents.rendering.layout import assert_images_readable
 from apps.certificates_documents.tasks import notify_certificate_revoked
 from apps.school_organization.models import AcademicSession
 from apps.staff_management.models import Staff
-from apps.student_management.models import Student
+from apps.student_management.models import Student, StudentEnrollment
 from apps.student_management.services import attach_transfer_certificate
 from core.api.exceptions import DomainRuleViolation
 
@@ -130,6 +141,29 @@ def issue(
         )
     )
     return Issued(certificate, before, after, transfer_linked)
+
+
+def series_by_document(documents: Collection[GeneratedDocument]) -> dict[uuid.UUID, str]:
+    """The number series each document would take now, by the document's id.
+
+    It uses the session and date rules of `issue`, with one query for all the enrolments.
+    """
+    enrolments = current_or_last_enrolments(
+        {document.student_id for document in documents if document.student_id is not None}
+    )
+    current = cache(current_session)
+    now = timezone.now()
+    series: dict[uuid.UUID, str] = {}
+    for document in documents:
+        session = _session_of(
+            document.student or document.staff,
+            enrolment_of=lambda student: enrolments.get(student.pk),
+            current=current,
+        )
+        template = document.document_template
+        values = _serial_values(template, session, issued_at=now, current=current)
+        series[document.pk] = serial_series(template, values)
+    return series
 
 
 @transaction.atomic
@@ -233,7 +267,6 @@ def _register(
 ) -> IssuedCertificate:
     """Number the document and write its registry row and public route."""
     template = document.document_template
-    printed_session = session or current_session()
     code = secrets.token_urlsafe(VERIFICATION_CODE_BYTES)
     try:
         with transaction.atomic():
@@ -252,9 +285,7 @@ def _register(
                 created_by=actor_id,
                 updated_by=actor_id,
                 serial_number=allocate_serial(
-                    template,
-                    session_name=printed_session.name if printed_session else "",
-                    issued_on=timezone.localdate(issued_at, document.tenant.zone),
+                    template, _serial_values(template, session, issued_at=issued_at)
                 ),
                 **values,
             )
@@ -270,12 +301,32 @@ def _register(
     return certificate
 
 
-def _session_of(subject: Student | Staff | None) -> AcademicSession | None:
+def _session_of(
+    subject: Student | Staff | None,
+    *,
+    enrolment_of: Callable[[Student], StudentEnrollment | None] = current_or_last_enrolment,
+    current: Callable[[], AcademicSession | None] = current_session,
+) -> AcademicSession | None:
     """A student's own session, which `rules` checks too; otherwise the school's current one."""
     if not isinstance(subject, Student):
-        return current_session()
-    enrolment = current_or_last_enrolment(subject)
+        return current()
+    enrolment = enrolment_of(subject)
     return enrolment.academic_session if enrolment else None
+
+
+def _serial_values(
+    template: DocumentTemplate,
+    session: AcademicSession | None,
+    *,
+    issued_at: datetime.datetime,
+    current: Callable[[], AcademicSession | None] = current_session,
+) -> dict[str, str]:
+    """A student with no enrolment prints the school's current session."""
+    printed = session or current()
+    return serial_values(
+        session_name=printed.name if printed else "",
+        issued_on=timezone.localdate(issued_at, template.tenant.zone),
+    )
 
 
 def _holder_name(document: GeneratedDocument) -> str:
