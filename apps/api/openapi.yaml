@@ -10876,6 +10876,13 @@ paths:
       description: Takes `asset_category_id`, `campus_id`, `holder_staff_id`, `status`;
         any other filter is refused.
       summary: 'Export: Asset register'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: At most 64 characters. A key that was used before is refused
+          with 409; a blank one counts as none.
       tags:
       - inventory
       requestBody:
@@ -10894,6 +10901,8 @@ paths:
       responses:
         '202':
           description: A job resource; poll GET /jobs/{id}.
+        '409':
+          description: The Idempotency-Key was used before.
   /api/v1/inventory/reports/audit-variance:
     get:
       operationId: inventory_reports_audit_variance_retrieve
@@ -10978,6 +10987,13 @@ paths:
       description: Takes `campus_id`, `date_from`, `date_to`; any other filter is
         refused.
       summary: 'Export: Stock audit variance'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: At most 64 characters. A key that was used before is refused
+          with 409; a blank one counts as none.
       tags:
       - inventory
       requestBody:
@@ -10996,6 +11012,8 @@ paths:
       responses:
         '202':
           description: A job resource; poll GET /jobs/{id}.
+        '409':
+          description: The Idempotency-Key was used before.
   /api/v1/inventory/reports/maintenance-cost:
     get:
       operationId: inventory_reports_maintenance_cost_retrieve
@@ -11080,6 +11098,13 @@ paths:
       description: Takes `campus_id`, `date_from`, `date_to`; any other filter is
         refused.
       summary: 'Export: Maintenance cost and time out of service by asset'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: At most 64 characters. A key that was used before is refused
+          with 409; a blank one counts as none.
       tags:
       - inventory
       requestBody:
@@ -11098,6 +11123,8 @@ paths:
       responses:
         '202':
           description: A job resource; poll GET /jobs/{id}.
+        '409':
+          description: The Idempotency-Key was used before.
   /api/v1/inventory/reports/procurement:
     get:
       operationId: inventory_reports_procurement_retrieve
@@ -11262,6 +11289,13 @@ paths:
       description: Takes `campus_id`, `date_from`, `date_to`; any other filter is
         refused.
       summary: 'Export: Procurement spend by expense category'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: At most 64 characters. A key that was used before is refused
+          with 409; a blank one counts as none.
       tags:
       - inventory
       requestBody:
@@ -11280,12 +11314,21 @@ paths:
       responses:
         '202':
           description: A job resource; poll GET /jobs/{id}.
+        '409':
+          description: The Idempotency-Key was used before.
   /api/v1/inventory/reports/procurement:export:
     post:
       operationId: inventory_reports_procurement_export
       description: Takes `campus_id`, `date_from`, `date_to`; any other filter is
         refused.
       summary: 'Export: Purchase orders by supplier and status'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: At most 64 characters. A key that was used before is refused
+          with 409; a blank one counts as none.
       tags:
       - inventory
       requestBody:
@@ -11304,6 +11347,8 @@ paths:
       responses:
         '202':
           description: A job resource; poll GET /jobs/{id}.
+        '409':
+          description: The Idempotency-Key was used before.
   /api/v1/inventory/reports/stock-consumption:
     get:
       operationId: inventory_reports_stock_consumption_retrieve
@@ -11388,6 +11433,13 @@ paths:
       description: Takes `campus_id`, `date_from`, `date_to`; any other filter is
         refused.
       summary: 'Export: Stock consumption by department and item'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: At most 64 characters. A key that was used before is refused
+          with 409; a blank one counts as none.
       tags:
       - inventory
       requestBody:
@@ -11406,6 +11458,8 @@ paths:
       responses:
         '202':
           description: A job resource; poll GET /jobs/{id}.
+        '409':
+          description: The Idempotency-Key was used before.
   /api/v1/inventory/reports/stock-valuation:
     get:
       operationId: inventory_reports_stock_valuation_retrieve
@@ -11488,6 +11542,13 @@ paths:
       operationId: inventory_reports_stock_valuation_export
       description: Takes `as_of`, `campus_id`; any other filter is refused.
       summary: 'Export: Stock valuation on a date'
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: At most 64 characters. A key that was used before is refused
+          with 409; a blank one counts as none.
       tags:
       - inventory
       requestBody:
@@ -11506,6 +11567,8 @@ paths:
       responses:
         '202':
           description: A job resource; poll GET /jobs/{id}.
+        '409':
+          description: The Idempotency-Key was used before.
   /api/v1/inventory/settings:
     get:
       operationId: inventory_settings_retrieve

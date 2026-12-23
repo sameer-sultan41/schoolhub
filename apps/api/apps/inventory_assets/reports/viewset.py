@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.inventory_assets.dates import assert_not_future
+from apps.inventory_assets.idempotency import OPTIONAL_IDEMPOTENCY_KEY, optional_request_key
 from apps.inventory_assets.job_files import finished_job_file
 from apps.inventory_assets.reports import services
 from apps.inventory_assets.reports.filters import InventoryReportFilters
@@ -112,7 +113,7 @@ class InventoryReportExportView(InventoryReportBaseView):
                 SCOPE_PERMISSION: scope_permission_payload(route_permission(request, self)),
             },
             actor_id=request.user.pk,
-            idempotency_key=request.headers.get("Idempotency-Key"),
+            idempotency_key=optional_request_key(request),
         )
         enqueue_job(job=job, task=export_report_task)
         record_audit(request, "export", job, after={"kind": self.kind, "format": fmt})
@@ -173,8 +174,12 @@ def _export_view(kind: str) -> type[InventoryReportExportView]:
         post=extend_schema(
             summary=f"Export: {TITLES[kind]}",
             description=_taken_filters(kind),
+            parameters=[OPTIONAL_IDEMPOTENCY_KEY],
             request=InventoryReportExportSerializer,
-            responses={202: OpenApiResponse(description="A job resource; poll GET /jobs/{id}.")},
+            responses={
+                202: OpenApiResponse(description="A job resource; poll GET /jobs/{id}."),
+                409: OpenApiResponse(description="The Idempotency-Key was used before."),
+            },
             operation_id=f"inventory_reports_{_slug(kind)}_export",
         )
     )

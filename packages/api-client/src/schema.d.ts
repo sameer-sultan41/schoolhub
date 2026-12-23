@@ -33339,7 +33339,10 @@ export interface operations {
     inventory_reports_asset_register_export: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -33353,6 +33356,13 @@ export interface operations {
         responses: {
             /** @description A job resource; poll GET /jobs/{id}. */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33405,7 +33415,10 @@ export interface operations {
     inventory_reports_audit_variance_export: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -33419,6 +33432,13 @@ export interface operations {
         responses: {
             /** @description A job resource; poll GET /jobs/{id}. */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33471,7 +33491,10 @@ export interface operations {
     inventory_reports_maintenance_cost_export: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -33485,6 +33508,13 @@ export interface operations {
         responses: {
             /** @description A job resource; poll GET /jobs/{id}. */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33579,7 +33609,10 @@ export interface operations {
     inventory_reports_procurement_spend_export: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -33598,12 +33631,22 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description The Idempotency-Key was used before. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     inventory_reports_procurement_export: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -33617,6 +33660,13 @@ export interface operations {
         responses: {
             /** @description A job resource; poll GET /jobs/{id}. */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33669,7 +33719,10 @@ export interface operations {
     inventory_reports_stock_consumption_export: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -33683,6 +33736,13 @@ export interface operations {
         responses: {
             /** @description A job resource; poll GET /jobs/{id}. */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33735,7 +33795,10 @@ export interface operations {
     inventory_reports_stock_valuation_export: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description At most 64 characters. A key that was used before is refused with 409; a blank one counts as none. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -33749,6 +33812,13 @@ export interface operations {
         responses: {
             /** @description A job resource; poll GET /jobs/{id}. */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The Idempotency-Key was used before. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

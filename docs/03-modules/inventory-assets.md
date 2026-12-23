@@ -355,7 +355,7 @@ or route), answers 422 `idempotency_key_reused`.
 - `GET /api/v1/stock-items/{id}/purchase-history` — what was received of an item, newest first: date, supplier, quantity, unit price and order number; needs only `inventory.stock-item.view`
 
 - `GET /api/v1/inventory/reports/{kind}` — with `inventory.report.view`; every kind takes `campus_id`. Also: `asset-register` takes `asset_category_id`, `status` and `holder_staff_id`; `stock-valuation` takes `as_of`; the other kinds (section 13) take `date_from` and `date_to`. A filter the kind does not take is refused with 400
-- `POST /api/v1/inventory/reports/{kind}:export` — with `inventory.report.export`; the same filters and `format` (`csv`, `xlsx`, `pdf`); 202 with a job; optional `Idempotency-Key`
+- `POST /api/v1/inventory/reports/{kind}:export` — with `inventory.report.export`; the same filters and `format` (`csv`, `xlsx`, `pdf`); 202 with a job; optional `Idempotency-Key` of up to 64 characters: a key that was used before answers 409 and starts no job, a blank one counts as none
 - `GET /api/v1/inventory/report-exports/{job_id}/file` — with `inventory.report.export`; a short-lived link to the finished file, for the user who asked for it; 404 for anyone else
 - `GET /api/v1/inventory/insights/reorder` · `GET /api/v1/inventory/insights/maintenance` — with `inventory.insight.view`; the rows of section 14 for the caller's campuses, paged by `page` and `page_size`; both take `campus_id`
 

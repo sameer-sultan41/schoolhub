@@ -190,6 +190,38 @@ class ReportExportTests(ExportTestCase):
 
         self.assertEqual(job.idempotency_key, "once")
 
+    def test_a_repeated_idempotency_key_starts_no_second_job(self) -> None:
+        self.assertEqual(self.export_with_key("once").status_code, 202)
+
+        # Surrounding spaces are no part of the key.
+        repeated = self.export_with_key(" once ")
+
+        self.assertEqual(repeated.status_code, 409, repeated.content)
+        self.assertEqual(self.job_keys(), ["once"])
+
+    def test_a_blank_idempotency_key_counts_as_none(self) -> None:
+        for key in ("", "  "):
+            self.assertEqual(self.export_with_key(key).status_code, 202)
+
+        self.assertEqual(self.job_keys(), [None, None])
+
+    def test_an_idempotency_key_over_64_characters_is_refused(self) -> None:
+        response = self.export_with_key("k" * 65)
+
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(self.field_errors(response), {"idempotency_key"})
+        self.assertEqual(self.job_keys(), [])
+        self.assertEqual(self.export_with_key("k" * 64).status_code, 202)
+
+    def export_with_key(self, key: str):
+        url = f"{REPORTS_URL}/{ASSET_REGISTER}:export"
+        return self.client.post(url, {}, format="json", headers={"Idempotency-Key": key})
+
+    def job_keys(self) -> list[str | None]:
+        with tenant_context(self.tenant.id):
+            jobs = BackgroundJob.objects.filter(job_type=EXPORT_JOB)
+            return list(jobs.values_list("idempotency_key", flat=True))
+
     def test_the_request_is_audited(self) -> None:
         job = self.export(ASSET_REGISTER, format="xlsx")
 
