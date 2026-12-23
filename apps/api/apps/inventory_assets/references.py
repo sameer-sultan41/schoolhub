@@ -15,13 +15,14 @@ from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES, Staff
 from core.api.exceptions import DomainRuleViolation
 from core.rbac.permissions import RbacUser, scope_queryset
 
+UNKNOWN_CATEGORY = "Choose an existing category."
 UNKNOWN_CAMPUS = "Choose a campus you can use."
 UNKNOWN_STAFF = "Choose an existing staff member."
 
 
 def assert_category_usable(category_id: uuid.UUID) -> None:
     if not AssetCategory.objects.alive().filter(pk=category_id).exists():
-        raise DomainRuleViolation({"asset_category_id": "Choose an existing category."})
+        raise DomainRuleViolation({"asset_category_id": UNKNOWN_CATEGORY})
 
 
 def assert_campus_usable(campus_id: uuid.UUID, *, user: RbacUser, permission: str) -> None:

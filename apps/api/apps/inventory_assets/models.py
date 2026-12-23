@@ -9,7 +9,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from django.db import models
-from django.db.models.functions import Lower, Upper
+from django.db.models.functions import Floor, Lower, Upper
 from django.utils import timezone
 
 from core.tenancy.models import AppendOnlyTenantModel, TenantOwnedModel
@@ -135,6 +135,14 @@ class Asset(TenantOwnedModel):
     warranty_notified_for = models.DateField(null=True, blank=True)
     photo_file = models.ForeignKey(
         "files.File", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    purchase_order = models.ForeignKey(
+        "PurchaseOrder",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="assets",
+        help_text="The order it was received on.",
     )
     condition = models.CharField(
         max_length=10, choices=AssetCondition.choices, default=AssetCondition.GOOD
@@ -473,6 +481,14 @@ class StockMovement(AppendOnlyTenantModel):
         related_name="+",
         help_text="Who received an issue, or brought a return back.",
     )
+    purchase_order_item = models.ForeignKey(
+        "PurchaseOrderItem",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="The order line a purchase was received on.",
+    )
     reference = models.CharField(max_length=150, blank=True, default="")
     reason = models.TextField(blank=True, default="")
     # Blank for the postings no client request makes; the unique key skips those.
@@ -503,6 +519,11 @@ class StockMovement(AppendOnlyTenantModel):
                     quantity_delta=-models.F("quantity"),
                 ),
                 name="stock_movements_delta_matches_type",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(purchase_order_item__isnull=True)
+                | models.Q(movement_type=StockMovementType.PURCHASE_IN),
+                name="stock_movements_purchase_line_type",
             ),
         ]
         indexes = [
@@ -825,3 +846,167 @@ class StockAuditItem(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.stock_item_id} {self.counted_quantity}/{self.expected_quantity}"
+
+
+class PurchaseOrderStatus(models.TextChoices):
+    DRAFT = "draft", "Draft"
+    PENDING_APPROVAL = "pending_approval", "Pending approval"
+    APPROVED = "approved", "Approved"
+    ORDERED = "ordered", "Ordered"
+    PARTIALLY_RECEIVED = "partially_received", "Partially received"
+    RECEIVED = "received", "Received"
+    CLOSED_SHORT = "closed_short", "Closed short"
+    CANCELED = "canceled", "Canceled"
+
+
+class PurchaseOrder(TenantOwnedModel):
+    """An order to one supplier for goods received at one campus."""
+
+    po_no = models.CharField(max_length=50)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="+")
+    campus = models.ForeignKey(
+        "school_organization.Campus", on_delete=models.PROTECT, related_name="+"
+    )
+    expense_category = models.ForeignKey(
+        "fees_finance.ExpenseCategory",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="Where its invoices are booked.",
+    )
+    status = models.CharField(
+        max_length=20, choices=PurchaseOrderStatus.choices, default=PurchaseOrderStatus.DRAFT
+    )
+    expected_date = models.DateField(null=True, blank=True)
+    subtotal = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    tax_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    total_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    notes = models.TextField(blank=True, default="")
+    submitted_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    approval_tier = models.JSONField(
+        null=True, blank=True, help_text="The matching approval tier, copied at submission."
+    )
+    auto_approved = models.BooleanField(default=False)
+    approved_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
+    approved_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.TextField(blank=True, default="")
+    order_date = models.DateField(null=True, blank=True)
+    ordered_at = models.DateTimeField(null=True, blank=True)
+    closed_short_reason = models.TextField(blank=True, default="")
+    cancel_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "purchase_orders"
+        ordering = ["-created_at", "id"]
+        constraints = [
+            # Deleted rows count too: the number may be on a document the supplier holds.
+            models.UniqueConstraint("tenant", Upper("po_no"), name="purchase_orders_no_unique"),
+            models.CheckConstraint(
+                condition=models.Q(
+                    subtotal__gte=0,
+                    tax_amount__gte=0,
+                    total_amount=models.F("subtotal") + models.F("tax_amount"),
+                ),
+                name="purchase_orders_amounts_add_up",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(approved_by__isnull=True)
+                | (
+                    ~models.Q(approved_by=models.F("created_by"))
+                    & ~models.Q(approved_by=models.F("submitted_by"))
+                ),
+                name="purchase_orders_not_self_approved",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["tenant", "supplier", "status"], name="purchase_orders_supplier_idx"
+            ),
+            models.Index(fields=["tenant", "campus", "status"], name="purchase_orders_campus_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.po_no} {self.status}"
+
+
+class PurchaseOrderItemType(models.TextChoices):
+    STOCK_ITEM = "stock_item", "Stock item"
+    ASSET = "asset", "Asset"
+
+
+#: Receiving an asset line creates one register entry per unit.
+MAX_ASSET_LINE_QUANTITY = 200
+
+
+class PurchaseOrderItem(TenantOwnedModel):
+    """One line of an order: more of a stock item, or new assets of a category."""
+
+    purchase_order = models.ForeignKey(
+        PurchaseOrder, on_delete=models.PROTECT, related_name="lines"
+    )
+    line_no = models.PositiveSmallIntegerField()
+    item_type = models.CharField(max_length=10, choices=PurchaseOrderItemType.choices)
+    stock_item = models.ForeignKey(
+        StockItem, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    asset_category = models.ForeignKey(
+        AssetCategory, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    description = models.CharField(max_length=200, blank=True, default="")
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+    unit_price = models.DecimalField(max_digits=12, decimal_places=2)
+    line_total = models.DecimalField(max_digits=12, decimal_places=2)
+    received_quantity = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+
+    class Meta:
+        db_table = "purchase_order_items"
+        ordering = ["line_no", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "purchase_order", "line_no"],
+                name="purchase_order_items_no_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "purchase_order", "stock_item"],
+                name="purchase_order_items_stock_once",
+                condition=models.Q(stock_item__isnull=False),
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    item_type=PurchaseOrderItemType.STOCK_ITEM,
+                    stock_item__isnull=False,
+                    asset_category__isnull=True,
+                    description="",
+                )
+                | models.Q(
+                    item_type=PurchaseOrderItemType.ASSET,
+                    stock_item__isnull=True,
+                    asset_category__isnull=False,
+                    description__regex=r"\S",
+                ),
+                name="purchase_order_items_type_fields",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity__gt=0, unit_price__gte=0, line_total__gte=0),
+                name="purchase_order_items_amounts",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(item_type=PurchaseOrderItemType.ASSET)
+                | models.Q(quantity=Floor("quantity"), quantity__lte=MAX_ASSET_LINE_QUANTITY),
+                name="purchase_order_items_asset_whole",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    received_quantity__gte=0, received_quantity__lte=models.F("quantity")
+                ),
+                name="purchase_order_items_received",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "stock_item"], name="purchase_order_items_stock_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.line_no} {self.item_type} {self.quantity}"

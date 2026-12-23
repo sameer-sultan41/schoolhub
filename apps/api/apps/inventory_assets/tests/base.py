@@ -14,6 +14,7 @@ from rest_framework.test import APITestCase
 from apps.inventory_assets.models import (
     Asset,
     AssetAssignment,
+    PurchaseOrder,
     StockAdjustment,
     StockAudit,
     StockAuditItem,
@@ -51,6 +52,7 @@ STOCK_ADJUSTMENTS_URL = "/api/v1/stock-adjustments"
 STOCK_REQUESTS_URL = "/api/v1/stock-requests"
 STOCK_AUDITS_URL = "/api/v1/stock-audits"
 STOCK_CATALOG_URL = "/api/v1/stock-catalog"
+PURCHASE_ORDERS_URL = "/api/v1/purchase-orders"
 
 
 class InventoryAPITestCase(APITestCase):
@@ -196,6 +198,14 @@ class StockTestCase(InventoryAPITestCase):
         """Oldest first."""
         with tenant_context(self.tenant.id):
             return list(StockMovement.objects.filter(stock_item=item).order_by("moved_at"))
+
+    def draft_order(self, *lines: dict, **body):
+        """`POST /purchase-orders`."""
+        return self.client.post(PURCHASE_ORDERS_URL, body | {"lines": lines}, format="json")
+
+    def edit_order(self, row: PurchaseOrder, **body):
+        """`PATCH /purchase-orders/{id}`."""
+        return self.client.patch(f"{PURCHASE_ORDERS_URL}/{row.pk}", body, format="json")
 
     def request_adjustment(self, item: StockItem, quantity_delta, **body):
         """`POST /stock-adjustments`."""

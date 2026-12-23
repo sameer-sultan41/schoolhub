@@ -565,6 +565,8 @@ SPECTACULAR_SETTINGS = {
         "StockAdjustmentKindEnum": "apps.inventory_assets.models.StockAdjustmentKind",
         "StockRequestStatusEnum": "apps.inventory_assets.models.StockRequestStatus",
         "StockAuditStatusEnum": "apps.inventory_assets.models.StockAuditStatus",
+        "PurchaseOrderStatusEnum": "apps.inventory_assets.models.PurchaseOrderStatus",
+        "PurchaseOrderItemTypeEnum": "apps.inventory_assets.models.PurchaseOrderItemType",
         # The platform console: a school's `status` (the tenant row) and `tenant_status` (its
         # billing state) are one choice set, and a subscription's `status` is another. The public
         # content API's tenant `status` is the same set, beside pages' `status`.

@@ -283,7 +283,7 @@ Individually tagged fixed assets with lifecycle status and custody.
 | serial_no | varchar(100) | NO | `''` | Manufacturer serial; blank means the asset still needs details |
 | campus_id | uuid | NO | — | FK → `campuses.id`; changes only while `in_store` |
 | supplier_id | uuid | YES | — | FK → `suppliers.id` |
-| purchase_order_id | uuid | YES | — | FK → `purchase_orders.id`; set when spawned from receiving. **Planned:** added with `purchase_orders` |
+| purchase_order_id | uuid | YES | — | FK → `purchase_orders.id`; set when the asset is created by receiving |
 | purchase_date | date | YES | — | |
 | purchase_cost | numeric(12,2) | YES | — | |
 | warranty_expiry | date | YES | — | Alert-driving |
@@ -381,7 +381,7 @@ Immutable quantity ledger — every stock change is one row; corrections are cou
 | average_cost_after | numeric(12,2) | YES | — | Moving average after it; with `balance_after`, gives the value on a past date |
 | transfer_id | uuid | YES | — | Joins the two rows of a transfer |
 | request_key | varchar(80) | NO | `''` | The request's `Idempotency-Key`; makes a repeated request post once. Blank when no request made the posting |
-| purchase_order_item_id | uuid | YES | — | **Planned**, with purchase orders. FK → `purchase_order_items.id` for `purchase_in` |
+| purchase_order_item_id | uuid | YES | — | FK → `purchase_order_items.id`; CHECK: only on a `purchase_in` |
 | issued_to_staff_id | uuid | YES | — | FK → `staff.id`; who received an `issue_out` or brought a `return_in` back |
 | reference | varchar(150) | NO | `''` | Free-text: requisition no., audit session |
 | reason | text | NO | `''` | Required for `adjustment`/`write_off`; opening stock is an `adjustment` with "Opening balance" |
@@ -394,52 +394,55 @@ Relationships: N:1 `stock_items`, `purchase_order_items`, `staff`.
 
 ### purchase_orders
 
-**Planned.** Procurement headers with threshold-based approval and receiving lifecycle.
+Procurement headers with threshold-based approval and receiving lifecycle. Drafts are built; the columns that later steps fill stay at their defaults.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
-| po_no | varchar(50) | NO | — | UNIQUE `(tenant_id, po_no)`; tenant sequence |
+| po_no | varchar(50) | NO | — | From the school's `po_no_pattern`; UNIQUE `(tenant_id, upper(po_no))`, deleted rows included |
 | supplier_id | uuid | NO | — | FK → `suppliers.id` |
 | campus_id | uuid | NO | — | FK → `campuses.id`; where the goods are received |
+| expense_category_id | uuid | YES | — | FK → `expense_categories.id` ([`finance.md`](finance.md)); used for its invoices |
 | status | varchar(20) | NO | `'draft'` | Enum: `draft`, `pending_approval`, `approved`, `ordered`, `partially_received`, `received`, `closed_short`, `canceled` |
-| closed_short_reason | text | YES | — | Required for `closed_short` |
-| cancel_reason | text | YES | — | |
-| decision_note | text | YES | — | Required on rejection |
-| ordered_at | timestamptz | YES | — | |
-| order_date | date | YES | — | Set when `ordered` |
 | expected_date | date | YES | — | |
-| subtotal | numeric(12,2) | NO | `0` | Sum of line totals |
-| tax_amount | numeric(12,2) | NO | `0` | Per tenant tax configuration |
-| total_amount | numeric(12,2) | NO | `0` | subtotal + tax_amount |
-| submitted_by | uuid | YES | — | FK → `users.id` |
+| subtotal | numeric(12,2) | NO | `0` | Sum of line totals; CHECK ≥ 0 |
+| tax_amount | numeric(12,2) | NO | `0` | Entered by the store keeper; CHECK ≥ 0 |
+| total_amount | numeric(12,2) | NO | `0` | CHECK: subtotal + tax_amount |
+| notes | text | NO | `''` | |
+| submitted_by | uuid | YES | — | `users.id` (no FK constraint) |
 | submitted_at | timestamptz | YES | — | |
 | approval_tier | jsonb | YES | — | The matching approval tier, copied at submission |
 | auto_approved | boolean | NO | `false` | True when the total was within the auto-approve limit |
-| approved_by | uuid | YES | — | FK → `users.id`; must differ from `created_by` and `submitted_by` |
+| approved_by | uuid | YES | — | `users.id` (no FK constraint); CHECK: differs from `created_by` and `submitted_by` |
 | approved_at | timestamptz | YES | — | |
-| expense_category_id | uuid | YES | — | FK → `expense_categories.id` ([`finance.md`](finance.md)); used for its invoices |
-| notes | text | YES | — | |
+| decision_note | text | NO | `''` | Required on rejection |
+| order_date | date | YES | — | Set when `ordered` |
+| ordered_at | timestamptz | YES | — | |
+| closed_short_reason | text | NO | `''` | Required for `closed_short` |
+| cancel_reason | text | NO | `''` | |
 
-Indexes: UNIQUE `(tenant_id, po_no)`; `(tenant_id, supplier_id, status)`.
-Relationships: N:1 `suppliers`, `users` (approved_by), finance `expense_categories`; 1:N `purchase_order_items`, `purchase_receipts`, `purchase_invoices`; 1:N `assets` (spawned on receipt).
+Indexes: UNIQUE `(tenant_id, upper(po_no))`; `(tenant_id, supplier_id, status)`; `(tenant_id, campus_id, status)`.
+Relationships: N:1 `suppliers`, `campuses`, finance `expense_categories`; 1:N `purchase_order_items`, `assets` (created on receipt); planned 1:N `purchase_receipts`, `purchase_invoices`.
 
 ### purchase_order_items
 
-**Planned.** Line items on a purchase order — stock replenishment or new-asset lines.
+Line items on a purchase order: more of a stock item, or new assets of a category. An edit of a draft's lines deletes the old rows and writes new ones.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | purchase_order_id | uuid | NO | — | FK → `purchase_orders.id` |
+| line_no | smallint | NO | — | Position on the order, from 1 |
 | item_type | varchar(10) | NO | — | Enum: `stock_item`, `asset` |
-| stock_item_id | uuid | YES | — | FK → `stock_items.id`; required when `item_type = 'stock_item'` |
-| description | varchar(200) | YES | — | Required for `asset` lines (asset rows created at receipt) |
-| quantity | numeric(12,2) | NO | — | > 0 |
-| unit_price | numeric(12,2) | NO | — | |
-| line_total | numeric(12,2) | NO | — | quantity × unit_price |
-| received_quantity | numeric(12,2) | NO | `0` | ≤ quantity; drives PO `partially_received/received` status |
+| stock_item_id | uuid | YES | — | FK → `stock_items.id`; set on `stock_item` lines only, once per order |
+| asset_category_id | uuid | YES | — | FK → `asset_categories.id`; set on `asset` lines only |
+| description | varchar(200) | NO | `''` | Required on `asset` lines, blank on `stock_item` lines |
+| quantity | numeric(12,2) | NO | — | CHECK > 0; on `asset` lines a whole number up to 200 |
+| unit_price | numeric(12,2) | NO | — | CHECK ≥ 0 |
+| line_total | numeric(12,2) | NO | — | quantity × unit_price, rounded; CHECK ≥ 0 |
+| received_quantity | numeric(12,2) | NO | `0` | CHECK 0 to quantity; drives the order's `partially_received/received` status |
 
-Indexes: `(tenant_id, purchase_order_id)`; `(tenant_id, stock_item_id)`.
-Relationships: N:1 `purchase_orders`, `stock_items`; 1:N `stock_movements` (receipts).
+CHECK `purchase_order_items_type_fields` ties `stock_item_id`, `asset_category_id` and `description` to `item_type`.
+Indexes: UNIQUE `(tenant_id, purchase_order_id, line_no)`; partial UNIQUE `(tenant_id, purchase_order_id, stock_item_id)` where `stock_item_id` is set; `(tenant_id, stock_item_id)`.
+Relationships: N:1 `purchase_orders`, `stock_items`, `asset_categories`; 1:N `stock_movements` (receipts).
 
 ### purchase_receipts
 

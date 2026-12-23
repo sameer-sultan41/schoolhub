@@ -17096,6 +17096,169 @@ paths:
           description: ''
         '404':
           description: No live site, page or tenant answers on this host.
+  /api/v1/purchase-orders:
+    get:
+      operationId: purchase_orders_list
+      description: Orders to suppliers for stock items and new assets.
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - approved
+          - canceled
+          - closed_short
+          - draft
+          - ordered
+          - partially_received
+          - pending_approval
+          - received
+        description: |-
+          * `draft` - Draft
+          * `pending_approval` - Pending approval
+          * `approved` - Approved
+          * `ordered` - Ordered
+          * `partially_received` - Partially received
+          * `received` - Received
+          * `closed_short` - Closed short
+          * `canceled` - Canceled
+      - in: query
+        name: supplier_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - purchase-orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPurchaseOrderListList'
+          description: ''
+    post:
+      operationId: purchase_orders_create
+      description: '`POST /purchase-orders` — the number and the totals are the server''s.'
+      summary: Draft a purchase order
+      tags:
+      - purchase-orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+          description: ''
+        '422':
+          description: A supplier, campus, category or line that cannot be used, or
+            a total that is too large.
+  /api/v1/purchase-orders/{id}:
+    get:
+      operationId: purchase_orders_retrieve
+      description: Orders to suppliers for stock items and new assets.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this purchase order.
+        required: true
+      tags:
+      - purchase-orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+          description: ''
+    patch:
+      operationId: purchase_orders_partial_update
+      description: '`PATCH /purchase-orders/{id}` — `lines`, when sent, replaces every
+        line.'
+      summary: Edit a draft purchase order
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this purchase order.
+        required: true
+      tags:
+      - purchase-orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPurchaseOrderUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPurchaseOrderUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPurchaseOrderUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+          description: ''
+        '422':
+          description: No longer a draft, a supplier, campus, category or line that
+            cannot be used, or a total that is too large.
   /api/v1/question-banks:
     get:
       operationId: question_banks_list
@@ -28267,6 +28430,11 @@ components:
           type: string
           format: uuid
           nullable: true
+        purchase_order_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
         purchase_date:
           type: string
           format: date
@@ -28339,6 +28507,7 @@ components:
       - holder_staff_id
       - id
       - name
+      - purchase_order_id
       - status
       - updated_at
     AssetAssign:
@@ -38876,6 +39045,27 @@ components:
                   type: integer
                 total_pages:
                   type: integer
+    PaginatedPurchaseOrderListList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrderList'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedQuestionBankList:
       type: object
       properties:
@@ -40108,6 +40298,11 @@ components:
         supplier_id:
           type: string
           format: uuid
+          nullable: true
+        purchase_order_id:
+          type: string
+          format: uuid
+          readOnly: true
           nullable: true
         purchase_date:
           type: string
@@ -42275,6 +42470,35 @@ components:
           type: string
           format: uuid
         form_data: {}
+    PatchedPurchaseOrderUpdate:
+      type: object
+      properties:
+        supplier_id:
+          type: string
+          format: uuid
+        campus_id:
+          type: string
+          format: uuid
+        expense_category_id:
+          type: string
+          format: uuid
+          nullable: true
+        expected_date:
+          type: string
+          format: date
+          nullable: true
+        tax_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        notes:
+          type: string
+          maxLength: 2000
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrderLine'
+          description: Replaces every line of the order; leave it out to keep them.
     PatchedQuestion:
       type: object
       description: |-
@@ -45490,6 +45714,377 @@ components:
           maxLength: 500
       required:
       - reason
+    PurchaseOrder:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        po_no:
+          type: string
+          readOnly: true
+        supplier_id:
+          type: string
+          format: uuid
+          readOnly: true
+        supplier_name:
+          type: string
+          readOnly: true
+        campus_id:
+          type: string
+          format: uuid
+          readOnly: true
+        campus_name:
+          type: string
+          readOnly: true
+        expense_category_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/PurchaseOrderStatusEnum'
+          readOnly: true
+        expected_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        subtotal:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        tax_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        total_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        notes:
+          type: string
+          readOnly: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrderItem'
+          readOnly: true
+        submitted_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id).
+        submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        approval_tier:
+          readOnly: true
+          nullable: true
+          description: The matching approval tier, copied at submission.
+        auto_approved:
+          type: boolean
+          readOnly: true
+        approved_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id).
+        approved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        decision_note:
+          type: string
+          readOnly: true
+        order_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        ordered_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        closed_short_reason:
+          type: string
+          readOnly: true
+        cancel_reason:
+          type: string
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - approval_tier
+      - approved_at
+      - approved_by
+      - auto_approved
+      - campus_id
+      - campus_name
+      - cancel_reason
+      - closed_short_reason
+      - created_at
+      - created_by
+      - decision_note
+      - expected_date
+      - expense_category_id
+      - id
+      - lines
+      - notes
+      - order_date
+      - ordered_at
+      - po_no
+      - status
+      - submitted_at
+      - submitted_by
+      - subtotal
+      - supplier_id
+      - supplier_name
+      - tax_amount
+      - total_amount
+      - updated_at
+    PurchaseOrderCreate:
+      type: object
+      properties:
+        supplier_id:
+          type: string
+          format: uuid
+        campus_id:
+          type: string
+          format: uuid
+        expense_category_id:
+          type: string
+          format: uuid
+          nullable: true
+        expected_date:
+          type: string
+          format: date
+          nullable: true
+        tax_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        notes:
+          type: string
+          maxLength: 2000
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrderLine'
+      required:
+      - campus_id
+      - supplier_id
+    PurchaseOrderItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        line_no:
+          type: integer
+          readOnly: true
+        item_type:
+          allOf:
+          - $ref: '#/components/schemas/PurchaseOrderItemTypeEnum'
+          readOnly: true
+        stock_item_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        stock_item_name:
+          type: string
+          readOnly: true
+          nullable: true
+        unit:
+          type: string
+          readOnly: true
+          nullable: true
+        asset_category_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        asset_category_name:
+          type: string
+          readOnly: true
+          nullable: true
+        description:
+          type: string
+          readOnly: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        line_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        received_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - asset_category_id
+      - asset_category_name
+      - description
+      - id
+      - item_type
+      - line_no
+      - line_total
+      - quantity
+      - received_quantity
+      - stock_item_id
+      - stock_item_name
+      - unit
+      - unit_price
+    PurchaseOrderItemTypeEnum:
+      enum:
+      - stock_item
+      - asset
+      type: string
+      description: |-
+        * `stock_item` - Stock item
+        * `asset` - Asset
+    PurchaseOrderLine:
+      type: object
+      properties:
+        item_type:
+          $ref: '#/components/schemas/PurchaseOrderItemTypeEnum'
+        stock_item_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: For a stock item line, once per order.
+        asset_category_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: For an asset line.
+        description:
+          type: string
+          description: For an asset line.
+          maxLength: 200
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - item_type
+      - quantity
+      - unit_price
+    PurchaseOrderList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        po_no:
+          type: string
+          readOnly: true
+        supplier_id:
+          type: string
+          format: uuid
+          readOnly: true
+        supplier_name:
+          type: string
+          readOnly: true
+        campus_id:
+          type: string
+          format: uuid
+          readOnly: true
+        campus_name:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/PurchaseOrderStatusEnum'
+          readOnly: true
+        expected_date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        total_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+        line_count:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - campus_id
+      - campus_name
+      - created_at
+      - expected_date
+      - id
+      - line_count
+      - po_no
+      - status
+      - supplier_id
+      - supplier_name
+      - total_amount
+    PurchaseOrderStatusEnum:
+      enum:
+      - draft
+      - pending_approval
+      - approved
+      - ordered
+      - partially_received
+      - received
+      - closed_short
+      - canceled
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `pending_approval` - Pending approval
+        * `approved` - Approved
+        * `ordered` - Ordered
+        * `partially_received` - Partially received
+        * `received` - Received
+        * `closed_short` - Closed short
+        * `canceled` - Canceled
     QualificationDetail:
       type: object
       properties:
@@ -49026,6 +49621,11 @@ components:
           type: string
           readOnly: true
           nullable: true
+        purchase_order_item_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
         reference:
           type: string
           readOnly: true
@@ -49051,6 +49651,7 @@ components:
       - issued_to_staff_name
       - moved_at
       - movement_type
+      - purchase_order_item_id
       - quantity
       - quantity_delta
       - reason

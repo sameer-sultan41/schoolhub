@@ -12,13 +12,14 @@ from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 
-from apps.inventory_assets.models import Asset, AssetStatus, StockAudit
+from apps.inventory_assets.models import Asset, AssetStatus, PurchaseOrder, StockAudit
 from apps.inventory_assets.tests.base import (
     ASSET_ASSIGNMENTS_URL,
     ASSET_CATEGORIES_URL,
     ASSET_MAINTENANCE_URL,
     ASSETS_URL,
     MY_ASSETS_URL,
+    PURCHASE_ORDERS_URL,
     SETTINGS_URL,
     STOCK_ADJUSTMENTS_URL,
     STOCK_AUDITS_URL,
@@ -43,6 +44,7 @@ from apps.inventory_assets.tests.factories import (
     expense_category,
     finished_repair,
     maintenance,
+    purchase_order,
     repair_in_progress,
     room,
     staff_member,
@@ -570,6 +572,62 @@ class StockCrossTenantTests(StockTestCase):
         listed = self.client.get(STOCK_CATALOG_URL).json()["data"]
 
         self.assertEqual([row["id"] for row in listed], [str(self.mine.pk)])
+
+    def test_the_other_schools_purchase_orders_are_not_found(self) -> None:
+        mine = purchase_order(self.tenant)
+        theirs = purchase_order(self.other)
+        sends = {
+            "retrieve": lambda row: self.client.get(f"{PURCHASE_ORDERS_URL}/{row.pk}"),
+            "edit": lambda row: self.edit_order(row, notes="Mine now", lines=[]),
+        }
+        for name, send in sends.items():
+            with self.subTest(name):
+                self.assertEqual(send(theirs).status_code, 404)
+                self.assertEqual(send(mine).status_code, 200)
+
+        listed = self.client.get(PURCHASE_ORDERS_URL).json()["data"]
+        self.assertEqual([row["id"] for row in listed], [str(mine.pk)])
+        with tenant_context(self.other.id):
+            theirs.refresh_from_db()
+            self.assertEqual((theirs.notes, theirs.lines.count()), ("", 1))
+
+    def test_a_purchase_order_cannot_name_the_other_schools_records(self) -> None:
+        header = {
+            "supplier_id": supplier(self.tenant).pk,
+            "campus_id": self.mine.campus_id,
+            "expense_category_id": expense_category(self.tenant).pk,
+        }
+        stock_line = {
+            "item_type": "stock_item",
+            "stock_item_id": self.mine.pk,
+            "quantity": "1",
+            "unit_price": "1",
+        }
+        asset_line = {
+            "item_type": "asset",
+            "asset_category_id": asset_category(self.tenant).pk,
+            "description": "Laptop",
+            "quantity": "1",
+            "unit_price": "1",
+        }
+        self.assertEqual(self.draft_order(stock_line, asset_line, **header).status_code, 201)
+        foreign_header = {
+            "supplier_id": supplier(self.other).pk,
+            "campus_id": self.theirs.campus_id,
+            "expense_category_id": expense_category(self.other).pk,
+        }
+        for field, foreign in foreign_header.items():
+            with self.subTest(field):
+                self.assert_refused(self.draft_order(**(header | {field: foreign})), field)
+
+        foreign_lines = (
+            stock_line | {"stock_item_id": self.theirs.pk},
+            asset_line | {"asset_category_id": asset_category(self.other).pk},
+        )
+        refused = self.draft_order(*foreign_lines, **header)
+        self.assert_refused(refused, "lines.0.stock_item_id", "lines.1.asset_category_id")
+        with tenant_context(self.tenant.id):
+            self.assertEqual(PurchaseOrder.objects.count(), 1)
 
     def test_a_stock_item_cannot_name_the_other_schools_records(self) -> None:
         for field, make in (("campus_id", campus), ("asset_category_id", asset_category)):

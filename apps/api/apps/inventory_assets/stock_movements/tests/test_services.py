@@ -10,10 +10,21 @@ from decimal import Decimal
 from django.db import IntegrityError, ProgrammingError, connection, transaction
 from django.utils import timezone
 
-from apps.inventory_assets.models import StockItem, StockItemStatus, StockMovement
+from apps.inventory_assets.models import (
+    PurchaseOrder,
+    PurchaseOrderItem,
+    StockItem,
+    StockItemStatus,
+    StockMovement,
+)
 from apps.inventory_assets.services import issue_stock
 from apps.inventory_assets.tests.base import StockTestCase
-from apps.inventory_assets.tests.factories import TenantFactory, staff_member, stock_item
+from apps.inventory_assets.tests.factories import (
+    TenantFactory,
+    purchase_order,
+    staff_member,
+    stock_item,
+)
 from apps.staff_management.models import EmploymentStatus
 from core.api.exceptions import DomainRuleViolation
 from core.idempotency.services import IdempotencyKeyReused
@@ -27,6 +38,10 @@ class LedgerTestCase(StockTestCase):
         with self.assertRaises(DomainRuleViolation) as caught:
             yield
         self.assertEqual(set(caught.exception.detail), set(fields))
+
+    def order_line(self, order: PurchaseOrder) -> PurchaseOrderItem:
+        with tenant_context(self.tenant.id):
+            return order.lines.get()
 
 
 class BalanceTests(LedgerTestCase):
@@ -202,6 +217,32 @@ class AppendOnlyTests(LedgerTestCase):
                     moved_at=timezone.now(),
                 )
 
+    def test_only_a_purchase_names_an_order_line(self) -> None:
+        item = stock_item(self.tenant, quantity=5)
+        line = self.order_line(purchase_order(self.tenant, lines=[{"stock_item": item}]))
+        with self.refused("purchase_order_item_id"):
+            self.post(item, "issue_out", 1, purchase_order_item_id=line.pk)
+        with (
+            tenant_context(self.tenant.id),
+            self.assertRaisesRegex(IntegrityError, "stock_movements_purchase_line_type"),
+            transaction.atomic(),
+        ):
+            StockMovement.objects.create(
+                tenant=self.tenant,
+                stock_item=item,
+                movement_type="issue_out",
+                quantity=1,
+                quantity_delta=-1,
+                balance_after=4,
+                moved_at=timezone.now(),
+                purchase_order_item=line,
+            )
+        self.assertEqual(self.stored(item).current_quantity, 5)
+
+        bought = self.post(item, "purchase_in", 1, unit_price="5", purchase_order_item_id=line.pk)
+
+        self.assertEqual(bought.purchase_order_item_id, line.pk)
+
 
 class RequestKeyTests(LedgerTestCase):
     def test_the_same_key_and_request_returns_the_first_movement(self) -> None:
@@ -227,6 +268,23 @@ class RequestKeyTests(LedgerTestCase):
         with self.assertRaises(IdempotencyKeyReused):
             self.post(item, "purchase_in", 11, **fields)
         self.assertEqual(self.holding(item), (10, 5))
+
+    def test_the_same_key_for_another_order_line_is_refused(self) -> None:
+        item = stock_item(self.tenant)
+        first_line, second_line = (
+            self.order_line(purchase_order(self.tenant, lines=[{"stock_item": item}]))
+            for _ in range(2)
+        )
+        fields = {"unit_price": "5", "request_key": "receipt-1"}
+        first = self.post(item, "purchase_in", 1, purchase_order_item_id=first_line.pk, **fields)
+
+        for other in ({}, {"purchase_order_item_id": second_line.pk}):
+            with self.subTest(other), self.assertRaises(IdempotencyKeyReused):
+                self.post(item, "purchase_in", 1, **fields, **other)
+
+        retry = self.post(item, "purchase_in", 1, purchase_order_item_id=first_line.pk, **fields)
+        self.assertEqual(retry.pk, first.pk)
+        self.assertEqual(self.holding(item), (1, 5))
 
     def test_a_retry_that_drops_or_adds_a_price_is_refused(self) -> None:
         item = stock_item(self.tenant, quantity=10, unit_cost=5)

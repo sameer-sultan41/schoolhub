@@ -8241,6 +8241,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/purchase-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Orders to suppliers for stock items and new assets. */
+        get: operations["purchase_orders_list"];
+        put?: never;
+        /**
+         * Draft a purchase order
+         * @description `POST /purchase-orders` — the number and the totals are the server's.
+         */
+        post: operations["purchase_orders_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Orders to suppliers for stock items and new assets. */
+        get: operations["purchase_orders_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a draft purchase order
+         * @description `PATCH /purchase-orders/{id}` — `lines`, when sent, replaces every line.
+         */
+        patch: operations["purchase_orders_partial_update"];
+        trace?: never;
+    };
     "/api/v1/question-banks": {
         parameters: {
             query?: never;
@@ -13066,6 +13108,8 @@ export interface components {
             campus_id: string;
             /** Format: uuid */
             supplier_id?: string | null;
+            /** Format: uuid */
+            readonly purchase_order_id: string | null;
             /** Format: date */
             purchase_date?: string | null;
             /** Format: decimal */
@@ -18036,6 +18080,17 @@ export interface components {
                 };
             };
         };
+        PaginatedPurchaseOrderListList: {
+            data?: components["schemas"]["PurchaseOrderList"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedQuestionBankList: {
             data?: components["schemas"]["QuestionBank"][];
             meta?: {
@@ -18639,6 +18694,8 @@ export interface components {
             campus_id?: string;
             /** Format: uuid */
             supplier_id?: string | null;
+            /** Format: uuid */
+            readonly purchase_order_id?: string | null;
             /** Format: date */
             purchase_date?: string | null;
             /** Format: decimal */
@@ -19776,6 +19833,21 @@ export interface components {
             /** Format: uuid */
             class_id?: string;
             form_data?: unknown;
+        };
+        PatchedPurchaseOrderUpdate: {
+            /** Format: uuid */
+            supplier_id?: string;
+            /** Format: uuid */
+            campus_id?: string;
+            /** Format: uuid */
+            expense_category_id?: string | null;
+            /** Format: date */
+            expected_date?: string | null;
+            /** Format: decimal */
+            tax_amount?: string;
+            notes?: string;
+            /** @description Replaces every line of the order; leave it out to keep them. */
+            lines?: components["schemas"]["PurchaseOrderLine"][];
         };
         /**
          * @description `questions` — §5.8, with §7.2's approval gate on the wire.
@@ -21231,6 +21303,152 @@ export interface components {
         PublicWithdraw: {
             reason: string;
         };
+        PurchaseOrder: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly po_no: string;
+            /** Format: uuid */
+            readonly supplier_id: string;
+            readonly supplier_name: string;
+            /** Format: uuid */
+            readonly campus_id: string;
+            readonly campus_name: string;
+            /** Format: uuid */
+            readonly expense_category_id: string | null;
+            readonly status: components["schemas"]["PurchaseOrderStatusEnum"];
+            /** Format: date */
+            readonly expected_date: string | null;
+            /** Format: decimal */
+            readonly subtotal: string;
+            /** Format: decimal */
+            readonly tax_amount: string;
+            /** Format: decimal */
+            readonly total_amount: string;
+            readonly notes: string;
+            readonly lines: components["schemas"]["PurchaseOrderItem"][];
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly submitted_by: string | null;
+            /** Format: date-time */
+            readonly submitted_at: string | null;
+            /** @description The matching approval tier, copied at submission. */
+            readonly approval_tier: unknown;
+            readonly auto_approved: boolean;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly approved_by: string | null;
+            /** Format: date-time */
+            readonly approved_at: string | null;
+            readonly decision_note: string;
+            /** Format: date */
+            readonly order_date: string | null;
+            /** Format: date-time */
+            readonly ordered_at: string | null;
+            readonly closed_short_reason: string;
+            readonly cancel_reason: string;
+            /** Format: uuid */
+            readonly created_by: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        PurchaseOrderCreate: {
+            /** Format: uuid */
+            supplier_id: string;
+            /** Format: uuid */
+            campus_id: string;
+            /** Format: uuid */
+            expense_category_id?: string | null;
+            /** Format: date */
+            expected_date?: string | null;
+            /** Format: decimal */
+            tax_amount?: string;
+            notes?: string;
+            lines?: components["schemas"]["PurchaseOrderLine"][];
+        };
+        PurchaseOrderItem: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly line_no: number;
+            readonly item_type: components["schemas"]["PurchaseOrderItemTypeEnum"];
+            /** Format: uuid */
+            readonly stock_item_id: string | null;
+            readonly stock_item_name: string | null;
+            readonly unit: string | null;
+            /** Format: uuid */
+            readonly asset_category_id: string | null;
+            readonly asset_category_name: string | null;
+            readonly description: string;
+            /** Format: decimal */
+            readonly quantity: string;
+            /** Format: decimal */
+            readonly unit_price: string;
+            /** Format: decimal */
+            readonly line_total: string;
+            /** Format: decimal */
+            readonly received_quantity: string;
+        };
+        /**
+         * @description * `stock_item` - Stock item
+         *     * `asset` - Asset
+         * @enum {string}
+         */
+        PurchaseOrderItemTypeEnum: "stock_item" | "asset";
+        PurchaseOrderLine: {
+            item_type: components["schemas"]["PurchaseOrderItemTypeEnum"];
+            /**
+             * Format: uuid
+             * @description For a stock item line, once per order.
+             */
+            stock_item_id?: string | null;
+            /**
+             * Format: uuid
+             * @description For an asset line.
+             */
+            asset_category_id?: string | null;
+            /** @description For an asset line. */
+            description?: string;
+            /** Format: decimal */
+            quantity: string;
+            /** Format: decimal */
+            unit_price: string;
+        };
+        PurchaseOrderList: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly po_no: string;
+            /** Format: uuid */
+            readonly supplier_id: string;
+            readonly supplier_name: string;
+            /** Format: uuid */
+            readonly campus_id: string;
+            readonly campus_name: string;
+            readonly status: components["schemas"]["PurchaseOrderStatusEnum"];
+            /** Format: date */
+            readonly expected_date: string | null;
+            /** Format: decimal */
+            readonly total_amount: string;
+            readonly line_count: number;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /**
+         * @description * `draft` - Draft
+         *     * `pending_approval` - Pending approval
+         *     * `approved` - Approved
+         *     * `ordered` - Ordered
+         *     * `partially_received` - Partially received
+         *     * `received` - Received
+         *     * `closed_short` - Closed short
+         *     * `canceled` - Canceled
+         * @enum {string}
+         */
+        PurchaseOrderStatusEnum: "draft" | "pending_approval" | "approved" | "ordered" | "partially_received" | "received" | "closed_short" | "canceled";
         QualificationDetail: {
             /** Format: uuid */
             qualification_id: string;
@@ -22866,6 +23084,8 @@ export interface components {
             /** Format: uuid */
             readonly issued_to_staff_id: string | null;
             readonly issued_to_staff_name: string | null;
+            /** Format: uuid */
+            readonly purchase_order_item_id: string | null;
             readonly reference: string;
             readonly reason: string;
             /** Format: date-time */
@@ -36845,6 +37065,136 @@ export interface operations {
             };
             /** @description No live site, page or tenant answers on this host. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_orders_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `draft` - Draft
+                 *     * `pending_approval` - Pending approval
+                 *     * `approved` - Approved
+                 *     * `ordered` - Ordered
+                 *     * `partially_received` - Partially received
+                 *     * `received` - Received
+                 *     * `closed_short` - Closed short
+                 *     * `canceled` - Canceled
+                 */
+                status?: "approved" | "canceled" | "closed_short" | "draft" | "ordered" | "partially_received" | "pending_approval" | "received";
+                supplier_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPurchaseOrderListList"];
+                };
+            };
+        };
+    };
+    purchase_orders_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderCreate"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description A supplier, campus, category or line that cannot be used, or a total that is too large. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_orders_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+        };
+    };
+    purchase_orders_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPurchaseOrderUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPurchaseOrderUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedPurchaseOrderUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description No longer a draft, a supplier, campus, category or line that cannot be used, or a total that is too large. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

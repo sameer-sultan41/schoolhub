@@ -17,6 +17,7 @@ class StockMovementSerializer(serializers.ModelSerializer):
     issued_to_staff_name = serializers.CharField(
         source="issued_to_staff.full_name", read_only=True, default=None, allow_null=True
     )
+    purchase_order_item_id = serializers.UUIDField(read_only=True, allow_null=True)
 
     class Meta:
         model = StockMovement
@@ -35,6 +36,7 @@ class StockMovementSerializer(serializers.ModelSerializer):
             "transfer_id",
             "issued_to_staff_id",
             "issued_to_staff_name",
+            "purchase_order_item_id",
             "reference",
             "reason",
             "moved_at",

@@ -21,6 +21,9 @@ from apps.inventory_assets.models import (
     AssignmentStatus,
     MaintenanceStatus,
     MaintenanceType,
+    PurchaseOrder,
+    PurchaseOrderItem,
+    PurchaseOrderItemType,
     ReturnCondition,
     StockAdjustment,
     StockAdjustmentKind,
@@ -79,6 +82,7 @@ __all__ = [
     "grant",
     "grant_default_role",
     "maintenance",
+    "purchase_order",
     "repair_in_progress",
     "returned_assignment",
     "room",
@@ -243,6 +247,40 @@ def stock_request(tenant, *, lines=None, **fields) -> StockRequest:
                 tenant=tenant, stock_request=request, stock_item=item, quantity=Decimal(quantity)
             )
     return request
+
+
+def purchase_order(tenant, *, lines=None, **fields) -> PurchaseOrder:
+    """A draft for 10 of a new stock item at 2.50 each, unless the fields say more.
+
+    ``lines`` is a list of `PurchaseOrderItem` fields; the totals follow from them.
+    """
+    if lines is None:
+        place = {"campus": fields["campus"]} if "campus" in fields else {}
+        lines = [{"stock_item": stock_item(tenant, **place)}]
+    with tenant_context(tenant.id):
+        if "campus" not in fields:
+            held = [line["stock_item"].campus for line in lines if "stock_item" in line]
+            fields["campus"] = held[0] if held else CampusFactory(tenant=tenant)
+        if "supplier" not in fields:
+            fields["supplier"] = SupplierFactory(tenant=tenant)
+        fields.setdefault("po_no", f"TEST-{uuid.uuid4().hex[:12]}")
+        rows = []
+        for line_no, line in enumerate(lines, start=1):
+            of_stock = "stock_item" in line
+            kind = PurchaseOrderItemType.STOCK_ITEM if of_stock else PurchaseOrderItemType.ASSET
+            values: dict = {"item_type": kind, "quantity": 10, "unit_price": "2.50"} | line
+            values["quantity"] = Decimal(values["quantity"])
+            values["unit_price"] = Decimal(values["unit_price"])
+            total = values["quantity"] * values["unit_price"]
+            rows.append({"line_no": line_no, "line_total": total} | values)
+        subtotal = sum((row["line_total"] for row in rows), Decimal(0))
+        total_amount = subtotal + Decimal(fields.get("tax_amount", 0))
+        order = PurchaseOrder.objects.create(
+            tenant=tenant, subtotal=subtotal, total_amount=total_amount, **fields
+        )
+        for row in rows:
+            PurchaseOrderItem.objects.create(tenant=tenant, purchase_order=order, **row)
+    return order
 
 
 def staff_member(tenant, **fields) -> Staff:

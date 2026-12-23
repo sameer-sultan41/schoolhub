@@ -178,6 +178,9 @@ erDiagram
     suppliers ||--o{ purchase_orders : "fulfills"
     purchase_orders ||--o{ purchase_order_items : "itemized by"
     asset_categories ||--o{ assets : "classifies"
+    asset_categories |o--o{ purchase_order_items : "ordered as"
+    stock_items |o--o{ purchase_order_items : "ordered as"
+    purchase_orders |o--o{ assets : "received as"
     assets ||--o{ asset_assignments : "assigned via"
     assets ||--o{ asset_maintenance : "maintained by"
     stock_items ||--o{ stock_movements : "moved via"
@@ -187,7 +190,7 @@ erDiagram
     stock_audits ||--o{ stock_audit_items : "itemized by"
     stock_items ||--o{ stock_audit_items : "counted as"
     stock_audits |o--o{ stock_adjustments : "raises"
-    purchase_order_items ||--o{ stock_movements : "received as"
+    purchase_order_items |o--o{ stock_movements : "received as"
 ```
 
 ### 2.9 Website & Documents
@@ -249,7 +252,7 @@ These FKs cross entity-file boundaries and are the seams between modules:
 | -- | --------- | ------- |
 | `library_fines.posted_fine_id` | library → finance `fines` | Library assessment posted for collection in fees-finance |
 | `vehicle_maintenance.expense_id`, `asset_maintenance.expense_id` | transport/inventory → finance `expenses` | Maintenance cost posting, idempotent |
-| `purchase_orders.expense_id`, `purchase_orders.budget_id` | inventory → finance `expenses`/`budgets` | Procurement posting and budget linkage |
+| `purchase_orders.expense_category_id`, `purchase_invoices.expense_id` | inventory → finance `expense_categories`/`expenses` | The category an order's costs go to, and the expense of each invoice |
 | `student_attendance.leave_request_id`, `staff_attendance.leave_request_id` | attendance → leave `leave_requests` | Approved leave auto-marks `on_leave` rows |
 | `teacher_substitutions.leave_request_id` | timetable → leave `leave_requests` | Substitution provoked by an approved leave |
 | `student_transfers.certificate_document_id` | people → documents `generated_documents` | Issued transfer certificate |

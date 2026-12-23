@@ -15,4 +15,5 @@ urlpatterns = [
     path("", include("apps.inventory_assets.stock_adjustments.urls")),
     path("", include("apps.inventory_assets.stock_requests.urls")),
     path("", include("apps.inventory_assets.stock_audits.urls")),
+    path("", include("apps.inventory_assets.purchase_orders.urls")),
 ]

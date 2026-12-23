@@ -7,13 +7,12 @@ from collections.abc import Mapping
 from contextlib import AbstractContextManager
 from typing import Any
 
-from django.db.models import QuerySet, Value
-from django.db.models.functions import Upper
+from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
 
 from apps.inventory_assets.constraints import refuse_duplicate
 from apps.inventory_assets.models import Asset, AssetStatus
-from apps.inventory_assets.numbering import allocate_from_pattern
+from apps.inventory_assets.numbering import allocate_unused
 from apps.inventory_assets.references import assert_campus_usable, assert_category_usable
 from apps.inventory_assets.services import resolve_supplier
 from apps.inventory_assets.settings.services import inventory_settings
@@ -22,9 +21,6 @@ from core.api.exceptions import DomainRuleViolation
 from core.files.models import File
 from core.files.services import assert_file_usable
 from core.rbac.permissions import RbacUser
-from core.tenancy.models import Tenant
-
-MAX_EXTRA_TAGS = 1000
 
 TAG_EXISTS = "An asset with this tag already exists."
 # The caller typed no tag, so it is not theirs to correct.
@@ -34,28 +30,16 @@ ALLOCATED_TAG_TAKEN = "The next tag was just taken by another asset. Try again."
 def allocate_asset_tags(*, tenant_id: uuid.UUID, count: int) -> list[str]:
     """``count`` unused tags of the school's pattern; the caller holds the transaction.
 
-    A tag entered by hand or by import is skipped. The batch grows with the collisions, so a
-    long run of taken tags costs few queries but may leave a gap in the numbers.
+    A tag entered by hand or by import is skipped.
     """
-    pattern = inventory_settings().asset_tag_pattern
-    on_date = Tenant.objects.get(pk=tenant_id).local_date()
-    tags: list[str] = []
-    batch = count
-    while len(tags) < count:
-        candidates = allocate_from_pattern(
-            scope="asset_tag", pattern=pattern, tenant_id=tenant_id, on_date=on_date, count=batch
-        )
-        # As the unique constraint does: deleted assets count, letter case does not.
-        used = (
-            Asset.objects.filter(tenant_id=tenant_id)
-            .alias(tag_key=Upper("asset_tag"))
-            .filter(tag_key__in=[Upper(Value(tag)) for tag in candidates])
-            .values_list("asset_tag", flat=True)
-        )
-        taken = {tag.upper() for tag in used}
-        tags.extend(tag for tag in candidates if tag.upper() not in taken)
-        batch = count - len(tags) + min(2 * len(taken), MAX_EXTRA_TAGS)
-    return tags[:count]
+    return allocate_unused(
+        scope="asset_tag",
+        pattern=inventory_settings().asset_tag_pattern,
+        tenant_id=tenant_id,
+        rows=Asset.objects.filter(tenant_id=tenant_id),
+        field="asset_tag",
+        count=count,
+    )
 
 
 def refuse_duplicate_tag(message: str = TAG_EXISTS) -> AbstractContextManager[None]:

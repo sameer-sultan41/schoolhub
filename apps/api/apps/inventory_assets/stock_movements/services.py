@@ -65,6 +65,7 @@ class Posting:
     reference: str = ""
     issued_to_staff_id: uuid.UUID | None = None
     transfer_id: uuid.UUID | None = None
+    purchase_order_item_id: uuid.UUID | None = None
     request_key: str | None = None
 
     @property
@@ -88,6 +89,7 @@ def post_movement(
     reference: str = "",
     issued_to_staff_id: uuid.UUID | None = None,
     transfer_id: uuid.UUID | None = None,
+    purchase_order_item_id: uuid.UUID | None = None,
     request_key: str | None = None,
 ) -> StockMovement:
     """Record one movement and move the item's balance and average cost with it.
@@ -108,6 +110,7 @@ def post_movement(
             reference=reference,
             issued_to_staff_id=issued_to_staff_id,
             transfer_id=transfer_id,
+            purchase_order_item_id=purchase_order_item_id,
             request_key=request_key,
         )
     )
@@ -213,6 +216,7 @@ def record_posting(
         average_cost_after=average,
         balance_after=balance,
         transfer_id=posting.transfer_id,
+        purchase_order_item_id=posting.purchase_order_item_id,
         issued_to_staff=staff,
         reference=posting.reference,
         reason=posting.reason,
@@ -328,6 +332,11 @@ def _assert_well_formed(posting: Posting) -> None:
         raise DomainRuleViolation(
             {"issued_to_staff_id": "Only an issue or a return names a staff member."}
         )
+    order_line_id = posting.purchase_order_item_id
+    if order_line_id is not None and movement_type != StockMovementType.PURCHASE_IN:
+        raise DomainRuleViolation(
+            {"purchase_order_item_id": "Only a purchase names a purchase order line."}
+        )
     if posting.unit_price is None:
         if movement_type == StockMovementType.PURCHASE_IN:
             raise DomainRuleViolation({"unit_price": "Enter the price paid for one unit."})
@@ -360,6 +369,7 @@ def _earlier_movement(posting: Posting) -> StockMovement | None:
         and earlier.reference == posting.reference
         and earlier.issued_to_staff_id == posting.issued_to_staff_id
         and earlier.transfer_id == posting.transfer_id
+        and earlier.purchase_order_item_id == posting.purchase_order_item_id
         and earlier.unit_cost == cost
     )
     if not same_request:
