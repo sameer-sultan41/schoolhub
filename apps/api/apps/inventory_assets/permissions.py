@@ -15,6 +15,7 @@ registry.register(
 registry.register("inventory.setting.update", "Change inventory settings.", ("school_admin",))
 
 STORE_ROLES = ("school_admin", "store_keeper")
+REPORT_ROLES = (*STORE_ROLES, "it_admin", "school_owner")
 
 registry.register(
     "inventory.supplier.view",
@@ -146,3 +147,5 @@ registry.register(
     "View the stock requests of a campus and approve or reject them.",
     ("school_admin",),
 )
+registry.register("inventory.report.view", "View inventory reports.", REPORT_ROLES)
+registry.register("inventory.report.export", "Export inventory reports.", REPORT_ROLES)
