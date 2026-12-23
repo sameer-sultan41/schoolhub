@@ -27,7 +27,7 @@ from apps.inventory_assets.assets.import_assets import (
     MAX_IMPORT_BYTES,
     MAX_IMPORT_ROWS,
 )
-from apps.inventory_assets.assets.labels import LABELS_JOB, UPDATE_KEY, label_sheet
+from apps.inventory_assets.assets.labels import LABELS_JOB, UPDATE_KEY
 from apps.inventory_assets.assets.serializers import (
     AssetDisposeSerializer,
     AssetImportSerializer,
@@ -35,6 +35,7 @@ from apps.inventory_assets.assets.serializers import (
     AssetRecoverSerializer,
     AssetSerializer,
 )
+from apps.inventory_assets.job_files import finished_job_file
 from apps.inventory_assets.models import Asset, AssetAssignment, AssignmentStatus
 from apps.inventory_assets.tasks import import_assets_task, print_labels_task
 from apps.inventory_assets.views import FEATURE, STAFF_PERMISSIONS
@@ -299,7 +300,7 @@ class AssetViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     )
     def label_file(self, request: Request, job_id: uuid.UUID) -> Response:
         """`GET /assets/label-jobs/{job_id}/file` — only for the user who printed the labels."""
-        file = label_sheet(job_id=job_id, owner_id=request.user.pk)
-        if file is None:
+        found = finished_job_file(job_id=job_id, job_type=LABELS_JOB, owner_id=request.user.pk)
+        if found is None:
             raise NotFound("No finished label sheet of yours has this job.")
-        return ActionResponse.ok({"download_url": get_download_url(file)})
+        return ActionResponse.ok({"download_url": get_download_url(found.file)})

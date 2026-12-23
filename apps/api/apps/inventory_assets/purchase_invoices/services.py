@@ -207,7 +207,7 @@ def _assert_variance_noted(invoice: PurchaseInvoice) -> None:
         .exclude(pk=invoice.pk)
         .aggregate(net=Sum("amount", default=ZERO))["net"]
     )
-    if others + invoice.amount > received_value(invoice.purchase_order.lines.all()):
+    if others + invoice.amount > received_value(invoice.purchase_order):
         raise DomainRuleViolation({"variance_note": NOTE_NEEDED})
 
 
