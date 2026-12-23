@@ -6,17 +6,20 @@ from collections.abc import Callable
 from typing import Any
 
 from django.db.models import Count
-from django.http import Http404
+from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import mixins, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.inventory_assets.idempotency import IDEMPOTENCY_KEY, request_key
-from apps.inventory_assets.models import PurchaseOrder, PurchaseReceipt
+from apps.inventory_assets.models import APPROVED_STATUSES, PurchaseOrder, PurchaseReceipt
+from apps.inventory_assets.purchase_orders.document import order_filename, render_order_pdf
 from apps.inventory_assets.purchase_orders.filters import PurchaseOrderFilterSet
 from apps.inventory_assets.purchase_orders.serializers import (
+    OrderMatchSerializer,
     PurchaseOrderCancelSerializer,
     PurchaseOrderCloseSerializer,
     PurchaseOrderCreateSerializer,
@@ -27,13 +30,15 @@ from apps.inventory_assets.purchase_orders.serializers import (
     PurchaseReceiptSerializer,
     PurchaseReceiveSerializer,
 )
-from apps.inventory_assets.purchase_orders.services import approval, drafts, receiving
+from apps.inventory_assets.purchase_orders.services import approval, billing, drafts, receiving
+from apps.inventory_assets.references import assert_parent_reachable
 from apps.inventory_assets.settings.services import PO_APPROVE_KEY
 from apps.inventory_assets.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
-from core.rbac.permissions import scope_queryset
+
+NOT_PRINTABLE = "Only an approved order can be printed."
 
 
 class PurchaseOrderViewSet(
@@ -72,7 +77,7 @@ class PurchaseOrderViewSet(
         orders = super().get_queryset().select_related("supplier", "campus")
         if self.action == "list":
             return orders.annotate(line_count=Count("lines"))
-        if self.action == "retrieve":
+        if self.action in {"retrieve", "match", "pdf"}:
             return orders.prefetch_related(drafts.order_lines())
         return orders
 
@@ -80,6 +85,34 @@ class PurchaseOrderViewSet(
         if self.action == "list":
             return PurchaseOrderListSerializer
         return super().get_serializer_class()
+
+    @extend_schema(
+        summary="Compare what was ordered, received and billed",
+        responses={200: OrderMatchSerializer},
+    )
+    @action(detail=True, methods=["get"])
+    def match(self, request: Request, pk: str | None = None) -> Response:
+        """`GET /purchase-orders/{id}/match` — quantities by line, billing as a total."""
+        return ActionResponse.ok(OrderMatchSerializer(billing.match_order(self.get_object())).data)
+
+    @extend_schema(
+        summary="Print a purchase order for the supplier",
+        responses={
+            (200, "application/pdf"): OpenApiTypes.BINARY,
+            422: OpenApiResponse(description="Not approved, or canceled."),
+        },
+    )
+    @action(detail=True, methods=["get"])
+    def pdf(self, request: Request, pk: str | None = None) -> HttpResponse:
+        """`GET /purchase-orders/{id}/pdf` — only an approved order prints."""
+        order = self.get_object()
+        drafts.assert_status(order, *APPROVED_STATUSES, refusal=NOT_PRINTABLE)
+        data = render_order_pdf(
+            order, school_name=request.tenant.name, currency=request.tenant.currency
+        )
+        response = HttpResponse(data, content_type="application/pdf")
+        response["Content-Disposition"] = f'inline; filename="{order_filename(order)}"'
+        return response
 
     @extend_schema(
         summary="Draft a purchase order",
@@ -316,10 +349,7 @@ class PurchaseReceiptViewSet(
         responses={200: PurchaseReceiptSerializer(many=True)},
     )
     def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        # An order without receipts is an empty list, so the order itself is looked up.
-        orders = scope_queryset(
-            PurchaseOrder.objects.all(), request.user, permission=drafts.VIEW_KEY
+        assert_parent_reachable(
+            PurchaseOrder, self.kwargs["pk"], user=request.user, permission=drafts.VIEW_KEY
         )
-        if not orders.filter(pk=self.kwargs["pk"]).exists():
-            raise Http404
         return super().list(request, *args, **kwargs)

@@ -16,7 +16,7 @@
 | [`entities/finance.md`](entities/finance.md) | Finance & payroll | fee_heads, fee_structures, fee_schedules, fee_invoices, fee_invoice_lines, discounts, scholarships, fines, payments, receipts, refunds, fee_vouchers, voucher_collection_imports, ledger_accounts, ledger_entries, expense_categories, expenses, budgets, salary_structures, salary_components, payroll_runs, payslips |
 | [`entities/admissions.md`](entities/admissions.md) | Admissions & lead management | admission_campaigns, enquiries, leads, applications, application_documents, application_document_uploads, interviews, admission_decisions |
 | [`entities/communication.md`](entities/communication.md) | Communication | announcements, notices, message_threads, messages, notification_templates, notifications, notification_preferences, delivery_logs |
-| [`entities/library-transport-inventory.md`](entities/library-transport-inventory.md) | Library, transport, inventory & assets | book_categories, book_titles, book_copies, library_members, book_issues, library_fines, vehicles, drivers, routes, route_stops, student_transport_assignments, vehicle_maintenance, suppliers, asset_categories, assets, asset_assignments, asset_maintenance, stock_items, stock_movements, stock_adjustments, stock_requests, stock_request_items, stock_audits, stock_audit_items, purchase_orders, purchase_order_items |
+| [`entities/library-transport-inventory.md`](entities/library-transport-inventory.md) | Library, transport, inventory & assets | book_categories, book_titles, book_copies, library_members, book_issues, library_fines, vehicles, drivers, routes, route_stops, student_transport_assignments, vehicle_maintenance, suppliers, asset_categories, assets, asset_assignments, asset_maintenance, stock_items, stock_movements, stock_adjustments, stock_requests, stock_request_items, stock_audits, stock_audit_items, purchase_orders, purchase_order_items, purchase_receipts, purchase_receipt_items, purchase_invoices |
 | [`entities/website-cms.md`](entities/website-cms.md) | Website & CMS | website_settings, themes, website_pages, page_sections, navigation_menus, news_posts, school_events, gallery_albums, gallery_items, contact_submissions, seo_settings |
 | [`entities/documents.md`](entities/documents.md) | Certificates & documents | document_templates, generated_documents, issued_certificates |
 | [`entities/ai.md`](entities/ai.md) | AI gateway audit | ai_requests, ai_request_feedback |
@@ -177,6 +177,8 @@ erDiagram
     vehicles ||--o{ vehicle_maintenance : "maintained by"
     suppliers ||--o{ purchase_orders : "fulfills"
     purchase_orders ||--o{ purchase_order_items : "itemized by"
+    purchase_orders ||--o{ purchase_invoices : "billed by"
+    suppliers ||--o{ purchase_invoices : "bills"
     asset_categories ||--o{ assets : "classifies"
     asset_categories |o--o{ purchase_order_items : "ordered as"
     stock_items |o--o{ purchase_order_items : "ordered as"
@@ -252,7 +254,7 @@ These FKs cross entity-file boundaries and are the seams between modules:
 | -- | --------- | ------- |
 | `library_fines.posted_fine_id` | library → finance `fines` | Library assessment posted for collection in fees-finance |
 | `vehicle_maintenance.expense_id`, `asset_maintenance.expense_id` | transport/inventory → finance `expenses` | Maintenance cost posting, idempotent |
-| `purchase_orders.expense_category_id`, `purchase_invoices.expense_id` | inventory → finance `expense_categories`/`expenses` | The category an order's costs go to, and the expense of each invoice |
+| `purchase_orders.expense_category_id`, `purchase_invoices.expense_category_id`, `purchase_invoices.expense_id` | inventory → finance `expense_categories`/`expenses` | The category an order's or invoice's costs go to, and the expense of each invoice |
 | `student_attendance.leave_request_id`, `staff_attendance.leave_request_id` | attendance → leave `leave_requests` | Approved leave auto-marks `on_leave` rows |
 | `teacher_substitutions.leave_request_id` | timetable → leave `leave_requests` | Substitution provoked by an approved leave |
 | `student_transfers.certificate_document_id` | people → documents `generated_documents` | Issued transfer certificate |

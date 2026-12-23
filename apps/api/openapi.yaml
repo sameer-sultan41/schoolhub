@@ -17096,6 +17096,200 @@ paths:
           description: ''
         '404':
           description: No live site, page or tenant answers on this host.
+  /api/v1/purchase-invoices:
+    get:
+      operationId: purchase_invoices_list
+      description: What suppliers billed for received orders, each a submitted expense
+        in finance.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: purchase_order_id
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: supplier_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - purchase-invoices
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPurchaseInvoiceList'
+          description: ''
+    post:
+      operationId: purchase_invoices_create
+      description: '`POST /purchase-invoices` — with finance on, it becomes a submitted
+        expense.'
+      summary: Record a supplier invoice
+      tags:
+      - purchase-invoices
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseInvoice'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseInvoice'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseInvoice'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseInvoice'
+          description: ''
+        '422':
+          description: Nothing received yet, a number already recorded, no note on
+            an excess, a missing expense category, or an expense finance refuses.
+  /api/v1/purchase-invoices/{id}:
+    get:
+      operationId: purchase_invoices_retrieve
+      description: What suppliers billed for received orders, each a submitted expense
+        in finance.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this purchase invoice.
+        required: true
+      tags:
+      - purchase-invoices
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseInvoice'
+          description: ''
+    patch:
+      operationId: purchase_invoices_partial_update
+      description: '`PATCH /purchase-invoices/{id}` — never records an expense; `:post-expense`
+        does.'
+      summary: Correct a supplier invoice
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this purchase invoice.
+        required: true
+      tags:
+      - purchase-invoices
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPurchaseInvoice'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPurchaseInvoice'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPurchaseInvoice'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseInvoice'
+          description: ''
+        '422':
+          description: Finance has a live expense for it, a number already recorded,
+            or no note on an excess.
+  /api/v1/purchase-invoices/{id}/file:
+    get:
+      operationId: purchase_invoices_file_retrieve
+      description: '`GET /purchase-invoices/{id}/file` — a short-lived link to the
+        supplier''s bill.'
+      summary: Open the file of a supplier invoice
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this purchase invoice.
+        required: true
+      tags:
+      - purchase-invoices
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+  /api/v1/purchase-invoices/{id}:post-expense:
+    post:
+      operationId: purchase_invoices_:post_expense_create
+      description: '`POST /purchase-invoices/{id}:post-expense` — safe to repeat.'
+      summary: Record the invoice in finance
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchase-invoices
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseInvoice'
+          description: ''
+        '422':
+          description: Finance is off, there is no category, or finance refuses it.
   /api/v1/purchase-orders:
     get:
       operationId: purchase_orders_list
@@ -17259,6 +17453,58 @@ paths:
         '422':
           description: No longer a draft, a supplier, campus, category or line that
             cannot be used, or a total that is too large.
+  /api/v1/purchase-orders/{id}/match:
+    get:
+      operationId: purchase_orders_match_retrieve
+      description: '`GET /purchase-orders/{id}/match` — quantities by line, billing
+        as a total.'
+      summary: Compare what was ordered, received and billed
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this purchase order.
+        required: true
+      tags:
+      - purchase-orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderMatch'
+          description: ''
+  /api/v1/purchase-orders/{id}/pdf:
+    get:
+      operationId: purchase_orders_pdf_retrieve
+      description: '`GET /purchase-orders/{id}/pdf` — only an approved order prints.'
+      summary: Print a purchase order for the supplier
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this purchase order.
+        required: true
+      tags:
+      - purchase-orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '422':
+          description: Not approved, or canceled.
   /api/v1/purchase-orders/{id}/receipts:
     get:
       operationId: purchase_orders_receipts_list
@@ -37896,6 +38142,86 @@ components:
         * `staff_invites` - Staff invitations
         * `students` - Students
         * `go_live` - Go live
+    OrderMatch:
+      type: object
+      description: Every value but `billed_tax` is net of tax.
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderMatchLine'
+        ordered:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        received:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        billed:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        billed_tax:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        received_not_billed:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - billed
+      - billed_tax
+      - lines
+      - ordered
+      - received
+      - received_not_billed
+    OrderMatchLine:
+      type: object
+      properties:
+        line_id:
+          type: string
+          format: uuid
+        line_no:
+          type: integer
+        item_type:
+          $ref: '#/components/schemas/PurchaseOrderItemTypeEnum'
+        stock_item_name:
+          type: string
+          nullable: true
+        description:
+          type: string
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        ordered_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        received_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        remaining_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        received_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - description
+      - item_type
+      - line_id
+      - line_no
+      - ordered_quantity
+      - received_quantity
+      - received_value
+      - remaining_quantity
+      - unit_price
     OutstandingAgingReportRow:
       type: object
       description: '`reports.outstanding_and_aging`: one student''s balance, bucketed
@@ -39397,6 +39723,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PurchaseHistory'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedPurchaseInvoiceList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseInvoice'
         meta:
           type: object
           properties:
@@ -42857,6 +43204,88 @@ components:
           type: string
           format: uuid
         form_data: {}
+    PatchedPurchaseInvoice:
+      type: object
+      description: The expense a record has in finance.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        purchase_order_id:
+          type: string
+          format: uuid
+          description: Cannot be changed later.
+        po_no:
+          type: string
+          readOnly: true
+        supplier_id:
+          type: string
+          format: uuid
+          readOnly: true
+        supplier_name:
+          type: string
+          readOnly: true
+        invoice_no:
+          type: string
+          description: The supplier's number.
+          maxLength: 50
+        invoice_date:
+          type: string
+          format: date
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: Net of tax.
+        tax_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        payment_method:
+          allOf:
+          - $ref: '#/components/schemas/PaymentMethodEnum'
+          nullable: true
+        expense_category_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Where finance books it; the order's or the default one when
+            not set.
+        file_id:
+          type: string
+          format: uuid
+          nullable: true
+        variance_note:
+          type: string
+          description: Required when the order's invoices exceed the value of the
+            received goods.
+          maxLength: 2000
+        expense_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        expense_status:
+          allOf:
+          - $ref: '#/components/schemas/ExpenseStatusEnum'
+          description: Finance's decision on the recorded expense; null when none
+            is recorded.
+          nullable: true
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
     PatchedPurchaseOrderUpdate:
       type: object
       properties:
@@ -46146,6 +46575,102 @@ components:
       - supplier_id
       - supplier_name
       - unit_price
+    PurchaseInvoice:
+      type: object
+      description: The expense a record has in finance.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        purchase_order_id:
+          type: string
+          format: uuid
+          description: Cannot be changed later.
+        po_no:
+          type: string
+          readOnly: true
+        supplier_id:
+          type: string
+          format: uuid
+          readOnly: true
+        supplier_name:
+          type: string
+          readOnly: true
+        invoice_no:
+          type: string
+          description: The supplier's number.
+          maxLength: 50
+        invoice_date:
+          type: string
+          format: date
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: Net of tax.
+        tax_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        payment_method:
+          allOf:
+          - $ref: '#/components/schemas/PaymentMethodEnum'
+          nullable: true
+        expense_category_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Where finance books it; the order's or the default one when
+            not set.
+        file_id:
+          type: string
+          format: uuid
+          nullable: true
+        variance_note:
+          type: string
+          description: Required when the order's invoices exceed the value of the
+            received goods.
+          maxLength: 2000
+        expense_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        expense_status:
+          allOf:
+          - $ref: '#/components/schemas/ExpenseStatusEnum'
+          description: Finance's decision on the recorded expense; null when none
+            is recorded.
+          nullable: true
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - created_at
+      - created_by
+      - expense_id
+      - expense_status
+      - id
+      - invoice_date
+      - invoice_no
+      - po_no
+      - purchase_order_id
+      - supplier_id
+      - supplier_name
+      - updated_at
     PurchaseOrder:
       type: object
       properties:

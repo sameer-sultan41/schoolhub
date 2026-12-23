@@ -8241,6 +8241,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/purchase-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What suppliers billed for received orders, each a submitted expense in finance. */
+        get: operations["purchase_invoices_list"];
+        put?: never;
+        /**
+         * Record a supplier invoice
+         * @description `POST /purchase-invoices` — with finance on, it becomes a submitted expense.
+         */
+        post: operations["purchase_invoices_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What suppliers billed for received orders, each a submitted expense in finance. */
+        get: operations["purchase_invoices_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Correct a supplier invoice
+         * @description `PATCH /purchase-invoices/{id}` — never records an expense; `:post-expense` does.
+         */
+        patch: operations["purchase_invoices_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/purchase-invoices/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open the file of a supplier invoice
+         * @description `GET /purchase-invoices/{id}/file` — a short-lived link to the supplier's bill.
+         */
+        get: operations["purchase_invoices_file_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-invoices/{id}:post-expense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the invoice in finance
+         * @description `POST /purchase-invoices/{id}:post-expense` — safe to repeat.
+         */
+        post: operations["purchase_invoices_:post_expense_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase-orders": {
         parameters: {
             query?: never;
@@ -8281,6 +8363,46 @@ export interface paths {
          * @description `PATCH /purchase-orders/{id}` — `lines`, when sent, replaces every line.
          */
         patch: operations["purchase_orders_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare what was ordered, received and billed
+         * @description `GET /purchase-orders/{id}/match` — quantities by line, billing as a total.
+         */
+        get: operations["purchase_orders_match_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Print a purchase order for the supplier
+         * @description `GET /purchase-orders/{id}/pdf` — only an approved order prints.
+         */
+        get: operations["purchase_orders_pdf_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/purchase-orders/{id}/receipts": {
@@ -17525,6 +17647,38 @@ export interface components {
          * @enum {string}
          */
         OnboardingStepKeyEnum: "profile" | "campuses" | "academic_session" | "classes" | "subjects" | "fee_structures" | "staff_invites" | "students" | "go_live";
+        /** @description Every value but `billed_tax` is net of tax. */
+        OrderMatch: {
+            lines: components["schemas"]["OrderMatchLine"][];
+            /** Format: decimal */
+            ordered: string;
+            /** Format: decimal */
+            received: string;
+            /** Format: decimal */
+            billed: string;
+            /** Format: decimal */
+            billed_tax: string;
+            /** Format: decimal */
+            received_not_billed: string;
+        };
+        OrderMatchLine: {
+            /** Format: uuid */
+            line_id: string;
+            line_no: number;
+            item_type: components["schemas"]["PurchaseOrderItemTypeEnum"];
+            stock_item_name?: string | null;
+            description: string;
+            /** Format: decimal */
+            unit_price: string;
+            /** Format: decimal */
+            ordered_quantity: string;
+            /** Format: decimal */
+            received_quantity: string;
+            /** Format: decimal */
+            remaining_quantity: string;
+            /** Format: decimal */
+            received_value: string;
+        };
         /** @description `reports.outstanding_and_aging`: one student's balance, bucketed by days past due. */
         OutstandingAgingReportRow: {
             /**
@@ -18264,6 +18418,17 @@ export interface components {
         };
         PaginatedPurchaseHistoryList: {
             data?: components["schemas"]["PurchaseHistory"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedPurchaseInvoiceList: {
+            data?: components["schemas"]["PurchaseInvoice"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -20038,6 +20203,51 @@ export interface components {
             class_id?: string;
             form_data?: unknown;
         };
+        /** @description The expense a record has in finance. */
+        PatchedPurchaseInvoice: {
+            /** Format: uuid */
+            readonly id?: string;
+            /**
+             * Format: uuid
+             * @description Cannot be changed later.
+             */
+            purchase_order_id?: string;
+            readonly po_no?: string;
+            /** Format: uuid */
+            readonly supplier_id?: string;
+            readonly supplier_name?: string;
+            /** @description The supplier's number. */
+            invoice_no?: string;
+            /** Format: date */
+            invoice_date?: string;
+            /**
+             * Format: decimal
+             * @description Net of tax.
+             */
+            amount?: string;
+            /** Format: decimal */
+            tax_amount?: string;
+            payment_method?: components["schemas"]["PaymentMethodEnum"] | null;
+            /**
+             * Format: uuid
+             * @description Where finance books it; the order's or the default one when not set.
+             */
+            expense_category_id?: string | null;
+            /** Format: uuid */
+            file_id?: string | null;
+            /** @description Required when the order's invoices exceed the value of the received goods. */
+            variance_note?: string;
+            /** Format: uuid */
+            readonly expense_id?: string | null;
+            /** @description Finance's decision on the recorded expense; null when none is recorded. */
+            readonly expense_status?: components["schemas"]["ExpenseStatusEnum"] | null;
+            /** Format: uuid */
+            readonly created_by?: string | null;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
         PatchedPurchaseOrderUpdate: {
             /** Format: uuid */
             supplier_id?: string;
@@ -21522,6 +21732,51 @@ export interface components {
             /** Format: uuid */
             readonly purchase_order_id: string;
             readonly po_no: string;
+        };
+        /** @description The expense a record has in finance. */
+        PurchaseInvoice: {
+            /** Format: uuid */
+            readonly id: string;
+            /**
+             * Format: uuid
+             * @description Cannot be changed later.
+             */
+            purchase_order_id: string;
+            readonly po_no: string;
+            /** Format: uuid */
+            readonly supplier_id: string;
+            readonly supplier_name: string;
+            /** @description The supplier's number. */
+            invoice_no: string;
+            /** Format: date */
+            invoice_date: string;
+            /**
+             * Format: decimal
+             * @description Net of tax.
+             */
+            amount: string;
+            /** Format: decimal */
+            tax_amount?: string;
+            payment_method?: components["schemas"]["PaymentMethodEnum"] | null;
+            /**
+             * Format: uuid
+             * @description Where finance books it; the order's or the default one when not set.
+             */
+            expense_category_id?: string | null;
+            /** Format: uuid */
+            file_id?: string | null;
+            /** @description Required when the order's invoices exceed the value of the received goods. */
+            variance_note?: string;
+            /** Format: uuid */
+            readonly expense_id: string | null;
+            /** @description Finance's decision on the recorded expense; null when none is recorded. */
+            readonly expense_status: components["schemas"]["ExpenseStatusEnum"] | null;
+            /** Format: uuid */
+            readonly created_by: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
         };
         PurchaseOrder: {
             /** Format: uuid */
@@ -37355,6 +37610,175 @@ export interface operations {
             };
         };
     };
+    purchase_invoices_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                purchase_order_id?: string;
+                /** @description A search term. */
+                search?: string;
+                supplier_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPurchaseInvoiceList"];
+                };
+            };
+        };
+    };
+    purchase_invoices_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseInvoice"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseInvoice"];
+                "multipart/form-data": components["schemas"]["PurchaseInvoice"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoice"];
+                };
+            };
+            /** @description Nothing received yet, a number already recorded, no note on an excess, a missing expense category, or an expense finance refuses. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_invoices_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase invoice. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoice"];
+                };
+            };
+        };
+    };
+    purchase_invoices_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase invoice. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPurchaseInvoice"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPurchaseInvoice"];
+                "multipart/form-data": components["schemas"]["PatchedPurchaseInvoice"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoice"];
+                };
+            };
+            /** @description Finance has a live expense for it, a number already recorded, or no note on an excess. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_invoices_file_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase invoice. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+        };
+    };
+    "purchase_invoices_:post_expense_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoice"];
+                };
+            };
+            /** @description Finance is off, there is no category, or finance refuses it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     purchase_orders_list: {
         parameters: {
             query?: {
@@ -37477,6 +37901,57 @@ export interface operations {
                 };
             };
             /** @description No longer a draft, a supplier, campus, category or line that cannot be used, or a total that is too large. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_orders_match_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderMatch"];
+                };
+            };
+        };
+    };
+    purchase_orders_pdf_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Not approved, or canceled. */
             422: {
                 headers: {
                     [name: string]: unknown;

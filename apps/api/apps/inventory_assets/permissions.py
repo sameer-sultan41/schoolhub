@@ -97,12 +97,15 @@ registry.register(
     ("store_keeper",),
 )
 registry.register(
-    "inventory.purchase-order.view", "View purchase orders.", (*STORE_ROLES, "school_owner")
+    "inventory.purchase-order.view",
+    "View purchase orders and their supplier invoices.",
+    (*STORE_ROLES, "school_owner"),
 )
 registry.register("inventory.purchase-order.create", "Draft purchase orders.", ("store_keeper",))
 registry.register(
     "inventory.purchase-order.update",
-    "Edit draft purchase orders, submit them, place approved ones, cancel and close short.",
+    "Edit draft purchase orders, submit them, place approved ones, cancel and close short, and "
+    "record supplier invoices.",
     ("store_keeper",),
 )
 registry.register(

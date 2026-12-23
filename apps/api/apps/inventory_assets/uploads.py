@@ -1,7 +1,9 @@
 """File purposes owned by the inventory module (core/files/purposes.py).
 
-Module-gated: a photo opens only through `GET /assets/{id}/photo`, and a sheet of labels only
-through `GET /assets/label-jobs/{job_id}/file`, never the generic `/files`.
+Module-gated, so never opened through the generic `/files`: a photo opens through
+`GET /assets/{id}/photo`, a sheet of labels through `GET /assets/label-jobs/{job_id}/file`, and an
+invoice through `GET /purchase-invoices/{id}/file` or, as the receipt of its expense, finance's
+`GET /expenses/{id}/receipt`.
 """
 
 from core.files.purposes import MEGABYTE, registry
@@ -10,6 +12,14 @@ ASSET_PHOTO = registry.register(
     "inventory.asset-photo",
     "A photo of an asset.",
     mime_types={"image/jpeg", "image/png", "image/webp"},
+    max_size_bytes=10 * MEGABYTE,
+    module_gated=True,
+)
+
+PURCHASE_INVOICE = registry.register(
+    "inventory.invoice",
+    "A supplier's invoice.",
+    mime_types={"application/pdf", "image/jpeg", "image/png"},
     max_size_bytes=10 * MEGABYTE,
     module_gated=True,
 )

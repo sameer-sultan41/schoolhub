@@ -2921,7 +2921,7 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 
 - **Invoice OCR (`AI-INV-02`).** The AI gateway accepts text only. Reading a supplier invoice needs
   a document-intake path that other modules can share, so it gets its own pull request.
-- **Emailing purchase orders to suppliers.** The PDF will be downloadable; the school sends it.
+- **Emailing purchase orders to suppliers.** The PDF is downloadable; the school sends it.
 - **Depreciation.** `asset_categories.depreciation_rate` is stored, but nothing computes or posts it.
   The specification puts this in fees-finance phase 2.
 - **Stock expiry dates.** Quantities are tracked per item, not per batch, so there is no date to warn on.
@@ -2950,6 +2950,12 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   has left is stuck the same way: nothing can be issued to them, and only they could cancel it.
 - **Correcting a purchase receipt.** A receipt cannot be changed or reversed. A wrong quantity is put
   right with a stock adjustment or an asset disposal, and the order keeps the quantity as received.
+- **Removing a supplier invoice.** No route deletes one entered by mistake. It can be corrected while
+  finance has no live expense for it, but its order stays as it is and its amount still counts as billed.
+- **Invoice lines.** A supplier invoice bills an order as a whole. The three-way match shows billing as
+  a total, not per order line.
+- **One audit entry for a receipt's assets.** Each new asset gets its own entry, so an order of 100 lines
+  with 200 assets each writes up to 20,000 in one request.
 - **The audit variance report.** `GET /stock-audits` and its items carry the differences; the
   shrinkage trend and the export come with the module's reports.
 - **Other pending adjustments on the approver's screen.** An adjustment requested between a count

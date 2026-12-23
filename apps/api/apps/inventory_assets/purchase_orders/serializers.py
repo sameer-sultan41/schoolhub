@@ -237,3 +237,36 @@ class PurchaseReceiptSerializer(serializers.ModelSerializer):
             "lines",
         )
         read_only_fields = fields
+
+
+class OrderMatchLineSerializer(serializers.Serializer):
+    line_id = serializers.UUIDField(source="line.pk")
+    line_no = serializers.IntegerField(source="line.line_no")
+    item_type = serializers.ChoiceField(
+        source="line.item_type", choices=PurchaseOrderItemType.choices
+    )
+    stock_item_name = serializers.CharField(
+        source="line.stock_item.name", default=None, allow_null=True
+    )
+    description = serializers.CharField(source="line.description")
+    unit_price = serializers.DecimalField(source="line.unit_price", max_digits=12, decimal_places=2)
+    ordered_quantity = serializers.DecimalField(
+        source="line.quantity", max_digits=12, decimal_places=2
+    )
+    received_quantity = serializers.DecimalField(
+        source="line.received_quantity", max_digits=12, decimal_places=2
+    )
+    remaining_quantity = serializers.DecimalField(max_digits=12, decimal_places=2)
+    received_value = serializers.DecimalField(max_digits=12, decimal_places=2)
+
+
+class OrderMatchSerializer(serializers.Serializer):
+    """Every value but `billed_tax` is net of tax."""
+
+    lines = OrderMatchLineSerializer(many=True)
+    ordered = serializers.DecimalField(max_digits=12, decimal_places=2)
+    received = serializers.DecimalField(max_digits=12, decimal_places=2)
+    # Two digits more than one invoice has: this adds up all of the order's.
+    billed = serializers.DecimalField(max_digits=14, decimal_places=2)
+    billed_tax = serializers.DecimalField(max_digits=14, decimal_places=2)
+    received_not_billed = serializers.DecimalField(max_digits=12, decimal_places=2)

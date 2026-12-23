@@ -15,6 +15,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from apps.inventory_assets.models import (
     Asset,
     AssetStatus,
+    PurchaseInvoice,
     PurchaseOrder,
     PurchaseReceipt,
     PurchaseReceiptItem,
@@ -28,6 +29,7 @@ from apps.inventory_assets.tests.base import (
     ASSET_MAINTENANCE_URL,
     ASSETS_URL,
     MY_ASSETS_URL,
+    PURCHASE_INVOICES_URL,
     PURCHASE_ORDERS_URL,
     SETTINGS_URL,
     STOCK_ADJUSTMENTS_URL,
@@ -53,7 +55,9 @@ from apps.inventory_assets.tests.factories import (
     enable_feature,
     expense_category,
     finished_repair,
+    invoice_file,
     maintenance,
+    purchase_invoice,
     purchase_order,
     repair_in_progress,
     room,
@@ -724,6 +728,72 @@ class StockCrossTenantTests(StockTestCase):
         self.assert_refused(refused, "lines.0.stock_item_id", "lines.1.asset_category_id")
         with tenant_context(self.tenant.id):
             self.assertEqual(PurchaseOrder.objects.count(), 1)
+
+    def test_the_other_schools_invoices_are_not_found(self) -> None:
+        mine = purchase_invoice(self.tenant, file=invoice_file(self.user))
+        theirs = purchase_invoice(self.other, file=invoice_file(UserFactory(tenant=self.other)))
+
+        listed = self.client.get(PURCHASE_INVOICES_URL).json()["data"]
+        self.assertEqual([row["id"] for row in listed], [str(mine.pk)])
+
+        def correct(row: PurchaseInvoice):
+            url = f"{PURCHASE_INVOICES_URL}/{row.pk}"
+            return self.client.patch(url, {"variance_note": "Changed"}, format="json")
+
+        def open_order(row: PurchaseInvoice, page: str):
+            return self.client.get(f"{PURCHASE_ORDERS_URL}/{row.purchase_order_id}/{page}")
+
+        # Finance is off, so posting the school's own invoice is refused with 422.
+        cases = {
+            "retrieve": (lambda row: self.client.get(f"{PURCHASE_INVOICES_URL}/{row.pk}"), 200),
+            "correct": (correct, 200),
+            "file": (lambda row: self.client.get(f"{PURCHASE_INVOICES_URL}/{row.pk}/file"), 200),
+            "post-expense": (
+                lambda row: self.client.post(f"{PURCHASE_INVOICES_URL}/{row.pk}:post-expense"),
+                422,
+            ),
+            "match": (lambda row: open_order(row, "match"), 200),
+            "pdf": (lambda row: open_order(row, "pdf"), 200),
+        }
+        with patch("core.documents.render_pdf", return_value=b"%PDF-stub"):
+            for name, (send, own_status) in cases.items():
+                with self.subTest(name):
+                    self.assertEqual(send(theirs).status_code, 404)
+                    response = send(mine)
+                    self.assertEqual(response.status_code, own_status, response.content)
+        with tenant_context(self.other.id):
+            theirs.refresh_from_db()
+        self.assertEqual(theirs.variance_note, "")
+
+    def test_an_invoice_cannot_name_the_other_schools_records(self) -> None:
+        def received(tenant, item):
+            line = {"stock_item": item, "received_quantity": 10}
+            return purchase_order(tenant, lines=[line], status="received")
+
+        body = {
+            "purchase_order_id": received(self.tenant, self.mine).pk,
+            "expense_category_id": expense_category(self.tenant).pk,
+            "file_id": invoice_file(self.user).pk,
+            "invoice_no": "INV-1",
+            "invoice_date": self.tenant.local_date(),
+            "amount": "10.00",
+        }
+        # The file carries this user's id, so only its school is wrong.
+        their_file = invoice_file(UserFactory(tenant=self.other), created_by=self.user.pk)
+        foreign = {
+            "purchase_order_id": received(self.other, self.theirs).pk,
+            "expense_category_id": expense_category(self.other).pk,
+            "file_id": their_file.pk,
+        }
+        for field, value in foreign.items():
+            with self.subTest(field):
+                response = self.client.post(
+                    PURCHASE_INVOICES_URL, body | {field: value}, format="json"
+                )
+                self.assert_refused(response, field)
+
+        response = self.client.post(PURCHASE_INVOICES_URL, body, format="json")
+        self.assertEqual(response.status_code, 201, response.content)
 
     def test_a_stock_item_cannot_name_the_other_schools_records(self) -> None:
         for field, make in (("campus_id", campus), ("asset_category_id", asset_category)):

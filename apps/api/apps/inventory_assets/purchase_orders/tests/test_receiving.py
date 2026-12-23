@@ -28,6 +28,7 @@ from apps.inventory_assets.stock_movements.services import INACTIVE_ITEM, UNKNOW
 from apps.inventory_assets.tests.base import PURCHASE_ORDERS_URL, STOCK_ITEMS_URL
 from apps.inventory_assets.tests.factories import (
     UserFactory,
+    asset_category,
     authenticate,
     campus,
     grant,
@@ -217,6 +218,20 @@ class ReceiveTests(ReceivingTestCase):
                     (self.laptops.pk, self.campus.pk, self.supplier.pk),
                 )
                 self.assertEqual(self.audit_entry("create", asset).after["status"], "in_store")
+
+    def test_each_asset_line_gives_its_assets_its_own_category_and_price(self) -> None:
+        projectors = asset_category(self.tenant, name="Projectors")
+        row = self.place(
+            self.laptops_line(),
+            self.laptops_line(asset_category=projectors, unit_price="450"),
+        )
+
+        self.received(row, 2, 1)
+
+        self.assertCountEqual(
+            [(asset.asset_category_id, asset.purchase_cost) for asset in self.assets_of(row)],
+            [(self.laptops.pk, 1000), (self.laptops.pk, 1000), (projectors.pk, 450)],
+        )
 
     def test_a_long_description_is_cut_to_the_length_of_an_asset_name(self) -> None:
         row = self.place(self.laptops_line(description="x" * 149 + " " + "y" * 50, quantity=1))

@@ -423,7 +423,7 @@ Procurement headers with threshold-based approval and receiving lifecycle. Built
 CHECKs tie the columns to `status`: a `draft` has no submission, and every other status except `canceled` has one; an approval is there from `approved` on, by a person or `auto_approved`; `order_date` and `ordered_at` are there from `ordered` on. A `canceled` order keeps what it had reached.
 
 Indexes: UNIQUE `(tenant_id, upper(po_no))`; `(tenant_id, supplier_id, status)`; `(tenant_id, campus_id, status)`.
-Relationships: N:1 `suppliers`, `campuses`, finance `expense_categories`; 1:N `purchase_order_items`, `assets` (created on receipt), `purchase_receipts`; planned 1:N `purchase_invoices`.
+Relationships: N:1 `suppliers`, `campuses`, finance `expense_categories`; 1:N `purchase_order_items`, `assets` (created on receipt), `purchase_receipts`, `purchase_invoices`.
 
 ### purchase_order_items
 
@@ -476,24 +476,24 @@ Relationships: N:1 `purchase_receipts`, `purchase_order_items`.
 
 ### purchase_invoices
 
-**Planned.** A supplier bill for a purchase order. Each one becomes one submitted finance expense ([ADR-0046](../../decisions/0046-module-expenses.md)).
+A supplier bill for the received goods of a purchase order. Each one has at most one live finance expense ([ADR-0046](../../decisions/0046-module-expenses.md)).
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | purchase_order_id | uuid | NO | — | FK → `purchase_orders.id` |
-| supplier_id | uuid | NO | — | FK → `suppliers.id` |
+| supplier_id | uuid | NO | — | FK → `suppliers.id`; copied from the order |
 | invoice_no | varchar(50) | NO | — | The supplier's own number |
-| invoice_date | date | NO | — | |
-| amount | numeric(12,2) | NO | — | Net of tax |
-| tax_amount | numeric(12,2) | NO | `0` | |
-| payment_method | varchar(20) | YES | — | Passed to finance; decides which account approval credits |
+| invoice_date | date | NO | — | Not after the school's today |
+| amount | numeric(12,2) | NO | — | Net of tax; CHECK > 0 |
+| tax_amount | numeric(12,2) | NO | `0` | CHECK ≥ 0 |
+| payment_method | varchar(20) | NO | `''` | Passed to finance; decides which account approval credits |
 | expense_category_id | uuid | YES | — | FK → `expense_categories.id` ([`finance.md`](finance.md)) |
 | file_id | uuid | YES | — | FK → `files.id`; the bill |
-| variance_note | text | YES | — | Why the bill differs from what was received |
-| expense_id | uuid | YES | — | FK → `expenses.id` ([`finance.md`](finance.md)); set once it is sent to finance |
+| variance_note | text | NO | `''` | Why more is billed than was received; required then |
+| expense_id | uuid | YES | — | FK → `expenses.id` ([`finance.md`](finance.md)); the latest one recorded, which finance may have rejected or reversed |
 
-Indexes: UNIQUE `(tenant_id, supplier_id, invoice_no)`; `(tenant_id, purchase_order_id)`.
-Relationships: N:1 `purchase_orders`, `suppliers`; 1:1 finance `expenses` once sent.
+Indexes: UNIQUE `(tenant_id, supplier_id, lower(invoice_no))` among live rows; `(tenant_id, purchase_order_id)`.
+Relationships: N:1 `purchase_orders`, `suppliers`, `files`, finance `expense_categories`; the latest finance `expenses` row once sent.
 
 ### stock_adjustments
 

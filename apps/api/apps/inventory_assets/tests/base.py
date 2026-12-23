@@ -53,6 +53,7 @@ STOCK_REQUESTS_URL = "/api/v1/stock-requests"
 STOCK_AUDITS_URL = "/api/v1/stock-audits"
 STOCK_CATALOG_URL = "/api/v1/stock-catalog"
 PURCHASE_ORDERS_URL = "/api/v1/purchase-orders"
+PURCHASE_INVOICES_URL = "/api/v1/purchase-invoices"
 
 
 class InventoryAPITestCase(APITestCase):

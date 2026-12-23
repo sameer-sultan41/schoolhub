@@ -867,6 +867,12 @@ ORDERED_STATUSES = (
     PurchaseOrderStatus.CLOSED_SHORT,
 )
 APPROVED_STATUSES = (PurchaseOrderStatus.APPROVED, *ORDERED_STATUSES)
+#: Something was received, so the supplier may bill for it.
+BILLABLE_STATUSES = (
+    PurchaseOrderStatus.PARTIALLY_RECEIVED,
+    PurchaseOrderStatus.RECEIVED,
+    PurchaseOrderStatus.CLOSED_SHORT,
+)
 
 _NOT_APPROVED = models.Q(auto_approved=False, approved_by__isnull=True, approved_at__isnull=True)
 _APPROVED_ONE_WAY = models.Q(approved_at__isnull=False) & (
@@ -1149,3 +1155,61 @@ class PurchaseReceiptItem(AppendOnlyTenantModel):
 
     def __str__(self) -> str:
         return f"{self.purchase_order_item_id} {self.quantity}"
+
+
+class PurchaseInvoice(TenantOwnedModel):
+    """A supplier's bill for goods received on an order; finance gets it as an expense."""
+
+    purchase_order = models.ForeignKey(
+        PurchaseOrder, on_delete=models.PROTECT, related_name="invoices"
+    )
+    # The order's supplier, copied so that the number can be unique per supplier.
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="+")
+    invoice_no = models.CharField(max_length=50, help_text="The supplier's number.")
+    invoice_date = models.DateField()
+    # Net of tax, as `expenses.amount` is.
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    tax_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    payment_method = models.CharField(
+        max_length=20, blank=True, default="", help_text="One of finance's payment methods."
+    )
+    expense_category = models.ForeignKey(
+        "fees_finance.ExpenseCategory",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    file = models.ForeignKey(
+        "files.File", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    variance_note = models.TextField(blank=True, default="")
+    # The latest expense recorded for the bill; finance may have rejected it since.
+    expense = models.ForeignKey(
+        "fees_finance.Expense", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "purchase_invoices"
+        ordering = ["-invoice_date", "-created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                "tenant",
+                "supplier",
+                Lower("invoice_no"),
+                name="purchase_invoices_no_unique",
+                condition=models.Q(deleted_at__isnull=True),
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0), name="purchase_invoices_amount"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(tax_amount__gte=0), name="purchase_invoices_tax_amount"
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "purchase_order"], name="purchase_invoices_order_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.invoice_no} {self.amount}"

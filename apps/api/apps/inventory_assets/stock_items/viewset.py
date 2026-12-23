@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -13,6 +12,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.inventory_assets.models import PurchaseReceiptItem, StockItem
+from apps.inventory_assets.references import assert_parent_reachable
 from apps.inventory_assets.stock_items import services
 from apps.inventory_assets.stock_items.filters import StockItemFilterSet
 from apps.inventory_assets.stock_items.serializers import (
@@ -24,7 +24,6 @@ from apps.inventory_assets.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import TenantScopedViewSetMixin
 from core.audit.services import record_audit
-from core.rbac.permissions import scope_queryset
 
 VIEW_KEY = "inventory.stock-item.view"
 
@@ -113,8 +112,7 @@ class PurchaseHistoryViewSet(
         responses={200: PurchaseHistorySerializer(many=True)},
     )
     def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        # An item never bought is an empty list, so the item itself is looked up.
-        items = scope_queryset(StockItem.objects.all(), request.user, permission=VIEW_KEY)
-        if not items.filter(pk=self.kwargs["pk"]).exists():
-            raise Http404
+        assert_parent_reachable(
+            StockItem, self.kwargs["pk"], user=request.user, permission=VIEW_KEY
+        )
         return super().list(request, *args, **kwargs)

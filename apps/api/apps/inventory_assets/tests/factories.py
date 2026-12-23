@@ -23,6 +23,7 @@ from apps.inventory_assets.models import (
     AssignmentStatus,
     MaintenanceStatus,
     MaintenanceType,
+    PurchaseInvoice,
     PurchaseOrder,
     PurchaseOrderItem,
     PurchaseOrderItemType,
@@ -41,7 +42,7 @@ from apps.inventory_assets.models import (
     Supplier,
 )
 from apps.inventory_assets.stock_movements.services import post_movement
-from apps.inventory_assets.uploads import ASSET_PHOTO
+from apps.inventory_assets.uploads import ASSET_PHOTO, PURCHASE_INVOICE
 from apps.school_organization.models import Campus
 from apps.school_organization.tests.factories import (
     CampusFactory,
@@ -84,7 +85,9 @@ __all__ = [
     "finished_repair",
     "grant",
     "grant_default_role",
+    "invoice_file",
     "maintenance",
+    "purchase_invoice",
     "purchase_order",
     "repair_in_progress",
     "returned_assignment",
@@ -314,6 +317,23 @@ def purchase_order(tenant, *, lines=None, **fields) -> PurchaseOrder:
     return order
 
 
+def purchase_invoice(tenant, **fields) -> PurchaseInvoice:
+    """A bill of 10.00 without an expense, for a new received order, unless the fields say more."""
+    if "purchase_order" not in fields:
+        lines = [{"stock_item": stock_item(tenant), "received_quantity": 10}]
+        fields["purchase_order"] = purchase_order(
+            tenant, lines=lines, status=PurchaseOrderStatus.RECEIVED
+        )
+    values = {
+        "supplier": fields["purchase_order"].supplier,
+        "invoice_no": f"BILL-{uuid.uuid4().hex[:12]}",
+        "invoice_date": datetime.date(2026, 6, 1),
+        "amount": Decimal("10.00"),
+    }
+    with tenant_context(tenant.id):
+        return PurchaseInvoice.objects.create(tenant=tenant, **(values | fields))
+
+
 def staff_member(tenant, **fields) -> Staff:
     """An active staff member without a user account; on a new campus unless one is given."""
     with tenant_context(tenant.id):
@@ -394,6 +414,13 @@ def configure_inventory(tenant, **keys) -> None:
         row, _ = TenantSettings.objects.get_or_create(tenant=tenant)
         row.inventory = {**row.inventory, **keys}
         row.save(update_fields=["inventory", "updated_at"])
+
+
+def invoice_file(uploader, **fields) -> File:
+    """A supplier's invoice ``uploader`` has uploaded and confirmed."""
+    values = {"purpose": PURCHASE_INVOICE.key, "created_by": uploader.pk} | fields
+    with tenant_context(uploader.tenant_id):
+        return FileFactory(tenant=uploader.tenant, **values)
 
 
 def expense_category(tenant, **fields) -> ExpenseCategory:

@@ -15,11 +15,11 @@ from django.utils import timezone
 from apps.fees_finance.services import expense_problems
 from apps.inventory_assets.asset_maintenance.expenses import (
     assert_not_with_finance,
-    finance_enabled,
     record_cost,
 )
 from apps.inventory_assets.assets.services import lock_asset, lock_assets
 from apps.inventory_assets.dates import assert_not_future
+from apps.inventory_assets.expenses import finance_enabled
 from apps.inventory_assets.models import (
     GONE_ASSET_STATUSES,
     OPEN_MAINTENANCE_STATUSES,
