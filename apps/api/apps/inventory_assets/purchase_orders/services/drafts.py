@@ -67,7 +67,7 @@ class Line(NamedTuple):
     description: str = ""
 
 
-class DraftUpdate(NamedTuple):
+class OrderUpdate(NamedTuple):
     """The order after an update, with the old and new value of what changed, for the audit."""
 
     order: PurchaseOrder
@@ -79,6 +79,11 @@ def order_lines() -> Prefetch:
     return Prefetch(
         "lines", queryset=PurchaseOrderItem.objects.select_related("stock_item", "asset_category")
     )
+
+
+def lock_order(orders: QuerySet[PurchaseOrder], order_id: uuid.UUID) -> PurchaseOrder:
+    """The order from ``orders``, the rows the caller's action reaches; read its status after."""
+    return get_object_or_404(orders.select_for_update(of=("self",), no_key=True), pk=order_id)
 
 
 @transaction.atomic
@@ -113,9 +118,9 @@ def update_draft(
     changes: Mapping[str, Any],
     lines: Sequence[Line] | None,
     user: RbacUser,
-) -> DraftUpdate:
+) -> OrderUpdate:
     """Change a draft found in ``orders``; ``lines``, unless None, replaces all of its lines."""
-    order = get_object_or_404(orders.select_for_update(of=("self",), no_key=True), pk=order_id)
+    order = lock_order(orders, order_id)
     if order.status != PurchaseOrderStatus.DRAFT:
         raise DomainRuleViolation({"status": NOT_DRAFT})
     changed = {field: value for field, value in changes.items() if value != getattr(order, field)}
@@ -147,7 +152,19 @@ def update_draft(
         order.updated_by = user.pk
         order.save(update_fields=[*changed_fields, "updated_by", "updated_at"])
     prefetch_related_objects([order], order_lines())
-    return DraftUpdate(order, before, after)
+    return OrderUpdate(order, before, after)
+
+
+def assert_order_usable(order: PurchaseOrder, *, user: RbacUser) -> None:
+    """Refuse a stored draft that could not be written again as it is."""
+    stored = ("supplier_id", "campus_id", "expense_category_id")
+    _assert_references_usable(
+        {field: getattr(order, field) for field in stored},
+        tenant_id=order.tenant_id,
+        user=user,
+        permission=UPDATE_KEY,
+    )
+    _assert_lines_usable([_entered(line) for line in order.lines.all()], campus_id=order.campus_id)
 
 
 def _assert_references_usable(

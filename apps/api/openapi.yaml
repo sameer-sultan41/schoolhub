@@ -17259,6 +17259,163 @@ paths:
         '422':
           description: No longer a draft, a supplier, campus, category or line that
             cannot be used, or a total that is too large.
+  /api/v1/purchase-orders/{id}:approve:
+    post:
+      operationId: purchase_orders_:approve_create
+      description: '`POST /purchase-orders/{id}:approve` — needs a role of the order''s
+        tier.'
+      summary: Approve a submitted purchase order
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchase-orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+          description: ''
+        '422':
+          description: Not pending approval, an approval tier that cannot be used,
+            or a caller who created or submitted the order or whose role may not approve
+            it.
+  /api/v1/purchase-orders/{id}:cancel:
+    post:
+      operationId: purchase_orders_:cancel_create
+      description: '`POST /purchase-orders/{id}:cancel` — until the first receipt.'
+      summary: Cancel a purchase order
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchase-orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderCancel'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderCancel'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderCancel'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+          description: ''
+        '422':
+          description: Something was already received, or the order is closed or canceled.
+  /api/v1/purchase-orders/{id}:order:
+    post:
+      operationId: purchase_orders_:order_create
+      description: '`POST /purchase-orders/{id}:order` — sent to the supplier today.'
+      summary: Place an approved purchase order
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchase-orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+          description: ''
+        '422':
+          description: Not approved, or the supplier is no longer active.
+  /api/v1/purchase-orders/{id}:reject:
+    post:
+      operationId: purchase_orders_:reject_create
+      description: '`POST /purchase-orders/{id}:reject` — back to draft, with the
+        note.'
+      summary: Reject a submitted purchase order
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchase-orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderReject'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderReject'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderReject'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+          description: ''
+        '422':
+          description: Not pending approval, or a caller who created or submitted
+            the order.
+  /api/v1/purchase-orders/{id}:submit:
+    post:
+      operationId: purchase_orders_:submit_create
+      description: '`POST /purchase-orders/{id}:submit` — approved at once within
+        the auto-approve limit.'
+      summary: Submit a draft purchase order
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - purchase-orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+          description: ''
+        '422':
+          description: Not a draft, no lines, a supplier, campus, category or line
+            that can no longer be used, approval tiers that cannot be used, or nobody
+            else who can approve it.
   /api/v1/question-banks:
     get:
       operationId: question_banks_list
@@ -34775,6 +34932,11 @@ components:
           items:
             $ref: '#/components/schemas/ApprovalTier'
           readOnly: true
+        po_approval_tiers_malformed:
+          type: boolean
+          readOnly: true
+          description: The stored approval tiers cannot be used. Orders above the
+            auto-approve limit are refused until valid tiers are saved.
         stock_requests_need_approval:
           type: boolean
           readOnly: true
@@ -34787,6 +34949,7 @@ components:
       - asset_tag_pattern
       - default_expense_category_id
       - po_approval_tiers
+      - po_approval_tiers_malformed
       - po_auto_approve_limit
       - po_no_pattern
       - stock_requests_need_approval
@@ -45866,6 +46029,14 @@ components:
       - tax_amount
       - total_amount
       - updated_at
+    PurchaseOrderCancel:
+      type: object
+      properties:
+        cancel_reason:
+          type: string
+          maxLength: 500
+      required:
+      - cancel_reason
     PurchaseOrderCreate:
       type: object
       properties:
@@ -46068,6 +46239,14 @@ components:
       - supplier_id
       - supplier_name
       - total_amount
+    PurchaseOrderReject:
+      type: object
+      properties:
+        decision_note:
+          type: string
+          maxLength: 500
+      required:
+      - decision_note
     PurchaseOrderStatusEnum:
       enum:
       - draft

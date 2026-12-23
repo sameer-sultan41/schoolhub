@@ -5,10 +5,19 @@ from __future__ import annotations
 from decimal import Decimal
 
 from apps.inventory_assets.models import PurchaseOrder, PurchaseOrderStatus
+from apps.inventory_assets.purchase_orders.services.approval import NOT_PENDING, approve_order
 from apps.inventory_assets.purchase_orders.services.drafts import NOT_DRAFT, create_draft
 from apps.inventory_assets.tests.base import PURCHASE_ORDERS_URL
 from apps.inventory_assets.tests.concurrency import InventoryConcurrencyTestCase
-from apps.inventory_assets.tests.factories import campus, purchase_order, supplier
+from apps.inventory_assets.tests.factories import (
+    UserFactory,
+    campus,
+    grant,
+    order_state,
+    purchase_order,
+    supplier,
+)
+from core.notifications.models import Notification
 from core.tenancy.context import tenant_atomic
 
 
@@ -17,6 +26,7 @@ class PurchaseOrderRaceTests(InventoryConcurrencyTestCase):
         "inventory.purchase-order.view",
         "inventory.purchase-order.create",
         "inventory.purchase-order.update",
+        "inventory.purchase-order.approve",
     )
 
     def test_two_drafts_at_once_get_different_numbers(self) -> None:
@@ -44,7 +54,7 @@ class PurchaseOrderRaceTests(InventoryConcurrencyTestCase):
 
         def submit() -> None:
             PurchaseOrder.objects.filter(pk=row.pk).update(
-                status=PurchaseOrderStatus.PENDING_APPROVAL
+                **order_state(PurchaseOrderStatus.PENDING_APPROVAL)
             )
 
         body = {"notes": "Too late", "lines": []}
@@ -55,3 +65,26 @@ class PurchaseOrderRaceTests(InventoryConcurrencyTestCase):
             row.refresh_from_db()
             self.assertEqual((row.notes, row.lines.count()), ("", 1))
             self.assertEqual(row.total_amount, Decimal(25))
+
+    def test_two_approvers_at_once_record_one_decision(self) -> None:
+        with tenant_atomic(self.tenant.id):
+            buyer, first = UserFactory.create_batch(2, tenant=self.tenant)
+            grant(first, "inventory.purchase-order.approve")
+            row = purchase_order(
+                self.tenant,
+                status=PurchaseOrderStatus.PENDING_APPROVAL,
+                created_by=buyer.pk,
+                submitted_by=buyer.pk,
+            )
+
+        def approve_first() -> None:
+            approve_order(PurchaseOrder.objects.all(), row.pk, user=first)
+
+        response = self.post_during(approve_first, f"{PURCHASE_ORDERS_URL}/{row.pk}:approve", {})
+
+        self.assert_says(response, "status", NOT_PENDING)
+        with tenant_atomic(self.tenant.id):
+            row.refresh_from_db()
+            told = Notification.objects.filter(event_key="inventory.po-decision")
+            self.assertEqual([notice.user_id for notice in told], [buyer.pk])
+        self.assertEqual((row.status, row.approved_by), ("approved", first.pk))

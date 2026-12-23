@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from django.urls import path
 from rest_framework.routers import SimpleRouter
 
 from apps.inventory_assets.purchase_orders.viewset import PurchaseOrderViewSet
@@ -9,4 +10,14 @@ from apps.inventory_assets.purchase_orders.viewset import PurchaseOrderViewSet
 router = SimpleRouter(trailing_slash=False)
 router.register("purchase-orders", PurchaseOrderViewSet, basename="purchase-orders")
 
-urlpatterns = router.urls
+urlpatterns = [
+    *(
+        path(
+            f"purchase-orders/<uuid:pk>:{action}",
+            PurchaseOrderViewSet.as_view({"post": action}),
+            name=f"purchase-orders-{action}",
+        )
+        for action in ("submit", "approve", "reject", "order", "cancel")
+    ),
+    *router.urls,
+]

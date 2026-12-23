@@ -12,6 +12,8 @@ from django.utils import timezone
 from apps.fees_finance.models import ExpenseCategory, LedgerAccountType
 from apps.fees_finance.tests.factories import ExpenseCategoryFactory, LedgerAccountFactory
 from apps.inventory_assets.models import (
+    APPROVED_STATUSES,
+    ORDERED_STATUSES,
     Asset,
     AssetAssignment,
     AssetCategory,
@@ -24,6 +26,7 @@ from apps.inventory_assets.models import (
     PurchaseOrder,
     PurchaseOrderItem,
     PurchaseOrderItemType,
+    PurchaseOrderStatus,
     ReturnCondition,
     StockAdjustment,
     StockAdjustmentKind,
@@ -249,11 +252,39 @@ def stock_request(tenant, *, lines=None, **fields) -> StockRequest:
     return request
 
 
+def order_state(status: str) -> dict:
+    """Every field an order's status decides, as the services leave them.
+
+    A canceled order here was canceled as a draft.
+    """
+    submitted = status == PurchaseOrderStatus.PENDING_APPROVAL or status in APPROVED_STATUSES
+    approved, ordered = status in APPROVED_STATUSES, status in ORDERED_STATUSES
+    now = timezone.now()
+    return {
+        "status": status,
+        "submitted_by": uuid.uuid4() if submitted else None,
+        "submitted_at": now if submitted else None,
+        "approval_tier": None,
+        "auto_approved": False,
+        "approved_by": uuid.uuid4() if approved else None,
+        "approved_at": now if approved else None,
+        "order_date": now.date() if ordered else None,
+        "ordered_at": now if ordered else None,
+        "cancel_reason": "No longer needed" if status == PurchaseOrderStatus.CANCELED else "",
+        "closed_short_reason": (
+            "The rest never came" if status == PurchaseOrderStatus.CLOSED_SHORT else ""
+        ),
+    }
+
+
 def purchase_order(tenant, *, lines=None, **fields) -> PurchaseOrder:
     """A draft for 10 of a new stock item at 2.50 each, unless the fields say more.
 
-    ``lines`` is a list of `PurchaseOrderItem` fields; the totals follow from them.
+    ``lines`` is a list of `PurchaseOrderItem` fields; the totals follow from them. A status
+    brings the fields it needs.
     """
+    if "status" in fields:
+        fields = order_state(fields["status"]) | fields
     if lines is None:
         place = {"campus": fields["campus"]} if "campus" in fields else {}
         lines = [{"stock_item": stock_item(tenant, **place)}]

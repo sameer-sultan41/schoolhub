@@ -1,7 +1,7 @@
 # Module: Inventory & Asset Management
 
 > **Agent Context** — Load this block first.
-> **Summary:** Tracks everything the school owns and consumes: fixed **assets** (tagged equipment with assignment and maintenance history), consumable **stock** (quantities via an auditable movement ledger), **suppliers**, and **purchase orders** with approval and receiving. Assets can be assigned to staff or rooms; supplier invoices and maintenance costs go to finance as submitted expenses. **Built so far: settings, suppliers, asset categories, and the asset register with custody, disposal, maintenance, and each staff member's own items with fault reports, asset import, labels and the daily notices, and stock items with their movement ledger, adjustments, staff requests and audits, and purchase order drafts (§20); everything else here is planned.** Business value: no untracked school property, no stock-outs, and procurement with a paper trail.
+> **Summary:** Tracks everything the school owns and consumes: fixed **assets** (tagged equipment with assignment and maintenance history), consumable **stock** (quantities via an auditable movement ledger), **suppliers**, and **purchase orders** with approval and receiving. Assets can be assigned to staff or rooms; supplier invoices and maintenance costs go to finance as submitted expenses. **Built so far: settings, suppliers, asset categories, and the asset register with custody, disposal, maintenance, and each staff member's own items with fault reports, asset import, labels and the daily notices, and stock items with their movement ledger, adjustments, staff requests and audits, and purchase orders up to the order being placed (§20); everything else here is planned.** Business value: no untracked school property, no stock-outs, and procurement with a paper trail.
 > **Co-load with:** `../02-architecture/auth-and-rbac.md` · `../05-database/entities/library-transport-inventory.md` · `fees-finance.md`
 > **Owns entities:** suppliers, asset_categories, assets, asset_assignments, asset_maintenance, stock_items, stock_movements, stock_adjustments, stock_requests, stock_request_items, stock_audits, stock_audit_items, purchase_orders, purchase_order_items (planned additions: purchase_receipts, purchase_receipt_items, purchase_invoices)
 > **Depends on modules:** fees-finance, staff-management, school-organization, communication
@@ -64,7 +64,7 @@ every role that approves or disposes, so an approver can open what they decide o
 `inventory.asset.view/create/update/assign/dispose/import`, `inventory.maintenance.*`,
 `inventory.custody.*`, `inventory.stock-item.*`, `inventory.stock-movement.*`,
 `inventory.stock-adjustment.*`, `inventory.stock-request.*`, `inventory.stock-audit.*` and
-`inventory.purchase-order.view/create/update`. Each other key is registered in the pull request
+`inventory.purchase-order.view/create/update/approve`. Each other key is registered in the pull request
 that adds its first endpoint. The custody keys reach only the caller's own items, whatever scope
 the role is given. `inventory.stock-request.view` shows only the caller's own requests, also at
 `all` scope; `fulfil` and `approve` add the requests their own scope reaches.
@@ -94,13 +94,13 @@ the role is given. `inventory.stock-request.view` shows only the caller's own re
 
 ```mermaid
 flowchart TD
-    A[store_keeper drafts PO with supplier and lines] --> B{Total within store_keeper threshold?}
-    B -- yes --> C[Auto-submit]
-    B -- no --> D[Submit for approval]
+    A[store_keeper drafts PO with supplier and lines] --> B{Submitted: total within the auto-approve limit?}
+    B -- yes --> C[Approved automatically]
+    B -- no --> D[Pending approval by the tier's roles]
     D --> E{school_admin / school_owner approves?}
-    E -- no --> F[Returned to draft with comments]
+    E -- no --> F[Returned to draft with a note]
     E -- yes --> C
-    C --> G[Status ordered; PO PDF downloaded for the supplier]
+    C --> G[store_keeper places the order; PO PDF downloaded for the supplier]
     G --> H[Goods arrive: receiving against lines]
     H --> I{All quantities received?}
     I -- no --> J[Status partially_received; reminder to chase]
@@ -146,6 +146,11 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 - A purchase order names an active supplier and an active campus within the scope of the key being used. It has up to 100 lines. A stock line names an active stock item of the order's campus, each once per order, and nothing else; an asset line names an asset category, a description and a whole quantity from 1 to 200, and may repeat. Every bad line is reported at once, and one bad line refuses them all. An edit checks a reference or the lines again only when it changes them, or when the campus changes.
 - The number, line totals, subtotal and total of an order are the server's; values the client sends for them are ignored. A line total or order total above 9,999,999,999.99 is refused.
 - Only a `draft` order can be changed. Sent `lines` replace all lines; left out, they stay. A campus change without new lines is refused while the order has stock lines. A supplier, campus or expense category is checked again only when it changes, so a draft whose supplier became inactive stays editable.
+- Each action on an order is allowed from these statuses only; any other is refused on `status`: submit from `draft`; approve and reject from `pending_approval`; order from `approved`; cancel from `draft`, `pending_approval`, `approved` and `ordered`.
+- An order needs a line to be submitted, and its supplier, campus, expense category and lines are all checked again then. The supplier is checked once more when the order is placed.
+- A total up to the auto-approve limit is approved on submission. With the limit at 0, the default, every order needs a decision, one with a total of 0 included.
+- Neither the creator nor the submitter of an order approves or rejects it. An order that nobody else could approve is refused on submission.
+- A rejection needs a `decision_note` and a cancellation a `cancel_reason`, each up to 500 characters.
 - PO approval tiers by amount are tenant-configured; receiving quantity per line ≤ ordered quantity; each supplier invoice has at most one live finance expense ([ADR-0046](../decisions/0046-module-expenses.md)).
 - Amounts are in the tenant's configured currency ([`multi-tenancy.md`](../02-architecture/multi-tenancy.md) §5); no currency assumed.
 - Cross-module references (staff, rooms, expense categories) re-validated against the tenant.
@@ -162,7 +167,7 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 | Stock request approved / rejected | Requester | in-app, push | `inventory.stock-request-decision` |
 | Stock request issued, in part or in full | Requester | in-app, push | `inventory.stock-request-issued` |
 | Stock audit closed with differences | Holders of `inventory.stock-adjustment.approve` whose scope reaches the audit's campus, except the user who closed it; one notice per audit | in-app, email | `inventory.stock-audit-closed` |
-| PO pending approval / approved / rejected | Approver / `store_keeper` | in-app, email | `inventory.po-approval-request`, `inventory.po-decision` |
+| PO pending approval / approved / rejected | Everyone who can approve it / its creator and submitter, except whoever decided | in-app, email | `inventory.po-approval-request`, `inventory.po-decision` |
 | Asset assigned | Holder | in-app, push | `inventory.asset-assignment` |
 | Return overdue | Holder with an account; holders of `inventory.asset.assign` whose scope reaches the asset's campus | in-app, push | `inventory.asset-overdue-return` |
 | Fault reported | Holders of `inventory.maintenance.update` whose scope reaches the asset's campus, except the reporter | in-app, push | `inventory.asset-fault` |
@@ -273,10 +278,12 @@ or route), answers 422 `idempotency_key_reused`.
 
 - `GET /api/v1/purchase-orders` — without lines, with `line_count`; filters `status`, `supplier_id`, `campus_id`; `search` on the number and supplier name; `ordering` by `created_at`, `expected_date`, `total_amount` or `po_no`
 - `POST /api/v1/purchase-orders` · `GET/PATCH /api/v1/purchase-orders/{id}` — a draft and its nested `lines` as one document (R12)
+- `POST /api/v1/purchase-orders/{id}:submit` · `:order` · `:cancel` (`cancel_reason`) — with `inventory.purchase-order.update`
+- `POST /api/v1/purchase-orders/{id}:approve` · `:reject` (`decision_note`) — with `inventory.purchase-order.approve`; all five answer with the whole order
 
 **Planned:**
 
-- `POST /api/v1/purchase-orders/{id}:submit` · `POST /api/v1/purchase-orders/{id}:approve` · `POST /api/v1/purchase-orders/{id}:receive`
+- `POST /api/v1/purchase-orders/{id}:receive`
 
 ## 17. Integration Requirements
 
@@ -314,7 +321,7 @@ The app is `apps/api/apps/inventory_assets`, with one package per resource
 
 | Part | What it does |
 | ---- | ------------ |
-| Settings (`settings/`) | `GET/PATCH /inventory/settings` reads and writes `tenant_settings.inventory`: asset tag and PO number patterns, auto-approve limit, approval tiers, whether stock requests need approval, default expense category. A malformed stored value falls back to its default |
+| Settings (`settings/`) | `GET/PATCH /inventory/settings` reads and writes `tenant_settings.inventory`: asset tag and PO number patterns, auto-approve limit, approval tiers, whether stock requests need approval, default expense category. A malformed stored value falls back to its default. Malformed approval tiers are the exception: the response flags them and orders above the auto-approve limit cannot be submitted until valid tiers are saved. A role named in a tier must hold `inventory.purchase-order.approve` |
 | Suppliers (`suppliers/`) | Register with contact details, tags and an active/inactive status. No delete: a supplier is made inactive. `resolve_supplier` is how other modules accept a supplier id; a missing, foreign, deleted or inactive one gets the same 422. `supplier_summaries` names suppliers on existing rows, inactive ones included |
 | Asset categories (`asset_categories/`) | Tree with an optional yearly depreciation rate (0–100). A category cannot sit under itself or its own subcategories |
 | Assets (`assets/`) | Register of tagged items. A blank tag takes the next number of the school's pattern and skips tags already in use, so numbers can have gaps. Campus is required, must be active and within the caller's scope when chosen, and changes only while the asset is `in_store`; an asset at a campus that became inactive stays editable and can move out. Status and disposal fields are read-only; descriptive fields stay editable in every status, disposed and lost included. A supplier that became inactive stays on its assets but cannot be newly chosen. `needs_details=true` lists assets with no serial number that are neither disposed nor lost. `asset_summaries` names assets for other modules. No delete |
@@ -333,7 +340,7 @@ The app is `apps/api/apps/inventory_assets`, with one package per resource
 | Stock adjustments (`stock_adjustments/`) | A request moves nothing, reserves no stock and does not check the balance; an item may have several pending, and may be inactive. Approval by another user posts one `adjustment` or `write_off` movement, whose `reference` is the request's id. When the stock is too low by then, the approval is refused with 422 and the request stays pending. Decisions lock the request, then its item. Other modules call `request_adjustment` from `services.py`; the caller checks scope and audits |
 | Stock requests (`stock_requests/`) | A request reserves no stock. The approval setting is read when an issue is attempted, not when the request was made: turning it off lets the store issue what was waiting, and an approved request stays issuable when it is turned on. An approver can decide a `submitted` request whatever the setting. With approval off, a keeper cannot decline a request; only an approver or the requester can close it. A partly issued request that nobody will complete stays open. An issue locks the requester's staff row, the request, then its items by id, and posts one `issue_out` movement per line whose `reference` is the request's id. A repeated `Idempotency-Key` is answered before the status is checked, and writes no audit entry and no notice. Low stock is the ledger's refusal, named by line. Nothing can be issued to a requester who left the school. The requester comes from the caller's account, so a user without a staff record gets 422. The catalog and a new request share one campus rule, `request_campuses` in `services.py`; the catalog also hides items of an inactive campus, where a request is refused. Reading uses `own_or_wider_scope` in `core/rbac/permissions.py` |
 | Stock audits (`stock_audits/`) | Starting writes one line per item on the campus that is active or still holds stock; an item created later is not on the sheet. A count is compared with the balance of the moment it is **entered**, so enter each count straight after counting: stock moved between the two looks like a difference. The expected quantity shows only once an item is counted. Sending the same count again keeps the balance it was compared with; to count an item afresh, clear it first. Closing changes no balance: it requests one adjustment per difference, for counted minus expected, and another user approves each one. Items that were not counted get none, and are never taken as zero. An item with a pending adjustment has to have it decided before it is counted, because that request may explain the shortage already; one requested after the count is a separate request. **Approving both can remove one loss twice:** with 10 on record and 8 counted, someone also requests -2 for the same loss before the audit closes; approving that and the audit's own -2 leaves 6. Check an item's other pending adjustments before approving. An item deleted since the audit started cannot be given a new count. Canceling keeps the counts and requests nothing. Locks run audit, then items by id |
-| Purchase orders (`purchase_orders/`) | Drafts only (`services/drafts.py`); there is no delete. A new order takes the next number of the school's `po_no_pattern` after every check has passed, and skips numbers in use, deleted orders included. An edit locks the order and reads its status again. The audit entry of an edit holds only what changed, with the old and new lines when those did; an edit that changes nothing writes no row and no entry. `assets.purchase_order` and `stock_movements.purchase_order_item` are there for receiving, and both responses show them |
+| Purchase orders (`purchase_orders/`) | Drafts are in `services/drafts.py`, the steps from submission to placing or canceling in `services/approval.py`; there is no delete. A new order takes the next number of the school's `po_no_pattern` after every check has passed, and skips numbers in use, deleted orders included. An edit locks the order and reads its status again. The audit entry of an edit holds only what changed, with the old and new lines when those did; an edit that changes nothing writes no row and no entry. `assets.purchase_order` and `stock_movements.purchase_order_item` are there for receiving, and both responses show them |
 
 `numbering.py` allocates asset tags and purchase order numbers. `references.py` resolves the
 campus and category ids that assets and stock items accept.
@@ -341,7 +348,7 @@ campus and category ids that assets and stock items accept.
 ### Amendments to the original specification
 
 These rulings were agreed with the plan. The sections above already reflect them. R3, R6,
-R7, R11, R12, R5 for stock, R8 for `/suppliers` and the filter in R9 hold today; the others
+R4, R7, R11, R12, R5 for stock, R8 for `/suppliers` and the filter in R9 hold today; the others
 describe planned behaviour.
 
 | # | Ruling | Reason |
@@ -360,10 +367,26 @@ describe planned behaviour.
 | R12 | PO lines are nested in the PO body | An order is edited as one document |
 | R13 | Deferred: printed handover and receipt slips, more than one document per asset, outgoing webhooks, the academic calendar in `AI-INV-01` | Not needed for the first release |
 
+### Purchase order approval
+
+- **Tier.** Submission copies the first tier whose `up_to` covers the total onto the order. Later
+  settings changes do not touch it. With no tiers set, `approval_tier` stays null and anyone with the
+  approve key at the campus decides.
+- **Who approves.** The same role assignment must be to one of the tier's roles, carry the approve
+  key and reach the order's campus. A tier role at one campus and the key at another do not add up.
+- **Who rejects.** Anyone with the approve key at the campus, also without a tier role. An order whose
+  tier can no longer be used, for example because its role was deleted, is rejected and submitted
+  again.
+- **After a rejection** the order is a draft without a submission or tier. The note stays until the
+  next submission.
+- **Placing** sets `order_date` to today in the school's time zone.
+- **Notices** hold the number, supplier, total and status, never a staff name or the note. A failed
+  notice does not undo the action. Placing and canceling send none.
+- The database refuses a status whose submission, approval, order date or reason is missing, and an
+  approval by the creator or submitter.
+
 ### Planned rules
 
-- **PO approval** uses the tier copied onto the order when it was submitted. Neither the creator nor
-  the submitter can decide.
 - **Notices** go to holders of the relevant key whose scope reaches the campus.
 
 ### Pull requests
@@ -374,7 +397,7 @@ describe planned behaviour.
 | B | Asset register, custody, disposal | In progress |
 | C | Maintenance, my items, fault reports, import, labels, daily notices | Built, not merged |
 | D | Stock items, movements, adjustments, requests, audits | Built, not merged |
-| E | Purchase orders, receipts, invoices | In progress: order drafts |
+| E | Purchase orders, receipts, invoices | In progress: order drafts and approval |
 | F | Reports and insights | Planned |
 | G–I | Dashboard screens | Planned |
 

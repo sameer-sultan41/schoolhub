@@ -8283,6 +8283,106 @@ export interface paths {
         patch: operations["purchase_orders_partial_update"];
         trace?: never;
     };
+    "/api/v1/purchase-orders/{id}:approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a submitted purchase order
+         * @description `POST /purchase-orders/{id}:approve` — needs a role of the order's tier.
+         */
+        post: operations["purchase_orders_:approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a purchase order
+         * @description `POST /purchase-orders/{id}:cancel` — until the first receipt.
+         */
+        post: operations["purchase_orders_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Place an approved purchase order
+         * @description `POST /purchase-orders/{id}:order` — sent to the supplier today.
+         */
+        post: operations["purchase_orders_:order_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a submitted purchase order
+         * @description `POST /purchase-orders/{id}:reject` — back to draft, with the note.
+         */
+        post: operations["purchase_orders_:reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit a draft purchase order
+         * @description `POST /purchase-orders/{id}:submit` — approved at once within the auto-approve limit.
+         */
+        post: operations["purchase_orders_:submit_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/question-banks": {
         parameters: {
             query?: never;
@@ -16129,6 +16229,8 @@ export interface components {
             /** Format: decimal */
             readonly po_auto_approve_limit: string;
             readonly po_approval_tiers: components["schemas"]["ApprovalTier"][];
+            /** @description The stored approval tiers cannot be used. Orders above the auto-approve limit are refused until valid tiers are saved. */
+            readonly po_approval_tiers_malformed: boolean;
             readonly stock_requests_need_approval: boolean;
             /** Format: uuid */
             readonly default_expense_category_id: string | null;
@@ -21357,6 +21459,9 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        PurchaseOrderCancel: {
+            cancel_reason: string;
+        };
         PurchaseOrderCreate: {
             /** Format: uuid */
             supplier_id: string;
@@ -21437,6 +21542,9 @@ export interface components {
             readonly line_count: number;
             /** Format: date-time */
             readonly created_at: string;
+        };
+        PurchaseOrderReject: {
+            decision_note: string;
         };
         /**
          * @description * `draft` - Draft
@@ -37195,6 +37303,158 @@ export interface operations {
                 };
             };
             /** @description No longer a draft, a supplier, campus, category or line that cannot be used, or a total that is too large. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Not pending approval, an approval tier that cannot be used, or a caller who created or submitted the order or whose role may not approve it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderCancel"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderCancel"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderCancel"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Something was already received, or the order is closed or canceled. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:order_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Not approved, or the supplier is no longer active. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:reject_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderReject"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderReject"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderReject"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Not pending approval, or a caller who created or submitted the order. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:submit_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Not a draft, no lines, a supplier, campus, category or line that can no longer be used, approval tiers that cannot be used, or nobody else who can approve it. */
             422: {
                 headers: {
                     [name: string]: unknown;

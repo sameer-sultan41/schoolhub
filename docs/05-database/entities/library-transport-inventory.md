@@ -394,7 +394,7 @@ Relationships: N:1 `stock_items`, `purchase_order_items`, `staff`.
 
 ### purchase_orders
 
-Procurement headers with threshold-based approval and receiving lifecycle. Drafts are built; the columns that later steps fill stay at their defaults.
+Procurement headers with threshold-based approval and receiving lifecycle. Built up to placing the order; the columns that receiving fills stay at their defaults.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
@@ -410,15 +410,17 @@ Procurement headers with threshold-based approval and receiving lifecycle. Draft
 | notes | text | NO | `''` | |
 | submitted_by | uuid | YES | — | `users.id` (no FK constraint) |
 | submitted_at | timestamptz | YES | — | |
-| approval_tier | jsonb | YES | — | The matching approval tier, copied at submission |
+| approval_tier | jsonb | YES | — | The matching approval tier, copied at submission: `{"up_to": "50000.00" or null, "role_ids": [uuid]}`. Null when the school had no tiers, or the order was approved automatically |
 | auto_approved | boolean | NO | `false` | True when the total was within the auto-approve limit |
 | approved_by | uuid | YES | — | `users.id` (no FK constraint); CHECK: differs from `created_by` and `submitted_by` |
 | approved_at | timestamptz | YES | — | |
-| decision_note | text | NO | `''` | Required on rejection |
-| order_date | date | YES | — | Set when `ordered` |
+| decision_note | text | NO | `''` | Required on rejection, cleared by the next submission |
+| order_date | date | YES | — | Set when `ordered`, in the school's time zone |
 | ordered_at | timestamptz | YES | — | |
 | closed_short_reason | text | NO | `''` | Required for `closed_short` |
-| cancel_reason | text | NO | `''` | |
+| cancel_reason | text | NO | `''` | Required for `canceled`; empty in any other status |
+
+CHECKs tie the columns to `status`: a `draft` has no submission, and every other status except `canceled` has one; an approval is there from `approved` on, by a person or `auto_approved`; `order_date` and `ordered_at` are there from `ordered` on. A `canceled` order keeps what it had reached.
 
 Indexes: UNIQUE `(tenant_id, upper(po_no))`; `(tenant_id, supplier_id, status)`; `(tenant_id, campus_id, status)`.
 Relationships: N:1 `suppliers`, `campuses`, finance `expense_categories`; 1:N `purchase_order_items`, `assets` (created on receipt); planned 1:N `purchase_receipts`, `purchase_invoices`.

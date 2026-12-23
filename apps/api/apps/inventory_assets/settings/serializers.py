@@ -37,6 +37,13 @@ class InventorySettingsSerializer(serializers.Serializer):
         max_digits=12, decimal_places=2, read_only=True
     )
     po_approval_tiers = ApprovalTierSerializer(many=True, read_only=True)
+    po_approval_tiers_malformed = serializers.BooleanField(
+        read_only=True,
+        help_text=(
+            "The stored approval tiers cannot be used. Orders above the auto-approve limit are "
+            "refused until valid tiers are saved."
+        ),
+    )
     stock_requests_need_approval = serializers.BooleanField(read_only=True)
     default_expense_category_id = serializers.UUIDField(read_only=True, allow_null=True)
 

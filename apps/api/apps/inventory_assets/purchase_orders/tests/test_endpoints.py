@@ -29,6 +29,7 @@ from apps.inventory_assets.tests.factories import (
     expense_category,
     grant,
     grant_default_role,
+    order_state,
     purchase_order,
     stock_item,
     supplier,
@@ -37,8 +38,8 @@ from core.audit.models import AuditLog
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
-VIEW, CREATE, UPDATE = (
-    f"inventory.purchase-order.{action}" for action in ("view", "create", "update")
+VIEW, CREATE, UPDATE, APPROVE = (
+    f"inventory.purchase-order.{action}" for action in ("view", "create", "update", "approve")
 )
 DRAFTS = "apps.inventory_assets.purchase_orders.services.drafts"
 
@@ -127,30 +128,45 @@ class AccessTests(PurchaseOrderTestCase):
 
     def test_each_action_needs_its_own_key(self) -> None:
         row = purchase_order(self.tenant, campus=self.campus)
+        grant(UserFactory(tenant=self.tenant), APPROVE)  # Somebody the order can go to.
+
+        def change(status, action, **body):
+            return lambda: self.change_order(rows[status], action, **body)
+
+        rows = {
+            status: purchase_order(self.tenant, status=status)
+            for status in ("draft", "pending_approval", "approved", "ordered")
+        }
+        rows["to reject"] = purchase_order(self.tenant, status="pending_approval")
         sends = (
             (VIEW, 200, lambda: self.client.get(PURCHASE_ORDERS_URL)),
             (VIEW, 200, lambda: self.retrieve(row)),
             (CREATE, 201, lambda: self.draft()),
             (UPDATE, 200, lambda: self.edit_order(row, notes="Urgent")),
+            (UPDATE, 200, change("draft", "submit")),
+            (APPROVE, 200, change("pending_approval", "approve")),
+            (APPROVE, 200, change("to reject", "reject", decision_note="No")),
+            (UPDATE, 200, change("approved", "order")),
+            (UPDATE, 200, change("ordered", "cancel", cancel_reason="No")),
         )
         for key, expected, send in sends:
             with self.subTest(key):
                 caller = UserFactory(tenant=self.tenant)
                 authenticate(self.client, caller)
-                self.allow(*{VIEW, CREATE, UPDATE} - {key}, user=caller)
+                self.allow(*{VIEW, CREATE, UPDATE, APPROVE} - {key}, user=caller)
                 self.assertEqual(send().status_code, 403)
                 self.allow(key, user=caller)
                 self.assertEqual(send().status_code, expected)
 
     def test_default_roles(self) -> None:
         cases = (
-            ("store_keeper", 200, 201, 200),
-            ("school_admin", 200, 403, 403),
-            ("school_owner", 200, 403, 403),
-            ("teacher", 403, 403, 403),
+            ("store_keeper", 200, 201, 200, 403),
+            ("school_admin", 200, 403, 403, 200),
+            ("school_owner", 200, 403, 403, 200),
+            ("teacher", 403, 403, 403, 403),
         )
         row = purchase_order(self.tenant, campus=self.campus)
-        for slug, read, create, update in cases:
+        for slug, read, create, update, decide in cases:
             with self.subTest(slug):
                 caller = UserFactory(tenant=self.tenant)
                 grant_default_role(caller, slug)
@@ -159,6 +175,13 @@ class AccessTests(PurchaseOrderTestCase):
                 self.assertEqual(self.retrieve(row).status_code, read)
                 self.assertEqual(self.draft().status_code, create)
                 self.assertEqual(self.edit_order(row, notes=slug).status_code, update)
+                pending = purchase_order(self.tenant, status=PurchaseOrderStatus.PENDING_APPROVAL)
+                approved = purchase_order(self.tenant, status=PurchaseOrderStatus.APPROVED)
+                rejected = self.change_order(pending, "reject", decision_note="No")
+                self.assertEqual(rejected.status_code, decide)
+                self.assertEqual(self.change_order(approved, "order").status_code, update)
+                pending = purchase_order(self.tenant, status=PurchaseOrderStatus.PENDING_APPROVAL)
+                self.assertEqual(self.change_order(pending, "approve").status_code, decide)
 
     def test_the_module_switched_off_refuses(self) -> None:
         self.allow(VIEW, CREATE)
@@ -551,7 +574,7 @@ class EditTests(PurchaseOrderTestCase):
             if status == PurchaseOrderStatus.DRAFT:
                 continue
             with tenant_context(self.tenant.id):
-                PurchaseOrder.objects.filter(pk=self.row.pk).update(status=status)
+                PurchaseOrder.objects.filter(pk=self.row.pk).update(**order_state(status))
             for body in bodies:
                 with self.subTest(status, body=body):
                     self.assert_says(self.edit_order(self.row, **body), status=NOT_DRAFT)

@@ -150,3 +150,11 @@ class PurchaseOrderUpdateSerializer(serializers.Serializer):
 class PurchaseOrderCreateSerializer(PurchaseOrderUpdateSerializer):
     supplier_id = serializers.UUIDField()
     campus_id = serializers.UUIDField()
+
+
+class PurchaseOrderRejectSerializer(serializers.Serializer):
+    decision_note = serializers.CharField(max_length=500)
+
+
+class PurchaseOrderCancelSerializer(serializers.Serializer):
+    cancel_reason = serializers.CharField(max_length=500)

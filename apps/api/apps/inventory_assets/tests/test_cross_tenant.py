@@ -13,6 +13,7 @@ from unittest.mock import patch
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from apps.inventory_assets.models import Asset, AssetStatus, PurchaseOrder, StockAudit
+from apps.inventory_assets.settings.services import PO_APPROVE_KEY
 from apps.inventory_assets.tests.base import (
     ASSET_ASSIGNMENTS_URL,
     ASSET_CATEGORIES_URL,
@@ -34,6 +35,7 @@ from apps.inventory_assets.tests.base import (
 )
 from apps.inventory_assets.tests.factories import (
     TenantFactory,
+    UserFactory,
     asset,
     asset_category,
     asset_photo,
@@ -56,7 +58,7 @@ from apps.inventory_assets.tests.factories import (
 )
 from core.files.tests.factories import FileFactory
 from core.jobs.models import BackgroundJob
-from core.rbac.models import Role
+from core.rbac.models import Permission, Role
 from core.tenancy.context import tenant_context
 
 
@@ -84,6 +86,8 @@ class SettingsCrossTenantTests(InventoryAPITestCase):
     def test_the_other_schools_custom_role_cannot_be_named(self) -> None:
         mine = Role.objects.create(tenant=self.tenant, slug="buyer", name="Buyer")
         theirs = Role.objects.create(tenant=self.other, slug="buyer", name="Buyer")
+        for role in (mine, theirs):
+            role.permissions.add(Permission.objects.get(key=PO_APPROVE_KEY))
 
         accepted = self.patch_settings(
             po_approval_tiers=[{"up_to": None, "role_ids": [str(mine.pk)]}]
@@ -590,6 +594,26 @@ class StockCrossTenantTests(StockTestCase):
         with tenant_context(self.other.id):
             theirs.refresh_from_db()
             self.assertEqual((theirs.notes, theirs.lines.count()), ("", 1))
+
+    def test_the_other_schools_purchase_orders_cannot_be_moved_on(self) -> None:
+        self.allow(PO_APPROVE_KEY, user=UserFactory(tenant=self.tenant))
+        cases = (
+            ("submit", "draft", {}),
+            ("approve", "pending_approval", {}),
+            ("reject", "pending_approval", {"decision_note": "No"}),
+            ("order", "approved", {}),
+            ("cancel", "ordered", {"cancel_reason": "No"}),
+        )
+        for action, status, body in cases:
+            with self.subTest(action):
+                mine = purchase_order(self.tenant, status=status)
+                theirs = purchase_order(self.other, status=status)
+                self.assertEqual(self.change_order(theirs, action, **body).status_code, 404)
+                response = self.change_order(mine, action, **body)
+                self.assertEqual(response.status_code, 200, response.content)
+                with tenant_context(self.other.id):
+                    theirs.refresh_from_db()
+                self.assertEqual(theirs.status, status)
 
     def test_a_purchase_order_cannot_name_the_other_schools_records(self) -> None:
         header = {

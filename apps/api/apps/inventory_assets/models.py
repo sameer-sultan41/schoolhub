@@ -859,6 +859,22 @@ class PurchaseOrderStatus(models.TextChoices):
     CANCELED = "canceled", "Canceled"
 
 
+#: The statuses of an order the supplier has been sent and that was not canceled.
+ORDERED_STATUSES = (
+    PurchaseOrderStatus.ORDERED,
+    PurchaseOrderStatus.PARTIALLY_RECEIVED,
+    PurchaseOrderStatus.RECEIVED,
+    PurchaseOrderStatus.CLOSED_SHORT,
+)
+APPROVED_STATUSES = (PurchaseOrderStatus.APPROVED, *ORDERED_STATUSES)
+
+_NOT_APPROVED = models.Q(auto_approved=False, approved_by__isnull=True, approved_at__isnull=True)
+_APPROVED_ONE_WAY = models.Q(approved_at__isnull=False) & (
+    models.Q(auto_approved=True, approved_by__isnull=True)
+    | models.Q(auto_approved=False, approved_by__isnull=False)
+)
+
+
 class PurchaseOrder(TenantOwnedModel):
     """An order to one supplier for goods received at one campus."""
 
@@ -918,6 +934,72 @@ class PurchaseOrder(TenantOwnedModel):
                     & ~models.Q(approved_by=models.F("submitted_by"))
                 ),
                 name="purchase_orders_not_self_approved",
+            ),
+            # A canceled order keeps what it had reached, so it may have a submission or not.
+            models.CheckConstraint(
+                condition=models.Q(status=PurchaseOrderStatus.CANCELED)
+                | models.Q(
+                    status=PurchaseOrderStatus.DRAFT,
+                    submitted_by__isnull=True,
+                    submitted_at__isnull=True,
+                    approval_tier__isnull=True,
+                )
+                | models.Q(
+                    status__in=(PurchaseOrderStatus.PENDING_APPROVAL, *APPROVED_STATUSES),
+                    submitted_by__isnull=False,
+                    submitted_at__isnull=False,
+                ),
+                name="purchase_orders_submission",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        status__in=(
+                            PurchaseOrderStatus.DRAFT,
+                            PurchaseOrderStatus.PENDING_APPROVAL,
+                            PurchaseOrderStatus.CANCELED,
+                        )
+                    )
+                    & _NOT_APPROVED
+                )
+                | (
+                    models.Q(status__in=(*APPROVED_STATUSES, PurchaseOrderStatus.CANCELED))
+                    & _APPROVED_ONE_WAY
+                ),
+                name="purchase_orders_approval",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status=PurchaseOrderStatus.CANCELED)
+                | models.Q(
+                    status__in=(
+                        PurchaseOrderStatus.DRAFT,
+                        PurchaseOrderStatus.PENDING_APPROVAL,
+                        PurchaseOrderStatus.APPROVED,
+                    ),
+                    order_date__isnull=True,
+                    ordered_at__isnull=True,
+                )
+                | models.Q(
+                    status__in=ORDERED_STATUSES,
+                    order_date__isnull=False,
+                    ordered_at__isnull=False,
+                ),
+                name="purchase_orders_ordered",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status=PurchaseOrderStatus.CANCELED, cancel_reason__regex=r"\S")
+                | (~models.Q(status=PurchaseOrderStatus.CANCELED) & models.Q(cancel_reason="")),
+                name="purchase_orders_cancel_reason",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    status=PurchaseOrderStatus.CLOSED_SHORT, closed_short_reason__regex=r"\S"
+                )
+                | (
+                    ~models.Q(status=PurchaseOrderStatus.CLOSED_SHORT)
+                    & models.Q(closed_short_reason="")
+                ),
+                name="purchase_orders_closed_short_reason",
             ),
         ]
         indexes = [

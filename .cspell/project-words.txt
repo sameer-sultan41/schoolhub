@@ -127,6 +127,7 @@ JazzCash
 Jumu
 Kashif
 Keyspace
+Kiritimati
 Laiba
 Laravel
 launchable

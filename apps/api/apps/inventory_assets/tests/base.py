@@ -207,6 +207,10 @@ class StockTestCase(InventoryAPITestCase):
         """`PATCH /purchase-orders/{id}`."""
         return self.client.patch(f"{PURCHASE_ORDERS_URL}/{row.pk}", body, format="json")
 
+    def change_order(self, row: PurchaseOrder, action: str, **body):
+        """`POST /purchase-orders/{id}:{action}`."""
+        return self.client.post(f"{PURCHASE_ORDERS_URL}/{row.pk}:{action}", body, format="json")
+
     def request_adjustment(self, item: StockItem, quantity_delta, **body):
         """`POST /stock-adjustments`."""
         body = {

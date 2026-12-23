@@ -2932,7 +2932,7 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   them. It needs library's clearance registry (`apps/staff_management/exit_hooks.py`) on `main`, and
   ships in the first inventory PR opened after that.
 - **More than one document per asset.** An asset holds one photo.
-- **Outgoing webhooks for inventory events.** `inventory.stock.low`, `inventory.po.approved` and
+- **Outgoing webhooks for inventory events.** `inventory.stock.low`, `inventory.po-decision` and
   `inventory.asset.assigned` will be sent as notifications only.
 - **The academic calendar in the reorder insight.** `AI-INV-01` will use movement history alone.
 - **Blocking a room's removal while assets are assigned to it.** Needs a check in the timetable
