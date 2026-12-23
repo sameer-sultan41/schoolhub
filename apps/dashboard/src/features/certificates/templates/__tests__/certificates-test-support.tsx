@@ -32,6 +32,9 @@ export const previewTemplate = mocked(Services.certificates.previewTemplate);
 export const fetchStarters = mocked(Services.certificates.fetchStarters);
 export const fetchMergeFields = mocked(Services.certificates.fetchMergeFields);
 export const fetchApproverRoles = mocked(Services.certificates.fetchApproverRoles);
+export const draftTemplateWithAi = mocked(Services.certificates.draftTemplateWithAi);
+export const fetchCertificateSettings = mocked(Services.certificates.fetchCertificateSettings);
+export const updateCertificateSettings = mocked(Services.certificates.updateCertificateSettings);
 export const fetchCurrentUser = mocked(Services.auth.fetchCurrentUser);
 export const uploadFile = mocked(Services.files.uploadFile);
 

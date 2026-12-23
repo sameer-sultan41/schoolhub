@@ -2,12 +2,15 @@ import { ApiError } from "@schoolhub/api-client";
 
 import {
   applyStarter,
+  buildSettingsUpdate,
   buildTemplateContent,
   buildTemplateInput,
   fieldsForSubject,
   foldNestedFieldErrors,
   manualFieldKey,
   mergeFieldsForSubject,
+  mergeFieldsWithDraft,
+  settingsToFormValues,
   templateToFormValues,
   toRecordField,
   toTemplateQueryParams,
@@ -17,6 +20,8 @@ import {
 import type { CertificateTemplateFormValues } from "../certificates.schema";
 import {
   CATALOGUE,
+  certificateDraft,
+  certificateSettings,
   certificateStarter,
   certificateTemplate,
   ROLE_ID,
@@ -252,5 +257,51 @@ describe("server refusals", () => {
     expect(bonafide).toEqual(
       expect.arrayContaining(["requires_approval", "approval_chain", "one_per_session"]),
     );
+  });
+});
+
+describe("mergeFieldsWithDraft", () => {
+  const record = { ...REASON, key: "student.name", label: "Pupil" };
+
+  it("keeps the manual fields already written and takes the rest from the draft", () => {
+    const fields = mergeFieldsWithDraft([record, REASON], certificateDraft());
+
+    expect(fields.map((field) => [field.key, field.label])).toEqual([
+      ["manual.reason", "Reason"],
+      ["student.name", "Student name"],
+      ["manual.destination", "Destination"],
+    ]);
+  });
+
+  it("declares a manual field once when the draft has it too", () => {
+    const mine = { ...REASON, key: "manual.destination", label: "Going to" };
+
+    expect(mergeFieldsWithDraft([mine], certificateDraft()).map((field) => field.label)).toEqual([
+      "Student name",
+      "Destination",
+    ]);
+  });
+});
+
+describe("buildSettingsUpdate", () => {
+  const saved = certificateSettings({
+    default_approval_chain: [{ kind: "role", role_id: ROLE_ID }, { kind: "any" }],
+  });
+  const values = settingsToFormValues(saved);
+
+  it("sends nothing when nothing changed", () => {
+    expect(buildSettingsUpdate(values, saved)).toEqual({});
+  });
+
+  it("sends only the setting that changed", () => {
+    expect(buildSettingsUpdate({ ...values, tc_requires_clear_dues: false }, saved)).toEqual({
+      tc_requires_clear_dues: false,
+    });
+    expect(
+      buildSettingsUpdate(
+        { ...values, default_approval_chain: [{ kind: "role", role_id: ROLE_ID }] },
+        saved,
+      ),
+    ).toEqual({ default_approval_chain: [{ kind: "role", role_id: ROLE_ID }] });
   });
 });

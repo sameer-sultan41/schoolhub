@@ -2,6 +2,8 @@ import type * as ApiClientModule from "@schoolhub/api-client";
 import type { ApiClientConfig } from "@schoolhub/api-client";
 
 import {
+  certificateDraft,
+  certificateSettings,
   certificateTemplate,
   certificateTemplateRow,
   OTHER_TEMPLATE_ID,
@@ -186,5 +188,39 @@ describe("certificates-service", () => {
       "/document-templates/approver-roles",
       "/document-templates/approver-roles",
     ]);
+  });
+
+  it("asks for an AI draft and says when the school is near its limit", async () => {
+    const { draftTemplateWithAi } = await import("../certificates-service");
+    const draft = certificateDraft();
+    const input = {
+      category: "custom",
+      subject_type: "student",
+      locale: "ur",
+      instructions: "A leaving certificate",
+    } as const;
+    mockPost.mockResolvedValueOnce({ data: draft, meta: { budget_warning: true } });
+    mockPost.mockResolvedValueOnce({ data: draft, meta: {} });
+
+    await expect(draftTemplateWithAi(input)).resolves.toEqual({ draft, budgetWarning: true });
+    await expect(draftTemplateWithAi(input)).resolves.toEqual({ draft, budgetWarning: false });
+    expect(mockPost).toHaveBeenCalledWith("/document-templates:draft-with-ai", input);
+  });
+
+  it("reads and saves the school's certificate settings", async () => {
+    const { fetchCertificateSettings, updateCertificateSettings } =
+      await import("../certificates-service");
+    const saved = certificateSettings({ tc_requires_clear_dues: false });
+    mockGet.mockResolvedValue({ data: certificateSettings() });
+    mockPatch.mockResolvedValue({ data: saved });
+
+    await expect(fetchCertificateSettings()).resolves.toEqual(certificateSettings());
+    await expect(updateCertificateSettings({ tc_requires_clear_dues: false })).resolves.toEqual(
+      saved,
+    );
+    expect(mockGet).toHaveBeenCalledWith("/certificate-settings");
+    expect(mockPatch).toHaveBeenCalledWith("/certificate-settings", {
+      tc_requires_clear_dues: false,
+    });
   });
 });

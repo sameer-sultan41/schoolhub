@@ -138,3 +138,21 @@ export type CertificateTemplateFormValues = z.infer<
   ReturnType<typeof createCertificateTemplateFormSchema>
 >;
 export type CertificateMergeFieldValue = CertificateTemplateFormValues["merge_fields"][number];
+
+/** The settings form. The school's chain covers student certificates too, and a student has no
+ * manager, so "their manager" is never allowed. */
+export function createCertificateSettingsSchema(messages: {
+  chain: (problem: ChainProblem) => string;
+}) {
+  return z.object({
+    default_approval_chain: z.array(chainStepFormSchema).superRefine((steps, context) => {
+      const problem = chainProblem(steps, { allowReportsTo: false });
+      if (problem !== null) context.addIssue({ code: "custom", message: messages.chain(problem) });
+    }),
+    tc_requires_clear_dues: z.boolean(),
+  });
+}
+
+export type CertificateSettingsFormValues = z.infer<
+  ReturnType<typeof createCertificateSettingsSchema>
+>;

@@ -5877,7 +5877,8 @@
   "certificates": {
     "nav": {
       "label": "Certificates sections",
-      "templates": "Templates"
+      "templates": "Templates",
+      "settings": "Settings"
     },
     "templates": {
       "title": "Certificate templates",
@@ -6072,7 +6073,33 @@
         "code": "Use lowercase letters and numbers, joined by single hyphens or underscores.",
         "signatoryName": "Enter the name to print.",
         "chain": "Give the chain 1 to 5 steps, with a role on every role step."
+      },
+      "ai": {
+        "title": "Draft with AI",
+        "instructions": "What should the certificate say?",
+        "instructionsHint": "A short description is enough. It goes to the AI provider, so leave out people's names and details.",
+        "drafting": "Drafting",
+        "label": "AI draft",
+        "check": "Check the wording and fields before you save them.",
+        "failed": "The draft couldn't be written. Try again.",
+        "off": "Drafting with AI isn't switched on for your school. You can still write the wording yourself.",
+        "budgetWarning": "The school is close to its AI usage limit for this month.",
+        "replaceTitle": "Replace the wording?",
+        "replaceDescription": "The AI draft takes the place of the wording you have now and the record fields it uses. Your own manual fields stay.",
+        "replaceConfirm": "Replace"
       }
+    },
+    "settings": {
+      "title": "Certificate settings",
+      "summary": "The approval chain and dues rule certificates follow.",
+      "loadError": "The certificate settings couldn't be loaded.",
+      "loading": "Loading the certificate settings",
+      "saved": "Certificate settings saved.",
+      "readOnly": "You can see these settings but not change them.",
+      "chain": "Default approval chain",
+      "chainHint": "Used by every template that doesn't have its own chain.",
+      "clearDues": "Transfer certificates need clear dues",
+      "clearDuesHint": "A transfer certificate can't be issued while the student owes fees."
     }
   },
   "website": {

@@ -50,6 +50,19 @@ export interface CertificateTemplateContent {
   serial_format: string;
 }
 
+/** What the AI is asked to word; `instructions` go to the AI provider. */
+export type CertificateDraftRequest = ApiSchemas["TemplateDraftRequest"];
+export type CertificateDraft = ApiSchemas["TemplateDraft"];
+
+/** A draft, and whether the school is close to its AI usage limit. */
+export interface CertificateDraftResult {
+  draft: CertificateDraft;
+  budgetWarning: boolean;
+}
+
+export type CertificateSettings = ApiSchemas["CertificateSettings"];
+export type CertificateSettingsUpdate = ApiSchemas["PatchedCertificateSettingsUpdate"];
+
 /** A new template: its content and the fields that are fixed once it exists. */
 export interface CertificateTemplateInput extends CertificateTemplateContent {
   code: string;

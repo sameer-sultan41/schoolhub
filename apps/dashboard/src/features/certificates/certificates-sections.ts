@@ -13,4 +13,10 @@ export const CERTIFICATES_SECTIONS = [
     menuTitle: "Templates",
     permission: "certificates.template.view",
   },
+  {
+    href: Paths.CERTIFICATES_SETTINGS,
+    labelKey: "nav.settings",
+    menuTitle: "Settings",
+    permission: "school.settings.view",
+  },
 ] as const satisfies readonly ModuleSection[];

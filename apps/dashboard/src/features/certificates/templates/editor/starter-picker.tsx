@@ -7,8 +7,13 @@ import { applyStarter } from "@/services/modules/certificates/certificates-helpe
 import type { TemplateForm } from "./template-form";
 import { useTemplateStarters } from "./use-template-options";
 
+interface StarterPickerProps {
+  form: TemplateForm;
+  onApplied: () => void;
+}
+
 /** The built-in templates a new one can start from; picking one fills the form in. */
-export function StarterPicker({ form }: { form: TemplateForm }) {
+export function StarterPicker({ form, onApplied }: StarterPickerProps) {
   const t = useTranslations("certificates.templates.starters");
   const starters = useTemplateStarters();
 
@@ -33,6 +38,7 @@ export function StarterPicker({ form }: { form: TemplateForm }) {
             onClick={() => {
               // The empty form stays the comparison, so the filled-in one counts as changed.
               form.reset(applyStarter(form.getValues(), starter), { keepDefaultValues: true });
+              onApplied();
             }}
           >
             {starter.name}

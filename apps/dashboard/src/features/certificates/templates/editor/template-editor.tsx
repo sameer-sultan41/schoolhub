@@ -8,6 +8,7 @@ import { Alert, Button, Card, CardContent, Form } from "@schoolhub/ui";
 import type { CertificateTemplate } from "@/services";
 import { StarterPicker } from "./starter-picker";
 import { TemplateFields } from "./template-fields";
+import { useAiDraft } from "./use-ai-draft";
 import { useTemplateForm } from "./use-template-form";
 import { useMergeFieldCatalogue } from "./use-template-options";
 import { useUploadingRows } from "./use-uploading-rows";
@@ -41,19 +42,24 @@ export function TemplateEditor({
     catalogue: mergeFields,
     onSaved,
   });
+  const aiDraft = useAiDraft(form);
+  const { isDrafting } = aiDraft;
   const { isDirty } = form.formState;
 
   return (
     <div className="space-y-6">
-      {renderHeader({ hasUnsavedChanges: isDirty || isUploading })}
+      {renderHeader({ hasUnsavedChanges: isDirty || isUploading || isDrafting })}
       <Card>
         <CardContent className="p-6">
           <Form {...form}>
             <form noValidate onSubmit={handleSubmit} className="space-y-6">
               {formError && <Alert variant="destructive">{formError}</Alert>}
-              {/* Also locked while saving: the saved version replaces what the form holds. */}
-              <fieldset disabled={!editable || isPending} className="min-w-0 space-y-8">
-                {!template && <StarterPicker form={form} />}
+              {/* Also locked while saving or drafting: the reply replaces what the form holds. */}
+              <fieldset
+                disabled={!editable || isPending || isDrafting}
+                className="min-w-0 space-y-8"
+              >
+                {!template && <StarterPicker form={form} onApplied={aiDraft.forgetDraft} />}
                 <TemplateFields
                   currentUser={currentUser}
                   form={form}
@@ -61,6 +67,7 @@ export function TemplateEditor({
                   isNew={!template}
                   catalogue={mergeFields}
                   catalogueFailed={catalogue.isError}
+                  aiDraft={aiDraft}
                   isUploading={isUploading}
                   onUploadingChange={setRowUploading}
                 />
@@ -69,7 +76,7 @@ export function TemplateEditor({
                 <Button
                   type="submit"
                   variant="primary"
-                  disabled={!isDirty || isUploading}
+                  disabled={!isDirty || isUploading || isDrafting}
                   isLoading={isPending}
                   loadingLabel={tCommon("saving")}
                 >

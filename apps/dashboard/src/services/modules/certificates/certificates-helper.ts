@@ -13,7 +13,10 @@ import {
   CERTIFICATE_TEMPLATES_QUERY_FIELDS,
 } from "./certificates-constant";
 import type {
+  CertificateDraft,
   CertificateMergeField,
+  CertificateSettings,
+  CertificateSettingsUpdate,
   CertificateSubjectType,
   CertificateTemplate,
   CertificateTemplateContent,
@@ -24,6 +27,7 @@ import type {
 import {
   templateNeedsApproval,
   type CertificateMergeFieldValue,
+  type CertificateSettingsFormValues,
   type CertificateTemplateFormValues,
 } from "./certificates.schema";
 
@@ -45,6 +49,16 @@ export function isManualField(key: string): boolean {
   return key.startsWith(CERTIFICATE_MANUAL_PREFIX);
 }
 
+/** The parts of a declared field the form edits; the API works out where its value comes from. */
+function toMergeFieldValues(fields: CertificateDraft["merge_fields"] | undefined) {
+  return (fields ?? []).map(({ key, label, required, requester_may_fill }) => ({
+    key,
+    label,
+    required,
+    requester_may_fill,
+  }));
+}
+
 type LayoutSource = Pick<
   CertificateTemplate,
   "merge_fields" | "header_config" | "signatory_config"
@@ -54,14 +68,7 @@ type LayoutSource = Pick<
 function layoutToFormValues(source: LayoutSource | undefined) {
   const header = source?.header_config;
   return {
-    merge_fields: (source?.merge_fields ?? []).map(
-      ({ key, label, required, requester_may_fill }) => ({
-        key,
-        label,
-        required,
-        requester_may_fill,
-      }),
-    ),
+    merge_fields: toMergeFieldValues(source?.merge_fields),
     header_config: {
       show_logo: header?.show_logo ?? true,
       show_school_name: header?.show_school_name ?? true,
@@ -120,6 +127,18 @@ export function applyStarter(
     one_per_session:
       values.one_per_session || starter.category === CERTIFICATE_ONE_PER_SESSION_CATEGORY,
   };
+}
+
+/** The fields declared once an AI draft replaces the wording: the draft's own, after the manual
+ * ones already written, which the draft may leave out. */
+export function mergeFieldsWithDraft(
+  current: readonly CertificateMergeFieldValue[],
+  draft: CertificateDraft,
+): CertificateMergeFieldValue[] {
+  const drafted = toMergeFieldValues(draft.merge_fields);
+  const draftedKeys = new Set(drafted.map((field) => field.key));
+  const kept = current.filter((field) => isManualField(field.key) && !draftedKeys.has(field.key));
+  return [...kept, ...drafted];
 }
 
 /** The record fields a template about `subject` may use. */
@@ -258,4 +277,26 @@ export function visibleTemplateFields(values: CertificateTemplateFormValues): re
     hidden.add("one_per_session").add("requestable_in_portal");
   }
   return CERTIFICATE_TEMPLATE_ERROR_FIELDS.filter((field) => !hidden.has(field));
+}
+
+export function settingsToFormValues(settings: CertificateSettings): CertificateSettingsFormValues {
+  return {
+    default_approval_chain: chainToFormSteps(settings.default_approval_chain),
+    tc_requires_clear_dues: settings.tc_requires_clear_dues,
+  };
+}
+
+/** Only what changed, so a save never writes back a setting somebody else has just changed. */
+export function buildSettingsUpdate(
+  values: CertificateSettingsFormValues,
+  saved: CertificateSettings,
+): CertificateSettingsUpdate {
+  const chain = toChainBody(values.default_approval_chain);
+  const savedChain = toChainBody(chainToFormSteps(saved.default_approval_chain));
+  return {
+    ...(JSON.stringify(chain) !== JSON.stringify(savedChain) && { default_approval_chain: chain }),
+    ...(values.tc_requires_clear_dues !== saved.tc_requires_clear_dues && {
+      tc_requires_clear_dues: values.tc_requires_clear_dues,
+    }),
+  };
 }

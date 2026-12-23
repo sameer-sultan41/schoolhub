@@ -1,5 +1,7 @@
 import type {
+  CertificateDraftResult,
   CertificateMergeField,
+  CertificateSettings,
   CertificateTemplate,
   CertificateTemplateRow,
   CertificateTemplateStarter,
@@ -99,6 +101,47 @@ export function certificateStarter(
     signatory_config: [
       { title: "Principal", name_source: "approver", name: "", signature_file_id: null },
     ],
+    ...overrides,
+  };
+}
+
+/** A leaving certificate the AI provider drafted: one record field and one filled in by hand. */
+export function certificateDraft(
+  overrides: Partial<CertificateDraftResult["draft"]> = {},
+): CertificateDraftResult["draft"] {
+  return {
+    body_html: "<p>{{student.name}} leaves for {{manual.destination}}.</p>",
+    merge_fields: [
+      {
+        key: "student.name",
+        label: "Student name",
+        source: "record",
+        required: true,
+        requester_may_fill: false,
+      },
+      {
+        key: "manual.destination",
+        label: "Destination",
+        source: "manual",
+        required: true,
+        requester_may_fill: false,
+      },
+    ],
+    model: "claude-test",
+    prompt_version: "1",
+    ai_request_id: "a1a2b3c4-0000-4000-8000-000000000001",
+    ai_generated: true,
+    ...overrides,
+  };
+}
+
+/** The settings of a school that has never changed them. */
+export function certificateSettings(
+  overrides: Partial<CertificateSettings> = {},
+): CertificateSettings {
+  return {
+    default_approval_chain: [{ kind: "any" }],
+    tc_requires_clear_dues: true,
     ...overrides,
   };
 }

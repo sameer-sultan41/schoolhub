@@ -19,6 +19,11 @@ export const CERTIFICATE_ACTIVE_VERSION_RESOURCE = "active-version";
 export const CERTIFICATE_STARTERS_RESOURCE = "starters";
 export const CERTIFICATE_MERGE_FIELDS_RESOURCE = "merge-fields";
 export const CERTIFICATE_APPROVER_ROLES_RESOURCE = "approver-roles";
+/** Remembers, until sign-out or a reload, that the school has AI drafting switched off. */
+export const CERTIFICATE_AI_DRAFT_OFF_RESOURCE = "ai-draft-off";
+export const CERTIFICATE_SETTINGS_RESOURCE = "settings";
+/** One settings object per school, so a fixed id for its cache entry. */
+export const CERTIFICATE_SETTINGS_ID = "current";
 export const CERTIFICATE_TEMPLATES_ACTIONS_COLUMN_ID = "actions";
 
 /** Column id -> `?ordering=` field (`DocumentTemplateViewSet.ordering_fields`). */
@@ -121,6 +126,9 @@ export const CERTIFICATE_TEMPLATE_LIMITS = {
   serialFormat: 60,
 } as const;
 
+/** The API's cap on what the AI is told (`templates/serializers.py`). */
+export const CERTIFICATE_AI_INSTRUCTIONS_MAX = 1000;
+
 /** Where a manual field's key starts; every other key is read from the school's records. */
 export const CERTIFICATE_MANUAL_PREFIX = "manual.";
 
@@ -142,4 +150,10 @@ export const CERTIFICATE_TEMPLATE_ERROR_FIELDS = [
   "one_per_session",
   "requestable_in_portal",
   "serial_format",
+] as const;
+
+/** The settings fields the API may name in a refusal. */
+export const CERTIFICATE_SETTINGS_ERROR_FIELDS = [
+  "default_approval_chain",
+  "tc_requires_clear_dues",
 ] as const;

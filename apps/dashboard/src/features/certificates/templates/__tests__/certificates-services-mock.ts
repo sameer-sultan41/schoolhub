@@ -19,6 +19,9 @@ export function certificatesServicesMock() {
       "fetchStarters",
       "fetchMergeFields",
       "fetchApproverRoles",
+      "draftTemplateWithAi",
+      "fetchCertificateSettings",
+      "updateCertificateSettings",
     ],
   });
 }

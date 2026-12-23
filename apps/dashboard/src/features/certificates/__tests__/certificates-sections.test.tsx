@@ -26,6 +26,7 @@ const mockFetchCurrentUser = Services.auth.fetchCurrentUser as jest.MockedFuncti
 >;
 
 const TEMPLATE_VIEW: PermissionKey = "certificates.template.view";
+const SETTINGS_VIEW: PermissionKey = "school.settings.view";
 
 describe("certificates sections", () => {
   beforeEach(() => {
@@ -33,9 +34,10 @@ describe("certificates sections", () => {
     mockFetchCurrentUser.mockResolvedValue(buildUser([TEMPLATE_VIEW]));
   });
 
-  it("holds Templates, on its view key", () => {
+  it("holds Templates and Settings, each on its view key", () => {
     expect(CERTIFICATES_SECTIONS.map((section) => [section.href, section.permission])).toEqual([
       ["/certificates/templates", TEMPLATE_VIEW],
+      ["/certificates/settings", SETTINGS_VIEW],
     ]);
   });
 
@@ -57,12 +59,37 @@ describe("certificates sections", () => {
   });
 
   it("gives the sidebar the same children", () => {
-    const group = filterMenuByAccess(MENU_SIDEBAR, buildUser([TEMPLATE_VIEW])).find(
+    const group = filterMenuByAccess(MENU_SIDEBAR, buildUser([TEMPLATE_VIEW, SETTINGS_VIEW])).find(
       (item) => item.title === "Certificates",
     );
 
     expect(group?.children?.map((child) => child.title)).toEqual(
       sectionMenuItems(CERTIFICATES_SECTIONS).map((item) => item.title),
+    );
+  });
+
+  it("hides Settings from a user without the settings view key", async () => {
+    renderWithProviders(
+      <ModuleSectionNav sections={CERTIFICATES_SECTIONS} namespace="certificates" />,
+    );
+    const group = filterMenuByAccess(MENU_SIDEBAR, buildUser([TEMPLATE_VIEW])).find(
+      (item) => item.title === "Certificates",
+    );
+
+    expect(await screen.findByRole("link", { name: "Templates" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Settings" })).not.toBeInTheDocument();
+    expect(group?.children?.map((child) => child.title)).toEqual(["Templates"]);
+  });
+
+  it("shows the Settings tab to a user with the settings view key", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([TEMPLATE_VIEW, SETTINGS_VIEW]));
+    renderWithProviders(
+      <ModuleSectionNav sections={CERTIFICATES_SECTIONS} namespace="certificates" />,
+    );
+
+    expect(await screen.findByRole("link", { name: "Settings" })).toHaveAttribute(
+      "href",
+      "/certificates/settings",
     );
   });
 

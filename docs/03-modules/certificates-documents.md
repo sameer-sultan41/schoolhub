@@ -269,11 +269,11 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **A preview shows a stored signature only to a holder of `certificates.template.update`.** Anyone else with the view key gets a "Signature on file" box in its place.
 - **Audited:** create, edit, activate, supersede and deactivate.
 - **Sizes in a style are limited** (`templates/css_limits.py`): font size, line height, width, padding, borders, letter spacing and vertical shift. A save over a limit, or with a size that cannot be read, is refused with a 422 on `body_html` that names the property ([ADR-0049](../decisions/0049-school-written-templates-are-untrusted-html.md)).
-- **Not built yet:** the public check's page and, in the dashboard, "Draft with AI" and the settings screen.
+- **Not built yet:** the public check's page and every dashboard screen except templates and settings (documents, approvals, the register, reports and portal requests).
 
 #### Dashboard
 
-- **Code:** `apps/dashboard/src/features/certificates/` and `src/services/modules/certificates/`. The routes are `/certificates/templates`, `/certificates/templates/new` and `/certificates/templates/{id}`.
+- **Code:** `apps/dashboard/src/features/certificates/` and `src/services/modules/certificates/`. The routes are `/certificates/templates`, `/certificates/templates/new`, `/certificates/templates/{id}` and `/certificates/settings`.
 - **The list** filters by status, category and subject, searches by name or code, and keeps all of it in the URL. A draft shows "Edit" to a holder of `certificates.template.update`; every other row shows "View".
 - **Only a draft can be edited.** Any other version is read-only and offers "Create new version". The code, category, subject and language are fixed once a template is created.
 - **A new template can start from a built-in one**, which fills the form. Nothing is saved until "Create draft".
@@ -282,6 +282,10 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **A refusal shows on the field it names**, in the server's words. One that names no field on the form shows at the top.
 - **The approval chain is the school's default or the template's own.** "Their manager" is offered for staff templates only. A template switched to another subject keeps such a step, says why it can't be used, and can't be saved until it is changed.
 - **Activation names the version it replaces**, the active one with the same code and language, or says that nothing is replaced.
+- **A role the viewer can't look up** keeps its place in the chain and says that its name can't be shown.
+- **"Draft with AI"** shows in an editable template to a holder of `certificates.template.create`. It fills the wording and adds the merge fields the draft uses, keeps the manual fields already declared, and saves nothing. It asks first when there is wording to replace. The wording is labelled "AI draft" until it is saved, so a person checks it. A failure leaves the wording and the instructions as they were.
+- **With AI drafting switched off**, the control disappears after the first refusal. The dashboard has no endpoint that tells it a feature flag, so it cannot know before then.
+- **Settings** hold the default approval chain and the dues rule for transfer certificates. The tab needs `school.settings.view`; saving needs `school.settings.update`, and without it the screen is read-only. "Their manager" is not offered, because the default chain also covers students. Only the setting that changed is sent.
 
 ### Drafts
 

@@ -100,6 +100,7 @@ export const Paths = {
   CERTIFICATES: "/certificates",
   CERTIFICATES_TEMPLATES: "/certificates/templates",
   CERTIFICATES_TEMPLATE_NEW: "/certificates/templates/new",
+  CERTIFICATES_SETTINGS: "/certificates/settings",
   EXAMS: "/exams",
   EXAMS_GRADING_SCALES: "/exams/grading-scales",
   EXAMS_REPORTS: "/exams/reports",

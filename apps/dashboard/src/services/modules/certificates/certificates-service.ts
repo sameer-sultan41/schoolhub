@@ -6,7 +6,12 @@ import { endpoints } from "@/services/endpoints";
 import { toTemplateQueryParams } from "./certificates-helper";
 import type {
   CertificateApproverRole,
+  CertificateDraft,
+  CertificateDraftRequest,
+  CertificateDraftResult,
   CertificateMergeField,
+  CertificateSettings,
+  CertificateSettingsUpdate,
   CertificateTemplate,
   CertificateTemplateContent,
   CertificateTemplateInput,
@@ -102,4 +107,25 @@ export async function fetchApproverRoles(): Promise<CertificateApproverRole[]> {
   return collectNumberedPages<CertificateApproverRole>(apiClient, paths.approverRoles, {
     query: { page_size: MAX_PAGE_SIZE },
   });
+}
+
+/** Wording drafted by the AI provider for the editor to show. Nothing is saved. */
+export async function draftTemplateWithAi(
+  input: CertificateDraftRequest,
+): Promise<CertificateDraftResult> {
+  const { data, meta } = await apiClient.post<CertificateDraft>(paths.draftWithAi, input);
+  return { draft: data, budgetWarning: meta?.budget_warning === true };
+}
+
+export async function fetchCertificateSettings(): Promise<CertificateSettings> {
+  const { data } = await apiClient.get<CertificateSettings>(endpoints.certificateSettings);
+  return data;
+}
+
+/** Saves the settings given and returns them all; a setting left out keeps its value. */
+export async function updateCertificateSettings(
+  input: CertificateSettingsUpdate,
+): Promise<CertificateSettings> {
+  const { data } = await apiClient.patch<CertificateSettings>(endpoints.certificateSettings, input);
+  return data;
 }

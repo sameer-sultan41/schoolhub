@@ -6,7 +6,11 @@
 export type {
   CertificateApproverRole,
   CertificateCategory,
+  CertificateDraftRequest,
+  CertificateDraftResult,
   CertificateMergeField,
+  CertificateSettings,
+  CertificateSettingsUpdate,
   CertificateSubjectType,
   CertificateTemplate,
   CertificateTemplateContent,

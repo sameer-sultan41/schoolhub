@@ -16,5 +16,9 @@ export const certificatesEndpoints = {
     approverRoles: "/document-templates/approver-roles",
     starters: "/document-template-starters",
     mergeFields: "/certificate-merge-fields",
+    /** AI-drafted wording for the editor; it saves nothing. */
+    draftWithAi: "/document-templates:draft-with-ai",
   },
+  /** The school's one settings object. */
+  certificateSettings: "/certificate-settings",
 } as const;

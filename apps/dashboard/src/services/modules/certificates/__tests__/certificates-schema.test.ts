@@ -1,5 +1,6 @@
 import { templateToFormValues } from "../certificates-helper";
 import {
+  createCertificateSettingsSchema,
   createCertificateTemplateFormSchema,
   type CertificateTemplateFormValues,
 } from "../certificates.schema";
@@ -92,5 +93,21 @@ describe("createCertificateTemplateFormSchema", () => {
     expect(problems(empty)).toEqual({ approval_chain: "empty false" });
     expect(problems({ ...empty, use_default_chain: true })).toEqual({});
     expect(problems({ ...empty, category: "bonafide", requires_approval: false })).toEqual({});
+  });
+});
+
+describe("createCertificateSettingsSchema", () => {
+  const settings = createCertificateSettingsSchema({ chain: (problem) => problem });
+
+  function chainMessage(default_approval_chain: { kind: string; role_id: string }[]) {
+    const result = settings.safeParse({ default_approval_chain, tc_requires_clear_dues: true });
+    return result.success ? null : result.error.issues[0]?.message;
+  }
+
+  it("refuses Reports-to, an empty chain and a role step with no role", () => {
+    expect(chainMessage([{ kind: "reports_to", role_id: "" }])).toBe("reportsToNotAllowed");
+    expect(chainMessage([])).toBe("empty");
+    expect(chainMessage([{ kind: "role", role_id: "" }])).toBe("roleMissing");
+    expect(chainMessage([{ kind: "any", role_id: "" }])).toBeNull();
   });
 });
