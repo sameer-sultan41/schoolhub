@@ -20,7 +20,7 @@ from rest_framework.exceptions import NotFound
 
 from apps.certificates_documents.approvals import services as approval_services
 from apps.certificates_documents.approvals.directory import ApproverDirectory
-from apps.certificates_documents.bulk.outcomes import Refusal, attempt, run_each
+from apps.certificates_documents.bulk.outcomes import Refusal, Refused, attempt, run_each
 from apps.certificates_documents.documents import services as document_services
 from apps.certificates_documents.documents.audit import document_state
 from apps.certificates_documents.documents.services import (
@@ -46,6 +46,7 @@ from apps.certificates_documents.models import (
     TemplateStatus,
 )
 from apps.certificates_documents.registry import services as registry_services
+from apps.certificates_documents.rendering.layout import assert_images_readable
 from apps.certificates_documents.tasks import bulk_generate_task
 from apps.school_organization.models import Class, Department, Section
 from apps.school_organization.services import SECTION_SCOPE
@@ -200,10 +201,16 @@ def bulk_issue(
     """
     documents = list(documents)
     series = registry_services.series_by_document(documents)
+    images = _image_checks(documents)
     certificates: list[IssuedCertificate] = []
 
+    def check_images(template: DocumentTemplate) -> None:
+        checked = images[template.pk]
+        if isinstance(checked, Refusal):
+            raise Refused(checked)
+
     def issue(document: GeneratedDocument) -> str:
-        issued = registry_services.issue(document, actor_id=actor_id)
+        issued = registry_services.issue(document, actor_id=actor_id, check_images=check_images)
         on_issued(issued)
         certificates.append(issued.certificate)
         return DocumentStatus.ISSUED.value
@@ -219,6 +226,20 @@ def bulk_issue(
         order=lambda document: (series[document.pk], document.pk),
     )
     return outcomes, certificates
+
+
+def _image_checks(documents: Iterable[GeneratedDocument]) -> dict[uuid.UUID, Any]:
+    """Each template's images read once, before any counter is locked: a `Refusal`, or None."""
+    templates = {row.document_template_id: row.document_template for row in documents}
+    return {
+        pk: attempt(
+            partial(assert_images_readable, template),
+            what=f"image check of template {pk}",
+            failed_message=NOT_ISSUED,
+            log=logger,
+        )
+        for pk, template in templates.items()
+    }
 
 
 def _active_template(template_id: str) -> DocumentTemplate:

@@ -98,12 +98,14 @@ def issue(
     *,
     actor_id: uuid.UUID,
     expires_at: datetime.datetime | None = None,
+    check_images: Callable[[DocumentTemplate], object] = assert_images_readable,
 ) -> Issued:
     """Number an approved document and enter it in the registry.
 
     The document keeps the template version it was prepared from, active or not. The serial is
     allocated last, so other issues wait for its counter only briefly, and an issue refused at any
-    point gives its number back.
+    point gives its number back. Reading an image can be slow, so a caller that issues several
+    certificates, and holds their counters, passes a `check_images` that uses its own earlier check.
     """
     before = lock_document(document)
     if before.status != DocumentStatus.APPROVED:
@@ -117,7 +119,7 @@ def issue(
             raise DomainRuleViolation({"expires_at": EXPIRY_PAST})
     subject = before.student or before.staff
     assert_subject_eligible(template, subject)
-    assert_images_readable(template)
+    check_images(template)
 
     certificate = _register(
         before,

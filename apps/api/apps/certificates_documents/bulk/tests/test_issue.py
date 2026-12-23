@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from io import BytesIO
 from unittest import mock
 
 from django.utils import timezone
@@ -22,6 +23,7 @@ from apps.certificates_documents.documents.rules import ALREADY_ISSUED
 from apps.certificates_documents.documents.tests.base import DOCUMENTS, PREPARER_KEYS
 from apps.certificates_documents.models import (
     DocumentStatus,
+    DocumentTemplate,
     GeneratedDocument,
     IssuedCertificate,
     TemplateCategory,
@@ -29,11 +31,13 @@ from apps.certificates_documents.models import (
 from apps.certificates_documents.registry import pdfs
 from apps.certificates_documents.registry.services import ISSUE_KEY, NOT_APPROVED
 from apps.certificates_documents.registry.tests.base import IssueAPITestCase
+from apps.certificates_documents.rendering.layout import SIGNATURE_UNREADABLE
 from apps.certificates_documents.tests.factories import (
     AcademicSessionFactory,
     StudentFactory,
     UserFactory,
 )
+from apps.certificates_documents.uploads import SIGNATURE
 from apps.student_management.models import (
     StudentStatus,
     StudentTransfer,
@@ -42,13 +46,16 @@ from apps.student_management.models import (
 )
 from apps.student_management.tests.factories import StudentTransferFactory
 from core.audit.models import AuditLog
+from core.documents.tests.test_pdf import PNG
+from core.files.tests.factories import FileFactory
 from core.jobs.models import BackgroundJob
 from core.tenancy.context import tenant_context
 
 ISSUED = DocumentStatus.ISSUED
+PRESIGNER = "apps.certificates_documents.rendering.images.get_presigner"
 
 
-class BulkIssueTests(IssueAPITestCase):
+class BulkIssueTestCase(IssueAPITestCase):
     def post(self, *ids, client=None, key: str | None = None):
         headers = {"HTTP_IDEMPOTENCY_KEY": key} if key else {}
         return (client or self.client).post(
@@ -67,6 +74,8 @@ class BulkIssueTests(IssueAPITestCase):
                 IssuedCertificate.objects.values_list("generated_document_id", "serial_number")
             )
 
+
+class BulkIssueTests(BulkIssueTestCase):
     def render_jobs(self) -> list[BackgroundJob]:
         with tenant_context(self.tenant.id):
             return list(BackgroundJob.objects.filter(job_type=pdfs.RENDER_JOB))
@@ -245,3 +254,73 @@ class BulkIssueTests(IssueAPITestCase):
         self.allow(ISSUE_KEY, user=user)
         rows = self.bulk(document.pk, client=self.bearer_client(user))["results"]
         self.assertEqual(rows[0]["outcome"], ISSUED)
+
+
+class BulkIssueImageTests(BulkIssueTestCase):
+    """A template's stored images are checked once for the batch."""
+
+    def signed_template(self, **values) -> DocumentTemplate:
+        with tenant_context(self.tenant.id):
+            signature = FileFactory(tenant=self.tenant, purpose=SIGNATURE.key)
+        signatory = {
+            "title": "Principal",
+            "name_source": "fixed",
+            "signature_file_id": str(signature.pk),
+        }
+        return self.template(signatory_config=[signatory], **values)
+
+    def results(self, *documents: GeneratedDocument) -> list[tuple]:
+        rows = self.bulk(*(document.pk for document in documents))["results"]
+        return [(row["outcome"], row["code"], row["message"]) for row in rows]
+
+    def test_each_templates_images_are_read_once_before_the_first_number(self) -> None:
+        documents = [
+            self.approved(template)
+            for template in (self.signed_template(), self.signed_template())
+            for _ in range(3)
+        ]
+        reads_by_then: list[int] = []
+        record = viewset.record_issued
+
+        with mock.patch(PRESIGNER) as presigner:
+            stored = presigner.return_value.open
+            stored.side_effect = lambda storage_key: BytesIO(PNG)
+
+            def note(request, issued) -> None:
+                reads_by_then.append(stored.call_count)
+                record(request, issued)
+
+            with mock.patch.object(viewset, "record_issued", side_effect=note):
+                self.assertEqual(self.results(*documents), [(ISSUED, None, None)] * 6)
+
+        self.assertEqual(reads_by_then, [2] * 6)
+
+    def test_an_unreadable_image_refuses_only_its_own_templates_documents(self) -> None:
+        # The test storage opens every file as empty, so this signature is unreadable.
+        unreadable = self.signed_template(serial_format="A-{seq}")
+        good = self.template(serial_format="B-{seq}")
+        first, issued, second = (
+            self.approved(template) for template in (unreadable, good, unreadable)
+        )
+
+        refused = (REFUSED, "domain_rule_violation", SIGNATURE_UNREADABLE)
+        self.assertEqual(
+            self.results(first, issued, second), [refused, (ISSUED, None, None), refused]
+        )
+        self.assertEqual(self.serials(), {issued.pk: "B-1"})
+
+    def test_storage_that_breaks_fails_only_the_documents_that_need_it(self) -> None:
+        broken = self.approved(self.signed_template())
+        good = self.approved()
+
+        with (
+            mock.patch(PRESIGNER) as presigner,
+            self.assertLogs(services.logger, "ERROR") as logs,
+        ):
+            presigner.return_value.open.side_effect = OSError(MARKER)
+            rows = self.results(broken, good)
+
+        self.assertEqual(rows, [(FAILED, SERVER_ERROR, NOT_ISSUED), (ISSUED, None, None)])
+        (line,) = logs.output
+        self.assertIn("OSError", line)
+        self.assertNotIn(MARKER, line)

@@ -28,11 +28,21 @@ class Refusal(NamedTuple):
     message: str
 
 
+class Refused(Exception):
+    """Raised by a row to give it a `Refusal` already found for a group of rows."""
+
+    def __init__(self, refusal: Refusal) -> None:
+        super().__init__(refusal.message)
+        self.refusal = refusal
+
+
 def attempt(act: Callable[[], Any], *, what: str, failed_message: str, log: Logger) -> Any:
     """Run `act` in a savepoint; its result, or the `Refusal` that undid it."""
     try:
         with transaction.atomic():
             return act()
+    except Refused as exc:
+        return exc.refusal
     except APIException as exc:
         return Refusal(str(exc.default_code), _message(exc))
     except Exception as exc:
