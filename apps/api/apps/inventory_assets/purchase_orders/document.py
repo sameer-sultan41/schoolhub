@@ -62,9 +62,9 @@ def render_order_pdf(order: PurchaseOrder, *, school_name: str, currency: str) -
 def _line_row(line: PurchaseOrderItem) -> dict[str, object]:
     return {
         "No.": line.line_no,
-        "Item": line.stock_item.name if line.stock_item else line.description,
+        "Item": line.shown_item_name or line.description,
         "Quantity": line.quantity,
-        "Unit": line.stock_item.unit if line.stock_item else "",
+        "Unit": line.shown_item_unit or "",
         "Unit price": line.unit_price,
         "Total": line.line_total,
     }

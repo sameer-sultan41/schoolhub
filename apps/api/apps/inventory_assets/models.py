@@ -874,6 +874,14 @@ BILLABLE_STATUSES = (
     PurchaseOrderStatus.CLOSED_SHORT,
 )
 
+#: Submitted and not over, so the units on its lines still count.
+OPEN_STATUSES = (
+    PurchaseOrderStatus.PENDING_APPROVAL,
+    PurchaseOrderStatus.APPROVED,
+    PurchaseOrderStatus.ORDERED,
+    PurchaseOrderStatus.PARTIALLY_RECEIVED,
+)
+
 _NOT_APPROVED = models.Q(auto_approved=False, approved_by__isnull=True, approved_at__isnull=True)
 _APPROVED_ONE_WAY = models.Q(approved_at__isnull=False) & (
     models.Q(auto_approved=True, approved_by__isnull=True)
@@ -1042,6 +1050,9 @@ class PurchaseOrderItem(TenantOwnedModel):
     asset_category = models.ForeignKey(
         AssetCategory, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
     )
+    # The stock item's name and unit as they were when the order was submitted.
+    item_name = models.CharField(max_length=150, blank=True, default="")
+    item_unit = models.CharField(max_length=20, blank=True, default="")
     description = models.CharField(max_length=200, blank=True, default="")
     quantity = models.DecimalField(max_digits=12, decimal_places=2)
     unit_price = models.DecimalField(max_digits=12, decimal_places=2)
@@ -1098,6 +1109,16 @@ class PurchaseOrderItem(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.line_no} {self.item_type} {self.quantity}"
+
+    @property
+    def shown_item_name(self) -> str | None:
+        """The name as submitted, or today's on a draft; None on an asset line."""
+        return self.item_name or (self.stock_item.name if self.stock_item else None)
+
+    @property
+    def shown_item_unit(self) -> str | None:
+        """The unit as submitted, or today's on a draft; None on an asset line."""
+        return self.item_unit or (self.stock_item.unit if self.stock_item else None)
 
 
 class PurchaseReceipt(AppendOnlyTenantModel):

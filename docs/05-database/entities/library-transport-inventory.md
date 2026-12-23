@@ -356,7 +356,7 @@ Consumable catalog; balance is derived from `stock_movements` and denormalized h
 | name | varchar(150) | NO | — | |
 | sku | varchar(50) | NO | `''` | UNIQUE `(tenant_id, campus_id, upper(sku))` where `sku <> ''` |
 | asset_category_id | uuid | YES | — | FK → `asset_categories.id` (shared tree) |
-| unit | varchar(20) | NO | — | e.g. `pcs`, `box`, `ream`, `liter`; fixed once the item has a movement |
+| unit | varchar(20) | NO | — | e.g. `pcs`, `box`, `ream`, `liter`; fixed once the item has a movement, and while it is on an open purchase order |
 | campus_id | uuid | NO | — | FK → `campuses.id`; one row per item per campus; never changes |
 | storage_location | varchar(100) | NO | `''` | Shelf/bin |
 | reorder_level | numeric(12,2) | NO | `0` | Alert threshold; CHECK ≥ 0 |
@@ -394,7 +394,7 @@ Relationships: N:1 `stock_items`, `purchase_order_items`, `staff`.
 
 ### purchase_orders
 
-Procurement headers with threshold-based approval and receiving lifecycle. Built up to placing the order; the columns that receiving fills stay at their defaults.
+Procurement headers with threshold-based approval and receiving lifecycle.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
@@ -436,6 +436,8 @@ Line items on a purchase order: more of a stock item, or new assets of a categor
 | item_type | varchar(10) | NO | — | Enum: `stock_item`, `asset` |
 | stock_item_id | uuid | YES | — | FK → `stock_items.id`; set on `stock_item` lines only, once per order |
 | asset_category_id | uuid | YES | — | FK → `asset_categories.id`; set on `asset` lines only |
+| item_name | varchar(150) | NO | `''` | The stock item's name, copied at submission; blank on a draft and on `asset` lines |
+| item_unit | varchar(20) | NO | `''` | The stock item's unit, copied with the name |
 | description | varchar(200) | NO | `''` | Required on `asset` lines, blank on `stock_item` lines |
 | quantity | numeric(12,2) | NO | — | CHECK > 0; on `asset` lines a whole number up to 200 |
 | unit_price | numeric(12,2) | NO | — | CHECK ≥ 0 |

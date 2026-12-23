@@ -19,10 +19,10 @@ from core.money import ZERO
 class PurchaseOrderItemSerializer(serializers.ModelSerializer):
     stock_item_id = serializers.UUIDField(read_only=True, allow_null=True)
     stock_item_name = serializers.CharField(
-        source="stock_item.name", read_only=True, default=None, allow_null=True
+        source="shown_item_name", read_only=True, default=None, allow_null=True
     )
     unit = serializers.CharField(
-        source="stock_item.unit", read_only=True, default=None, allow_null=True
+        source="shown_item_unit", read_only=True, default=None, allow_null=True
     )
     asset_category_id = serializers.UUIDField(read_only=True, allow_null=True)
     asset_category_name = serializers.CharField(
@@ -199,10 +199,10 @@ class PurchaseReceiptItemSerializer(serializers.ModelSerializer):
         read_only=True,
     )
     stock_item_name = serializers.CharField(
-        source="purchase_order_item.stock_item.name", read_only=True, default=None, allow_null=True
+        source="purchase_order_item.shown_item_name", read_only=True, default=None, allow_null=True
     )
     unit = serializers.CharField(
-        source="purchase_order_item.stock_item.unit", read_only=True, default=None, allow_null=True
+        source="purchase_order_item.shown_item_unit", read_only=True, default=None, allow_null=True
     )
     description = serializers.CharField(source="purchase_order_item.description", read_only=True)
 
@@ -246,7 +246,7 @@ class OrderMatchLineSerializer(serializers.Serializer):
         source="line.item_type", choices=PurchaseOrderItemType.choices
     )
     stock_item_name = serializers.CharField(
-        source="line.stock_item.name", default=None, allow_null=True
+        source="line.shown_item_name", default=None, allow_null=True
     )
     description = serializers.CharField(source="line.description")
     unit_price = serializers.DecimalField(source="line.unit_price", max_digits=12, decimal_places=2)

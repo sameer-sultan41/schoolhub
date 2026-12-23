@@ -4,13 +4,19 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Iterable, Mapping
 from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
-from apps.inventory_assets.models import PurchaseOrder, PurchaseOrderStatus
+from apps.inventory_assets.models import (
+    PurchaseOrder,
+    PurchaseOrderItem,
+    PurchaseOrderStatus,
+    StockItem,
+)
 from apps.inventory_assets.notices import log_failed_notice
 from apps.inventory_assets.notifications import PO_APPROVAL_REQUEST, PO_DECISION
 from apps.inventory_assets.purchase_orders.services.drafts import (
@@ -29,6 +35,7 @@ from apps.inventory_assets.settings.services import (
     tier_from,
     tier_state,
 )
+from apps.inventory_assets.stock_movements.services import lock_items
 from core.api.exceptions import DomainRuleViolation
 from core.notifications.services import Recipient, notify
 from core.rbac.permissions import RbacUser, holders_reaching_campus
@@ -67,9 +74,13 @@ def submit_order(
     """Send a draft for approval, or approve it at once when its total is within the limit."""
     order = lock_order(orders, order_id)
     assert_status(order, PurchaseOrderStatus.DRAFT, refusal=SUBMIT_NOT_DRAFT)
-    if not order.lines.exists():
+    lines = list(order.lines.all())
+    if not lines:
         raise DomainRuleViolation({"lines": NO_LINES})
+    # Before the check and the copy, so that no item can change in between.
+    items = lock_items(*(line.stock_item_id for line in lines if line.stock_item_id is not None))
     assert_order_usable(order, user=user)
+    _copy_items(lines, items, actor_id=user.pk)
 
     now = timezone.now()
     submission = {"submitted_by": user.pk, "submitted_at": now, "decision_note": ""}
@@ -144,6 +155,8 @@ def reject_order(
     assert_status(order, PurchaseOrderStatus.PENDING_APPROVAL, refusal=NOT_PENDING)
     _assert_not_own(order, user)
     told = _parties(order)
+    # A draft shows its items as they are now.
+    order.lines.update(item_name="", item_unit="", updated_by=user.pk, updated_at=timezone.now())
     update = change_order(
         order,
         user,
@@ -182,6 +195,27 @@ def cancel_order(
     order = lock_order(orders, order_id)
     assert_status(order, *CANCELABLE, refusal=NOT_CANCELABLE)
     return change_order(order, user, status=PurchaseOrderStatus.CANCELED, cancel_reason=reason)
+
+
+def _copy_items(
+    lines: Iterable[PurchaseOrderItem],
+    items: Mapping[uuid.UUID, StockItem],
+    *,
+    actor_id: uuid.UUID,
+) -> None:
+    """Keep each stock item's name and unit on its line, as the approver will read them."""
+    now = timezone.now()
+    stock_lines = []
+    for line in lines:
+        if line.stock_item_id is None:
+            continue
+        item = items[line.stock_item_id]
+        line.item_name, line.item_unit = item.name, item.unit
+        line.updated_by, line.updated_at = actor_id, now
+        stock_lines.append(line)
+    PurchaseOrderItem.objects.bulk_update(
+        stock_lines, ["item_name", "item_unit", "updated_by", "updated_at"]
+    )
 
 
 def matching_tier(total: Decimal, settings: InventorySettings) -> ApprovalTier | None:

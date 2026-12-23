@@ -11,15 +11,21 @@ from apps.inventory_assets.models import (
     PurchaseReceipt,
     StockItem,
 )
-from apps.inventory_assets.purchase_orders.services.approval import NOT_PENDING, approve_order
+from apps.inventory_assets.purchase_orders.services.approval import (
+    NOT_PENDING,
+    approve_order,
+    submit_order,
+)
 from apps.inventory_assets.purchase_orders.services.drafts import NOT_DRAFT, create_draft
 from apps.inventory_assets.purchase_orders.services.receiving import ReceivedLine, receive_order
+from apps.inventory_assets.stock_items.services import UNIT_ON_ORDER
 from apps.inventory_assets.stock_movements.services import lock_items
-from apps.inventory_assets.tests.base import PURCHASE_ORDERS_URL
+from apps.inventory_assets.tests.base import PURCHASE_ORDERS_URL, STOCK_ITEMS_URL
 from apps.inventory_assets.tests.concurrency import InventoryConcurrencyTestCase
 from apps.inventory_assets.tests.factories import (
     UserFactory,
     campus,
+    configure_inventory,
     grant,
     order_state,
     purchase_order,
@@ -97,6 +103,47 @@ class PurchaseOrderRaceTests(InventoryConcurrencyTestCase):
             told = Notification.objects.filter(event_key="inventory.po-decision")
             self.assertEqual([notice.user_id for notice in told], [buyer.pk])
         self.assertEqual((row.status, row.approved_by), ("approved", first.pk))
+
+
+class UnitRaceTests(InventoryConcurrencyTestCase):
+    """A unit change and a submission of the same item: the order keeps the item's unit."""
+
+    keys = (
+        "inventory.purchase-order.view",
+        "inventory.purchase-order.update",
+        "inventory.stock-item.view",
+        "inventory.stock-item.update",
+    )
+
+    def setUp(self) -> None:
+        super().setUp()
+        with tenant_atomic(self.tenant.id):
+            configure_inventory(self.tenant, po_auto_approve_limit="1000")
+            self.item = stock_item(self.tenant, unit="ream")
+            self.row = purchase_order(self.tenant, lines=[{"stock_item": self.item}])
+
+    def assert_both_say(self, unit: str) -> None:
+        with tenant_atomic(self.tenant.id):
+            line = self.row.lines.select_related("stock_item").get()
+        self.assertEqual((line.item_unit, line.stock_item.unit), (unit, unit))
+
+    def test_a_unit_change_that_waited_for_a_submission_is_refused(self) -> None:
+        def submit() -> None:
+            submit_order(PurchaseOrder.objects.all(), self.row.pk, user=self.user)
+
+        response = self.patch_during(submit, f"{STOCK_ITEMS_URL}/{self.item.pk}", {"unit": "box"})
+
+        self.assert_says(response, "unit", UNIT_ON_ORDER)
+        self.assert_both_say("ream")
+
+    def test_a_submission_that_waited_for_a_unit_change_copies_the_new_unit(self) -> None:
+        def change_unit() -> None:
+            StockItem.objects.filter(pk=self.item.pk).update(unit="box")
+
+        response = self.post_during(change_unit, f"{PURCHASE_ORDERS_URL}/{self.row.pk}:submit", {})
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assert_both_say("box")
 
 
 class ReceivingRaceTests(InventoryConcurrencyTestCase):

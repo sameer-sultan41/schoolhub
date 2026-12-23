@@ -139,7 +139,7 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 - `asset_tag` (ignoring case) and `po_no` unique per tenant; `stock_items.sku` (ignoring case) unique per campus where set (R3). Supplier names are unique per tenant, and asset category names unique under one parent; both ignore case and deleted rows.
 - An asset has at most one **active** assignment; assignment must target exactly one of staff/room; disposed/lost assets cannot be assigned.
 - A fault report needs a description (up to 1,000 characters) and an asset the caller holds. It is refused while the asset has an open fault report or work in progress.
-- A stock item's campus never changes, and its unit is fixed once it has a movement. Its balance and average cost are read-only; opening quantity and unit cost are accepted on create only.
+- A stock item's campus never changes, and its unit is fixed once it has a movement and while it is on an order in `pending_approval`, `approved`, `ordered` or `partially_received`. Its balance and average cost are read-only; opening quantity and unit cost are accepted on create only.
 - Stock issue cannot drive balance negative (hard block); adjustments and write-offs need a reason and the approval of a user other than the requester, a write-off must reduce stock, and a rejection needs a note; every movement row is immutable once posted (corrections are counter-movements).
 - A stock request is always for the caller's own staff record, at an active campus: their own staff campus whatever the scope of their role, or one the scope of `inventory.stock-request.create` reaches. It lists 1 to 100 items, each once, all active and on the request's campus; an item that is unknown, inactive or on another campus gets one message. The quantity issued never exceeds the quantity requested. The requester cannot decide their own request, a rejection needs a note, and only the requester can cancel, before the first issue.
 - A stock audit covers one active campus within the caller's scope, and one asset category or all of them; a category's subcategories are not included. It is refused when there is no item to count, or when one of the items is on another open audit. Counts are zero or more with at most two decimals, 1 to 200 lines at a time, each item once and on the audit; one bad line refuses them all. An item with a pending adjustment cannot be counted. Only an open (`counting`) audit accepts counts, a close or a cancel, and a close needs at least one count.
@@ -147,7 +147,7 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 - The number, line totals, subtotal and total of an order are the server's; values the client sends for them are ignored. A line total or order total above 9,999,999,999.99 is refused.
 - Only a `draft` order can be changed. Sent `lines` replace all lines; left out, they stay. A campus change without new lines is refused while the order has stock lines. A supplier, campus or expense category is checked again only when it changes, so a draft whose supplier became inactive stays editable.
 - Each action on an order is allowed from these statuses only; any other is refused on `status`: submit from `draft`; approve and reject from `pending_approval`; order from `approved`; cancel from `draft`, `pending_approval`, `approved` and `ordered`.
-- An order needs a line to be submitted, and its supplier, campus, expense category and lines are all checked again then. The supplier is checked once more when the order is placed.
+- An order needs a line to be submitted, and its supplier, campus, expense category and lines are all checked again then. Each stock item's name and unit are copied onto its line, and the order, its receipts, `/match` and the PDF show that copy. The supplier is checked once more when the order is placed.
 - A total up to the auto-approve limit is approved on submission. With the limit at 0, the default, every order needs a decision, one with a total of 0 included.
 - Neither the creator nor the submitter of an order approves or rejects it. An order that nobody else could approve is refused on submission.
 - A rejection needs a `decision_note` and a cancellation a `cancel_reason`, each up to 500 characters.
@@ -393,7 +393,10 @@ describe planned behaviour.
   tier can no longer be used, for example because its role was deleted, is rejected and submitted
   again.
 - **After a rejection** the order is a draft without a submission or tier. The note stays until the
-  next submission.
+  next submission. The copied item names and units are cleared, so the draft shows today's, and the
+  next submission copies them again.
+- **Items at submission.** Submitting locks the order, then its stock items by id, before it checks and
+  copies them. A unit change at the same moment is either copied or refused.
 - **Placing** sets `order_date` to today in the school's time zone.
 - **Notices** hold the number, supplier, total and status, never a staff name or the note. A failed
   notice does not undo the action. Placing and canceling send none.
