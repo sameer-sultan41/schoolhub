@@ -11,7 +11,6 @@ from apps.certificates_documents.bulk.serializers import ONE_SELECTOR
 from apps.certificates_documents.bulk.services import (
     BULK_GENERATE_JOB,
     MAX_NAMED_PEOPLE,
-    MODULE_OFF,
     NO_SUCH_PERSON,
     NOT_GENERATED,
     REQUESTER_GONE,
@@ -25,6 +24,7 @@ from apps.certificates_documents.documents.tests.base import (
     DocumentAPITestCase,
     field,
 )
+from apps.certificates_documents.job_requester import MODULE_OFF
 from apps.certificates_documents.models import (
     DocumentStatus,
     DocumentTemplate,

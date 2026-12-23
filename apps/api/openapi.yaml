@@ -2044,6 +2044,609 @@ paths:
                 items:
                   $ref: '#/components/schemas/CertificateMergeField'
           description: ''
+  /api/v1/certificate-reports/issuance:
+    get:
+      operationId: certificate_reports_issuance_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Read the issuance register
+      parameters:
+      - in: query
+        name: certificate_type
+        schema:
+          enum:
+          - bonafide
+          - transfer_certificate
+          - character_certificate
+          - staff_experience_letter
+          - staff_appointment_letter
+          - staff_noc
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `bonafide` - Bonafide certificate
+          * `transfer_certificate` - Transfer certificate
+          * `character_certificate` - Character certificate
+          * `staff_experience_letter` - Experience letter
+          * `staff_appointment_letter` - Appointment letter
+          * `staff_noc` - No objection certificate
+          * `custom` - Custom
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+        description: Holders in this class in the certificate's session.
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+        description: Last day, included.
+        required: true
+      - in: query
+        name: issued_by
+        schema:
+          type: string
+          format: uuid
+        description: The user who issued the certificate.
+      - in: query
+        name: section_id
+        schema:
+          type: string
+          format: uuid
+        description: Holders in this section in the certificate's session.
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: First day, in the school's time zone.
+        required: true
+      tags:
+      - certificate-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IssuanceReportRow'
+          description: ''
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/certificate-reports/issuance/exports/{job_id}:download:
+    get:
+      operationId: certificate_reports_issuance_exports_:download_retrieve
+      description: Only the person who asked for an export gets its file, and only
+        with the report's key.
+      summary: Get a download link for an export of the issuance register
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - certificate-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateDownload'
+          description: ''
+  /api/v1/certificate-reports/issuance:export:
+    post:
+      operationId: certificate_reports_issuance:export_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Export the issuance register as CSV, Excel or PDF
+      tags:
+      - certificate-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssuanceExport'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/certificate-reports/pending-ageing:
+    get:
+      operationId: certificate_reports_pending_ageing_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Read the pending approvals by age
+      tags:
+      - certificate-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PendingAgeingReportRow'
+          description: ''
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/certificate-reports/pending-ageing/exports/{job_id}:download:
+    get:
+      operationId: certificate_reports_pending_ageing_exports_:download_retrieve
+      description: Only the person who asked for an export gets its file, and only
+        with the report's key.
+      summary: Get a download link for an export of the pending approvals by age
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - certificate-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateDownload'
+          description: ''
+  /api/v1/certificate-reports/pending-ageing:export:
+    post:
+      operationId: certificate_reports_pending_ageing:export_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Export the pending approvals by age as CSV, Excel or PDF
+      tags:
+      - certificate-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/certificate-reports/revocations:
+    get:
+      operationId: certificate_reports_revocations_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Read the revocation log
+      parameters:
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+        description: Last day, included.
+        required: true
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: First day, in the school's time zone.
+        required: true
+      tags:
+      - certificate-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RevocationReportRow'
+          description: ''
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/certificate-reports/revocations/exports/{job_id}:download:
+    get:
+      operationId: certificate_reports_revocations_exports_:download_retrieve
+      description: Only the person who asked for an export gets its file, and only
+        with the report's key.
+      summary: Get a download link for an export of the revocation log
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - certificate-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateDownload'
+          description: ''
+  /api/v1/certificate-reports/revocations:export:
+    post:
+      operationId: certificate_reports_revocations:export_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Export the revocation log as CSV, Excel or PDF
+      tags:
+      - certificate-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RangeExport'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/certificate-reports/template-usage:
+    get:
+      operationId: certificate_reports_template_usage_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Read the template usage report
+      parameters:
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+        description: Last day, included.
+        required: true
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: First day, in the school's time zone.
+        required: true
+      tags:
+      - certificate-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TemplateUsageReportRow'
+          description: ''
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/certificate-reports/template-usage/exports/{job_id}:download:
+    get:
+      operationId: certificate_reports_template_usage_exports_:download_retrieve
+      description: Only the person who asked for an export gets its file, and only
+        with the report's key.
+      summary: Get a download link for an export of the template usage report
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - certificate-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateDownload'
+          description: ''
+  /api/v1/certificate-reports/template-usage:export:
+    post:
+      operationId: certificate_reports_template_usage:export_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Export the template usage report as CSV, Excel or PDF
+      tags:
+      - certificate-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RangeExport'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
   /api/v1/certificate-settings:
     get:
       operationId: certificate_settings_retrieve
@@ -28855,6 +29458,66 @@ components:
           items:
             type: string
             format: uuid
+    IssuanceExport:
+      type: object
+      description: A report with no filters.
+      properties:
+        start_date:
+          type: string
+          format: date
+          description: First day, in the school's time zone.
+        end_date:
+          type: string
+          format: date
+          description: Last day, included.
+        certificate_type:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        class_id:
+          type: string
+          format: uuid
+          description: Holders in this class in the certificate's session.
+        section_id:
+          type: string
+          format: uuid
+          description: Holders in this section in the certificate's session.
+        issued_by:
+          type: string
+          format: uuid
+          description: The user who issued the certificate.
+        format:
+          allOf:
+          - $ref: '#/components/schemas/FormatEnum'
+          default: csv
+      required:
+      - end_date
+      - start_date
+    IssuanceReportRow:
+      type: object
+      properties:
+        serial_number:
+          type: string
+        certificate_type:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        holder_name:
+          type: string
+        issued_on:
+          type: string
+          format: date
+        issued_by:
+          type: string
+          nullable: true
+        is_duplicate:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/IssuedCertificateStatusEnum'
+      required:
+      - certificate_type
+      - holder_name
+      - is_duplicate
+      - issued_by
+      - issued_on
+      - serial_number
+      - status
     IssueVoucher:
       type: object
       properties:
@@ -36935,6 +37598,33 @@ components:
         * `confirmed` - Confirmed
         * `failed` - Failed
         * `reversed` - Reversed
+    PendingAgeingReportRow:
+      type: object
+      properties:
+        template_name:
+          type: string
+        certificate_type:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        holder_name:
+          type: string
+        current_level:
+          type: integer
+          nullable: true
+        level_count:
+          type: integer
+        submitted_on:
+          type: string
+          format: date
+        days_waiting:
+          type: integer
+      required:
+      - certificate_type
+      - current_level
+      - days_waiting
+      - holder_name
+      - level_count
+      - submitted_on
+      - template_name
     Period:
       type: object
       description: |-
@@ -38704,6 +39394,25 @@ components:
         * `long_answer` - Long answer
         * `fill_blank` - Fill in the blank
         * `numerical` - Numerical
+    RangeExport:
+      type: object
+      description: A report with no filters.
+      properties:
+        start_date:
+          type: string
+          format: date
+          description: First day, in the school's time zone.
+        end_date:
+          type: string
+          format: date
+          description: Last day, included.
+        format:
+          allOf:
+          - $ref: '#/components/schemas/FormatEnum'
+          default: csv
+      required:
+      - end_date
+      - start_date
     Reason:
       type: object
       description: '`:suspend` and `:restore`: a reason is required (§11), and audited.'
@@ -39107,6 +39816,14 @@ components:
       required:
       - published
       - published_ids
+    ReportExport:
+      type: object
+      description: A report with no filters.
+      properties:
+        format:
+          allOf:
+          - $ref: '#/components/schemas/FormatEnum'
+          default: csv
     RequestRefund:
       type: object
       description: ⚿ `POST /refunds` — §7.3 step one.
@@ -39484,6 +40201,34 @@ components:
       required:
       - reason
       - reopened
+    RevocationReportRow:
+      type: object
+      properties:
+        serial_number:
+          type: string
+        certificate_type:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        holder_name:
+          type: string
+        issued_on:
+          type: string
+          format: date
+        revoked_on:
+          type: string
+          format: date
+        revoked_by:
+          type: string
+          nullable: true
+        reason:
+          type: string
+      required:
+      - certificate_type
+      - holder_name
+      - issued_on
+      - reason
+      - revoked_by
+      - revoked_on
+      - serial_number
     Room:
       type: object
       description: '`rooms` — physical rooms, labs and halls (§5.4).'
@@ -42803,6 +43548,34 @@ components:
       - name
       - signatory_config
       - subject_type
+    TemplateUsageReportRow:
+      type: object
+      properties:
+        template_name:
+          type: string
+        template_code:
+          type: string
+        certificate_type:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        locale:
+          type: string
+          description: 'Blank: the school''s default language.'
+        version:
+          type: integer
+        generated_count:
+          type: integer
+          description: Documents made, duplicates included.
+        issued_count:
+          type: integer
+          description: Those of them that were issued.
+      required:
+      - certificate_type
+      - generated_count
+      - issued_count
+      - locale
+      - template_code
+      - template_name
+      - version
     Tenant:
       type: object
       description: 'A school as the console shows it: identity, contact and lifecycle

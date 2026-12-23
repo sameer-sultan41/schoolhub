@@ -48,7 +48,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `certificates.certificate.approve` | Approve/reject pending issuance | `principal`, `school_admin` |
 | `certificates.certificate.issue` | Issue an approved certificate (assign serial) | `school_admin` |
 | `certificates.certificate.revoke` | Revoke an issued certificate | `principal`, `school_admin` |
-| `certificates.certificate.export` | Export the issuance register | `school_admin`, `principal` |
+| `certificates.certificate.export` | Read and export the issuance register and the template usage report | `school_admin`, `principal` |
 | `certificates.revocation.view` | See who revoked a certificate and why; the reason can be sensitive, so `document.view` does not show it | `school_owner`, `principal`, `school_admin` |
 
 `/certificate-settings` uses the school-settings keys: `school.settings.view` to read and `school.settings.update` to change.
@@ -179,10 +179,12 @@ Channels and delivery behavior follow [`notifications.md`](../02-architecture/no
 
 ## 13. Reports
 
-- **Issuance register** — all issued certificates; filters: type, date range, class/section, issued-by; export CSV/Excel/PDF. Visible to `school_admin`, `principal`.
-- **Pending approvals aging** — requests by status and age; visible to approvers.
-- **Revocation log** — revoked certificates with reasons; visible to `school_owner`, `principal`.
-- **Template usage** — generations per template/version; visible to `school_admin`.
+Each report needs one key and covers only the records its reader reaches under that key. The roles are the default holders; a school can grant a key to others. All four export as CSV, Excel or PDF.
+
+- **Issuance register** (`certificates.certificate.export`) — all issued certificates; filters: type, date range, class/section, issued-by. Visible to `school_admin`, `principal`.
+- **Pending approvals ageing** (`certificates.certificate.approve`) — documents waiting for approval, by the days since they were submitted; visible to approvers, who see only what they may decide or view.
+- **Revocation log** (`certificates.revocation.view`) — revoked certificates with who revoked them and why; filter: date range of the revocation. Visible to `school_owner`, `principal`, `school_admin`.
+- **Template usage** (`certificates.certificate.export`) — documents generated and issued per template version; filter: date range. Visible to `school_admin`, `principal`.
 
 ## 14. AI Capabilities
 
@@ -223,6 +225,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - `GET /api/v1/issued-certificates` (filters: `certificate_type`, `status`, `student_id`, `staff_id`, `academic_session_id`, `issued_at__gte`, `issued_at__lte`, `search`) · `GET /api/v1/issued-certificates/{id}` · `POST /api/v1/issued-certificates/{id}:render` (`certificates.certificate.issue`; `202` + job; 422 when the PDF exists) · `GET /api/v1/issued-certificates/{id}:download` (a signed link, for a revoked certificate too; 404 until the PDF exists)
 - `POST /api/v1/issued-certificates/{id}:issue-duplicate` (`certificates.certificate.issue`; no body; accepts `Idempotency-Key`; `202` with the duplicate and the job that renders its PDF)
 - `POST /api/v1/issued-certificates/{id}:revoke` (`certificates.certificate.revoke`; `reason`, 422 when blank; accepts `Idempotency-Key`; also revokes its duplicates)
+- `GET /api/v1/certificate-reports/{report}` · `POST /api/v1/certificate-reports/{report}:export` (`format`: `csv`, `xlsx` or `pdf`, and the report's filters; `202` + job) · `GET /api/v1/certificate-reports/{report}/exports/{job_id}:download` (a signed link for the person who asked; 404 until the file exists). `{report}` is `issuance`, `pending-ageing`, `revocations` or `template-usage`; all three routes use the report's key (§13). `start_date` and `end_date` are required except for `pending-ageing`, and span at most 366 days. `issuance` also takes `certificate_type`, `class_id`, `section_id` and `issued_by`. A read of more than 2,000 rows answers `202` with a CSV job.
 - `GET /api/v1/public/certificates:verify?code=…` — unauthenticated; answers `certificate_type`, `holder_name`, `issued_on`, `status` (`valid`, `expired` or `revoked`) and `school_name`; the same 404 for every other code; 30 a minute per address; never cached ([ADR-0050](../decisions/0050-public-certificate-check.md)).
 - `GET/PATCH /api/v1/certificate-settings` — the default approval chain and whether a transfer certificate needs clear dues ([`tenancy.md`](../05-database/entities/tenancy.md), `tenant_settings.certificates`)
 - Issuance (one or in bulk), bulk generation, duplicates and revocation accept `Idempotency-Key` (api-architecture §2.5). Each locks its row before it looks the key up, so a request sent twice at once gets one certificate and the same answer twice. Two different keys make two duplicates.
@@ -352,8 +355,21 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **Lock order:** the original's document and certificate, then each duplicate's in id order (`registry/services.py`). So a duplicate made at the same moment is either revoked too or refused.
 - **It is final.** A corrected certificate is a new document, and the once-per-session rule allows it again. After a new transfer certificate is issued, the transfer record points to it.
 - **The PDF stays** for staff. The family can no longer download it.
-- **Who sees the reason and the person:** only holders of `certificates.revocation.view`. No endpoint returns them yet.
+- **Who sees the reason and the person:** only holders of `certificates.revocation.view`. The revocation log (Reports, below) is the only endpoint that returns them.
 - **Audited:** `revoke`, with the ids of the duplicates revoked with it and whether a reason was given, never what it says.
+
+### Reports
+
+- **Code:** `reports/`: `builders.py` (each report's key and rows), `services.py` (the export and its file) and the endpoints. The task is `export_certificate_report_task`, on the `bulk` queue.
+- **A read and its export build the same rows.** The job checks the requester again when it runs, as bulk generation does (`job_requester.py`): account, module, key and record scope. A lost key fails the job; a narrower scope gives fewer rows.
+- **Dates** include both days, in the school's time zone. The issuance register uses the issue date, the revocation log the revocation date, and template usage the day the document was made.
+- **Class and section** are those of the student's enrolment in the certificate's own session, so a student who moved on is still found. Staff letters have neither, so these filters leave them out.
+- **Days waiting** run from the submission to the school's current date, longest first.
+- **Template usage counts every document made**, including drafts, cancelled ones and duplicates.
+- **Never shown:** verification codes and merge values. Only the revocation log says who revoked a certificate, when and why; the issuance register shows the status alone. A person with no name on their account is left blank, never shown by email.
+- **The file is private to the person who asked.** Its purpose, `certificates.report-export`, is refused by `/files/{id}`, because a file can hold revocation reasons. They need the report's key to download it, also later. The file is not made again, so it keeps the rows they could read when it was made.
+- **A PDF holds at most 2,000 rows.** A larger one fails with a message to choose CSV or Excel. A cell that starts like a formula is written as text.
+- **Audited:** `export`, with the job's id, also when a large read becomes a job.
 
 ### The public check
 

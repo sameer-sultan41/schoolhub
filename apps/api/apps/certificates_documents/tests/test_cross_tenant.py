@@ -10,13 +10,16 @@ from the code, with no row of any school in them. Every route added later gets i
 
 from __future__ import annotations
 
+import datetime
 import uuid
 
+from django.utils import timezone
 from rest_framework import status
 
 from apps.certificates_documents.bulk.services import BULK_GENERATE_JOB
 from apps.certificates_documents.models import (
     CertificateApproval,
+    CertificateStatus,
     DocumentStatus,
     DocumentTemplate,
     GeneratedDocument,
@@ -25,6 +28,7 @@ from apps.certificates_documents.models import (
     TemplateCategory,
     TemplateStatus,
 )
+from apps.certificates_documents.reports.services import REPORT_EXPORT_JOB
 from apps.certificates_documents.tests.base import CertificatesAPITestCase
 from apps.certificates_documents.tests.factories import (
     CampusFactory,
@@ -42,7 +46,7 @@ from apps.certificates_documents.tests.factories import (
     configure_certificates,
     enable_feature,
 )
-from apps.certificates_documents.uploads import CERTIFICATE_PDF
+from apps.certificates_documents.uploads import CERTIFICATE_PDF, REPORT_EXPORT
 from apps.school_organization.tests.factories import DepartmentFactory
 from core.files.tests.factories import FileFactory
 from core.jobs.models import BackgroundJob
@@ -56,6 +60,7 @@ DOCUMENTS = "/api/v1/generated-documents"
 APPROVALS = "/api/v1/certificate-approvals"
 MY_CERTIFICATES = "/api/v1/my-certificates"
 CERTIFICATES = "/api/v1/issued-certificates"
+REPORTS = "/api/v1/certificate-reports"
 
 
 class CertificateSettingsCrossTenantTests(CertificatesAPITestCase):
@@ -549,3 +554,104 @@ class IssuedCertificateCrossTenantTests(CertificatesAPITestCase):
         ):
             with self.subTest(query=query):
                 self.assertEqual(self.client.get(CERTIFICATES, query).json()["data"], [])
+
+
+class CertificateReportCrossTenantTests(CertificatesAPITestCase):
+    """Each school has one certificate issued today; the other's is revoked too."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        self.other = TenantFactory()
+        enable_feature(self.other, "module.certificates")
+        self.certificate_in(self.tenant)
+        self.other_serial = self.certificate_in(
+            self.other,
+            status=CertificateStatus.REVOKED,
+            revoked_at=timezone.now(),
+            revoked_by=uuid.uuid4(),
+            revoke_reason="Another school's reason.",
+        ).serial_number
+        with tenant_context(self.other.id):
+            campus = CampusFactory(tenant=self.other)
+            self.other_section = SectionFactory(
+                tenant=self.other, school_class=ClassFactory(tenant=self.other), campus=campus
+            )
+            waiting = GeneratedDocumentFactory(
+                tenant=self.other,
+                document_template=DocumentTemplateFactory(tenant=self.other),
+                student=StudentFactory(tenant=self.other, campus=campus),
+                status=DocumentStatus.PENDING_APPROVAL,
+            )
+            CertificateApproval.objects.create(
+                tenant=self.other, generated_document=waiting, level=1, step_kind="any"
+            )
+        # A week each side, so the two schools' time zones cannot matter.
+        today, week = self.tenant.local_date(), datetime.timedelta(days=7)
+        dates = {"start_date": str(today - week), "end_date": str(today + week)}
+        self.reports = (
+            ("issuance", dates, 1),
+            ("pending-ageing", {}, 0),
+            ("revocations", dates, 0),
+            ("template-usage", dates, 1),
+        )
+
+    def certificate_in(self, tenant, **values) -> IssuedCertificate:
+        with tenant_context(tenant.id):
+            student = StudentFactory(tenant=tenant, campus=CampusFactory(tenant=tenant))
+            document = GeneratedDocumentFactory(
+                tenant=tenant,
+                document_template=DocumentTemplateFactory(tenant=tenant),
+                student=student,
+                status=DocumentStatus.ISSUED,
+            )
+            return IssuedCertificateFactory(
+                tenant=tenant, generated_document=document, student=student, **values
+            )
+
+    def test_every_report_leaves_out_the_other_school(self) -> None:
+        for report, query, own_rows in self.reports:
+            with self.subTest(report=report):
+                response = self.client.get(f"{REPORTS}/{report}", query)
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertEqual(len(response.json()["data"]), own_rows)
+                self.assertNotIn(self.other_serial, response.content.decode())
+
+    def test_the_other_schools_section_finds_nothing(self) -> None:
+        _, dates, _ = self.reports[0]
+
+        response = self.client.get(
+            f"{REPORTS}/issuance", {**dates, "section_id": self.other_section.pk}
+        )
+
+        self.assertEqual(response.json()["data"], [])
+
+    def test_every_export_leaves_out_the_other_school(self) -> None:
+        for report, body, own_rows in self.reports:
+            with self.subTest(report=report):
+                with self.captureOnCommitCallbacks(execute=True):
+                    response = self.client.post(f"{REPORTS}/{report}:export", body, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED)
+                with tenant_context(self.tenant.id):
+                    job = BackgroundJob.objects.get(pk=response.json()["data"]["job_id"])
+                self.assertEqual((job.status, job.result["rows"]), ("succeeded", own_rows))
+
+    def test_the_other_schools_export_answers_404(self) -> None:
+        """Even one that names the caller as its requester."""
+        for report, _, _ in self.reports:
+            with tenant_context(self.other.id):
+                file = FileFactory(tenant=self.other, purpose=REPORT_EXPORT.key)
+                job = BackgroundJob.objects.create(
+                    tenant=self.other,
+                    job_type=REPORT_EXPORT_JOB,
+                    status="succeeded",
+                    payload={"kind": report},
+                    result={"result_file_id": str(file.pk)},
+                    created_by=self.user.pk,
+                )
+            with self.subTest(report=report):
+                response = self.client.get(f"{REPORTS}/{report}/exports/{job.pk}:download")
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)

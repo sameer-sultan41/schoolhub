@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 RENDER_JOB_FAILED = "The certificates could not be rendered. Try again."
 RENDER_JOB_TIMED_OUT = "Making the PDFs took too long. Make the ones left one at a time."
 BULK_GENERATE_JOB_FAILED = "The documents could not be generated. Try again."
+REPORT_EXPORT_JOB_FAILED = "The report could not be exported. Try again."
 # Seconds between the soft limit, which records what is left, and the hard one, which kills.
 _SOFT_LIMIT_MARGIN = 60
 
@@ -123,7 +124,8 @@ def bulk_generate_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> N
 
     Safe to run twice: a person who already has a draft from this job is not given another.
     """
-    from apps.certificates_documents.bulk.services import JobRefused, generate_job
+    from apps.certificates_documents.bulk.services import generate_job
+    from apps.certificates_documents.job_requester import JobRefused
     from core.jobs.services import claim_queued_job, mark_failed, mark_succeeded
 
     job = claim_queued_job(tenant_id=UUID(tenant_id), job_id=job_id)
@@ -140,6 +142,31 @@ def bulk_generate_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> N
             "bulk generate job %s failed: %s", job_id, type(exc).__name__, exc_info=False
         )
         mark_failed(job=job, error=BULK_GENERATE_JOB_FAILED)
+        return
+    mark_succeeded(job=job, result=result)
+
+
+@shared_task(base=TenantAwareTask, bind=True)
+def export_certificate_report_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
+    """Make the job's report file, as its requester is allowed to now (`reports.services`)."""
+    from apps.certificates_documents.job_requester import JobRefused
+    from apps.certificates_documents.reports.services import export_report
+    from core.jobs.services import claim_queued_job, mark_failed, mark_succeeded
+
+    job = claim_queued_job(tenant_id=UUID(tenant_id), job_id=job_id)
+    if job is None:
+        return
+    try:
+        result = export_report(job, actor_id=UUID(actor_id))
+    except JobRefused as refusal:
+        mark_failed(job=job, error=refusal.message)
+        return
+    except Exception as exc:
+        # No message or traceback: a database error can quote the row's values.
+        logger.exception(
+            "certificate report job %s failed: %s", job_id, type(exc).__name__, exc_info=False
+        )
+        mark_failed(job=job, error=REPORT_EXPORT_JOB_FAILED)
         return
     mark_succeeded(job=job, result=result)
 

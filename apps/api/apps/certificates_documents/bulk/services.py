@@ -31,8 +31,8 @@ from apps.certificates_documents.documents.services import (
     Change,
     reachable_people,
 )
-from apps.certificates_documents.features import CERTIFICATES_FEATURE
 from apps.certificates_documents.integrity import violates
+from apps.certificates_documents.job_requester import JobRefused, requester
 from apps.certificates_documents.merge.resolve import LEAVER_STATUSES, current_session
 from apps.certificates_documents.models import (
     ONE_PER_BATCH_STAFF_CONSTRAINT,
@@ -56,9 +56,8 @@ from core.api.exceptions import DomainRuleViolation
 from core.audit.services import record_system_audit
 from core.jobs.services import create_job, enqueue_job, update_progress_if_due
 from core.rbac.models import User
-from core.rbac.permissions import effective_permission_keys, scope_queryset
+from core.rbac.permissions import scope_queryset
 from core.tenancy.context import tenant_atomic
-from core.tenancy.features import is_feature_enabled
 
 if TYPE_CHECKING:
     from core.jobs.models import BackgroundJob
@@ -74,7 +73,6 @@ NOT_SUBMITTED = "This document could not be submitted."
 NOT_ISSUED = "This document could not be issued."
 REQUESTER_GONE = "The person who asked for these documents can no longer sign in."
 REQUESTER_NOT_ALLOWED = "The person who asked for these documents may no longer prepare them."
-MODULE_OFF = "The certificates module is turned off."
 TEMPLATE_GONE = "The template is no longer active."
 
 SELECTORS: dict[str, str] = {
@@ -85,14 +83,6 @@ SELECTORS: dict[str, str] = {
     "staff_ids": SubjectType.STAFF,
 }
 ID_LISTS = frozenset({"student_ids", "staff_ids"})
-
-
-class JobRefused(Exception):
-    """The whole job may not run; `message` is shown to whoever follows the job."""
-
-    def __init__(self, message: str) -> None:
-        super().__init__(message)
-        self.message = message
 
 
 @dataclass(frozen=True)
@@ -145,7 +135,13 @@ def generate_job(job: BackgroundJob, *, actor_id: uuid.UUID) -> dict[str, Any]:
     payload = job.payload
     selection = Selection(payload["selector"], payload["value"])
     with tenant_atomic(job.tenant_id):
-        user = _requester(job.tenant_id, actor_id)
+        user = requester(
+            job.tenant_id,
+            actor_id,
+            permission=GENERATE_KEY,
+            gone=REQUESTER_GONE,
+            not_allowed=REQUESTER_NOT_ALLOWED,
+        )
         template = _active_template(payload["document_template_id"])
         made = _made(job, template)
         chosen = _chosen_ids(selection, template, user)
@@ -221,19 +217,6 @@ def bulk_issue(
         order=lambda document: (serial_format(document.document_template), document.pk),
     )
     return outcomes, certificates
-
-
-def _requester(tenant_id: uuid.UUID, actor_id: uuid.UUID) -> User:
-    user = User.objects.filter(
-        pk=actor_id, tenant_id=tenant_id, is_active=True, deleted_at__isnull=True
-    ).first()
-    if user is None:
-        raise JobRefused(REQUESTER_GONE)
-    if not is_feature_enabled(CERTIFICATES_FEATURE, tenant_id=tenant_id):
-        raise JobRefused(MODULE_OFF)
-    if GENERATE_KEY not in effective_permission_keys(user):
-        raise JobRefused(REQUESTER_NOT_ALLOWED)
-    return user
 
 
 def _active_template(template_id: str) -> DocumentTemplate:
