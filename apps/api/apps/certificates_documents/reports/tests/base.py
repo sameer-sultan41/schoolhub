@@ -59,7 +59,6 @@ class ReportMixin:
         student = student or self.student
         document = self.document(
             student=student,
-            academic_session=self.session,
             status=DocumentStatus.ISSUED,
             merge_data={"student.full_name": "MERGE-MARKER"},
         )

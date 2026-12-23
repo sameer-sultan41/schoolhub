@@ -203,7 +203,9 @@ class DocumentTemplateCrossTenantTests(CertificatesAPITestCase):
         self.assertEqual(self.other_rows(), before)
         with tenant_context(self.other.id):
             self.assertFalse(AIRequest.objects.exists())
-            self.assertFalse(AuditLog.objects.filter(action="draft-with-ai").exists())
+        # `audit_logs` has no tenant scope of its own, so this reads every school's rows.
+        audits = AuditLog.objects.filter(action="draft-with-ai")
+        self.assertEqual([entry.tenant_id for entry in audits], [self.tenant.id])
 
     def test_another_schools_signature_is_refused_as_if_it_did_not_exist(self) -> None:
         with tenant_context(self.other.id):

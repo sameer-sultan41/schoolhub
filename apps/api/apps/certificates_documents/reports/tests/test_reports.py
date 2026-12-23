@@ -644,7 +644,7 @@ class DownloadTests(ReportTestCase):
     def test_nobody_else_and_no_other_report_reaches_the_file(self) -> None:
         self.run_export(self.job)
         colleague = UserFactory(tenant=self.tenant)
-        grant(colleague, *KEYS.values())
+        grant(colleague, *{*KEYS.values()})
 
         self.assertEqual(self.download(client=self.bearer_client(colleague)).status_code, 404)
         self.assertEqual(self.download(report=ISSUANCE).status_code, 404)
