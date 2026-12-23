@@ -14,6 +14,7 @@ from apps.inventory_assets.models import (
     PurchaseOrder,
     PurchaseOrderItem,
     PurchaseOrderStatus,
+    StockItem,
     StockItemStatus,
     SupplierStatus,
 )
@@ -52,7 +53,9 @@ ASSET_QUANTITY = "Order a whole number of assets from 1 to 200."
 LINE_TOO_LARGE = f"A line total cannot be above {LARGEST}."
 TOTAL_TOO_LARGE = f"An order total cannot be above {LARGEST}."
 NOT_DRAFT = "Only a draft can be changed."
-ITEMS_ON_OLD_CAMPUS = "The order has stock items of its current campus. Replace those lines too."
+ITEMS_NOT_ON_CAMPUS = (
+    "The order has stock items that are not active on this campus. Replace those lines too."
+)
 
 
 class PurchaseOrderTestCase(StockTestCase):
@@ -559,7 +562,7 @@ class EditTests(PurchaseOrderTestCase):
         there = {"campus_id": str(elsewhere.pk)}
 
         refused = self.edit_order(self.row, **there)
-        self.assert_says(refused, campus_id=ITEMS_ON_OLD_CAMPUS)
+        self.assert_says(refused, campus_id=ITEMS_NOT_ON_CAMPUS)
         old_line = self.edit_order(self.row, **there, lines=[self.stock_line()])
         self.assert_says(old_line, lines__0__stock_item_id=UNKNOWN_ITEM)
         self.assert_unchanged()
@@ -568,6 +571,18 @@ class EditTests(PurchaseOrderTestCase):
         moved = self.edited(self.row, **there, lines=[self.stock_line(item)])
         self.assertEqual(moved["campus_id"], there["campus_id"])
         self.assertEqual(moved["campus_name"], elsewhere.name)
+
+    def test_a_kept_item_that_is_inactive_on_the_new_campus_blocks_the_move(self) -> None:
+        elsewhere = campus(self.tenant)
+        with tenant_context(self.tenant.id):
+            StockItem.objects.filter(pk=self.paper.pk).update(
+                campus_id=elsewhere.pk, status=StockItemStatus.INACTIVE
+            )
+
+        refused = self.edit_order(self.row, campus_id=str(elsewhere.pk))
+
+        self.assert_says(refused, campus_id=ITEMS_NOT_ON_CAMPUS)
+        self.assert_unchanged()
 
     def test_an_order_of_assets_only_moves_campus_with_its_lines(self) -> None:
         laptops = [{"asset_category": self.laptops, "description": "Laptop"}]
@@ -586,6 +601,19 @@ class EditTests(PurchaseOrderTestCase):
         data = self.edited(self.row, supplier_id=str(self.supplier.pk), notes="Call first")
 
         self.assertEqual(data["notes"], "Call first")
+
+    def test_lines_that_did_not_change_are_not_checked_again(self) -> None:
+        with tenant_context(self.tenant.id):
+            StockItem.objects.filter(pk=self.paper.pk).update(status=StockItemStatus.INACTIVE)
+        kept = [line.pk for line in self.lines_of(self.row)]
+        laptop = self.asset_line(quantity="1", unit_price="2.50", description="Laptop")
+
+        data = self.edited(self.row, notes="Call first", lines=[self.stock_line(), laptop])
+
+        self.assertEqual(data["notes"], "Call first")
+        self.assertEqual([line.pk for line in self.lines_of(self.row)], kept)
+        changed = self.edit_order(self.row, lines=[self.stock_line(quantity="11"), laptop])
+        self.assert_says(changed, lines__0__stock_item_id=UNKNOWN_ITEM)
 
     def test_an_edit_is_audited_with_only_what_changed(self) -> None:
         self.edited(self.row, supplier_id=str(self.supplier.pk), notes="Call first")

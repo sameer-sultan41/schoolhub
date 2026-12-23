@@ -19846,7 +19846,7 @@ export interface components {
             /** Format: decimal */
             tax_amount?: string;
             notes?: string;
-            /** @description Replaces every line of the order; leave it out to keep them. */
+            /** @description All lines of the order. An edit that sends them replaces the stored ones. */
             lines?: components["schemas"]["PurchaseOrderLine"][];
         };
         /**
@@ -21369,6 +21369,7 @@ export interface components {
             /** Format: decimal */
             tax_amount?: string;
             notes?: string;
+            /** @description All lines of the order. An edit that sends them replaces the stored ones. */
             lines?: components["schemas"]["PurchaseOrderLine"][];
         };
         PurchaseOrderItem: {

@@ -44,7 +44,9 @@ MAX_LINES = 100
 # The caller typed no number, so it is not theirs to correct.
 ALLOCATED_NO_TAKEN = "The next order number was just taken by another order. Try again."
 NOT_DRAFT = "Only a draft can be changed."
-ITEMS_ON_OLD_CAMPUS = "The order has stock items of its current campus. Replace those lines too."
+ITEMS_NOT_ON_CAMPUS = (
+    "The order has stock items that are not active on this campus. Replace those lines too."
+)
 STOCK_ITEM_ON_ASSET_LINE = "An asset line names no stock item."
 CATEGORY_ON_STOCK_LINE = "A stock item line names no category."
 DESCRIPTION_ON_STOCK_LINE = "A stock item line has no description."
@@ -121,9 +123,10 @@ def update_draft(
     old_lines = [_entered(line) for line in order.lines.all()]
     new_lines = old_lines if lines is None else list(lines)
     campus_id = changed.get("campus_id", order.campus_id)
-    if lines is not None:
+    moved = "campus_id" in changed
+    if new_lines != old_lines or (moved and lines is not None):
         _assert_lines_usable(new_lines, campus_id=campus_id)
-    elif "campus_id" in changed:
+    elif moved:
         _assert_stock_on_campus(old_lines, campus_id=campus_id)
 
     audited = (*changed, "subtotal", "total_amount")
@@ -215,10 +218,10 @@ def _asset_line_refusals(line: Line, *, categories: Collection[uuid.UUID]) -> di
 
 
 def _assert_stock_on_campus(lines: Sequence[Line], *, campus_id: uuid.UUID) -> None:
-    """Refuse a campus change that leaves the kept stock lines behind."""
+    """Refuse a campus change when a kept stock line names no active item there."""
     stock_ids = _stock_ids(lines)
     if stock_ids - _active_stock_on(campus_id, stock_ids):
-        raise DomainRuleViolation({"campus_id": ITEMS_ON_OLD_CAMPUS})
+        raise DomainRuleViolation({"campus_id": ITEMS_NOT_ON_CAMPUS})
 
 
 def _stock_ids(lines: Iterable[Line]) -> set[uuid.UUID]:

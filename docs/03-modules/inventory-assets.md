@@ -66,8 +66,8 @@ every role that approves or disposes, so an approver can open what they decide o
 `inventory.stock-adjustment.*`, `inventory.stock-request.*`, `inventory.stock-audit.*` and
 `inventory.purchase-order.view/create/update`. Each other key is registered in the pull request
 that adds its first endpoint. The custody keys reach only the caller's own items, whatever scope
-the role is given. `inventory.stock-request.view` shows only the caller's own requests, also at `all` scope; `fulfil` and `approve` add the requests their
-own scope reaches.
+the role is given. `inventory.stock-request.view` shows only the caller's own requests, also at
+`all` scope; `fulfil` and `approve` add the requests their own scope reaches.
 
 ## 5. Main Features
 
@@ -143,7 +143,7 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 - Stock issue cannot drive balance negative (hard block); adjustments and write-offs need a reason and the approval of a user other than the requester, a write-off must reduce stock, and a rejection needs a note; every movement row is immutable once posted (corrections are counter-movements).
 - A stock request is always for the caller's own staff record, at an active campus: their own staff campus whatever the scope of their role, or one the scope of `inventory.stock-request.create` reaches. It lists 1 to 100 items, each once, all active and on the request's campus; an item that is unknown, inactive or on another campus gets one message. The quantity issued never exceeds the quantity requested. The requester cannot decide their own request, a rejection needs a note, and only the requester can cancel, before the first issue.
 - A stock audit covers one active campus within the caller's scope, and one asset category or all of them; a category's subcategories are not included. It is refused when there is no item to count, or when one of the items is on another open audit. Counts are zero or more with at most two decimals, 1 to 200 lines at a time, each item once and on the audit; one bad line refuses them all. An item with a pending adjustment cannot be counted. Only an open (`counting`) audit accepts counts, a close or a cancel, and a close needs at least one count.
-- A purchase order names an active supplier and an active campus within the scope of the key being used. It has up to 100 lines. A stock line names an active stock item of the order's campus, each once per order, and nothing else; an asset line names an asset category, a description and a whole quantity from 1 to 200, and may repeat. Every bad line is reported at once, and one bad line refuses them all.
+- A purchase order names an active supplier and an active campus within the scope of the key being used. It has up to 100 lines. A stock line names an active stock item of the order's campus, each once per order, and nothing else; an asset line names an asset category, a description and a whole quantity from 1 to 200, and may repeat. Every bad line is reported at once, and one bad line refuses them all. An edit checks a reference or the lines again only when it changes them, or when the campus changes.
 - The number, line totals, subtotal and total of an order are the server's; values the client sends for them are ignored. A line total or order total above 9,999,999,999.99 is refused.
 - Only a `draft` order can be changed. Sent `lines` replace all lines; left out, they stay. A campus change without new lines is refused while the order has stock lines. A supplier, campus or expense category is checked again only when it changes, so a draft whose supplier became inactive stays editable.
 - PO approval tiers by amount are tenant-configured; receiving quantity per line ≤ ordered quantity; each supplier invoice has at most one live finance expense ([ADR-0046](../decisions/0046-module-expenses.md)).

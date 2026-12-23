@@ -42498,7 +42498,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PurchaseOrderLine'
-          description: Replaces every line of the order; leave it out to keep them.
+          description: All lines of the order. An edit that sends them replaces the
+            stored ones.
     PatchedQuestion:
       type: object
       description: |-
@@ -45893,6 +45894,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PurchaseOrderLine'
+          description: All lines of the order. An edit that sends them replaces the
+            stored ones.
       required:
       - campus_id
       - supplier_id

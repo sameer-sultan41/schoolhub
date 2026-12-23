@@ -143,11 +143,10 @@ class PurchaseOrderUpdateSerializer(serializers.Serializer):
         many=True,
         required=False,
         max_length=MAX_LINES,
-        help_text="Replaces every line of the order; leave it out to keep them.",
+        help_text="All lines of the order. An edit that sends them replaces the stored ones.",
     )
 
 
 class PurchaseOrderCreateSerializer(PurchaseOrderUpdateSerializer):
     supplier_id = serializers.UUIDField()
     campus_id = serializers.UUIDField()
-    lines = PurchaseOrderLineSerializer(many=True, required=False, max_length=MAX_LINES)
