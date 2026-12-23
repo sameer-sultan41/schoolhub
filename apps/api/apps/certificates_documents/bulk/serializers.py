@@ -9,7 +9,6 @@ from rest_framework import serializers
 
 from apps.certificates_documents.approvals.serializers import DocumentBulkOutcomeSerializer
 from apps.certificates_documents.bulk.services import (
-    ID_LISTS,
     MAX_NAMED_PEOPLE,
     SELECTORS,
     Selection,
@@ -44,7 +43,7 @@ class DocumentBulkGenerateSerializer(TypedValuesSerializer):
     def selection(self) -> Selection:
         name = next(name for name in SELECTORS if name in self.validated_data)
         value: uuid.UUID | list[uuid.UUID] = self.validated_data[name]
-        if name in ID_LISTS:
+        if isinstance(value, list):
             # A person named twice still gets one document.
             return Selection(name, list(dict.fromkeys(value)))
         return Selection(name, value)
