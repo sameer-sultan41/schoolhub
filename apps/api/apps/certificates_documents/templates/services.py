@@ -234,7 +234,7 @@ def _checked_content(
 
 
 def assert_category_fits(category: str, subject_type: str) -> None:
-    if subject_type not in CATEGORY_SUBJECTS[category]:
+    if subject_type not in CATEGORY_SUBJECTS[TemplateCategory(category)]:
         raise DomainRuleViolation(
             {"subject_type": f"A {category} template is not about a {subject_type}."}
         )
