@@ -12,8 +12,10 @@ against the reader's spreadsheet — it stops us authoring one ourselves.
 
 from __future__ import annotations
 
+import csv
 import datetime
 import io
+from decimal import Decimal
 
 from django.test import SimpleTestCase
 
@@ -148,6 +150,31 @@ class SpreadsheetInjectionTests(SimpleTestCase):
         data, _, _ = tabular.render(self.DANGEROUS, fmt="pdf", title="Register")
 
         self.assertTrue(data.startswith(b"%PDF"))
+
+
+class NumberCellTests(SimpleTestCase):
+    """A negative number stays a number; text that starts with a minus sign does not."""
+
+    ROWS = [
+        {"variance": Decimal("-2.00"), "count": -3, "note": "-2+3"},
+        {"variance": Decimal("4.00"), "count": 5, "note": "-2.00"},
+    ]
+    EXPECTED = [["-2.00", "-3", "'-2+3"], ["4.00", "5", "'-2.00"]]
+
+    def test_csv_guards_text_and_not_numbers(self) -> None:
+        data, _, _ = tabular.render(self.ROWS, fmt="csv", title="Variance")
+
+        self.assertEqual(list(csv.reader(io.StringIO(data.decode())))[1:], self.EXPECTED)
+
+    def test_xlsx_guards_text_and_not_numbers(self) -> None:
+        import openpyxl
+
+        data, _, _ = tabular.render(self.ROWS, fmt="xlsx", title="Variance")
+
+        sheet = openpyxl.load_workbook(io.BytesIO(data)).active
+        self.assertEqual(
+            [[cell.value for cell in row] for row in sheet.iter_rows(min_row=2)], self.EXPECTED
+        )
 
 
 class SpreadsheetSafeTests(SimpleTestCase):

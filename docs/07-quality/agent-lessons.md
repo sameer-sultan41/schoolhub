@@ -965,6 +965,11 @@
 - **Mistake.** ADR-0048 and the module doc said a reused `Idempotency-Key` with other values answers 422. The stock ledger looked the key up by item and movement type, so the same key on another item, or with another type, posted a second movement (inventory PR D, caught in review).
 - **Check.** List the fields the lookup filters on. For each one, test the same key with another value of that field, and a key first used on each other route that shares the ledger. Expect a refusal and no new row, and keep a true retry in the test as the control.
 
+### L169. A guard for typed text checks the original value, not its string
+
+- **Mistake.** `core/exports/tabular.py` turned every cell into text before the formula guard, so `Decimal("-2.00")` got the apostrophe meant for a typed `-2+3`. In the audit variance CSV a surplus opened as a number and a shortage as text, so a SUM left the shortages out. The implementer saw it and listed it only as a doubt (inventory PR F, caught in review).
+- **Check.** For each guard on exported values, decide by the type of the value before it becomes a string. Test a negative `Decimal`, a negative `int` and a string starting with `-` in every format. A new report that can hold negative figures gets one test that reads a negative figure from the file.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

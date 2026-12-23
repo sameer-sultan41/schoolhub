@@ -11,6 +11,7 @@ from openpyxl import load_workbook
 from apps.inventory_assets.models import AssetStatus
 from apps.inventory_assets.reports.services import (
     ASSET_REGISTER,
+    AUDIT_VARIANCE,
     EXPORT_JOB,
     STOCK_CONSUMPTION,
 )
@@ -24,6 +25,7 @@ from apps.inventory_assets.reports.tests.base import (
     VIEW,
     ExportTestCase,
     ReportTestCase,
+    counted_audit,
     fill_campus,
     moved,
     stocked,
@@ -96,6 +98,15 @@ class ReportExportTests(ExportTestCase):
         asset(self.tenant, name="=1+1")
 
         self.assertEqual([row["name"] for row in self.exported_rows(ASSET_REGISTER)], ["'=1+1"])
+
+    def test_a_shortage_is_exported_as_a_negative_number(self) -> None:
+        paper = stock_item(self.tenant, campus=self.campus, name="Paper")
+        stocked(paper, 10, "2.00", at=utc(6, 1))
+        counted_audit(self.tenant, [(paper, 8)], counted_at=utc(6, 10), closed_at=utc(6, 14))
+
+        (row,) = self.exported_rows(AUDIT_VARIANCE)
+
+        self.assertEqual((row["variance"], row["variance_value"]), ("-2.00", "-4.00"))
 
     def test_the_job_keeps_the_filters_and_the_schools_time_zone(self) -> None:
         self.use_karachi_time()

@@ -24,6 +24,7 @@ import csv
 import datetime
 import io
 from collections.abc import Iterable
+from decimal import Decimal
 
 from core.documents import html as document_html
 from core.documents.pdf import render_pdf
@@ -116,10 +117,24 @@ def spreadsheet_safe(text: str) -> str:
     A trigger behind leading spaces counts too: some spreadsheets skip leading
     whitespace before deciding a cell is a formula, so ``" =1+1"`` is neutralised
     just like ``"=1+1"``. The apostrophe always goes in front of the original text.
+
+    It sees only text, so it cannot tell a typed ``-2`` from a negative number:
+    `render` leaves numbers out of it through `_spreadsheet_cell`.
     """
     if text.startswith(_FORMULA_TRIGGERS) or text.lstrip().startswith(_FORMULA_TRIGGERS):
         return f"'{text}"
     return text
+
+
+def _spreadsheet_cell(value: object) -> str:
+    """One CSV or XLSX cell: text is neutralised, a number is not.
+
+    An `int` or `Decimal` cannot hold a formula, and an apostrophe in front of
+    `-2.00` would turn it into text that a SUM skips. The original value decides,
+    so a string that only looks like a number is still neutralised.
+    """
+    text = _cell(value)
+    return text if isinstance(value, int | Decimal) else spreadsheet_safe(text)
 
 
 def spreadsheet_safe_row(values: Iterable[object]) -> list[str]:
@@ -143,9 +158,7 @@ def _csv(rows: list[dict]) -> bytes:
 
     writer = csv.DictWriter(buffer, fieldnames=_headers(rows))
     writer.writeheader()
-    writer.writerows(
-        {key: spreadsheet_safe(_cell(value)) for key, value in row.items()} for row in rows
-    )
+    writer.writerows({key: _spreadsheet_cell(value) for key, value in row.items()} for row in rows)
     return buffer.getvalue().encode()
 
 
@@ -177,7 +190,7 @@ def _xlsx(rows: list[dict], *, title: str) -> bytes:
         # openpyxl writes a string beginning `=` as a *formula*, so this is
         # not merely defence against the reader's spreadsheet — it is what
         # stops us writing one ourselves.
-        sheet.append([spreadsheet_safe(_cell(row.get(header))) for header in headers])
+        sheet.append([_spreadsheet_cell(row.get(header)) for header in headers])
 
     for index, header in enumerate(headers, start=1):
         widest = max((len(_cell(row.get(header))) for row in rows), default=0)

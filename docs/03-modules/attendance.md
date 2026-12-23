@@ -379,11 +379,12 @@ type needs only `module.attendance` where a type staff can use needs `module.hr`
   values are escaped through `core.documents.html`, which is escape-by-default
   — these are student and staff names, and one containing `&` would otherwise
   break the table silently.
-  **CSV and XLSX values are neutralised against formula injection**: `remarks` is
+  **CSV and XLSX text is neutralised against formula injection**: `remarks` is
   free text a teacher types, so a remark reading `=HYPERLINK(...)` executes when
   the export is opened in Excel or Sheets — a client-side execution vector that
   starts inside our own data. openpyxl also writes a leading `=` as a real
   formula, so the guard stops us authoring one as well as defending the reader.
+  Numbers are left as they are, so a negative one still counts in a sum.
 - ~~**§9's historical CSV import.**~~ **Built**, as
   `POST /student-attendance-imports`. It refuses an **on-leave** row, or a
   **locked row it did not itself write**, into the error report rather than
