@@ -879,9 +879,7 @@ PLATFORM_HANDOFF_CODE_TTL_SECONDS = env.int("PLATFORM_HANDOFF_CODE_TTL_SECONDS",
 PLATFORM_EXPORT_TIME_LIMIT_SECONDS = env.int("PLATFORM_EXPORT_TIME_LIMIT_SECONDS", default=14400)
 # Hard time limit of one job making certificate PDFs; its soft limit is a minute earlier. Sized
 # for the 100 certificates of one bulk issue.
-CERTIFICATE_RENDER_TIME_LIMIT_SECONDS = env.int(
-    "CERTIFICATE_RENDER_TIME_LIMIT_SECONDS", default=1800
-)
+CERTIFICATE_RENDER_TIME_LIMIT_SECONDS = 1800
 # Shared secret of the billing provider's webhook. Empty = the webhook answers 503.
 PLATFORM_BILLING_WEBHOOK_SECRET = env("PLATFORM_BILLING_WEBHOOK_SECRET", default="")
 # Billing providers whose webhook is accepted (apps/platform_admin/billing). Empty by default,

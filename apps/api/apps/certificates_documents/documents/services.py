@@ -113,8 +113,11 @@ def find_subject(
 
 def reachable_people(rows: QuerySet[Any], user: User) -> QuerySet[Any]:
     """Those students or staff the caller may both see and prepare a document about."""
-    view_key = STUDENT_VIEW_KEY if rows.model is Student else STAFF_VIEW_KEY
-    rows = scope_queryset(rows.filter(deleted_at__isnull=True), user, permission=view_key)
+    rows = rows.filter(deleted_at__isnull=True)
+    if rows.model is Student:
+        rows = scope_queryset(rows, user, permission=STUDENT_VIEW_KEY)
+    else:
+        rows = scope_queryset(rows, user, permission=STAFF_VIEW_KEY)
     return scope_queryset(rows, user, permission=GENERATE_KEY)
 
 

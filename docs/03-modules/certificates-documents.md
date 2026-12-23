@@ -329,7 +329,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 
 - **Code:** `registry/pdfs.py` (render and store), `tasks.py` and `rendering/qr.py`. The files use the purpose `certificates.issued-pdf` in `uploads.py`, which `/files/{id}` refuses.
 - **A task renders it** once the issue commits. The job succeeds even when a certificate fails, and its result names the failed ones by id and serial number, with `image_unavailable` or `render_failed`. `:render` tries again.
-- **Time limit:** `CERTIFICATE_RENDER_TIME_LIMIT_SECONDS` (default 1800, sized for the 100 certificates of one bulk issue). A minute before it, the job stops and is marked failed. PDFs already stored are kept, and `remaining` in the result lists the certificates that still need `:render`.
+- **Time limit:** `CERTIFICATE_RENDER_TIME_LIMIT_SECONDS` in `config/settings/base.py` (1800, sized for the 100 certificates of one bulk issue). A minute before it, the job stops and is marked failed. PDFs already stored are kept, and `remaining` in the result lists the certificates that still need `:render`.
 - **What it prints:** the stored `merge_data`, the document's own template version and the issue date at the school. Nothing is read again from the student or staff record. The school's name and logo and the approver's name are read at render time.
 - **Stored once.** A stored PDF is never replaced: a second run skips it, and of two runs at once the later one drops its PDF.
 - **A logo or signature that is set up but cannot be read** fails the render, so no PDF is stored with a blank in its place.
