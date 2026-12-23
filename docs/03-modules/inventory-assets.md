@@ -212,7 +212,7 @@ them: it is `GET /stock-movements`.
 | `stock-valuation` | Item that had moved by `as_of` | Balance and average cost after its last movement by then ([ADR-0048](../decisions/0048-stock-ledger.md)), and their product |
 | `stock-consumption` | Department and item | Issues minus returns, at the unit cost of each movement. Transfers, write-offs and adjustments are not consumption |
 | `procurement` | Supplier and order status | Orders created in the period: ordered, received, outstanding, received but not billed, average lead time |
-| `procurement-spend` | Expense category | The same orders: ordered and received by the order's category, billed by the invoice's own |
+| `procurement-spend` | Expense category | Only orders sent to the supplier, so no draft, pending, approved or canceled ones: ordered and received by the order's category, billed by the invoice's own |
 | `audit-variance` | Counted item of an audit closed in the period | Expected, counted, variance, and its value at the item's average cost when it was counted |
 | `maintenance-cost` | Asset | Work completed in the period with its cost and tax, and days out of service |
 
@@ -223,9 +223,10 @@ them: it is `GET /stock-movements`.
   without a department, form one group with a null id and a blank name.
 - **Missing costs.** A movement without a cost adds its quantity and no value. A row with no known cost
   at all has a null value, not 0.
-- **Procurement.** Nothing is outstanding on an order closed short or canceled. Received but not billed
-  is worked out per order as in the three-way match, never below 0, then summed. Lead time runs from
-  the order date to the first receipt; orders without a receipt are left out of the average.
+- **Procurement.** Orders of every status are listed, but only an ordered or partially received one has
+  an outstanding value; for every other status it is 0. Received but not billed is worked out per
+  order as in the three-way match, never below 0, then summed. Lead time runs from the order date to
+  the first receipt; orders without a receipt are left out of the average.
 - **Out of service.** From the start of the work, or from the report for a fault a staff member
   reported, to its finish, or to now while it is open. Only the part inside the period counts, and
   overlapping repairs count once. Canceled work is left out: no end is stored for it.

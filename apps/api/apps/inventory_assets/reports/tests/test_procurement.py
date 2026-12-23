@@ -61,6 +61,10 @@ class ProcurementReportTests(ProcurementTestCase):
         self.order(
             10, "3.00", arrived=4, supplier=zenith, status=PurchaseOrderStatus.PARTIALLY_RECEIVED
         )
+        # Not placed yet: listed with what they would cost, and nothing to wait for.
+        self.order(1, "7.00", status=PurchaseOrderStatus.DRAFT)
+        self.order(1, "20.00", status=PurchaseOrderStatus.APPROVED)
+        self.order(2, "4.00", status=PurchaseOrderStatus.ORDERED)
         self.order(1, "999.00", created_at=utc(5, 20))
 
         body = self.report(PROCUREMENT, **JUNE)
@@ -77,8 +81,11 @@ class ProcurementReportTests(ProcurementTestCase):
         self.assertEqual(
             [tuple(row[column] for column in columns) for row in body["data"]],
             [
+                ("Acme", "approved", 1, "20.00", "0.00", "0.00", "0.00"),
                 ("Acme", "canceled", 1, "100.00", "0.00", "0.00", "0.00"),
                 ("Acme", "closed_short", 1, "10.00", "6.00", "0.00", "6.00"),
+                ("Acme", "draft", 1, "7.00", "0.00", "0.00", "0.00"),
+                ("Acme", "ordered", 1, "8.00", "0.00", "8.00", "0.00"),
                 ("Acme", "received", 2, "65.00", "65.00", "0.00", "15.00"),
                 ("Zenith", "partially_received", 1, "30.00", "12.00", "18.00", "12.00"),
             ],
@@ -86,9 +93,9 @@ class ProcurementReportTests(ProcurementTestCase):
         self.assertEqual(
             body["meta"]["totals"],
             {
-                "ordered_value": "205.00",
+                "ordered_value": "240.00",
                 "received_value": "83.00",
-                "outstanding_value": "18.00",
+                "outstanding_value": "26.00",
                 "received_not_billed": "33.00",
             },
         )
@@ -147,6 +154,28 @@ class ProcurementSpendReportTests(ProcurementTestCase):
         self.assertEqual(
             body["meta"]["totals"],
             {"ordered_value": "65.00", "received_value": "35.00", "billed_value": "25.00"},
+        )
+
+    def test_spend_counts_only_orders_sent_to_the_supplier(self) -> None:
+        books = expense_category(self.tenant, name="Books")
+        self.order(1, "3.00", expense_category=books, status=PurchaseOrderStatus.ORDERED)
+        short = PurchaseOrderStatus.CLOSED_SHORT
+        self.order(5, "2.00", arrived=2, expense_category=books, status=short)
+        self.order(1, "100.00", expense_category=books, status=PurchaseOrderStatus.DRAFT)
+        self.order(1, "200.00", expense_category=books, status=PurchaseOrderStatus.APPROVED)
+        # The only order of its category, which is then not listed at all.
+        unused = expense_category(self.tenant, name="Unused")
+        self.order(1, "400.00", expense_category=unused, status=PurchaseOrderStatus.CANCELED)
+
+        body = self.report(PROCUREMENT_SPEND, **JUNE)
+
+        self.assertEqual(
+            [tuple(row[column] for column in self.columns_read) for row in body["data"]],
+            [("Books", "13.00", "4.00", "0.00")],
+        )
+        self.assertEqual(
+            body["meta"]["totals"],
+            {"ordered_value": "13.00", "received_value": "4.00", "billed_value": "0.00"},
         )
 
     def test_the_period_holds_both_of_its_local_days(self) -> None:

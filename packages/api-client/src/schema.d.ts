@@ -21651,7 +21651,7 @@ export interface components {
             received_value: string;
             /**
              * Format: decimal
-             * @description 0 for orders closed short or canceled.
+             * @description 0 unless the orders are placed and still open.
              */
             outstanding_value: string;
             /** Format: decimal */

@@ -113,7 +113,7 @@ class ProcurementRowSerializer(serializers.Serializer):
     order_count = serializers.IntegerField()
     ordered_value = _money()
     received_value = _money()
-    outstanding_value = _money(help_text="0 for orders closed short or canceled.")
+    outstanding_value = _money(help_text="0 unless the orders are placed and still open.")
     received_not_billed = _money()
     average_lead_days = serializers.DecimalField(
         max_digits=8,

@@ -23,9 +23,10 @@ from django.db.models import (
 )
 
 from apps.inventory_assets.models import (
+    ORDERED_STATUSES,
+    RECEIVABLE_STATUSES,
     PurchaseInvoice,
     PurchaseOrder,
-    PurchaseOrderStatus,
     PurchaseReceipt,
 )
 from apps.inventory_assets.purchase_orders.services.billing import with_billing
@@ -33,9 +34,6 @@ from apps.inventory_assets.reports.filters import InventoryReportFilters
 from apps.inventory_assets.reports.measures import elapsed_days
 from core.money import ZERO
 from core.rbac.permissions import AnyOf, RbacUser, scope_queryset
-
-# Nothing more is expected on these.
-SETTLED_STATUSES = (PurchaseOrderStatus.CLOSED_SHORT, PurchaseOrderStatus.CANCELED)
 
 
 def build(
@@ -54,8 +52,8 @@ def build(
         with_billing(orders)
         .annotate(
             outstanding=Case(
-                When(status__in=SETTLED_STATUSES, then=Value(ZERO)),
-                default=F("subtotal") - F("received_value"),
+                When(status__in=RECEIVABLE_STATUSES, then=F("subtotal") - F("received_value")),
+                default=Value(ZERO),
             ),
             lead_time=ExpressionWrapper(
                 first_received_on - F("order_date"), output_field=DurationField()
@@ -98,8 +96,13 @@ def build_spend(
     permission: str | AnyOf,
     limit: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Ordered and received by the order's category, billed by the invoice's own."""
-    orders = _orders(filters=filters, user=user, permission=permission)
+    """What orders sent to a supplier spent.
+
+    Ordered and received go by the order's category, billed by the invoice's own.
+    """
+    orders = _orders(filters=filters, user=user, permission=permission).filter(
+        status__in=ORDERED_STATUSES
+    )
     category = ("expense_category_id", "expense_category__name")
     ordered = (
         with_billing(orders)
