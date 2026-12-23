@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Enforced by:** `certificates_documents/templates/tests/test_sanitise.py`, `merge/tests/test_placeholders.py`, `rendering/tests/test_layout.py` and `test_images.py`, `templates/tests/test_preview.py` (who sees a signature), and `templates/tests/test_endpoints.py` (nesting depth, and all six starters pass the same rules)
+- **Enforced by:** `certificates_documents/templates/tests/test_sanitise.py`, `merge/tests/test_placeholders.py`, `rendering/tests/test_layout.py` and `test_images.py`, `templates/tests/test_preview.py` (who sees a signature), `templates/tests/test_css_limits.py` (style sizes), `registry/tests/test_pdfs.py` (the PDF job's time limit), and `templates/tests/test_endpoints.py` (nesting depth, and all six starters pass the same rules)
 
 ## Context
 
@@ -50,6 +50,15 @@ loads `data:` URIs only.
    placeholder of similar size. `document_html` takes `show_signatures` with no default, so each
    new caller has to decide.
 
+9. **Sizes in a style are limited when a template is saved** (`templates/css_limits.py`). A font
+   size may reach 72pt with nested sizes multiplied out, and a line height four times the font
+   size. Width, padding, borders, letter spacing and vertical shift have their own limits. The
+   check reads the cleaned body, which is the text that is stored and rendered. A size it cannot
+   read, a CSS comment or a backslash is refused, so nothing passes by being unclear.
+10. **The job that makes issued PDFs has a time limit**, `CERTIFICATE_RENDER_TIME_LIMIT_SECONDS`.
+   At the soft limit it keeps the PDFs already stored and lists the certificates left, and each can
+   be rendered on its own.
+
 ## Alternatives considered
 
 - **Django templates for the body.** Rejected: a school could reach object attributes and template
@@ -63,19 +72,22 @@ loads `data:` URIs only.
 - **Refuse a body with disallowed markup instead of cleaning it.** Rejected: text pasted from a
   word processor always carries some, and the author would have to remove it by hand.
 
+- **Only a time limit on the render.** Rejected: the author would learn of the problem when a batch
+  had already been issued. The size limits refuse it on save.
+
 ## Consequences
 
 - An author may find a style missing after saving. The response returns the stored body, and
   `:preview` shows the page.
 - Adding a CSS property to the allow-list needs a check that it cannot load a URL or move the body
   over the footer.
-- nh3 filters CSS by property name, not by value. Extreme `line-height` or `font-size` values can
-  paint body text over the header or the signatories. They cannot cover the footer, which is
-  painted over the body.
-- Extreme `padding`, `line-height` or `font-size` values can also make a short body fill any number
-  of pages, so the cost of a render has no limit of its own. `:preview` renders in the request:
-  `apps/api/Dockerfile` starts gunicorn without `--timeout`, so its default of 30 seconds applies,
-  and the worker is killed and restarted. Until then the preview holds one of the three workers.
-  See [`deferred-work.md`](../deferred-work.md), "certificates-documents".
+- nh3 filters CSS by property name, not by value, so a new property that takes a size needs an entry
+  in `css_limits.py` too.
+- The size limits keep pages within a constant factor of the text's length; they do not count pages.
+  Large allowed values can still paint over the header or the signatories, but not over the
+  footer, which is painted over the body. The time limit stops what the size limits let through.
+- A version activated before the size limits is not checked again, so for it only the time limit
+  applies. `:preview` renders in the request and is stopped by gunicorn's default 30-second worker
+  timeout. See [`deferred-work.md`](../deferred-work.md), "certificates-documents".
 - Tightening the allow-list changes how an existing version renders, because the body is cleaned
   again at render time. Issued PDFs are stored files and do not change.

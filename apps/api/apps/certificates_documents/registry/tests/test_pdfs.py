@@ -12,6 +12,8 @@ import uuid
 from base64 import b64encode
 from unittest import mock
 
+from celery.exceptions import SoftTimeLimitExceeded
+from django.conf import settings
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
@@ -35,6 +37,7 @@ from apps.certificates_documents.registry.verification import verification_url
 from apps.certificates_documents.rendering.qr import qr_data_uri
 from apps.certificates_documents.tasks import (
     RENDER_JOB_FAILED,
+    RENDER_JOB_TIMED_OUT,
     notify_certificate_issued,
     render_certificates_task,
 )
@@ -250,7 +253,7 @@ class RenderOnceTests(PdfTestCase):
         self.render_pdf.side_effect = another_run_stores_first
         job = self.run_job(certificate)
 
-        self.assertEqual(job.result, {"rendered": 0, "failed": 0, "failures": []})
+        self.assertEqual(job.result, {"rendered": 0, "failed": 0, "failures": [], "remaining": []})
         self.assertEqual([self.file_id_of(certificate)], stored_first)
         self.assertEqual(self.pdf_count(), 1)
 
@@ -280,6 +283,7 @@ class RenderFailureTests(PdfTestCase):
             {
                 "rendered": 1,
                 "failed": 1,
+                "remaining": [],
                 "failures": [
                     {
                         "certificate_id": str(broken.pk),
@@ -305,6 +309,43 @@ class RenderFailureTests(PdfTestCase):
         self.assertEqual(job.status, JobStatus.FAILED)
         self.assertEqual(job.error, RENDER_JOB_FAILED)
         self.assertNotIn("MARKER-7731", "".join(logs.output))
+
+    def test_a_job_out_of_time_keeps_its_pdfs_and_lists_what_is_left(self) -> None:
+        template = self.template()
+        first = self.issued(self.approved(template))
+        second = self.issued(self.approved(template, student=self.outsider()))
+        self.render_pdf.side_effect = [PDF, SoftTimeLimitExceeded()]
+
+        job = self.run_job(first, second)
+
+        self.assertEqual(job.status, JobStatus.FAILED)
+        self.assertEqual(job.error, RENDER_JOB_TIMED_OUT)
+        self.assertEqual(
+            job.result,
+            {
+                "rendered": 1,
+                "failed": 0,
+                "failures": [],
+                "remaining": [
+                    {"certificate_id": str(second.pk), "serial_number": second.serial_number}
+                ],
+            },
+        )
+        self.assertIsNotNone(self.file_id_of(first))
+        self.assertIsNone(self.file_id_of(second))
+
+        self.render_pdf.side_effect = None
+        response = run_on_commit(self, lambda: self.retry(second))
+
+        self.assertEqual(response.status_code, 202, response.json())
+        self.assertIsNotNone(self.file_id_of(second))
+
+    def test_the_render_task_is_limited_and_has_time_to_say_so(self) -> None:
+        hard = settings.CERTIFICATE_RENDER_TIME_LIMIT_SECONDS
+
+        self.assertEqual(render_certificates_task.time_limit, hard)
+        self.assertGreater(render_certificates_task.soft_time_limit, 0)
+        self.assertLess(render_certificates_task.soft_time_limit, hard)
 
     def test_a_signature_lost_after_issue_fails_the_render_until_it_is_back(self) -> None:
         with tenant_context(self.tenant.id):

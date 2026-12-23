@@ -7320,6 +7320,93 @@ paths:
               schema:
                 $ref: '#/components/schemas/CertificateBulkApproveResult'
           description: ''
+  /api/v1/generated-documents:bulk-generate:
+    post:
+      operationId: generated_documents:bulk_generate_create
+      description: |-
+        Runs in the background with the caller's access at that time. A person who cannot have
+        the document is listed in the job's result and does not stop the others.
+      summary: Prepare one draft for each person of a section, class, department or
+        list
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A repeat with the same key within 24 hours gets the first answer
+          again.
+      tags:
+      - generated-documents:bulk-generate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentBulkGenerate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentBulkGenerateAccepted'
+          description: ''
+  /api/v1/generated-documents:bulk-issue:
+    post:
+      operationId: generated_documents:bulk_issue_create
+      description: |-
+        Each id reports its own outcome, in the order sent. A refused document uses no serial
+        number. One job makes the PDFs of everything issued.
+      summary: Issue up to 100 approved documents as numbered certificates
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A repeat with the same key within 24 hours gets the first answer
+          again.
+      tags:
+      - generated-documents:bulk-issue
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentBulkIds'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentBulkIssueResult'
+          description: ''
+  /api/v1/generated-documents:bulk-submit:
+    post:
+      operationId: generated_documents:bulk_submit_create
+      description: |-
+        Each id is submitted on its own and reports its own outcome, in the order sent. An id
+        the caller cannot see is `not_found`, as an unknown one is.
+      summary: Send up to 100 drafts for approval
+      tags:
+      - generated-documents:bulk-submit
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentBulkIds'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateBulkSubmitResult'
+          description: ''
   /api/v1/grading-scales:
     get:
       operationId: grading_scales_list
@@ -23768,6 +23855,7 @@ components:
       enum:
       - approved
       - pending_approval
+      - issued
       - refused
       - not_found
       - failed
@@ -23775,9 +23863,19 @@ components:
       description: |-
         * `approved` - approved
         * `pending_approval` - waiting for its next step
+        * `issued` - issued
         * `refused` - refused
         * `not_found` - not found
         * `failed` - failed
+    CertificateBulkSubmitResult:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentBulkOutcome'
+      required:
+      - results
     CertificateCategoryEnum:
       enum:
       - bonafide
@@ -25030,10 +25128,79 @@ components:
     DocumentBulkApprove:
       type: object
       properties:
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          minItems: 1
         note:
           type: string
           default: ''
           maxLength: 500
+      required:
+      - ids
+    DocumentBulkGenerate:
+      type: object
+      description: |-
+        `section_id`, `class_id` or `student_ids` for a student template, `department_id` or
+        `staff_ids` for a staff one. The typed values are the same for everybody.
+      properties:
+        purpose:
+          type: string
+          maxLength: 300
+        manual:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 500
+          description: Values of the template's manual fields, by key, such as manual.conduct.
+        document_template_id:
+          type: string
+          format: uuid
+        section_id:
+          type: string
+          format: uuid
+        class_id:
+          type: string
+          format: uuid
+        department_id:
+          type: string
+          format: uuid
+        student_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 500
+          minItems: 1
+        staff_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 500
+          minItems: 1
+      required:
+      - document_template_id
+    DocumentBulkGenerateAccepted:
+      type: object
+      description: |-
+        202: `GET /jobs/{job_id}` follows it. Its result counts the drafts made and lists each
+        person without one under `failures`, with `subject_id`, `code` and `message`.
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+      required:
+      - job_id
+      - status
+    DocumentBulkIds:
+      type: object
+      properties:
         ids:
           type: array
           items:
@@ -25043,6 +25210,22 @@ components:
           minItems: 1
       required:
       - ids
+    DocumentBulkIssueResult:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentBulkOutcome'
+        render_job_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: '`GET /jobs/{render_job_id}` follows the PDFs. Null when nothing
+            was issued.'
+      required:
+      - render_job_id
+      - results
     DocumentBulkOutcome:
       type: object
       properties:

@@ -9,6 +9,7 @@ from unittest import mock
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
+from apps.certificates_documents.bulk.services import BULK_GENERATE_JOB
 from apps.certificates_documents.documents.rules import AlreadyIssuedThisSession
 from apps.certificates_documents.documents.tests.base import DOCUMENTS, PREPARER_KEYS
 from apps.certificates_documents.models import (
@@ -46,6 +47,7 @@ from apps.certificates_documents.tests.factories import (
     grant,
 )
 from core.api.exceptions import DomainRuleViolation
+from core.jobs.models import BackgroundJob
 from core.notifications.models import Notification
 from core.tenancy.context import tenant_atomic
 
@@ -235,3 +237,22 @@ class SameKeyRaceTests(RegistryRaceTestCase):
         self.assert_both_get_one_answer(path, {"reason": "Issued by mistake."}, status=200)
 
         self.assertEqual(self.statuses_by_serial(), {"A-1": CertificateStatus.REVOKED})
+
+    def test_one_key_sent_twice_at_once_bulk_issues_once_and_answers_both(self) -> None:
+        body = {"ids": [str(self.approved.pk)]}
+
+        self.assert_both_get_one_answer(f"{DOCUMENTS}:bulk-issue", body, status=200)
+
+        self.assertEqual(self.statuses_by_serial(), {"A-1": CertificateStatus.ISSUED})
+
+    def test_one_key_sent_twice_at_once_starts_one_bulk_generation(self) -> None:
+        body = {
+            "document_template_id": str(self.approved.document_template_id),
+            "student_ids": [str(self.student.pk)],
+        }
+
+        self.assert_both_get_one_answer(f"{DOCUMENTS}:bulk-generate", body, status=202)
+
+        with tenant_atomic(self.tenant.id):
+            jobs = BackgroundJob.objects.filter(job_type=BULK_GENERATE_JOB)
+            self.assertEqual(jobs.count(), 1)

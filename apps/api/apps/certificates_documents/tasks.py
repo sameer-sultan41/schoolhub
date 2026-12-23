@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from celery import shared_task
+from django.conf import settings
 
 from core.tenancy.tasks import TenantAwareTask
 
@@ -20,6 +21,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 RENDER_JOB_FAILED = "The certificates could not be rendered. Try again."
+RENDER_JOB_TIMED_OUT = "Making the PDFs took too long. Make the ones left one at a time."
+BULK_GENERATE_JOB_FAILED = "The documents could not be generated. Try again."
+# Seconds between the soft limit, which records what is left, and the hard one, which kills.
+_SOFT_LIMIT_MARGIN = 60
 
 
 @shared_task(base=TenantAwareTask)
@@ -78,12 +83,18 @@ def notify_certificate_rejected(*, tenant_id: str, document_id: str) -> None:
             notifications.notify_rejected(document)
 
 
-@shared_task(base=TenantAwareTask, bind=True)
+@shared_task(
+    base=TenantAwareTask,
+    bind=True,
+    time_limit=settings.CERTIFICATE_RENDER_TIME_LIMIT_SECONDS,
+    soft_time_limit=max(settings.CERTIFICATE_RENDER_TIME_LIMIT_SECONDS - _SOFT_LIMIT_MARGIN, 1),
+)
 def render_certificates_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
     """Render and store the PDFs of the job's certificates (`registry.pdfs`).
 
     Safe to run twice: a second delivery finds the job claimed, and a stored PDF is never replaced.
-    The job succeeds with its failures listed; it fails only when the run itself breaks.
+    The job succeeds with its failures listed. It fails when the run itself breaks, or when it runs
+    out of time, and then lists the certificates left, which `:render` can still make.
     """
     from apps.certificates_documents.registry.pdfs import render_job
     from core.jobs.services import claim_queued_job, mark_failed, mark_succeeded
@@ -99,6 +110,36 @@ def render_certificates_task(self, *, tenant_id: str, job_id: str, actor_id: str
             "certificate render job %s failed: %s", job_id, type(exc).__name__, exc_info=False
         )
         mark_failed(job=job, error=RENDER_JOB_FAILED)
+        return
+    if result["remaining"]:
+        mark_failed(job=job, error=RENDER_JOB_TIMED_OUT, result=result)
+        return
+    mark_succeeded(job=job, result=result)
+
+
+@shared_task(base=TenantAwareTask, bind=True)
+def bulk_generate_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
+    """Make the job's drafts (`bulk.services`), as the person who asked is allowed to now.
+
+    Safe to run twice: a person who already has a draft from this job is not given another.
+    """
+    from apps.certificates_documents.bulk.services import JobRefused, generate_job
+    from core.jobs.services import claim_queued_job, mark_failed, mark_succeeded
+
+    job = claim_queued_job(tenant_id=UUID(tenant_id), job_id=job_id)
+    if job is None:
+        return
+    try:
+        result = generate_job(job, actor_id=UUID(actor_id))
+    except JobRefused as refusal:
+        mark_failed(job=job, error=refusal.message)
+        return
+    except Exception as exc:
+        # No message or traceback: a database error can quote the row's values.
+        logger.exception(
+            "bulk generate job %s failed: %s", job_id, type(exc).__name__, exc_info=False
+        )
+        mark_failed(job=job, error=BULK_GENERATE_JOB_FAILED)
         return
     mark_succeeded(job=job, result=result)
 

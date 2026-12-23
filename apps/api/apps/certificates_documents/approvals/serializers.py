@@ -2,23 +2,21 @@
 
 from __future__ import annotations
 
+from uuid import UUID
+
 from rest_framework import serializers
 
 from apps.certificates_documents.approvals.eligibility import current_step
-from apps.certificates_documents.approvals.services import (
-    BULK_APPROVE_MAX,
-    FAILED,
-    MAX_NOTE_LENGTH,
-    NOT_FOUND,
-    REFUSED,
-)
+from apps.certificates_documents.approvals.services import MAX_NOTE_LENGTH
+from apps.certificates_documents.bulk.outcomes import BULK_MAX, FAILED, NOT_FOUND, REFUSED
 from apps.certificates_documents.documents.serializers import GeneratedDocumentListSerializer
 from apps.certificates_documents.models import DocumentStatus, GeneratedDocument
 
-# A row's new status, or why it was not approved; named in `ENUM_NAME_OVERRIDES`.
+# A row's new status, or why it did not change; named in `ENUM_NAME_OVERRIDES`.
 BULK_OUTCOMES = [
     (DocumentStatus.APPROVED.value, "approved"),
     (DocumentStatus.PENDING_APPROVAL.value, "waiting for its next step"),
+    (DocumentStatus.ISSUED.value, "issued"),
     (REFUSED, "refused"),
     (NOT_FOUND, "not found"),
     (FAILED, "failed"),
@@ -68,10 +66,15 @@ class EligibleApproverSerializer(serializers.Serializer):
     name = serializers.CharField(allow_null=True)
 
 
-class DocumentBulkApproveSerializer(DocumentApproveSerializer):
-    ids = serializers.ListField(
-        child=serializers.UUIDField(), min_length=1, max_length=BULK_APPROVE_MAX
-    )
+class DocumentBulkIdsSerializer(serializers.Serializer):
+    ids = serializers.ListField(child=serializers.UUIDField(), min_length=1, max_length=BULK_MAX)
+
+    def validate_ids(self, ids: list[UUID]) -> list[UUID]:
+        return list(dict.fromkeys(ids))
+
+
+class DocumentBulkApproveSerializer(DocumentBulkIdsSerializer, DocumentApproveSerializer):
+    pass
 
 
 class DocumentBulkOutcomeSerializer(serializers.Serializer):

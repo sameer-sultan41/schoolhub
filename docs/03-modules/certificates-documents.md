@@ -70,7 +70,7 @@ Approvers cannot approve documents they generated (segregation of duties, RBAC �
 ## 6. Sub-features
 
 - **Templates:** merge-field catalog per subject type (e.g. `{{student.full_name}}`, `{{student.admission_no}}`, `{{session.name}}`, `{{tenant.name}}`); free-text fields named `manual.<slug>`; six built-in starters to copy from; versioning (issued documents keep the version they were rendered with; one draft at a time per code and language); preview with sample data; paper size/orientation; multiple language templates per tenant locale.
-- **Generation:** single and bulk generation (e.g. bonafide for a whole section) via background job (api-architecture §2.7); merge-data snapshot stored so re-rendering is reproducible. A draft can be edited, previewed and cancelled. Record fields always come from the live record; only the template's `manual.<slug>` fields and the purpose are typed.
+- **Generation:** single and bulk generation (e.g. bonafide for a whole section) via background job (api-architecture §2.7), then bulk submission and bulk issue of up to 100 documents at a time; merge-data snapshot stored so re-rendering is reproducible. A draft can be edited, previewed and cancelled. Record fields always come from the live record; only the template's `manual.<slug>` fields and the purpose are typed.
 - **Approval:** request queue with filters; reject with reason; auto-approval configurable for low-risk categories (bonafide) *(recommendation)*.
 - **Issuance:** serial number format configurable (tokens `{session}`, `{year}` and `{seq}`; blank means `{PREFIX}/{session}/{seq:05d}`, where the prefix is fixed per category); QR code embedding the verification URL; duplicate-copy issuance marked "DUPLICATE" and cross-referenced.
 - **Verification:** rate-limited public endpoint returning the type, holder name, issue date, validity status and school name only.
@@ -133,7 +133,7 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 
 - Template editor content (HTML body, merge-field selection, signatory config).
 - Generation requests: template id, subject (student/staff id), the template's `manual.<slug>` values (500 characters each) and a purpose (300 characters, e.g. "visa application"). A record field cannot be overridden.
-- Bulk-generation selections (class/section/staff filters) — background job.
+- Bulk generation: one template, exactly one of a section, a class, a department, a list of students or a list of staff (at most 500 ids), and the `manual.<slug>` values and purpose that every document shares — background job.
 - Approval decisions with optional reason.
 - Verification code (public, unauthenticated).
 
@@ -211,10 +211,12 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - `GET/POST /api/v1/document-templates` · `GET/PATCH/DELETE /api/v1/document-templates/{id}` (PATCH edits a draft; DELETE deactivates)
 - `POST /api/v1/document-templates/{id}:activate` · `POST /api/v1/document-templates/{id}:new-version` · `POST /api/v1/document-templates/{id}:preview` (a PDF with sample data; stored signatures print only for a holder of `certificates.template.update`)
 - `GET /api/v1/document-templates/approver-roles` · `GET /api/v1/certificate-merge-fields` · `GET /api/v1/document-template-starters`
-- `GET/POST /api/v1/generated-documents` (POST = generate; bulk generation returns `202` + job; filters: `status`, `subject_type`, `category`, `document_template_id`, `student_id`, `staff_id`, `requested_in_portal`, `search`; `missing_fields` names the required fields still blank) · `GET/PATCH /api/v1/generated-documents/{id}` (PATCH edits a draft's typed values and reads the record again)
+- `GET/POST /api/v1/generated-documents` (POST = generate; filters: `status`, `subject_type`, `category`, `document_template_id`, `student_id`, `staff_id`, `requested_in_portal`, `search`; `missing_fields` names the required fields still blank) · `GET/PATCH /api/v1/generated-documents/{id}` (PATCH edits a draft's typed values and reads the record again)
 - `GET /api/v1/generated-documents/{id}:preview` (a PDF marked as a draft; stored signatures print only for a holder of `certificates.template.update`) · `POST /api/v1/generated-documents/{id}:cancel`
 - `GET/POST /api/v1/my-certificates` (filter: `student`; POST takes `student_id`, `template_id`, `purpose`, `manual`) · `GET /api/v1/my-certificates/{id}` · `GET /api/v1/my-certificates/{id}:download` (a signed link; 404 until the PDF exists and once the certificate is revoked; `can_download` is false in both cases, and `is_revoked` tells them apart, because a revoked certificate's document keeps the status `issued`) · `POST /api/v1/my-certificates/{id}:cancel` (own draft request only; the response shows a `cancel_reason` the office gave) · `GET /api/v1/my-certificates:options?student=…` (the certificates that can be asked for, and what the requester fills in). All use `certificates.certificate.request`. The POST that creates a request is limited to 20 an hour per user (scope `certificate_request`), apart from the general limits.
 - `POST /api/v1/generated-documents/{id}:submit-for-approval` (`certificates.document.generate`) · `POST /api/v1/generated-documents/{id}:approve` (optional `note`) · `POST /api/v1/generated-documents/{id}:reject` (`reason`) · `POST /api/v1/generated-documents:bulk-approve` (`ids`, at most 100, and `note`; answers one `outcome` per id: `approved`, `pending_approval`, `refused`, `not_found` or `failed`). The three decisions need `certificates.certificate.approve` alone.
+- `POST /api/v1/generated-documents:bulk-generate` (`certificates.document.generate`; `document_template_id`, exactly one of `section_id`, `class_id`, `department_id`, `student_ids` and `staff_ids`, and `manual` and `purpose` for all; accepts `Idempotency-Key`; `202` + job). A section, class or department also needs its own `school.*.view` key. The job's result is `total`, `generated`, `failed` and `failures` (`subject_id`, `code`, `message`; `code` is `domain_rule_violation`, `not_found` or `server_error`).
+- `POST /api/v1/generated-documents:bulk-submit` (`certificates.document.generate`) · `POST /api/v1/generated-documents:bulk-issue` (`certificates.certificate.issue`; accepts `Idempotency-Key`). Both take `ids`, at most 100, and answer `200` with one `outcome` per id in the order sent: the document's new status, `refused`, `not_found` or `failed`. `:bulk-issue` adds `render_job_id`, the one job that makes every PDF, null when nothing was issued.
 - `POST /api/v1/generated-documents/{id}:reassign` (`assignee_user_id`, optional `reason`) · `GET /api/v1/generated-documents/{id}/eligible-approvers`. Both use `certificates.document.reassign`.
 - `GET /api/v1/certificate-approvals` (the documents whose current step the caller can decide, oldest first; same filters as `/generated-documents`) · `GET /api/v1/certificate-approvals/{id}` · `GET /api/v1/certificate-approvals/{id}:preview` (a draft PDF, with the same signature rule). All need `certificates.certificate.approve` alone, never the view key.
 - `POST /api/v1/generated-documents/{id}:issue` (`certificates.certificate.issue`; optional `expires_at`; accepts `Idempotency-Key`; `202` with the certificate and the job that renders its PDF)
@@ -223,7 +225,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - `POST /api/v1/issued-certificates/{id}:revoke` (`certificates.certificate.revoke`; `reason`, 422 when blank; accepts `Idempotency-Key`; also revokes its duplicates)
 - `GET /api/v1/public/certificates:verify?code=…` — unauthenticated; answers `certificate_type`, `holder_name`, `issued_on`, `status` (`valid`, `expired` or `revoked`) and `school_name`; the same 404 for every other code; 30 a minute per address; never cached ([ADR-0050](../decisions/0050-public-certificate-check.md)).
 - `GET/PATCH /api/v1/certificate-settings` — the default approval chain and whether a transfer certificate needs clear dues ([`tenancy.md`](../05-database/entities/tenancy.md), `tenant_settings.certificates`)
-- Issuance, duplicates and revocation accept `Idempotency-Key` (api-architecture §2.5). Each locks its row before it looks the key up, so a request sent twice at once gets one certificate and the same answer twice. Two different keys make two duplicates.
+- Issuance (one or in bulk), bulk generation, duplicates and revocation accept `Idempotency-Key` (api-architecture §2.5). Each locks its row before it looks the key up, so a request sent twice at once gets one certificate and the same answer twice. Two different keys make two duplicates.
 
 ## 17. Integration Requirements
 
@@ -262,7 +264,8 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **A missing image prints as a blank space** in a preview and logs a warning. It stops an issue (§11).
 - **A preview shows a stored signature only to a holder of `certificates.template.update`.** Anyone else with the view key gets a "Signature on file" box in its place.
 - **Audited:** create, edit, activate, supersede and deactivate.
-- **Not built yet:** bulk generation, the public check's page and the dashboard.
+- **Sizes in a style are limited** (`templates/css_limits.py`): font size, line height, width, padding, borders, letter spacing and vertical shift. A save over a limit, or with a size that cannot be read, is refused with a 422 on `body_html` that names the property ([ADR-0049](../decisions/0049-school-written-templates-are-untrusted-html.md)).
+- **Not built yet:** the public check's page and the dashboard.
 
 ### Drafts
 
@@ -299,6 +302,18 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **A reassignment's reason** is the step's note until the decision's own note replaces it.
 - **Audited:** submit, approve, reject and reassign. A row says whether a note or reason was given, never what it says. Submissions and decisions list the levels skipped because nobody could decide them, not those closed by a rejection.
 
+### Bulk work
+
+- **Code:** `bulk/`: `services.py` (whom a job covers, and the three actions), `outcomes.py` (one savepoint and one result per row, shared with bulk approve) and the endpoints. The task is `bulk_generate_task`, on the `bulk` queue.
+- **The job checks the requester again** when it runs: account, `certificates.document.generate`, record scope, and that the module is on. If any but the scope fails, it creates nothing and fails with the reason. A person now out of scope is a `not_found` failure.
+- **Out of scope:** a section, class or department answers 404, also when the caller can prepare for nobody in it. An id in a list is reported as `not_found` in the job's result, the same as an id that does not exist. A group covers only the people the caller can reach, and does not say that others were left out.
+- **Who is in a group:** students actively enrolled in the current session, or active and on-leave staff. For a transfer certificate, students who left during the session are included.
+- **Each draft is its own transaction**, made by the same service as a single draft, so eligibility and the requester's place in `preparer_ids` are the same. A refusal is listed and the rest go on.
+- **Running a job again is safe.** It skips anyone who already has a draft from it, and a unique constraint on the job and the person stops two runs at once from making two. The result covers the whole batch.
+- **Bulk issue** locks the documents in id order, then issues each in its own savepoint, so a refused one gives its serial number back. Certificates of one number series are issued together, so two batches take the counters in the same order.
+- **Notices:** each submitted document tells its approver separately, so a batch of 100 sends 100.
+- **Audited:** each draft, submission and issue as if done alone. Drafts from a job name the requester as the actor.
+
 ### Issuing
 
 - **Code:** `registry/`: `services.py` (issue, duplicate, revoke), `numbering.py` (serials), `verification.py` (the public link) and the register's endpoints. The `:issue` route is in `documents/viewset.py`.
@@ -314,6 +329,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 
 - **Code:** `registry/pdfs.py` (render and store), `tasks.py` and `rendering/qr.py`. The files use the purpose `certificates.issued-pdf` in `uploads.py`, which `/files/{id}` refuses.
 - **A task renders it** once the issue commits. The job succeeds even when a certificate fails, and its result names the failed ones by id and serial number, with `image_unavailable` or `render_failed`. `:render` tries again.
+- **Time limit:** `CERTIFICATE_RENDER_TIME_LIMIT_SECONDS` (default 1800, sized for the 100 certificates of one bulk issue). A minute before it, the job stops and is marked failed. PDFs already stored are kept, and `remaining` in the result lists the certificates that still need `:render`.
 - **What it prints:** the stored `merge_data`, the document's own template version and the issue date at the school. Nothing is read again from the student or staff record. The school's name and logo and the approver's name are read at render time.
 - **Stored once.** A stored PDF is never replaced: a second run skips it, and of two runs at once the later one drops its PDF.
 - **A logo or signature that is set up but cannot be read** fails the render, so no PDF is stored with a blank in its place.

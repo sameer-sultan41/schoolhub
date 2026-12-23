@@ -2896,13 +2896,17 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   `/files/{id}` refuses them, and this module has no download route of its own. The image shows
   only in `:preview`, to a holder of `certificates.template.update`. Add a route when the template
   editor needs a thumbnail.
-- **A limit on the pages of a rendered certificate.** Extreme `padding`, `line-height` or
-  `font-size` values can make a short body fill any number of pages
-  ([ADR-0049](decisions/0049-school-written-templates-are-untrusted-html.md)). A `:preview` is
-  stopped only by gunicorn's default 30-second worker timeout, which kills one of three workers.
-  An issued PDF renders in a Celery task, which has no time limit of its own for this. Limit the
-  CSS values on save, or give both renders a time limit. Do it before issue renders in bulk, or
-  when a preview timeout appears in the logs.
+- **A time limit of its own for a certificate preview.** Sizes in a template's styles are limited on
+  save, and the job that makes issued PDFs has a time limit
+  ([ADR-0049](decisions/0049-school-written-templates-are-untrusted-html.md)). A `:preview` still
+  renders inside the request, stopped only by gunicorn's default 30-second worker timeout, which
+  kills one of three workers. Move it to a job when a preview timeout appears in the logs.
+- **Restarting a bulk certificate job.** A job can safely run again, but nothing starts it again: a
+  worker killed outright leaves the job `running`. The user can send `:bulk-generate` again, which
+  makes a second draft for anyone who already has one. Add a restart, or a sweep for lost jobs,
+  in `core/jobs`, where every module needs it.
+- **One notice for a bulk submission.** Submitting 100 certificates sends their approver 100
+  notices, because `core.notifications` has one source record per notice. Group them when it can.
 - **An "issued" notice lost while the queue is down.** If the broker cannot be reached just after a
   certificate's PDF is stored, the PDF is kept but nobody is told, and `:render` refuses because
   the PDF exists. Add a sweep that queues `notify_certificate_issued` for stored PDFs without a

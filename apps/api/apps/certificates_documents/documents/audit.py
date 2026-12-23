@@ -7,7 +7,7 @@ deleted. So a row names what changed, and the document itself keeps the text.
 from __future__ import annotations
 
 import uuid
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from apps.certificates_documents.approvals.steps import skipped_levels
 from apps.certificates_documents.models import (
@@ -15,6 +15,13 @@ from apps.certificates_documents.models import (
     GeneratedDocument,
     IssuedCertificate,
 )
+from core.audit.services import record_audit
+
+if TYPE_CHECKING:
+    from rest_framework.request import Request
+
+    from apps.certificates_documents.documents.services import Change
+    from apps.certificates_documents.registry.services import Issued
 
 
 def document_state(document: GeneratedDocument) -> dict[str, Any]:
@@ -53,6 +60,16 @@ def submitted_state(before: GeneratedDocument, after: GeneratedDocument) -> dict
     }
 
 
+def record_submitted(request: Request, change: Change) -> None:
+    record_audit(
+        request,
+        "submit",
+        change.after,
+        before=document_state(change.before),
+        after=submitted_state(change.before, change.after),
+    )
+
+
 def decided_state(document: GeneratedDocument, step: CertificateApproval) -> dict[str, Any]:
     """The step decided, and the levels skipped because nobody could decide them."""
     return {
@@ -77,6 +94,18 @@ def issued_state(
         "expiry_given": certificate.expires_at is not None,
         "transfer_linked": transfer_linked,
     }
+
+
+def record_issued(request: Request, issued: Issued) -> None:
+    record_audit(
+        request,
+        "issue",
+        issued.after,
+        before=document_state(issued.before),
+        after=issued_state(
+            issued.after, issued.certificate, transfer_linked=issued.transfer_linked
+        ),
+    )
 
 
 def duplicated_state(certificate: IssuedCertificate) -> dict[str, Any]:

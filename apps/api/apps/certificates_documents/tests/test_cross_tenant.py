@@ -14,6 +14,7 @@ import uuid
 
 from rest_framework import status
 
+from apps.certificates_documents.bulk.services import BULK_GENERATE_JOB
 from apps.certificates_documents.models import (
     CertificateApproval,
     DocumentStatus,
@@ -27,10 +28,12 @@ from apps.certificates_documents.models import (
 from apps.certificates_documents.tests.base import CertificatesAPITestCase
 from apps.certificates_documents.tests.factories import (
     CampusFactory,
+    ClassFactory,
     DocumentTemplateFactory,
     GeneratedDocumentFactory,
     GuardianFactory,
     IssuedCertificateFactory,
+    SectionFactory,
     StaffFactory,
     StudentFactory,
     StudentGuardianFactory,
@@ -40,7 +43,9 @@ from apps.certificates_documents.tests.factories import (
     enable_feature,
 )
 from apps.certificates_documents.uploads import CERTIFICATE_PDF
+from apps.school_organization.tests.factories import DepartmentFactory
 from core.files.tests.factories import FileFactory
+from core.jobs.models import BackgroundJob
 from core.rbac.models import Role
 from core.tenancy.context import tenant_context
 from core.tenancy.models import TenantSettings
@@ -271,6 +276,69 @@ class GeneratedDocumentCrossTenantTests(CertificatesAPITestCase):
                 self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND, response.json())
         with tenant_context(self.tenant.id):
             self.assertEqual(GeneratedDocument.objects.count(), 0)
+
+    def test_bulk_submit_and_issue_answer_not_found_for_the_other_schools_id(self) -> None:
+        before = self.other_rows()
+
+        for action in ("bulk-submit", "bulk-issue"):
+            with self.subTest(action):
+                response = self.client.post(
+                    f"{DOCUMENTS}:{action}", {"ids": [str(self.other_document.pk)]}, format="json"
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+                (row,) = response.json()["data"]["results"]
+                self.assertEqual(row["outcome"], "not_found")
+        self.assertEqual(self.other_rows(), before)
+
+    def test_bulk_generate_cannot_name_another_schools_template_or_group(self) -> None:
+        self.allow("school.section.view", "school.class.view", "school.department.view")
+        with tenant_context(self.other.id):
+            school_class = ClassFactory(tenant=self.other)
+            section = SectionFactory(
+                tenant=self.other, school_class=school_class, campus=self.other_student.campus
+            )
+            department = DepartmentFactory(tenant=self.other)
+
+        for template, selector in (
+            (self.other_template, {"student_ids": [str(self.student.pk)]}),
+            (self.template, {"section_id": str(section.pk)}),
+            (self.template, {"class_id": str(school_class.pk)}),
+            (self.staff_template, {"department_id": str(department.pk)}),
+        ):
+            with self.subTest(selector=selector):
+                response = self.client.post(
+                    f"{DOCUMENTS}:bulk-generate",
+                    {"document_template_id": str(template.pk), **selector},
+                    format="json",
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND, response.json())
+        with tenant_context(self.tenant.id):
+            self.assertFalse(BackgroundJob.objects.filter(job_type=BULK_GENERATE_JOB).exists())
+
+    def test_bulk_generate_reports_the_other_schools_people_as_not_found(self) -> None:
+        before = self.other_rows()
+        for template, name, person in (
+            (self.template, "student_ids", self.other_student),
+            (self.staff_template, "staff_ids", self.other_staff),
+        ):
+            with self.subTest(name), self.captureOnCommitCallbacks(execute=True):
+                response = self.client.post(
+                    f"{DOCUMENTS}:bulk-generate",
+                    {"document_template_id": str(template.pk), name: [str(person.pk)]},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, status.HTTP_202_ACCEPTED, response.json())
+
+            with tenant_context(self.tenant.id):
+                job = BackgroundJob.objects.get(pk=response.json()["data"]["job_id"])
+                self.assertEqual(GeneratedDocument.objects.count(), 0)
+            (failure,) = job.result["failures"]
+            self.assertEqual(
+                (failure["subject_id"], failure["code"]), (str(person.pk), "not_found")
+            )
+        self.assertEqual(self.other_rows(), before)
 
 
 class CertificateApprovalCrossTenantTests(CertificatesAPITestCase):

@@ -60,6 +60,8 @@ Check: `generated_documents_subject_matches` — `student` has a student and no 
 
 Unique: `generated_documents_one_open_request` — (tenant_id, student_id, document_template_id) where `requested_in_portal`, status is `draft`, `pending_approval` or `approved`, and the row is not deleted. The service also refuses a request while one is open for another version or language of the same template `code`.
 
+Unique: `generated_documents_one_per_batch_student` — (tenant_id, batch_job_id, student_id) where both are set; `generated_documents_one_per_batch_staff` — the same with staff_id. A bulk job that runs again makes no second document. Documents whose job was removed never clash.
+
 Indexes: (tenant_id, status); (tenant_id, student_id); (tenant_id, staff_id); (document_template_id).
 Relationships: N:1 `document_templates`, `students`, `staff`, `files`, `background_jobs`; 1:N `certificate_approvals`; 1:1 optional `issued_certificates`.
 Record scope: `own` and `assigned` go through the student, so they never match a staff row. `campus` is the student's or the staff member's campus; an `other` document has no campus and is visible to school-wide roles only.

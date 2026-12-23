@@ -28,6 +28,7 @@ from apps.certificates_documents.models import (
 )
 from apps.certificates_documents.rendering.images import ImageUnavailable, read_image
 from apps.certificates_documents.rendering.layout import NameSource
+from apps.certificates_documents.templates.css_limits import assert_sizes_are_bounded
 from apps.certificates_documents.templates.sanitise import assert_nesting_is_shallow, clean_body
 from apps.certificates_documents.templates.serial_format import assert_serial_format_is_valid
 from apps.certificates_documents.uploads import SIGNATURE
@@ -229,6 +230,7 @@ def _checked_content(
     assert_no_placeholder_in_a_tag(values["body_html"])
     body = clean_body(values["body_html"])
     assert_nesting_is_shallow(body)
+    assert_sizes_are_bounded(body)
     assert_body_is_valid(body, values["merge_fields"], subject_type)
     return {
         **{field: values[field] for field in CONTENT_FIELDS},

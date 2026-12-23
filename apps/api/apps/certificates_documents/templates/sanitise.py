@@ -18,7 +18,7 @@ _TAGS = {
     *("table", "caption", "colgroup", "col", "thead", "tbody", "tfoot", "tr", "th", "td"),
 }
 # The allowed tags that have no end tag, so they hold nothing.
-_VOID_TAGS = frozenset({"br", "hr", "col"})
+VOID_TAGS = frozenset({"br", "hr", "col"})
 _SPANS = {"colspan", "rowspan"}
 _SIDES = ("top", "right", "bottom", "left")
 
@@ -69,12 +69,12 @@ class _Nesting(HTMLParser):
         self.deepest = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag not in _VOID_TAGS:
+        if tag not in VOID_TAGS:
             self.depth += 1
             self.deepest = max(self.deepest, self.depth)
 
     def handle_endtag(self, tag: str) -> None:
-        if tag not in _VOID_TAGS:
+        if tag not in VOID_TAGS:
             self.depth -= 1
 
 

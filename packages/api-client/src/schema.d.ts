@@ -3203,6 +3203,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/generated-documents:bulk-generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare one draft for each person of a section, class, department or list
+         * @description Runs in the background with the caller's access at that time. A person who cannot have
+         *     the document is listed in the job's result and does not stop the others.
+         */
+        post: operations["generated_documents:bulk_generate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents:bulk-issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue up to 100 approved documents as numbered certificates
+         * @description Each id reports its own outcome, in the order sent. A refused document uses no serial
+         *     number. One job makes the PDFs of everything issued.
+         */
+        post: operations["generated_documents:bulk_issue_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/generated-documents:bulk-submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send up to 100 drafts for approval
+         * @description Each id is submitted on its own and reports its own outcome, in the order sent. An id
+         *     the caller cannot see is `not_found`, as an unknown one is.
+         */
+        post: operations["generated_documents:bulk_submit_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/grading-scales": {
         parameters: {
             query?: never;
@@ -10995,12 +11058,16 @@ export interface components {
         /**
          * @description * `approved` - approved
          *     * `pending_approval` - waiting for its next step
+         *     * `issued` - issued
          *     * `refused` - refused
          *     * `not_found` - not found
          *     * `failed` - failed
          * @enum {string}
          */
-        CertificateBulkOutcomeEnum: "approved" | "pending_approval" | "refused" | "not_found" | "failed";
+        CertificateBulkOutcomeEnum: "approved" | "pending_approval" | "issued" | "refused" | "not_found" | "failed";
+        CertificateBulkSubmitResult: {
+            results: components["schemas"]["DocumentBulkOutcome"][];
+        };
         /**
          * @description * `bonafide` - Bonafide certificate
          *     * `transfer_certificate` - Transfer certificate
@@ -11597,9 +11664,50 @@ export interface components {
             note: string;
         };
         DocumentBulkApprove: {
+            ids: string[];
             /** @default  */
             note: string;
+        };
+        /**
+         * @description `section_id`, `class_id` or `student_ids` for a student template, `department_id` or
+         *     `staff_ids` for a staff one. The typed values are the same for everybody.
+         */
+        DocumentBulkGenerate: {
+            purpose?: string;
+            /** @description Values of the template's manual fields, by key, such as manual.conduct. */
+            manual?: {
+                [key: string]: string;
+            };
+            /** Format: uuid */
+            document_template_id: string;
+            /** Format: uuid */
+            section_id?: string;
+            /** Format: uuid */
+            class_id?: string;
+            /** Format: uuid */
+            department_id?: string;
+            student_ids?: string[];
+            staff_ids?: string[];
+        };
+        /**
+         * @description 202: `GET /jobs/{job_id}` follows it. Its result counts the drafts made and lists each
+         *     person without one under `failures`, with `subject_id`, `code` and `message`.
+         */
+        DocumentBulkGenerateAccepted: {
+            /** Format: uuid */
+            job_id: string;
+            status: string;
+        };
+        DocumentBulkIds: {
             ids: string[];
+        };
+        DocumentBulkIssueResult: {
+            results: components["schemas"]["DocumentBulkOutcome"][];
+            /**
+             * Format: uuid
+             * @description `GET /jobs/{render_job_id}` follows the PDFs. Null when nothing was issued.
+             */
+            render_job_id: string | null;
         };
         DocumentBulkOutcome: {
             /** Format: uuid */
@@ -26009,6 +26117,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CertificateBulkApproveResult"];
+                };
+            };
+        };
+    };
+    "generated_documents:bulk_generate_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeat with the same key within 24 hours gets the first answer again. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentBulkGenerate"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentBulkGenerateAccepted"];
+                };
+            };
+        };
+    };
+    "generated_documents:bulk_issue_create": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A repeat with the same key within 24 hours gets the first answer again. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentBulkIds"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentBulkIssueResult"];
+                };
+            };
+        };
+    };
+    "generated_documents:bulk_submit_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentBulkIds"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateBulkSubmitResult"];
                 };
             };
         };
