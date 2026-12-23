@@ -909,6 +909,11 @@
 - **Mistake.** `:bulk-issue` sorted its documents by the template's serial format, but the counter's key is that format with the student's session and the year filled in. Two batches with students of two sessions could take the counters in opposite orders and deadlock (certificates PR E review).
 - **Check.** Find the exact key of the row being locked and sort by it, with the function that builds the key, never a second copy of its rules or a value that usually matches. Test it with two connections that need the same two keys in opposite row orders (L30).
 
+### L159. `AuditLog.objects` returns every tenant's rows
+
+- **Mistake.** A cross-tenant test expected no `AuditLog` row for the other school, but `AuditLog` keeps a plain manager because platform rows have no tenant. The query also returned the caller's own row, and the test failed in CI (certificates PR E).
+- **Check.** An isolation test on `AuditLog` asserts the `tenant_id` of the rows it finds. Before you rely on a tenant-scoped manager, open the model and read its base class and manager.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

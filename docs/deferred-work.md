@@ -2929,3 +2929,11 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Deleting old report exports from storage.** After 24 hours nobody can download an export, but
   its stored file and its `files` row stay for good. Add a retention sweep in `core/files` that
   deletes the files of a purpose after its period.
+- **Limits for large report exports.** A CSV or Excel export has no row cap, its task has no time
+  limit, and the pending-ageing report takes no date range, so one large school can hold a `bulk`
+  worker and its memory for a long time. HR, attendance, fees and exam reports export the same way,
+  so add the cap and the time limit in one shared place (`core/exports`), not in each module.
+- **A lower limit for one slow certificate.** A template within the style limits can still take a
+  `bulk` worker up to the whole 30-minute limit of a render job for a single certificate, and
+  `:render` can ask for it again. Give jobs with one certificate a lower limit, or cap the pages of
+  a certificate.
