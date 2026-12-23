@@ -465,7 +465,7 @@ Relationships: N:1 `purchase_orders`; 1:N `purchase_receipt_items`.
 
 ### purchase_receipt_items
 
-Quantity received on one order line. Append-only, like its receipt.
+Quantity received on one order line. Append-only, like its receipt. The API accepts at most 500 assets over the lines of one receipt.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |

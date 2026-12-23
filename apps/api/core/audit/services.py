@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Sequence
 from typing import Any
 
 from django.core.serializers.json import DjangoJSONEncoder
@@ -71,6 +72,26 @@ def _json_safe(payload: Any) -> Any:
     return json.loads(json.dumps(payload, cls=DjangoJSONEncoder))
 
 
+def _request_entry(
+    request, action: str, instance, *, before: dict | None = None, after: dict | None = None
+) -> AuditLog:
+    """The unsaved row for one mutation made in ``request``."""
+    user = getattr(request, "user", None)
+    return AuditLog(
+        tenant=getattr(request, "tenant", None),
+        actor=user if user and user.is_authenticated else None,
+        impersonated_by=getattr(request, "impersonated_by", None),
+        action=action,
+        resource_type=instance._meta.label_lower,
+        resource_id=getattr(instance, "pk", None),
+        before=_json_safe(_redact(before)) if before is not None else None,
+        after=_json_safe(_redact(after)) if after is not None else None,
+        request_id=getattr(request, "request_id", "") or "",
+        ip_address=client_ip(request),
+        user_agent=request.META.get("HTTP_USER_AGENT", "")[:400],
+    )
+
+
 def record_audit(
     request,
     action: str,
@@ -81,9 +102,7 @@ def record_audit(
 ) -> AuditLog | None:
     """Write one audit row. Never raises — a logging failure must not fail the request."""
     try:
-        user = getattr(request, "user", None)
-        tenant = getattr(request, "tenant", None)
-
+        entry = _request_entry(request, action, instance, before=before, after=after)
         # The savepoint is what makes the promise above true. Swallowing the
         # exception is not enough: a failed write marks the caller's transaction
         # for rollback, and under ATOMIC_REQUESTS Django then throws the whole
@@ -91,22 +110,28 @@ def record_audit(
         # still answers 2xx. Rolling back to a savepoint confines the loss to
         # this row, which is the trade the docstring intends.
         with transaction.atomic():
-            return AuditLog.objects.create(
-                tenant=tenant,
-                actor=user if user and user.is_authenticated else None,
-                impersonated_by=getattr(request, "impersonated_by", None),
-                action=action,
-                resource_type=instance._meta.label_lower,
-                resource_id=getattr(instance, "pk", None),
-                before=_json_safe(_redact(before)) if before is not None else None,
-                after=_json_safe(_redact(after)) if after is not None else None,
-                request_id=getattr(request, "request_id", "") or "",
-                ip_address=client_ip(request),
-                user_agent=request.META.get("HTTP_USER_AGENT", "")[:400],
-            )
+            entry.save(force_insert=True)
+        return entry
     except Exception:
         logger.exception("failed to write audit log", extra={"action": action})
         return None
+
+
+def record_audits(request, action: str, changes: Sequence[tuple[Any, dict]]) -> list[AuditLog]:
+    """``record_audit`` for many instances of one action, each with its ``after``, in one insert.
+
+    Never raises. The rows are written together, so a failure loses all of them.
+    """
+    try:
+        entries = [
+            _request_entry(request, action, instance, after=after) for instance, after in changes
+        ]
+        # Savepointed for the same reason as record_audit.
+        with transaction.atomic():
+            return AuditLog.objects.bulk_create(entries)
+    except Exception:
+        logger.exception("failed to write audit logs", extra={"action": action})
+        return []
 
 
 def audit_trail(*, tenant_id, instance, action: str) -> QuerySet[AuditLog]:

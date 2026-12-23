@@ -151,7 +151,7 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 - A total up to the auto-approve limit is approved on submission. With the limit at 0, the default, every order needs a decision, one with a total of 0 included.
 - Neither the creator nor the submitter of an order approves or rejects it. An order that nobody else could approve is refused on submission.
 - A rejection needs a `decision_note` and a cancellation a `cancel_reason`, each up to 500 characters.
-- Goods are received against an order that is `ordered` or `partially_received`. A receipt has at least one line of the order, each once, with a quantity above zero, at most two decimals (whole on an asset line) and no more than is left to receive. One bad line refuses the whole receipt. `received_on` is not after today in the school's time zone, nor before the order date. A stock line whose item was made inactive or deleted is refused.
+- Goods are received against an order that is `ordered` or `partially_received`. A receipt has at least one line of the order, each once, with a quantity above zero, at most two decimals (whole on an asset line) and no more than is left to receive. It registers at most 500 assets over all its lines; the rest go in another receipt. One bad line refuses the whole receipt. `received_on` is not after today in the school's time zone, nor before the order date. A stock line whose item was made inactive or deleted is refused.
 - Only a `partially_received` order can be closed short, with a `closed_short_reason` of up to 500 characters. An order with a receipt can no longer be canceled.
 - An order can be billed once it has a receipt: `partially_received`, `received` or `closed_short`. The supplier is the order's, and the order of an invoice cannot be changed.
 - An invoice number is required, up to 50 characters, and unique per supplier ignoring case. The amount is net of tax and above zero, the tax is zero or more, and the date is not after today in the school's time zone.
@@ -287,7 +287,7 @@ or route), answers 422 `idempotency_key_reused`.
 - `POST /api/v1/purchase-orders/{id}:submit` · `:order` · `:cancel` (`cancel_reason`) — with `inventory.purchase-order.update`
 - `POST /api/v1/purchase-orders/{id}:approve` · `:reject` (`decision_note`) — with `inventory.purchase-order.approve`
 - `POST /api/v1/purchase-orders/{id}:close` (`closed_short_reason`) — with `inventory.purchase-order.update`; this and the five actions above answer with the whole order
-- `POST /api/v1/purchase-orders/{id}:receive` — with `inventory.purchase-order.receive`; `received_on`, optional `delivery_note_no`, `lines` (`[{id, quantity}]`, the ids of order lines); answers with the receipt and its lines
+- `POST /api/v1/purchase-orders/{id}:receive` — with `inventory.purchase-order.receive`; `received_on`, optional `delivery_note_no`, `lines` (`[{id, quantity}]`, the ids of order lines, at most 500 assets in total); answers with the receipt and its lines
 - `GET /api/v1/purchase-orders/{id}/receipts` — the order's receipts with their lines, newest first
 - `GET /api/v1/purchase-orders/{id}/match` — ordered, received and remaining per line, and the totals ordered, received, billed and received but not billed
 - `GET /api/v1/purchase-orders/{id}/pdf` — the order for the supplier, as a PDF; only once it is approved
@@ -410,12 +410,13 @@ describe planned behaviour.
 - **Asset lines** create one asset per unit, `in_store` in new condition, with the next tag and a blank
   serial number. It takes the line's category and unit price, the order's supplier and campus, and
   `received_on` as its purchase date. Its name is the line's description, cut to 150 characters.
+  One receipt registers at most 500 assets (`MAX_RECEIPT_ASSETS`), because it does so in one request.
 - **Deactivated since the order.** An inactive supplier or a deleted asset category does not stop
   receiving, because the goods have arrived. An inactive stock item does, as for any purchase:
   activate it first.
 - **Status.** The order is `received` once every line is complete, else `partially_received`.
 - **Audit.** `receive` and `close` are recorded on the order with what changed, and each new asset has
-  its own entry. A repeated request writes none.
+  its own entry, all written in one insert (`record_audits`). A repeated request writes none.
 - **Locks** run order, stock items by id, then the tag counter. The key is looked up after the order is
   locked and before its status is checked.
 - The database refuses any change to a receipt or its lines.

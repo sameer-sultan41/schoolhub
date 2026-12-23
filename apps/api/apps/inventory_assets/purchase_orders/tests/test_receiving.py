@@ -5,6 +5,8 @@ from __future__ import annotations
 import datetime
 from decimal import Decimal
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.inventory_assets.models import (
@@ -34,6 +36,7 @@ from apps.inventory_assets.tests.factories import (
     grant_default_role,
     stock_item,
 )
+from core.audit.models import AuditLog
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
@@ -186,8 +189,38 @@ class ReceiveTests(ReceivingTestCase):
         self.assertEqual(self.stored_order(row).status, Status.RECEIVED)
         self.assertEqual(len(self.assets_of(row)), 1)
 
+    def test_fifty_assets_take_as_many_queries_as_one(self) -> None:
+        row = self.place(self.laptops_line(quantity=100))
+        # The first request also fills the permission caches.
+        self.received(row, 1)
+
+        queries = []
+        for quantity in (1, 50):
+            with CaptureQueriesContext(connection) as captured:
+                self.received(row, quantity)
+            queries.append(len(captured))
+
+        self.assertEqual(queries[0], queries[1])
+        assets = {asset.pk for asset in self.assets_of(row)}
+        self.assertEqual(len(assets), 52)
+        with tenant_context(self.tenant.id):
+            entries = AuditLog.objects.filter(action="create", resource_id__in=assets)
+            self.assertEqual(entries.count(), 52)
+
 
 class ReceiveRefusalTests(ReceivingTestCase):
+    def test_one_receipt_registers_at_most_500_assets(self) -> None:
+        lines = [self.laptops_line(quantity=200) for _ in range(3)]
+        row = self.place({"stock_item": self.paper}, *lines)
+
+        refused = self.receive(row, 10, 200, 200, 101)
+        self.assert_says(refused, lines=receiving.TOO_MANY_ASSETS)
+        self.assert_untouched(row)
+
+        # The 10 reams do not count.
+        self.received(row, 10, 200, 200, 100)
+        self.assertEqual(len(self.assets_of(row)), 500)
+
     def test_receiving_more_than_ordered_is_refused_and_writes_nothing(self) -> None:
         row = self.place({"stock_item": self.paper}, self.laptops_line())
 

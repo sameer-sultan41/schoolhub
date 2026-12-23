@@ -1034,6 +1034,8 @@ class PurchaseOrderItemType(models.TextChoices):
 
 #: Receiving an asset line creates one register entry per unit.
 MAX_ASSET_LINE_QUANTITY = 200
+#: One receipt registers its assets in one request, over all its lines.
+MAX_RECEIPT_ASSETS = 500
 
 
 class PurchaseOrderItem(TenantOwnedModel):

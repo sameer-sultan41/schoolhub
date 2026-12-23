@@ -15,7 +15,12 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.inventory_assets.idempotency import IDEMPOTENCY_KEY, request_key
-from apps.inventory_assets.models import APPROVED_STATUSES, PurchaseOrder, PurchaseReceipt
+from apps.inventory_assets.models import (
+    APPROVED_STATUSES,
+    MAX_RECEIPT_ASSETS,
+    PurchaseOrder,
+    PurchaseReceipt,
+)
 from apps.inventory_assets.purchase_orders.document import order_filename, render_order_pdf
 from apps.inventory_assets.purchase_orders.filters import PurchaseOrderFilterSet
 from apps.inventory_assets.purchase_orders.serializers import (
@@ -36,7 +41,7 @@ from apps.inventory_assets.settings.services import PO_APPROVE_KEY
 from apps.inventory_assets.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
-from core.audit.services import record_audit
+from core.audit.services import record_audit, record_audits
 
 NOT_PRINTABLE = "Only an approved order can be printed."
 
@@ -246,8 +251,8 @@ class PurchaseOrderViewSet(
                 description=(
                     "Not placed or no longer open, a date before the order or in the future, a "
                     "line that is not on the order, is listed twice or exceeds what is left, a "
-                    "stock item that is no longer active, or a key used for something else. "
-                    "Nothing is received."
+                    f"stock item that is no longer active, more than {MAX_RECEIPT_ASSETS} assets, "
+                    "or a key used for something else. Nothing is received."
                 )
             ),
         },
@@ -270,8 +275,8 @@ class PurchaseOrderViewSet(
         # None on a retry, which changed nothing.
         if update is not None:
             record_audit(request, "receive", update.order, before=update.before, after=update.after)
-            for asset in assets:
-                record_audit(request, "create", asset, after=receiving.received_asset_state(asset))
+            created = [(asset, receiving.received_asset_state(asset)) for asset in assets]
+            record_audits(request, "create", created)
         return ActionResponse.ok(
             PurchaseReceiptSerializer(receipt).data, message="Purchase order received."
         )

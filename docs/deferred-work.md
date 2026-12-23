@@ -2954,8 +2954,6 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   finance has no live expense for it, but its order stays as it is and its amount still counts as billed.
 - **Invoice lines.** A supplier invoice bills an order as a whole. The three-way match shows billing as
   a total, not per order line.
-- **One audit entry for a receipt's assets.** Each new asset gets its own entry, so an order of 100 lines
-  with 200 assets each writes up to 20,000 in one request.
 - **The audit variance report.** `GET /stock-audits` and its items carry the differences; the
   shrinkage trend and the export come with the module's reports.
 - **Other pending adjustments on the approver's screen.** An adjustment requested between a count

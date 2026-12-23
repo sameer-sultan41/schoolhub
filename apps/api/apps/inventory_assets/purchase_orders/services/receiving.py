@@ -19,6 +19,7 @@ from apps.inventory_assets.assets.services import (
 from apps.inventory_assets.constraints import raise_on_duplicate
 from apps.inventory_assets.dates import assert_not_future
 from apps.inventory_assets.models import (
+    MAX_RECEIPT_ASSETS,
     Asset,
     AssetCondition,
     AssetStatus,
@@ -57,6 +58,10 @@ NO_LINES = "List at least one received line."
 UNKNOWN_LINE = "Choose a line of this order."
 LINE_LISTED_TWICE = "List each order line once."
 ASSETS_NOT_WHOLE = "Receive a whole number of assets."
+TOO_MANY_ASSETS = (
+    f"One receipt registers at most {MAX_RECEIPT_ASSETS} assets. "
+    "Receive the rest in another receipt."
+)
 BEFORE_ORDER = "This date is before the order was placed."
 
 # An order line describes assets in up to 200 characters, the register names one in 150.
@@ -219,6 +224,13 @@ def _assert_lines_receivable(
         seen.add(line_id)
     if refusals:
         raise DomainRuleViolation(refusals)
+    assets = sum(
+        quantity
+        for line_id, quantity in lines
+        if order_lines[line_id].item_type == PurchaseOrderItemType.ASSET
+    )
+    if assets > MAX_RECEIPT_ASSETS:
+        raise DomainRuleViolation({"lines": TOO_MANY_ASSETS})
 
 
 def _quantity_refusal(line: PurchaseOrderItem, quantity: Decimal) -> str | None:

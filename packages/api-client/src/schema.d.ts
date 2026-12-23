@@ -38143,7 +38143,7 @@ export interface operations {
                     "application/json": components["schemas"]["PurchaseReceipt"];
                 };
             };
-            /** @description Not placed or no longer open, a date before the order or in the future, a line that is not on the order, is listed twice or exceeds what is left, a stock item that is no longer active, or a key used for something else. Nothing is received. */
+            /** @description Not placed or no longer open, a date before the order or in the future, a line that is not on the order, is listed twice or exceeds what is left, a stock item that is no longer active, more than 500 assets, or a key used for something else. Nothing is received. */
             422: {
                 headers: {
                     [name: string]: unknown;
