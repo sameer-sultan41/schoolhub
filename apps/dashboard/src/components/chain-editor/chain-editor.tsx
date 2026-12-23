@@ -16,6 +16,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 
 import {
   canMoveChainStep,
+  CHAIN_ANY_KIND,
   CHAIN_FIRST_ONLY_KIND,
   CHAIN_MAX_STEPS,
   CHAIN_ROLE_KIND,
@@ -36,6 +37,9 @@ export interface ChainEditorProps {
   roles: readonly ChainRole[];
   /** The roles could not be read: a role step cannot be chosen. */
   rolesUnavailable?: boolean;
+  /** The viewer may not read role names: a role step says so and stays as it is, and no new one is
+   * offered. */
+  rolesHidden?: boolean;
   /** False where the subject has no manager: `reports_to` is not offered, and a stored one is
    * reported on its step, never dropped. */
   allowReportsTo: boolean;
@@ -53,6 +57,7 @@ export function ChainEditor({
   onChange,
   roles,
   rolesUnavailable = false,
+  rolesHidden = false,
   allowReportsTo,
   reportsToNote,
   disabled = false,
@@ -73,7 +78,7 @@ export function ChainEditor({
     onChange(value.filter((_, i) => i !== index));
   };
   const add = () => {
-    onChange([...value, { kind: CHAIN_ROLE_KIND, role_id: "" }]);
+    onChange([...value, { kind: rolesHidden ? CHAIN_ANY_KIND : CHAIN_ROLE_KIND, role_id: "" }]);
   };
 
   return (
@@ -81,7 +86,9 @@ export function ChainEditor({
       <ol className="space-y-2" aria-label={t("label")}>
         {value.map((step, index) => {
           const position = index + 1;
-          const kinds = chainKindsAt(index, { allowReportsTo });
+          const kinds = chainKindsAt(index, { allowReportsTo }).filter(
+            (kind) => !rolesHidden || kind !== CHAIN_ROLE_KIND || step.kind === kind,
+          );
           const isReportsTo = step.kind === CHAIN_FIRST_ONLY_KIND;
           const isRefused = isReportsTo && !allowReportsTo;
           const hint = isRefused ? t("reportsToNotAllowed") : isReportsTo && reportsToNote;
@@ -124,8 +131,9 @@ export function ChainEditor({
               </Select>
               {step.kind === CHAIN_ROLE_KIND && (
                 <Select
-                  value={step.role_id}
-                  disabled={disabled || rolesUnavailable}
+                  // `""` lets the trigger show its placeholder: an id with no option shows nothing.
+                  value={rolesHidden ? "" : step.role_id}
+                  disabled={disabled || rolesUnavailable || rolesHidden}
                   onValueChange={(roleId) => {
                     update(index, { kind: step.kind, role_id: roleId });
                   }}
@@ -134,7 +142,7 @@ export function ChainEditor({
                     className="w-full sm:w-48"
                     aria-label={t("roleLabel", { position })}
                   >
-                    <SelectValue placeholder={t("rolePlaceholder")} />
+                    <SelectValue placeholder={t(rolesHidden ? "roleHidden" : "rolePlaceholder")} />
                   </SelectTrigger>
                   <SelectContent>
                     {roles.map((role) => (

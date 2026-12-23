@@ -6952,6 +6952,7 @@
     "kindLabel": "Step {position} approver",
     "roleLabel": "Step {position} role",
     "rolePlaceholder": "Choose a role",
+    "roleHidden": "You can't see this role's name",
     "kinds": {
       "reports_to": "Their manager",
       "role": "A role",

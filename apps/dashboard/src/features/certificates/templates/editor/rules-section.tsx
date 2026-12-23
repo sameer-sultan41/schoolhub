@@ -21,10 +21,17 @@ import type { TemplateSectionProps } from "./template-form";
 interface RulesSectionProps extends TemplateSectionProps {
   roles: readonly CertificateApproverRole[];
   rolesUnavailable: boolean;
+  rolesHidden: boolean;
 }
 
 /** Who approves a certificate, who may ask for one, and how it is numbered. */
-export function RulesSection({ form, editable, roles, rolesUnavailable }: RulesSectionProps) {
+export function RulesSection({
+  form,
+  editable,
+  roles,
+  rolesUnavailable,
+  rolesHidden,
+}: RulesSectionProps) {
   const t = useTranslations("certificates.templates");
   const [category, subject, requiresApproval, useDefaultChain] = useWatch({
     control: form.control,
@@ -59,6 +66,7 @@ export function RulesSection({ form, editable, roles, rolesUnavailable }: RulesS
               label={t("rules.chain")}
               roles={roles}
               rolesUnavailable={rolesUnavailable}
+              rolesHidden={rolesHidden}
               allowReportsTo={chainAllowsReportsTo(subject)}
               reportsToNote={t("rules.reportsToNote")}
               disabled={!editable}

@@ -6,7 +6,11 @@ import { useWatch } from "react-hook-form";
 import { FormSelectField } from "@/components/form-select-field";
 import { FormTextField } from "@/components/form-text-field";
 import { SUPPORTED_LOCALES } from "@/lib/locale";
-import type { CertificateCategory } from "@/services";
+import type {
+  CertificateCategory,
+  CertificateMergeField,
+  CertificateSubjectType,
+} from "@/services";
 import {
   CERTIFICATE_CATEGORIES,
   CERTIFICATE_CATEGORY_SUBJECT,
@@ -14,6 +18,7 @@ import {
   CERTIFICATE_SUBJECT_TYPES,
   CERTIFICATE_TEMPLATE_LIMITS,
 } from "@/services/modules/certificates/certificates-constant";
+import { mergeFieldsForSubject } from "@/services/modules/certificates/certificates-helper";
 import {
   useCategoryLabel,
   useSubjectLabel,
@@ -24,8 +29,13 @@ import type { TemplateSectionProps } from "./template-form";
 /** `SelectItem` can't carry `""`, the form's value for the school's own language. */
 const DEFAULT_LOCALE_OPTION = "default";
 
+interface IdentitySectionProps extends TemplateSectionProps {
+  isNew: boolean;
+  catalogue: readonly CertificateMergeField[];
+}
+
 /** What the template is. All but its name is fixed once it is created. */
-export function IdentitySection({ form, isNew }: TemplateSectionProps & { isNew: boolean }) {
+export function IdentitySection({ form, isNew, catalogue }: IdentitySectionProps) {
   const t = useTranslations("certificates.templates");
   const categoryLabel = useCategoryLabel();
   const subjectLabel = useSubjectLabel();
@@ -33,10 +43,26 @@ export function IdentitySection({ form, isNew }: TemplateSectionProps & { isNew:
   const [category, locale] = useWatch({ control: form.control, name: ["category", "locale"] });
   const locales = [...new Set<string>([...SUPPORTED_LOCALES, locale])].filter((id) => id !== "");
 
+  /** A template can't declare another subject's record fields: the API refuses them. */
+  function followSubject(picked: string) {
+    form.setValue(
+      "merge_fields",
+      mergeFieldsForSubject(
+        form.getValues("merge_fields"),
+        catalogue,
+        picked as CertificateSubjectType,
+      ),
+      { shouldDirty: true },
+    );
+  }
+
   function followCategory(picked: string) {
     const next = picked as CertificateCategory;
     const subject = CERTIFICATE_CATEGORY_SUBJECT[next];
-    if (subject) form.setValue("subject_type", subject, { shouldDirty: true });
+    if (subject) {
+      form.setValue("subject_type", subject, { shouldDirty: true });
+      followSubject(subject);
+    }
     // `category` is still the one before this pick: its fixed rule doesn't outlive it.
     const isFixedOn = next === CERTIFICATE_ONE_PER_SESSION_CATEGORY;
     if (isFixedOn || category === CERTIFICATE_ONE_PER_SESSION_CATEGORY) {
@@ -78,6 +104,7 @@ export function IdentitySection({ form, isNew }: TemplateSectionProps & { isNew:
           label={t("fields.subject")}
           placeholder={t("fields.subject")}
           options={CERTIFICATE_SUBJECT_TYPES.map((id) => ({ id, name: subjectLabel(id) }))}
+          onPick={followSubject}
           disabled={!isNew || CERTIFICATE_CATEGORY_SUBJECT[category] !== null}
         />
         <FormSelectField

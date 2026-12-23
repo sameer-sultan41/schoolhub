@@ -43,7 +43,7 @@ export function TemplateFields({
 
   return (
     <>
-      <IdentitySection form={form} editable={editable} isNew={isNew} />
+      <IdentitySection form={form} editable={editable} isNew={isNew} catalogue={catalogue} />
       <BodySection
         form={form}
         editable={editable}
@@ -62,7 +62,8 @@ export function TemplateFields({
         form={form}
         editable={editable}
         roles={roles.data ?? []}
-        rolesUnavailable={!canReadRoles || roles.isError}
+        rolesUnavailable={roles.isError}
+        rolesHidden={!canReadRoles}
       />
     </>
   );

@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { ApiError } from "@schoolhub/api-client";
 import type { PermissionKey } from "@schoolhub/types";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { Services, type CertificateTemplate } from "@/services";
@@ -96,6 +96,15 @@ export async function openTemplate(overrides: Partial<CertificateTemplate> = {})
 /** The content the last save sent. */
 export function savedContent() {
   return updateTemplate.mock.calls.at(-1)?.[1];
+}
+
+/** Picks a field from the body's merge-field menu, once the catalogue has loaded. */
+export async function insertField(user: ReturnType<typeof userEvent.setup>, field: string) {
+  await waitFor(() => {
+    expect(button("Insert a merge field")).toBeEnabled();
+  });
+  await user.click(button("Insert a merge field"));
+  await user.click(await screen.findByRole("menuitem", { name: field }));
 }
 
 export function wording() {

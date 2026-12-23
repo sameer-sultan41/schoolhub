@@ -13,7 +13,7 @@ const ROLES = [{ id: ROLE_ID, name: "Principal" }];
 const onChange = jest.fn();
 
 type EditorOptions = Partial<
-  Pick<ChainEditorProps, "rolesUnavailable" | "allowReportsTo" | "reportsToNote">
+  Pick<ChainEditorProps, "rolesUnavailable" | "rolesHidden" | "allowReportsTo" | "reportsToNote">
 >;
 
 /** The editor with its own state, so a change re-renders it as a form field would. */
@@ -109,6 +109,25 @@ describe("ChainEditor", () => {
       screen.getByText("The roles couldn't be loaded, so a role step can't be chosen."),
     ).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Step 1 role" })).toBeDisabled();
+  });
+
+  it("says a role's name is hidden, and offers no new role step, to a viewer who can't read roles", async () => {
+    const user = renderEditor([{ kind: "role", role_id: ROLE_ID }], { rolesHidden: true });
+
+    const role = screen.getByRole("combobox", { name: "Step 1 role" });
+    expect(role).toHaveTextContent("You can't see this role's name");
+    expect(role).toBeDisabled();
+    expect(screen.queryByText(/couldn't be loaded/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add step" }));
+    expect(onChange).toHaveBeenLastCalledWith([
+      { kind: "role", role_id: ROLE_ID },
+      { kind: "any", role_id: "" },
+    ]);
+
+    await user.click(screen.getByRole("combobox", { name: "Step 2 approver" }));
+    expect(await screen.findByRole("option", { name: "Any approver" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "A role" })).not.toBeInTheDocument();
   });
 
   it("does not offer Their manager where the subject has no manager", async () => {

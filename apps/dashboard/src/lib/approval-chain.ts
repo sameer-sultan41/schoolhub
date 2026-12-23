@@ -32,6 +32,7 @@ const STEP_KIND_SET: Record<ChainStepKind, true> = { reports_to: true, role: tru
 export const CHAIN_STEP_KINDS = Object.keys(STEP_KIND_SET) as ChainStepKind[];
 export const CHAIN_FIRST_ONLY_KIND: ChainStepKind = "reports_to";
 export const CHAIN_ROLE_KIND: ChainStepKind = "role";
+export const CHAIN_ANY_KIND: ChainStepKind = "any";
 /** `MIN_CHAIN_STEPS` / `MAX_CHAIN_STEPS` (`core/approvals/chain.py`). */
 export const CHAIN_MIN_STEPS = 1;
 export const CHAIN_MAX_STEPS = 5;

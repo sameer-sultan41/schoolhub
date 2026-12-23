@@ -6952,6 +6952,7 @@
     "kindLabel": "مرحلہ {position} کا منظور کنندہ",
     "roleLabel": "مرحلہ {position} کا کردار",
     "rolePlaceholder": "کردار منتخب کریں",
+    "roleHidden": "آپ اس کردار کا نام نہیں دیکھ سکتے",
     "kinds": {
       "reports_to": "ان کا مینیجر",
       "role": "ایک کردار",

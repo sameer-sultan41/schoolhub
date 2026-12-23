@@ -15,6 +15,7 @@ import {
   fetchApproverRoles,
   fetchMergeFields,
   fetchTemplate,
+  insertField,
   openTemplate,
   refusal,
   savedContent,
@@ -137,14 +138,6 @@ describe("editing a draft", () => {
 });
 
 describe("the merge-field picker", () => {
-  async function insert(user: Awaited<ReturnType<typeof openTemplate>>, field: string) {
-    await waitFor(() => {
-      expect(button("Insert a merge field")).toBeEnabled();
-    });
-    await user.click(button("Insert a merge field"));
-    await user.click(await screen.findByRole("menuitem", { name: field }));
-  }
-
   it("inserts at the cursor, declares the field and puts the cursor after it", async () => {
     const user = await openTemplate({ body_html: "<p>From to</p>" });
     act(() => {
@@ -152,7 +145,7 @@ describe("the merge-field picker", () => {
       wording().setSelectionRange(8, 8);
     });
 
-    await insert(user, "School name");
+    await insertField(user, "School name");
 
     expect(wording()).toHaveValue("<p>From {{school.name}}to</p>");
     await waitFor(() => {
@@ -165,7 +158,7 @@ describe("the merge-field picker", () => {
   it("adds the field at the end when the wording never had focus", async () => {
     const user = await openTemplate({ body_html: "<p>Hello</p>" });
 
-    await insert(user, "Student name");
+    await insertField(user, "Student name");
 
     expect(wording()).toHaveValue("<p>Hello</p>{{student.name}}");
   });

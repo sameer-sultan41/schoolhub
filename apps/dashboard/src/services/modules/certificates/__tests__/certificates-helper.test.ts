@@ -7,7 +7,9 @@ import {
   fieldsForSubject,
   foldNestedFieldErrors,
   manualFieldKey,
+  mergeFieldsForSubject,
   templateToFormValues,
+  toRecordField,
   toTemplateQueryParams,
   visibleTemplateFields,
   withUsedRecordFields,
@@ -92,6 +94,20 @@ describe("merge fields", () => {
       "staff.name",
       "school.name",
     ]);
+  });
+
+  it("keeps manual and shared fields for another subject, and drops the old subject's", () => {
+    const declared = [REASON, ...CATALOGUE.map(toRecordField)];
+
+    const kept = mergeFieldsForSubject(declared, CATALOGUE, "staff");
+
+    expect(kept.map((field) => field.key)).toEqual(["manual.reason", "staff.name", "school.name"]);
+  });
+
+  it("drops nothing while there is no catalogue to check against", () => {
+    const declared = CATALOGUE.map(toRecordField);
+
+    expect(mergeFieldsForSubject(declared, [], "staff")).toEqual(declared);
   });
 
   it("declares a record field typed by hand once, and leaves an unknown one for the API", () => {

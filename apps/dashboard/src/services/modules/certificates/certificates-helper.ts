@@ -130,6 +130,18 @@ export function fieldsForSubject(
   return catalogue.filter((field) => field.subject_type === null || field.subject_type === subject);
 }
 
+/** The declared fields a template about `subject` may keep: manual ones, and the record fields that
+ * subject has. With no catalogue to check against, nothing is dropped. */
+export function mergeFieldsForSubject(
+  declared: readonly CertificateMergeFieldValue[],
+  catalogue: readonly CertificateMergeField[],
+  subject: CertificateSubjectType,
+): CertificateMergeFieldValue[] {
+  if (catalogue.length === 0) return [...declared];
+  const available = new Set(fieldsForSubject(catalogue, subject).map((field) => field.key));
+  return declared.filter((field) => isManualField(field.key) || available.has(field.key));
+}
+
 export function placeholderFor(key: string): string {
   return `{{${key}}}`;
 }
