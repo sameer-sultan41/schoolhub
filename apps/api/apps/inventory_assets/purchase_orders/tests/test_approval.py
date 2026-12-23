@@ -9,11 +9,11 @@ from unittest import mock
 from zoneinfo import ZoneInfo
 
 from django.db import connection
+from django.db.models import Model
 from django.utils import timezone
 
 from apps.inventory_assets.models import (
     PurchaseOrder,
-    StockItem,
     StockItemStatus,
     Supplier,
     SupplierStatus,
@@ -23,6 +23,8 @@ from apps.inventory_assets.purchase_orders.services import approval
 from apps.inventory_assets.purchase_orders.tests.base import (
     APPROVE,
     CREATE,
+    UNKNOWN_CATEGORY,
+    UNKNOWN_EXPENSE_CATEGORY,
     UNKNOWN_ITEM,
     UNKNOWN_SUPPLIER,
     UPDATE,
@@ -34,8 +36,10 @@ from apps.inventory_assets.tests.factories import (
     authenticate,
     campus,
     configure_inventory,
+    expense_category,
     grant,
     purchase_order,
+    store_inventory,
 )
 from core.notifications.models import Notification
 from core.rbac.models import RecordScope, Role
@@ -139,24 +143,40 @@ class SubmitTests(ApprovalTestCase):
         self.assertEqual(self.acted(self.make(), "submit")["status"], "approved")
 
     def test_submit_checks_the_order_again(self) -> None:
-        row = self.make()
-        active = {"paper": StockItemStatus.ACTIVE, "supplier": SupplierStatus.ACTIVE}
-        cases = (
-            ({"paper": StockItemStatus.INACTIVE}, {"lines__0__stock_item_id": UNKNOWN_ITEM}),
-            ({"supplier": SupplierStatus.INACTIVE}, {"supplier_id": UNKNOWN_SUPPLIER}),
+        category = expense_category(self.tenant)
+        laptop = {"asset_category": self.laptops, "description": "Laptop", "quantity": 1}
+        row = purchase_order(
+            self.tenant,
+            supplier=self.supplier,
+            campus=self.campus,
+            expense_category=category,
+            lines=[{"stock_item": self.paper}, laptop],
+        )
+        inactive_campus = f"Campus '{self.campus.name}' is inactive."
+        gone = {"deleted_at": timezone.now()}
+        cases: tuple[tuple[Model, dict, dict], ...] = (
+            (self.supplier, {"status": SupplierStatus.INACTIVE}, {"supplier_id": UNKNOWN_SUPPLIER}),
+            (self.campus, {"is_active": False}, {"campus_id": inactive_campus}),
+            (category, {"is_active": False}, {"expense_category_id": UNKNOWN_EXPENSE_CATEGORY}),
+            (
+                self.paper,
+                {"status": StockItemStatus.INACTIVE},
+                {"lines__0__stock_item_id": UNKNOWN_ITEM},
+            ),
+            (self.laptops, gone, {"lines__1__asset_category_id": UNKNOWN_CATEGORY}),
         )
 
-        def store(paper: str, supplier: str) -> None:
+        def store(used: Model, change: dict) -> None:
             with tenant_context(self.tenant.id):
-                StockItem.objects.filter(pk=self.paper.pk).update(status=paper)
-                Supplier.objects.filter(pk=self.supplier.pk).update(status=supplier)
+                type(used)._default_manager.filter(pk=used.pk).update(**change)
 
-        for change, issues in cases:
-            with self.subTest(change):
-                store(**(active | change))
+        for used, change, issues in cases:
+            with self.subTest(issues):
+                usable = {field: getattr(used, field) for field in change}
+                store(used, change)
                 self.assert_says(self.act(row, "submit"), **issues)
                 self.assertEqual(self.stored_order(row).status, Status.DRAFT)
-        store(**active)
+                store(used, usable)
         self.acted(row, "submit")
 
     def test_submit_is_refused_when_no_other_user_can_approve(self) -> None:
@@ -264,6 +284,12 @@ class TierTests(ApprovalTestCase):
                 refused = self.act(draft, "submit")
                 self.assert_says(refused, approval_tier=approval.TIERS_MALFORMED)
                 self.assertEqual(self.stored_order(draft).status, Status.DRAFT)
+        with self.subTest("submit", stored="settings that are not an object"):
+            store_inventory(self.tenant, [])
+            refused = self.act(draft, "submit")
+            self.assert_says(refused, approval_tier=approval.TIERS_MALFORMED)
+            self.assertEqual(self.stored_order(draft).status, Status.DRAFT)
+        store_inventory(self.tenant, {})
         for tier in ({}, [], {"up_to": "x", "role_ids": valid["role_ids"]}):
             with self.subTest("approve", tier=tier):
                 row = self.make(Status.PENDING_APPROVAL, approval_tier=tier)

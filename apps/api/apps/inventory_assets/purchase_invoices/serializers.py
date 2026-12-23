@@ -11,6 +11,8 @@ from core.money import MONEY_PRECISION, ZERO
 
 
 class PurchaseInvoiceSerializer(ExpenseResultSerializer, serializers.ModelSerializer):
+    """A supplier's bill for a received order."""
+
     # Plain ids: `services` checks them, so a foreign, deleted and unknown row answer alike.
     purchase_order_id = serializers.UUIDField(help_text="Cannot be changed later.")
     po_no = serializers.CharField(source="purchase_order.po_no", read_only=True)

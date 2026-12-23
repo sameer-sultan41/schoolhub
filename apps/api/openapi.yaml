@@ -43206,7 +43206,7 @@ components:
         form_data: {}
     PatchedPurchaseInvoice:
       type: object
-      description: The expense a record has in finance.
+      description: A supplier's bill for a received order.
       properties:
         id:
           type: string
@@ -46577,7 +46577,7 @@ components:
       - unit_price
     PurchaseInvoice:
       type: object
-      description: The expense a record has in finance.
+      description: A supplier's bill for a received order.
       properties:
         id:
           type: string

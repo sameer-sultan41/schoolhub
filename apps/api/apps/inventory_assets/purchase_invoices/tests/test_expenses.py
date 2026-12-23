@@ -129,6 +129,18 @@ class RecordExpenseTests(InvoiceExpenseTestCase):
         self.assertEqual(self.stored_invoices(), [])
         self.billed()
 
+    def test_two_finance_refusals_of_one_of_our_fields_are_both_shown(self) -> None:
+        refusal = DomainRuleViolation({"vendor_name": "Too long.", "campus": "Inactive."})
+        target = "apps.inventory_assets.purchase_invoices.services.record_module_expense"
+        with mock.patch(target, side_effect=refusal):
+            response = self.bill()
+
+        self.assertEqual(response.status_code, 422, response.content)
+        self.assertCountEqual(
+            [(row["field"], row["issue"]) for row in response.json()["error"]["details"]],
+            [("purchase_order_id", "Too long."), ("purchase_order_id", "Inactive.")],
+        )
+
     def test_the_list_takes_as_many_queries_for_four_invoices_as_for_one(self) -> None:
         def list_queries(expected_rows: int) -> int:
             with CaptureQueriesContext(connection) as listing:

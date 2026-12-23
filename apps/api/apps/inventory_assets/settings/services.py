@@ -145,7 +145,8 @@ def inventory_settings() -> InventorySettings:
 
 
 def _stored(row: TenantSettings) -> dict:
-    return dict(row.inventory) if isinstance(row.inventory, dict) else {}
+    """The stored keys; the tiers of a column that is not an object are malformed."""
+    return dict(row.inventory) if isinstance(row.inventory, dict) else {TIERS_KEY: None}
 
 
 def _money_text(value: Decimal | None) -> str | None:

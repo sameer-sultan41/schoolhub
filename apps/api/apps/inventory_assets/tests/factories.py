@@ -412,7 +412,14 @@ def configure_inventory(tenant, **keys) -> None:
     """Merge ``keys`` into the school's stored inventory settings, unvalidated."""
     with tenant_context(tenant.id):
         row, _ = TenantSettings.objects.get_or_create(tenant=tenant)
-        row.inventory = {**row.inventory, **keys}
+    store_inventory(tenant, {**row.inventory, **keys})
+
+
+def store_inventory(tenant, stored: object) -> None:
+    """Replace the school's stored inventory settings by any JSON value."""
+    with tenant_context(tenant.id):
+        row, _ = TenantSettings.objects.get_or_create(tenant=tenant)
+        row.inventory = stored
         row.save(update_fields=["inventory", "updated_at"])
 
 

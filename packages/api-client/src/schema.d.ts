@@ -20203,7 +20203,7 @@ export interface components {
             class_id?: string;
             form_data?: unknown;
         };
-        /** @description The expense a record has in finance. */
+        /** @description A supplier's bill for a received order. */
         PatchedPurchaseInvoice: {
             /** Format: uuid */
             readonly id?: string;
@@ -21733,7 +21733,7 @@ export interface components {
             readonly purchase_order_id: string;
             readonly po_no: string;
         };
-        /** @description The expense a record has in finance. */
+        /** @description A supplier's bill for a received order. */
         PurchaseInvoice: {
             /** Format: uuid */
             readonly id: string;

@@ -15,6 +15,7 @@ from apps.inventory_assets.tests.factories import (
     disable_feature,
     expense_category,
     grant_default_role,
+    store_inventory,
 )
 from core.audit.models import AuditLog
 from core.rbac.models import Permission, Role
@@ -93,6 +94,17 @@ class InventorySettingsTests(InventoryAPITestCase):
         self.assertIs(repaired["po_approval_tiers_malformed"], False)
         self.assertIs(self.read()["po_approval_tiers_malformed"], False)
         self.assertNotIn("po_approval_tiers_malformed", self.stored_settings())
+
+    def test_settings_that_are_not_an_object_read_as_malformed_tiers(self) -> None:
+        for stored in ([], "everyone", 7):
+            with self.subTest(stored=stored):
+                store_inventory(self.tenant, stored)
+                self.assertEqual(self.read(), DEFAULTS | {"po_approval_tiers_malformed": True})
+
+        other_key = self.patch_settings(stock_requests_need_approval=True).json()["data"]
+        self.assertIs(other_key["po_approval_tiers_malformed"], True)
+        repaired = self.patch_settings(po_approval_tiers=self.tiers(None)).json()["data"]
+        self.assertIs(repaired["po_approval_tiers_malformed"], False)
 
     def test_tiers_that_are_unset_are_not_malformed(self) -> None:
         configure_inventory(self.tenant, po_approval_tiers=[])

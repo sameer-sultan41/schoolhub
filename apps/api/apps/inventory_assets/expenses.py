@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
+from typing import Any
 
 from apps.fees_finance.services import live_module_expense
 from apps.inventory_assets.settings.services import inventory_settings
@@ -54,12 +55,14 @@ def resolve_expense_category(*chosen: uuid.UUID | None) -> uuid.UUID:
 
 @contextmanager
 def refusals_as(our_fields: Mapping[str, str]) -> Iterator[None]:
-    """Raise finance's refusals under this API's field names."""
+    """Raise finance's refusals under this API's field names, all those of one field together."""
     try:
         yield
     except DomainRuleViolation as exc:
         if not isinstance(exc.detail, dict):
             raise
-        raise DomainRuleViolation(
-            {our_fields.get(field, field): issue for field, issue in exc.detail.items()}
-        ) from exc
+        refusals: dict[str, list[Any]] = {}
+        for field, issue in exc.detail.items():
+            issues = issue if isinstance(issue, list) else [issue]
+            refusals.setdefault(our_fields.get(field, field), []).extend(issues)
+        raise DomainRuleViolation(refusals) from exc
