@@ -166,14 +166,39 @@ class NumberCellTests(SimpleTestCase):
 
         self.assertEqual(list(csv.reader(io.StringIO(data.decode())))[1:], self.EXPECTED)
 
-    def test_xlsx_guards_text_and_not_numbers(self) -> None:
+    def xlsx_cells(self, rows: list[dict]) -> list[list[tuple]]:
+        """Each cell as (type, value, number format); "n" is a number, "s" is text."""
         import openpyxl
 
-        data, _, _ = tabular.render(self.ROWS, fmt="xlsx", title="Variance")
-
+        data, _, _ = tabular.render(rows, fmt="xlsx", title="Variance")
         sheet = openpyxl.load_workbook(io.BytesIO(data)).active
+        return [
+            [(cell.data_type, cell.value, cell.number_format) for cell in row]
+            for row in sheet.iter_rows(min_row=2)
+        ]
+
+    def test_xlsx_guards_text_and_not_numbers(self) -> None:
         self.assertEqual(
-            [[cell.value for cell in row] for row in sheet.iter_rows(min_row=2)], self.EXPECTED
+            self.xlsx_cells(self.ROWS),
+            [
+                [("n", -2, "0.00"), ("n", -3, "General"), ("s", "'-2+3", "General")],
+                [("n", 4, "0.00"), ("n", 5, "General"), ("s", "'-2.00", "General")],
+            ],
+        )
+
+    def test_xlsx_shows_the_decimals_a_number_carries(self) -> None:
+        rows = [{"rate": Decimal("92.5"), "days": Decimal("7"), "cost": Decimal("1234.560")}]
+
+        self.assertEqual(
+            self.xlsx_cells(rows), [[("n", 92.5, "0.0"), ("n", 7, "0"), ("n", 1234.56, "0.000")]]
+        )
+
+    def test_xlsx_keeps_values_that_are_not_numbers_as_text(self) -> None:
+        rows = [{"active": True, "typed": "-2", "code": "007", "missing": Decimal("NaN")}]
+
+        self.assertEqual(
+            [cell[:2] for cell in self.xlsx_cells(rows)[0]],
+            [("s", "True"), ("s", "'-2"), ("s", "007"), ("s", "NaN")],
         )
 
 

@@ -119,7 +119,8 @@ def spreadsheet_safe(text: str) -> str:
     just like ``"=1+1"``. The apostrophe always goes in front of the original text.
 
     It sees only text, so it cannot tell a typed ``-2`` from a negative number:
-    `render` leaves numbers out of it through `_spreadsheet_cell`.
+    `render` leaves numbers out of it, through `_spreadsheet_cell` for CSV and
+    `_xlsx_value` for XLSX.
     """
     if text.startswith(_FORMULA_TRIGGERS) or text.lstrip().startswith(_FORMULA_TRIGGERS):
         return f"'{text}"
@@ -127,7 +128,7 @@ def spreadsheet_safe(text: str) -> str:
 
 
 def _spreadsheet_cell(value: object) -> str:
-    """One CSV or XLSX cell: text is neutralised, a number is not.
+    """One cell as text: typed text is neutralised, a number is not.
 
     An `int` or `Decimal` cannot hold a formula, and an apostrophe in front of
     `-2.00` would turn it into text that a SUM skips. The original value decides,
@@ -135,6 +136,21 @@ def _spreadsheet_cell(value: object) -> str:
     """
     text = _cell(value)
     return text if isinstance(value, int | Decimal) else spreadsheet_safe(text)
+
+
+def _xlsx_value(value: object) -> str | int | Decimal:
+    """A number as itself, since a SUM skips a number stored as text; the rest as text."""
+    if isinstance(value, Decimal) and value.is_finite():
+        return value
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    return _spreadsheet_cell(value)
+
+
+def _decimal_format(value: Decimal) -> str:
+    """The number format that shows the decimals the value carries: 5.00, not 5."""
+    places = -int(value.as_tuple().exponent)
+    return f"0.{'0' * places}" if places > 0 else "0"
 
 
 def spreadsheet_safe_row(values: Iterable[object]) -> list[str]:
@@ -186,11 +202,15 @@ def _xlsx(rows: list[dict], *, title: str) -> bytes:
     # — the one affordance that makes a wide export usable at all.
     sheet.freeze_panes = "A2"
 
-    for row in rows:
-        # openpyxl writes a string beginning `=` as a *formula*, so this is
-        # not merely defence against the reader's spreadsheet — it is what
-        # stops us writing one ourselves.
-        sheet.append([_spreadsheet_cell(row.get(header)) for header in headers])
+    for row_index, row in enumerate(rows, start=2):
+        for column_index, header in enumerate(headers, start=1):
+            # openpyxl writes a string beginning `=` as a *formula*, so this is
+            # not merely defence against the reader's spreadsheet — it is what
+            # stops us writing one ourselves.
+            value = _xlsx_value(row.get(header))
+            cell = sheet.cell(row=row_index, column=column_index, value=value)
+            if isinstance(value, Decimal):
+                cell.number_format = _decimal_format(value)
 
     for index, header in enumerate(headers, start=1):
         widest = max((len(_cell(row.get(header))) for row in rows), default=0)

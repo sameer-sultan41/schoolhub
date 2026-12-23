@@ -967,8 +967,8 @@
 
 ### L169. A guard for typed text checks the original value, not its string
 
-- **Mistake.** `core/exports/tabular.py` turned every cell into text before the formula guard, so `Decimal("-2.00")` got the apostrophe meant for a typed `-2+3`. In the audit variance CSV a surplus opened as a number and a shortage as text, so a SUM left the shortages out. The implementer saw it and listed it only as a doubt (inventory PR F, caught in review).
-- **Check.** For each guard on exported values, decide by the type of the value before it becomes a string. Test a negative `Decimal`, a negative `int` and a string starting with `-` in every format. A new report that can hold negative figures gets one test that reads a negative figure from the file.
+- **Mistake.** `core/exports/tabular.py` turned every cell into text before the formula guard, so `Decimal("-2.00")` got the apostrophe meant for a typed `-2+3`. In the audit variance CSV a surplus opened as a number and a shortage as text, so a SUM left the shortages out. The implementer saw it and listed it only as a doubt. The first fix removed the apostrophe but still wrote every XLSX number as text, so a SUM there gave 0, while its test compared strings and passed (inventory PR F, both caught in review).
+- **Check.** For each guard on exported values, decide by the type of the value before it becomes a string. Test a negative `Decimal`, a negative `int` and a string starting with `-` in every format. In XLSX assert the cell's type (`data_type == "n"`) and its number format, not its text. A new report that can hold negative figures gets one test that reads a negative figure from the file.
 
 ## 4. Adding a lesson
 
