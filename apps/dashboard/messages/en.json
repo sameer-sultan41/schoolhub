@@ -3133,23 +3133,6 @@
         "emptyDescription": "Add a policy to give staff a leave balance."
       }
     },
-    "chain": {
-      "label": "Approval steps, in order",
-      "kindLabel": "Step {position} approver",
-      "roleLabel": "Step {position} role",
-      "rolePlaceholder": "Choose a role",
-      "kinds": {
-        "reports_to": "Their manager",
-        "role": "A role",
-        "any": "Any approver"
-      },
-      "moveUp": "Move step {position} up",
-      "moveDown": "Move step {position} down",
-      "remove": "Remove step {position}",
-      "rolesUnavailable": "The roles couldn't be loaded, so a role step can't be chosen.",
-      "add": "Add step",
-      "invalid": "Give the chain 1 to 5 steps, with a role on every role step. Their manager can only be the first step."
-    },
     "stepChain": {
       "title": "Approval chain",
       "step": "Step {level}",
@@ -6762,6 +6745,24 @@
       "xlsx": "XLSX",
       "pdf": "PDF"
     }
+  },
+  "approvalChain": {
+    "label": "Approval steps, in order",
+    "kindLabel": "Step {position} approver",
+    "roleLabel": "Step {position} role",
+    "rolePlaceholder": "Choose a role",
+    "kinds": {
+      "reports_to": "Their manager",
+      "role": "A role",
+      "any": "Any approver"
+    },
+    "moveUp": "Move step {position} up",
+    "moveDown": "Move step {position} down",
+    "remove": "Remove step {position}",
+    "reportsToNotAllowed": "“Their manager” can't approve in this chain. Choose another approver for this step, or remove it.",
+    "rolesUnavailable": "The roles couldn't be loaded, so a role step can't be chosen.",
+    "add": "Add step",
+    "invalid": "Give the chain 1 to 5 steps, with a role on every role step. Their manager can only be the first step."
   },
   "bulkImport": {
     "templateTitle": "Required columns",

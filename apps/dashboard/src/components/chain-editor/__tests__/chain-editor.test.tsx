@@ -2,24 +2,26 @@ import { useState } from "react";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { ChainStepFormValue } from "@/services";
+import type { ChainStepFormValue } from "@/lib/approval-chain";
 import { renderWithProviders } from "@/test-utils";
 
-import { ChainEditor } from "@/features/hr/config/chain-editor/chain-editor";
+import { ChainEditor, type ChainEditorProps } from "../chain-editor";
 
 const ROLE_ID = "77777777-aaaa-4bbb-8ccc-000000000001";
 const ROLES = [{ id: ROLE_ID, name: "Principal" }];
 
 const onChange = jest.fn();
 
+type EditorOptions = Partial<
+  Pick<ChainEditorProps, "rolesUnavailable" | "allowReportsTo" | "reportsToNote">
+>;
+
 /** The editor with its own state, so a change re-renders it as a form field would. */
 function Controlled({
   initial,
-  rolesUnavailable,
-}: {
-  initial: ChainStepFormValue[];
-  rolesUnavailable?: boolean;
-}) {
+  allowReportsTo = true,
+  ...options
+}: EditorOptions & { initial: ChainStepFormValue[] }) {
   const [steps, setSteps] = useState(initial);
   return (
     <ChainEditor
@@ -29,13 +31,14 @@ function Controlled({
         setSteps(next);
       }}
       roles={ROLES}
-      rolesUnavailable={rolesUnavailable}
+      allowReportsTo={allowReportsTo}
+      {...options}
     />
   );
 }
 
-function renderEditor(initial: ChainStepFormValue[], rolesUnavailable?: boolean) {
-  renderWithProviders(<Controlled initial={initial} rolesUnavailable={rolesUnavailable} />);
+function renderEditor(initial: ChainStepFormValue[], options: EditorOptions = {}) {
+  renderWithProviders(<Controlled initial={initial} {...options} />);
   return userEvent.setup();
 }
 
@@ -100,11 +103,63 @@ describe("ChainEditor", () => {
   });
 
   it("says why a role step can't be chosen when the roles didn't load", () => {
-    renderEditor([{ kind: "role", role_id: "" }], true);
+    renderEditor([{ kind: "role", role_id: "" }], { rolesUnavailable: true });
 
     expect(
       screen.getByText("The roles couldn't be loaded, so a role step can't be chosen."),
     ).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Step 1 role" })).toBeDisabled();
+  });
+
+  it("does not offer Their manager where the subject has no manager", async () => {
+    const user = renderEditor([{ kind: "any", role_id: "" }], { allowReportsTo: false });
+
+    await user.click(screen.getByRole("combobox", { name: "Step 1 approver" }));
+
+    expect(await screen.findByRole("option", { name: "A role" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Their manager" })).not.toBeInTheDocument();
+  });
+
+  it("reports a stored Their manager step that is not allowed, and keeps it", async () => {
+    const user = renderEditor(
+      [
+        { kind: "reports_to", role_id: "" },
+        { kind: "any", role_id: "" },
+      ],
+      { allowReportsTo: false, reportsToNote: "A note" },
+    );
+    const first = screen.getByRole("combobox", { name: "Step 1 approver" });
+
+    expect(within(steps()).getAllByRole("listitem")).toHaveLength(2);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(first).toHaveTextContent("Their manager");
+    expect(first).toBeInvalid();
+    expect(first).toHaveAccessibleDescription(/“Their manager” can't approve in this chain/);
+    expect(screen.queryByText("A note")).not.toBeInTheDocument();
+
+    // It can be replaced, not chosen again.
+    await user.click(first);
+    expect(await screen.findByRole("option", { name: "Their manager" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await user.click(screen.getByRole("option", { name: "Any approver" }));
+    expect(onChange).toHaveBeenLastCalledWith([
+      { kind: "any", role_id: "" },
+      { kind: "any", role_id: "" },
+    ]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows the caller's note only with a Their manager step", async () => {
+    const user = renderEditor([{ kind: "reports_to", role_id: "" }], { reportsToNote: "A note" });
+    const first = screen.getByRole("combobox", { name: "Step 1 approver" });
+
+    expect(first).toHaveAccessibleDescription("A note");
+    expect(first).toBeValid();
+
+    await user.click(first);
+    await user.click(await screen.findByRole("option", { name: "Any approver" }));
+    expect(screen.queryByText("A note")).not.toBeInTheDocument();
   });
 });

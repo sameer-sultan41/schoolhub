@@ -35,7 +35,7 @@ import {
   createLeavePolicyFormSchema,
   type LeavePolicyFormValues,
 } from "@/services/modules/leave-policies/leave-policies.schema";
-import { FormChainField } from "@/features/hr/config/chain-editor/form-chain-field";
+import { HrChainField } from "@/features/hr/config/chain-editor/hr-chain-field";
 import { staffLeaveTypes } from "@/features/hr/config/shared/staff-leave-types";
 import { ApplicabilityField } from "./applicability-field";
 
@@ -56,6 +56,7 @@ export interface LeavePolicyFormDialogProps {
 export function LeavePolicyFormDialog({ open, onOpenChange, record }: LeavePolicyFormDialogProps) {
   const t = useTranslations("hr");
   const tCommon = useTranslations("common");
+  const tChain = useTranslations("approvalChain");
   const invalidate = useInvalidateModule(LEAVE_POLICIES_QUERY_MODULE);
 
   const types = useLeaveTypeCatalogue();
@@ -70,9 +71,9 @@ export function LeavePolicyFormDialog({ open, onOpenChange, record }: LeavePolic
         halfDays: t("config.halfDays"),
         wholeNumber: t("config.wholeNumber"),
         endBeforeStart: t("leavePolicies.form.endBeforeStart"),
-        chain: t("chain.invalid"),
+        chain: tChain("invalid"),
       }),
-    [t],
+    [t, tChain],
   );
   const form = useForm<LeavePolicyFormValues>({
     resolver: zodResolver(schema),
@@ -205,7 +206,7 @@ export function LeavePolicyFormDialog({ open, onOpenChange, record }: LeavePolic
         description={t("leavePolicies.form.useDefaultChainHint")}
       />
       {!useDefaultChain && (
-        <FormChainField form={form} name="approval_chain" label={t("leavePolicies.fields.chain")} />
+        <HrChainField form={form} name="approval_chain" label={t("leavePolicies.fields.chain")} />
       )}
       <FormSwitchField form={form} name="is_active" label={t("config.isActive")} />
     </FormDialogLayout>

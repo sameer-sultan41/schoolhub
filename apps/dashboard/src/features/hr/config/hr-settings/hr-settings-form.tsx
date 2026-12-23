@@ -37,7 +37,7 @@ import {
   createHrSettingsSchema,
   type HrSettingsFormValues,
 } from "@/services/modules/hr-settings/hr-settings.schema";
-import { FormChainField } from "@/features/hr/config/chain-editor/form-chain-field";
+import { HrChainField } from "@/features/hr/config/chain-editor/hr-chain-field";
 
 const settingsQueryKey = () =>
   queryKeys.detail(HR_SETTINGS_QUERY_MODULE, HR_SETTINGS_RESOURCE, HR_SETTINGS_ID);
@@ -213,7 +213,7 @@ function SettingsFormBody({
                 disabled={!canUpdate}
               />
               {!useAnyApprover && (
-                <FormChainField
+                <HrChainField
                   form={form}
                   name="default_leave_approval_chain"
                   label={t("chainSteps")}

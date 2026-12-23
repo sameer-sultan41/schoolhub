@@ -1,5 +1,6 @@
 "use client";
 
+import { useId, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import {
   Alert,
@@ -13,38 +14,51 @@ import {
 } from "@schoolhub/ui";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 
-import type { ApproverRoleRecord, ChainStepFormValue } from "@/services";
-import {
-  CHAIN_MAX_STEPS,
-  CHAIN_ROLE_KIND,
-} from "@/services/modules/leave-policies/leave-policies-constant";
 import {
   canMoveChainStep,
+  CHAIN_FIRST_ONLY_KIND,
+  CHAIN_MAX_STEPS,
+  CHAIN_ROLE_KIND,
   chainKindsAt,
-} from "@/services/modules/leave-policies/leave-policies-helper";
+  type ChainStepFormValue,
+} from "@/lib/approval-chain";
+
+/** A role a step may name, whichever module's `approver-roles` it came from. */
+export interface ChainRole {
+  id: string;
+  name: string;
+}
 
 export interface ChainEditorProps {
   value: readonly ChainStepFormValue[];
   onChange: (steps: ChainStepFormValue[]) => void;
-  /** The roles a role step may name (`approver-roles`). */
-  roles: readonly ApproverRoleRecord[];
+  /** The roles a role step may name, from the caller's own `approver-roles` endpoint. */
+  roles: readonly ChainRole[];
   /** The roles could not be read: a role step cannot be chosen. */
   rolesUnavailable?: boolean;
+  /** False where the subject has no manager: `reports_to` is not offered, and a stored one is
+   * reported on its step, never dropped. */
+  allowReportsTo: boolean;
+  /** A short note shown with an allowed `reports_to` step. */
+  reportsToNote?: ReactNode;
   disabled?: boolean;
 }
 
 /**
- * An approval chain's ordered steps. `reports_to` is offered only to the first step, and no move
- * can put it lower; a role step names a role by id. 1-5 steps, the server's own limits.
+ * An approval chain's ordered steps. `reports_to` is offered only to the first step, where the
+ * caller allows it, and no move can put it lower; a role step names a role by id. 1-5 steps, the server's own limits.
  */
 export function ChainEditor({
   value,
   onChange,
   roles,
   rolesUnavailable = false,
+  allowReportsTo,
+  reportsToNote,
   disabled = false,
 }: ChainEditorProps) {
-  const t = useTranslations("hr.chain");
+  const t = useTranslations("approvalChain");
+  const hintId = useId();
 
   const update = (index: number, step: ChainStepFormValue) => {
     onChange(value.map((current, i) => (i === index ? step : current)));
@@ -67,6 +81,11 @@ export function ChainEditor({
       <ol className="space-y-2" aria-label={t("label")}>
         {value.map((step, index) => {
           const position = index + 1;
+          const kinds = chainKindsAt(index, { allowReportsTo });
+          const isReportsTo = step.kind === CHAIN_FIRST_ONLY_KIND;
+          const isRefused = isReportsTo && !allowReportsTo;
+          const hint = isRefused ? t("reportsToNotAllowed") : isReportsTo && reportsToNote;
+          const stepHintId = `${hintId}-${String(index)}`;
           return (
             <li
               // Steps carry no id; the position is the identity the editor reorders by.
@@ -81,11 +100,22 @@ export function ChainEditor({
                   update(index, { kind: kind as ChainStepFormValue["kind"], role_id: "" });
                 }}
               >
-                <SelectTrigger className="w-full sm:w-44" aria-label={t("kindLabel", { position })}>
+                <SelectTrigger
+                  className="w-full sm:w-44"
+                  aria-label={t("kindLabel", { position })}
+                  aria-invalid={isRefused || undefined}
+                  aria-describedby={hint ? stepHintId : undefined}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {chainKindsAt(index).map((kind) => (
+                  {/* A refused stored kind stays listed, disabled, so the trigger can name it. */}
+                  {isRefused && (
+                    <SelectItem value={step.kind} disabled>
+                      {t(`kinds.${step.kind}`)}
+                    </SelectItem>
+                  )}
+                  {kinds.map((kind) => (
                     <SelectItem key={kind} value={kind}>
                       {t(`kinds.${kind}`)}
                     </SelectItem>
@@ -156,6 +186,19 @@ export function ChainEditor({
                   <Trash2 aria-hidden />
                 </Button>
               </div>
+              {hint && (
+                <p
+                  id={stepHintId}
+                  role={isRefused ? "alert" : undefined}
+                  className={
+                    isRefused
+                      ? "basis-full text-xs text-destructive"
+                      : "basis-full text-xs text-muted-foreground"
+                  }
+                >
+                  {hint}
+                </p>
+              )}
             </li>
           );
         })}
