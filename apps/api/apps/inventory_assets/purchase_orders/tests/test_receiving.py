@@ -1,20 +1,14 @@
-"""Receiving a placed order: receipts, the stock and assets they bring, closing short, history."""
+"""Receiving a placed order: receipts, and the stock and assets they bring."""
 
 from __future__ import annotations
 
 import datetime
 from decimal import Decimal
 
-from django.db import IntegrityError, ProgrammingError, connection, transaction
-from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.inventory_assets.models import (
-    Asset,
     AssetCategory,
-    PurchaseOrder,
-    PurchaseReceipt,
-    PurchaseReceiptItem,
     StockItem,
     StockItemStatus,
     Supplier,
@@ -23,9 +17,14 @@ from apps.inventory_assets.models import (
 from apps.inventory_assets.models import PurchaseOrderStatus as Status
 from apps.inventory_assets.purchase_orders.services import receiving
 from apps.inventory_assets.purchase_orders.services.approval import NOT_CANCELABLE
-from apps.inventory_assets.purchase_orders.tests.base import UPDATE, VIEW, PurchaseOrderTestCase
+from apps.inventory_assets.purchase_orders.tests.base import (
+    RECEIVE,
+    UPDATE,
+    VIEW,
+    VIEW_STOCK,
+    ReceivingTestCase,
+)
 from apps.inventory_assets.stock_movements.services import INACTIVE_ITEM, UNKNOWN_ITEM
-from apps.inventory_assets.tests.base import PURCHASE_ORDERS_URL, STOCK_ITEMS_URL
 from apps.inventory_assets.tests.factories import (
     UserFactory,
     asset_category,
@@ -33,97 +32,12 @@ from apps.inventory_assets.tests.factories import (
     campus,
     grant,
     grant_default_role,
-    order_state,
-    purchase_order,
     stock_item,
-    supplier,
 )
-from core.audit.models import AuditLog
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
-RECEIVE = "inventory.purchase-order.receive"
-VIEW_STOCK = "inventory.stock-item.view"
 IN_THE_FUTURE = "This date is in the future."
-
-
-class ReceivingTestCase(PurchaseOrderTestCase):
-    """Orders placed ten days ago on ``self.campus``."""
-
-    keys = (VIEW, UPDATE, RECEIVE, VIEW_STOCK)
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.today = self.tenant.local_date()
-        self.placed_on = self.today - datetime.timedelta(days=10)
-
-    def place(self, *lines: dict, **fields) -> PurchaseOrder:
-        """A placed order of ``lines``, or of 10 reams of paper at 2.50."""
-        values = {"status": Status.ORDERED, "campus": self.campus, "supplier": self.supplier}
-        values |= fields
-        if order_state(values["status"])["order_date"] is not None:
-            values["order_date"] = self.placed_on
-        rows = list(lines) or [{"stock_item": self.paper}]
-        return purchase_order(self.tenant, lines=rows, **values)
-
-    def laptops_line(self, **fields) -> dict:
-        line = {
-            "asset_category": self.laptops,
-            "description": "Laptop 14 inch",
-            "quantity": 3,
-            "unit_price": "1000",
-        }
-        return line | fields
-
-    def receive(self, row: PurchaseOrder, *quantities, key=None, **body):
-        """Receive ``quantities`` of the order's lines, in line order; None skips a line."""
-        lines = [
-            {"id": str(line.pk), "quantity": str(quantity)}
-            for line, quantity in zip(self.lines_of(row), quantities, strict=False)
-            if quantity is not None
-        ]
-        body = {"received_on": str(self.today), "lines": lines} | body
-        return self.send(f"{PURCHASE_ORDERS_URL}/{row.pk}:receive", body, key=key)
-
-    def received(self, row: PurchaseOrder, *quantities, **options) -> dict:
-        response = self.receive(row, *quantities, **options)
-        self.assertEqual(response.status_code, 200, response.content)
-        return response.json()["data"]
-
-    def close(self, row: PurchaseOrder, reason: str = "Discontinued"):
-        return self.change_order(row, "close", closed_short_reason=reason)
-
-    def received_so_far(self, row: PurchaseOrder) -> list[Decimal]:
-        return [line.received_quantity for line in self.lines_of(row)]
-
-    def assets_of(self, row: PurchaseOrder) -> list[Asset]:
-        with tenant_context(self.tenant.id):
-            return list(Asset.objects.filter(purchase_order=row))
-
-    def receipt_counts(self) -> tuple[int, int]:
-        with tenant_context(self.tenant.id):
-            return PurchaseReceipt.objects.count(), PurchaseReceiptItem.objects.count()
-
-    def assert_untouched(self, row: PurchaseOrder, status: str = Status.ORDERED) -> None:
-        """Nothing was received of ``row``, nor anything written for it."""
-        self.assertEqual(self.stored_order(row).status, status)
-        self.assertEqual(set(self.received_so_far(row)), {Decimal(0)})
-        self.assertEqual(self.receipt_counts(), (0, 0))
-        self.assertEqual(self.assets_of(row), [])
-        self.assertEqual(self.movements_of(self.paper), [])
-        with tenant_context(self.tenant.id):
-            self.assertFalse(AuditLog.objects.filter(action="receive").exists())
-
-    def list_of(self, url: str, **params) -> list[dict]:
-        response = self.client.get(url, params)
-        self.assertEqual(response.status_code, 200, response.content)
-        return response.json()["data"]
-
-    def receipts_url(self, row: PurchaseOrder) -> str:
-        return f"{PURCHASE_ORDERS_URL}/{row.pk}/receipts"
-
-    def history_url(self, item: StockItem) -> str:
-        return f"{STOCK_ITEMS_URL}/{item.pk}/purchase-history"
 
 
 class ReceiveTests(ReceivingTestCase):
@@ -463,39 +377,6 @@ class RetryTests(ReceivingTestCase):
         self.assertEqual(self.receipt_counts(), (1, 1))
 
 
-class CloseTests(ReceivingTestCase):
-    def test_close_needs_a_reason_and_at_least_one_receipt(self) -> None:
-        row = self.place()
-        self.assert_says(self.close(row), status=receiving.NOT_CLOSABLE)
-        self.assertEqual(self.stored_order(row).status, Status.ORDERED)
-
-        self.received(row, 8)
-        self.assertEqual(self.close(row, reason=" ").status_code, 400)
-        self.assertEqual(self.change_order(row, "close").status_code, 400)
-        self.assertEqual(self.stored_order(row).status, Status.PARTIALLY_RECEIVED)
-
-        response = self.close(row, reason="Discontinued")
-
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(response.json()["data"]["status"], "closed_short")
-        stored = self.stored_order(row)
-        self.assertEqual(
-            (stored.status, stored.closed_short_reason), (Status.CLOSED_SHORT, "Discontinued")
-        )
-        entry = self.audit_entry("close", row)
-        self.assertEqual(entry.before, {"status": "partially_received", "closed_short_reason": ""})
-        self.assertEqual(
-            entry.after, {"status": "closed_short", "closed_short_reason": "Discontinued"}
-        )
-
-    def test_only_a_partially_received_order_can_be_closed(self) -> None:
-        for status in set(Status) - {Status.PARTIALLY_RECEIVED}:
-            with self.subTest(status):
-                row = self.place(status=status)
-                self.assert_says(self.close(row), status=receiving.NOT_CLOSABLE)
-                self.assertEqual(self.stored_order(row).status, status)
-
-
 class ReceivingAccessTests(ReceivingTestCase):
     def test_default_roles(self) -> None:
         cases = (
@@ -573,188 +454,3 @@ class ReceivingAccessTests(ReceivingTestCase):
         self.assertEqual(self.client.get(self.receipts_url(row)).status_code, 200)
         self.assertEqual(self.receive(row, 1).status_code, 404)
         self.assertEqual(self.received_so_far(row), [0])
-
-
-class ReceiptListTests(ReceivingTestCase):
-    def test_receipts_are_listed_newest_first(self) -> None:
-        row = self.place()
-        yesterday = str(self.today - datetime.timedelta(days=1))
-        today = self.received(row, 1)
-        early = self.received(row, 2, received_on=yesterday)
-        late = self.received(row, 3, received_on=yesterday)
-        self.received(self.place(), 4)
-
-        self.assertEqual(self.list_of(self.receipts_url(row)), [today, late, early])
-
-    def test_an_order_without_receipts_lists_none(self) -> None:
-        self.received(self.place(), 1)
-        self.assertEqual(self.list_of(self.receipts_url(self.place())), [])
-        unknown = f"{PURCHASE_ORDERS_URL}/{self.user.pk}/receipts"
-        self.assertEqual(self.client.get(unknown).status_code, 404)
-
-    def test_the_query_count_does_not_grow_with_the_receipts(self) -> None:
-        row = self.place({"stock_item": self.paper}, self.laptops_line())
-        self.received(row, 1)
-        self.list_of(self.receipts_url(row))
-        with CaptureQueriesContext(connection) as one:
-            self.assertEqual(len(self.list_of(self.receipts_url(row))), 1)
-
-        self.received(row, 1, 1)
-        self.received(row, 1, 1)
-        with CaptureQueriesContext(connection) as three:
-            self.assertEqual(len(self.list_of(self.receipts_url(row))), 3)
-        self.assertEqual(len(three), len(one))
-
-
-class PurchaseHistoryTests(ReceivingTestCase):
-    def test_purchase_history_lists_received_lines_newest_first(self) -> None:
-        pens = stock_item(self.tenant, campus=self.campus)
-        dearer = supplier(self.tenant, name="Stationers")
-        old = self.place({"stock_item": self.paper}, {"stock_item": pens}, self.laptops_line())
-        new = self.place({"stock_item": self.paper, "unit_price": "3.00"}, supplier=dearer)
-        yesterday = str(self.today - datetime.timedelta(days=1))
-        self.received(new, 5)
-        self.received(old, 2, 7, 1, received_on=yesterday)
-        # Ordered but not received.
-        self.place()
-
-        caller = UserFactory(tenant=self.tenant)
-        grant(caller, VIEW_STOCK)
-        authenticate(self.client, caller)
-        rows = self.list_of(self.history_url(self.paper))
-
-        shown = [
-            (
-                row["received_on"],
-                row["supplier_id"],
-                row["supplier_name"],
-                Decimal(row["quantity"]),
-                Decimal(row["unit_price"]),
-                row["purchase_order_id"],
-                row["po_no"],
-            )
-            for row in rows
-        ]
-        self.assertEqual(
-            shown,
-            [
-                (str(self.today), str(dearer.pk), "Stationers", 5, 3, str(new.pk), new.po_no),
-                (
-                    yesterday,
-                    str(self.supplier.pk),
-                    "Paper House",
-                    2,
-                    Decimal("2.50"),
-                    str(old.pk),
-                    old.po_no,
-                ),
-            ],
-        )
-
-    def test_an_item_never_bought_has_an_empty_history(self) -> None:
-        self.received(self.place(), 1)
-        unused = stock_item(self.tenant, campus=self.campus)
-        self.assertEqual(self.list_of(self.history_url(unused)), [])
-        unknown = f"{STOCK_ITEMS_URL}/{self.user.pk}/purchase-history"
-        self.assertEqual(self.client.get(unknown).status_code, 404)
-
-    def test_the_query_count_does_not_grow_with_the_purchases(self) -> None:
-        self.received(self.place(), 1)
-        self.list_of(self.history_url(self.paper))
-        with CaptureQueriesContext(connection) as one:
-            self.assertEqual(len(self.list_of(self.history_url(self.paper))), 1)
-
-        for name in ("Second", "Third"):
-            self.received(self.place(supplier=supplier(self.tenant, name=name)), 1)
-        with CaptureQueriesContext(connection) as three:
-            self.assertEqual(len(self.list_of(self.history_url(self.paper))), 3)
-        self.assertEqual(len(three), len(one))
-
-
-class ReceiptTableTests(ReceivingTestCase):
-    """What the database itself refuses."""
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.row = self.place({"stock_item": self.paper}, self.laptops_line())
-        self.received(self.row, 3, key="k")
-        with tenant_context(self.tenant.id):
-            self.receipt = PurchaseReceipt.objects.get()
-            self.line = PurchaseReceiptItem.objects.get()
-
-    def test_receipts_cannot_be_updated_or_deleted(self) -> None:
-        for stored in (self.receipt, self.line):
-            rows = type(stored).objects.filter(pk=stored.pk)
-            attempts = {
-                "save": stored.save,
-                "delete": stored.delete,
-                "update": lambda rows=rows: rows.update(created_by=None),
-                "bulk delete": lambda rows=rows: rows.delete(),
-            }
-            for name, attempt in attempts.items():
-                with (
-                    self.subTest(name, table=stored._meta.db_table),
-                    tenant_context(self.tenant.id),
-                    self.assertRaises(RuntimeError),
-                ):
-                    attempt()
-
-        for statement in (
-            "UPDATE purchase_receipts SET delivery_note_no = 'Rewritten'",
-            "DELETE FROM purchase_receipts",
-            "UPDATE purchase_receipt_items SET quantity = 1",
-            "DELETE FROM purchase_receipt_items",
-        ):
-            with (
-                self.subTest(statement),
-                tenant_context(self.tenant.id),
-                self.assertRaisesRegex(ProgrammingError, "permission denied"),
-                transaction.atomic(),
-                connection.cursor() as cursor,
-            ):
-                cursor.execute(statement)
-        self.assertEqual(self.receipt_counts(), (1, 1))
-
-    def test_a_quantity_is_above_zero_and_a_line_listed_once(self) -> None:
-        paper_line, laptops_line = self.lines_of(self.row)
-        cases = (
-            ("purchase_receipt_items_quantity", laptops_line, 0),
-            ("purchase_receipt_items_quantity", laptops_line, -1),
-            ("purchase_receipt_items_line_once", paper_line, 1),
-        )
-        for constraint, line, quantity in cases:
-            with (
-                self.subTest(constraint, quantity=quantity),
-                tenant_context(self.tenant.id),
-                self.assertRaisesRegex(IntegrityError, constraint),
-                transaction.atomic(),
-            ):
-                self.add_line(line, quantity)
-        with tenant_context(self.tenant.id):
-            self.add_line(laptops_line, 1)
-        self.assertEqual(self.receipt_counts(), (1, 2))
-
-    def add_line(self, line, quantity) -> None:
-        PurchaseReceiptItem.objects.create(
-            tenant=self.tenant,
-            purchase_receipt=self.receipt,
-            purchase_order_item=line,
-            quantity=quantity,
-        )
-
-    def test_a_key_is_used_once_per_school(self) -> None:
-        fields = {
-            "tenant": self.tenant,
-            "purchase_order": self.row,
-            "received_on": self.today,
-            "received_by": self.user.pk,
-        }
-        with (
-            tenant_context(self.tenant.id),
-            self.assertRaisesRegex(IntegrityError, "purchase_receipts_key_unique"),
-            transaction.atomic(),
-        ):
-            PurchaseReceipt.objects.create(idempotency_key="k", **fields)
-        with tenant_context(self.tenant.id):
-            PurchaseReceipt.objects.create(idempotency_key="another", **fields)
-        self.assertEqual(self.receipt_counts(), (2, 1))
