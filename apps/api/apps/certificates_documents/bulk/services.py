@@ -1,7 +1,7 @@
 """Bulk generation: one draft per person, made in a background job, and bulk submit and issue.
 
 A bulk job runs after its request, so it reads the requester's keys and record scope again and
-never takes them from the job. A retried job finds the drafts it already made by `batch_job`.
+never takes them from the job. Its drafts carry it as `batch_job`, and it skips anyone who has one.
 """
 
 from __future__ import annotations
@@ -97,6 +97,14 @@ class Selection:
         return self.selector in ID_LISTS
 
 
+class GenerationStopped(Exception):
+    """A job broke after its people were known; the cause is the error. Its drafts are kept."""
+
+    def __init__(self, total: int) -> None:
+        super().__init__(total)
+        self.total = total
+
+
 def queue_generation(
     template: DocumentTemplate,
     selection: Selection,
@@ -145,8 +153,29 @@ def generate_job(job: BackgroundJob, *, actor_id: uuid.UUID) -> dict[str, Any]:
         template = _active_template(payload["document_template_id"])
         made = _made(job, template)
         chosen = _chosen_ids(selection, template, user)
+    total = len(made.union(chosen))
     waiting = [pk for pk in chosen if pk not in made]
+    try:
+        failures = _generate_each(job, template, waiting, user)
+    except Exception as exc:
+        raise GenerationStopped(total) from exc
+    return {
+        "total": total,
+        "generated": total - len(failures),
+        "failed": len(failures),
+        "failures": failures,
+    }
 
+
+def drafts_made(job: BackgroundJob) -> int:
+    with tenant_atomic(job.tenant_id):
+        return GeneratedDocument.objects.filter(batch_job=job).count()
+
+
+def _generate_each(
+    job: BackgroundJob, template: DocumentTemplate, waiting: list[uuid.UUID], user: User
+) -> list[dict[str, str]]:
+    """A draft for each person, committed one at a time; the people refused, and why."""
     failures: list[dict[str, str]] = []
     last_progress = 0
     for done, subject_id in enumerate(waiting, start=1):
@@ -162,12 +191,7 @@ def generate_job(job: BackgroundJob, *, actor_id: uuid.UUID) -> dict[str, Any]:
         last_progress = update_progress_if_due(
             job=job, done=done, total=len(waiting), last_written=last_progress
         )
-    return {
-        "total": len(made.union(chosen)),
-        "generated": len(made.union(chosen)) - len(failures),
-        "failed": len(failures),
-        "failures": failures,
-    }
+    return failures
 
 
 def bulk_submit(

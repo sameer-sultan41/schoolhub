@@ -2903,10 +2903,11 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   ([ADR-0049](decisions/0049-school-written-templates-are-untrusted-html.md)). A `:preview` still
   renders inside the request, stopped only by gunicorn's default 30-second worker timeout, which
   kills one of three workers. Move it to a job when a preview timeout appears in the logs.
-- **Restarting a bulk certificate job.** A job can safely run again, but nothing starts it again: a
-  worker killed outright leaves the job `running`. The user can send `:bulk-generate` again, which
-  makes a second draft for anyone who already has one. Add a restart, or a sweep for lost jobs,
-  in `core/jobs`, where every module needs it.
+- **Restarting a bulk certificate job.** Nothing restarts a job. One that breaks part-way fails and
+  says how many drafts it made; a worker killed outright leaves it `running` and says nothing.
+  Sending `:bulk-generate` again is a new job, which makes a second draft for anyone who already
+  has one. The code would let the same job run again without second drafts, so add a restart, or a
+  sweep for lost jobs, in `core/jobs`, where every module needs it.
 - **One notice for a bulk submission.** Submitting 100 certificates sends their approver 100
   notices, because `core.notifications` has one source record per notice. Group them when it can.
 - **An "issued" notice lost while the queue is down.** If the broker cannot be reached just after a

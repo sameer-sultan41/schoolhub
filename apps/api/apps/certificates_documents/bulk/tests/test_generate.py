@@ -1,4 +1,4 @@
-"""`:bulk-generate`: whom a job prepares for, whom it refuses, and what a retry does."""
+"""`:bulk-generate`: whom a job prepares for, whom it refuses, and what is left when it breaks."""
 
 from __future__ import annotations
 
@@ -32,7 +32,12 @@ from apps.certificates_documents.models import (
     TemplateCategory,
     TemplateStatus,
 )
-from apps.certificates_documents.tasks import BULK_GENERATE_JOB_FAILED, bulk_generate_task
+from apps.certificates_documents.tasks import (
+    BULK_GENERATE_JOB_FAILED,
+    BULK_GENERATE_JOB_STOPPED,
+    BULK_GENERATE_JOB_UNCOUNTED,
+    bulk_generate_task,
+)
 from apps.certificates_documents.tests.factories import (
     AcademicSessionFactory,
     StaffFactory,
@@ -55,6 +60,7 @@ SECTION_VIEW = "school.section.view"
 CLASS_VIEW = "school.class.view"
 DEPARTMENT_VIEW = "school.department.view"
 MARKER = "MARKER-7731"
+TASK_LOG = "apps.certificates_documents.tasks"
 
 
 class BulkGenerateTestCase(DocumentAPITestCase):
@@ -89,12 +95,6 @@ class BulkGenerateTestCase(DocumentAPITestCase):
         with tenant_context(self.tenant.id):
             job.refresh_from_db()
         return job
-
-    def run_again(self, job: BackgroundJob) -> BackgroundJob:
-        """As when the queue delivers a job whose first run was cut short."""
-        with tenant_context(self.tenant.id):
-            BackgroundJob.objects.filter(pk=job.pk).update(status=JobStatus.QUEUED)
-        return self.run_job(job)
 
     def drafts(self) -> list[GeneratedDocument]:
         with tenant_context(self.tenant.id):
@@ -268,9 +268,11 @@ class BulkGenerateTests(BulkGenerateTestCase):
         self.assertEqual(self.document_count(), 1)
 
 
-class RetryTests(BulkGenerateTestCase):
-    def test_retried_job_creates_no_second_draft(self) -> None:
-        """The first run made one draft and stopped; the second makes the other and counts both."""
+class OneDraftPerPersonTests(BulkGenerateTestCase):
+    """The skip and the unique constraint on the job and the person. Nothing restarts a job today,
+    so these tests put a draft or the job's status in place by hand."""
+
+    def test_a_person_with_a_draft_from_the_job_is_skipped_and_counted(self) -> None:
         second, template = self.enrolled(), self.template()
         job = self.queue(template, section_id=str(self.section.pk))
         self.document(template, batch_job_id=job.pk)
@@ -282,20 +284,22 @@ class RetryTests(BulkGenerateTestCase):
         self.assertEqual(self.document_count(), 2)
         self.assertEqual(self.students_with_a_draft(), {self.student.pk, second.pk})
 
-    def test_a_retry_reports_the_failures_again(self) -> None:
+    def test_a_job_put_back_in_the_queue_by_hand_gives_the_same_result(self) -> None:
         unknown = uuid.uuid4()
         job = self.run_job(
             self.queue(self.template(), student_ids=[str(self.student.pk), str(unknown)])
         )
         first = job.result
 
-        self.run_again(job)
+        with tenant_context(self.tenant.id):
+            BackgroundJob.objects.filter(pk=job.pk).update(status=JobStatus.QUEUED)
+        self.run_job(job)
 
         self.assertEqual(job.result, first)
         self.assertEqual(self.document_count(), 1)
 
-    def test_a_draft_another_run_just_made_is_not_a_failure(self) -> None:
-        """The other run commits after this one listed whom it still has to prepare for."""
+    def test_a_draft_the_constraint_refuses_is_not_a_failure(self) -> None:
+        """The draft appears after the job listed whom it still has to prepare for."""
         template = self.template()
         job = self.queue(template, student_ids=[str(self.student.pk)])
         self.document(template, batch_job_id=job.pk)
@@ -314,12 +318,69 @@ class RetryTests(BulkGenerateTestCase):
 
         generate_job.assert_not_called()
 
+
+class BrokenJobTests(BulkGenerateTestCase):
+    """A new request drafts everyone again, so a job that broke says what it had already made."""
+
+    def queue_for_three(self) -> BackgroundJob:
+        self.enrolled()
+        self.enrolled()
+        return self.queue(self.template(), section_id=str(self.section.pk))
+
+    def break_after_two(self):
+        """The third person is never reached: writing the second one's progress fails."""
+        return mock.patch.object(
+            services, "update_progress_if_due", side_effect=[0, ValueError(MARKER)]
+        )
+
+    def test_a_job_that_stops_part_way_says_how_many_it_made(self) -> None:
+        job = self.queue_for_three()
+
+        with self.break_after_two(), self.assertLogs(TASK_LOG, "ERROR") as logs:
+            self.run_job(job)
+
+        self.assertEqual((job.status, job.error), (JobStatus.FAILED, BULK_GENERATE_JOB_STOPPED))
+        self.assertEqual(job.result, {"total": 3, "generated": 2})
+        self.assertEqual(self.document_count(), 2)
+        (line,) = logs.output
+        self.assertIn("ValueError", line)
+        self.assertNotIn(MARKER, line)
+
+    def test_a_job_that_stops_before_its_first_draft_can_be_asked_for_again(self) -> None:
+        job = self.queue_for_three()
+
+        with (
+            mock.patch.object(services, "attempt", side_effect=ValueError(MARKER)),
+            self.assertLogs(TASK_LOG, "ERROR"),
+        ):
+            self.run_job(job)
+
+        self.assert_failed(job, BULK_GENERATE_JOB_FAILED)
+        self.assertIsNone(job.result)
+
+    def test_a_failed_count_hides_neither_the_error_nor_the_failure(self) -> None:
+        job = self.queue_for_three()
+
+        with (
+            self.break_after_two(),
+            mock.patch.object(services, "drafts_made", side_effect=KeyError(MARKER)),
+            self.assertLogs(TASK_LOG, "ERROR") as logs,
+        ):
+            self.run_job(job)
+
+        self.assertEqual((job.status, job.error), (JobStatus.FAILED, BULK_GENERATE_JOB_UNCOUNTED))
+        self.assertIsNone(job.result)
+        first, second = logs.output
+        self.assertIn("ValueError", first)
+        self.assertIn("KeyError", second)
+        self.assertNotIn(MARKER, first + second)
+
     def test_a_job_that_breaks_shows_a_fixed_message(self) -> None:
         job = self.queue(self.template(), student_ids=[str(self.student.pk)])
 
         with (
             mock.patch.object(services, "generate_job", side_effect=ValueError(MARKER)),
-            self.assertLogs("apps.certificates_documents.tasks", "ERROR") as logs,
+            self.assertLogs(TASK_LOG, "ERROR") as logs,
         ):
             self.run_job(job)
 

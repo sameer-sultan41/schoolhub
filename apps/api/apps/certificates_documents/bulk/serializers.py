@@ -59,7 +59,8 @@ class DocumentBulkIssueResultSerializer(serializers.Serializer):
 
 class DocumentBulkGenerateAcceptedSerializer(serializers.Serializer):
     """202: `GET /jobs/{job_id}` follows it. Its result counts the drafts made and lists each
-    person without one under `failures`, with `subject_id`, `code` and `message`."""
+    person without one under `failures`, with `subject_id`, `code` and `message`. A job that stops
+    part-way fails, and its result then holds only `total` and `generated`."""
 
     job_id = serializers.UUIDField()
     status = serializers.CharField()
