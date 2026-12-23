@@ -1,4 +1,5 @@
 import {
+  Award,
   Bolt,
   BookOpen,
   Briefcase,
@@ -28,6 +29,7 @@ import type { MenuConfig } from "@schoolhub/ui";
 import { sectionMenuItems } from "@/components/module-sections/module-sections";
 import { ACADEMICS_SECTIONS } from "@/features/academics/academics-sections";
 import { ATTENDANCE_SECTIONS } from "@/features/attendance/attendance-sections";
+import { CERTIFICATES_SECTIONS } from "@/features/certificates/certificates-sections";
 import { COMMUNICATION_SECTIONS } from "@/features/communication/communication-sections";
 import { EXAMS_SECTIONS } from "@/features/exams/exams-sections";
 import { FEES_SECTIONS } from "@/features/fees/fees-sections";
@@ -130,6 +132,13 @@ export const MENU_SIDEBAR: MenuConfig = [
     module: "fees",
     // Shared with the Fees tabs and landing, gated the same way.
     children: sectionMenuItems(FEES_SECTIONS),
+  },
+  {
+    title: "Certificates",
+    icon: Award,
+    module: "certificates",
+    // Shared with the Certificates tabs and landing, gated the same way.
+    children: sectionMenuItems(CERTIFICATES_SECTIONS),
   },
   {
     title: "Website",

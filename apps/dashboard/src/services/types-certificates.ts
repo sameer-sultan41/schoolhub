@@ -1,0 +1,18 @@
+/**
+ * The certificates module's type re-exports, behind `@/services` (re-exported by `./index`).
+ * Split from `./types` so both stay under the 400-line cap.
+ */
+
+export type {
+  CertificateApproverRole,
+  CertificateCategory,
+  CertificateMergeField,
+  CertificateSubjectType,
+  CertificateTemplate,
+  CertificateTemplateContent,
+  CertificateTemplateInput,
+  CertificateTemplatePageQuery,
+  CertificateTemplateRow,
+  CertificateTemplateStarter,
+  CertificateTemplateStatus,
+} from "./modules/certificates";

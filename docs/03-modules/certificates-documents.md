@@ -269,7 +269,19 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **A preview shows a stored signature only to a holder of `certificates.template.update`.** Anyone else with the view key gets a "Signature on file" box in its place.
 - **Audited:** create, edit, activate, supersede and deactivate.
 - **Sizes in a style are limited** (`templates/css_limits.py`): font size, line height, width, padding, borders, letter spacing and vertical shift. A save over a limit, or with a size that cannot be read, is refused with a 422 on `body_html` that names the property ([ADR-0049](../decisions/0049-school-written-templates-are-untrusted-html.md)).
-- **Not built yet:** the public check's page and the dashboard.
+- **Not built yet:** the public check's page and, in the dashboard, "Draft with AI" and the settings screen.
+
+#### Dashboard
+
+- **Code:** `apps/dashboard/src/features/certificates/` and `src/services/modules/certificates/`. The routes are `/certificates/templates`, `/certificates/templates/new` and `/certificates/templates/{id}`.
+- **The list** filters by status, category and subject, searches by name or code, and keeps all of it in the URL. A draft shows "Edit" to a holder of `certificates.template.update`; every other row shows "View".
+- **Only a draft can be edited.** Any other version is read-only and offers "Create new version". The code, category, subject and language are fixed once a template is created.
+- **A new template can start from a built-in one**, which fills the form. Nothing is saved until "Create draft".
+- **The wording is edited as HTML and never rendered in the browser.** "Preview" opens the PDF of the saved template, so with unsaved changes the button reads "Save to preview" and is disabled. Activation waits for a save too.
+- **"Insert a merge field" writes at the cursor** and declares the field. It offers the record fields for the template's subject and the manual fields the template declares.
+- **A refusal shows on the field it names**, in the server's words. One that names no field on the form shows at the top.
+- **The approval chain is the school's default or the template's own.** "Their manager" is offered for staff templates only. A template switched to another subject keeps such a step, says why it can't be used, and can't be saved until it is changed.
+- **Activation names the version it replaces**, the active one with the same code and language, or says that nothing is replaced.
 
 ### Drafts
 

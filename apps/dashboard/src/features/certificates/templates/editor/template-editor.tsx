@@ -1,0 +1,85 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import type { AuthenticatedUser } from "@schoolhub/types";
+import { Alert, Button, Card, CardContent, Form } from "@schoolhub/ui";
+
+import type { CertificateTemplate } from "@/services";
+import { StarterPicker } from "./starter-picker";
+import { TemplateFields } from "./template-fields";
+import { useTemplateForm } from "./use-template-form";
+import { useMergeFieldCatalogue } from "./use-template-options";
+import { useUploadingRows } from "./use-uploading-rows";
+
+interface TemplateEditorProps {
+  currentUser: AuthenticatedUser;
+  /** The version shown; leave out for a new template. */
+  template?: CertificateTemplate;
+  /** Whether the viewer may save: a new template, or a draft they may edit. */
+  editable: boolean;
+  onSaved: (saved: CertificateTemplate) => void;
+  /** The heading and actions above the form; some of them wait for a save. */
+  renderHeader: (state: { hasUnsavedChanges: boolean }) => ReactNode;
+}
+
+/** The template form under its heading. The caller keys it by template: the form is filled once. */
+export function TemplateEditor({
+  currentUser,
+  template,
+  editable,
+  onSaved,
+  renderHeader,
+}: TemplateEditorProps) {
+  const t = useTranslations("certificates.templates");
+  const tCommon = useTranslations("common");
+  const catalogue = useMergeFieldCatalogue(editable);
+  const mergeFields = catalogue.data ?? [];
+  const { isUploading, setRowUploading } = useUploadingRows();
+  const { form, handleSubmit, formError, isPending } = useTemplateForm({
+    template,
+    catalogue: mergeFields,
+    onSaved,
+  });
+  const { isDirty } = form.formState;
+
+  return (
+    <div className="space-y-6">
+      {renderHeader({ hasUnsavedChanges: isDirty || isUploading })}
+      <Card>
+        <CardContent className="p-6">
+          <Form {...form}>
+            <form noValidate onSubmit={handleSubmit} className="space-y-6">
+              {formError && <Alert variant="destructive">{formError}</Alert>}
+              {/* Also locked while saving: the saved version replaces what the form holds. */}
+              <fieldset disabled={!editable || isPending} className="min-w-0 space-y-8">
+                {!template && <StarterPicker form={form} />}
+                <TemplateFields
+                  currentUser={currentUser}
+                  form={form}
+                  editable={editable}
+                  isNew={!template}
+                  catalogue={mergeFields}
+                  catalogueFailed={catalogue.isError}
+                  isUploading={isUploading}
+                  onUploadingChange={setRowUploading}
+                />
+              </fieldset>
+              {editable && (
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={!isDirty || isUploading}
+                  isLoading={isPending}
+                  loadingLabel={tCommon("saving")}
+                >
+                  {t(template ? "actions.save" : "actions.createDraft")}
+                </Button>
+              )}
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

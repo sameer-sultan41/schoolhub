@@ -1,0 +1,16 @@
+import type { ModuleSection } from "@/components/module-sections/module-sections";
+import { Paths } from "@/config/paths";
+
+/**
+ * The one list of Certificates sections, in tab order: tabs, the `/certificates` landing and the
+ * sidebar's children all derive from it. The API also refuses every certificates route while
+ * `module.certificates` is off.
+ */
+export const CERTIFICATES_SECTIONS = [
+  {
+    href: Paths.CERTIFICATES_TEMPLATES,
+    labelKey: "nav.templates",
+    menuTitle: "Templates",
+    permission: "certificates.template.view",
+  },
+] as const satisfies readonly ModuleSection[];

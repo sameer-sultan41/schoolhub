@@ -1,0 +1,42 @@
+import {
+  activateTemplate,
+  createTemplate,
+  deactivateTemplate,
+  fetchActiveVersion,
+  fetchApproverRoles,
+  fetchMergeFields,
+  fetchStarters,
+  fetchTemplate,
+  fetchTemplatePage,
+  previewTemplate,
+  startNewVersion,
+  updateTemplate,
+} from "./certificates-service";
+
+export const CertificatesService = {
+  fetchTemplatePage,
+  fetchTemplate,
+  fetchActiveVersion,
+  createTemplate,
+  updateTemplate,
+  activateTemplate,
+  startNewVersion,
+  deactivateTemplate,
+  previewTemplate,
+  fetchStarters,
+  fetchMergeFields,
+  fetchApproverRoles,
+};
+export type {
+  CertificateApproverRole,
+  CertificateCategory,
+  CertificateMergeField,
+  CertificateSubjectType,
+  CertificateTemplate,
+  CertificateTemplateContent,
+  CertificateTemplateInput,
+  CertificateTemplatePageQuery,
+  CertificateTemplateRow,
+  CertificateTemplateStarter,
+  CertificateTemplateStatus,
+} from "./certificates-type";

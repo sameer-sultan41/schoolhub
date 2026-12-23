@@ -17,3 +17,7 @@ export const WEBSITE_MEDIA_MIME_TYPES = [
   "image/webp",
   "image/gif",
 ] as const;
+
+/** A signatory's scanned signature on a certificate template, and what the API accepts for it. */
+export const CERTIFICATE_SIGNATURE_PURPOSE = "certificates.signature";
+export const CERTIFICATE_SIGNATURE_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;

@@ -29,6 +29,7 @@ import { AttendanceReportsService } from "./modules/attendance-reports";
 import { AttendanceSettingsService } from "./modules/attendance-settings";
 import { AuthService } from "./modules/auth";
 import { BroadcastsService } from "./modules/broadcasts";
+import { CertificatesService } from "./modules/certificates";
 import { CurriculumService } from "./modules/curriculum";
 import { DashboardService } from "./modules/dashboard";
 import { DeliveryLogsService } from "./modules/delivery-logs";
@@ -92,11 +93,12 @@ export { ApiError } from "@schoolhub/api-client";
 /** A failed upload, by the step that failed, for the same `instanceof` checks. */
 export { FileUploadError } from "./modules/files/files-errors";
 
-/** Every module's public types live in `./types`, `./types-communication` and `./types-hr`
- * (this file stays under the 400-line cap). */
+/** Every module's public types live in `./types`, `./types-communication`, `./types-hr` and
+ * `./types-certificates` (this file stays under the 400-line cap). */
 export * from "./types";
 export * from "./types-communication";
 export * from "./types-hr";
+export * from "./types-certificates";
 
 /**
  * Every domain's API calls, aggregated behind one object. A component imports `Services`
@@ -190,4 +192,5 @@ export const Services = {
   galleryAlbums: GalleryAlbumsService,
   contactSubmissions: ContactSubmissionsService,
   customDomains: CustomDomainsService,
+  certificates: CertificatesService,
 } as const;
