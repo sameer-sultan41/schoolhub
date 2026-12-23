@@ -12,6 +12,8 @@ from apps.inventory_assets.reports.filters import InventoryReportFilters
 from core.rbac.permissions import AnyOf, RbacUser, scope_queryset
 
 CONSUMPTION_TYPES = (StockMovementType.ISSUE_OUT, StockMovementType.RETURN_IN)
+# An issue lowers the balance, so consumption is the change with its sign turned.
+NET_QUANTITY = -Sum("quantity_delta")
 
 
 def build(
@@ -38,9 +40,8 @@ def build(
             department_id=F("issued_to_staff__department_id"),
             department=F("issued_to_staff__department__name"),
         )
-        # An issue lowers the balance, so consumption is the change with its sign turned.
         .annotate(
-            total_quantity=-Sum("quantity_delta"),
+            total_quantity=NET_QUANTITY,
             total_value=-Sum(Round(F("quantity_delta") * F("unit_cost"), 2)),
         )
         .order_by(

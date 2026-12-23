@@ -2934,7 +2934,10 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **More than one document per asset.** An asset holds one photo.
 - **Outgoing webhooks for inventory events.** `inventory.stock.low`, `inventory.po-decision` and
   `inventory.asset.assigned` will be sent as notifications only.
-- **The academic calendar in the reorder insight.** `AI-INV-01` will use movement history alone.
+- **The academic calendar in the reorder insight.** `AI-INV-01` uses movement history alone.
+- **One shared `detector_enabled`.** Inventory's `features.py` holds its own copy of HR leave's check
+  that the gateway flag and a detector's flag are both on. Move it to `core/ai/features.py` once both
+  modules are on `main`.
 - **Blocking a room's removal while assets are assigned to it.** Needs a check in the timetable
   module, which owns room deletion.
 - **Moving HR's callers to the shared scope helper.** `scope_reaches_campus` in

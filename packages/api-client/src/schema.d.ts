@@ -4971,6 +4971,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/insights/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assets repaired often, or for much of what they cost
+         * @description A list of advice, behind the module's flag, the AI gateway's and the insight's own.
+         */
+        get: operations["inventory_insights_maintenance_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/insights/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock items by when they run out, with a quantity to order
+         * @description A list of advice, behind the module's flag, the AI gateway's and the insight's own.
+         */
+        get: operations["inventory_insights_reorder_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/report-exports/{job_id}/file": {
         parameters: {
             query?: never;
@@ -17448,6 +17488,31 @@ export interface components {
              */
             days_out_of_service: string;
         };
+        MaintenanceInsight: {
+            /** Format: uuid */
+            asset_id: string;
+            asset_tag: string;
+            name: string;
+            /** Format: uuid */
+            campus_id: string;
+            campus: string;
+            /** @description 3 or more repairs, or repairs above half of the purchase cost. */
+            readonly matched_rules: components["schemas"]["MatchedRulesEnum"][];
+            /** @description Repairs completed in the last 12 months. */
+            repair_count: number;
+            /**
+             * Format: decimal
+             * @description The cost of those repairs, without tax.
+             */
+            repair_cost: string;
+            /** Format: decimal */
+            purchase_cost: string | null;
+            /**
+             * Format: decimal
+             * @description Repair cost over purchase cost. Null without a purchase cost above 0.
+             */
+            repair_cost_ratio: string | null;
+        };
         /** @description `POST /ledger-entries:post-journal` — §8's hand-written journal entry. */
         ManualJournal: {
             /** Format: date */
@@ -17611,6 +17676,12 @@ export interface components {
             unlocked_rows: number;
             already_unlocked: boolean;
         };
+        /**
+         * @description * `repair_count` - Repaired often
+         *     * `repair_cost` - Repairs cost much of the purchase cost
+         * @enum {string}
+         */
+        MatchedRulesEnum: "repair_count" | "repair_cost";
         /**
          * @description `/auth/me`: the user, plus the impersonation the session runs under (ADR-0037).
          *
@@ -18689,6 +18760,17 @@ export interface components {
                 };
             };
         };
+        PaginatedMaintenanceInsightList: {
+            data?: components["schemas"]["MaintenanceInsight"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedMarksList: {
             data?: components["schemas"]["Marks"][];
             meta?: {
@@ -18907,6 +18989,17 @@ export interface components {
                     next_cursor?: string | null;
                     previous_cursor?: string | null;
                     page_size?: number;
+                };
+            };
+        };
+        PaginatedReorderInsightList: {
+            data?: components["schemas"]["ReorderInsight"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
                 };
             };
         };
@@ -22698,6 +22791,43 @@ export interface components {
          * @enum {string}
          */
         RelationshipEnum: "father" | "mother" | "grandparent" | "sibling" | "legal_guardian" | "other";
+        ReorderInsight: {
+            /** Format: uuid */
+            stock_item_id: string;
+            sku: string;
+            name: string;
+            unit: string;
+            /** Format: uuid */
+            campus_id: string;
+            campus: string;
+            /** Format: decimal */
+            current_quantity: string;
+            /** Format: decimal */
+            reorder_level: string;
+            /**
+             * Format: decimal
+             * @description Still to come on open orders. Drafts are not counted.
+             */
+            on_order: string;
+            /**
+             * Format: decimal
+             * @description Issued less returned in the last 90 days, never below 0.
+             */
+            net_use: string;
+            /** @description Days since the item's first movement, at most 90. */
+            history_days: number;
+            /** @description Under 30 days of history: the three figures after this one are null. */
+            insufficient_history: boolean;
+            /** Format: decimal */
+            average_daily_use: string | null;
+            /**
+             * Format: decimal
+             * @description Null as well for an item without use.
+             */
+            days_until_empty: string | null;
+            /** @description 30 days of use and the reorder level, less the stock and what is on order. */
+            suggested_quantity: number | null;
+        };
         ReorderItems: {
             ids: string[];
         };
@@ -33082,6 +33212,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Interview"];
+                };
+            };
+        };
+    };
+    inventory_insights_maintenance_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedMaintenanceInsightList"];
+                };
+            };
+        };
+    };
+    inventory_insights_reorder_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedReorderInsightList"];
                 };
             };
         };

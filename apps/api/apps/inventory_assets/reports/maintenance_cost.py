@@ -20,6 +20,9 @@ from core.rbac.permissions import AnyOf, RbacUser, scope_queryset
 
 Span = tuple[datetime.datetime, datetime.datetime]
 
+# Net of tax, which the report shows in its own column.
+COST_TOTAL = Sum("cost", default=ZERO)
+
 
 def build(
     *,
@@ -31,9 +34,7 @@ def build(
     now = timezone.now()
     start = filters.period_start
     end = min(filters.period_end or now, now)
-    completed: QuerySet[Any] = AssetMaintenance.objects.alive().filter(
-        filters.in_period("finished_at"), status=MaintenanceStatus.COMPLETED
-    )
+    completed = completed_in_period(filters)
     outages = _outages(start=start, end=end, now=now)
     of_asset = Q(asset=OuterRef("pk"))
     assets = list(
@@ -51,7 +52,7 @@ def build(
         .values("asset_id")
         .annotate(
             repairs=Count("pk"),
-            cost_total=Sum("cost", default=ZERO),
+            cost_total=COST_TOTAL,
             tax_total=Sum("tax_amount", default=ZERO),
         )
     }
@@ -74,6 +75,13 @@ def build(
         }
         for asset in assets
     ]
+
+
+def completed_in_period(filters: InventoryReportFilters) -> QuerySet[Any]:
+    """The maintenance that was completed in the period of ``filters``."""
+    return AssetMaintenance.objects.alive().filter(
+        filters.in_period("finished_at"), status=MaintenanceStatus.COMPLETED
+    )
 
 
 def time_covered(spans: Iterable[Span]) -> datetime.timedelta:

@@ -65,7 +65,8 @@ every role that approves or disposes, so an approver can open what they decide o
 `inventory.asset.view/create/update/assign/dispose/import`, `inventory.maintenance.*`,
 `inventory.custody.*`, `inventory.stock-item.*`, `inventory.stock-movement.*`,
 `inventory.stock-adjustment.*`, `inventory.stock-request.*`, `inventory.stock-audit.*`,
-`inventory.purchase-order.view/create/update/approve/receive` and `inventory.report.view/export`. Each other key is registered in the
+`inventory.purchase-order.view/create/update/approve/receive`, `inventory.report.view/export` and
+`inventory.insight.view`. Each other key is registered in the
 pull request that adds its first endpoint. The custody keys reach only the caller's own items, whatever scope
 the role is given. `inventory.stock-request.view` shows only the caller's own requests, also at
 `all` scope; `fulfil` and `approve` add the requests their own scope reaches.
@@ -239,12 +240,40 @@ them: it is `GET /stock-movements`.
 
 Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md).
 
-Planned: `AI-INV-01` and `AI-INV-03` are calculated from history with no model call, behind their
-`ai.*` flags. `AI-INV-02` is deferred (R2).
+`AI-INV-01` and `AI-INV-03` are built as calculations from the school's own records, with no model
+call. Both are advisory: they write nothing, send nothing and create no purchase order. Each needs
+the AI gateway flag (`ai.gateway`) and its own flag, which is off by default; otherwise the answer
+is 403 `module_disabled`. `AI-INV-02` is deferred (R2).
 
-- **`AI-INV-01` Reorder & demand prediction** — forecasts consumable demand from movement history and the academic calendar (e.g. exam-season paper spikes); proposes reorder quantities; `store_keeper` confirms every PO (human approval required).
-- **`AI-INV-02` Document extraction for procurement** — OCR extraction of supplier invoices/quotes into PO/receiving fields; all extracted values reviewed before save.
-- **`AI-INV-03` Asset anomaly insights** — flags assets with outlier maintenance cost/frequency and suggests repair-vs-replace based on cost history; advisory only.
+**`AI-INV-01` Reorder suggestions** (`ai.inventory-reorder`). One row per active stock item, the
+soonest to run out first:
+
+| Figure | How it is calculated |
+| ------ | -------------------- |
+| Net use | Issued less returned in the last 90 days of the school's calendar, today included; never below 0. Adjustments, write-offs and transfers are not use |
+| History days | Days since the item's first movement, at most 90 |
+| Average daily use | Net use divided by history days |
+| Days until empty | Current quantity divided by average daily use; not given when nothing was used |
+| On order | Ordered less received on orders that are waiting for approval, approved, placed or partly received; drafts are not counted |
+| Suggested quantity | 30 days of use plus the reorder level, less the current quantity and what is on order; never below 0, rounded up to a whole number |
+
+An item with under 30 days of history is marked `insufficient_history`, has no average, days until
+empty or suggestion, and comes last. The store keeper decides and creates every order. The academic
+calendar is not used yet, so a rise in use before exams is not foreseen.
+
+**`AI-INV-03` Repair insights** (`ai.inventory-maintenance`). The assets that match at least one
+rule, counting completed maintenance of the type `repair` that finished in the last 12 months:
+
+- `repair_count` — 3 or more repairs.
+- `repair_cost` — repairs cost more than 50% of the purchase cost. The cost is without tax, as in the
+  maintenance cost report. An asset without a purchase cost, or with 0, is judged on the count only.
+
+Each row names the rules it matched, with the repair count, the repair cost, the purchase cost and
+their ratio. Disposed and lost assets are left out. Whether to repair or replace is for the school
+to decide.
+
+**`AI-INV-02` Document extraction for procurement** — OCR extraction of supplier invoices/quotes into
+PO/receiving fields; all extracted values reviewed before save.
 
 ## 15. Database Entities
 
@@ -327,6 +356,7 @@ or route), answers 422 `idempotency_key_reused`.
 - `GET /api/v1/inventory/reports/{kind}` — with `inventory.report.view`; every kind takes `campus_id`. Also: `asset-register` takes `asset_category_id`, `status` and `holder_staff_id`; `stock-valuation` takes `as_of`; the other kinds (section 13) take `date_from` and `date_to`. A filter the kind does not take is refused with 400
 - `POST /api/v1/inventory/reports/{kind}:export` — with `inventory.report.export`; the same filters and `format` (`csv`, `xlsx`, `pdf`); 202 with a job; optional `Idempotency-Key`
 - `GET /api/v1/inventory/report-exports/{job_id}/file` — with `inventory.report.export`; a short-lived link to the finished file, for the user who asked for it; 404 for anyone else
+- `GET /api/v1/inventory/insights/reorder` · `GET /api/v1/inventory/insights/maintenance` — with `inventory.insight.view`; the rows of section 14 for the caller's campuses, paged by `page` and `page_size`; both take `campus_id`
 
 `:receive` requires an `Idempotency-Key` of up to 64 characters. A repeat answers 200 with the first
 receipt and changes nothing, also after the order was completed or closed. The same key with another
@@ -389,6 +419,7 @@ The app is `apps/api/apps/inventory_assets`, with one package per resource
 | Stock audits (`stock_audits/`) | Starting writes one line per item on the campus that is active or still holds stock; an item created later is not on the sheet. A count is compared with the balance of the moment it is **entered**, so enter each count straight after counting: stock moved between the two looks like a difference. The expected quantity shows only once an item is counted. Sending the same count again keeps the balance it was compared with; to count an item afresh, clear it first. Closing changes no balance: it requests one adjustment per difference, for counted minus expected, and another user approves each one. Items that were not counted get none, and are never taken as zero. An item with a pending adjustment has to have it decided before it is counted, because that request may explain the shortage already; one requested after the count is a separate request. **Approving both can remove one loss twice:** with 10 on record and 8 counted, someone also requests -2 for the same loss before the audit closes; approving that and the audit's own -2 leaves 6. Check an item's other pending adjustments before approving. An item deleted since the audit started cannot be given a new count. Canceling keeps the counts and requests nothing. Locks run audit, then items by id |
 | Purchase orders (`purchase_orders/`) | Drafts are in `services/drafts.py`, the steps from submission to placing or canceling in `services/approval.py`, receiving and closing short in `services/receiving.py`, the match in `services/billing.py`, the PDF in `document.py`; there is no delete. A new order takes the next number of the school's `po_no_pattern` after every check has passed, and skips numbers in use, deleted orders included. An edit locks the order and reads its status again. The audit entry of an edit holds only what changed, with the old and new lines when those did; an edit that changes nothing writes no row and no entry. Receiving sets `assets.purchase_order` and `stock_movements.purchase_order_item`, and both responses show them |
 | Reports (`reports/`) | One builder per report; `services.py` maps each kind to its builder and sums the totals, `filters.py` turns local days into moments. `GET` and the export job (`tasks.py`) call the same `build_report_rows`, so a file holds what the screen shows. The last-movement lookup in `measures.py` serves the valuation and the audit variance; `with_billing` in `purchase_orders/services/billing.py` is the one definition of received but not billed, for the match and the report. `job_files.py` finds a finished job's file for its requester, for reports and asset labels. Each report runs a fixed number of queries; only the merging of overlapping repairs is done in Python |
+| Insights (`insights/`) | `reorder.py` and `maintenance.py` add the figures of section 14 as annotations, so rows are ordered and paged in the database and a page takes a fixed number of queries. Movements and order lines are summed in a subquery each, because joining both would multiply the sums. Net use and completed maintenance come from the reports' own definitions. `detector_enabled` in `features.py` checks the gateway flag and the insight's own |
 
 `numbering.py` allocates asset tags and purchase order numbers. `references.py` resolves the
 campus and category ids that assets and stock items accept.
@@ -486,7 +517,7 @@ describe planned behaviour.
 | C | Maintenance, my items, fault reports, import, labels, daily notices | Built, not merged |
 | D | Stock items, movements, adjustments, requests, audits | Built, not merged |
 | E | Purchase orders, receipts, invoices | Built, not merged |
-| F | Reports and insights | Reports built, not merged; insights planned |
+| F | Reports and insights | Built, not merged |
 | G–I | Dashboard screens | Planned |
 
 The staff exit check ships in the first inventory PR opened after library's clearance registry

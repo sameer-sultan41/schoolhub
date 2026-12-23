@@ -10696,6 +10696,76 @@ paths:
               schema:
                 $ref: '#/components/schemas/Interview'
           description: ''
+  /api/v1/inventory/insights/maintenance:
+    get:
+      operationId: inventory_insights_maintenance_list
+      description: A list of advice, behind the module's flag, the AI gateway's and
+        the insight's own.
+      summary: Assets repaired often, or for much of what they cost
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMaintenanceInsightList'
+          description: ''
+  /api/v1/inventory/insights/reorder:
+    get:
+      operationId: inventory_insights_reorder_list
+      description: A list of advice, behind the module's flag, the AI gateway's and
+        the insight's own.
+      summary: Stock items by when they run out, with a quantity to order
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReorderInsightList'
+          description: ''
   /api/v1/inventory/report-exports/{job_id}/file:
     get:
       operationId: inventory_report_exports_file_retrieve
@@ -37657,6 +37727,58 @@ components:
       - days_out_of_service
       - name
       - tax
+    MaintenanceInsight:
+      type: object
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+        asset_tag:
+          type: string
+        name:
+          type: string
+        campus_id:
+          type: string
+          format: uuid
+        campus:
+          type: string
+        matched_rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/MatchedRulesEnum'
+          readOnly: true
+          description: 3 or more repairs, or repairs above half of the purchase cost.
+        repair_count:
+          type: integer
+          description: Repairs completed in the last 12 months.
+        repair_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          description: The cost of those repairs, without tax.
+        purchase_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          nullable: true
+        repair_cost_ratio:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+          description: Repair cost over purchase cost. Null without a purchase cost
+            above 0.
+      required:
+      - asset_id
+      - asset_tag
+      - campus
+      - campus_id
+      - matched_rules
+      - name
+      - purchase_cost
+      - repair_cost
+      - repair_cost_ratio
+      - repair_count
     ManualJournal:
       type: object
       description: '`POST /ledger-entries:post-journal` — §8''s hand-written journal
@@ -37988,6 +38110,14 @@ components:
       required:
       - already_unlocked
       - unlocked_rows
+    MatchedRulesEnum:
+      enum:
+      - repair_count
+      - repair_cost
+      type: string
+      description: |-
+        * `repair_count` - Repaired often
+        * `repair_cost` - Repairs cost much of the purchase cost
     Me:
       type: object
       description: |-
@@ -40369,6 +40499,27 @@ components:
                   nullable: true
                 page_size:
                   type: integer
+    PaginatedMaintenanceInsightList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaintenanceInsight'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedMarksList:
       type: object
       properties:
@@ -40809,6 +40960,27 @@ components:
                   type: string
                   nullable: true
                 page_size:
+                  type: integer
+    PaginatedReorderInsightList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReorderInsight'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
                   type: integer
     PaginatedReportCardList:
       type: object
@@ -48739,6 +48911,80 @@ components:
         * `sibling` - Sibling
         * `legal_guardian` - Legal guardian
         * `other` - Other
+    ReorderInsight:
+      type: object
+      properties:
+        stock_item_id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        name:
+          type: string
+        unit:
+          type: string
+        campus_id:
+          type: string
+          format: uuid
+        campus:
+          type: string
+        current_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        on_order:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          description: Still to come on open orders. Drafts are not counted.
+        net_use:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+          description: Issued less returned in the last 90 days, never below 0.
+        history_days:
+          type: integer
+          description: Days since the item's first movement, at most 90.
+        insufficient_history:
+          type: boolean
+          description: 'Under 30 days of history: the three figures after this one
+            are null.'
+        average_daily_use:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,14}(?:\.\d{0,4})?$
+          nullable: true
+        days_until_empty:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,17}(?:\.\d{0,1})?$
+          nullable: true
+          description: Null as well for an item without use.
+        suggested_quantity:
+          type: integer
+          nullable: true
+          description: 30 days of use and the reorder level, less the stock and what
+            is on order.
+      required:
+      - average_daily_use
+      - campus
+      - campus_id
+      - current_quantity
+      - days_until_empty
+      - history_days
+      - insufficient_history
+      - name
+      - net_use
+      - on_order
+      - reorder_level
+      - sku
+      - stock_item_id
+      - suggested_quantity
+      - unit
     ReorderItems:
       type: object
       properties:

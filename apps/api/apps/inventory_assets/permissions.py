@@ -149,3 +149,6 @@ registry.register(
 )
 registry.register("inventory.report.view", "View inventory reports.", REPORT_ROLES)
 registry.register("inventory.report.export", "Export inventory reports.", REPORT_ROLES)
+registry.register(
+    "inventory.insight.view", "View the reorder and maintenance insights.", STORE_ROLES
+)
