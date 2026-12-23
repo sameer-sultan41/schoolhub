@@ -1136,7 +1136,8 @@ export interface paths {
         };
         /**
          * Get a download link for an export of the issuance register
-         * @description Only the person who asked for an export gets its file, and only with the report's key.
+         * @description Only the person who asked for an export gets its file, with the report's key and for 24
+         *     hours after it was made.
          */
         get: operations["certificate_reports_issuance_exports_:download_retrieve"];
         put?: never;
@@ -1262,7 +1263,8 @@ export interface paths {
         };
         /**
          * Get a download link for an export of the pending approvals by age
-         * @description Only the person who asked for an export gets its file, and only with the report's key.
+         * @description Only the person who asked for an export gets its file, with the report's key and for 24
+         *     hours after it was made.
          */
         get: operations["certificate_reports_pending_ageing_exports_:download_retrieve"];
         put?: never;
@@ -1388,7 +1390,8 @@ export interface paths {
         };
         /**
          * Get a download link for an export of the revocation log
-         * @description Only the person who asked for an export gets its file, and only with the report's key.
+         * @description Only the person who asked for an export gets its file, with the report's key and for 24
+         *     hours after it was made.
          */
         get: operations["certificate_reports_revocations_exports_:download_retrieve"];
         put?: never;
@@ -1514,7 +1517,8 @@ export interface paths {
         };
         /**
          * Get a download link for an export of the template usage report
-         * @description Only the person who asked for an export gets its file, and only with the report's key.
+         * @description Only the person who asked for an export gets its file, with the report's key and for 24
+         *     hours after it was made.
          */
         get: operations["certificate_reports_template_usage_exports_:download_retrieve"];
         put?: never;

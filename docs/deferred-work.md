@@ -2922,3 +2922,10 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   savepoint, but the request is one transaction, so the first of 100 documents stays locked until
   the last is decided, and another decision on it waits. Move it to a job if that wait shows in the
   request times.
+- **A report export outlives a narrower scope for up to 24 hours.** The file keeps the rows its
+  requester could read when it was made. If their campus or section changes within the 24 hours it
+  can be downloaded, they can still get those rows; losing the report's key closes it at once.
+  Compare the scope at download with the scope at export if a school needs it closed sooner.
+- **Deleting old report exports from storage.** After 24 hours nobody can download an export, but
+  its stored file and its `files` row stay for good. Add a retention sweep in `core/files` that
+  deletes the files of a purpose after its period.

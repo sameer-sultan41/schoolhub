@@ -97,7 +97,8 @@ class ReportExportView(ReportAPIView):
 
 class ReportDownloadView(ReportAPIView):
     def get(self, request: Request, job_id: uuid.UUID) -> Response:
-        """Only the person who asked for an export gets its file, and only with the report's key."""
+        """Only the person who asked for an export gets its file, with the report's key and for 24
+        hours after it was made."""
         file = services.exported_file(job_id, user_id=request.user.pk, kind=self.kind)
         if file is None:
             raise NotFound(NOT_READY)

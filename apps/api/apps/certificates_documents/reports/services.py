@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import datetime
 import uuid
 from typing import Any
+
+from django.utils import timezone
 
 from apps.certificates_documents.job_requester import JobRefused, requester
 from apps.certificates_documents.reports.builders import REPORTS, ReportFilters, build_rows
@@ -18,6 +21,8 @@ from core.tenancy.context import tenant_atomic
 from core.tenancy.models import Tenant
 
 REPORT_EXPORT_JOB = "certificates.report_export"
+# The file keeps the rows its requester could read when it was made, so it closes after a day.
+DOWNLOAD_WINDOW = datetime.timedelta(hours=24)
 
 REQUESTER_GONE = "The person who asked for this report can no longer sign in."
 REQUESTER_NOT_ALLOWED = "The person who asked for this report may no longer read it."
@@ -73,9 +78,13 @@ def export_report(job: BackgroundJob, *, actor_id: uuid.UUID) -> dict[str, Any]:
 
 
 def exported_file(job_id: uuid.UUID, *, user_id: uuid.UUID, kind: str) -> File | None:
-    """The file of this person's own export of this report, once it is ready."""
+    """The file of this person's own export of this report, for `DOWNLOAD_WINDOW` once ready."""
     job = BackgroundJob.objects.filter(
-        pk=job_id, created_by=user_id, job_type=REPORT_EXPORT_JOB, payload__kind=kind
+        pk=job_id,
+        created_by=user_id,
+        job_type=REPORT_EXPORT_JOB,
+        payload__kind=kind,
+        finished_at__gt=timezone.now() - DOWNLOAD_WINDOW,
     ).first()
     file_id = (job.result or {}).get("result_file_id") if job is not None else None
     if file_id is None:

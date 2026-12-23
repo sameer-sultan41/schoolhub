@@ -2155,8 +2155,9 @@ paths:
   /api/v1/certificate-reports/issuance/exports/{job_id}:download:
     get:
       operationId: certificate_reports_issuance_exports_:download_retrieve
-      description: Only the person who asked for an export gets its file, and only
-        with the report's key.
+      description: |-
+        Only the person who asked for an export gets its file, with the report's key and for 24
+        hours after it was made.
       summary: Get a download link for an export of the issuance register
       parameters:
       - in: path
@@ -2285,8 +2286,9 @@ paths:
   /api/v1/certificate-reports/pending-ageing/exports/{job_id}:download:
     get:
       operationId: certificate_reports_pending_ageing_exports_:download_retrieve
-      description: Only the person who asked for an export gets its file, and only
-        with the report's key.
+      description: |-
+        Only the person who asked for an export gets its file, with the report's key and for 24
+        hours after it was made.
       summary: Get a download link for an export of the pending approvals by age
       parameters:
       - in: path
@@ -2429,8 +2431,9 @@ paths:
   /api/v1/certificate-reports/revocations/exports/{job_id}:download:
     get:
       operationId: certificate_reports_revocations_exports_:download_retrieve
-      description: Only the person who asked for an export gets its file, and only
-        with the report's key.
+      description: |-
+        Only the person who asked for an export gets its file, with the report's key and for 24
+        hours after it was made.
       summary: Get a download link for an export of the revocation log
       parameters:
       - in: path
@@ -2574,8 +2577,9 @@ paths:
   /api/v1/certificate-reports/template-usage/exports/{job_id}:download:
     get:
       operationId: certificate_reports_template_usage_exports_:download_retrieve
-      description: Only the person who asked for an export gets its file, and only
-        with the report's key.
+      description: |-
+        Only the person who asked for an export gets its file, with the report's key and for 24
+        hours after it was made.
       summary: Get a download link for an export of the template usage report
       parameters:
       - in: path

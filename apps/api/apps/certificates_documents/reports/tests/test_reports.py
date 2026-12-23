@@ -8,6 +8,7 @@ from unittest import mock
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from apps.certificates_documents.approvals.eligibility import APPROVE_KEY
 from apps.certificates_documents.approvals.tests.base import (
@@ -648,6 +649,22 @@ class DownloadTests(ReportTestCase):
 
         self.assertEqual(self.download(client=self.bearer_client(colleague)).status_code, 404)
         self.assertEqual(self.download(report=ISSUANCE).status_code, 404)
+
+    def test_the_file_closes_a_day_after_it_was_made(self) -> None:
+        self.run_export(self.job)
+        minute = datetime.timedelta(minutes=1)
+
+        for age, expected in (
+            (services.DOWNLOAD_WINDOW - minute, 200),
+            (services.DOWNLOAD_WINDOW + minute, 404),
+        ):
+            with self.subTest(age=age):
+                with tenant_context(self.tenant.id):
+                    BackgroundJob.objects.filter(pk=self.job.pk).update(
+                        finished_at=timezone.now() - age
+                    )
+
+                self.assertEqual(self.download().status_code, expected)
 
     def test_the_general_files_route_does_not_serve_the_file(self) -> None:
         self.run_export(self.job)
