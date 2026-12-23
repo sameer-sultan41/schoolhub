@@ -2967,3 +2967,9 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Suppliers in the asset import.** The file has no supplier column; the supplier is chosen on the
   asset afterwards.
 - **Removing the "Store - Admin" demo menu.** It goes when the inventory screens replace it.
+- **Typed report totals.** `meta.totals` has no type in the contract, for these reports as for the
+  admissions ones. Type it for all report modules together.
+- **The reorder insight on a large school.** It sorts by calculated values before it takes a page, so
+  the figures of every active item are worked out for each request. Measure it with a large catalog.
+- **Negative numbers in the platform export.** `apps/platform_admin/export/services.py` still puts an
+  apostrophe before a negative number. `core/exports` leaves numbers as they are.
