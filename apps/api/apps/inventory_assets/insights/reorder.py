@@ -30,7 +30,7 @@ from django.db.models.functions import (
     TruncDate,
 )
 
-from apps.inventory_assets.insights.expressions import decimal_output, per_row
+from apps.inventory_assets.expressions import decimal_output, per_row, zero
 from apps.inventory_assets.models import (
     OPEN_STATUSES,
     PurchaseOrderItem,
@@ -40,7 +40,6 @@ from apps.inventory_assets.models import (
 )
 from apps.inventory_assets.reports.consumption import CONSUMPTION_TYPES, NET_QUANTITY
 from apps.inventory_assets.reports.filters import InventoryReportFilters
-from core.money import ZERO
 
 USE_WINDOW_DAYS = 90
 MIN_HISTORY_DAYS = 30
@@ -69,13 +68,13 @@ def with_reorder_figures(
         .annotate(
             first_moved_at=per_row(movements, "stock_item", Min("moved_at")),
             net_use=Greatest(
-                Coalesce(per_row(used, "stock_item", NET_QUANTITY), _zero()),
-                _zero(),
+                Coalesce(per_row(used, "stock_item", NET_QUANTITY), zero()),
+                zero(),
                 output_field=decimal_output(),
             ),
             on_order=Coalesce(
                 per_row(open_lines, "stock_item", Sum(F("quantity") - F("received_quantity"))),
-                _zero(),
+                zero(),
                 output_field=decimal_output(),
             ),
         )
@@ -95,7 +94,7 @@ def with_reorder_figures(
         .annotate(
             average_daily_use=_when(known, F("net_use") / F("history_days")),
             days_until_empty=_when(
-                known, F("current_quantity") * F("history_days") / NullIf(F("net_use"), _zero())
+                known, F("current_quantity") * F("history_days") / NullIf(F("net_use"), zero())
             ),
             suggested_quantity=_when(
                 known,
@@ -105,7 +104,7 @@ def with_reorder_figures(
                         + F("reorder_level")
                         - F("current_quantity")
                         - F("on_order"),
-                        _zero(),
+                        zero(),
                         output_field=decimal_output(),
                     )
                 ),
@@ -124,7 +123,3 @@ def _days_since(field: str, today: datetime.date, window: InventoryReportFilters
 
 def _when(condition: Q, value: Any) -> Case:
     return Case(When(condition, then=value), output_field=decimal_output())
-
-
-def _zero() -> Value:
-    return Value(ZERO, output_field=decimal_output())

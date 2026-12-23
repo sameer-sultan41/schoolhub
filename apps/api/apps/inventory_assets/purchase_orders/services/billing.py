@@ -5,9 +5,10 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any, NamedTuple
 
-from django.db.models import DecimalField, F, OuterRef, QuerySet, Subquery, Sum, Value
+from django.db.models import F, OuterRef, QuerySet, Sum
 from django.db.models.functions import Coalesce, Greatest, Round
 
+from apps.inventory_assets.expressions import decimal_output, per_row, zero
 from apps.inventory_assets.models import PurchaseInvoice, PurchaseOrder, PurchaseOrderItem
 from core.money import ZERO
 
@@ -40,7 +41,7 @@ def with_billing(orders: QuerySet[Any]) -> QuerySet[Any]:
         billed_tax=_order_total(invoices, F("tax_amount")),
     ).annotate(
         received_not_billed=Greatest(
-            F("received_value") - F("billed_value"), _zero(), output_field=_money()
+            F("received_value") - F("billed_value"), zero(), output_field=decimal_output()
         )
     )
 
@@ -71,14 +72,5 @@ def received_value(order: PurchaseOrder) -> Decimal:
 
 
 def _order_total(rows: QuerySet[Any], amount: Any) -> Coalesce:
-    # `order_by()` drops the default ordering, which would split the group.
-    totals = rows.order_by().values("purchase_order").annotate(total=Sum(amount)).values("total")
-    return Coalesce(Subquery(totals), _zero(), output_field=_money())
-
-
-def _money() -> DecimalField:
-    return DecimalField(max_digits=18, decimal_places=2)
-
-
-def _zero() -> Value:
-    return Value(ZERO, output_field=_money())
+    total = per_row(rows, "purchase_order", Sum(amount))
+    return Coalesce(total, zero(), output_field=decimal_output())

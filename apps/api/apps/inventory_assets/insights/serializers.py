@@ -5,7 +5,17 @@ from __future__ import annotations
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from apps.inventory_assets.insights.maintenance import MaintenanceRule, matched_rules
+from apps.inventory_assets.insights.maintenance import (
+    MIN_REPAIRS,
+    REPAIR_WINDOW_MONTHS,
+    MaintenanceRule,
+    matched_rules,
+)
+from apps.inventory_assets.insights.reorder import (
+    MIN_HISTORY_DAYS,
+    SUPPLY_DAYS,
+    USE_WINDOW_DAYS,
+)
 
 
 def _amount(*, decimal_places: int = 2, **kwargs) -> serializers.DecimalField:
@@ -23,12 +33,16 @@ class ReorderInsightSerializer(serializers.Serializer):
     current_quantity = _amount()
     reorder_level = _amount()
     on_order = _amount(help_text="Still to come on open orders. Drafts are not counted.")
-    net_use = _amount(help_text="Issued less returned in the last 90 days, never below 0.")
+    net_use = _amount(
+        help_text=f"Issued less returned in the last {USE_WINDOW_DAYS} days, never below 0."
+    )
     history_days = serializers.IntegerField(
-        help_text="Days since the item's first movement, at most 90."
+        help_text=f"Days since the item's first movement, at most {USE_WINDOW_DAYS}."
     )
     insufficient_history = serializers.BooleanField(
-        help_text="Under 30 days of history: the three figures after this one are null."
+        help_text=(
+            f"Under {MIN_HISTORY_DAYS} days of history: the three figures after this one are null."
+        )
     )
     average_daily_use = _amount(decimal_places=4, allow_null=True)
     days_until_empty = _amount(
@@ -36,7 +50,9 @@ class ReorderInsightSerializer(serializers.Serializer):
     )
     suggested_quantity = serializers.IntegerField(
         allow_null=True,
-        help_text="30 days of use and the reorder level, less the stock and what is on order.",
+        help_text=(
+            f"{SUPPLY_DAYS} days of use and the reorder level, less the stock and what is on order."
+        ),
     )
 
 
@@ -47,9 +63,11 @@ class MaintenanceInsightSerializer(serializers.Serializer):
     campus_id = serializers.UUIDField()
     campus = serializers.CharField(source="campus.name")
     matched_rules = serializers.SerializerMethodField(
-        help_text="3 or more repairs, or repairs above half of the purchase cost."
+        help_text=f"{MIN_REPAIRS} or more repairs, or repairs above half of the purchase cost."
     )
-    repair_count = serializers.IntegerField(help_text="Repairs completed in the last 12 months.")
+    repair_count = serializers.IntegerField(
+        help_text=f"Repairs completed in the last {REPAIR_WINDOW_MONTHS} months."
+    )
     repair_cost = _amount(help_text="The cost of those repairs, without tax.")
     purchase_cost = _amount(allow_null=True)
     repair_cost_ratio = _amount(

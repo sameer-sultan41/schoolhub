@@ -21,7 +21,7 @@ from django.db.models import (
 )
 from django.db.models.functions import Coalesce, NullIf
 
-from apps.inventory_assets.insights.expressions import decimal_output, per_row
+from apps.inventory_assets.expressions import decimal_output, per_row
 from apps.inventory_assets.models import GONE_ASSET_STATUSES, Asset, MaintenanceType
 from apps.inventory_assets.reports.filters import InventoryReportFilters
 from apps.inventory_assets.reports.maintenance_cost import COST_TOTAL, completed_in_period

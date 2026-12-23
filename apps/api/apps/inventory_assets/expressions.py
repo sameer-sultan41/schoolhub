@@ -1,10 +1,12 @@
-"""Query expressions both insights use."""
+"""Query expressions the insights and the order billing share."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from django.db.models import DecimalField, QuerySet, Subquery
+from django.db.models import DecimalField, QuerySet, Subquery, Value
+
+from core.money import ZERO
 
 
 def per_row(rows: QuerySet[Any], column: str, figure: Any) -> Subquery:
@@ -15,3 +17,7 @@ def per_row(rows: QuerySet[Any], column: str, figure: Any) -> Subquery:
 
 def decimal_output() -> DecimalField:
     return DecimalField(max_digits=18, decimal_places=2)
+
+
+def zero() -> Value:
+    return Value(ZERO, output_field=decimal_output())

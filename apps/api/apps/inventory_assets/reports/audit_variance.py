@@ -42,7 +42,7 @@ def build(
     )
     rows = []
     for count in counts:
-        variance = count.counted_quantity - count.expected_quantity
+        variance = count.variance
         cost = count.cost_then
         rows.append(
             {
@@ -56,7 +56,9 @@ def build(
                 "counted_quantity": count.counted_quantity,
                 "variance": variance,
                 "unit_cost": cost,
-                "variance_value": None if cost is None else quantize_money(variance * cost),
+                "variance_value": (
+                    None if variance is None or cost is None else quantize_money(variance * cost)
+                ),
             }
         )
     return rows
