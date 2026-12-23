@@ -195,6 +195,26 @@ class ReorderInsightTests(InsightTestCase):
         # The order holds across pages, so the database sorts and not the page.
         self.assertEqual(self.names(page_size=2, page=2), expected[2:4])
 
+    def test_an_item_with_nothing_in_stock_is_empty_now(self) -> None:
+        stock_item(self.tenant, campus=self.campus, name="A new item")
+        self.stocked_item(5, name="Unused")
+        moved(self.stocked_item(95, name="Soon"), "issue_out", 90, at=utc(5, 1))
+        written_off = self.stocked_item(5, name="Written off")
+        moved(written_off, "adjustment", 5, at=utc(5, 2), increase=False, reason="Miscounted")
+
+        rows = self.rows(REORDER)
+
+        # Neither "Written off" nor "A new item" has stock or use; only the first has a history.
+        self.assertEqual(
+            [(row["name"], row["net_use"], row["days_until_empty"]) for row in rows],
+            [
+                ("Written off", "0.00", "0.0"),
+                ("Soon", "90.00", "5.0"),
+                ("Unused", "0.00", None),
+                ("A new item", "0.00", None),
+            ],
+        )
+
     def test_insight_creates_no_purchase_order(self) -> None:
         item = self.stocked_item(100, reorder_level=5)
         moved(item, "issue_out", 90, at=utc(5, 10))

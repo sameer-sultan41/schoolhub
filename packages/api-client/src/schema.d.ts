@@ -22822,7 +22822,7 @@ export interface components {
             average_daily_use: string | null;
             /**
              * Format: decimal
-             * @description Null as well for an item without use.
+             * @description 0 with nothing in stock. Null as well for an item in stock without use.
              */
             days_until_empty: string | null;
             /** @description 30 days of use and the reorder level, less the stock and what is on order. */

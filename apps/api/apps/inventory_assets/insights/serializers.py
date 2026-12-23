@@ -46,7 +46,9 @@ class ReorderInsightSerializer(serializers.Serializer):
     )
     average_daily_use = _amount(decimal_places=4, allow_null=True)
     days_until_empty = _amount(
-        decimal_places=1, allow_null=True, help_text="Null as well for an item without use."
+        decimal_places=1,
+        allow_null=True,
+        help_text="0 with nothing in stock. Null as well for an item in stock without use.",
     )
     suggested_quantity = serializers.IntegerField(
         allow_null=True,

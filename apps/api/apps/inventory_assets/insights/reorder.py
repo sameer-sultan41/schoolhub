@@ -93,8 +93,13 @@ def with_reorder_figures(
         # Each multiplies before it divides, so a whole result stays exact.
         .annotate(
             average_daily_use=_when(known, F("net_use") / F("history_days")),
-            days_until_empty=_when(
-                known, F("current_quantity") * F("history_days") / NullIf(F("net_use"), zero())
+            days_until_empty=Case(
+                When(known & Q(current_quantity=0), then=zero()),
+                When(
+                    known,
+                    then=F("current_quantity") * F("history_days") / NullIf(F("net_use"), zero()),
+                ),
+                output_field=decimal_output(),
             ),
             suggested_quantity=_when(
                 known,

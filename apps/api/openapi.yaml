@@ -49026,7 +49026,8 @@ components:
           format: decimal
           pattern: ^-?\d{0,17}(?:\.\d{0,1})?$
           nullable: true
-          description: Null as well for an item without use.
+          description: 0 with nothing in stock. Null as well for an item in stock
+            without use.
         suggested_quantity:
           type: integer
           nullable: true

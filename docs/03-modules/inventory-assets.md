@@ -254,7 +254,7 @@ soonest to run out first:
 | Net use | Issued less returned in the last 90 days of the school's calendar, today included; never below 0. Adjustments, write-offs and transfers are not use |
 | History days | Days since the item's first movement, at most 90 |
 | Average daily use | Net use divided by history days |
-| Days until empty | Current quantity divided by average daily use; not given when nothing was used |
+| Days until empty | Current quantity divided by average daily use; 0 when nothing is in stock, and not given for an item in stock that was not used |
 | On order | Ordered less received on orders that are waiting for approval, approved, placed or partly received; drafts are not counted |
 | Suggested quantity | 30 days of use plus the reorder level, less the current quantity and what is on order; never below 0, rounded up to a whole number |
 
