@@ -21,6 +21,8 @@ from apps.attendance.models import (
     LeaveRequest,
     LeaveStatus,
     RequesterType,
+    StaffAttendance,
+    StaffAttendanceStatus,
 )
 from apps.hr_leave.tests.base import HrAPITestCase
 from apps.hr_leave.tests.factories import (
@@ -44,6 +46,7 @@ LEAVE_TYPES = "/api/v1/leave-types"
 LEAVE_POLICIES = "/api/v1/leave-policies"
 LEAVE_BALANCES = "/api/v1/leave-balances"
 STAFF_LEAVE_REQUESTS = "/api/v1/staff-leave-requests"
+LOP_SUMMARY = "/api/v1/lop-summary"
 
 
 class HrCrossTenantTestCase(HrAPITestCase):
@@ -381,3 +384,130 @@ class StaffLeaveRequestCrossTenantTests(HrCrossTenantTestCase):
 
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIn(field, self.field_errors(response))
+
+
+class LopSummaryCrossTenantTests(HrCrossTenantTestCase):
+    def test_lop_summary_cross_tenant_404(self) -> None:
+        """`/lop-summary` has no path id to 404 on, so this asserts isolation: another school's
+        approved unpaid leave in the range, even naming its campus, is never listed."""
+        with tenant_context(self.other.id):
+            campus = CampusFactory(tenant=self.other)
+            staff = StaffFactory(tenant=self.other, campus=campus)
+            unpaid = LeaveTypeFactory(tenant=self.other, is_paid=False)
+            LeaveRequest.objects.create(
+                tenant=self.other,
+                requester_type=RequesterType.STAFF,
+                staff=staff,
+                leave_type=unpaid,
+                start_date=datetime.date(2026, 1, 5),
+                end_date=datetime.date(2026, 1, 9),
+                days_count=Decimal("5.0"),
+                reason="Theirs.",
+                submitted_by=uuid.uuid4(),
+                status=LeaveStatus.APPROVED,
+            )
+        january = {"start_date": "2026-01-01", "end_date": "2026-01-31"}
+
+        for params in (january, {**january, "campus": str(campus.pk)}):
+            with self.subTest(params=params):
+                response = self.client.get(LOP_SUMMARY, params)
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+                self.assertEqual(response.json()["data"], [])
+
+
+class StaffHistoryCrossTenantTests(HrCrossTenantTestCase):
+    def test_staff_history_cross_tenant_404(self) -> None:
+        self.allow("staff.staff.view")
+        with tenant_context(self.other.id):
+            staff = StaffFactory(tenant=self.other, campus=CampusFactory(tenant=self.other))
+
+        response = self.client.get(f"/api/v1/staff/{staff.pk}/history")
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(
+            self.client.get(f"/api/v1/staff/{self.staff.pk}/history").status_code,
+            status.HTTP_200_OK,
+        )
+
+
+class HrReportsCrossTenantTests(HrCrossTenantTestCase):
+    def other_school_staff(self):
+        """Another school's staff member with a balance, approved leave and an uninformed
+        absence in January."""
+        with tenant_context(self.other.id):
+            campus = CampusFactory(tenant=self.other)
+            staff = StaffFactory(tenant=self.other, campus=campus)
+            LeaveBalanceFactory(
+                tenant=self.other,
+                staff=staff,
+                leave_type=self.other_type,
+                leave_policy=self.other_policy,
+                period_start=datetime.date(2025, 7, 1),
+                period_end=datetime.date(2026, 6, 30),
+            )
+            LeaveRequest.objects.create(
+                tenant=self.other,
+                requester_type=RequesterType.STAFF,
+                staff=staff,
+                leave_type=self.other_type,
+                start_date=datetime.date(2026, 1, 5),
+                end_date=datetime.date(2026, 1, 9),
+                days_count=Decimal("5.0"),
+                reason="Theirs.",
+                submitted_by=uuid.uuid4(),
+                status=LeaveStatus.APPROVED,
+            )
+            StaffAttendance.objects.create(
+                tenant=self.other,
+                staff=staff,
+                attendance_date=datetime.date(2026, 1, 12),
+                status=StaffAttendanceStatus.ABSENT,
+                marked_by=uuid.uuid4(),
+            )
+        return campus, staff
+
+    def test_hr_reports_cross_tenant_404(self) -> None:
+        """No report lists another school's rows, even naming its campus or leave type, and
+        its staff member's history is a 404."""
+        campus, staff = self.other_school_staff()
+        january = {"start_date": "2026-01-01", "end_date": "2026-01-31"}
+        kinds = (
+            "leave-balance",
+            "leave-register",
+            "absence-calendar",
+            "attendance-exceptions",
+            "lop",
+        )
+        for kind in kinds:
+            for params in (
+                january,
+                {**january, "campus": str(campus.pk), "leave_type": str(self.other_type.pk)},
+            ):
+                with self.subTest(kind=kind, params=params):
+                    response = self.client.get(f"/api/v1/hr-reports/{kind}", params)
+
+                    self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+                    self.assertEqual(response.json()["data"], [])
+
+        self.allow("staff.staff.view")
+        response = self.client.get("/api/v1/hr-reports/staff-history", {"staff": str(staff.pk)})
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_hr_report_export_cross_tenant_404(self) -> None:
+        """A staff-history export naming another school's staff member is a 404 at the request,
+        as the read is: no job is queued, so no file of their timeline is ever written."""
+        from core.jobs.models import BackgroundJob
+
+        _, staff = self.other_school_staff()
+        self.allow("staff.staff.view")
+
+        response = self.client.post(
+            "/api/v1/hr-reports/staff-history:export", {"staff": str(staff.pk)}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        with tenant_context(self.tenant.id):
+            self.assertFalse(
+                BackgroundJob.objects.filter(job_type="hr-leave.report-export").exists()
+            )

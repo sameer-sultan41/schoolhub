@@ -100,7 +100,7 @@ flowchart TD
 
 ### 7.3 Payroll integration (leave → deductions)
 
-For each payroll period, fees-finance requests the LOP summary: approved unpaid-leave days + absence days HR has marked as LOP, per staff member. The figure is frozen when the payroll run is processed; later corrections flow into the next period as adjustments. See [`fees-finance.md`](fees-finance.md) §7.4.
+For each payroll period, fees-finance requests the LOP summary (`/lop-summary` for the period's dates): approved unpaid-leave days per staff member. HR turns an uninformed absence into LOP by filing an unpaid request on the person's behalf. The figure is frozen when the payroll run is processed; later corrections flow into the next period as adjustments. See [`fees-finance.md`](fees-finance.md) §7.4.
 
 ## 8. User Journeys
 
@@ -137,8 +137,8 @@ For each payroll period, fees-finance requests the LOP summary: approved unpaid-
 | Leave request submitted | current-step approver | in-app, email | `hr.leave-submitted` |
 | Approval step decided / final decision | requester (+ HR on final) | in-app, email, push | `hr.leave-decided` |
 | Current step has no one who may decide it | `hr.leave-request.manage` holders reaching the campus (not the subject or submitter) | in-app, email | `hr.leave-unassigned` |
-| Request pending > N days (escalation) | approver, `hr_staff` | in-app, email | `hr.leave-escalation` |
-| Leave starting today (coverage notice) | reporting head, `school_admin` | in-app | `hr.leave-coverage` |
+| Request pending > N days (escalation) | approver, HR (`hr.leave-request.manage` holders whose scope reaches the subject's campus) | in-app, email | `hr.leave-escalation` |
+| Leave starting today (coverage notice) | reporting head, HR (`hr.leave-request.manage` holders whose scope reaches the subject's campus) | in-app | `hr.leave-coverage` |
 | LOP applied for period | affected staff, `hr_staff` | in-app, email | `hr.lop-notice` |
 | Balance carry-forward completed | `hr_staff` | in-app | `hr.year-close` |
 
@@ -151,7 +151,7 @@ Filters: campus, department, designation, leave type, period; exports CSV/XLSX/P
 1. **Leave balance report** — entitled/used/remaining per staff and type.
 2. **Leave register** — all requests with status, approvers, and durations.
 3. **Absence calendar / who-is-out** — daily and weekly views.
-4. **Attendance exception report** — late arrivals, early departures, uninformed absences (data from the attendance module).
+4. **Attendance exception report** — late arrivals, early departures, uninformed absences (data from the attendance module). An **uninformed absence** is a day marked `absent` with no pending or approved leave request covering it.
 5. **LOP / payroll input report** — per payroll period, reconciled against payslips.
 6. **Staff history extract** — per employee timeline for audits and references.
 
@@ -203,8 +203,10 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
   - `POST /staff-leave-requests/{id}:cancel` — key `.update`; the requester, or a `.manage` holder over the row.
   - `POST /staff-leave-requests/{id}:reassign` (`{assignee_user_id, reason}`) · `:decide-as-admin` (`{approve, note}`) · `:revoke` (`{reason}`, an approved request only — a pending one is cancelled instead (422); audited with before and after) — key `.manage`.
   - `GET /staff-leave-requests/{id}/approvals` — step history · `GET /staff-leave-requests/{id}/attachment:download`
-- `GET /api/v1/payroll-periods/{period}/lop-summary` — payroll input (read by fees-finance; permission `hr.report.view`)
-- `GET /api/v1/staff/{id}/history` — staff history timeline
+- `GET /api/v1/lop-summary?start_date=&end_date=&campus=` — payroll input (read by fees-finance; permission `hr.report.view`, scoped by the staff member's campus). Replaces the earlier `/payroll-periods/{period}/lop-summary`: payroll runs are shaped by `period_start`/`period_end` and an optional campus, not by a period id. One row per staff member: `staff_id`, `employee_number`, `full_name`, `unpaid_days` (approved unpaid-type working days inside the range; a half day counts 0.5) and `request_ids`. A range longer than 62 days or ending before it starts is a 400
+- `GET /api/v1/staff/{id}/history` — staff history timeline, oldest first; key `hr.staff-history.view`, and the staff row must also be readable under `staff.staff.view` (404 otherwise). Each event is `{kind, date, detail}` with `kind` one of `joined`, `designation_changed`, `department_changed`, `qualification_added`, `document_added`, `leave_approved`, `attendance_month` (the last 12 months) or `exited`
+- `GET /api/v1/hr-reports/{kind}?start_date=&end_date=&campus=&department=&designation=&leave_type=` — §13's reports, `kind` one of `leave-balance`, `leave-register`, `absence-calendar` (`view=daily|weekly`), `attendance-exceptions`, `lop` and `staff-history` (`staff=` required; dates optional, both or neither). Key `hr.report.view`, scoped by that key's role scope on the staff record. `{data, meta: {kind, row_count}}`, each row carrying its `kind`; over 2000 rows it answers 202 and a CSV job under the same key instead. The range is at most 366 days (62 for `lop`); an unknown `kind` is a 404
+- `POST /api/v1/hr-reports/{kind}:export` — the same filters in a JSON body, plus `format` (`csv`, `xlsx` or `pdf`, default `csv`); key `hr.report.export`; **202 + job**, whose result is `{result_file_id, rows, format}`. A `staff-history` export whose subject the caller could not read is a 404 at the request, before any job
 - Year close runs as a background job (202 + job resource), and a daily sweep catches up any ended, unclosed year (§7.2).
 
 ## 17. Integration Requirements
@@ -273,3 +275,21 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - **Cover.** Approval asks timetable for cover from today on, linked by `leave_request_id`; cancelling or revoking an approved request withdraws the open proposals (`attendance.md` §20).
 - **Notices.** `hr.leave-submitted` goes to whoever may decide the current step, each time a step becomes current. `hr.leave-decided` goes to the requester when an intermediate step is approved ("approved at step 1 of 2"), and on the final decision to the requester and the `.manage` holders whose scope reaches the person's campus.
 - **Attachments.** A request may attach only a file its filer uploaded (on behalf, the HR filer's own upload) under the staff purpose `hr.leave-attachment` (`hr_leave/uploads.py`, module-gated, not portal-uploadable), so no one can attach, and then download, a colleague's document. The purpose is not attendance's: the student endpoint accepts any staff upload of its own purpose, so a shared purpose would let a staff document be attached to a student request.
+
+### Built (PR C: reminders, LOP, history and reports)
+
+`apps/api/apps/hr_leave/reminders.py` (read-only over the leave tables; the only write is the notification), `lop/`, `staff_history/` and `reports/` (all read-only).
+
+- **Escalation** (`hr.leave-escalation`, in-app and email). A pending staff request whose current step has waited a positive multiple of `escalation_days` (`hr_settings()`, default 3) is escalated: day 3, 6, 9, never 4. The wait counts from the previous step's decision date, else the request's creation date. Recipients are the step's eligible users (`steps.eligible_user_ids`, the same rule as the queue) plus HR: the holders of `hr.leave-request.manage` whose scope reaches the subject's campus (`hr_recipients`, as for decision notices). Never the subject or the submitter.
+- **Coverage** (`hr.leave-coverage`, in-app). On the day an approved staff request starts, the subject's `reports_to` user (when active) and HR (the same `hr_recipients` rule) are told once; a repeat run sends nothing.
+- **Schedule.** `remind_pending_leave` (05:00 UTC) and `notify_leave_coverage` (05:10 UTC) are daily beat sweeps through `for_each_tenant`, skipping a school unless both `module.hr` and `module.attendance` are on (the pair every hr route needs). Both are idempotent: an escalation notice is keyed on the step and the wait (day 6 still follows day 3), and a coverage notice on the request, so a redelivered or re-run sweep sends nothing twice. A day the beat misses is not caught up, and coverage is not sent for a request approved after the 05:10 UTC run on its start day. "Today" and the day a step became current are the school's dates, in its timezone, but the run times are fixed in UTC for every school (per-school run times are in `docs/deferred-work.md`). Each notice runs in its own savepoint: one that fails is rolled back and logged with the request and tenant ids, and the sweep goes on.
+- **LOP summary** (`lop/`, `GET /lop-summary`). Approved requests of an unpaid type (`is_paid = false`) overlapping the range, counted per staff member. Only the working days inside the range count: a request from 30 January to 2 February gives two days to January and two to February. The days come from `attendance.services.leave_days_inside`, which shares `leave_days_between`'s calendar and half-day rule and reads the settings once for the whole report. The range is at most `MAX_LOP_RANGE_DAYS` (62) days. Freezing the figure at payroll run is deferred with payroll.
+- **Staff history** (`staff_history/`, `GET /staff/{id}/history`). A discriminated union per ADR-0022. Designation and department changes come from the `update` audit rows of `PATCH /staff/{id}` (their `*_id` and `*_name` before and after), so a change made before auditing, or outside that endpoint, is not shown. Qualification and document events appear only when the caller also holds `staff.qualification.view` or `staff.document.view` for that staff member. The timeline makes five queries whatever the number of events. Qualification and document events also need `module.staff` on: with it off, staff-management answers 403 `module_disabled` for both, so the timeline drops them (`services.visible_kinds`). Designation and department names still show, as the staff record's own audit holds them.
+- **Reports** (`reports/`, `GET /hr-reports/{kind}`, `POST /hr-reports/{kind}:export`). One builder per kind in `reports/builders.py`; `build_rows(kind, *, filters: ReportFilters, user, permission) -> list[dict]` is the one entry point the inline read, the export job (`tasks.export_hr_report_task`) and PR D's summary call. **Record scope is applied inside it**: `scoped_staff` narrows the staff records by the role scope of the key the request was admitted on (`STAFF_SCOPE`: campus, `own` as the linked user, `assigned` as the department-head hook), then by campus, department and designation, and every kind reads only those staff. The job carries the requester and that key (`core.exports.scope`), so an export never covers more staff than its requester could read inline. Per kind:
+  - `leave-balance`: balances whose leave year overlaps the range, with `available_days` and `overdrawn` (used and held days exceed entitlement and carry; decision 8's flag, fixed with `:adjust`).
+  - `leave-register`: staff requests overlapping the range, any status, with each step's decision and approver name. The reason is left out (often medical).
+  - `absence-calendar`: approved leave per person per working day, or per Monday-to-Sunday week (`view=weekly`) with `days_out` summed inside the range. A single-day half-day counts 0.5, and a person's day counts at most 1 when approved requests overlap; holidays and non-working days are skipped (`school_organization.calendar.working_day_map`, one settings read).
+  - `attendance-exceptions`: late arrivals, early departures and uninformed absences (an `absent` day with no pending or approved staff leave covering it), read through `attendance.services.staff_exceptions` (ADR-0013). A day both late and early gives two rows.
+  - `lop`: `lop.services.lop_summary` over the covered staff, so it matches `GET /lop-summary`; the range cap is the same 62 days.
+  - `staff-history`: `staff_history.services.timeline` for one person, who must also be readable under both `staff.staff.view` and `hr.staff-history.view` (404 otherwise). `staff_history.services.readable_staff` decides that for the history endpoint, the inline report and the export request alike, with the same `visible_kinds` rule. `detail` is the event's detail as `GET /staff/{id}/history` types it.
+  Exported files flatten a nested list or object into one cell of text (`tabular_rows`). The files use the server-written purpose `hr.report-export`.
