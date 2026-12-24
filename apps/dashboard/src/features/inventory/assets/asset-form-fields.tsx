@@ -9,6 +9,7 @@ import { FormTextField } from "@/components/form-text-field";
 import { PhotoUploadField } from "@/components/photo-upload-field";
 import { ASSET_CONDITION_LABEL_KEY } from "@/features/inventory/inventory-labels";
 import { LookupGate } from "@/features/inventory/shared/lookup-gate";
+import { withStoredOption } from "@/features/inventory/shared/stored-option";
 import { SupplierField } from "@/features/inventory/shared/supplier-field";
 import { useCampuses } from "@/hooks/use-reference-data";
 import { enumLabel } from "@/lib/enum-label";
@@ -26,7 +27,7 @@ import {
 } from "@/services/modules/inventory/assets/assets-constant";
 import { isActionAllowed } from "@/services/modules/inventory/assets/assets-helper";
 import type { AssetFormValues } from "@/services/modules/inventory/assets/assets.schema";
-import { useAssetLookups, withStoredOption } from "./use-asset-lookups";
+import { useAssetLookups } from "./use-asset-lookups";
 import { useAssetPhoto } from "./use-asset-photo";
 
 /** The dialog unmounts this field when it closes, so an upload never outlives its session. */

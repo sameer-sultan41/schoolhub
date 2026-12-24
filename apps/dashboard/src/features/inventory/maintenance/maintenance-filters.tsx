@@ -6,12 +6,12 @@ import { Input } from "@schoolhub/ui";
 
 import { FilterSelect } from "@/components/filter-select";
 import { SearchInput } from "@/components/search-input";
-import { withStoredOption } from "@/features/inventory/assets/use-asset-lookups";
 import {
   MAINTENANCE_STATUS_LABEL_KEY,
   MAINTENANCE_TYPE_LABEL_KEY,
 } from "@/features/inventory/inventory-labels";
 import { LookupGate } from "@/features/inventory/shared/lookup-gate";
+import { withStoredOption } from "@/features/inventory/shared/stored-option";
 import { useAllSuppliers } from "@/features/inventory/suppliers/use-all-suppliers";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useCampuses } from "@/hooks/use-reference-data";

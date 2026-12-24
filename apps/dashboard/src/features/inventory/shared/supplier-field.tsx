@@ -4,12 +4,12 @@ import { useTranslations } from "next-intl";
 import type { FieldValues, Path, UseFormReturn } from "react-hook-form";
 
 import { FormSelectField } from "@/components/form-select-field";
-import { withStoredOption } from "@/features/inventory/assets/use-asset-lookups";
 import { useAllSuppliers } from "@/features/inventory/suppliers/use-all-suppliers";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { hasPermission } from "@/lib/permissions";
 import { NO_ASSET_REFERENCE_OPTION } from "@/services/modules/inventory/assets/assets-constant";
 import { LookupGate } from "./lookup-gate";
+import { withStoredOption } from "./stored-option";
 
 export interface SupplierFieldProps<TValues extends FieldValues> {
   form: UseFormReturn<TValues>;

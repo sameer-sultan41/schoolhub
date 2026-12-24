@@ -7,7 +7,7 @@ import { Badge, Button, EmptyState } from "@schoolhub/ui";
 import { Boxes, TriangleAlert } from "lucide-react";
 
 import { ReasonDialog } from "@/features/fees/shared/reason-dialog";
-import { ChildListCard } from "@/features/inventory/assets/child-list-card";
+import { ChildListCard } from "@/features/inventory/shared/child-list-card";
 import { Fact } from "@/features/inventory/shared/fact";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";

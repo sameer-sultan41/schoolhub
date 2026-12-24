@@ -18,6 +18,7 @@ import { Paths } from "@/config/paths";
 import { MAINTENANCE_TYPE_LABEL_KEY } from "@/features/inventory/inventory-labels";
 import { MaintenanceFormDialog } from "@/features/inventory/maintenance/maintenance-form-dialog";
 import { MaintenanceStatusBadge } from "@/features/inventory/maintenance/maintenance-status-badge";
+import { ChildListCard } from "@/features/inventory/shared/child-list-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { DEFAULT_LIST_PAGE_SIZE, EMPTY_VALUE } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
@@ -29,7 +30,6 @@ import { Services, type AssetRecord } from "@/services";
 import { ASSET_MAINTENANCE_RESOURCE } from "@/services/modules/inventory/asset-maintenance/asset-maintenance-constant";
 import { isAssetGone } from "@/services/modules/inventory/assets/assets-helper";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
-import { ChildListCard } from "./child-list-card";
 
 /** The asset's repairs and services, newest first, each linked to its record, and "Schedule
  * maintenance"; its page mounts this only for `inventory.maintenance.view`. */

@@ -1,12 +1,10 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useTranslations } from "next-intl";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { Button, Skeleton } from "@schoolhub/ui";
 
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { resolveErrorMessage } from "@/lib/error-message";
+import { LookupStandIn } from "./lookup-stand-in";
 
 export interface LookupGateProps {
   /** The picker's own label, shown over what stands in for it; a filter has none. */
@@ -31,39 +29,15 @@ export function LookupGate({
   query,
   children,
 }: LookupGateProps) {
-  const tCommon = useTranslations("common");
-  const tErrors = useTranslations("errors");
   const { data: user } = useCurrentUser();
 
   if (query.data !== undefined) return children;
-
-  let standIn: ReactNode = <Skeleton className="h-9 w-full" />;
-  if (user && !canRead) {
-    standIn = <p className="text-sm text-muted-foreground">{noAccess}</p>;
-  } else if (query.isError) {
-    standIn = (
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="text-sm text-muted-foreground">
-          {resolveErrorMessage(query.error, tErrors, loadError)}
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            void query.refetch();
-          }}
-        >
-          {tCommon("retry")}
-        </Button>
-      </div>
-    );
-  }
-
   return (
-    <div className={label === undefined ? "w-full sm:w-40" : "space-y-2"}>
-      {label !== undefined && <p className="text-sm font-medium text-foreground">{label}</p>}
-      {standIn}
-    </div>
+    <LookupStandIn
+      label={label}
+      reason={user && !canRead ? noAccess : undefined}
+      loadError={loadError}
+      query={query}
+    />
   );
 }

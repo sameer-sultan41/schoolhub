@@ -18,6 +18,7 @@ import {
   ASSIGNMENT_STATUS_LABEL_KEY,
   ASSIGNMENT_STATUS_VARIANT,
 } from "@/features/inventory/inventory-labels";
+import { ChildListCard } from "@/features/inventory/shared/child-list-card";
 import { DEFAULT_LIST_PAGE_SIZE, EMPTY_VALUE } from "@/lib/constants";
 import { enumBadge, enumLabel } from "@/lib/enum-label";
 import { formatDate } from "@/lib/helpers";
@@ -25,7 +26,6 @@ import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import { ASSET_ASSIGNMENTS_RESOURCE } from "@/services/modules/inventory/asset-assignments/asset-assignments-constant";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
-import { ChildListCard } from "./child-list-card";
 
 /** Everyone and every room that has held the asset, newest first. */
 export function AssetCustodyCard({ assetId }: { assetId: string }) {

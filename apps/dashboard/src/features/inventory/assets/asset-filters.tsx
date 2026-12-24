@@ -16,6 +16,7 @@ import { FilterSelect } from "@/components/filter-select";
 import { SearchInput } from "@/components/search-input";
 import { ASSET_STATUS_LABEL_KEY } from "@/features/inventory/inventory-labels";
 import { LookupGate } from "@/features/inventory/shared/lookup-gate";
+import { withStoredOption } from "@/features/inventory/shared/stored-option";
 import { useActiveRooms } from "@/features/timetable/use-active-rooms";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { FILTER_ALL } from "@/lib/constants";
@@ -27,7 +28,7 @@ import {
   NEEDS_DETAILS_ON,
 } from "@/services/modules/inventory/assets/assets-constant";
 import { StaffPicker, type PickedStaff } from "./staff-picker";
-import { useAssetLookups, withStoredOption } from "./use-asset-lookups";
+import { useAssetLookups } from "./use-asset-lookups";
 
 export type AssetFilterValues = Record<keyof typeof ASSETS_URL_FILTERS, string>;
 
