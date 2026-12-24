@@ -24,6 +24,7 @@ from apps.inventory_assets.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import TenantScopedViewSetMixin
 from core.audit.services import record_audit
+from core.rbac.permissions import route_permission, scope_queryset
 
 VIEW_KEY = "inventory.stock-item.view"
 
@@ -89,7 +90,7 @@ class PurchaseHistoryViewSet(
     queryset = PurchaseReceiptItem.objects
     serializer_class = PurchaseHistorySerializer
     pagination_class = PageNumberPagination
-    ordering_fields: list[str] = []
+    ordering_fields = ["created_at"]
     ordering = ["-purchase_receipt__received_on", "-purchase_receipt__created_at", "id"]
     scope_campus_field = "purchase_order_item__stock_item__campus_id"
     required_feature = FEATURE
@@ -97,7 +98,16 @@ class PurchaseHistoryViewSet(
     http_method_names = ["get", "head", "options"]
 
     def get_queryset(self):
-        rows = super().get_queryset().filter(purchase_order_item__stock_item_id=self.kwargs["pk"])
+        # Not the mixin's: an append-only table has no soft delete, so there is no `alive()`.
+        rows = scope_queryset(
+            PurchaseReceiptItem.objects.filter(
+                tenant_id=self.request.tenant.pk,
+                purchase_order_item__stock_item_id=self.kwargs["pk"],
+            ),
+            self.request.user,
+            permission=route_permission(self.request, self),
+            **self.scope_kwargs(),
+        )
         return rows.select_related(
             "purchase_order_item", "purchase_receipt__purchase_order__supplier"
         )

@@ -3,6 +3,7 @@
 import django.db.models.deletion
 import django.db.models.functions.text
 import uuid
+from decimal import Decimal
 from django.db import migrations, models
 
 
@@ -28,7 +29,7 @@ class Migration(migrations.Migration):
                 ('invoice_no', models.CharField(help_text="The supplier's number.", max_length=50)),
                 ('invoice_date', models.DateField()),
                 ('amount', models.DecimalField(decimal_places=2, max_digits=12)),
-                ('tax_amount', models.DecimalField(decimal_places=2, default=0, max_digits=12)),
+                ('tax_amount', models.DecimalField(decimal_places=2, default=Decimal('0'), max_digits=12)),
                 ('payment_method', models.CharField(blank=True, default='', help_text="One of finance's payment methods.", max_length=20)),
                 ('variance_note', models.TextField(blank=True, default='')),
                 ('expense', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='+', to='fees_finance.expense')),

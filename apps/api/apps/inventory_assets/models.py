@@ -1193,7 +1193,7 @@ class PurchaseInvoice(TenantOwnedModel):
     invoice_date = models.DateField()
     # Net of tax, as `expenses.amount` is.
     amount = models.DecimalField(max_digits=12, decimal_places=2)
-    tax_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    tax_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
     payment_method = models.CharField(
         max_length=20, blank=True, default="", help_text="One of finance's payment methods."
     )

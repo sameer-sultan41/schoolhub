@@ -42,6 +42,7 @@ from apps.inventory_assets.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit, record_audits
+from core.rbac.permissions import route_permission, scope_queryset
 
 NOT_PRINTABLE = "Only an approved order can be printed."
 
@@ -333,7 +334,7 @@ class PurchaseReceiptViewSet(
     queryset = PurchaseReceipt.objects
     serializer_class = PurchaseReceiptSerializer
     pagination_class = PageNumberPagination
-    ordering_fields: list[str] = []
+    ordering_fields = ["received_on"]
     ordering = ["-received_on", "-created_at", "id"]
     scope_campus_field = "purchase_order__campus_id"
     required_feature = FEATURE
@@ -341,7 +342,15 @@ class PurchaseReceiptViewSet(
     http_method_names = ["get", "head", "options"]
 
     def get_queryset(self):
-        receipts = super().get_queryset().filter(purchase_order_id=self.kwargs["pk"])
+        # Not the mixin's: an append-only table has no soft delete, so there is no `alive()`.
+        receipts = scope_queryset(
+            PurchaseReceipt.objects.filter(
+                tenant_id=self.request.tenant.pk, purchase_order_id=self.kwargs["pk"]
+            ),
+            self.request.user,
+            permission=route_permission(self.request, self),
+            **self.scope_kwargs(),
+        )
         return receiving.with_lines(receipts)
 
     @extend_schema(
