@@ -17614,6 +17614,7 @@ export interface components {
             /** Format: uuid */
             readonly student_id: string;
             readonly student_name: string;
+            /** @description The purpose of the caller's own request; blank on any other certificate. */
             readonly purpose: string;
             readonly status: components["schemas"]["GeneratedDocumentStatusEnum"];
             readonly rejection_reason: string;
@@ -17621,6 +17622,11 @@ export interface components {
             readonly cancel_reason: string;
             readonly can_download: boolean;
             readonly is_revoked: boolean;
+            /**
+             * Format: date
+             * @description The issue date in the school's time zone; null until it is issued.
+             */
+            readonly issued_on: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */

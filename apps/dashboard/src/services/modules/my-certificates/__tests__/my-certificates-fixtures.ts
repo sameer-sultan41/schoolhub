@@ -21,6 +21,7 @@ export function myCertificate(overrides: Partial<MyCertificate> = {}): MyCertifi
     cancel_reason: "",
     can_download: false,
     is_revoked: false,
+    issued_on: null,
     created_at: "2026-12-10T09:00:00Z",
     updated_at: "2026-12-10T09:00:00Z",
     ...overrides,
@@ -37,6 +38,7 @@ export function issuedToMe(overrides: Partial<MyCertificate> = {}): MyCertificat
     status: "issued",
     purpose: "",
     can_download: true,
+    issued_on: "2026-12-12",
     ...overrides,
   });
 }

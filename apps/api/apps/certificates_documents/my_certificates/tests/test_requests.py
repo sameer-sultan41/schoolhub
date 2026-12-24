@@ -34,6 +34,7 @@ class RequestTests(PortalAPITestCase):
         self.assertEqual(response.status_code, 201, response.json())
         body = response.json()["data"]
         self.assertEqual(body["status"], DocumentStatus.DRAFT)
+        self.assertEqual(body["purpose"], "Bank account")
         self.assertEqual(self.listed(), {body["id"]})
         document = self.stored(body["id"])
         self.assertTrue(document.requested_in_portal)
@@ -261,11 +262,12 @@ class OnePerSessionTests(PortalAPITestCase):
 class CancelTests(PortalAPITestCase):
     def test_a_requester_cancels_their_own_draft(self) -> None:
         template = self.requestable()
-        document_id = self.ask(template).json()["data"]["id"]
+        document_id = self.ask(template, purpose="Visa").json()["data"]["id"]
 
         response = self.drop(document_id)
 
         self.assertEqual(response.status_code, 200, response.json())
+        self.assertEqual(response.json()["data"]["purpose"], "Visa")
         self.assertEqual(response.json()["data"]["status"], DocumentStatus.CANCELLED)
         self.assertEqual(self.stored(document_id).status, DocumentStatus.CANCELLED)
 

@@ -103,9 +103,7 @@ class MyCertificateViewSet(
             )
             record_audit(request, "create", document, after=document_state(document))
             services.queue_office_notice(document)
-        return ActionResponse.ok(
-            MyCertificateSerializer(document).data, status=status.HTTP_201_CREATED
-        )
+        return ActionResponse.ok(self.get_serializer(document).data, status=status.HTTP_201_CREATED)
 
     @extend_schema(
         summary="Cancel an own request the office has not sent for approval",
@@ -123,9 +121,7 @@ class MyCertificateViewSet(
                 before=document_state(before),
                 after=cancelled_state(cancelled),
             )
-        return ActionResponse.ok(
-            MyCertificateSerializer(cancelled).data, message="Request cancelled."
-        )
+        return ActionResponse.ok(self.get_serializer(cancelled).data, message="Request cancelled.")
 
     @extend_schema(
         summary="A signed link to an issued certificate's PDF",

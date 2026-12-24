@@ -43,6 +43,7 @@ export function buildPortalCertificate(
     cancel_reason: "",
     can_download: false,
     is_revoked: false,
+    issued_on: null,
     created_at: "2026-11-10T08:00:00Z",
     updated_at: "2026-11-10T08:00:00Z",
     ...overrides,
@@ -61,6 +62,7 @@ export function buildIssuedPortalCertificate(
     purpose: "",
     status: "issued",
     can_download: true,
+    issued_on: "2026-11-12",
     ...overrides,
   });
 }

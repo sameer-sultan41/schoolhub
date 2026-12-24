@@ -37047,6 +37047,8 @@ components:
         purpose:
           type: string
           readOnly: true
+          description: The purpose of the caller's own request; blank on any other
+            certificate.
         status:
           allOf:
           - $ref: '#/components/schemas/GeneratedDocumentStatusEnum'
@@ -37064,6 +37066,13 @@ components:
         is_revoked:
           type: boolean
           readOnly: true
+        issued_on:
+          type: string
+          format: date
+          nullable: true
+          readOnly: true
+          description: The issue date in the school's time zone; null until it is
+            issued.
         created_at:
           type: string
           format: date-time
@@ -37079,6 +37088,7 @@ components:
       - created_at
       - id
       - is_revoked
+      - issued_on
       - purpose
       - rejection_reason
       - status
