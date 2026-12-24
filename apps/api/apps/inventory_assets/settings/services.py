@@ -202,28 +202,36 @@ def _limit_errors(config: InventorySettings, *, changes: dict) -> dict[str, str]
     return {LIMIT_KEY: "The auto-approve limit must be below every approval tier's limit."}
 
 
+def _may_approve() -> Exists:
+    """Whether a role holds the key that approves orders."""
+    return Exists(
+        RolePermission.objects.filter(role=OuterRef("pk"), permission__key=PO_APPROVE_KEY)
+    )
+
+
 def _staff_roles(tenant_id: uuid.UUID) -> QuerySet[Role]:
-    """Live staff roles of this school or shared defaults, with whether each may approve orders.
+    """Live staff roles of this school or shared defaults.
 
     `roles` has no RLS, so the tenant filter here is what keeps another school's role out.
     """
-    grants = RolePermission.objects.filter(role=OuterRef("pk"), permission__key=PO_APPROVE_KEY)
     return Role.objects.filter(
         Q(tenant_id=tenant_id) | Q(tenant__isnull=True),
         deleted_at__isnull=True,
         is_platform=False,
         is_restricted_principal=False,
-    ).annotate(can_approve=Exists(grants))
+    )
 
 
 def approver_roles(tenant_id: uuid.UUID) -> QuerySet[Role]:
     """The roles an approval tier may name: exactly those `_role_errors` accepts."""
-    return _staff_roles(tenant_id).filter(can_approve=True)
+    return _staff_roles(tenant_id).filter(_may_approve())
 
 
 def _usable_roles(role_ids: Iterable[uuid.UUID], *, tenant_id: uuid.UUID) -> dict[uuid.UUID, bool]:
     """Those of ``role_ids`` this school can use, each with whether it may approve orders."""
-    roles = _staff_roles(tenant_id).filter(pk__in=set(role_ids))
+    roles = (
+        _staff_roles(tenant_id).filter(pk__in=set(role_ids)).annotate(can_approve=_may_approve())
+    )
     return dict(roles.values_list("pk", "can_approve"))
 
 
