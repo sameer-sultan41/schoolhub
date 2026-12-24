@@ -141,6 +141,19 @@ describe("maintenance actions", () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
+  it("no longer offers what the server refused because the record moved on", async () => {
+    maintenance.startMaintenance.mockRejectedValue(refusal("status", "This record is canceled."));
+    const user = renderPage(maintenanceRecord({ status: "scheduled" }));
+    await screen.findByRole("button", { name: "Start" });
+    maintenance.fetchMaintenance.mockResolvedValue(maintenanceRecord({ status: "canceled" }));
+    const dialog = await act(user, "Start");
+    await dialog.findByText("This record is canceled.");
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+
+    expect(await screen.findByText("Canceled")).toBeInTheDocument();
+    expect(shownActions()).toEqual([]);
+  });
+
   it("says the cost is kept when finance is still off", async () => {
     maintenance.postMaintenanceExpense.mockRejectedValue(codeRefusal("finance_disabled"));
     const user = renderPage();

@@ -10,6 +10,7 @@ import { ReasonDialog } from "@/features/fees/shared/reason-dialog";
 import { ChildListCard } from "@/features/inventory/assets/child-list-card";
 import { Fact } from "@/features/inventory/shared/fact";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { usePageClamp } from "@/hooks/use-page-clamp";
 import { DEFAULT_LIST_PAGE_SIZE } from "@/lib/constants";
 import { formatDate } from "@/lib/helpers";
@@ -31,6 +32,7 @@ export function MyItems() {
   const { data: user } = useCurrentUser();
   const [page, setPage] = useState(1);
   const [faulty, setFaulty] = useState<MyAssetRecord | null>(null);
+  const invalidateInventory = useInvalidateModule(INVENTORY_QUERY_MODULE);
   const canReport = hasPermission(user, "inventory.custody.report-fault");
 
   const params = { page, pageSize: DEFAULT_LIST_PAGE_SIZE };
@@ -97,6 +99,7 @@ export function MyItems() {
           doneMessage={t("report.done", { tag: faulty.asset_tag })}
           queryModule={INVENTORY_QUERY_MODULE}
           action={(description) => Services.myAssets.reportFault(faulty.asset_id, description)}
+          onError={invalidateInventory}
           knownFields={NO_FIELDS}
         />
       )}

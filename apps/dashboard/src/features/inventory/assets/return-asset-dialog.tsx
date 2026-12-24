@@ -71,6 +71,8 @@ export function ReturnAssetDialog({ assignment, onOpenChange }: ReturnAssetDialo
       toast.success(t("assets.return.done", { tag: assignment.asset_tag }));
       onOpenChange(false);
     },
+    // The asset may have moved on since it was read, so what is offered for it is read again.
+    onError: invalidateInventory,
     fallbackMessage: tCommon("submitFailed"),
   });
 

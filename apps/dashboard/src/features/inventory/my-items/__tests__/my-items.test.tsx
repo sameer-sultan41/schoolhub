@@ -199,4 +199,19 @@ describe("reporting a fault", () => {
     expect(await dialog.findByText(issue)).toBeInTheDocument();
     expect(description).toHaveValue("It does not turn on");
   });
+
+  it("no longer offers a report the server refused because a repair is already open", async () => {
+    myAssets.reportFault.mockRejectedValue(refusal("asset_id", "A fault is already reported."));
+    const user = renderItems([myAssetRecord()]);
+    const { dialog, send } = await describeFault(user);
+    myAssets.fetchMyAssetPage.mockResolvedValue(
+      onePage([myAssetRecord({ repair_status: "scheduled" })]),
+    );
+    await user.click(send());
+    await dialog.findByText("A fault is already reported.");
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+
+    expect(await screen.findByText("In repair")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: REPORT })).not.toBeInTheDocument();
+  });
 });

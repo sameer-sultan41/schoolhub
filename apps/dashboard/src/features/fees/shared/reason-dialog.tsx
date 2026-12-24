@@ -32,6 +32,8 @@ export interface ReasonDialogProps {
   action: (reason: string) => Promise<unknown>;
   /** Called after the module's own refresh, for a write that also stales other modules' reads. */
   onDone?: () => void;
+  /** Called on every failure, after it is shown: to refresh a record the refusal shows is stale. */
+  onError?: () => void;
   /** The fields with an input (`reason`): a server error on any other, like a refused `status`, shows as the form's message. */
   knownFields: readonly string[];
 }
@@ -55,6 +57,7 @@ export function ReasonDialog({
   queryModule,
   action,
   onDone,
+  onError,
   knownFields,
 }: ReasonDialogProps) {
   const tCommon = useTranslations("common");
@@ -78,6 +81,9 @@ export function ReasonDialog({
       onDone?.();
       toast.success(doneMessage);
       onOpenChange(false);
+    },
+    onError: () => {
+      onError?.();
     },
     fallbackMessage: tCommon("submitFailed"),
   });

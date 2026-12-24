@@ -97,6 +97,8 @@ export function AssignAssetsDialog({
       onAssigned?.();
       onOpenChange(false);
     },
+    // The asset may have moved on since it was read, so what is offered for it is read again.
+    onError: invalidateInventory,
     fallbackMessage: tCommon("submitFailed"),
   });
 

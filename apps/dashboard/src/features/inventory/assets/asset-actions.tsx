@@ -8,9 +8,10 @@ import { Archive, Pencil, RotateCcw, SearchX, Undo2, UserPlus } from "lucide-rea
 
 import { ReasonDialog } from "@/features/fees/shared/reason-dialog";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
-import { Services, type AssetRecord } from "@/services";
+import { Services, type AssetAssignmentRecord, type AssetRecord } from "@/services";
 import { ASSET_ASSIGNMENTS_RESOURCE } from "@/services/modules/inventory/asset-assignments/asset-assignments-constant";
 import { ASSET_REASON_MAX } from "@/services/modules/inventory/assets/assets-constant";
 import { isActionAllowed } from "@/services/modules/inventory/assets/assets-helper";
@@ -27,7 +28,7 @@ const REASON_ACTIONS = {
   recover: (id: string, reason: string) => Services.assets.recoverAsset(id, reason),
 };
 type ReasonAction = keyof typeof REASON_ACTIONS;
-type OpenDialog = "edit" | "assign" | "return" | ReasonAction | null;
+type OpenDialog = "edit" | "assign" | ReasonAction | null;
 
 const REASON_FIELDS = ["reason"] as const;
 
@@ -37,6 +38,9 @@ export function AssetActions({ asset }: { asset: AssetRecord }) {
   const tCommon = useTranslations("common");
   const { data: user } = useCurrentUser();
   const [dialog, setDialog] = useState<OpenDialog>(null);
+  // Held while its dialog is open: a refused return reads the assignment again, and may find none.
+  const [returning, setReturning] = useState<AssetAssignmentRecord | null>(null);
+  const invalidateInventory = useInvalidateModule(INVENTORY_QUERY_MODULE);
 
   const canUpdate = hasPermission(user, "inventory.asset.update");
   const canAssign = hasPermission(user, "inventory.asset.assign");
@@ -80,7 +84,12 @@ export function AssetActions({ asset }: { asset: AssetRecord }) {
         </Button>
       )}
       {canAssign && assignment && (
-        <Button variant="primary" onClick={open("return")}>
+        <Button
+          variant="primary"
+          onClick={() => {
+            setReturning(assignment);
+          }}
+        >
           <Undo2 aria-hidden="true" />
           {t("actions.return")}
         </Button>
@@ -116,8 +125,13 @@ export function AssetActions({ asset }: { asset: AssetRecord }) {
       )}
       {dialog === "edit" && <AssetFormDialog open onOpenChange={onOpenChange} record={asset} />}
       {dialog === "assign" && <AssignAssetsDialog assets={[asset]} onOpenChange={onOpenChange} />}
-      {dialog === "return" && assignment && (
-        <ReturnAssetDialog assignment={assignment} onOpenChange={onOpenChange} />
+      {returning && (
+        <ReturnAssetDialog
+          assignment={returning}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) setReturning(null);
+          }}
+        />
       )}
       {reasonAction && (
         <ReasonDialog
@@ -131,6 +145,7 @@ export function AssetActions({ asset }: { asset: AssetRecord }) {
           doneMessage={t(`${reasonAction}.done`, { tag })}
           queryModule={INVENTORY_QUERY_MODULE}
           action={(reason) => REASON_ACTIONS[reasonAction](asset.id, reason)}
+          onError={invalidateInventory}
           knownFields={REASON_FIELDS}
         />
       )}

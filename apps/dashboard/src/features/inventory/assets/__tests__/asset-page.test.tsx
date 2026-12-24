@@ -199,6 +199,64 @@ describe("asset page actions", () => {
   });
 });
 
+describe("an asset that changed since it was read", () => {
+  const ISSUE = "This asset has changed.";
+  const NOW_DISPOSED = ["Edit", "Print label"];
+
+  /** Closes the dialog showing the refusal, and waits for what the page then offers. */
+  async function closeAndExpect(user: ReturnType<typeof userEvent.setup>, expected: string[]) {
+    const dialog = within(screen.getByRole("dialog"));
+    expect(await dialog.findByText(ISSUE)).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(shownActions()).toEqual(expected);
+    });
+  }
+
+  it.each([
+    ["Dispose", assetRecord()],
+    ["Mark as lost", assetRecord()],
+    ["Recover", assetRecord({ status: "lost" })],
+  ])("offers what it now allows after a refused %s", async (name, record) => {
+    const user = renderPage(record);
+    assets.disposeAsset.mockRejectedValue(refusal("status", ISSUE));
+    assets.recoverAsset.mockRejectedValue(refusal("status", ISSUE));
+    await user.click(await screen.findByRole("button", { name }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.type(dialog.getByRole("textbox", { name: "Reason" }), "Beyond repair");
+    assets.fetchAsset.mockResolvedValue(assetRecord({ status: "disposed" }));
+    await user.click(dialog.getByRole("button", { name }));
+
+    await closeAndExpect(user, NOW_DISPOSED);
+  });
+
+  it("offers no second assignment after a refused one", async () => {
+    const user = renderPage(assetRecord());
+    assets.assignAsset.mockRejectedValue(refusal("status", ISSUE));
+    await user.click(await screen.findByRole("button", { name: "Assign" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.click(await dialog.findByRole("button", { name: "Choose a staff member" }));
+    await user.click(await screen.findByRole("button", { name: /Ayesha Khan/ }));
+    assets.fetchAsset.mockResolvedValue(assetRecord({ status: "disposed" }));
+    await user.click(dialog.getByRole("button", { name: "Assign" }));
+
+    await closeAndExpect(user, NOW_DISPOSED);
+  });
+
+  it("keeps a refused return open to show why, then offers no return", async () => {
+    const user = renderPage(held, MANAGER, true);
+    custody.returnAsset.mockRejectedValue(refusal("status", ISSUE));
+    await user.click(await screen.findByRole("button", { name: "Return" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await pick(user, "Condition on return", "Poor");
+    assets.fetchAsset.mockResolvedValue(assetRecord());
+    custody.fetchAssignmentPage.mockResolvedValue(onePage([]));
+    await user.click(dialog.getByRole("button", { name: "Return" }));
+
+    await closeAndExpect(user, ["Edit", "Print label", "Assign", "Mark as lost", "Dispose"]);
+  });
+});
+
 describe("asset page facts", () => {
   it("shows the holder, the purchase and who held it before", async () => {
     renderPage(

@@ -217,6 +217,23 @@ describe("completing the work", () => {
     );
   });
 
+  it("reads the record again when the server refuses, and stays open", async () => {
+    const { user, queryClient } = await renderDialog();
+    const invalidate = jest.spyOn(queryClient, "invalidateQueries");
+    maintenance.completeMaintenance.mockRejectedValue(
+      refusal("status", "Only a record in progress can be completed."),
+    );
+    await user.click(complete());
+
+    expect(
+      await screen.findByText("Only a record in progress can be completed."),
+    ).toBeInTheDocument();
+    expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toContainEqual([
+      "inventory",
+    ]);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
   it("refuses a future day, and a next due date that is not after it", async () => {
     const { user } = await renderDialog();
     fireEvent.change(screen.getByLabelText("Done on"), { target: { value: "2099-01-01" } });
