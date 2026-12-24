@@ -6694,9 +6694,11 @@
     "nav": {
       "label": "Inventory sections",
       "assets": "Assets",
+      "maintenance": "Maintenance",
       "suppliers": "Suppliers",
       "categories": "Asset categories",
-      "settings": "Settings"
+      "settings": "Settings",
+      "myItems": "My items"
     },
     "status": {
       "supplier": {
@@ -6981,6 +6983,166 @@
         "details": "Details",
         "supplier": "Supplier",
         "cost": "Cost"
+      }
+    },
+    "maintenance": {
+      "title": "Maintenance",
+      "summary": "Repairs, services and inspections of the school's assets",
+      "saved": "Maintenance of {tag} saved.",
+      "scheduledDone": "Maintenance of {tag} scheduled.",
+      "actions": {
+        "schedule": "Schedule maintenance",
+        "edit": "Edit",
+        "start": "Start",
+        "complete": "Complete",
+        "cancel": "Cancel maintenance",
+        "postExpense": "Post expense",
+        "backToList": "Back to maintenance"
+      },
+      "columns": {
+        "asset": "Asset",
+        "type": "Type",
+        "status": "Status",
+        "details": "Details",
+        "scheduledOn": "Scheduled for",
+        "performedOn": "Done on",
+        "nextDueOn": "Next due",
+        "supplier": "Supplier",
+        "cost": "Cost",
+        "expense": "Finance",
+        "createdAt": "Added on"
+      },
+      "filters": {
+        "search": "Search maintenance",
+        "searchPlaceholder": "Asset tag or name",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "type": "Type",
+        "allTypes": "All types",
+        "dueBefore": "Next due before",
+        "asset": "Choose an asset",
+        "chosenAsset": "Chosen asset"
+      },
+      "assetPicker": {
+        "search": "Search by tag or name",
+        "loadError": "The assets could not be loaded.",
+        "noAccess": "You do not have access to the asset register."
+      },
+      "list": {
+        "caption": "Maintenance",
+        "loadError": "The maintenance records could not be loaded.",
+        "emptyTitle": "No maintenance yet",
+        "emptyDescription": "Scheduled work and reported faults appear here.",
+        "noMatches": "No matching maintenance",
+        "noMatchesDescription": "Try a different search or clear the filters."
+      },
+      "form": {
+        "createTitle": "Schedule maintenance",
+        "editTitle": "Edit maintenance",
+        "asset": "Asset",
+        "chooseAsset": "Choose an asset",
+        "assetRequired": "Choose an asset.",
+        "type": "Type",
+        "scheduledOn": "Scheduled for",
+        "performedOn": "Done on",
+        "nextDueOn": "Next due",
+        "nextDueTooEarly": "This must be after the day the work was done.",
+        "description": "Description",
+        "withFinance": "The cost is with finance, so the cost fields, the supplier and the date it was done cannot be changed. They open again if the expense is rejected or reversed."
+      },
+      "cost": {
+        "title": "Cost",
+        "cost": "Cost",
+        "costHint": "Without tax.",
+        "tax": "Tax",
+        "category": "Expense category",
+        "method": "Payment method",
+        "noMethod": "Not set",
+        "noCategory": "No category",
+        "defaultCategory": "The school's default category",
+        "categoryHidden": "Set, but not visible to you",
+        "financeOff": "Fees and finance is off for your school. The cost is kept here and can be sent later.",
+        "noAccess": {
+          "own": "You do not have access to finance's expense categories. The category already on this record is used.",
+          "default": "You do not have access to finance's expense categories. The default one from the inventory settings is used.",
+          "none": "You do not have access to finance's expense categories, and the inventory settings have no default one. Ask someone with access to set it before you send a cost to finance."
+        }
+      },
+      "start": {
+        "title": "Start maintenance of {tag}?",
+        "intro": "The asset is out of service until the work is completed or canceled.",
+        "done": "Maintenance of {tag} started."
+      },
+      "complete": {
+        "title": "Complete maintenance of {tag}",
+        "intro": "The asset goes back to its holder or the store.",
+        "categoryRequired": "Choose a category: a cost needs one, and the school has no default.",
+        "done": "Maintenance of {tag} completed.",
+        "doneCostSent": "Maintenance of {tag} completed. The cost was sent to finance.",
+        "doneCostKept": "Maintenance of {tag} completed. The cost was kept, and can be sent to finance later with Post expense."
+      },
+      "cancel": {
+        "title": "Cancel maintenance of {tag}?",
+        "intro": "The record is kept as canceled and cannot be opened again.",
+        "done": "Maintenance of {tag} canceled."
+      },
+      "postExpense": {
+        "title": "Post the expense for {tag}?",
+        "intro": "The cost is sent to finance for approval, and cannot be changed while finance has it.",
+        "done": "The cost of {tag} was sent to finance.",
+        "financeOff": "Fees and finance is off for your school. The cost is kept here, and you can send it once finance is on."
+      },
+      "facts": {
+        "title": "Work",
+        "fault": "Reported fault"
+      },
+      "expense": {
+        "label": {
+          "draft": "Draft in finance",
+          "submitted": "Waiting for finance",
+          "approved": "Approved",
+          "paid": "Paid",
+          "rejected": "Rejected",
+          "reversed": "Reversed"
+        },
+        "meaning": {
+          "draft": "Finance has the cost as a draft.",
+          "submitted": "Finance has the cost and has not decided yet.",
+          "approved": "Finance approved the cost.",
+          "paid": "Finance approved the cost and paid it.",
+          "rejected": "Finance rejected the cost. Change it if needed, then send it again with Post expense.",
+          "reversed": "Finance took the expense back. Change the cost if needed, then send it again with Post expense."
+        },
+        "notSent": "This cost was kept but has not been sent to finance. Send it with Post expense once Fees and finance is on for your school.",
+        "sentOnComplete": "When the work is completed, this cost is sent to finance if your school uses Fees and finance."
+      },
+      "page": {
+        "notFound": "Maintenance record not found",
+        "notFoundDescription": "It may have been removed, or you do not have access to it.",
+        "loadError": "The maintenance record could not be loaded."
+      }
+    },
+    "myItems": {
+      "title": "My items",
+      "summary": "School assets assigned to you",
+      "inRepair": "In repair",
+      "assignedOn": "Assigned on",
+      "dueBackOn": "Due back on",
+      "noDueDate": "No date set",
+      "list": {
+        "title": "Items you hold",
+        "loadError": "Your items could not be loaded.",
+        "emptyTitle": "You hold no items",
+        "emptyDescription": "School assets assigned to you appear here."
+      },
+      "report": {
+        "action": "Report a fault",
+        "actionFor": "Report a fault on {tag}",
+        "title": "Report a fault on {tag}",
+        "intro": "{name} is marked as in repair until someone has dealt with it.",
+        "description": "What is wrong?",
+        "submit": "Send report",
+        "done": "Fault on {tag} reported."
       }
     },
     "suppliers": {

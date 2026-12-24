@@ -1,45 +1,16 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@schoolhub/ui";
+import { Avatar, AvatarFallback, AvatarImage } from "@schoolhub/ui";
 
 import { ASSET_CONDITION_LABEL_KEY } from "@/features/inventory/inventory-labels";
-import { EMPTY_VALUE } from "@/lib/constants";
+import { Fact, FactCard } from "@/features/inventory/shared/fact";
 import { enumLabel } from "@/lib/enum-label";
 import { formatMoney } from "@/lib/format-decimal";
 import { formatDate, getInitials, stableSignedUrl } from "@/lib/helpers";
 import type { AssetRecord } from "@/services";
 import { useAssetLookups } from "./use-asset-lookups";
 import { useAssetPhoto } from "./use-asset-photo";
-
-function Fact({ label, value }: { label: string; value?: string | null }) {
-  return (
-    <div className="min-w-0 space-y-0.5">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium break-words">{value || EMPTY_VALUE}</dd>
-    </div>
-  );
-}
-
-function FactCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">{children}</CardContent>
-    </Card>
-  );
-}
 
 /** What the asset is and where, how it was bought, and how it left the register if it did. */
 export function AssetFacts({ asset }: { asset: AssetRecord }) {

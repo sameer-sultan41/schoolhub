@@ -51,10 +51,9 @@ export const MAINTENANCE_URL_FILTERS = {
   due_before: { default: "", isValid: isIsoDate },
 };
 
-/** The cost fields a server error may name when the category has its picker. */
-const COST_ERROR_FIELDS = ["cost", "tax_amount", "payment_method"] as const;
+const COST_ERROR_FIELDS = ["cost", "tax_amount", "payment_method", "expense_category_id"] as const;
 
-/** The form fields a server error may name; any other is the form's own message. */
+/** The form fields a server error may name, while they have an input on screen. */
 export const MAINTENANCE_ERROR_FIELDS = [
   "asset_id",
   "maintenance_type",

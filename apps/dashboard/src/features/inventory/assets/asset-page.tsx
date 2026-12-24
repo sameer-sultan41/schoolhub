@@ -102,9 +102,7 @@ export function AssetPage({ assetId }: { assetId: string }) {
         )}
         <AssetFacts asset={asset} />
         <AssetCustodyCard assetId={asset.id} />
-        {hasPermission(user, "inventory.maintenance.view") && (
-          <AssetRepairsCard assetId={asset.id} />
-        )}
+        {hasPermission(user, "inventory.maintenance.view") && <AssetRepairsCard asset={asset} />}
       </div>
     </>
   );

@@ -4,6 +4,7 @@ import type {
   AssetMaintenanceStatus,
   AssetMaintenanceType,
   AssetStatus,
+  ExpenseStatus,
   SupplierStatus,
   SupplierTag,
 } from "@/services";
@@ -89,4 +90,23 @@ export const MAINTENANCE_STATUS_VARIANT: Readonly<
   in_progress: "warning",
   completed: "success",
   canceled: "secondary",
+};
+
+/** What finance has done with the cost of the work, in the words of whoever sent it. */
+export const MAINTENANCE_EXPENSE_LABEL_KEY: Readonly<Record<ExpenseStatus, string>> = {
+  draft: "maintenance.expense.label.draft",
+  submitted: "maintenance.expense.label.submitted",
+  approved: "maintenance.expense.label.approved",
+  paid: "maintenance.expense.label.paid",
+  rejected: "maintenance.expense.label.rejected",
+  reversed: "maintenance.expense.label.reversed",
+};
+
+export const MAINTENANCE_EXPENSE_MEANING_KEY: Readonly<Record<ExpenseStatus, string>> = {
+  draft: "maintenance.expense.meaning.draft",
+  submitted: "maintenance.expense.meaning.submitted",
+  approved: "maintenance.expense.meaning.approved",
+  paid: "maintenance.expense.meaning.paid",
+  rejected: "maintenance.expense.meaning.rejected",
+  reversed: "maintenance.expense.meaning.reversed",
 };

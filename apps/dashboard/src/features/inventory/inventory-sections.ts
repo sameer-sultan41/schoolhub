@@ -13,6 +13,12 @@ export const INVENTORY_SECTIONS = [
     permission: "inventory.asset.view",
   },
   {
+    href: Paths.INVENTORY_MAINTENANCE,
+    labelKey: "nav.maintenance",
+    menuTitle: "Maintenance",
+    permission: "inventory.maintenance.view",
+  },
+  {
     href: Paths.INVENTORY_SUPPLIERS,
     labelKey: "nav.suppliers",
     menuTitle: "Suppliers",
@@ -29,5 +35,11 @@ export const INVENTORY_SECTIONS = [
     labelKey: "nav.settings",
     menuTitle: "Settings",
     permission: "inventory.setting.view",
+  },
+  {
+    href: Paths.INVENTORY_MY_ITEMS,
+    labelKey: "nav.myItems",
+    menuTitle: "My items",
+    permission: "inventory.custody.view",
   },
 ] as const satisfies readonly ModuleSection[];

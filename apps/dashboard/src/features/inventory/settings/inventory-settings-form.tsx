@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -17,11 +17,8 @@ import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { resolveErrorMessage } from "@/lib/error-message";
 import { hasPermission } from "@/lib/permissions";
-import { queryKeys } from "@/lib/query-client";
 import { Services, type InventorySettings } from "@/services";
 import {
-  INVENTORY_SETTINGS_ID,
-  INVENTORY_SETTINGS_RESOURCE,
   NUMBER_PATTERN_MAX,
   TIER_ROLES_MAX,
 } from "@/services/modules/inventory/inventory-settings/inventory-settings-constant";
@@ -38,9 +35,7 @@ import {
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 import { ApprovalTiersField } from "./approval-tiers-field";
 import { ExpenseCategoryField } from "./expense-category-field";
-
-const settingsQueryKey = () =>
-  queryKeys.detail(INVENTORY_QUERY_MODULE, INVENTORY_SETTINGS_RESOURCE, INVENTORY_SETTINGS_ID);
+import { settingsQueryKey, useInventorySettings } from "./use-inventory-settings";
 
 /** `/inventory/settings`: numbering, purchase order approval, stock requests and the default
  * expense category (`GET/PATCH /inventory/settings`). */
@@ -48,10 +43,7 @@ export function InventorySettingsForm() {
   const t = useTranslations("inventory.settings");
   const tErrors = useTranslations("errors");
   const { data: currentUser } = useCurrentUser();
-  const query = useQuery({
-    queryKey: settingsQueryKey(),
-    queryFn: () => Services.inventorySettings.fetchSettings(),
-  });
+  const query = useInventorySettings();
 
   function body() {
     // Data first: a failed background refetch must not unmount a form being edited.

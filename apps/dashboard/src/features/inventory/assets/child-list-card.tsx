@@ -4,7 +4,15 @@ import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { isOffsetPagination, type Page } from "@schoolhub/types";
-import { Button, Card, CardContent, CardHeader, CardTitle, Skeleton } from "@schoolhub/ui";
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardToolbar,
+  Skeleton,
+} from "@schoolhub/ui";
 
 import { resolveErrorMessage } from "@/lib/error-message";
 
@@ -12,19 +20,24 @@ export interface ChildListCardProps<T> {
   title: string;
   query: Pick<UseQueryResult<Page<T>>, "data" | "isError" | "error" | "refetch">;
   loadError: string;
-  empty: string;
+  /** A sentence, or a whole empty state. */
+  empty: ReactNode;
+  /** A button beside the title. */
+  action?: ReactNode;
   page: number;
   onPageChange: (page: number) => void;
-  /** The rows, as a table. */
+  /** The rows. */
   children: (items: readonly T[]) => ReactNode;
 }
 
-/** One of an asset's own lists (custody, repairs): its states, its rows and a short pager. */
+/** A short list in a card (an asset's custody and repairs, a holder's items): its states, its rows
+ * and a pager. */
 export function ChildListCard<T>({
   title,
   query,
   loadError,
   empty,
+  action,
   page,
   onPageChange,
   children,
@@ -62,7 +75,11 @@ export function ChildListCard<T>({
       );
     }
     if (query.data.items.length === 0) {
-      return <p className="text-sm text-muted-foreground">{empty}</p>;
+      return typeof empty === "string" ? (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        empty
+      );
     }
     return children(query.data.items);
   }
@@ -71,6 +88,7 @@ export function ChildListCard<T>({
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
+        {action && <CardToolbar>{action}</CardToolbar>}
       </CardHeader>
       <CardContent className="space-y-3">
         {body()}

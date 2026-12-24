@@ -42,9 +42,14 @@ export function isActionAllowed(action: AssetAction, status: AssetStatus): boole
 
 const GONE_STATUSES: readonly AssetStatus[] = ["disposed", "lost"];
 
+/** Whether the school no longer has an asset in this status. */
+export function isAssetGone(status: AssetStatus): boolean {
+  return GONE_STATUSES.includes(status);
+}
+
 /** Mirrors the list's `needs_details` filter: in the school's hands with no serial number. */
 export function needsDetails(asset: Pick<AssetRecord, "serial_no" | "status">): boolean {
-  return !asset.serial_no && !GONE_STATUSES.includes(asset.status);
+  return !asset.serial_no && !isAssetGone(asset.status);
 }
 
 export function defaultAssetFormValues(): AssetFormValues {

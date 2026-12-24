@@ -25,15 +25,27 @@ const mockFetchCurrentUser = jest.mocked(Services.auth.fetchCurrentUser);
 
 /** The view keys each default role holds (`inventory_assets/permissions.py`). */
 const STORE_KEEPER: PermissionKey[] = [
+  "inventory.custody.view",
   "inventory.asset.view",
+  "inventory.maintenance.view",
   "inventory.supplier.view",
   "inventory.asset-category.view",
   "inventory.setting.view",
 ];
-const LIBRARIAN: PermissionKey[] = ["inventory.supplier.view"];
-const IT_ADMIN: PermissionKey[] = ["inventory.asset.view", "inventory.asset-category.view"];
-/** A teacher holds inventory keys, but none that opens a section. */
-const TEACHER: PermissionKey[] = ["inventory.stock-request.view", "inventory.stock-request.create"];
+const LIBRARIAN: PermissionKey[] = ["inventory.custody.view", "inventory.supplier.view"];
+const IT_ADMIN: PermissionKey[] = [
+  "inventory.custody.view",
+  "inventory.asset.view",
+  "inventory.asset-category.view",
+];
+const TEACHER: PermissionKey[] = [
+  "inventory.custody.view",
+  "inventory.custody.report-fault",
+  "inventory.stock-request.view",
+  "inventory.stock-request.create",
+];
+/** An inventory key that opens no section. */
+const NO_SECTION: PermissionKey[] = ["inventory.stock-request.create"];
 
 function sidebarTitles(permissions: PermissionKey[]) {
   const group = filterMenuByAccess(MENU_SIDEBAR, buildUser(permissions)).find(
@@ -58,9 +70,14 @@ describe("inventory sections hide what the user cannot open", () => {
   });
 
   it.each([
-    ["a store keeper", STORE_KEEPER, ["Assets", "Suppliers", "Asset categories", "Settings"]],
-    ["a librarian", LIBRARIAN, ["Suppliers"]],
-    ["an IT admin", IT_ADMIN, ["Assets", "Asset categories"]],
+    [
+      "a store keeper",
+      STORE_KEEPER,
+      ["Assets", "Maintenance", "Suppliers", "Asset categories", "Settings", "My items"],
+    ],
+    ["a librarian", LIBRARIAN, ["Suppliers", "My items"]],
+    ["an IT admin", IT_ADMIN, ["Assets", "Asset categories", "My items"]],
+    ["a teacher", TEACHER, ["My items"]],
   ])("shows %s the same sections in the tabs and the sidebar", async (_role, keys, titles) => {
     renderShell(keys);
 
@@ -78,12 +95,20 @@ describe("inventory sections hide what the user cannot open", () => {
     expect(mockReplace).toHaveBeenCalledTimes(1);
   });
 
-  it("gives a teacher no sidebar entry, no tabs and the no-permission message", async () => {
+  it("lands a teacher on My items", async () => {
     renderShell(TEACHER);
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith("/inventory/my-items");
+    });
+  });
+
+  it("gives no sidebar entry, no tabs and the no-permission message without a section", async () => {
+    renderShell(NO_SECTION);
 
     expect(await screen.findByText("You do not have permission to do that.")).toBeInTheDocument();
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     expect(mockReplace).not.toHaveBeenCalled();
-    expect(sidebarTitles(TEACHER)).toBeUndefined();
+    expect(sidebarTitles(NO_SECTION)).toBeUndefined();
   });
 });

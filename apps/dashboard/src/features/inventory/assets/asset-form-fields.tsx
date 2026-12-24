@@ -9,7 +9,7 @@ import { FormTextField } from "@/components/form-text-field";
 import { PhotoUploadField } from "@/components/photo-upload-field";
 import { ASSET_CONDITION_LABEL_KEY } from "@/features/inventory/inventory-labels";
 import { LookupGate } from "@/features/inventory/shared/lookup-gate";
-import { useAllSuppliers } from "@/features/inventory/suppliers/use-all-suppliers";
+import { SupplierField } from "@/features/inventory/shared/supplier-field";
 import { useCampuses } from "@/hooks/use-reference-data";
 import { enumLabel } from "@/lib/enum-label";
 import type { AssetRecord } from "@/services";
@@ -42,10 +42,9 @@ export interface AssetFormFieldsProps {
 /** The asset form's fields. Status and holder are not here: only the actions change them. */
 export function AssetFormFields({ form, record, onUploadingChange }: AssetFormFieldsProps) {
   const t = useTranslations("inventory");
-  const { categories, campuses, suppliers } = useAssetLookups();
+  const { categories, campuses } = useAssetLookups();
   // The API refuses a closed campus, so only the live ones are offered.
   const activeCampuses = useCampuses({ isActive: true, enabled: campuses.canRead });
-  const supplierRecords = useAllSuppliers({ enabled: suppliers.canRead }).data;
   const photo = useAssetPhoto(record);
   const [name, photoFileId] = useWatch({
     control: form.control,
@@ -53,9 +52,6 @@ export function AssetFormFields({ form, record, onUploadingChange }: AssetFormFi
   });
   const unavailable = t("assets.unavailable");
   const isCampusLocked = record !== undefined && !isActionAllowed("changeCampus", record.status);
-  const supplierOptions = (supplierRecords?.items ?? []).filter(
-    (supplier) => supplier.status !== "inactive" || supplier.id === record?.supplier_id,
-  );
   const none = { value: NO_ASSET_REFERENCE_OPTION, label: t("assets.form.none") };
 
   return (
@@ -131,27 +127,7 @@ export function AssetFormFields({ form, record, onUploadingChange }: AssetFormFi
             name: enumLabel(t, ASSET_CONDITION_LABEL_KEY, condition),
           }))}
         />
-        <LookupGate
-          label={t("assets.form.supplier")}
-          canRead={suppliers.canRead}
-          noAccess={t("assets.lookups.supplier.noAccess")}
-          loadError={t("assets.lookups.supplier.loadError")}
-          query={suppliers.query}
-        >
-          <FormSelectField
-            form={form}
-            name="supplier_id"
-            label={t("assets.form.supplier")}
-            placeholder={none.label}
-            options={withStoredOption(supplierOptions, record?.supplier_id ?? "", unavailable)}
-            emptyOption={none}
-            description={
-              supplierRecords?.isTruncated
-                ? t("assets.form.suppliersTruncated", { count: supplierRecords.items.length })
-                : undefined
-            }
-          />
-        </LookupGate>
+        <SupplierField form={form} name="supplier_id" storedId={record?.supplier_id} />
         <FormTextField
           form={form}
           name="purchase_cost"

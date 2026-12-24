@@ -9,6 +9,7 @@ import {
   assetRecord,
   ASSIGNMENT_ID,
   assignmentRecord,
+  MAINTENANCE_ID,
   maintenanceRecord,
   onePage,
 } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
@@ -257,6 +258,41 @@ describe("asset page facts", () => {
     const repairs = within(await screen.findByRole("table", { name: "Repairs and services" }));
     expect(repairs.getByText("Cracked screen")).toBeInTheDocument();
     expect(repairs.getByText("4,500.00")).toBeInTheDocument();
+    expect(repairs.getByRole("link", { name: "Repair" })).toHaveAttribute(
+      "href",
+      `/inventory/maintenance/${MAINTENANCE_ID}`,
+    );
+  });
+
+  it("schedules maintenance of this asset", async () => {
+    maintenance.createMaintenance.mockResolvedValue(maintenanceRecord({ status: "scheduled" }));
+    const user = renderPage(assetRecord(), [...MANAGER, "inventory.maintenance.create"]);
+
+    await user.click(await screen.findByRole("button", { name: "Schedule maintenance" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("AST-2026-00001 Dell Latitude")).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(maintenance.createMaintenance).toHaveBeenCalledWith(
+        expect.objectContaining({ asset_id: ASSET_ID, maintenance_type: "service" }),
+      );
+    });
+  });
+
+  it.each([
+    ["without the create key", assetRecord(), MANAGER],
+    [
+      "for a lost asset",
+      assetRecord({ status: "lost" }),
+      [...MANAGER, "inventory.maintenance.create"] as PermissionKey[],
+    ],
+  ])("offers no scheduling %s", async (_name, record, permissions) => {
+    renderPage(record, permissions);
+    await screen.findByText("No repairs or services recorded.");
+    await screen.findByText(USER_LOADED);
+
+    expect(screen.queryByRole("button", { name: "Schedule maintenance" })).not.toBeInTheDocument();
   });
 
   it("pages through a long custody history", async () => {
