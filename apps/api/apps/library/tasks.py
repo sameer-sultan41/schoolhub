@@ -1,5 +1,5 @@
 """The library's nightly job (overdue loans, their fines, loan notices) and its file jobs:
-catalogue import and export, and copy labels."""
+catalogue import and export, report exports, and copy labels."""
 
 from __future__ import annotations
 
@@ -7,7 +7,9 @@ import base64
 import datetime
 import logging
 import uuid
+from collections.abc import Callable
 from functools import partial
+from typing import Any
 
 from celery import shared_task
 from django.db import transaction
@@ -20,6 +22,9 @@ from apps.library.features import FEATURE
 from apps.library.fines.services import sync_overdue_fines
 from apps.library.labels import render_labels_pdf
 from apps.library.models import BookIssue, LibraryMember, LoanStatus
+from apps.library.reports.definitions import REPORTS
+from apps.library.reports.filters import ReportFilters
+from apps.library.reports.services.scope import ReportScope
 from apps.library.settings.services import library_settings
 from apps.library.titles.services.export_titles import export_rows
 from apps.library.titles.services.import_titles import (
@@ -32,6 +37,7 @@ from core.exports import tabular
 from core.exports.scope import MISSING_SCOPE_PERMISSION, job_scope_permission
 from core.files.services import create_ready_file
 from core.imports.tabular import ImportFileError, parse_rows
+from core.jobs.models import BackgroundJob
 from core.jobs.services import (
     claim_queued_job,
     mark_failed,
@@ -39,6 +45,7 @@ from core.jobs.services import (
     update_progress_if_due,
 )
 from core.rbac.models import User
+from core.rbac.permissions import AnyOf
 from core.tenancy.context import tenant_atomic
 from core.tenancy.features import is_feature_enabled
 from core.tenancy.maintenance import for_each_tenant
@@ -54,6 +61,8 @@ LOAN_BATCH_SIZE = 200
 IMPORT_FAILED = "The import stopped unexpectedly. Rows already imported are kept."
 EXPORT_FAILED = "The export could not be built. Request it again."
 LABELS_FAILED = "The labels could not be printed. Request them again."
+
+type RowBuilder = Callable[[dict[str, Any], User, str | AnyOf], list[dict[str, Any]]]
 
 
 class OverdueRunIncomplete(Exception):
@@ -236,42 +245,82 @@ def import_titles_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> N
         mark_failed(job=job, error=IMPORT_FAILED)
 
 
-@shared_task(base=TenantAwareTask, bind=True)
-def export_titles_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
-    """`POST /book-titles:export`'s job: only copies the requester may read and export.
+def _write_export(
+    job: BackgroundJob, *, actor_id: str, build_rows: RowBuilder, title: str, file_stem: str
+) -> None:
+    """Finish a claimed export job with a file of `build_rows`'s rows.
 
-    Their scope is worked out here, under the key the request was admitted on.
+    The requester's scope is worked out here, under the key the request was admitted on.
     """
-    tenant = uuid.UUID(tenant_id)
-    job = claim_queued_job(tenant_id=tenant, job_id=job_id)
-    if job is None:
-        return
     permission = job_scope_permission(job.payload)
     if permission is None:
         mark_failed(job=job, error=MISSING_SCOPE_PERMISSION)
         return
     try:
-        with tenant_atomic(tenant):
-            rows = export_rows(
-                filters=job.payload["filters"],
-                user=User.objects.get(pk=actor_id),
-                permission=permission,
-            )
-        data, mime_type, extension = tabular.render(
-            rows, fmt=job.payload["format"], title="Library catalogue"
-        )
+        with tenant_atomic(job.tenant_id):
+            rows = build_rows(job.payload, User.objects.get(pk=actor_id), permission)
+        data, mime_type, extension = tabular.render(rows, fmt=job.payload["format"], title=title)
         file = create_ready_file(
-            tenant_id=tenant,
+            tenant_id=job.tenant_id,
             purpose=uploads.LIBRARY_EXPORT.key,
-            original_name=f"library-catalogue.{extension}",
+            original_name=f"{file_stem}.{extension}",
             mime_type=mime_type,
             data=data,
             actor_id=uuid.UUID(actor_id),
         )
         mark_succeeded(job=job, result={"result_file_id": str(file.pk), "rows": len(rows)})
     except Exception:
-        logger.exception("catalogue export job %s failed", job_id)
+        logger.exception("%s export job %s failed", file_stem, job.pk)
         mark_failed(job=job, error=EXPORT_FAILED)
+
+
+def _catalogue_rows(
+    payload: dict[str, Any], user: User, permission: str | AnyOf
+) -> list[dict[str, Any]]:
+    return export_rows(filters=payload["filters"], user=user, permission=permission)
+
+
+def _report_rows(
+    payload: dict[str, Any], user: User, permission: str | AnyOf
+) -> list[dict[str, Any]]:
+    report = REPORTS[payload["kind"]]
+    filters = ReportFilters.from_payload(payload["filters"])
+    scope = ReportScope(filters=filters, user=user, keys=(report.view_key, permission))
+    return report.shown(report.build(scope).rows, filters)
+
+
+@shared_task(base=TenantAwareTask, bind=True)
+def export_titles_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
+    """`POST /book-titles:export`'s job: only copies the requester may read and export."""
+    job = claim_queued_job(tenant_id=uuid.UUID(tenant_id), job_id=job_id)
+    if job is None:
+        return
+    _write_export(
+        job,
+        actor_id=actor_id,
+        build_rows=_catalogue_rows,
+        title="Library catalogue",
+        file_stem="library-catalogue",
+    )
+
+
+@shared_task(base=TenantAwareTask, bind=True)
+def export_report_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
+    """`POST /library-reports/{kind}:export`'s job: the rows the report shows its requester."""
+    job = claim_queued_job(tenant_id=uuid.UUID(tenant_id), job_id=job_id)
+    if job is None:
+        return
+    report = REPORTS.get(job.payload.get("kind"))
+    if report is None:
+        mark_failed(job=job, error=EXPORT_FAILED)
+        return
+    _write_export(
+        job,
+        actor_id=actor_id,
+        build_rows=_report_rows,
+        title=report.title,
+        file_stem=f"library-{report.kind}",
+    )
 
 
 @shared_task(base=TenantAwareTask, bind=True)

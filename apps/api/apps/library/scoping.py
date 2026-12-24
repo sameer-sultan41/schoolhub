@@ -24,6 +24,27 @@ TITLE_SCOPE: ScopeKwargs = {
     "campus_allows_null": False,
 }
 
+#: `BookIssueViewSet`'s.
+LOAN_SCOPE: ScopeKwargs = {
+    "own_field": "library_member__user_id",
+    "campus_field": "book_copy__campus_id",
+    "campus_allows_null": True,
+}
+
+#: `LibraryFineViewSet`'s.
+FINE_SCOPE: ScopeKwargs = {
+    "own_field": "library_member__user_id",
+    "campus_field": "book_issue__book_copy__campus_id",
+    "campus_allows_null": True,
+}
+
+#: `StockAuditViewSet`'s.
+STOCK_AUDIT_SCOPE: ScopeKwargs = {
+    "own_field": None,
+    "campus_field": "campus_id",
+    "campus_allows_null": True,
+}
+
 
 def readable_under(
     queryset: QuerySet[Any], user: RbacUser, *keys: str | AnyOf, scope: ScopeKwargs
@@ -47,6 +68,6 @@ def may_reach_campus(user: RbacUser, permission: str | AnyOf, campus_id: UUID | 
     return bool(campuses) and (campus_id is None or campus_id in campuses)
 
 
-def reaches_whole_school(user: RbacUser, *keys: str) -> bool:
+def reaches_whole_school(user: RbacUser, *keys: str | AnyOf) -> bool:
     """Whether `user` holds every one of `keys` for all campuses."""
     return all(RecordScope.ALL in scopes_for(user, key) for key in keys)

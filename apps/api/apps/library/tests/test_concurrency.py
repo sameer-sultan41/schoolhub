@@ -627,13 +627,13 @@ class StockAuditRaceTests(RaceMixin, TransactionTestCase):
         answers = []
 
         def start(client: APIClient) -> Callable[[], None]:
-            return lambda: answers.append(
-                client.post("/api/v1/stock-audits", body, format="json").status_code
-            )
+            return lambda: answers.append(client.post("/api/v1/stock-audits", body, format="json"))
 
         self.race(start(clients[0]), start(clients[1]))
 
-        self.assertEqual(answers, [201, 409])
+        self.assertEqual([answer.status_code for answer in answers], [201, 409])
+        # Any other integrity error is also a 409, with a general message.
+        self.assertEqual(answers[1].json()["error"]["message"], stock_audit_services.ALREADY_OPEN)
         with tenant_atomic(self.tenant.id):
             self.assertEqual(StockAudit.objects.filter(campus_id=body["campus_id"]).count(), 1)
 

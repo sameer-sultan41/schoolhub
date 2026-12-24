@@ -447,6 +447,8 @@ SPECTACULAR_SETTINGS = {
         "BookCopyStatusEnum": "apps.library.models.CopyStatus",
         "BookCopyConditionEnum": "apps.library.models.CopyCondition",
         "ReturnConditionEnum": "apps.library.models.ReturnCondition",
+        # `view` is too generic a field name to own `ViewEnum`.
+        "LibraryUtilizationViewEnum": "apps.library.reports.services.utilization.UtilizationView",
         # Every module's report export; pinned because the catalogue's `format` has no PDF.
         "FormatEnum": [("csv", "csv"), ("xlsx", "xlsx"), ("pdf", "pdf")],
         "CatalogueExportFormatEnum": "apps.library.titles.serializers.EXPORT_FORMATS",

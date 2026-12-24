@@ -1,4 +1,4 @@
-"""`/library-exports/{job_id}:download`: the file of a finished catalogue export or label job."""
+"""`/library-exports/{job_id}:download`: the file of a finished export or label job."""
 
 from __future__ import annotations
 
@@ -10,8 +10,14 @@ from rest_framework.exceptions import NotFound
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.library.exports.jobs import DOWNLOADABLE_JOBS
-from apps.library.views import CATALOGUE_EXPORT, FEATURE, STAFF_PERMISSIONS
+from apps.library.exports.jobs import DOWNLOAD_KEYS
+from apps.library.views import (
+    CATALOGUE_EXPORT,
+    FEATURE,
+    FINE_REPORT_EXPORT,
+    REPORT_EXPORT,
+    STAFF_PERMISSIONS,
+)
 from core.api.exceptions import Conflict
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
@@ -19,6 +25,7 @@ from core.files.models import File
 from core.files.serializers import AttachmentDownloadSerializer
 from core.files.services import get_download_url, servable_file
 from core.jobs.models import BackgroundJob, JobStatus
+from core.rbac.permissions import AnyOf, effective_permission_keys
 
 
 class LibraryExportViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
@@ -30,18 +37,18 @@ class LibraryExportViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
     scope_campus_field = None  # a job belongs to a person, not a campus
     scope_own_field = "created_by"
     required_feature = FEATURE
-    required_permission = CATALOGUE_EXPORT
+    # `get_queryset` leaves only the jobs of the keys the caller holds.
+    required_permission = AnyOf(CATALOGUE_EXPORT, REPORT_EXPORT, FINE_REPORT_EXPORT)
     http_method_names = ["post", "options"]
 
     def get_queryset(self):
-        return (
-            super()
-            .get_queryset()
-            .filter(created_by=self.request.user.pk, job_type__in=DOWNLOADABLE_JOBS)
-        )
+        held = effective_permission_keys(self.request.user)
+        job_types = [job_type for job_type, key in DOWNLOAD_KEYS.items() if key in held]
+        own = super().get_queryset().filter(created_by=self.request.user.pk)
+        return own.filter(job_type__in=job_types)
 
     @extend_schema(
-        summary="A signed link to your finished catalogue export or label sheet",
+        summary="A signed link to your finished catalogue export, report export or label sheet",
         request=None,
         responses={
             200: AttachmentDownloadSerializer,

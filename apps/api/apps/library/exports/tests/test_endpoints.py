@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
-from apps.library.exports.jobs import CATALOGUE_EXPORT_JOB, LABELS_JOB
+from apps.library.exports.jobs import (
+    CATALOGUE_EXPORT_JOB,
+    DOWNLOAD_KEYS,
+    FINE_REPORT_EXPORT_JOB,
+    LABELS_JOB,
+    REPORT_EXPORT_JOB,
+)
 from apps.library.tests.base import LibraryAPITestCase
 from apps.library.tests.factories import (
     FileFactory,
@@ -13,7 +19,7 @@ from apps.library.tests.factories import (
 )
 from apps.library.uploads import LIBRARY_EXPORT
 from core.audit.models import AuditLog
-from core.jobs.models import JobStatus
+from core.jobs.models import BackgroundJob, JobStatus
 from core.jobs.tests.factories import BackgroundJobFactory
 from core.tenancy.context import tenant_context
 
@@ -87,6 +93,25 @@ class LibraryExportDownloadTests(LibraryAPITestCase):
         self.sign_in("library.book.view", "library.book.import")
 
         self.assertEqual(self.download(self.job).status_code, 403)
+
+    def test_each_file_needs_the_key_that_queued_it(self) -> None:
+        jobs = {job_type: self.make_job(job_type=job_type) for job_type in DOWNLOAD_KEYS}
+        catalogue = {CATALOGUE_EXPORT_JOB, LABELS_JOB}
+
+        for key, downloadable in (
+            ("library.book.export", catalogue),
+            ("library.report.export", {REPORT_EXPORT_JOB}),
+            ("library.fine-report.export", {FINE_REPORT_EXPORT_JOB}),
+        ):
+            user = UserFactory(tenant=self.tenant)
+            grant(user, key)
+            authenticate(self.client, user)
+            with tenant_context(self.tenant.id):
+                BackgroundJob.objects.update(created_by=user.pk)
+            for job_type, job in jobs.items():
+                with self.subTest(key=key, job_type=job_type):
+                    status = 200 if job_type in downloadable else 404
+                    self.assertEqual(self.download(job).status_code, status)
 
     def test_module_off(self) -> None:
         disable_feature(self.tenant, "module.library")

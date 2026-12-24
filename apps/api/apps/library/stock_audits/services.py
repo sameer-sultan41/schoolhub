@@ -45,7 +45,7 @@ from apps.library.scoping import COPY_SCOPE, reaches_whole_school, readable_unde
 from apps.library.serializers import collapse_whitespace
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.audit.services import record_system_audit
-from core.rbac.permissions import RbacUser
+from core.rbac.permissions import AnyOf, RbacUser
 
 ALREADY_OPEN = "A stock audit of this campus and category is already open. Continue that one."
 ALREADY_CLOSED = "This stock audit is closed. Reload to see its result."
@@ -289,7 +289,7 @@ def _mark(copy: BookCopy, *, status: str, audit: StockAudit, actor_id: UUID) -> 
 
 
 def summaries_for(
-    audits: Iterable[StockAudit], user: RbacUser, *keys: str
+    audits: Iterable[StockAudit], user: RbacUser, *keys: str | AnyOf
 ) -> dict[UUID, dict[str, int] | None]:
     """Each audit's `summary` as `user` may see it under `keys`; None while it is open.
 

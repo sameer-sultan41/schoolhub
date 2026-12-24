@@ -5,8 +5,10 @@ from __future__ import annotations
 import datetime
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import timezone
+from rest_framework.test import APIClient
 
-from apps.library.exports.jobs import CATALOGUE_EXPORT_JOB
+from apps.library.exports.jobs import DOWNLOAD_KEYS
 from apps.library.models import (
     BookCategory,
     BookCopy,
@@ -19,13 +21,18 @@ from apps.library.models import (
     LoanStatus,
     StockAudit,
     StockAuditScan,
+    StockAuditStatus,
 )
+from apps.library.reports.definitions import REPORTS
 from apps.library.tests.base import LibraryAPITestCase
 from apps.library.tests.factories import (
     FileFactory,
     TenantFactory,
+    UserFactory,
+    authenticate,
     configure_library,
     enable_feature,
+    grant,
     make_audit,
     make_campus,
     make_category,
@@ -40,7 +47,7 @@ from apps.library.tests.factories import (
     stored_library,
 )
 from apps.library.uploads import BOOK_COVER
-from core.jobs.models import JobStatus
+from core.jobs.models import BackgroundJob, JobStatus
 from core.jobs.tests.factories import BackgroundJobFactory
 from core.tenancy.context import tenant_context
 
@@ -215,18 +222,20 @@ class CrossTenantCatalogueTests(LibraryAPITestCase):
             self.assertEqual(BookCopy.objects.count(), 1)
 
     def test_another_schools_export_is_not_found(self) -> None:
-        with tenant_context(self.other.id):
-            job = BackgroundJobFactory(
-                tenant=self.other,
-                job_type=CATALOGUE_EXPORT_JOB,
-                status=JobStatus.SUCCEEDED,
-                created_by=self.user.pk,
-                result={"result_file_id": str(FileFactory(tenant=self.other).pk)},
-            )
+        for job_type in DOWNLOAD_KEYS:
+            with self.subTest(job_type=job_type):
+                with tenant_context(self.other.id):
+                    job = BackgroundJobFactory(
+                        tenant=self.other,
+                        job_type=job_type,
+                        status=JobStatus.SUCCEEDED,
+                        created_by=self.user.pk,
+                        result={"result_file_id": str(FileFactory(tenant=self.other).pk)},
+                    )
 
-        response = self.client.post(f"/api/v1/library-exports/{job.pk}:download")
+                response = self.client.post(f"/api/v1/library-exports/{job.pk}:download")
 
-        self.assertEqual(response.status_code, 404)
+                self.assertEqual(response.status_code, 404)
 
     def test_numbering_and_uniqueness_are_per_school(self) -> None:
         own_title = make_title(self.tenant)
@@ -453,3 +462,80 @@ class CrossTenantStockAuditTests(LibraryAPITestCase):
 
         with tenant_context(self.other.id):
             self.assertEqual(BookCopy.objects.get().status, CopyStatus.AVAILABLE)
+
+
+class CrossTenantReportTests(LibraryAPITestCase):
+    """Another school's loans, fines and audits are in no report, whatever the filters name."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        self.other = TenantFactory()
+        enable_feature(self.other, "module.library")
+        today = self.other.local_date()
+        self.campus, self.category = make_campus(self.other), make_category(self.other)
+        title = make_title(self.other, book_category=self.category)
+        member = make_member(self.other, student=make_student(self.other, campus=self.campus))
+        copy = make_copy(title, campus=self.campus, status=CopyStatus.ISSUED)
+        loan = make_loan(
+            member,
+            copy,
+            issued_on=today - datetime.timedelta(days=20),
+            due_on=today - datetime.timedelta(days=6),
+        )
+        make_fine(loan)
+        make_audit(
+            self.other,
+            campus=self.campus,
+            book_category=self.category,
+            status=StockAuditStatus.CLOSED,
+            closed_at=timezone.now(),
+            summary=dict.fromkeys(
+                ("expected", "scanned", "missing", "marked_lost", "marked_withdrawn"), 1
+            ),
+        )
+        self.filters: tuple[dict[str, str], ...] = (
+            {},
+            {"campus_id": str(self.campus.pk)},
+            {"category_id": str(self.category.pk)},
+        )
+
+    def rows(self, client: APIClient, kind: str, filters: dict[str, str]) -> list[dict]:
+        response = client.get(f"/api/v1/library-reports/{kind}", filters)
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()["data"]["rows"]
+
+    def exported(self, kind: str, filters: dict[str, str]) -> BackgroundJob:
+        url = f"/api/v1/library-reports/{kind}:export"
+        return self.finished_job(lambda: self.client.post(url, filters, format="json"))
+
+    def test_no_report_shows_another_schools_data(self) -> None:
+        owner = UserFactory(tenant=self.other)
+        grant(owner, "library.report.view", "library.fine-report.view")
+        owner_client = APIClient()
+        authenticate(owner_client, owner)
+
+        for kind in REPORTS:
+            for filters in self.filters:
+                with self.subTest(kind=kind, filters=filters):
+                    self.assertEqual(len(self.rows(owner_client, kind, filters)), 1)
+                    self.assertEqual(self.rows(self.client, kind, filters), [])
+
+    def test_no_total_counts_another_schools_data(self) -> None:
+        def totals(kind: str) -> dict:
+            return self.client.get(f"/api/v1/library-reports/{kind}").json()["data"]["totals"]
+
+        self.assertEqual(set(totals("circulation").values()), {0})
+        overdue = totals("overdue")
+        self.assertEqual((overdue["overdue_loans"], overdue["fines"]["pending"]["count"]), (0, 0))
+        self.assertEqual(set(totals("utilization").values()), {0, None})
+        self.assertEqual(set(totals("stock-audit").values()), {0, None})
+
+    def test_no_export_holds_another_schools_data(self) -> None:
+        self.capture_storage()
+
+        for kind in REPORTS:
+            for filters in self.filters:
+                with self.subTest(kind=kind, filters=filters):
+                    job = self.exported(kind, filters)
+                    self.assertEqual((job.status, job.result["rows"]), (JobStatus.SUCCEEDED, 0))

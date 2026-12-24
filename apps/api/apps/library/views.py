@@ -34,6 +34,11 @@ STOCK_AUDIT_VIEW = "library.stock-audit.view"
 STOCK_AUDIT_CREATE = "library.stock-audit.create"
 STOCK_AUDIT_UPDATE = "library.stock-audit.update"
 
+REPORT_VIEW = "library.report.view"
+REPORT_EXPORT = "library.report.export"
+FINE_REPORT_VIEW = "library.fine-report.view"
+FINE_REPORT_EXPORT = "library.fine-report.export"
+
 # Reads students and guardians share; the viewset narrows the rows or the fields.
 PORTAL_PERMISSIONS = [IsAuthenticated, RequiresModuleFeature, HasPermissionKey]
 STAFF_PERMISSIONS = [*PORTAL_PERMISSIONS, DenyRestrictedPrincipals]

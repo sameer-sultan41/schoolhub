@@ -16,4 +16,5 @@ urlpatterns = [
     path("", include("apps.library.catalogue.urls")),
     path("", include("apps.library.settings.urls")),
     path("", include("apps.library.exports.urls")),
+    path("", include("apps.library.reports.urls")),
 ]

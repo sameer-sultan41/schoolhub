@@ -6298,7 +6298,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * A signed link to your finished catalogue export or label sheet
+         * A signed link to your finished catalogue export, report export or label sheet
          * @description Only the requester's own jobs: a file holds what their campuses let them read.
          */
         post: operations["library_exports_:download_create"];
@@ -6552,6 +6552,174 @@ export interface paths {
          *     ``scope_read_exempt_actions`` lists any action with no read requirement.
          */
         patch: operations["library_members_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/library-reports/circulation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Books issued, returned and lost per month, by member type and class
+         * @description One page of rows, and totals over all of them. Both cover only copies the caller may
+         *     read: their own campuses' and those every campus shares.
+         */
+        get: operations["library_reports_circulation_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library-reports/circulation:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export as CSV or XLSX: Library circulation
+         * @description Queue a file of every row the report shows for the same filters, without the totals.
+         *     `POST /library-exports/{job_id}:download` gives its link.
+         */
+        post: operations["library_reports_circulation:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library-reports/overdue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Books out past their due date now, and library fines by status
+         * @description One page of rows, and totals over all of them. Both cover only copies the caller may
+         *     read: their own campuses' and those every campus shares.
+         */
+        get: operations["library_reports_overdue_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library-reports/overdue:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export as CSV or XLSX: Overdue library books
+         * @description Queue a file of every row the report shows for the same filters, without the totals.
+         *     `POST /library-exports/{job_id}:download` gives its link.
+         */
+        post: operations["library_reports_overdue:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library-reports/stock-audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The result of each closed stock audit, oldest first
+         * @description One page of rows, and totals over all of them. Both cover only copies the caller may
+         *     read: their own campuses' and those every campus shares.
+         */
+        get: operations["library_reports_stock_audit_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library-reports/stock-audit:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export as CSV or XLSX: Library stock audits
+         * @description Queue a file of every row the report shows for the same filters, without the totals.
+         *     `POST /library-exports/{job_id}:download` gives its link.
+         */
+        post: operations["library_reports_stock_audit:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library-reports/utilization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Most issued, least issued and idle titles, and loans per student
+         * @description One page of rows, and totals over all of them. Both cover only copies the caller may
+         *     read: their own campuses' and those every campus shares.
+         */
+        get: operations["library_reports_utilization_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library-reports/utilization:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export as CSV or XLSX: Library utilisation
+         * @description Queue a file of every row the report shows for the same filters, without the totals.
+         *     `POST /library-exports/{job_id}:download` gives its link.
+         */
+        post: operations["library_reports_utilization:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/library-settings": {
@@ -13128,6 +13296,18 @@ export interface components {
          * @enum {string}
          */
         AdmitCardStatusEnum: "generated" | "issued" | "revoked";
+        /**
+         * @description * `days_1_7` - days_1_7
+         *     * `days_8_30` - days_8_30
+         *     * `days_31_plus` - days_31_plus
+         * @enum {string}
+         */
+        AgeingBucketEnum: "days_1_7" | "days_8_30" | "days_31_plus";
+        AgeingTotals: {
+            days_1_7: number;
+            days_8_30: number;
+            days_31_plus: number;
+        };
         Announcement: {
             /** Format: uuid */
             readonly id: string;
@@ -14052,6 +14232,60 @@ export interface components {
          * @enum {string}
          */
         ChargeableFineTypeEnum: "lost" | "damage";
+        CirculationExport: {
+            /** @default csv */
+            format: components["schemas"]["CatalogueExportFormatEnum"];
+            /**
+             * Format: uuid
+             * @description Only students who are in this class now.
+             */
+            class_id?: string;
+            member_type?: components["schemas"]["PersonTypeEnum"];
+            /**
+             * Format: uuid
+             * @description Only copies of this campus, without those every campus shares.
+             */
+            campus_id?: string;
+            /**
+             * Format: uuid
+             * @description Includes its subcategories.
+             */
+            category_id?: string;
+            /**
+             * Format: date
+             * @description With `end_date`, or neither for the last 30 days.
+             */
+            start_date?: string;
+            /**
+             * Format: date
+             * @description This day is included.
+             */
+            end_date?: string;
+        };
+        CirculationRow: {
+            /**
+             * Format: date
+             * @description The first day of the month.
+             */
+            month: string;
+            member_type: components["schemas"]["PersonTypeEnum"];
+            /** Format: uuid */
+            class_id: string | null;
+            /** @description The student's class now, not when the book was borrowed. */
+            class_name: string | null;
+            issues: number;
+            returns: number;
+            lost: number;
+            /** @description Renewals so far of the loans issued in the period, whenever they were renewed. */
+            renewals_of_issued_loans: number;
+        };
+        CirculationTotals: {
+            issues: number;
+            returns: number;
+            lost: number;
+            /** @description Renewals so far of the loans issued in the period, whenever they were renewed. */
+            renewals_of_issued_loans: number;
+        };
         Class: {
             /** Format: uuid */
             readonly id: string;
@@ -16817,6 +17051,15 @@ export interface components {
             readonly cover_url: string | null;
             readonly available_copies: number;
         };
+        LibraryCirculationReportData: {
+            rows: components["schemas"]["CirculationRow"][];
+            /** @description Over every row the filters match, whatever page is shown. */
+            totals: components["schemas"]["CirculationTotals"];
+        };
+        LibraryCirculationReportResponse: {
+            data: components["schemas"]["LibraryCirculationReportData"];
+            meta: components["schemas"]["LibraryReportMeta"];
+        };
         /** @description A fine as staff see it. */
         LibraryFine: {
             /** Format: uuid */
@@ -16864,6 +17107,17 @@ export interface components {
          * @enum {string}
          */
         LibraryFineStatusEnum: "pending" | "posted" | "paid" | "waived";
+        LibraryFineStatusTotal: {
+            count: number;
+            /** Format: decimal */
+            amount: string;
+        };
+        LibraryFineTotals: {
+            pending: components["schemas"]["LibraryFineStatusTotal"];
+            posted: components["schemas"]["LibraryFineStatusTotal"];
+            paid: components["schemas"]["LibraryFineStatusTotal"];
+            waived: components["schemas"]["LibraryFineStatusTotal"];
+        };
         /**
          * @description * `overdue` - Overdue
          *     * `lost` - Lost
@@ -16900,6 +17154,24 @@ export interface components {
          * @enum {string}
          */
         LibraryMemberStatusEnum: "active" | "suspended" | "closed";
+        LibraryOverdueReportData: {
+            rows: components["schemas"]["OverdueRow"][];
+            /** @description Over every row the filters match, whatever page is shown. */
+            totals: components["schemas"]["OverdueTotals"];
+        };
+        LibraryOverdueReportResponse: {
+            data: components["schemas"]["LibraryOverdueReportData"];
+            meta: components["schemas"]["LibraryReportMeta"];
+        };
+        LibraryReportMeta: {
+            pagination: components["schemas"]["LibraryReportPagination"];
+        };
+        LibraryReportPagination: {
+            page: number;
+            page_size: number;
+            total_count: number;
+            total_pages: number;
+        };
         /** @description `GET /library-settings`: the effective policy, defaults applied. */
         LibrarySettings: {
             readonly student_max_books: number;
@@ -16922,6 +17194,31 @@ export interface components {
             /** @description Active fine-category fee heads; empty while fees & finance is off. */
             readonly fine_fee_head_options: components["schemas"]["FineFeeHeadOption"][];
         };
+        LibraryStockAuditReportData: {
+            rows: components["schemas"]["StockAuditReportRow"][];
+            /** @description Over every row the filters match, whatever page is shown. */
+            totals: components["schemas"]["StockAuditReportTotals"];
+        };
+        LibraryStockAuditReportResponse: {
+            data: components["schemas"]["LibraryStockAuditReportData"];
+            meta: components["schemas"]["LibraryReportMeta"];
+        };
+        LibraryUtilizationReportData: {
+            rows: components["schemas"]["UtilizationRow"][];
+            /** @description Over every row the filters match, whatever page is shown. */
+            totals: components["schemas"]["UtilizationTotals"];
+        };
+        LibraryUtilizationReportResponse: {
+            data: components["schemas"]["LibraryUtilizationReportData"];
+            meta: components["schemas"]["LibraryReportMeta"];
+        };
+        /**
+         * @description * `most_issued` - Most issued
+         *     * `least_issued` - Least issued
+         *     * `idle` - Idle
+         * @enum {string}
+         */
+        LibraryUtilizationViewEnum: "most_issued" | "least_issued" | "idle";
         /**
          * @description Email/username + password login.
          *
@@ -17593,6 +17890,51 @@ export interface components {
          * @enum {string}
          */
         OutstandingAgingReportRowKindEnum: "outstanding-aging";
+        OverdueExport: {
+            /** @default csv */
+            format: components["schemas"]["CatalogueExportFormatEnum"];
+            /**
+             * Format: uuid
+             * @description Only students who are in this class now.
+             */
+            class_id?: string;
+            member_type?: components["schemas"]["PersonTypeEnum"];
+            /**
+             * Format: uuid
+             * @description Only copies of this campus, without those every campus shares.
+             */
+            campus_id?: string;
+            /**
+             * Format: uuid
+             * @description Includes its subcategories.
+             */
+            category_id?: string;
+        };
+        OverdueRow: {
+            /** Format: uuid */
+            book_issue_id: string;
+            book_title: string;
+            accession_no: string;
+            campus_name: string | null;
+            member_no: string;
+            member_name: string;
+            member_type: components["schemas"]["PersonTypeEnum"];
+            class_name: string | null;
+            /** Format: date */
+            issued_on: string;
+            /** Format: date */
+            due_on: string;
+            readonly days_late: number;
+            readonly ageing_bucket: components["schemas"]["AgeingBucketEnum"];
+            /** Format: decimal */
+            pending_fines: string;
+        };
+        OverdueTotals: {
+            overdue_loans: number;
+            ageing: components["schemas"]["AgeingTotals"];
+            /** @description Every library fine, on returned and lost books too, by the status shown. */
+            fines: components["schemas"]["LibraryFineTotals"];
+        };
         PagePreview: {
             url: string;
             expires_in: number;
@@ -22827,6 +23169,63 @@ export interface components {
             readonly shelf_location: string;
             readonly status: components["schemas"]["BookCopyStatusEnum"];
         };
+        StockAuditExport: {
+            /** @default csv */
+            format: components["schemas"]["CatalogueExportFormatEnum"];
+            /**
+             * Format: uuid
+             * @description Only audits of this campus, without whole-school ones.
+             */
+            campus_id?: string;
+            /**
+             * Format: uuid
+             * @description Only audits of this category or one of its subcategories.
+             */
+            category_id?: string;
+            /**
+             * Format: date
+             * @description Audits closed from this day. With `end_date`, or neither for the last 365 days.
+             */
+            start_date?: string;
+            /**
+             * Format: date
+             * @description This day is included.
+             */
+            end_date?: string;
+        };
+        StockAuditReportRow: {
+            /** Format: uuid */
+            stock_audit_id: string;
+            /** @description Null for the whole school. */
+            campus_name: string | null;
+            /** @description Null for every category. */
+            book_category_name: string | null;
+            /** Format: date */
+            closed_on: string;
+            expected: number;
+            scanned: number;
+            missing: number;
+            marked_lost: number;
+            marked_withdrawn: number;
+            /**
+             * Format: decimal
+             * @description Missing copies as a share of those expected; null when none were expected.
+             */
+            loss_rate: string | null;
+        };
+        StockAuditReportTotals: {
+            expected: number;
+            scanned: number;
+            missing: number;
+            marked_lost: number;
+            marked_withdrawn: number;
+            /**
+             * Format: decimal
+             * @description Missing copies as a share of those expected; null when none were expected.
+             */
+            loss_rate: string | null;
+            audits: number;
+        };
         StockAuditScan: {
             /** Format: uuid */
             readonly id: string;
@@ -23907,6 +24306,66 @@ export interface components {
             readonly roles: string[];
             /** @description A student or guardian, so a client routes them to the portal rather than guessing. */
             readonly is_restricted_principal: boolean;
+        };
+        UtilizationExport: {
+            /** @default csv */
+            format: components["schemas"]["CatalogueExportFormatEnum"];
+            /**
+             * Format: uuid
+             * @description Only copies of this campus, without those every campus shares.
+             */
+            campus_id?: string;
+            /**
+             * Format: uuid
+             * @description Includes its subcategories.
+             */
+            category_id?: string;
+            /**
+             * Format: date
+             * @description With `end_date`, or neither for the last 30 days.
+             */
+            start_date?: string;
+            /**
+             * Format: date
+             * @description This day is included.
+             */
+            end_date?: string;
+            /**
+             * @description Which titles are listed. The totals cover all of them.
+             *
+             *     * `most_issued` - Most issued
+             *     * `least_issued` - Least issued
+             *     * `idle` - Idle
+             * @default most_issued
+             */
+            view: components["schemas"]["LibraryUtilizationViewEnum"];
+        };
+        UtilizationRow: {
+            /** Format: uuid */
+            book_title_id: string;
+            title: string;
+            authors: string;
+            book_category_name: string | null;
+            /** @description Without lost and withdrawn copies. */
+            copies_held: number;
+            issues: number;
+        };
+        UtilizationTotals: {
+            total_issues: number;
+            titles_issued: number;
+            /** @description Titles in stock with no issue. */
+            idle_titles: number;
+            titles_in_stock: number;
+            copies_in_stock: number;
+            /** @description Active students who are in a class now. */
+            active_students: number;
+            /** @description Loans issued to those students. */
+            active_student_issues: number;
+            /**
+             * Format: decimal
+             * @description Null without active students.
+             */
+            issues_per_active_student: string | null;
         };
         /**
          * @description * `pending` - Pending
@@ -32763,6 +33222,236 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LibraryMember"];
                 };
+            };
+        };
+    };
+    library_reports_circulation_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only copies of this campus, without those every campus shares. */
+                campus_id?: string;
+                /** @description Includes its subcategories. */
+                category_id?: string;
+                /** @description Only students who are in this class now. */
+                class_id?: string;
+                /** @description This day is included. */
+                end_date?: string;
+                /**
+                 * @description * `student` - Student
+                 *     * `staff` - Staff
+                 */
+                member_type?: "student" | "staff";
+                page?: number;
+                /** @description At most 100. */
+                page_size?: number;
+                /** @description With `end_date`, or neither for the last 30 days. */
+                start_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryCirculationReportResponse"];
+                };
+            };
+        };
+    };
+    "library_reports_circulation:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CirculationExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    library_reports_overdue_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only copies of this campus, without those every campus shares. */
+                campus_id?: string;
+                /** @description Includes its subcategories. */
+                category_id?: string;
+                /** @description Only students who are in this class now. */
+                class_id?: string;
+                /**
+                 * @description * `student` - Student
+                 *     * `staff` - Staff
+                 */
+                member_type?: "student" | "staff";
+                page?: number;
+                /** @description At most 100. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryOverdueReportResponse"];
+                };
+            };
+        };
+    };
+    "library_reports_overdue:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OverdueExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    library_reports_stock_audit_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only audits of this campus, without whole-school ones. */
+                campus_id?: string;
+                /** @description Only audits of this category or one of its subcategories. */
+                category_id?: string;
+                /** @description This day is included. */
+                end_date?: string;
+                page?: number;
+                /** @description At most 100. */
+                page_size?: number;
+                /** @description Audits closed from this day. With `end_date`, or neither for the last 365 days. */
+                start_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryStockAuditReportResponse"];
+                };
+            };
+        };
+    };
+    "library_reports_stock_audit:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StockAuditExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    library_reports_utilization_retrieve: {
+        parameters: {
+            query?: {
+                /** @description Only copies of this campus, without those every campus shares. */
+                campus_id?: string;
+                /** @description Includes its subcategories. */
+                category_id?: string;
+                /** @description This day is included. */
+                end_date?: string;
+                page?: number;
+                /** @description At most 100. */
+                page_size?: number;
+                /** @description With `end_date`, or neither for the last 30 days. */
+                start_date?: string;
+                /**
+                 * @description Which titles are listed. The totals cover all of them.
+                 *
+                 *     * `most_issued` - Most issued
+                 *     * `least_issued` - Least issued
+                 *     * `idle` - Idle
+                 */
+                view?: "most_issued" | "least_issued" | "idle";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryUtilizationReportResponse"];
+                };
+            };
+        };
+    };
+    "library_reports_utilization:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UtilizationExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
