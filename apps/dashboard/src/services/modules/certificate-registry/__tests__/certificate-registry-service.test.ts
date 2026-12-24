@@ -77,7 +77,7 @@ describe("certificate-registry-service", () => {
     expect(page.items).toEqual([issuedCertificate()]);
     expect(mockGet).toHaveBeenCalledWith(
       "/issued-certificates",
-      expect.objectContaining({ query: { page: 1, certificate_type: "bonafide" } }),
+      expect.objectContaining({ query: { page: 1, page_size: 25, certificate_type: "bonafide" } }),
     );
   });
 

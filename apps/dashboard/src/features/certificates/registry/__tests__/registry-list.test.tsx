@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 
 import {
   asUser,
@@ -10,12 +10,14 @@ import {
   issuedCertificate,
   SERIAL,
 } from "@/services/modules/certificate-registry/__tests__/certificate-registry-fixtures";
+import { deferred } from "@/services/modules/promotions/__tests__/promotions-fixtures";
 import { CURRENT_SESSION } from "@/test-fixtures/academics";
 import { lastArg, numberedPage, pick, rowOf, urlParam } from "@/test-fixtures/list-screen";
 
 import { RegistryScreen } from "../registry-screen";
 import {
   fetchCertificatePage,
+  fetchSchoolSettings,
   ISSUER,
   REGISTRY_URL,
   REGISTRY_VIEWER,
@@ -61,6 +63,26 @@ describe("the registry list", () => {
     expect(await row.findByText("December 11th, 2026")).toBeInTheDocument();
     expect(row.getByText("Issued")).toBeInTheDocument();
     expect(row.getByRole("button", { name: `Download ${SERIAL}` })).toBeInTheDocument();
+  });
+
+  it("keeps a row's buttons in place when the school's time zone arrives", async () => {
+    const settings = deferred<Awaited<ReturnType<typeof fetchSchoolSettings>>>();
+    fetchSchoolSettings.mockReturnValue(settings.promise);
+    const user = await openRegistry();
+    const open = screen.getByRole("button", { name: `Open ${SERIAL}` });
+    open.focus();
+    // The viewer's own day, until the school's time zone is known.
+    expect(rowOf(SERIAL).getByText("December 10th, 2026")).toBeInTheDocument();
+
+    await act(async () => {
+      settings.resolve({ timezone: "Asia/Karachi" } as Awaited<typeof settings.promise>);
+      await settings.promise;
+    });
+
+    expect(await rowOf(SERIAL).findByText("December 11th, 2026")).toBeInTheDocument();
+    expect(open).toHaveFocus();
+    await user.click(open);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   it.each([
