@@ -148,3 +148,9 @@ export interface StaffAccountOption {
   name: string;
   employeeNumber: string;
 }
+
+/** A person an interview can be booked with; `id` is the staff id. */
+export interface InterviewerOption {
+  id: string;
+  name: string;
+}

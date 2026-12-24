@@ -8,6 +8,7 @@ import {
   STAFF_OPTIONS_MAX_PAGES,
 } from "./staff-constant";
 import {
+  toInterviewerOptions,
   toStaffAccountOptions,
   toStaffCreateBody,
   toStaffQueryParams,
@@ -15,6 +16,7 @@ import {
 } from "./staff-helper";
 import type {
   CreateStaffInput,
+  InterviewerOption,
   ExitStaffInput,
   StaffAccountOption,
   StaffAccountRecord,
@@ -26,6 +28,7 @@ import type {
 
 export type {
   CreateStaffInput,
+  InterviewerOption,
   ExitStaffInput,
   StaffAccountOption,
   StaffDetailRecord,
@@ -83,6 +86,22 @@ export async function fetchTeachingStaffOptions(): Promise<StaffDirectoryRecord[
     }),
     maxPages: STAFF_OPTIONS_MAX_PAGES,
   });
+}
+
+/**
+ * Everyone who can be booked as an interviewer: active staff with a portal account, from every
+ * page of `/staff`, bounded by `STAFF_OPTIONS_MAX_PAGES`.
+ */
+export async function fetchInterviewerOptions(): Promise<InterviewerOption[]> {
+  const staff = await collectNumberedPages<StaffAccountRecord>(
+    apiClient,
+    endpoints.dashboard.staff,
+    {
+      query: toStaffQueryParams({ employmentStatus: "active", pageSize: MAX_PAGE_SIZE }),
+      maxPages: STAFF_OPTIONS_MAX_PAGES,
+    },
+  );
+  return toInterviewerOptions(staff);
 }
 
 /**
