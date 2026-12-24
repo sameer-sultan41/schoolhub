@@ -9,6 +9,7 @@ import ast
 
 from django.test import SimpleTestCase, TestCase
 from django.urls import get_resolver
+from rest_framework.filters import OrderingFilter
 from rest_framework.permissions import AllowAny
 
 from core.api.viewsets import TenantScopedViewSetMixin
@@ -604,6 +605,9 @@ class OrderingContractTests(TestCase):
             queryset = getattr(view, "queryset", None)
             model = getattr(queryset, "model", None)
             if model is None or not hasattr(view, "list"):
+                continue
+            # A list without the filter takes no `?ordering=` at all.
+            if not any(issubclass(f, OrderingFilter) for f in view.filter_backends):
                 continue
             yield route, view, model
 
