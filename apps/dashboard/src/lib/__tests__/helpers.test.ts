@@ -11,6 +11,7 @@ import {
   localMidnight,
   saveBlob,
   stableSignedUrl,
+  todayInTimeZone,
   todayIsoDate,
   toOrdering,
   withoutUndefined,
@@ -193,6 +194,19 @@ describe("toOrdering", () => {
     ];
 
     expect(toOrdering(sorting, FIELDS)).toBe("-last_name");
+  });
+});
+
+describe("todayInTimeZone", () => {
+  const now = new Date("2026-12-31T20:30:00Z");
+
+  it("is the date there, not UTC's", () => {
+    expect(todayInTimeZone("Asia/Karachi", now)).toBe("2027-01-01");
+    expect(todayInTimeZone("America/New_York", now)).toBe("2026-12-31");
+  });
+
+  it("is unknown for a zone the browser does not know", () => {
+    expect(todayInTimeZone("Mars/Olympus", now)).toBeUndefined();
   });
 });
 

@@ -54,6 +54,8 @@ export interface BulkImportDialogProps {
   renderFields?: (disabled: boolean) => ReactNode;
   /** False holds Upload back while a required extra field is still empty. Defaults to true. */
   canUpload?: boolean;
+  /** Shown above the refused rows when others were created: what became of the ones that worked. */
+  partialNote?: string;
 }
 
 /**
@@ -74,6 +76,7 @@ export function BulkImportDialog({
   start,
   renderFields,
   canUpload = true,
+  partialNote,
 }: BulkImportDialogProps) {
   const t = useTranslations("bulkImport");
   const tCommon = useTranslations("common");
@@ -254,6 +257,9 @@ export function BulkImportDialog({
                   </Badge>
                 ) : null}
               </div>
+              {partialNote && result.succeeded > 0 && result.failed > 0 ? (
+                <p className="text-sm text-muted-foreground">{partialNote}</p>
+              ) : null}
               {result.errors.length > 0 ? (
                 // `max-h-[40vh] overflow-y-auto` alongside the horizontal scroll: a long
                 // error list (one row per bad import row) would otherwise grow the dialog
