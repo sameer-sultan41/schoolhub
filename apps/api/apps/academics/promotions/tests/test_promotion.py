@@ -655,6 +655,7 @@ class ExecutionTests(PromotionTestCase):
             row = StudentPromotion.objects.alive().get(batch_id=batch_id)
         self.assertEqual(new.school_class_id, self.next_class.pk)
         self.assertEqual(old.status, EnrollmentStatus.PROMOTED)
+        self.assertEqual(old.end_date, self.session.end_date)
         self.assertEqual(row.status, PromotionStatus.EXECUTED)
         self.assertIsNotNone(row.executed_at)
 
@@ -834,6 +835,8 @@ class ExecutionTests(PromotionTestCase):
                 student=top_student, academic_session=self.next_session
             )
         self.assertEqual(closed.status, EnrollmentStatus.GRADUATED)
+        # A transfer certificate prints it as the leaving date.
+        self.assertEqual(closed.end_date, self.session.end_date)
         self.assertFalse(created.exists(), "a graduate gets no next-session enrollment")
 
     def test_reverting_a_draft_batch_succeeds(self) -> None:
