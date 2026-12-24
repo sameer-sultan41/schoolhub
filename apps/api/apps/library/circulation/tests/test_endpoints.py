@@ -732,6 +732,23 @@ class LoanAccessTests(CirculationTestCase):
             self.assertEqual(self.client.get(f"{LOANS}/{loan.pk}").status_code, 404)
             self.assertEqual(self.listed(student_id=loan.library_member.student_id), set())
 
+    def test_teacher_who_is_also_a_guardian_sees_own_and_family_loans(self) -> None:
+        staff, child = make_staff(self.tenant), make_student(self.tenant)
+        user = self.staff_user(staff)
+        grant(user, *registry.keys_for_role("teacher"))
+        grant(user, *registry.keys_for_role("guardian"), is_restricted_principal=True)
+        with tenant_context(self.tenant.id):
+            guardian = GuardianFactory(tenant=self.tenant, user_id=user.pk)
+            StudentGuardianFactory(tenant=self.tenant, student=child, guardian=guardian)
+        own = self.open_loan(make_member(self.tenant, user_id=staff.user_id))
+        family = self.open_loan(make_member(self.tenant, student=child))
+        other = self.open_loan()
+        authenticate(self.client, user)
+
+        self.assertEqual(self.listed(), {str(own.pk), str(family.pk)})
+        self.assertEqual(self.client.get(f"{LOANS}/{own.pk}").status_code, 200)
+        self.assertEqual(self.client.get(f"{LOANS}/{other.pk}").status_code, 404)
+
     def test_teacher_sees_only_own_loans(self) -> None:
         staff = make_staff(self.tenant)
         campus, elsewhere = make_campus(self.tenant), make_campus(self.tenant)

@@ -118,19 +118,18 @@ class BookIssueViewSet(
     def get_queryset(self):
         """The caller's own loans whatever the copy's campus, plus others' for member readers.
 
-        A student's or guardian's own loans are those of the students they may see. Everyone
+        A student or guardian also sees the loans of the students they may see. Everyone
         holds the view key, so other people's loans also need `library.member.view`.
         """
         user = self.request.user
         scoped = super().get_queryset()
+        visible = Q(library_member__user_id=user.pk)
         if is_restricted_principal(user):
             students = Student.filter_owned_by_user(Student.objects.alive(), user)
-            visible = Q(library_member__student__in=students)
-        else:
-            visible = Q(library_member__user_id=user.pk)
-            if MEMBER_VIEW in effective_permission_keys(user):
-                others = scope_queryset(scoped, user, permission=MEMBER_VIEW, **self.scope_kwargs())
-                visible |= Q(Exists(others.filter(pk=OuterRef("pk"))))
+            visible |= Q(library_member__student__in=students)
+        elif MEMBER_VIEW in effective_permission_keys(user):
+            others = scope_queryset(scoped, user, permission=MEMBER_VIEW, **self.scope_kwargs())
+            visible |= Q(Exists(others.filter(pk=OuterRef("pk"))))
         acting = self.action in self.required_permission_map
         loans = scoped if acting else BookIssue.objects.alive()
         return loans.filter(visible).select_related(

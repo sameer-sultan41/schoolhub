@@ -39,7 +39,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `library.book.import/export` | Bulk catalog import/export (CSV) | `librarian`, `it_admin` |
 | `library.member.view/create/update` | Manage library members | `librarian` |
 | `library.book.issue` / `library.book.return` / `library.book.renew` | Circulation desk actions | `librarian` |
-| `library.issue.view` | See loans: a student sees their own, a guardian their children's, and staff without `library.member.view` only their own | all tenant roles |
+| `library.issue.view` | See loans: a student sees their own, a guardian their children's, and staff without `library.member.view` only their own. One account that is both staff and guardian sees both sets | all tenant roles |
 | `library.fine.view` | See fines (guardian/student scope `own`) | `librarian`, `school_admin`, `principal`, `accountant`, `guardian`, `student` |
 | `library.fine.create/update` | Assess/adjust fines pre-posting | `librarian` |
 | `library.fine.waive` | Waive a fine (audited, segregation of duties) | `school_admin`, `principal` |
