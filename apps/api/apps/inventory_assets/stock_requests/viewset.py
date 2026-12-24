@@ -28,7 +28,12 @@ from apps.inventory_assets.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
-from core.rbac.permissions import AnyOf, own_or_wider_scope, scope_queryset
+from core.rbac.permissions import (
+    AnyOf,
+    own_or_wider_scope,
+    route_permission,
+    scope_queryset,
+)
 
 
 class StockCatalogViewSet(TenantScopedViewSetMixin, mixins.ListModelMixin, viewsets.GenericViewSet):
@@ -95,7 +100,7 @@ class StockRequestViewSet(
         if self.action == "cancel":
             return rows.filter(own)
         if self.action in ("approve", "reject", "issue"):
-            key = self.required_permission_map[self.action]
+            key = route_permission(self.request, self)
             return scope_queryset(rows, user, permission=key, **self.scope_kwargs())
         wider = AnyOf(services.FULFIL_KEY, services.APPROVE_KEY)
         return own_or_wider_scope(rows, user, own=own, wider=wider, **self.scope_kwargs())

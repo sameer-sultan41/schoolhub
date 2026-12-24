@@ -505,7 +505,7 @@ A requested adjustment or write-off. The movement is posted when another user ap
 | decided_by | uuid | YES | — | FK → `users.id`. CHECK: differs from `requested_by` |
 | decided_at | timestamptz | YES | — | |
 | decision_note | text | NO | `''` | Required on a rejection |
-| movement_id | uuid | YES | — | FK → `stock_movements.id`, UNIQUE; set on approval |
+| movement_id | uuid | YES | — | → `stock_movements.id`, UNIQUE, no database constraint (ADR-0048); set on approval |
 | stock_audit_id | uuid | YES | — | FK → `stock_audits.id`; set when closing an audit raised it |
 
 Indexes: `(tenant_id, status)`; `(tenant_id, stock_item_id)`; UNIQUE `(tenant_id, stock_audit_id, stock_item_id)` where `stock_audit_id` is set.

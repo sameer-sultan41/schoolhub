@@ -541,8 +541,14 @@ class StockAdjustment(TenantOwnedModel):
     decided_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
     decided_at = models.DateTimeField(null=True, blank=True)
     decision_note = models.TextField(blank=True, default="")
+    # No database constraint: its check locks the movement, which an append-only table refuses.
     movement = models.OneToOneField(
-        StockMovement, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+        StockMovement,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        db_constraint=False,
     )
     # The stock audit whose close raised it.
     stock_audit = models.ForeignKey(

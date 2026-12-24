@@ -140,7 +140,7 @@ class StockAuditItemViewSet(
     serializer_class = StockAuditItemSerializer
     filterset_class = StockAuditItemFilterSet
     pagination_class = PageNumberPagination
-    ordering_fields: list[str] = []
+    ordering_fields = ["stock_item__name"]
     ordering = ["stock_item__name", "stock_item_id"]
     scope_campus_field = "stock_audit__campus_id"
     required_feature = FEATURE

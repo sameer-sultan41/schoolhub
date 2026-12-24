@@ -21,7 +21,10 @@ the stock was worth on a past date.
    read-only.
 2. **Append-only movements.** Each change is one row of `stock_movements`, with a signed
    `quantity_delta`. The application role may only insert and read rows. A correction is another
-   movement.
+   movement. A row that points at one (`stock_adjustments.movement_id`) has no database foreign
+   key: PostgreSQL checks one with `SELECT … FOR KEY SHARE`, which needs the revoked UPDATE grant
+   (as in ADR-0035). The movement is written in the same transaction and never deleted, so the
+   reference cannot dangle.
 3. **A stored balance, checked by the database.** The balance is on the item and equals the sum of
    its deltas. A CHECK refuses a negative one. Opening stock is a movement too.
 4. **Moving average cost.** A purchase, an incoming transfer (at the source's average) and opening
