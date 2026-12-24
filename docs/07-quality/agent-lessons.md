@@ -819,6 +819,10 @@
 - **Mistake.** PR F made `subject_user_id` (staff leave requests) and `staff_user_id` (balances) required on the wire, but PR E's fixture builders, merged in later, still built the old shape. The typecheck failed on push (hr-leave PR F, fixed in `90375d77`).
 - **Check.** When a regenerated contract turns a field required, grep every builder of that type (`test-fixtures/`, `__tests__/*fixtures*`, `e2e/src/mocks/`) and add the field in the same commit. Repeat after merging a branch that adds builders.
 
+### L159. A form that PATCHes sends every field it shows, blanks included
+
+- **Mistake.** Admissions PR E's application form left a blank email and gender out of the body (`...(email ? { guardian_email: email } : {})`). The draft is saved with a partial PATCH, so clearing a field kept the old value. The campaign select also stayed editable after the draft existed, though only the create sends `campaign_id` (automated review, PR #226).
+- **Check.** For each optional field a PATCH form renders, write a test that restores a value, clears it, saves, and asserts the body carries `""`. Lock or hide every control whose field the PATCH serializer does not accept.
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
