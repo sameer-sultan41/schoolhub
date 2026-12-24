@@ -134,6 +134,18 @@ class SpreadsheetInjectionTests(SimpleTestCase):
         values = [row[0].value for row in sheet.iter_rows(min_row=2)]
         self.assertTrue(all(value.startswith("'") for value in values), values)
 
+    def test_xlsx_drops_the_control_characters_a_workbook_cannot_hold(self) -> None:
+        """Text pasted from Word can carry `\\x0b`, and openpyxl raises on it."""
+        import openpyxl
+
+        rows = [{"remarks": "Wrong\x0b name\nSee file"}, {"remarks": "\x0b=1+1"}]
+
+        data, _, _ = tabular.render(rows, fmt="xlsx", title="Register")
+
+        sheet = openpyxl.load_workbook(io.BytesIO(data)).active
+        values = [row[0].value for row in sheet.iter_rows(min_row=2)]
+        self.assertEqual(values, ["Wrong name\nSee file", "'=1+1"])
+
     def test_an_ordinary_remark_is_left_alone(self) -> None:
         """The control: the guard must not be prefixing everything."""
         data, _, _ = tabular.render(
