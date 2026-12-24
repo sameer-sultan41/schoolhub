@@ -218,6 +218,7 @@ function SettingsFormBody({
                 description={t("settings.approval.autoLimitHint")}
                 inputMode="decimal"
                 disabled={!canUpdate}
+                deps="po_approval_tiers"
               />
               <ApprovalTiersField
                 form={form}

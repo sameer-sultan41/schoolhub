@@ -45,6 +45,7 @@ const ADMIN: PermissionKey[] = [
   "fees.expense.view",
 ];
 const NOT_ASCENDING = "This limit must be above the tier before it.";
+const BELOW_AUTO_APPROVE = "This limit must be above the auto-approve limit.";
 const MALFORMED =
   "The saved approval tiers cannot be used. Orders above the auto-approve limit are refused until you save valid tiers.";
 const OUTDATED =
@@ -78,7 +79,8 @@ function refusal(code: string, field?: string, message = "Refused.") {
 }
 
 const tier = (index: number) => within(screen.getByRole("group", { name: `Tier ${index} roles` }));
-const limit = (index: number) => screen.getByRole("textbox", { name: `Tier ${index} limit` });
+const limit = (index: number) =>
+  screen.getByRole("textbox", { name: `Orders up to, tier ${index}` });
 const saveButton = () => screen.getByRole("button", { name: "Save" });
 
 /** Renders the form once the settings, the roles and the viewer have loaded. */
@@ -333,9 +335,53 @@ describe("tier editor", () => {
     });
   });
 
+  it("clears a limit's error once the limit it was checked against is corrected", async () => {
+    stored = inventorySettings({
+      po_approval_tiers: [
+        { up_to: "50000.00", role_ids: [PRINCIPAL_ROLE.id] },
+        { up_to: "90000.00", role_ids: [PRINCIPAL_ROLE.id] },
+        { up_to: null, role_ids: [OWNER_ROLE.id] },
+      ],
+    });
+    const user = await renderForm();
+    await retype(user, limit(1), "95000");
+    await user.click(saveButton());
+    expect(await screen.findByText(NOT_ASCENDING)).toBeInTheDocument();
+
+    await retype(user, limit(1), "60000");
+    await waitFor(() => {
+      expect(screen.queryByText(NOT_ASCENDING)).not.toBeInTheDocument();
+    });
+
+    const autoLimit = screen.getByRole("textbox", { name: "Auto-approve limit" });
+    await retype(user, autoLimit, "70000");
+    await user.click(saveButton());
+    expect(await screen.findByText(BELOW_AUTO_APPROVE)).toBeInTheDocument();
+    await retype(user, autoLimit, "100");
+    await waitFor(() => {
+      expect(screen.queryByText(BELOW_AUTO_APPROVE)).not.toBeInTheDocument();
+    });
+    expect(service.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it("reads a role unticked and ticked again as no change", async () => {
+    stored = inventorySettings({
+      po_approval_tiers: [{ up_to: null, role_ids: [OWNER_ROLE.id, PRINCIPAL_ROLE.id] }],
+    });
+    const user = await renderForm();
+    const owner = () => tier(1).getByRole("checkbox", { name: "School Owner" });
+
+    await user.click(owner());
+    expect(saveButton()).toBeEnabled();
+    await user.click(owner());
+
+    expect(owner()).toBeChecked();
+    expect(saveButton()).toBeDisabled();
+  });
+
   it("gives the last tier no limit input, and asks for one once a tier follows it", async () => {
     const user = await renderForm();
-    expect(screen.queryByRole("textbox", { name: "Tier 2 limit" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Orders up to, tier 2" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Add tier" }));
     await user.click(saveButton());
@@ -346,7 +392,9 @@ describe("tier editor", () => {
         "Enter an amount of 0 or more, with up to 2 decimals.",
       );
     });
-    expect(tier(3).getByText("Choose at least one role.")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Tier 3 roles" })).toHaveAccessibleDescription(
+      "Choose at least one role.",
+    );
     expect(service.updateSettings).not.toHaveBeenCalled();
   });
 

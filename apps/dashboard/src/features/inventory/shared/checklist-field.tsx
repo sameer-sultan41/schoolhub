@@ -1,8 +1,10 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import type { FieldValues, Path, UseFormReturn } from "react-hook-form";
-import { Checkbox, FormField, FormItem, FormMessage, Label } from "@schoolhub/ui";
+import { Checkbox, FormField, FormItem, Label } from "@schoolhub/ui";
+
+import { FieldGroup } from "./field-group";
 
 export interface ChecklistFieldProps<TValues extends FieldValues> {
   form: UseFormReturn<TValues>;
@@ -28,6 +30,9 @@ export function ChecklistField<TValues extends FieldValues>({
   disabled,
 }: ChecklistFieldProps<TValues>) {
   const baseId = useId();
+  // Every id ticked so far, in list order: ticking one again puts it back where it was, so the
+  // form does not read that as a change.
+  const [order, setOrder] = useState<readonly string[]>([]);
 
   return (
     <FormField
@@ -43,33 +48,35 @@ export function ChecklistField<TValues extends FieldValues>({
             .map((id) => ({ id, name: unlistedName ?? label })),
         ];
         return (
-          <FormItem role="group" aria-label={groupLabel ?? label}>
-            <p className="text-sm font-medium">{label}</p>
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {shown.map((option) => (
-                <li key={option.id} className="flex items-center gap-2">
-                  <Checkbox
-                    id={`${baseId}-${option.id}`}
-                    checked={chosen.includes(option.id)}
-                    disabled={disabled}
-                    onCheckedChange={(checked) => {
-                      const next =
-                        checked === true
-                          ? [...chosen, option.id]
-                          : chosen.filter((id) => id !== option.id);
-                      field.onChange(next);
-                    }}
-                  />
-                  <Label
-                    htmlFor={`${baseId}-${option.id}`}
-                    className="min-w-0 font-normal break-words"
-                  >
-                    {option.name}
-                  </Label>
-                </li>
-              ))}
-            </ul>
-            <FormMessage />
+          <FormItem>
+            <FieldGroup label={label} groupLabel={groupLabel}>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {shown.map((option) => (
+                  <li key={option.id} className="flex items-center gap-2">
+                    <Checkbox
+                      id={`${baseId}-${option.id}`}
+                      checked={chosen.includes(option.id)}
+                      disabled={disabled}
+                      onCheckedChange={(checked) => {
+                        const known = [...new Set([...order, ...chosen, option.id])];
+                        setOrder(known);
+                        field.onChange(
+                          known.filter((id) =>
+                            id === option.id ? checked === true : chosen.includes(id),
+                          ),
+                        );
+                      }}
+                    />
+                    <Label
+                      htmlFor={`${baseId}-${option.id}`}
+                      className="min-w-0 font-normal break-words"
+                    >
+                      {option.name}
+                    </Label>
+                  </li>
+                ))}
+              </ul>
+            </FieldGroup>
           </FormItem>
         );
       }}

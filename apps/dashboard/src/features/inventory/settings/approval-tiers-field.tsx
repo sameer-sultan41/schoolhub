@@ -73,6 +73,8 @@ function TierRow({ form, index, isLast, canUpdate, roles, onRemove }: TierRowPro
         <FormField
           control={form.control}
           name={`po_approval_tiers.${index}.up_to`}
+          // Each limit is checked against the one before it, so the others are checked again.
+          rules={{ deps: "po_approval_tiers" }}
           render={({ field }) => (
             <FormItem className="max-w-xs">
               <FormLabel>{t("upTo")}</FormLabel>

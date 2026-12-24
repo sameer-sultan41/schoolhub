@@ -11,7 +11,7 @@ export class InventorySettingsPage extends BasePage {
 
   /** Tier `index`'s limit, counted from 1; the last tier has none. */
   tierLimit(index: number): Locator {
-    return this.page.getByRole("textbox", { name: `Tier ${index} limit`, exact: true });
+    return this.page.getByRole("textbox", { name: `Orders up to, tier ${index}`, exact: true });
   }
 
   tierRole(index: number, role: string): Locator {

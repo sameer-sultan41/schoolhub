@@ -7268,7 +7268,7 @@
         "row": "Tier {index}",
         "remove": "Remove tier {index}",
         "upTo": "Orders up to",
-        "upToName": "Tier {index} limit",
+        "upToName": "Orders up to, tier {index}",
         "noLimit": "Any higher total. The last tier has no limit.",
         "roles": "Roles that may approve",
         "rolesName": "Tier {index} roles",
