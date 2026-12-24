@@ -117,6 +117,28 @@ describe("a stock movement whose answer was lost", () => {
     expect(await screen.findByText("10.5 ream")).toBeInTheDocument();
   });
 
+  it("re-reads when the form was edited before the answer was lost", async () => {
+    let lose: (error: Error) => void = () => undefined;
+    const { user } = await openPage();
+    movements.recordStockMovement.mockReturnValue(
+      new Promise<StockMovementRecord>((_resolve, reject) => {
+        lose = reject;
+      }),
+    );
+    await user.click(button("Issue"));
+    await user.type(quantity(), "3");
+    // Submitted from the field, so that it can be edited while the request is out.
+    await user.type(quantity(), "0{Enter}");
+    await waitFor(() => {
+      expect(movements.recordStockMovement).toHaveBeenCalled();
+    });
+    await user.type(quantity(), ".5");
+    stockHasMoved();
+    lose(lostAnswer());
+
+    expect(await screen.findByText("10.5 ream in stock.")).toBeInTheDocument();
+  });
+
   it("lets the same issue be retried after a refetch lowered the balance", async () => {
     const { user, queryClient } = await openPage();
     movements.recordStockMovement

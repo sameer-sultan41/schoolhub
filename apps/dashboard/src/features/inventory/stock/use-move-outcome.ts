@@ -25,6 +25,7 @@ export function useMoveOutcome(balance: string) {
   const sentLimit = useRef(limit);
   const isUnknown = useRef(false);
   const isMounted = useRef(false);
+  const isEditedSinceSent = useRef(false);
 
   const refresh = useCallback(() => {
     isUnknown.current = false;
@@ -42,6 +43,7 @@ export function useMoveOutcome(balance: string) {
   /** Call as an attempt is sent: its balance may be refetched before it fails. */
   const markSent = () => {
     sentLimit.current = limit;
+    isEditedSinceSent.current = false;
   };
   const settle = useCallback(() => {
     setHeldBalance(null);
@@ -49,9 +51,9 @@ export function useMoveOutcome(balance: string) {
   }, [refresh]);
   const markFailed = (error: unknown) => {
     if (isOutcomeUnknown(error)) {
-      // Closed while the request was out: nothing is left to retry.
-      if (!isMounted.current) {
-        refresh();
+      // Closed or edited while the request was out: that movement can no longer be retried.
+      if (!isMounted.current || isEditedSinceSent.current) {
+        settle();
         return;
       }
       isUnknown.current = true;
@@ -62,6 +64,7 @@ export function useMoveOutcome(balance: string) {
   };
   /** Call when the form changes: the next attempt is another movement. */
   const markEdited = useCallback(() => {
+    isEditedSinceSent.current = true;
     if (isUnknown.current) settle();
   }, [settle]);
 
