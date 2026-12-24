@@ -16,7 +16,7 @@
 1. Every type imported from a barrel is exported by it (L1).
 2. Generated files came from the generators, never from an editor (L2).
 3. Every decision that rests on a premise has the premise checked end to end, including what the user can do after a failure (L3, L4).
-4. Fixtures, mocks and comments say what the real server says and does (L5, L12).
+4. Fixtures, mocks and comments say what the real server says and does; a list mock pages the way the viewset's `pagination_class` does (L5, L12, L151).
 5. Every wait and timeout is sized from the real path, using the existing named constant (L6).
 6. You searched other specs and PRs for behaviour your change alters (L7).
 7. Ids used as row or React keys are unique in the shape the API returns (L8).
@@ -31,6 +31,24 @@
 16. Every notice recipient passes the reader's scope check, and every sweep notice dedupes on (event, source) (L143, L144).
 17. Every aggregate a scoped reader gets covers only rows it may read, and a flag-gated endpoint checks its flag before any data read (L145, L146).
 18. Every "fails when" line names a mutation the test catches, re-read against the test's own setup (L147).
+16. Every `useQuery` whose request carries a filter names that filter in its key (L149).
+17. A "my X" screen sends `mine=true` when its endpoint returns more than the caller's own rows (L150).
+18. A list endpoint that fills a form's options takes every key that can save that form (L152).
+19. A failed job shows a fixed message, never the raw `error` (L153).
+20. After merging a stacked branch, no `export *` barrel exports one name twice (L154).
+21. A field made required on the wire is in every fixture builder, including ones a merge brought in (L155).
+16. Every notice recipient passes the reader's scope check, and every sweep notice dedupes on (event, source) (L143, L144).
+17. Every aggregate a scoped reader gets covers only rows it may read, and a flag-gated endpoint checks its flag before any data read (L145, L146).
+18. Every "fails when" line names a mutation the test catches, re-read against the test's own setup (L147).
+19. Every `useQuery` whose request carries a filter names that filter in its key (L149).
+20. A "my X" screen sends `mine=true` when its endpoint returns more than the caller's own rows (L150).
+21. A list endpoint that fills a form's options takes every key that can save that form (L152).
+22. A failed job shows a fixed message, never the raw `error` (L153).
+23. After merging a stacked branch, no `export *` barrel exports one name twice (L154).
+24. A field made required on the wire is in every fixture builder, including ones a merge brought in (L155).
+25. Every branch of a new screen or component (each kind, permission and error state) has a test before the first push (L156).
+26. A badge or label next to a title sits outside the title element, so the title's accessible name is the title alone (L157).
+27. Every "today" or date of a timestamp in tenant code comes from `Tenant.local_date()` or the tenant's zone, never bare `timezone.localdate()` (L158).
 
 ## 3. Lessons
 
@@ -51,6 +69,7 @@
 - **Mistake (again, per-role record scope PR B).** The marks import was deferred because "the job carries no user". The payload already held `requested_by` and the task received `actor_id`, so the export-job fix applied as-is; the re-review reversed the deferral (plan, ruling 14).
 - **Mistake (again, communication dashboard PR D).** `7e7c74a0` cut a conversation back to its first page after every write, on the premise that TanStack Query replays stored cursors on refetch. The installed `infiniteQueryBehavior.js` recomputes each later cursor from the fresh pages, so the trim only threw away history the user had loaded.
 - **Recurred in platform-admin PR A (Task 2).** The TOTP brute-force gap was deferred because "`AuthEndpointThrottle` and the five-minute challenge lifetime still bound guessing". Neither does: the throttle is per IP and spoofable while `NUM_PROXIES` is unset, and a password holder mints a fresh challenge per login. The review reversed the deferral and the per-account lockout was built.
+- **Mistake (again, hr-leave PR E).** A My leave form test expected a field error and a `non_field` refusal to show together, without reading `useFormDialogSubmit`: `applyServerFieldErrors` sets the form message only when no field matched, so CI failed (`e4879399`).
 - **Check.** For each ruling or decision, write down the premise it rests on, and verify that premise on the real path before ruling a related defect minor. When an action lives on a screen, check that every role §4 grants the action can open that screen. A premise about a library's behaviour is checked in its installed source under `node_modules`, not from memory.
 
 ### L4. Trace what the user can do after a failure
@@ -847,10 +866,65 @@
   names (approved leave for "leave taken"). Test with a long rejected request and a short
   approved one, and expect the approved one first.
 
+### L149. A list read with a narrowing filter carries the filter in its query key
+
+- **Mistake.** `balance-cards.tsx` fetched `/leave-balances` with `{ mine: true }` under `queryKeys.list("leave-balances", "list")`, the key an unfiltered balances list would use, so HR's list and My leave would have shared one cache entry (hr-leave PR E review; fixed in `9dba583d`).
+- **Check.** For every `useQuery` whose `queryFn` passes a filter, the key's resource (`…_MINE_RESOURCE`) or its params name that filter. Test that the key differs from the unfiltered list's.
+
+### L150. A "my X" screen narrows explicitly when the endpoint's visible set is wider than own
+
+- **Mistake.** My leave listed `/staff-leave-requests` and `/leave-balances` as returned. Their `get_queryset` also unions the requests whose step the caller decides and, for HR, every row in scope, so a manager saw their reports' requests and HR saw everyone's (hr-leave PR E, ruling 43).
+- **Check.** Before building a "my" screen, read the endpoint's `get_queryset`. If it returns more than the caller's own rows, send `mine=true`; if the filter does not exist, add it with backend tests (a manager, scoped HR, and a plain user's own row) and regenerate the contract.
+
+### L151. A list's paging and its mocks follow the viewset's `pagination_class`
+
+- **Mistake.** HR's balances, leave policies and adjustment history were wired to cursor paging, and their Jest and e2e mocks answered with cursor pages. The viewsets use `PageNumberPagination`, so only page 1 ever rendered and every test passed (hr-leave PR F, #224).
+- **Check.** Before wiring a list or mocking it, read the viewset's `pagination_class` (no attribute means the default `CursorPagination`). Page-numbered lists use `usePagedList` and `pageOf`/`numberedPage`; cursor lists use `useCollectionList` and `cursorPageOf`/`cursorPage`. Add a test that a page-2 request sends `page: 2`.
+
+### L152. A list that feeds a form is readable by every key that can save the form
+
+- **Mistake.** `GET /leave-policies/approver-roles` fills the role picker of every approval chain, but it was gated on `hr.leave-policy.create` alone. `/hr-settings` and policy edits also save chains, so `school_owner`, `it_admin` and update-only roles got a 403 and could neither pick nor see a role step (hr-leave PR F, fixed in `9325da12`).
+- **Check.** For each list endpoint a form reads for its options, list every endpoint that saves that form and its permission key. Gate the list with an `AnyOf` of all of them, and add a backend test that each key alone gets a 200.
+
+### L153. A failed job shows a fixed, translated message, never its raw `error`
+
+- **Mistake.** The year-close dialog rendered `job.error`, which `hr_leave/tasks.py` fills with `str(exc)`: a raw exception string, untranslated and possibly naming internals (hr-leave PR F, fixed in `e6e8a8c8`).
+- **Check.** A job's failure shows a message key of its own (`…failed`). Use the payload only for documented, name-free fields such as a result's counts. Test that a job with an `error` string shows the fixed message and not that string.
+
+### L154. After merging stacked branches, grep the barrels for a name exported twice
+
+- **Mistake.** Merging PR E into PR F left `e2e/src/mocks/domains/hr-leave.ts` and F's `hr-approvals.ts`/`hr-config.ts` exporting the same record types and builders. The `export *` barrel then failed with TS2308, seen only on push (hr-leave PR F, fixed in `3e81d916`).
+- **Check.** After merging a stacked branch, list the names each module behind an `export *` barrel exports (`apps/dashboard/src/services/`, `e2e/src/mocks/domains/`) and confirm none appears twice. Import a shared type from one module, and rename builders that build different shapes.
+
+### L155. A field made required on the wire is added to every fixture builder in the same commit
+
+- **Mistake.** PR F made `subject_user_id` (staff leave requests) and `staff_user_id` (balances) required on the wire, but PR E's fixture builders, merged in later, still built the old shape. The typecheck failed on push (hr-leave PR F, fixed in `90375d77`).
+- **Check.** When a regenerated contract turns a field required, grep every builder of that type (`test-fixtures/`, `__tests__/*fixtures*`, `e2e/src/mocks/`) and add the field in the same commit. Repeat after merging a branch that adds builders.
+
+### L156. A new screen's branches are tested before its first push
+
+- **Mistake.** The HR reports screens landed with the staff-history tab, its staff picker and its columns untested. Dashboard branch coverage fell to 84.98% against the 85% global floor, and the Jest job failed on push (hr-leave PR G, fixed in `24c33183`).
+- **Check.** Before pushing a new screen, list its branches: each kind or tab, each permission gate, loading, empty and error states, each row shape. Name the test that reaches each one. A branch with no test gets one in the same commit; the floor is global, so one untested screen fails every PR after it.
+
+### L157. A badge beside a title sits outside the title element
+
+- **Mistake.** The AI summary card put its "AI-generated, read-only" badge inside `CardTitle`. The title's accessible name became "AI summaryAI-generated, read-only", so the E2E heading locator never matched (hr-leave PR G, fixed in `c147a590`).
+- **Check.** Put a badge, count or status label in a wrapper beside the title element, never inside it (`hr-anomalies-panel.tsx` and `hr-report-summary-panel.tsx` do this). Locate the title by its exact name in a test, so a label that leaks into it fails.
+
+### L158. "Today" is the school's date, not the server's
+
+- **Mistake.** hr-leave read "today" from `timezone.localdate()`. `TIME_ZONE` is UTC, so before 05:00 in Karachi balances, year close, notice checks, reminders, staff history and the anomaly report all used yesterday (hr-leave PRs A to D, review finding).
+- **Check.** In tenant code, take today from `request.tenant.local_date()` in a view and `core.tenancy.dates.local_date_for(tenant_id)` elsewhere; date a timestamp with `timezone.localdate(ts, timezone=zone)`, where `zone` is `request.tenant.zone` or `zone_for(tenant_id)`. Never add a module-local copy of these. Test with `core.tenancy.tests.clock.school_clock()` at 02:00 Karachi, where the UTC date is the day before, and with `zone=` a west-of-UTC zone in the evening.
+
 ### L159. A form that PATCHes sends every field it shows, blanks included
 
 - **Mistake.** Admissions PR E's application form left a blank email and gender out of the body (`...(email ? { guardian_email: email } : {})`). The draft is saved with a partial PATCH, so clearing a field kept the old value. The campaign select also stayed editable after the draft existed, though only the create sends `campaign_id` (automated review, PR #226).
 - **Check.** For each optional field a PATCH form renders, write a test that restores a value, clears it, saves, and asserts the body carries `""`. Lock or hide every control whose field the PATCH serializer does not accept.
+
+### L160. A provider's idempotency key covers everything that makes the request different
+
+- **Mistake.** Siteverify's `idempotency_key` was derived from the client's `Idempotency-Key` alone, so one solved CAPTCHA passed for any number of bodies sent before the first stored its replay record (admissions, PRs #221 and #226).
+- **Check.** When a single-use credential is verified under a retry key, derive that key from the client key and the request fingerprint (and the target resource when the body is empty). Claim it in your own store when the provider's reuse detection is eventually consistent, and test with a provider stub that accepts both.
 
 ### L162. Optional text is `NOT NULL DEFAULT ''`, and a unique index on it excludes `''`
 

@@ -8,6 +8,9 @@ import {
 } from "./staff-constant";
 import type {
   CreateStaffInput,
+  InterviewerOption,
+  StaffAccountOption,
+  StaffAccountRecord,
   StaffDirectoryQuery,
   StaffDirectoryRecord,
   StaffRow,
@@ -47,6 +50,32 @@ export function toStaffOptions(
     id: member.id,
     name: `${member.first_name} ${member.last_name}`,
   }));
+}
+
+/** Staff -> interviewer picker options, keyed by staff id; those without a sign-in are left out,
+ * since the server refuses them. */
+export function toInterviewerOptions(staff: readonly StaffAccountRecord[]): InterviewerOption[] {
+  return staff.flatMap((member) =>
+    member.user_id
+      ? [{ id: member.id, name: `${member.first_name} ${member.last_name}`.trim() }]
+      : [],
+  );
+}
+
+/** Staff -> account picker options: only those with a sign-in, since a step is assigned to a
+ * user. Named "First Last", with the employee number as the hint. */
+export function toStaffAccountOptions(staff: readonly StaffAccountRecord[]): StaffAccountOption[] {
+  return staff.flatMap((member) =>
+    member.user_id
+      ? [
+          {
+            userId: member.user_id,
+            name: `${member.first_name} ${member.last_name}`,
+            employeeNumber: member.employee_number ?? "",
+          },
+        ]
+      : [],
+  );
 }
 
 export function statusMeta(status: string): { variant: StatusVariant; label: string } {

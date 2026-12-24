@@ -124,7 +124,8 @@ export function useJobFileDownload<TArgs = void>({
       download({ jobId: job.id, result: job.result });
     } else if (job.status === "failed") {
       handledJobIdRef.current = job.id;
-      toast.error(job.error ?? messages.failed);
+      // `job.error` is raw exception text, never shown (L153).
+      toast.error(messages.failed);
     }
   }, [job, download, messages.failed]);
 

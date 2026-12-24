@@ -233,6 +233,43 @@ export const ATTENDANCE_LEAVE_APPROVER_PERMISSIONS: PermissionKey[] = [
 ];
 
 /**
+ * A staff member's manager (hr-leave.md §4: every staff role holds `hr.leave-request.create`, and
+ * a `reports_to` step is decided with it): their own approvals queue and its decisions.
+ */
+export const HR_LEAVE_MANAGER_PERMISSIONS: PermissionKey[] = ["hr.leave-request.create"];
+
+/**
+ * HR with every key the approvals screen reads (hr-leave.md §4: `hr_staff`'s, plus `.approve`,
+ * which `school_admin` holds): the wide read, the decision, the override and others' balances.
+ */
+export const HR_LEAVE_ADMIN_PERMISSIONS: PermissionKey[] = [
+  "hr.leave-request.create",
+  "hr.leave-request.view",
+  "hr.leave-request.approve",
+  "hr.leave-request.manage",
+  "hr.leave-balance.update",
+];
+
+/** HR's reports (hr-leave.md §4, `REPORT_READERS`): run, export and summarise them. */
+export const HR_REPORTS_PERMISSIONS: PermissionKey[] = [
+  "hr.report.view",
+  "hr.report.export",
+  "hr.report.summarize",
+];
+
+/**
+ * A staff member's own leave (hr-leave.md §4, every staff role): request it, cancel their own
+ * before it starts, read their own balances, and upload and download its document.
+ */
+export const HR_STAFF_SELF_SERVICE_PERMISSIONS: PermissionKey[] = [
+  "hr.leave-request.create",
+  "hr.leave-request.update",
+  "hr.leave-balance.view",
+  "platform.file.create",
+  "platform.file.view",
+];
+
+/**
  * HR at the staff register (attendance.md §4: `hr_staff`, `school_admin`): reading and marking
  * staff attendance, and asking for a locked staff row's correction.
  */

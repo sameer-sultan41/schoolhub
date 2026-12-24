@@ -420,8 +420,9 @@ describe("StaffToolbar", () => {
     await user.click(await exportButtonEnabled());
 
     await waitFor(() => {
-      expect(mockToastError).toHaveBeenCalledWith("Storage backend unavailable.");
+      expect(mockToastError).toHaveBeenCalledWith("The export failed.");
     });
+    expect(mockToastError).not.toHaveBeenCalledWith("Storage backend unavailable.");
   });
 
   it("after a poll timeout, a second click resumes watching the same export job — never a second export that would orphan the first", async () => {

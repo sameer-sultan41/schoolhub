@@ -46,6 +46,7 @@ from core.api.throttling import (
 from core.idempotency.services import (
     IDEMPOTENCY_HEADER,
     replay_or_execute,
+    request_fingerprint,
     require_idempotency_key,
 )
 from core.integrations.captcha.registry import captcha_idempotency_key, require_captcha
@@ -119,14 +120,23 @@ class PublicAdmissionsView(APIView):
             raise Throttled(wait=throttle.wait())
 
     @staticmethod
-    def verify_captcha(request: Request, tenant: Tenant, *, action: str, key: str) -> None:
-        """`require_captcha` for ``action``; call it inside `execute()`, so a replay skips it."""
+    def verify_captcha(
+        request: Request, tenant: Tenant, *, action: str, key: str, request_data: object
+    ) -> None:
+        """`require_captcha` for ``action``; call it inside `execute()`, so a replay skips it.
+
+        ``request_data`` is what `replay_or_execute` binds the key to.
+        """
         require_captcha(
             token=request.headers.get(CAPTCHA_HEADER),
             remote_ip=client_ip(request),
             expected_hosts=captcha_hosts(tenant),
             expected_action=action,
-            idempotency_key=captcha_idempotency_key(tenant_id=tenant.pk, client_key=key),
+            idempotency_key=captcha_idempotency_key(
+                tenant_id=tenant.pk,
+                client_key=key,
+                fingerprint=request_fingerprint(request_data),
+            ),
         )
 
 
@@ -190,7 +200,9 @@ class PublicEnquiryCreateView(PublicAdmissionsView):
                 return Response(RECEIVED, status=201)
 
             def execute() -> Response:
-                self.verify_captcha(request, tenant, action=ENQUIRY_ACTION, key=key)
+                self.verify_captcha(
+                    request, tenant, action=ENQUIRY_ACTION, key=key, request_data=body
+                )
                 services.create_public_enquiry(tenant=tenant, data=data)
                 # After the insert, so a refused request never spends the school's budget.
                 self.spend_tenant_budget(request)

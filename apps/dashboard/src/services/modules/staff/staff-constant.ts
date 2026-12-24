@@ -1,3 +1,4 @@
+import type { ApiSchemas } from "@schoolhub/api-client";
 import { GENDER_VALUES } from "@schoolhub/types";
 import { FILTER_ALL } from "@/lib/constants";
 import type { StaffDirectoryQuery, UpdateStaffInput } from "./staff-type";
@@ -10,13 +11,17 @@ import type { StaffDirectoryQuery, UpdateStaffInput } from "./staff-type";
 /** `/staff`'s own hard page-size ceiling (api-architecture.md §2.4). */
 export const MAX_PAGE_SIZE = 100;
 
-/** The most pages `fetchTeachingStaffOptions` reads (2000 teachers at `MAX_PAGE_SIZE`): a
- * bound against a runaway loop, not a target. */
+/** The most pages a staff picker's drain reads (2000 people at `MAX_PAGE_SIZE`): a bound
+ * against a runaway loop, not a target. */
 export const STAFF_OPTIONS_MAX_PAGES = 20;
+
+/** Matches per account search: a picker narrows by typing, never pages. */
+export const STAFF_ACCOUNT_SEARCH_PAGE_SIZE = 20;
 
 /** The query key (`queryKeys.list`) a teacher picker holds `fetchTeachingStaffOptions` under. */
 export const STAFF_QUERY_MODULE = "staff";
 export const TEACHING_OPTIONS_RESOURCE = "teaching-options";
+export const INTERVIEWER_OPTIONS_RESOURCE = "interviewer-options";
 
 /**
  * Column id -> the real `?ordering=` field name confirmed against `StaffViewSet.
@@ -43,6 +48,10 @@ export const STAFF_SORTABLE_IDS = Object.keys(SORT_FIELD);
 
 /** The directory's default status filter, and what the Active Users switch turns on. */
 export const STAFF_DEFAULT_STATUS = "active";
+
+/** What a staff picker asks `/staff` for. Typed against the generated enum so a rename fails
+ * the build. */
+export const ACTIVE_EMPLOYMENT_STATUS: ApiSchemas["EmploymentStatusEnum"] = "active";
 
 export type StatusVariant = "success" | "warning" | "destructive" | "secondary" | "info" | "rose";
 

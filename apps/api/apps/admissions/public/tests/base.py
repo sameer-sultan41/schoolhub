@@ -16,6 +16,7 @@ from apps.admissions.tests.factories import (
 )
 from apps.admissions.views import FEATURE
 from apps.website_cms.tests.factories import TenantFactory, WebsiteSettingsFactory, enable_feature
+from core.idempotency.models import IdempotencyRecord
 from core.integrations.captcha.testing import fake_captcha_token
 from core.tenancy.context import tenant_context
 
@@ -124,6 +125,12 @@ class PublicAdmissionsCase(APITestCase):
         return self.client.post(
             ENQUIRIES_URL, payload, format="json", **self.headers(**header_overrides)
         )
+
+    def forget_idempotency_records(self) -> None:
+        """What a concurrent request sees: it looked before the first stored its record."""
+        with tenant_context(self.tenant.id):
+            self.assertTrue(IdempotencyRecord.objects.exists())
+            IdempotencyRecord.objects.all().delete()
 
     def stored(self, tenant=None) -> int:
         tenant = tenant or self.tenant

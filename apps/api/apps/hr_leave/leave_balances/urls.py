@@ -20,5 +20,10 @@ urlpatterns = [
         LeaveBalanceViewSet.as_view({"post": "adjust"}),
         name="leave-balances-adjust",
     ),
+    path(
+        "leave-balances/<uuid:pk>/adjustments",
+        LeaveBalanceViewSet.as_view({"get": "adjustments"}),
+        name="leave-balances-adjustments",
+    ),
     *router.urls,
 ]

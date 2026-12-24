@@ -111,6 +111,17 @@ class AdjustTests(BalanceTestCase):
         self.assertEqual(Decimal(entry.after["entitled_days"]), Decimal("14.0"))
         self.assertEqual(entry.after["reason"], "Opening balance")
 
+    def test_body_names_the_staff_members_user(self) -> None:
+        self.allow(VIEW)
+        own = self.make_staff(user_id=self.user.pk)
+        balance = self.make_balance(staff=own)
+
+        mine = self.client.get(f"{URL}/{balance.pk}").json()["data"]
+        unlinked = self.client.get(f"{URL}/{self.balance.pk}").json()["data"]
+
+        self.assertEqual(mine["staff_user_id"], str(self.user.pk))
+        self.assertIsNone(unlinked["staff_user_id"])
+
     def test_hr_cannot_adjust_own_balance(self) -> None:
         own = self.make_staff(user_id=self.user.pk)
         balance = self.make_balance(staff=own)
@@ -142,6 +153,64 @@ class AdjustTests(BalanceTestCase):
         response = self.adjust(outsider, delta="1.0", reason="Fix")
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+
+class AdjustmentHistoryTests(BalanceTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow(UPDATE)
+        self.balance = self.make_balance()
+
+    def history(self, balance):
+        return self.client.get(f"{URL}/{balance.pk}/adjustments")
+
+    def test_history_lists_only_this_balances_adjustments_newest_first(self) -> None:
+        other = self.make_balance(staff=self.make_staff())
+        self.adjust(self.balance, delta="2.0", reason="Opening balance")
+        self.adjust(other, delta="1.0", reason="Someone else")
+        self.adjust(self.balance, delta="-0.5", reason="Half day taken earlier")
+        with tenant_context(self.tenant.id):
+            # Another action on the same balance is not an adjustment.
+            AuditLog.objects.create(
+                tenant=self.tenant,
+                action="year-close",
+                resource_type=LeaveBalance._meta.label_lower,
+                resource_id=self.balance.pk,
+            )
+
+        response = self.history(self.balance)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        rows = response.json()["data"]
+        self.assertEqual(
+            [row["reason"] for row in rows], ["Half day taken earlier", "Opening balance"]
+        )
+        latest = rows[0]
+        self.assertEqual(Decimal(latest["delta"]), Decimal("-0.5"))
+        self.assertEqual(Decimal(latest["adjustment_days_before"]), Decimal("2.0"))
+        self.assertEqual(Decimal(latest["adjustment_days_after"]), Decimal("1.5"))
+        self.assertEqual(Decimal(latest["entitled_days_after"]), Decimal("13.5"))
+        self.assertEqual(latest["actor_id"], str(self.user.pk))
+        self.assertIsNotNone(latest["actor_name"])
+        self.assertEqual(response.json()["meta"]["pagination"]["total_count"], 2)
+
+    def test_history_outside_the_hr_scope_is_404(self) -> None:
+        with tenant_context(self.tenant.id):
+            elsewhere = CampusFactory(tenant=self.tenant)
+        outsider = self.make_balance(staff=self.make_staff(campus=elsewhere))
+        hr = UserFactory(tenant=self.tenant)
+        grant(hr, UPDATE, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+        authenticate(self.client, hr)
+
+        self.assertEqual(self.history(outsider).status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.history(self.balance).status_code, status.HTTP_200_OK)
+
+    def test_history_needs_the_update_key(self) -> None:
+        viewer = UserFactory(tenant=self.tenant)
+        grant(viewer, VIEW)
+        authenticate(self.client, viewer)
+
+        self.assertEqual(self.history(self.balance).status_code, status.HTTP_403_FORBIDDEN)
 
 
 class ReadScopeTests(BalanceTestCase):
@@ -210,6 +279,34 @@ class ReadScopeTests(BalanceTestCase):
         grant(self.user, VIEW, scope=RecordScope.ALL)
 
         self.assertNotIn(str(outsider.pk), self.ids(self.client.get(URL)))
+
+    def test_mine_narrows_campus_hr_to_their_own_balances(self) -> None:
+        """My leave: HR reads everyone in scope without `mine`, only their own row with it."""
+        with tenant_context(self.tenant.id):
+            self.staff.user_id = self.user.pk
+            self.staff.save(update_fields=["user_id", "updated_at"])
+        grant(self.user, VIEW, UPDATE, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+
+        # The class's names are the teacher's view: here the HR caller is `self.staff`, so
+        # `other_balance` is the caller's own row and `own_balance` the teacher's.
+        hr_own, teachers = self.other_balance, self.own_balance
+
+        everyone = self.ids(self.client.get(URL))
+        mine = self.ids(self.client.get(URL, {"mine": "true"}))
+        others = self.ids(self.client.get(URL, {"mine": "false"}))
+
+        self.assertEqual(everyone, {str(hr_own.pk), str(teachers.pk)})
+        self.assertEqual(mine, {str(hr_own.pk)})
+        self.assertEqual(others, {str(teachers.pk)})
+
+    def test_mine_never_widens_a_teachers_set(self) -> None:
+        grant_default_role(self.teacher, "teacher", scope=RecordScope.ALL)
+        authenticate(self.client, self.teacher)
+
+        self.assertEqual(
+            self.ids(self.client.get(URL, {"mine": "true"})), {str(self.own_balance.pk)}
+        )
+        self.assertEqual(self.ids(self.client.get(URL, {"mine": "false"})), set())
 
     def test_the_list_filters_by_staff_type_and_year(self) -> None:
         self.allow(VIEW, UPDATE)

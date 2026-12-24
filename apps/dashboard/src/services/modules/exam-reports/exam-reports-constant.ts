@@ -30,6 +30,9 @@ export const EXAM_REPORT_KINDS: readonly ExamReportKind[] = [
 
 export const DEFAULT_EXAM_REPORT_KIND: ExamReportKind = "result-register";
 
+/** Mirrors `services.SYNCHRONOUS_REPORT_ROW_LIMIT`: a larger report is built as a file. */
+export const EXAM_REPORT_INLINE_ROW_LIMIT = 1000;
+
 /** The kinds about no exam: all a viewer without `exams.exam.view` (who cannot read `/exams` to
  * pick one) is offered. The fallback stands in when the URL names a kind they are not offered. */
 export const NO_EXAM_KINDS = EXAM_REPORT_KINDS.filter((kind) => !EXAM_REPORT_NEEDS_EXAM[kind]);
