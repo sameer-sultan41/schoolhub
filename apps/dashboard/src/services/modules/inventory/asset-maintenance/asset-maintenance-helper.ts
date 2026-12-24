@@ -46,6 +46,14 @@ export function isWithFinance(
   return record.expense_id !== null && !ENDED_EXPENSE_STATUSES.includes(record.expense_status);
 }
 
+/** The work is still to be done or under way. */
+const OPEN_STATUSES: readonly AssetMaintenanceStatus[] = ["scheduled", "in_progress"];
+
+/** Whether completing the record is still ahead, neither done nor canceled. */
+export function isMaintenanceOpen({ status }: Pick<AssetMaintenanceRecord, "status">): boolean {
+  return OPEN_STATUSES.includes(status);
+}
+
 /** The actions whose offer depends on the record; the server decides in the end. */
 export type MaintenanceAction = "edit" | "start" | "complete" | "cancel" | "postExpense";
 
@@ -53,7 +61,7 @@ const ACTION_STATUSES: Readonly<Record<MaintenanceAction, readonly AssetMaintena
   edit: ["scheduled", "in_progress", "completed"],
   start: ["scheduled"],
   complete: ["in_progress"],
-  cancel: ["scheduled", "in_progress"],
+  cancel: OPEN_STATUSES,
   postExpense: ["completed"],
 };
 

@@ -42,6 +42,8 @@ jest.mock("@/services", () =>
 const maintenance = jest.mocked(Services.assetMaintenance);
 const NOT_SENT = /This cost was kept but has not been sent to finance/;
 
+const SENT_ON_COMPLETE = /When the work is completed, this cost/;
+
 function renderPage(
   record: AssetMaintenanceRecord = maintenanceRecord(),
   permissions: PermissionKey[] = KEEPER,
@@ -206,9 +208,20 @@ describe("the maintenance record", () => {
     expect(await screen.findByText(NOT_SENT)).toBeInTheDocument();
   });
 
-  it("says when an open record's cost goes to finance", async () => {
-    renderPage(maintenanceRecord({ status: "in_progress" }));
-    expect(await screen.findByText(/When the work is completed, this cost/)).toBeInTheDocument();
+  it.each(["scheduled", "in_progress"] as const)(
+    "says when the cost of a record %s goes to finance",
+    async (status) => {
+      renderPage(maintenanceRecord({ status }));
+      expect(await screen.findByText(SENT_ON_COMPLETE)).toBeInTheDocument();
+      expect(screen.queryByText(NOT_SENT)).not.toBeInTheDocument();
+    },
+  );
+
+  it("says nothing about finance for the cost of a canceled record", async () => {
+    renderPage(maintenanceRecord({ status: "canceled" }));
+
+    expect(await screen.findByText("4,500.00")).toBeInTheDocument();
+    expect(screen.queryByText(SENT_ON_COMPLETE)).not.toBeInTheDocument();
     expect(screen.queryByText(NOT_SENT)).not.toBeInTheDocument();
   });
 

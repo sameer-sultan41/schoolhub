@@ -18,6 +18,7 @@ import { EXPENSE_PAYMENT_METHODS } from "@/services/modules/expenses/expenses-co
 import {
   hasCost,
   isMaintenanceActionAllowed,
+  isMaintenanceOpen,
 } from "@/services/modules/inventory/asset-maintenance/asset-maintenance-helper";
 import { ExpenseStatusBadge } from "./expense-status-badge";
 
@@ -91,7 +92,7 @@ function CostCard({ record }: { record: AssetMaintenanceRecord }) {
           <AlertDescription>{t("expense.notSent")}</AlertDescription>
         </Alert>
       )}
-      {record.status !== "completed" && hasCost(record.cost) && (
+      {isMaintenanceOpen(record) && hasCost(record.cost) && (
         <p className="text-sm text-muted-foreground">{t("expense.sentOnComplete")}</p>
       )}
     </FactCard>
