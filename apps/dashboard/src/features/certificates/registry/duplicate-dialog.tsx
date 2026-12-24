@@ -7,6 +7,7 @@ import { ResponsiveAlertDialog } from "@/components/responsive-alert-dialog";
 import { useConfirmAction } from "@/hooks/use-confirm-action";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { Services, type IssuedCertificate } from "@/services";
+import { certificateValidity } from "@/services/modules/certificate-registry/certificate-registry-helper";
 import { CERTIFICATES_QUERY_MODULE } from "@/services/modules/certificates/certificates-constant";
 import { IssuedDialog } from "./issued-dialog";
 import { useRenderJobs } from "./use-render-jobs";
@@ -37,6 +38,7 @@ export function DuplicateDialog({
     fallbackMessage: tCommon("submitFailed"),
   });
 
+  const isExpired = certificateValidity(certificate) === "expired";
   if (duplicate) return <IssuedDialog certificate={duplicate} onClose={onClose} />;
   return (
     <ResponsiveAlertDialog
@@ -45,7 +47,9 @@ export function DuplicateDialog({
         if (!open) onClose();
       }}
       title={t("title")}
-      description={t("description", { serial: certificate.serial_number })}
+      description={t(isExpired ? "descriptionExpired" : "description", {
+        serial: certificate.serial_number,
+      })}
       confirmLabel={t("confirm")}
       isPending={isPending}
       error={error ?? undefined}

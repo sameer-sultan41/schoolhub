@@ -117,12 +117,18 @@ describe("certificate-registry-service", () => {
     });
   });
 
-  it("revokes with the reason", async () => {
+  it("revokes with the reason, under its key", async () => {
     const { revokeCertificate } = await import("../certificate-registry-service");
     const revoked = issuedCertificate({ status: "revoked" });
     mockPost.mockResolvedValue({ data: revoked });
 
-    await expect(revokeCertificate(CERTIFICATE_ID, "Wrong name")).resolves.toEqual(revoked);
-    expect(mockPost).toHaveBeenCalledWith(`${DETAIL}:revoke`, { reason: "Wrong name" });
+    await expect(revokeCertificate(CERTIFICATE_ID, "Wrong name", "key-3")).resolves.toEqual(
+      revoked,
+    );
+    expect(mockPost).toHaveBeenCalledWith(
+      `${DETAIL}:revoke`,
+      { reason: "Wrong name" },
+      { idempotencyKey: "key-3" },
+    );
   });
 });

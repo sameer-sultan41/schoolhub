@@ -34,6 +34,8 @@ function reportJob(status: JobStatus, overrides: Partial<BackgroundJobRecord> = 
   return {
     id: JOB_ID,
     job_type: "some.report-export",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status,
     progress: status === "succeeded" ? 100 : 40,
     result: status === "succeeded" ? { result_file_id: FILE_ID, rows: 1200, format: "csv" } : null,

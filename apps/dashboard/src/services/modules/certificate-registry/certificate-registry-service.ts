@@ -94,8 +94,16 @@ export async function issueDuplicate(
   return toCertificateWithJob(data);
 }
 
-/** Revokes a certificate, and its duplicates with it. */
-export async function revokeCertificate(id: string, reason: string): Promise<IssuedCertificate> {
-  const { data } = await apiClient.post<IssuedCertificate>(paths.action(id, "revoke"), { reason });
+/** Revokes a certificate, and its duplicates with it. One key replays its first answer. */
+export async function revokeCertificate(
+  id: string,
+  reason: string,
+  idempotencyKey: string,
+): Promise<IssuedCertificate> {
+  const { data } = await apiClient.post<IssuedCertificate>(
+    paths.action(id, "revoke"),
+    { reason },
+    { idempotencyKey },
+  );
   return data;
 }

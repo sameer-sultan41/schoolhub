@@ -4,6 +4,7 @@ import { copyMappedFields } from "@/lib/helpers";
 import { endOfDayInZone } from "@/lib/school-day";
 import type { BackgroundJobRecord } from "@/services/modules/jobs/jobs-service";
 import {
+  CERTIFICATE_IMAGE_UNAVAILABLE,
   CERTIFICATE_REGISTRY_QUERY_FIELDS,
   CERTIFICATE_RENDER_LIMIT_MS,
 } from "./certificate-registry-constant";
@@ -45,16 +46,15 @@ export function certificateValidity(
   return expiresAt !== null && Date.parse(expiresAt) <= now ? "expired" : "issued";
 }
 
-function names(list: unknown, certificateId: string): boolean {
-  return (
-    Array.isArray(list) &&
-    list.some(
-      (item: unknown) =>
-        typeof item === "object" &&
-        item !== null &&
-        "certificate_id" in item &&
-        item.certificate_id === certificateId,
-    )
+/** What a job's list says about one certificate, or undefined when it doesn't name it. */
+function entryFor(list: unknown, certificateId: string): object | undefined {
+  if (!Array.isArray(list)) return undefined;
+  return list.find(
+    (item: unknown): item is object =>
+      typeof item === "object" &&
+      item !== null &&
+      "certificate_id" in item &&
+      item.certificate_id === certificateId,
   );
 }
 
@@ -65,10 +65,37 @@ export function isRenderedBy(
   certificateId: string,
 ): boolean {
   if (result === null) return status === "succeeded";
-  return !names(result.failures, certificateId) && !names(result.remaining, certificateId);
+  return !entryFor(result.failures, certificateId) && !entryFor(result.remaining, certificateId);
 }
 
-/** Whether a certificate without a PDF was issued so long ago that no job can still be making it. */
+/** Whether a render job left this certificate out because an image of its template can't be read.
+ * Any other reason is a failure like any other, and is never printed. */
+export function isImageUnavailable(
+  { result }: Pick<BackgroundJobRecord, "result">,
+  certificateId: string,
+): boolean {
+  const failure = entryFor(result?.failures, certificateId);
+  return (
+    failure !== undefined && "reason" in failure && failure.reason === CERTIFICATE_IMAGE_UNAVAILABLE
+  );
+}
+
+/** Whether a render job that hasn't ended can no longer be running: its worker was killed, or no
+ * worker took it. */
+export function isRenderJobOverdue(
+  {
+    status,
+    created_at: createdAt,
+    started_at: startedAt,
+  }: Pick<BackgroundJobRecord, "status" | "created_at" | "started_at">,
+  now: number = Date.now(),
+): boolean {
+  if (status === "succeeded" || status === "failed") return false;
+  return now - Date.parse(startedAt ?? createdAt) > CERTIFICATE_RENDER_LIMIT_MS;
+}
+
+/** Whether a certificate without a PDF was issued so long ago that the job which issuing started
+ * has ended. Only for a certificate whose job can't be read: a known job goes by its own times. */
 export function isRenderOverdue(
   { issued_at: issuedAt }: Pick<IssuedCertificate, "issued_at">,
   now: number = Date.now(),

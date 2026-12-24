@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
+import { Skeleton } from "@schoolhub/ui";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormTextField } from "@/components/form-text-field";
@@ -26,15 +27,20 @@ import { CERTIFICATES_QUERY_MODULE } from "@/services/modules/certificates/certi
 import { TEMPLATE_VIEW } from "./document-actions";
 import { useDocumentTemplate } from "./use-document-queries";
 
+type ExpiryField = "loading" | "offered" | "none";
+
 /** Whether to offer an expiry date: a certificate given once per session has none. A viewer who
  * can't read the template is offered it, and the server refuses it on the field. */
-function useCanExpire(document: CertificateDocumentRow): boolean {
+function useExpiryField(document: CertificateDocumentRow, isTimeZoneLoading: boolean): ExpiryField {
   const { data: currentUser } = useCurrentUser();
   const template = useDocumentTemplate(
     hasPermission(currentUser, TEMPLATE_VIEW) ? document.document_template_id : undefined,
   );
-  if (document.category === "transfer_certificate" || template.isLoading) return false;
-  return template.data?.one_per_session !== true;
+  if (document.category === "transfer_certificate") return "none";
+  if (template.data?.one_per_session === true) return "none";
+  // A failed read is read again after a refusal, which must not take the field away.
+  const isTemplateLoading = template.isLoading && !template.isFetched;
+  return isTemplateLoading || isTimeZoneLoading ? "loading" : "offered";
 }
 
 /** Issues an approved document, then shows the certificate. Mounted only while open. */
@@ -51,7 +57,7 @@ export function IssueDialog({
   const invalidate = useInvalidateModule(CERTIFICATES_QUERY_MODULE);
   const { track } = useRenderJobs();
   const { timeZone, isLoading: isTimeZoneLoading } = useSchoolTimeZone();
-  const canExpire = useCanExpire(document);
+  const expiryField = useExpiryField(document, isTimeZoneLoading);
   const [certificate, setCertificate] = useState<IssuedCertificate | null>(null);
 
   const schema = useMemo(
@@ -71,7 +77,7 @@ export function IssueDialog({
         toIssueBody(values, timeZone),
         idempotencyKey.current(),
       ),
-    knownFields: canExpire ? ["expires_at"] : [],
+    knownFields: expiryField === "offered" ? ["expires_at"] : [],
     onSuccess: ({ certificate: issued, jobId }) => {
       track([issued.id], jobId);
       invalidate();
@@ -82,7 +88,6 @@ export function IssueDialog({
   });
 
   if (certificate) return <IssuedDialog certificate={certificate} onClose={onClose} />;
-  const isTimeZoneMissing = !isTimeZoneLoading && timeZone === undefined;
   return (
     <FormDialogLayout
       open
@@ -97,14 +102,22 @@ export function IssueDialog({
       isPending={isPending}
       submittingLabel={t("submitting")}
       submitLabel={t("confirm")}
+      submitDisabled={expiryField === "loading"}
+      holdOpenWhilePending
     >
-      {canExpire && (
+      {expiryField === "loading" && (
+        <div role="status">
+          <span className="sr-only">{tCommon("loading")}</span>
+          <Skeleton className="h-16 w-full" />
+        </div>
+      )}
+      {expiryField === "offered" && (
         <FormTextField
           form={form}
           name="expires_at"
           type="date"
           label={t("expiresAt")}
-          description={t(isTimeZoneMissing ? "noTimeZone" : "expiresAtHint")}
+          description={t(timeZone === undefined ? "noTimeZone" : "expiresAtHint")}
           disabled={timeZone === undefined}
         />
       )}

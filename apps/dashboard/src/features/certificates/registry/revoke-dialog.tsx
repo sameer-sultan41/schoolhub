@@ -29,9 +29,11 @@ export function RevokeDialog({
       reasonLabel={t("reason")}
       reasonMax={CERTIFICATE_DOCUMENT_LIMITS.cancelReason}
       submitLabel={t("confirm")}
-      doneMessage={t("done")}
+      doneMessage={t("done", { serial: certificate.serial_number })}
       queryModule={CERTIFICATES_QUERY_MODULE}
-      action={(reason) => Services.certificateRegistry.revokeCertificate(certificate.id, reason)}
+      action={(reason, idempotencyKey) =>
+        Services.certificateRegistry.revokeCertificate(certificate.id, reason, idempotencyKey)
+      }
       refreshOnRefusal
       knownFields={REASON_FIELDS}
     />

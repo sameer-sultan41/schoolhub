@@ -1,7 +1,9 @@
 import { CERTIFICATE_RENDER_LIMIT_MS } from "../certificate-registry-constant";
 import {
   certificateValidity,
+  isImageUnavailable,
   isRenderedBy,
+  isRenderJobOverdue,
   isRenderOverdue,
   parseRenderJobs,
   toCertificateQueryParams,
@@ -95,6 +97,34 @@ describe("isRenderOverdue", () => {
 
     expect(isRenderOverdue(issued, NOW + CERTIFICATE_RENDER_LIMIT_MS)).toBe(false);
     expect(isRenderOverdue(issued, NOW + CERTIFICATE_RENDER_LIMIT_MS + 1)).toBe(true);
+  });
+});
+
+describe("isRenderJobOverdue", () => {
+  const LONG_AGO = new Date(NOW - CERTIFICATE_RENDER_LIMIT_MS - 1).toISOString();
+  const AT_THE_LIMIT = new Date(NOW - CERTIFICATE_RENDER_LIMIT_MS).toISOString();
+
+  it.each([
+    ["running past the limit", "running", LONG_AGO, true],
+    ["running at the limit, though queued before it", "running", AT_THE_LIMIT, false],
+    ["queued past the limit and never started", "queued", null, true],
+    ["ended, however old", "succeeded", LONG_AGO, false],
+    ["failed, however old", "failed", LONG_AGO, false],
+  ] as const)("%s", (_label, status, startedAt, isOverdue) => {
+    const job = renderJob({ status, created_at: LONG_AGO, started_at: startedAt });
+
+    expect(isRenderJobOverdue(job, NOW)).toBe(isOverdue);
+  });
+});
+
+describe("isImageUnavailable", () => {
+  it("is true only for a certificate the job left out for that reason", () => {
+    const job = renderJobWithout(CERTIFICATE_ID, "image_unavailable");
+
+    expect(isImageUnavailable(job, CERTIFICATE_ID)).toBe(true);
+    expect(isImageUnavailable(job, DUPLICATE_ID)).toBe(false);
+    expect(isImageUnavailable(renderJobWithout(CERTIFICATE_ID), CERTIFICATE_ID)).toBe(false);
+    expect(isImageUnavailable(renderJob({ result: null }), CERTIFICATE_ID)).toBe(false);
   });
 });
 

@@ -101,6 +101,7 @@ export function ReassignDialog({
       onSubmit={handleSubmit}
       formError={formError}
       isPending={isPending}
+      holdOpenWhilePending
       submittingLabel={t("submitting")}
       submitLabel={t("submit")}
       submitDisabled={!isWaiting || options.length === 0}

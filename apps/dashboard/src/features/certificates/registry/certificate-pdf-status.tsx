@@ -25,7 +25,7 @@ export function CertificatePdfStatus({ certificate }: { certificate: IssuedCerti
   const { data: currentUser } = useCurrentUser();
   const invalidate = useInvalidateModule(CERTIFICATES_QUERY_MODULE);
   const { track } = useRenderJobs();
-  const { state, isPolling, checkAgain } = useCertificatePdf(certificate);
+  const { state, isImageUnavailable, isPolling, checkAgain } = useCertificatePdf(certificate);
   const { id, serial_number: serial } = certificate;
 
   function showRefusal(error: Error, fallback: string) {
@@ -83,6 +83,11 @@ export function CertificatePdfStatus({ certificate }: { certificate: IssuedCerti
       >
         {t(state)}
       </Badge>
+      {state === "failed" && isImageUnavailable && (
+        <p className="w-full max-w-72 text-xs whitespace-normal text-muted-foreground">
+          {t("imageUnavailable")}
+        </p>
+      )}
       {canRetry && (
         <Button
           variant="outline"

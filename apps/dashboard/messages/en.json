@@ -6861,6 +6861,7 @@
       "bulkIssue": {
         "open": "Issue selected",
         "title": "{count, plural, one {Issue # certificate?} other {Issue # certificates?}}",
+        "documentsLabel": "Documents to issue",
         "description": "Each gets its number now and has no expiry date. To set one, issue that document by itself. A document that can't be issued stays as it is, with the reason.",
         "confirm": "Issue",
         "done": "{count, plural, one {# certificate issued. Its PDF will be in the registry.} other {# certificates issued. Their PDFs will be in the registry.}}"
@@ -7190,6 +7191,7 @@
       "pdf": {
         "preparing": "Preparing PDF",
         "failed": "PDF not made",
+        "imageUnavailable": "An image in its template, such as the signature, can't be read. If Retry gives the same result, revoke this certificate and issue a new one from a corrected template.",
         "download": "Download",
         "downloadNamed": "Download {serial}",
         "downloading": "Getting the PDF",
@@ -7219,15 +7221,16 @@
       "duplicate": {
         "title": "Issue a duplicate?",
         "description": "The duplicate of {serial} gets its own number and PDF, and is marked as a duplicate. The original stays valid.",
+        "descriptionExpired": "{serial} has expired, so its duplicate is expired too. It gets its own number and PDF, and is marked as a duplicate.",
         "confirm": "Issue duplicate"
       },
       "revoke": {
         "title": "Revoke {serial}?",
         "introOriginal": "This can't be undone. Its duplicates are revoked too. Say why.",
-        "introDuplicate": "This can't be undone. The original stays valid. Say why.",
+        "introDuplicate": "This can't be undone. Only this duplicate is revoked, not the original. Say why.",
         "reason": "Reason",
         "confirm": "Revoke",
-        "done": "Certificate revoked."
+        "done": "Certificate {serial} revoked."
       }
     },
     "profile": {
