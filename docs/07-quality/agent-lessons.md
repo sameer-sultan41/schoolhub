@@ -1011,6 +1011,11 @@
 - **Mistake.** `:bulk-generate` accepts blank required fields and answers 202, and the dialog left the check to the server, as the single form does. The job then failed once per person, each time for the same reason (certificates PR G review).
 - **Check.** For each async endpoint a form calls, read what the view checks before it answers 202. Whatever only the job checks, and is the same for every item, the form checks first. Test that nothing is sent.
 
+### L177. An invisible element still widens the page
+
+- **Mistake.** `ResponsiveTabsList` lays out every tab at full width in an `invisible absolute` row to measure them. In a sheet the parent clips that row. On the documents page nothing did, so a phone scrolled 258px sideways (certificates PR G, Playwright).
+- **Check.** An off-screen or `invisible` measuring element clips its own overflow. Before using a shared component in a new kind of container, check what its earlier parents did for it, and give the screen a 390px overflow test.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
