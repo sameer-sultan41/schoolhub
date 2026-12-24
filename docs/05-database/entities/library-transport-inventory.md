@@ -469,7 +469,7 @@ Quantity received on one order line. Append-only, like its receipt. The API acce
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
-| purchase_receipt_id | uuid | NO | — | FK → `purchase_receipts.id` |
+| purchase_receipt_id | uuid | NO | — | → `purchase_receipts.id`, no database constraint (append-only, ADR-0048) |
 | purchase_order_item_id | uuid | NO | — | FK → `purchase_order_items.id` |
 | quantity | numeric(12,2) | NO | — | CHECK > 0 |
 

@@ -1155,8 +1155,9 @@ class PurchaseReceipt(AppendOnlyTenantModel):
 class PurchaseReceiptItem(AppendOnlyTenantModel):
     """How much of one order line a receipt brought."""
 
+    # No database constraint: its check locks the receipt, which an append-only table refuses.
     purchase_receipt = models.ForeignKey(
-        PurchaseReceipt, on_delete=models.PROTECT, related_name="lines"
+        PurchaseReceipt, on_delete=models.PROTECT, related_name="lines", db_constraint=False
     )
     purchase_order_item = models.ForeignKey(
         PurchaseOrderItem, on_delete=models.PROTECT, related_name="receipt_lines"
