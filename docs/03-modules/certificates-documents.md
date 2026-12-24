@@ -270,7 +270,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **A preview shows a stored signature only to a holder of `certificates.template.update`.** Anyone else with the view key gets a "Signature on file" box in its place.
 - **Audited:** create, edit, activate, supersede and deactivate.
 - **Sizes in a style are limited** (`templates/css_limits.py`): font size, line height, width, padding, borders, letter spacing and vertical shift. A save over a limit, or with a size that cannot be read, is refused with a 422 on `body_html` that names the property ([ADR-0049](../decisions/0049-school-written-templates-are-untrusted-html.md)).
-- **Not built yet:** the public check's page and the dashboard's screens for reports and portal requests.
+- **Not built yet:** the public check's page and the dashboard's screens for reports.
 
 #### Dashboard
 
@@ -305,6 +305,9 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **A PDF shows as "Preparing PDF"** until it is stored, then as "Download". The browser tab that started a render job keeps its id in session storage and follows it. Another tab or person goes by `has_pdf`: after 30 minutes, the longest a render job runs, the PDF counts as not made. "Retry" (`:render`) then shows to a holder of the issue key.
 - **The registry** lists issued certificates, newest first, with search, status, category and session filters in the URL. "Expired" is worked out from `expires_at`. Dates are the school's. The sheet has the verification link the API returns, "Issue duplicate" (not on a duplicate or a revoked certificate) and "Revoke", which needs a reason and says that duplicates are revoked too. A revoked certificate's PDF can still be downloaded.
 - **Student and staff profiles have a Certificates tab** for a holder of `certificates.document.view`, with that person's newest 100 certificates. While the module is off, the tab says so and the rest of the profile works.
+- **The portal has a Certificates page for each child** (`/portal/{studentId}/certificates`) for a student or guardian with `certificates.certificate.request`. The tab shows while `modules.certificates` of the portal summary is true. It lists the viewer's own requests and every certificate issued to that child, from `/my-certificates` only.
+- **A portal request asks only for what `:options` lists:** the certificate, the fields the school lets the family fill in, and the purpose. Required blanks are refused before anything is sent. A refusal, such as a request already open, shows in the server's words.
+- **A family sees** where each request stands and the school's reason for a rejection or a cancellation. Cancel shows while the request is a draft. An issued certificate without its PDF is said to be being prepared, and a revoked one offers no download.
 - **Settings** hold the default approval chain and the dues rule for transfer certificates. The tab needs `school.settings.view`; saving needs `school.settings.update`, and without it the screen is read-only. "Their manager" is not offered, because the default chain also covers students. Only the settings the user changed are sent, and a refetch updates the others. If the chain was changed elsewhere while the user was changing it, a notice offers to load that change.
 
 ### Drafts

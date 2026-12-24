@@ -31,7 +31,12 @@ import type {
 
 /** The prepared documents' pure helpers: the list query, the typed fields, the request bodies. */
 
-type MergeFields = CertificateTemplateRow["merge_fields"];
+/** The part of a declared merge field that a form of typed values reads. */
+export type CertificateTypedMergeField = Pick<
+  NonNullable<CertificateTemplateRow["merge_fields"]>[number],
+  "key" | "label" | "required"
+>;
+type MergeFields = readonly CertificateTypedMergeField[] | undefined;
 
 /** The list's query string: only the filters given are sent (`false` is one). */
 export function toDocumentQueryParams(query: CertificateDocumentPageQuery): QueryParams {

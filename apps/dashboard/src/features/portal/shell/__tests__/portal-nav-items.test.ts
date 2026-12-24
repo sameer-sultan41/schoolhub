@@ -13,6 +13,7 @@ describe("portalNavItems", () => {
       "fees",
       "results",
       "timetable",
+      "certificates",
       "messages",
       "notices",
       "notifications",

@@ -40,3 +40,10 @@ export type {
   IssuedCertificatePageQuery,
   IssuedCertificateStatus,
 } from "./modules/certificate-registry";
+
+export type {
+  MyCertificate,
+  MyCertificateOption,
+  MyCertificateRequestInput,
+  MyCertificateState,
+} from "./modules/my-certificates";

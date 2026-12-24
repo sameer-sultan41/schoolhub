@@ -57,6 +57,7 @@ import {
   NoticesPage,
   OversightPage,
   PlatformConsolePage,
+  PortalCertificatesPage,
   PortalChildPage,
   PortalCommunicationPage,
   PortalLeavePage,
@@ -182,6 +183,7 @@ export interface E2EFixtures {
   portalChildPage: PortalChildPage;
   portalCommunicationPage: PortalCommunicationPage;
   portalLeavePage: PortalLeavePage;
+  portalCertificatesPage: PortalCertificatesPage;
   hrMyLeavePage: HrMyLeavePage;
   examsPage: ExamsPage;
   examPage: ExamPage;
@@ -500,6 +502,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   portalLeavePage: async ({ page }, use) => {
     await use(new PortalLeavePage(page));
+  },
+
+  portalCertificatesPage: async ({ page }, use) => {
+    await use(new PortalCertificatesPage(page));
   },
 
   hrMyLeavePage: async ({ page }, use) => {

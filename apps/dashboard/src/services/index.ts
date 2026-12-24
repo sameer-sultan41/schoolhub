@@ -60,6 +60,7 @@ import { LeaveTypesService } from "./modules/leave-types";
 import { LeaveRequestsService } from "./modules/leave-requests";
 import { StaffLeaveRequestsService } from "./modules/staff-leave-requests";
 import { MarksService } from "./modules/marks";
+import { MyCertificatesService } from "./modules/my-certificates";
 import { PeriodsService } from "./modules/periods";
 import { PromotionsService } from "./modules/promotions";
 import { QuestionBanksService } from "./modules/question-banks";
@@ -205,6 +206,7 @@ export const Services = {
   certificates: CertificatesService,
   certificateDocuments: CertificateDocumentsService,
   certificateRegistry: CertificateRegistryService,
+  myCertificates: MyCertificatesService,
   admissionCampaigns: AdmissionCampaignsService,
   enquiries: EnquiriesService,
   leads: LeadsService,

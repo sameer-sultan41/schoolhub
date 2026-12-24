@@ -31,17 +31,18 @@ interface TypedFieldProps<TValues extends CertificateTypedValues> {
   maxLength: number;
   hint?: string;
   /** The document still needs it: said under the field, in place of the hint, until it is filled. */
-  isMissing: boolean;
+  isMissing?: boolean;
 }
 
-function TypedField<TValues extends CertificateTypedValues>({
+/** One typed value; the portal request form uses it too. */
+export function TypedField<TValues extends CertificateTypedValues>({
   form,
   name,
   label,
   required,
   maxLength,
   hint,
-  isMissing,
+  isMissing = false,
 }: TypedFieldProps<TValues>) {
   const t = useTranslations("certificates.documents.form");
   return (

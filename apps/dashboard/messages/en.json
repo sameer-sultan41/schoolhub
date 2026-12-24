@@ -8270,6 +8270,7 @@
       "fees": "Fees",
       "results": "Results",
       "timetable": "Timetable",
+      "certificates": "Certificates",
       "messages": "Messages",
       "notices": "Notices",
       "notifications": "Notifications",
@@ -8518,6 +8519,55 @@
           "reasonTooLong": "The reason can be at most {max} characters.",
           "attachmentRequired": "This leave type needs a supporting document."
         }
+      }
+    },
+    "certificates": {
+      "title": "Certificates",
+      "loadError": "We couldn't load the certificates. Please try again.",
+      "emptyTitle": "No certificates yet",
+      "emptyDescription": "Certificates you request and those the school issues appear here.",
+      "startedOn": "Started on {date}",
+      "purposeLine": "Purpose: {purpose}",
+      "rejectedBecause": "The school rejected this request: {reason}",
+      "cancelledBecause": "The school cancelled this request: {reason}",
+      "revokedNote": "The school has revoked this certificate, so it can't be downloaded.",
+      "preparing": "The certificate is issued and its PDF is being prepared. Check again in a few minutes.",
+      "download": "Download",
+      "downloadNamed": "Download the {name} ({date})",
+      "downloadFailed": "The certificate couldn't be downloaded. Please try again.",
+      "state": {
+        "draft": "With the school office",
+        "pending_approval": "Waiting for approval",
+        "approved": "Approved",
+        "issued": "Issued",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled",
+        "revoked": "Revoked"
+      },
+      "cancel": {
+        "open": "Cancel request",
+        "openNamed": "Cancel request for {name}",
+        "title": "Cancel this certificate request?",
+        "description": "The {name} request will be withdrawn. You can ask for it again later.",
+        "confirm": "Cancel request",
+        "done": "Certificate request cancelled.",
+        "failed": "We couldn't cancel the request. Please try again."
+      },
+      "request": {
+        "open": "Request certificate",
+        "title": "Request a certificate",
+        "description": "The school office prepares the certificate and tells you when it is ready.",
+        "certificate": "Certificate",
+        "certificatePlaceholder": "Choose a certificate",
+        "inLanguage": "{name} ({language})",
+        "noOptions": "The school offers no certificates to request here. Contact the school office.",
+        "optionsFailed": "We couldn't load the certificates you can request.",
+        "purpose": "Purpose",
+        "purposeHint": "What you need the certificate for.",
+        "submit": "Send request",
+        "submitting": "Sending the request",
+        "done": "Certificate request sent.",
+        "failed": "We couldn't send the request. Please try again."
       }
     }
   },
