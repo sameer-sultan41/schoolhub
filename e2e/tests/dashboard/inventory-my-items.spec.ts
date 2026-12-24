@@ -1,3 +1,4 @@
+import type { PermissionKey } from "@schoolhub/types";
 import { expect, test } from "@/fixtures";
 import { buildUser, SCHOOL_ADMIN_PERMISSIONS, uuid } from "@/data/factories";
 import {
@@ -22,7 +23,7 @@ import {
  */
 
 const TAG = "AST-00001";
-const KEEPER_PERMISSIONS = [
+const KEEPER_PERMISSIONS: PermissionKey[] = [
   ...SCHOOL_ADMIN_PERMISSIONS,
   "school.settings.view",
   "inventory.maintenance.view",
