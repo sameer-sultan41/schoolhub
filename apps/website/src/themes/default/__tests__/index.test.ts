@@ -14,6 +14,7 @@ describe("defaultTheme", () => {
         "teachers_grid",
         "classes_list",
         "admissions_cta",
+        "application_form",
         "events_list",
         "news_list",
         "notice_board",

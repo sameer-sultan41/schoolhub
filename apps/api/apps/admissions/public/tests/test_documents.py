@@ -209,6 +209,22 @@ class PresignTests(PublicDocumentCase):
             self.assertEqual(ApplicationDocument.objects.count(), 0)
             self.assertEqual(ApplicationDocumentUpload.objects.count(), 1)
 
+    def test_status_says_whether_uploads_are_still_taken(self) -> None:
+        takes = {
+            ApplicationStatus.DRAFT,
+            ApplicationStatus.SUBMITTED,
+            ApplicationStatus.UNDER_REVIEW,
+            ApplicationStatus.DOCUMENTS_PENDING,
+        }
+        for status in ApplicationStatus.values:
+            self.set_status(self.application(), status)
+            with self.subTest(status):
+                data = self.status_of(self.token).json()["data"]
+                self.assertIs(data["can_upload"], status in takes)
+                if status not in takes:
+                    # The flag is the rule the slot request applies, not a second opinion.
+                    self.assertEqual(self.presign().status_code, 409)
+
     def test_uploads_allowed_until_a_decision(self) -> None:
         for status, kind, title in (
             (ApplicationStatus.DRAFT, "birth_certificate", ""),

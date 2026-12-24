@@ -58,3 +58,4 @@ export * from "./domains/fees-spend";
 export * from "./domains/website";
 export * from "./domains/website-content";
 export * from "./domains/website-site";
+export * from "./domains/public-admissions";

@@ -907,6 +907,10 @@
 - **Mistake.** hr-leave read "today" from `timezone.localdate()`. `TIME_ZONE` is UTC, so before 05:00 in Karachi balances, year close, notice checks, reminders, staff history and the anomaly report all used yesterday (hr-leave PRs A to D, review finding).
 - **Check.** In tenant code, take today from `request.tenant.local_date()` in a view and `core.tenancy.dates.local_date_for(tenant_id)` elsewhere; date a timestamp with `timezone.localdate(ts, timezone=zone)`, where `zone` is `request.tenant.zone` or `zone_for(tenant_id)`. Never add a module-local copy of these. Test with `core.tenancy.tests.clock.school_clock()` at 02:00 Karachi, where the UTC date is the day before, and with `zone=` a west-of-UTC zone in the evening.
 
+### L159. A form that PATCHes sends every field it shows, blanks included
+
+- **Mistake.** Admissions PR E's application form left a blank email and gender out of the body (`...(email ? { guardian_email: email } : {})`). The draft is saved with a partial PATCH, so clearing a field kept the old value. The campaign select also stayed editable after the draft existed, though only the create sends `campaign_id` (automated review, PR #226).
+- **Check.** For each optional field a PATCH form renders, write a test that restores a value, clears it, saves, and asserts the body carries `""`. Lock or hide every control whose field the PATCH serializer does not accept.
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
