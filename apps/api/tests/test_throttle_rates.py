@@ -22,9 +22,13 @@ from core.api.throttling import (
     PasswordResetIPThrottle,
     PaymentCallbackFailureThrottle,
     PaymentCallbackThrottle,
+    PublicAdmissionsTenantThrottle,
+    PublicApplicationTokenThrottle,
+    PublicApplicationUploadThrottle,
     PublicFileThrottle,
     PublicFormTenantThrottle,
     PublicFormThrottle,
+    PublicReadThrottle,
     TenantRateThrottle,
     UserRateThrottle,
 )
@@ -38,6 +42,9 @@ DEFAULT_RATES = {
     "auth": "10/min",
     "public_form": "5/min",
     "public_form_tenant": "200/hour",
+    "public_admissions_tenant": "200/hour",
+    "public_application_token": "60/min",
+    "public_application_upload": "40/hour",
     "ai": "10/min",
     "certificate_request": "20/hour",
     "payment_callback": "600/min",
@@ -64,6 +71,9 @@ class ThrottleRateTests(SimpleTestCase):
             AuthEndpointThrottle,
             PublicFormThrottle,
             PublicFormTenantThrottle,
+            PublicAdmissionsTenantThrottle,
+            PublicApplicationTokenThrottle,
+            PublicReadThrottle,
             AIRequestThrottle,
             CertificateRequestThrottle,
             PaymentCallbackThrottle,
@@ -80,6 +90,11 @@ class ThrottleRateTests(SimpleTestCase):
             with self.subTest(throttle=throttle.__name__):
                 self.assertNotIn("rate", vars(throttle))
                 self.assertEqual(throttle().get_rate(), DEFAULT_RATES[throttle.scope])
+
+        # Keyed on the application it is built for, so it takes one.
+        self.assertNotIn("rate", vars(PublicApplicationUploadThrottle))
+        upload = PublicApplicationUploadThrottle(application_id="any")
+        self.assertEqual(upload.get_rate(), DEFAULT_RATES[upload.scope])
 
 
 class NumProxiesWiringTests(SimpleTestCase):

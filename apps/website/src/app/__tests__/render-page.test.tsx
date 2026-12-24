@@ -41,10 +41,11 @@ const mockGetTheme = getTheme as jest.MockedFunction<typeof getTheme>;
 
 const HOST = "cityschool.schoolhub.pk";
 
-function FakeSection({ section, host, pageId }: SectionProps) {
+function FakeSection({ section, host, pageId, pagePath }: SectionProps) {
   return (
     <div data-testid="section">
       {section.id}@{host}#{pageId}
+      {pagePath}
     </div>
   );
 }
@@ -60,6 +61,7 @@ const FAKE_THEME: Theme = {
     teachers_grid: null,
     classes_list: null,
     admissions_cta: null,
+    application_form: null,
     events_list: null,
     news_list: null,
     notice_board: null,
@@ -269,10 +271,12 @@ describe("RenderPage", () => {
     expect(screen.queryByTestId("preview-banner")).not.toBeInTheDocument();
   });
 
-  it("renders sections in position order with the host and page, skipping unrendered types", async () => {
+  it("renders sections in position order with the host, page and page path, skipping unrendered types", async () => {
     mockResolveTenant.mockResolvedValue(active());
     mockGetPage.mockResolvedValue(
       makePage({
+        slug: "apply",
+        path: "/apply",
         sections: [
           { id: "second", type: "hero", position: 1, props: {} },
           { id: "first", type: "hero", position: 0, props: {} },
@@ -284,7 +288,7 @@ describe("RenderPage", () => {
     render(await RenderPage({ segments: [] }));
 
     const rendered = screen.getAllByTestId("section").map((el) => el.textContent);
-    expect(rendered).toEqual([`first@${HOST}#p1`, `second@${HOST}#p1`]);
+    expect(rendered).toEqual([`first@${HOST}#p1/apply`, `second@${HOST}#p1/apply`]);
     expect(screen.getByTestId("nav")).toBeInTheDocument();
     expect(screen.getByTestId("footer")).toBeInTheDocument();
   });

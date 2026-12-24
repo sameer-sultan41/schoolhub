@@ -98,6 +98,15 @@ PAYMENT_PENDING_TTL_MINUTES = 60
 # real environment leave it off.
 PAYMENT_FAKE_SETTLES_ON_INITIATE = False
 
+# CAPTCHA on public forms (ADR-0041). The provider is a setting, not an env var (ADR-0014):
+# dev.py and test.py choose `fake`, and prod.py refuses it. The secret is injected in
+# production and staging, each from its own widget. Cloudflare's test keys cannot pass the
+# hostname and action checks, so they are for local runs only.
+CAPTCHA_PROVIDER = "turnstile"
+TURNSTILE_SECRET_KEY = env("TURNSTILE_SECRET_KEY", default="")
+TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+CAPTCHA_TIMEOUT_SECONDS = 5
+
 # Object storage (core.files) — matches infra/compose's MinIO service in dev, real S3 in
 # prod. Empty S3_ENDPOINT_URL selects NullPresigner (core.files.storage.get_presigner),
 # which is what test/CI runs on since neither talks to a real object store.
@@ -167,6 +176,7 @@ MODULE_APPS = [
     "apps.website_cms",
     "apps.certificates_documents",
     "apps.platform_admin",
+    "apps.admissions",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + CORE_APPS + MODULE_APPS
@@ -197,7 +207,15 @@ MIDDLEWARE = [
 # The dashboard calls the API cross-origin, so a request header the preflight doesn't allow
 # never reaches it. `Idempotency-Key` is the one custom header the dashboard sends (§2.5);
 # `X-Tenant-Slug` is the renderer's browser-side contact form's (website_cms public API).
-CORS_ALLOW_HEADERS = (*default_headers, "idempotency-key", "x-tenant-slug")
+CORS_ALLOW_HEADERS = (
+    *default_headers,
+    "idempotency-key",
+    "x-tenant-slug",
+    # The public admissions API: the applicant's session token (D5) and the Turnstile token
+    # (ADR-0041), both sent from the school's site.
+    "x-application-token",
+    "cf-turnstile-response",
+)
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
@@ -271,6 +289,14 @@ PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
 ]
 
+# The most pending bytes anonymous uploads may reserve in one school at once. They count toward
+# the school's storage quota, so without this cap a few drafts could fill it for staff (ADR-0043).
+PUBLIC_UPLOAD_PENDING_BYTES_PER_SCHOOL = 500 * 1024 * 1024
+
+# An applicant's session token stops working this many days after it is issued; reissue and a
+# tracking-link exchange issue a fresh one (ADR-0043).
+ADMISSIONS_PUBLIC_TOKEN_TTL_DAYS = 30
+
 # api-architecture.md §2.5's limits, fixed here and in production. Only the dev settings
 # (local and e2e-live) let the environment lift them.
 THROTTLE_RATES: dict[str, str] = {
@@ -281,6 +307,12 @@ THROTTLE_RATES: dict[str, str] = {
     "public_form": "5/min",
     # The public contact form, per school: bounds spam from many IPs at one school.
     "public_form_tenant": "200/hour",
+    # The admissions public writes, per school: the same limit in a bucket of their own.
+    "public_admissions_tenant": "200/hour",
+    # The applicant's token routes, per session token hash (admissions D5).
+    "public_application_token": "60/min",
+    # The applicant's upload requests, per application: twice its 20-upload cap (ADR-0043).
+    "public_application_upload": "40/hour",
     # Endpoints that call the AI provider (core.api.throttling.AIRequestThrottle).
     "ai": "10/min",
     # Portal certificate requests, each of which can notify the whole school office.
@@ -368,6 +400,9 @@ SPECTACULAR_SETTINGS = {
     # everything a TypeScript consumer needs.
     "ENUM_ADD_EXPLICIT_BLANK_NULL_CHOICE": False,
     "ENUM_NAME_OVERRIDES": {
+        # The `{status: "received"}` every anonymous public form answers (the contact form and
+        # the admissions enquiry): one name, so a second form does not collide on `status`.
+        "PublicFormReceivedStatusEnum": ["received"],
         # The onboarding checklist's step keys, shared by the step's `key` and the PATCH body's
         # `confirm`/`skip`/`unskip`; named so it never takes a bare `KeyEnum`.
         "OnboardingStepKeyEnum": "apps.platform_admin.onboarding.services.OnboardingStepKey",
@@ -448,6 +483,8 @@ SPECTACULAR_SETTINGS = {
         "QuestionTypeEnum": "apps.examinations.models.QuestionType",
         "QuestionDifficultyEnum": "apps.examinations.models.QuestionDifficulty",
         "QuestionSourceEnum": "apps.examinations.models.QuestionSource",
+        # An enquiry's `source`, on the enquiry and the admissions reports' filter alike.
+        "EnquirySourceEnum": "apps.admissions.models.EnquirySource",
         # And for fees-finance. `LedgerReferenceType` in particular has to be
         # named: it is a polymorphic origin discriminator the TypeScript client
         # switches on, so a hash-suffixed name would make every consumer's
@@ -541,6 +578,13 @@ SPECTACULAR_SETTINGS = {
         "CertificateBulkOutcomeEnum": (
             "apps.certificates_documents.approvals.serializers.BULK_OUTCOMES"
         ),
+        # An application's `status`, on `/applications` and on the draft a lead `:convert` returns.
+        "ApplicationStatusEnum": "apps.admissions.models.ApplicationStatus",
+        # An interview's `status`, on `/interviews` and in the `:record-result` body.
+        "InterviewStatusEnum": "apps.admissions.models.InterviewStatus",
+        # A decision's `status` and outcome, on `/admission-decisions`.
+        "AdmissionDecisionStatusEnum": "apps.admissions.models.DecisionStatus",
+        "AdmissionDecisionOutcomeEnum": "apps.admissions.models.DecisionOutcome",
     },
 }
 
@@ -603,6 +647,7 @@ CELERY_TASK_ROUTES = {
     "apps.attendance.tasks.lock_expired_attendance": {"queue": "bulk"},
     # Exports and the history import are bulk, as every other module's are.
     "apps.attendance.tasks.export_attendance_report_task": {"queue": "bulk"},
+    "apps.admissions.tasks.export_admissions_report_task": {"queue": "bulk"},
     "apps.attendance.tasks.import_attendance_task": {"queue": "bulk"},
     # Rendering a hall's worth of admit-card PDFs is the heaviest thing this
     # platform does; nobody is waiting on it in real time.
@@ -650,6 +695,7 @@ CELERY_TASK_ROUTES = {
     "apps.hr_leave.tasks.*": {"queue": "bulk"},
     "core.idempotency.tasks.*": {"queue": "bulk"},
     "core.jobs.tasks.*": {"queue": "bulk"},
+    "core.files.tasks.*": {"queue": "bulk"},
     # notifications.md §5 names three lanes (emergency / transactional / bulk);
     # `celery-worker` in infra/compose already consumes exactly those queue names,
     # so this uses them rather than the doc's dotted `notify.*` spelling, which
@@ -676,6 +722,19 @@ CELERY_TASK_ROUTES = {
     "apps.platform_admin.tasks.send_trial_expiring_notice": {"queue": "transactional"},
     "apps.platform_admin.tasks.send_payment_failed_notice": {"queue": "transactional"},
     "apps.platform_admin.tasks.send_quota_threshold_notice": {"queue": "transactional"},
+    # Admissions: the lead import and the follow-up sweep are bulk; a new enquiry is a
+    # prospective family waiting on a call back, so its notice is transactional.
+    "apps.admissions.tasks.import_leads_task": {"queue": "bulk"},
+    "apps.admissions.tasks.remind_follow_ups": {"queue": "bulk"},
+    "apps.admissions.tasks.sweep_offers": {"queue": "bulk"},
+    "apps.admissions.tasks.remind_interviews": {"queue": "bulk"},
+    "apps.admissions.tasks.notify_enquiry_received": {"queue": "transactional"},
+    "apps.admissions.tasks.notify_application_submitted": {"queue": "transactional"},
+    "apps.admissions.tasks.notify_document_rejected": {"queue": "transactional"},
+    "apps.admissions.tasks.notify_interview_scheduled": {"queue": "transactional"},
+    "apps.admissions.tasks.notify_decision_pending": {"queue": "transactional"},
+    "apps.admissions.tasks.notify_decision_outcome": {"queue": "transactional"},
+    "apps.admissions.tasks.send_tracking_link": {"queue": "transactional"},
 }
 # An unrouted task goes to a queue the workers consume. Celery's own default, "celery",
 # is consumed by nothing here, so an unrouted task would wait on it forever.
@@ -704,6 +763,14 @@ CELERY_BEAT_SCHEDULE = {
         # Hourly: the replay window is 24h, so rows fall out of it continuously
         # and a daily tick would leave up to a day of dead weight behind.
         "schedule": crontab(minute="17"),
+    },
+    # Every 15 minutes: an abandoned upload slot counts toward the school's storage quota
+    # until it is swept, 5 minutes after its 15-minute presign expires (ADR-0043).
+    "expire-pending-uploads": {
+        "task": "core.files.tasks.expire_pending_uploads",
+        "schedule": crontab(minute="*/15"),
+        # A tick still queued when the next is due is dropped, so ticks never pile up.
+        "options": {"expires": 14 * 60},
     },
     "prune-background-jobs": {
         "task": "core.jobs.tasks.prune_background_jobs",
@@ -831,6 +898,23 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.platform_admin.tasks.close_expired_impersonations",
         "schedule": crontab(minute="*/5"),
     },
+    # Hourly: a lead's follow-up is a time of day, reminded once per `next_follow_up_at`
+    # value (D10). Minute 5 keeps it off the top-of-hour ticks.
+    "admissions-follow-ups": {
+        "task": "apps.admissions.tasks.remind_follow_ups",
+        "schedule": crontab(minute="5"),
+    },
+    # Daily, UTC: lapse unconfirmed offers past their expiry and send the T-3/T-1
+    # reminders (D9). Day boundaries are each school's own timezone, read in the sweep.
+    "admissions-offers": {
+        "task": "apps.admissions.tasks.sweep_offers",
+        "schedule": crontab(hour=6, minute=30),
+    },
+    # Daily, UTC: remind tomorrow's interviews (tomorrow in each school's timezone).
+    "admissions-interview-reminders": {
+        "task": "apps.admissions.tasks.remind_interviews",
+        "schedule": crontab(hour=7, minute=0),
+    },
 }
 
 # The AI gateway (core/ai). The API key is server-side only and never leaves the backend
@@ -900,6 +984,10 @@ E2E_SEED_ALLOWED = env.bool("E2E_SEED_ALLOWED", default=False)
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
+# The region a phone number written without a country code belongs to (ISO 3166-1
+# alpha-2), for `core.contacts.phones.normalize_phone`. Tenants carry no country yet,
+# and every school today is in Pakistan; a per-tenant country replaces this when one ships.
+PHONE_DEFAULT_REGION = "PK"
 USE_I18N = True
 USE_TZ = True
 

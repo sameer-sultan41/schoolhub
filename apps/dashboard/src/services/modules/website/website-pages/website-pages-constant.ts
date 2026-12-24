@@ -57,6 +57,7 @@ const SECTION_TYPE_SET: Record<SectionType, true> = {
   teachers_grid: true,
   classes_list: true,
   admissions_cta: true,
+  application_form: true,
   events_list: true,
   news_list: true,
   notice_board: true,

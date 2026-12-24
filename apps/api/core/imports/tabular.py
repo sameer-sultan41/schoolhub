@@ -20,7 +20,15 @@ import io
 import zipfile
 from collections.abc import Sequence
 
+from django.core.files.uploadedfile import UploadedFile
+
+from core.api.exceptions import DomainRuleViolation
+
 ROW_NUMBER_KEY = "__row_number__"
+
+#: The largest import file any importer accepts. The file is read once into its job's
+#: payload, never served back out; 5 MB covers a multi-thousand-row spreadsheet.
+MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024
 
 
 class ImportFileError(ValueError):
@@ -142,3 +150,13 @@ def _cell_text(value: object) -> str:
     if isinstance(value, datetime.time):
         return value.isoformat()
     return str(value)
+
+
+def read_import_file(upload: UploadedFile) -> bytes:
+    """The uploaded file's bytes; a 422 on `file` when it is over `MAX_IMPORT_FILE_BYTES`."""
+    content = upload.read()
+    if len(content) > MAX_IMPORT_FILE_BYTES:
+        raise DomainRuleViolation(
+            {"file": f"Import file exceeds the {MAX_IMPORT_FILE_BYTES}-byte limit."}
+        )
+    return content

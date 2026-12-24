@@ -118,6 +118,8 @@ variables {
   dashboard_client_ip_secrets_arn  = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/dashboard/client-ip-secrets-AbCdEf"
   website_machine_token_arn        = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/website/machine-token-AbCdEf"
   website_revalidate_secret_arn    = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/website/revalidate-secret-AbCdEf"
+  turnstile_secret_key_arn         = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/turnstile/secret-key-AbCdEf"
+  turnstile_site_key               = "0x4-test-key"
   app_database_url_arn             = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/db/app-url-AbCdEf"
   migrator_database_url_arn        = "arn:aws:secretsmanager:me-central-1:111111111111:secret:schoolhub-production/db/migrator-url-AbCdEf"
   db_role_password_arns = {
@@ -283,4 +285,14 @@ run "alb_forwards_only_through_our_cloudfront" {
     condition     = alltrue([for r in concat(module.api.listener_rules, module.dashboard.listener_rules, module.website.listener_rules) : length(r.hosts) <= 3])
     error_message = "An ALB host condition takes at most three values."
   }
+}
+
+run "empty_turnstile_site_key_is_refused" {
+  command = plan
+
+  variables {
+    turnstile_site_key = ""
+  }
+
+  expect_failures = [var.turnstile_site_key]
 }
