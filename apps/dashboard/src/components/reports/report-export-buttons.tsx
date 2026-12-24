@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Button } from "@schoolhub/ui";
 
-import { useJobFileDownload } from "@/hooks/use-job-file-download";
+import { type FinishedFileJob, useJobFileDownload } from "@/hooks/use-job-file-download";
 import { REPORT_EXPORT_FORMATS, type ReportFormat } from "@/services/shared/report-export";
 
 export interface ReportExportButtonsProps {
@@ -16,6 +16,9 @@ export interface ReportExportButtonsProps {
   /** Why the buttons are disabled (no export key, or permissions not yet known), shown as their
    * title; left out, they are enabled. A screen that hides them without the key omits it. */
   disabledReason?: string;
+  /** Fetches the finished file's link from the report's own route; left out, the generic file
+   * link is used. */
+  fetchDownloadUrl?: (job: FinishedFileJob) => Promise<string>;
 }
 
 /**
@@ -40,6 +43,7 @@ function ReportExportButton({
   start,
   filenameFor,
   disabledReason,
+  fetchDownloadUrl,
   format,
 }: ReportExportButtonsProps & { format: ReportFormat }) {
   const t = useTranslations("reports");
@@ -56,6 +60,7 @@ function ReportExportButton({
       failed: t("export.failed"),
       success: () => t("export.success"),
     },
+    fetchDownloadUrl,
   });
 
   return (

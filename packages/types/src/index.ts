@@ -6,6 +6,7 @@
  * (`docs/decisions/0017-generated-wire-types-for-new-domains.md`). This file is for
  * cross-cutting types and runtime value-arrays with no generated source.
  */
+export * from "./admissions-form";
 export * from "./api";
 export * from "./auth";
 export * from "./student";

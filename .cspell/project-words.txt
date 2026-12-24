@@ -438,3 +438,9 @@ ihdr
 اسکول
 طالب
 logformat
+prereqs
+remoteip
+siteverify
+hcaptcha
+tftests
+tstzrange

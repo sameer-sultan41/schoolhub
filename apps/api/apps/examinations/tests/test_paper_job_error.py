@@ -2,7 +2,7 @@
 
 `select_paper_questions` raises `DomainRuleViolation({"sections": ...})` when the
 pool shrank between the endpoint's check and the job; the job's `error` is read
-by people (the paper dialog itself shows a fixed message, L144), so it must be the
+by people (the paper dialog itself shows a fixed message, L153), so it must be the
 sentence, not the field dict's repr.
 """
 

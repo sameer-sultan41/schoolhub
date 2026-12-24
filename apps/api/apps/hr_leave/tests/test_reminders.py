@@ -195,7 +195,7 @@ class FailureTests(ReminderTestCase):
             )
 
     def test_a_failing_notice_rolls_back_alone_and_the_sweep_goes_on(self) -> None:
-        """A real database error (L131) on the first notice; the second is still sent."""
+        """A real database error (L140) on the first notice; the second is still sent."""
         first, second, start = self.two_starting_together()
         notify = notifications.notify_leave_coverage
         calls = []
@@ -221,7 +221,7 @@ class FailureTests(ReminderTestCase):
         self.assertEqual(self.coverage_sources(), {second.pk})
 
     def test_a_notice_failing_after_its_rows_are_written_keeps_the_earlier_one(self) -> None:
-        """The second notice writes its rows, then hits a real error (L131): only it rolls back."""
+        """The second notice writes its rows, then hits a real error (L140): only it rolls back."""
         first, second, start = self.two_starting_together()
         notify = notifications.notify_leave_coverage
         written = []

@@ -1232,6 +1232,776 @@
       }
     }
   },
+  "admissions": {
+    "nav": {
+      "label": "داخلہ کے حصے",
+      "campaigns": "مہمات",
+      "enquiries": "استفسارات",
+      "leads": "لیڈز",
+      "applications": "درخواستیں",
+      "interviews": "انٹرویوز",
+      "decisions": "فیصلے",
+      "reports": "رپورٹس"
+    },
+    "filters": {
+      "all": "سب",
+      "search": "تلاش",
+      "clearSearch": "تلاش صاف کریں"
+    },
+    "status": {
+      "campaign": {
+        "draft": "مسودہ",
+        "open": "کھلی",
+        "closed": "بند",
+        "archived": "محفوظ شدہ"
+      },
+      "enquiry": {
+        "new": "نئی",
+        "contacted": "رابطہ ہو گیا",
+        "converted": "تبدیل شدہ",
+        "closed": "بند"
+      },
+      "lead": {
+        "new": "نئی",
+        "contacted": "رابطہ ہو گیا",
+        "engaged": "دلچسپی",
+        "application_started": "درخواست شروع",
+        "converted": "تبدیل شدہ",
+        "lost": "کھو گئی"
+      },
+      "application": {
+        "draft": "مسودہ",
+        "submitted": "جمع شدہ",
+        "under_review": "زیر جائزہ",
+        "documents_pending": "دستاویزات باقی",
+        "interview_scheduled": "انٹرویو طے",
+        "decision_pending": "فیصلہ باقی",
+        "accepted": "منظور",
+        "rejected": "مسترد",
+        "waitlisted": "انتظار کی فہرست میں",
+        "withdrawn": "واپس لی گئی",
+        "enrolled": "داخل",
+        "offer_lapsed": "پیشکش ختم"
+      },
+      "interview": {
+        "scheduled": "طے شدہ",
+        "completed": "مکمل",
+        "no_show": "غیر حاضر",
+        "canceled": "منسوخ",
+        "rescheduled": "دوبارہ طے"
+      },
+      "decision": {
+        "pending_approval": "منظوری کا منتظر",
+        "approved": "منظور شدہ",
+        "returned": "واپس",
+        "superseded": "تبدیل شدہ"
+      },
+      "document": {
+        "pending": "زیر التوا",
+        "verified": "تصدیق شدہ",
+        "rejected": "مسترد"
+      }
+    },
+    "documentTypes": {
+      "birth_certificate": "پیدائشی سرٹیفکیٹ",
+      "photo": "تصویر",
+      "transfer_certificate": "ٹرانسفر سرٹیفکیٹ",
+      "report_card": "رپورٹ کارڈ",
+      "id_document": "شناختی دستاویز",
+      "guardian_id": "سرپرست کی شناخت",
+      "other": "دیگر"
+    },
+    "fieldTypes": {
+      "text": "مختصر متن",
+      "textarea": "طویل متن",
+      "date": "تاریخ",
+      "number": "عدد",
+      "select": "انتخاب کی فہرست",
+      "boolean": "ہاں یا نہیں"
+    },
+    "campaigns": {
+      "title": "مہمات",
+      "summary": "سیشن کے لحاظ سے داخلہ مہمات: تاریخیں، جماعتیں، نشستیں، درخواست فارم اور مطلوبہ دستاویزات۔",
+      "saved": "مہم محفوظ ہو گئی۔",
+      "published": "مہم شائع ہو گئی۔",
+      "closed": "مہم بند ہو گئی۔",
+      "cloned": "مہم مسودے کے طور پر نقل ہو گئی۔",
+      "everyCampus": "تمام کیمپس",
+      "dateRange": "{start} سے {end}",
+      "seatsOfTarget": "{target} میں سے {filled}",
+      "seatsNoTarget": "{filled} پُر",
+      "onWebsite": "ویب سائٹ پر",
+      "list": {
+        "caption": "داخلہ مہمات",
+        "searchPlaceholder": "نام سے تلاش کریں",
+        "emptyTitle": "ابھی کوئی مہم نہیں",
+        "emptyDescription": "درخواستیں لینے کے لیے مہم بنائیں۔",
+        "noMatches": "ان فلٹرز سے کوئی مہم نہیں ملی",
+        "noMatchesDescription": "کوئی اور تلاش آزمائیں، یا فلٹر صاف کریں۔",
+        "loadError": "مہمات لوڈ نہیں ہو سکیں۔"
+      },
+      "columns": {
+        "name": "نام",
+        "session": "سیشن",
+        "dates": "تاریخیں",
+        "seats": "نشستیں",
+        "status": "حیثیت"
+      },
+      "filters": {
+        "status": "حیثیت",
+        "session": "سیشن"
+      },
+      "actions": {
+        "create": "نئی مہم",
+        "editRow": "{name} میں ترمیم کریں",
+        "publishRow": "{name} شائع کریں",
+        "closeRow": "{name} بند کریں",
+        "cloneRow": "{name} کی نقل بنائیں"
+      },
+      "form": {
+        "createTitle": "نئی مہم",
+        "editTitle": "مہم میں ترمیم",
+        "description": "تفصیل",
+        "name": "نام",
+        "session": "تعلیمی سیشن",
+        "selectSession": "سیشن منتخب کریں",
+        "campus": "کیمپس",
+        "startDate": "آغاز کی تاریخ",
+        "endDate": "اختتام کی تاریخ",
+        "seatsTarget": "نشستوں کا ہدف",
+        "seatsTargetHint": "کوئی ہدف نہ ہو تو خالی چھوڑ دیں۔",
+        "applicationFee": "درخواست فیس",
+        "applicationFeeHint": "صرف عوامی صفحے پر دکھائی جاتی ہے؛ ابھی کوئی انوائس نہیں بنتی۔",
+        "targetClasses": "داخلے والی جماعتیں",
+        "targetClassesHint": "تمام جماعتوں میں داخلے کے لیے سب کو غیر منتخب چھوڑ دیں۔",
+        "requiredDocuments": "مطلوبہ دستاویزات",
+        "requiredDocumentsHint": "درخواست دہندگان سے یہ اپ لوڈ کرنے کو کہا جاتا ہے۔",
+        "noClasses": "ابھی کوئی فعال جماعت نہیں۔",
+        "inactiveClass": "{name} (غیر فعال)",
+        "errors": {
+          "endBeforeStart": "مہم شروع ہونے سے پہلے ختم نہیں ہو سکتی۔",
+          "seatsInvalid": "کم از کم 1 کا مکمل عدد درج کریں۔",
+          "amountInvalid": "رقم جیسے 1500 یا 1500.50 درج کریں۔",
+          "keyInvalid": "چھوٹے انگریزی حروف، ہندسے اور انڈر اسکور استعمال کریں، شروع میں حرف ہو (زیادہ سے زیادہ 40)۔",
+          "keyDuplicate": "ہر کلید ایک ہی بار استعمال ہو۔",
+          "labelTooLong": "سوال زیادہ سے زیادہ {max} حروف کا ہو۔",
+          "optionsRequired": "انتخاب کی فہرست میں کم از کم ایک آپشن ہو۔",
+          "tooManyOptions": "زیادہ سے زیادہ {max} آپشنز۔",
+          "optionTooLong": "ہر آپشن زیادہ سے زیادہ {max} حروف کا ہو۔",
+          "duplicateOption": "آپشنز مختلف ہوں۔",
+          "tooManyFields": "زیادہ سے زیادہ {max} خانے۔",
+          "formTooLarge": "فارم بہت طویل ہے۔ کچھ سوال یا آپشنز مختصر کریں۔"
+        },
+        "classLoading": "جماعت لوڈ ہو رہی ہے…"
+      },
+      "builder": {
+        "title": "درخواست فارم",
+        "hint": "معیاری سوالات کے علاوہ سوالات، زیادہ سے زیادہ {max} خانے۔",
+        "empty": "کوئی اضافی سوال نہیں۔",
+        "add": "خانہ شامل کریں",
+        "row": "خانہ {index}",
+        "key": "کلید",
+        "keyName": "خانہ {index} کی کلید",
+        "keyHint": "ہر جواب کے ساتھ محفوظ ہوتی ہے، مثلاً previous_school۔",
+        "label": "سوال",
+        "labelName": "خانہ {index} کا سوال",
+        "type": "قسم",
+        "typeName": "خانہ {index} کی قسم",
+        "required": "لازمی",
+        "requiredName": "خانہ {index} لازمی",
+        "options": "آپشنز",
+        "optionsName": "خانہ {index} کے آپشنز",
+        "optionsHint": "ہر سطر میں ایک آپشن۔",
+        "remove": "خانہ {index} ہٹائیں"
+      },
+      "publish": {
+        "title": "{name} شائع کریں؟",
+        "description": "یہ اسکول کی ویب سائٹ پر آ جائے گی اور درخواستوں کے لیے کھل جائے گی۔",
+        "confirm": "شائع کریں"
+      },
+      "close": {
+        "title": "{name} بند کریں؟",
+        "description": "یہ درخواستیں لینا بند کر دے گی اور ویب سائٹ سے ہٹ جائے گی۔ بند مہم دوبارہ نہیں کھل سکتی اور نہ اس میں ترمیم ہو سکتی ہے۔",
+        "confirm": "مہم بند کریں"
+      },
+      "clone": {
+        "title": "{name} کی نقل",
+        "description": "مہم کو دوسرے سیشن میں مسودے کے طور پر نقل کرتا ہے، اس کی تاریخیں اس سیشن میں منتقل ہو جاتی ہیں۔",
+        "targetSession": "سیشن میں",
+        "name": "نیا نام",
+        "nameHint": "وہی نام رکھنے کے لیے خالی چھوڑ دیں۔",
+        "confirm": "نقل بنائیں",
+        "submitting": "نقل بن رہی ہے"
+      }
+    },
+    "sources": {
+      "website": "ویب سائٹ",
+      "walk_in": "بالمشافہ",
+      "phone": "فون کال",
+      "referral": "حوالہ",
+      "event": "تقریب",
+      "other": "دیگر"
+    },
+    "formErrors": {
+      "tooLong": "یہ بہت طویل ہے۔",
+      "emailInvalid": "درست ای میل درج کریں۔"
+    },
+    "enquiries": {
+      "title": "استفسارات",
+      "summary": "بالمشافہ، فون، حوالے اور ویب سائٹ کے استفسارات، پہلے رابطے سے لیڈ تک۔",
+      "list": {
+        "caption": "داخلہ استفسارات",
+        "searchPlaceholder": "نام، فون یا ای میل سے تلاش کریں",
+        "emptyTitle": "ابھی کوئی استفسار نہیں",
+        "emptyDescription": "ویب سائٹ اور استقبالیہ کے استفسارات یہاں دکھائی دیتے ہیں۔",
+        "noMatches": "ان فلٹرز سے کوئی استفسار نہیں ملا",
+        "noMatchesDescription": "مختلف تلاش کریں یا کوئی فلٹر ہٹائیں۔",
+        "loadError": "استفسارات لوڈ نہیں ہو سکے۔"
+      },
+      "columns": {
+        "enquirer": "استفسار کنندہ",
+        "phone": "فون",
+        "child": "بچہ",
+        "source": "ذریعہ",
+        "status": "حیثیت",
+        "received": "موصول"
+      },
+      "filters": {
+        "status": "حیثیت",
+        "source": "ذریعہ"
+      },
+      "actions": {
+        "create": "نیا استفسار",
+        "viewRow": "{name} دیکھیں",
+        "convertRow": "{name} کو لیڈ بنائیں",
+        "closeRow": "{name} بند کریں"
+      },
+      "capture": {
+        "title": "نیا استفسار",
+        "description": "والدین کی تفصیل ابھی لے لیں؛ باقی بعد میں۔",
+        "enquirerName": "والدین یا سرپرست کا نام",
+        "phone": "فون",
+        "phoneHint": "جیسا بتایا گیا ویسا لکھیں، مثلاً 0300 1234567۔ یہ بین الاقوامی شکل میں محفوظ ہوتا ہے۔",
+        "email": "ای میل",
+        "childName": "بچے کا نام",
+        "class": "جماعت",
+        "noClass": "ابھی کوئی جماعت نہیں",
+        "source": "ذریعہ",
+        "message": "نوٹس",
+        "saved": "استفسار محفوظ ہو گیا۔"
+      },
+      "duplicate": {
+        "title": "ممکنہ دہرا اندراج",
+        "description": "استفسار محفوظ ہو گیا۔ اسی فون یا ای میل کا ایک کھلا استفسار پہلے سے موجود ہے۔",
+        "open": "موجودہ استفسار کھولیں",
+        "merge": "موجودہ استفسار میں ضم کریں",
+        "merged": "موجودہ استفسار میں ضم ہو گیا۔",
+        "done": "ہو گیا"
+      },
+      "convert": {
+        "title": "{name} کو لیڈ بنائیں",
+        "description": "لیڈ میں استفسار کی رابطہ تفصیل، جماعت اور مہم آ جاتی ہے۔",
+        "studentName": "بچے کا نام",
+        "studentNameHint": "استفسار میں بچے کا نام نہیں، اور لیڈ کو اس کی ضرورت ہے۔",
+        "confirm": "تبدیل کریں",
+        "submitting": "تبدیل ہو رہا ہے",
+        "converted": "لیڈ بن گئی۔"
+      },
+      "close": {
+        "title": "{name} بند کریں",
+        "description": "بند استفسار میں ترمیم یا تبدیلی نہیں ہو سکتی۔",
+        "reason": "وجہ",
+        "confirm": "استفسار بند کریں",
+        "closed": "استفسار بند ہو گیا۔",
+        "submitting": "بند کیا جا رہا ہے"
+      },
+      "detail": {
+        "title": "استفسار",
+        "notFound": "یہ استفسار آپ کے لیے دستیاب نہیں۔",
+        "loadError": "استفسار لوڈ نہیں ہو سکا۔",
+        "email": "ای میل",
+        "class": "جماعت",
+        "message": "نوٹس",
+        "closedReason": "بند کرنے کی وجہ"
+      }
+    },
+    "leads": {
+      "title": "لیڈز",
+      "summary": "فالو اپ کی قطار: قریب ترین فالو اپ پہلے، تاخیر والے نشان زد۔",
+      "overdue": "تاخیر",
+      "noFollowUp": "مقرر نہیں",
+      "list": {
+        "caption": "داخلہ لیڈز",
+        "searchPlaceholder": "نام، فون یا ای میل سے تلاش کریں",
+        "emptyTitle": "ابھی کوئی لیڈ نہیں",
+        "emptyDescription": "کسی استفسار کو لیڈ بنائیں، یا اسپریڈشیٹ سے لیڈز درآمد کریں۔",
+        "noMatches": "ان فلٹرز سے کوئی لیڈ نہیں ملی",
+        "noMatchesDescription": "مختلف تلاش کریں یا کوئی فلٹر ہٹائیں۔",
+        "loadError": "لیڈز لوڈ نہیں ہو سکیں۔"
+      },
+      "columns": {
+        "student": "بچہ",
+        "guardian": "سرپرست",
+        "phone": "فون",
+        "stage": "مرحلہ",
+        "followUp": "اگلا فالو اپ"
+      },
+      "filters": {
+        "stage": "مرحلہ"
+      },
+      "actions": {
+        "import": "درآمد",
+        "stageRow": "{name} کا مرحلہ بدلیں",
+        "followUpRow": "{name} کا فالو اپ بدلیں",
+        "convertRow": "{name} کی درخواست شروع کریں"
+      },
+      "import": {
+        "title": "لیڈز درآمد کریں",
+        "description": "اسپریڈشیٹ سے لیڈز لائیں۔ ہر قطار ایک لیڈ بنتی ہے؛ جس قطار کا فون کسی کھلی لیڈ سے ملے وہ چھوڑ کر فہرست میں دکھائی جاتی ہے۔"
+      },
+      "stage": {
+        "title": "{name} اپ ڈیٹ کریں",
+        "stage": "مرحلہ",
+        "lostReason": "کھونے کی وجہ",
+        "lostReasonRequired": "اس لیڈ کو کھونے کی وجہ لکھیں۔",
+        "nextFollowUp": "اگلا فالو اپ",
+        "saved": "لیڈ اپ ڈیٹ ہو گئی۔"
+      },
+      "convert": {
+        "title": "{name} کی درخواست شروع کریں",
+        "description": "منتخب مہم میں ایک مسودہ درخواست شروع ہوتی ہے۔",
+        "campaign": "مہم",
+        "selectCampaign": "کوئی کھلی مہم منتخب کریں",
+        "noCampaigns": "کوئی مہم کھلی نہیں۔",
+        "campus": "کیمپس",
+        "selectCampus": "کیمپس منتخب کریں",
+        "campusHint": "یہ مہم ہر کیمپس کے لیے ہے۔ وہ کیمپس منتخب کریں جس کی یہ درخواست ہے۔",
+        "class": "جماعت",
+        "selectClass": "جماعت منتخب کریں",
+        "applicantDob": "تاریخ پیدائش",
+        "confirm": "درخواست شروع کریں",
+        "submitting": "شروع ہو رہی ہے",
+        "converted": "مسودہ درخواست {number} شروع ہو گئی۔"
+      }
+    },
+    "decisionOutcomes": {
+      "accepted": "منظور",
+      "rejected": "مسترد",
+      "waitlisted": "انتظار فہرست"
+    },
+    "applications": {
+      "title": "درخواستیں",
+      "summary": "تمام مہمات کی جمع شدہ اور زیر کارروائی درخواستیں۔",
+      "list": {
+        "caption": "درخواستیں",
+        "searchPlaceholder": "نام، نمبر، فون یا ای میل سے تلاش کریں",
+        "emptyTitle": "ابھی کوئی درخواست نہیں",
+        "emptyDescription": "لیڈ تبدیل ہونے یا خاندان کے درخواست دینے پر درخواستیں یہاں نظر آئیں گی۔",
+        "noMatches": "ان فلٹرز سے کوئی درخواست نہیں ملی",
+        "noMatchesDescription": "کوئی اور تلاش آزمائیں یا فلٹر ہٹائیں۔",
+        "loadError": "درخواستیں لوڈ نہیں ہو سکیں۔"
+      },
+      "columns": {
+        "number": "نمبر",
+        "applicant": "درخواست گزار",
+        "guardian": "سرپرست",
+        "status": "حالت",
+        "submittedAt": "جمع کرانے کی تاریخ"
+      },
+      "filters": {
+        "status": "حالت",
+        "campaign": "مہم"
+      },
+      "tabs": {
+        "overview": "خلاصہ",
+        "documents": "دستاویزات",
+        "interviews": "انٹرویوز",
+        "decision": "فیصلہ"
+      },
+      "page": {
+        "notFound": "یہ درخواست موجود نہیں یا آپ کے اسکول کی نہیں ہے۔",
+        "notFoundDescription": "ہو سکتا ہے اسے ہٹا دیا گیا ہو یا لنک غلط ہو۔",
+        "loadError": "درخواست لوڈ نہیں ہو سکی۔"
+      },
+      "actions": {
+        "backToList": "تمام درخواستیں",
+        "submit": "درخواست جمع کریں",
+        "review": "جائزہ شروع کریں",
+        "withdraw": "درخواست واپس لیں",
+        "draftDecision": "فیصلے کا مسودہ بنائیں",
+        "reissue": "ٹریکنگ لنک دوبارہ جاری کریں"
+      },
+      "submit": {
+        "done": "درخواست جمع ہو گئی۔",
+        "failed": "درخواست جمع نہیں ہو سکی۔",
+        "duplicates": "یہ درخواست کسی دوسری درخواست کی نقل ہو سکتی ہے۔",
+        "duplicateLink": "ممکنہ نقل شدہ درخواست"
+      },
+      "review": {
+        "done": "جائزہ شروع ہو گیا۔",
+        "failed": "جائزہ شروع نہیں ہو سکا۔"
+      },
+      "fields": {
+        "applicant_name": "درخواست گزار کا نام",
+        "applicant_dob": "تاریخ پیدائش",
+        "guardian_name": "سرپرست کا نام",
+        "guardian_phone": "سرپرست کا فون",
+        "class_id": "جماعت"
+      },
+      "gender": {
+        "male": "مرد",
+        "female": "عورت",
+        "other": "دیگر",
+        "unspecified": "نامعلوم"
+      },
+      "overview": {
+        "applicant": "درخواست گزار",
+        "guardian": "سرپرست",
+        "gender": "جنس",
+        "campaign": "مہم",
+        "guardianEmail": "سرپرست کا ای میل",
+        "answers": "درخواست فارم"
+      },
+      "missing": {
+        "title": "فیصلے سے پہلے درکار",
+        "document": "{type} (تصدیق شدہ)"
+      },
+      "withdraw": {
+        "title": "{name} کی درخواست واپس لیں",
+        "description": "درخواست ختم ہو جائے گی اور دوبارہ نہیں کھل سکے گی۔ وجہ ریکارڈ میں رہے گی۔",
+        "reason": "وجہ",
+        "confirm": "واپس لیں",
+        "submitting": "واپس لیا جا رہا ہے",
+        "done": "درخواست واپس لے لی گئی۔"
+      },
+      "late": {
+        "title": "تاخیر سے درخواست جمع کریں",
+        "description": "مہم درخواستوں کے لیے بند ہے۔ ابھی جمع کرنے سے مہم کی مدت کی پابندی ختم ہو جائے گی؛ وجہ آڈٹ لاگ میں محفوظ رہتی ہے۔",
+        "reason": "دیر سے جمع کرانے کی وجہ",
+        "confirm": "تاخیر سے جمع کریں",
+        "submitting": "جمع کی جا رہی ہے",
+        "blocked": "یہ مہم درخواستوں کے لیے بند ہے۔ صرف مہم کا منتظم تاخیر سے جمع کر سکتا ہے۔"
+      },
+      "reissue": {
+        "title": "ٹریکنگ لنک دوبارہ جاری کریں؟",
+        "description": "تصدیق کرتے ہی پرانا لنک کام کرنا بند کر دے گا۔ نیا لنک سرپرست کو بھیجیں۔",
+        "confirm": "لنک دوبارہ جاری کریں",
+        "failed": "ٹریکنگ لنک دوبارہ جاری نہیں ہو سکا۔",
+        "linkTitle": "نیا ٹریکنگ لنک",
+        "shownOnce": "یہ لنک صرف ایک بار دکھایا جاتا ہے۔ بند کرنے سے پہلے اسے کاپی کریں یا کوڈ اسکین کریں۔",
+        "oldStopped": "پرانا لنک کام کرنا بند کر دے گا۔",
+        "linkLabel": "ٹریکنگ لنک",
+        "qrTitle": "ٹریکنگ لنک کا کیو آر کوڈ",
+        "copy": "لنک کاپی کریں",
+        "copied": "لنک کاپی ہو گیا۔",
+        "copyFailed": "لنک کاپی نہیں ہو سکا۔",
+        "done": "مکمل"
+      },
+      "documents": {
+        "title": "دستاویزات",
+        "empty": "ابھی کوئی دستاویز اپ لوڈ نہیں ہوئی۔",
+        "verify": "تصدیق کریں",
+        "verifyRow": "{name} کی تصدیق کریں",
+        "rejectAction": "مسترد کریں",
+        "rejectRow": "{name} کو مسترد کریں",
+        "verified": "دستاویز کی تصدیق ہو گئی۔",
+        "verifyFailed": "دستاویز کی تصدیق نہیں ہو سکی۔",
+        "downloadFailed": "فائل ڈاؤن لوڈ نہیں ہو سکی۔",
+        "reject": {
+          "title": "دستاویز مسترد کریں",
+          "description": "وجہ خاندان کو دکھائی جائے گی۔",
+          "reason": "وجہ",
+          "confirm": "مسترد کریں",
+          "submitting": "مسترد کیا جا رہا ہے",
+          "done": "دستاویز مسترد کر دی گئی۔"
+        },
+        "upload": {
+          "title": "دستاویز اپ لوڈ کریں",
+          "description": "خاندان کی طرف سے اپ لوڈ کریں۔ عملے کی اپ لوڈ کی تصدیق پھر بھی ضروری ہے۔",
+          "type": "دستاویز کی قسم",
+          "documentTitle": "عنوان (اختیاری)",
+          "file": "فائل",
+          "confirm": "منسلک کریں",
+          "submitting": "منسلک کیا جا رہا ہے",
+          "done": "دستاویز منسلک ہو گئی۔"
+        }
+      },
+      "interviews": {
+        "title": "انٹرویوز",
+        "empty": "کوئی انٹرویو طے نہیں۔",
+        "loadError": "انٹرویوز لوڈ نہیں ہو سکے۔"
+      },
+      "decisions": {
+        "title": "فیصلے",
+        "empty": "ابھی کوئی فیصلہ تیار نہیں ہوا۔",
+        "loadError": "فیصلے لوڈ نہیں ہو سکے۔"
+      },
+      "decision": {
+        "title": "فیصلے کا مسودہ بنائیں",
+        "description": "مسودہ منظوری دینے والے کی تصدیق کے بعد ہی خاندان تک پہنچتا ہے۔",
+        "outcome": "نتیجہ",
+        "reason": "وجہ",
+        "offerExpires": "پیشکش کی میعاد",
+        "submit": "فیصلے کا مسودہ بنائیں",
+        "submitting": "مسودہ بنایا جا رہا ہے",
+        "drafted": "فیصلے کا مسودہ بن گیا۔"
+      }
+    },
+    "interviews": {
+      "title": "انٹرویوز",
+      "summary": "طے شدہ، مکمل اور چھوٹ جانے والے انٹرویوز، دن کے لحاظ سے۔",
+      "filterStatus": "حالت",
+      "allStatuses": "تمام حالتیں",
+      "statusAll": "تمام حالتیں",
+      "empty": "کوئی انٹرویو نہیں ملا",
+      "emptyDescription": "یہاں دیکھنے کے لیے انٹرویو طے کریں۔",
+      "loadError": "انٹرویوز لوڈ نہیں ہو سکے۔",
+      "schedule": "انٹرویو طے کریں",
+      "withInterviewer": "{name} کے ساتھ",
+      "minutes": "{minutes} منٹ",
+      "actions": {
+        "recordResult": "نتیجہ درج کریں",
+        "reschedule": "دوبارہ وقت طے کریں",
+        "cancel": "انٹرویو منسوخ کریں"
+      },
+      "recommendations": {
+        "recommend": "سفارش",
+        "hold": "روک رکھیں",
+        "reject": "مسترد"
+      },
+      "modes": {
+        "in_person": "بالمشافہ",
+        "online": "آن لائن"
+      },
+      "record": {
+        "title": "{name} کا نتیجہ درج کریں",
+        "description": "مکمل انٹرویو کے لیے اسکور اور سفارش درکار ہے۔",
+        "outcome": "نتیجہ",
+        "completed": "مکمل",
+        "noShow": "غیر حاضر",
+        "score": "اسکور",
+        "recommendation": "سفارش",
+        "selectRecommendation": "سفارش منتخب کریں",
+        "remarks": "ریمارکس",
+        "submit": "نتیجہ محفوظ کریں",
+        "submitting": "محفوظ ہو رہا ہے",
+        "done": "نتیجہ درج ہو گیا۔",
+        "scoreInvalid": "اسکور 7 یا 7.5 کی طرح درج کریں۔"
+      },
+      "scheduleDialog": {
+        "title": "انٹرویو طے کریں",
+        "description": "انٹرویو لینے والا پورٹل اکاؤنٹ رکھنے والا فعال عملہ ہونا چاہیے۔",
+        "application": "درخواست",
+        "selectApplication": "درخواست منتخب کریں",
+        "interviewer": "انٹرویو لینے والا",
+        "selectInterviewer": "انٹرویو لینے والا منتخب کریں",
+        "when": "تاریخ اور وقت",
+        "duration": "دورانیہ (منٹ)",
+        "mode": "طریقہ",
+        "location": "مقام",
+        "submit": "طے کریں",
+        "submitting": "طے ہو رہا ہے",
+        "done": "انٹرویو طے ہو گیا۔",
+        "noApplications": "کوئی درخواست انٹرویو کے لیے تیار نہیں۔"
+      },
+      "rescheduleDialog": {
+        "title": "انٹرویو کا وقت بدلیں",
+        "description": "پرانا وقت تاریخچے میں رہے گا؛ اس کی جگہ نیا انٹرویو بنے گا۔",
+        "keepInterviewer": "وہی انٹرویو لینے والا رکھیں",
+        "submit": "وقت بدلیں",
+        "submitting": "وقت بدلا جا رہا ہے",
+        "done": "انٹرویو کا وقت بدل گیا۔"
+      },
+      "cancelDialog": {
+        "title": "یہ انٹرویو منسوخ کریں؟",
+        "description": "درخواست دہندہ کا وقت خالی ہو جائے گا۔ یہ عمل واپس نہیں ہو سکتا۔",
+        "confirm": "انٹرویو منسوخ کریں",
+        "done": "انٹرویو منسوخ ہو گیا۔"
+      }
+    },
+    "decisions": {
+      "title": "فیصلے",
+      "summary": "منظوری کے منتظر مسودہ فیصلے، اور داخلے کے منتظر قبول شدہ پیشکشیں۔",
+      "filterStatus": "حالت",
+      "allStatuses": "تمام حالتیں",
+      "empty": "کوئی فیصلہ نہیں ملا",
+      "emptyDescription": "درخواست پر فیصلے کا مسودہ بنتے ہی وہ یہاں نظر آئے گا۔",
+      "loadError": "فیصلے لوڈ نہیں ہو سکے۔",
+      "offerExpires": "پیشکش {date} کو ختم ہوگی",
+      "offerConfirmed": "پیشکش {date} کو تصدیق شدہ",
+      "enrolled": "داخل ہو چکا",
+      "actions": {
+        "approve": "منظور کریں",
+        "return": "واپس بھیجیں",
+        "confirmOffer": "پیشکش کی تصدیق کریں",
+        "enroll": "طالبِ علم کو داخل کریں",
+        "viewApplication": "درخواست دیکھیں"
+      },
+      "approve": {
+        "title": "{name} کے فیصلے کی منظوری",
+        "description": "منظوری سے نتیجہ درخواست دہندہ تک پہنچ جاتا ہے۔ آپ اپنا بنایا ہوا فیصلہ منظور نہیں کر سکتے۔",
+        "seatReason": "نشستوں کی حد سے تجاوز کی وجہ",
+        "seatHint": "مہم اپنی نشستوں کی حد سے آگے ہے۔ پھر بھی منظور کرنے کے لیے وجہ دیں۔",
+        "submit": "منظور کریں",
+        "submitting": "منظور ہو رہا ہے",
+        "done": "فیصلہ منظور ہو گیا۔"
+      },
+      "return": {
+        "title": "{name} کا فیصلہ واپس بھیجیں",
+        "description": "مسودہ بنانے والا آپ کا تبصرہ دیکھے گا اور دوبارہ مسودہ بنا سکے گا۔",
+        "comment": "تبصرہ",
+        "submit": "فیصلہ واپس بھیجیں",
+        "submitting": "واپس بھیجا جا رہا ہے",
+        "done": "فیصلہ واپس بھیج دیا گیا۔"
+      },
+      "confirmOffer": {
+        "title": "{name} کی پیشکش کی تصدیق کریں؟",
+        "description": "درج کریں کہ خاندان نے پیشکش قبول کر لی۔ داخلے کے لیے پہلے یہ ضروری ہے۔",
+        "confirm": "پیشکش کی تصدیق کریں",
+        "done": "پیشکش کی تصدیق ہو گئی۔"
+      },
+      "enroll": {
+        "title": "{name} کو داخل کریں",
+        "description": "طالبِ علم بنتا ہے، سرپرست منسلک ہوتا ہے اور درخواست بند ہو جاتی ہے۔",
+        "loadError": "درخواست لوڈ نہیں ہو سکی۔",
+        "firstName": "پہلا نام",
+        "lastName": "آخری نام",
+        "gender": "جنس",
+        "selectGender": "جنس منتخب کریں",
+        "campus": "کیمپس",
+        "selectCampus": "کیمپس منتخب کریں",
+        "section": "سیکشن",
+        "selectSection": "سیکشن منتخب کریں",
+        "admissionDate": "داخلے کی تاریخ",
+        "rollNumber": "رول نمبر (اختیاری)",
+        "relationship": "طالبِ علم سے رشتہ",
+        "selectRelationship": "رشتہ منتخب کریں",
+        "guardian": "سرپرست",
+        "selectGuardian": "سرپرست منتخب کریں",
+        "newGuardian": "نیا سرپرست بنائیں",
+        "candidate": "{name}، {phone}، {count, plural, one {# بچہ} other {# بچے}}",
+        "newFirstName": "سرپرست کا پہلا نام",
+        "newLastName": "سرپرست کا آخری نام",
+        "newPhone": "سرپرست کا فون",
+        "newEmail": "سرپرست کی ای میل (اختیاری)",
+        "duplicateReason": "ممکنہ نقل کے باوجود داخلے کی وجہ",
+        "duplicateHint": "اسی نام اور تاریخِ پیدائش کا طالبِ علم پہلے سے موجود ہے۔",
+        "submit": "طالبِ علم کو داخل کریں",
+        "submitting": "داخل کیا جا رہا ہے",
+        "done": "{name} داخل ہو گیا۔",
+        "viewStudent": "طالبِ علم دیکھیں",
+        "relationships": {
+          "father": "والد",
+          "mother": "والدہ",
+          "grandparent": "دادا/نانا یا دادی/نانی",
+          "sibling": "بہن/بھائی",
+          "legal_guardian": "قانونی سرپرست",
+          "other": "دیگر"
+        }
+      }
+    },
+    "reports": {
+      "title": "داخلہ رپورٹس",
+      "summary": "فنل، مہمات، لیڈز، درخواستیں، انٹرویوز اور انتظار کی فہرست، جدول یا فائل کی صورت میں۔",
+      "loading": "رپورٹ چل رہی ہے…",
+      "loadError": "رپورٹ نہیں چلائی جا سکی۔",
+      "emptyDescription": "ان تاریخوں اور فلٹرز سے کوئی قطار میل نہیں کھاتی۔",
+      "percent": "{value}%",
+      "unassigned": "غیر تفویض شدہ",
+      "form": {
+        "label": "رپورٹ کے اختیارات",
+        "kind": "رپورٹ",
+        "from": "از",
+        "to": "تا",
+        "source": "ذریعہ",
+        "allSources": "تمام ذرائع",
+        "stage": "مرحلہ",
+        "allStages": "تمام مراحل",
+        "status": "حیثیت",
+        "allStatuses": "تمام حیثیتیں",
+        "campaign": "مہم",
+        "allCampaigns": "تمام مہمات",
+        "session": "تعلیمی سیشن",
+        "allSessions": "تمام سیشن",
+        "campus": "کیمپس",
+        "allCampuses": "تمام کیمپس",
+        "class": "جماعت",
+        "allClasses": "تمام جماعتیں"
+      },
+      "kinds": {
+        "funnel": "فنل",
+        "campaign-performance": "مہم کی کارکردگی",
+        "lead-pipeline": "لیڈز کی پائپ لائن",
+        "application-register": "درخواستوں کا رجسٹر",
+        "interview-outcomes": "انٹرویو کے نتائج",
+        "waitlist": "انتظار کی فہرست"
+      },
+      "funnelStages": {
+        "enquiry": "استفسارات",
+        "lead": "لیڈز",
+        "application": "درخواستیں",
+        "interviewed": "انٹرویو ہو چکا",
+        "accepted": "منظور",
+        "enrolled": "داخل"
+      },
+      "columns": {
+        "stage": "مرحلہ",
+        "count": "تعداد",
+        "conversionRate": "تبدیلی کی شرح",
+        "overallRate": "استفسارات میں سے",
+        "campaign": "مہم",
+        "session": "سیشن",
+        "campus": "کیمپس",
+        "status": "حیثیت",
+        "enquiries": "استفسارات",
+        "leads": "لیڈز",
+        "applications": "درخواستیں",
+        "interviewed": "انٹرویو ہو چکا",
+        "accepted": "منظور",
+        "enrolled": "داخل",
+        "seatsTarget": "نشستیں",
+        "seatsFilled": "پُر نشستیں",
+        "seatFillRate": "پُر نشستیں (%)",
+        "owner": "ذمہ دار",
+        "overdueFollowUps": "تاخیر شدہ فالو اپ",
+        "applicationNo": "درخواست",
+        "applicant": "درخواست گزار",
+        "guardian": "سرپرست",
+        "guardianPhone": "سرپرست کا فون",
+        "class": "جماعت",
+        "submitted": "جمع کرائی گئی",
+        "documentsVerified": "تصدیق شدہ دستاویزات",
+        "documentsPending": "زیر التوا دستاویزات",
+        "documentsRejected": "مسترد دستاویزات",
+        "interview": "انٹرویو",
+        "interviewScore": "انٹرویو اسکور",
+        "decision": "فیصلہ",
+        "decisionStatus": "فیصلے کی حیثیت",
+        "offerExpires": "پیشکش کی میعاد",
+        "date": "تاریخ",
+        "interviewer": "انٹرویو لینے والا",
+        "scheduled": "طے شدہ",
+        "completed": "مکمل",
+        "noShow": "غیر حاضر",
+        "canceled": "منسوخ",
+        "recommended": "سفارش کردہ",
+        "averageScore": "اوسط اسکور",
+        "position": "نمبر",
+        "waitlisted": "فہرست میں شامل",
+        "offersLapsed": "جماعت میں ختم شدہ پیشکشیں",
+        "lastLapsedOffer": "آخری ختم شدہ پیشکش"
+      },
+      "invalid": {
+        "title": "ان تاریخوں پر رپورٹ نہیں چل سکتی",
+        "description": "اختتامی تاریخ ابتدائی تاریخ سے پہلے ہے۔"
+      },
+      "tooLarge": {
+        "title": "دکھانے کے لیے بہت بڑی — برآمد کریں",
+        "description": "اس رپورٹ میں {limit} سے زیادہ قطاریں ہیں، جو یہاں دکھانے کے لیے بہت زیادہ ہیں۔ اسے فائل کی صورت میں برآمد کریں۔",
+        "noExport": "اس رپورٹ میں {limit} سے زیادہ قطاریں ہیں، جو یہاں دکھانے کے لیے بہت زیادہ ہیں۔ تاریخیں یا فلٹرز محدود کریں، یا برآمد کی اجازت مانگیں۔"
+      }
+    }
+  },
   "academicSession": {
     "label": "تعلیمی سیشن",
     "placeholder": "سیشن منتخب کریں",
@@ -6262,6 +7032,7 @@
         "teachers_grid": "اساتذہ",
         "classes_list": "جماعتیں",
         "admissions_cta": "داخلے کی دعوت",
+        "application_form": "درخواست فارم",
         "events_list": "تقریبات",
         "news_list": "خبریں",
         "notice_board": "نوٹس بورڈ",
