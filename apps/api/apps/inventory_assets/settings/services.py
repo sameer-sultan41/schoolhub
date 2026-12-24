@@ -285,7 +285,7 @@ def update_inventory_settings(
     before = inventory_settings_from(stored)
     after = replace(before, **changes)
     if TIERS_KEY in changes:
-        after = replace(after, **{TIERS_MALFORMED_FIELD: False})
+        after = replace(after, po_approval_tiers_malformed=False)
 
     errors = _change_errors(after, changes=changes, tenant_id=tenant_id)
     if errors:
