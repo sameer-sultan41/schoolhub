@@ -10,6 +10,8 @@ const assets = "/assets";
 const assetAssignments = "/asset-assignments";
 const assetMaintenance = "/asset-maintenance";
 const myAssets = "/my-assets";
+const stockItems = "/stock-items";
+const stockMovements = "/stock-movements";
 
 export const inventoryEndpoints = {
   settings: "/inventory/settings",
@@ -49,5 +51,14 @@ export const inventoryEndpoints = {
   myAssets: {
     list: myAssets,
     reportFault: (assetId: string) => `${myAssets}/${assetId}:report-fault`,
+  },
+  stockItems: {
+    list: stockItems,
+    detail: (id: string) => `${stockItems}/${id}`,
+    purchaseHistory: (id: string) => `${stockItems}/${id}/purchase-history`,
+  },
+  stockMovements: {
+    list: stockMovements,
+    transfer: `${stockMovements}:transfer`,
   },
 } as const;

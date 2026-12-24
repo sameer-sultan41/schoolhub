@@ -115,6 +115,8 @@ describe("Services", () => {
       "staffAttendance",
       "staffHistory",
       "staffLeaveRequests",
+      "stockItems",
+      "stockMovements",
       "studentAttendance",
       "studentTransfers",
       "students",

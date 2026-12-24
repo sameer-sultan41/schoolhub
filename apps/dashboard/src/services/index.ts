@@ -54,6 +54,8 @@ import { AssetMaintenanceService } from "./modules/inventory/asset-maintenance";
 import { AssetsService } from "./modules/inventory/assets";
 import { InventorySettingsService } from "./modules/inventory/inventory-settings";
 import { MyAssetsService } from "./modules/inventory/my-assets";
+import { StockItemsService } from "./modules/inventory/stock-items";
+import { StockMovementsService } from "./modules/inventory/stock-movements";
 import { SuppliersService } from "./modules/inventory/suppliers";
 import { JobsService } from "./modules/jobs";
 import { HrReportsService } from "./modules/hr-reports";
@@ -220,4 +222,6 @@ export const Services = {
   assetAssignments: AssetAssignmentsService,
   assetMaintenance: AssetMaintenanceService,
   myAssets: MyAssetsService,
+  stockItems: StockItemsService,
+  stockMovements: StockMovementsService,
 } as const;

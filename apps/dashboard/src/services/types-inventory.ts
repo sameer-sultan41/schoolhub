@@ -48,3 +48,22 @@ export type {
   AssetMaintenanceUpdateInput,
 } from "./modules/inventory/asset-maintenance";
 export type { MyAssetQuery, MyAssetRecord } from "./modules/inventory/my-assets";
+export type {
+  StockItemInput,
+  StockItemQuery,
+  StockItemRecord,
+  StockItemStatus,
+  StockItemUpdateInput,
+  StockPurchaseQuery,
+  StockPurchaseRecord,
+  StockTransferTargets,
+} from "./modules/inventory/stock-items";
+export type {
+  RecordableMovementType,
+  StockMovementInput,
+  StockMovementQuery,
+  StockMovementRecord,
+  StockMovementType,
+  StockTransferInput,
+  StockTransferResult,
+} from "./modules/inventory/stock-movements";
