@@ -114,10 +114,10 @@ describe("inventory insights", () => {
     const none = { average_daily_use: null, days_until_empty: null, suggested_quantity: null };
     insights.fetchReorderInsights.mockResolvedValue(
       numberedPage([
-        reorderInsight({ ...none, insufficient_history: true, history_days: 12, net_use: "5" }),
+        reorderInsight({ ...none, insufficient_history: true, history_days: 12, net_use: "5.00" }),
         reorderInsight({
           stock_item_id: "11111111-2222-4333-8444-555555555555",
-          net_use: "0",
+          net_use: "0.00",
           average_daily_use: "0.0000",
           days_until_empty: null,
           suggested_quantity: 0,

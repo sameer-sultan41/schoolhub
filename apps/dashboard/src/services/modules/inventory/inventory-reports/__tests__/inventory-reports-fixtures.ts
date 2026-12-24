@@ -24,7 +24,7 @@ export const STOCK_VALUATION_ROW: InventoryReportRowOf<"stock-valuation"> = {
   item: "A4 paper",
   campus: "Main Campus",
   unit: "ream",
-  quantity: "40",
+  quantity: "40.00",
   average_cost: "1250.50",
   value: "50020.00",
 };
@@ -37,7 +37,7 @@ export const STOCK_CONSUMPTION_ROW: InventoryReportRowOf<"stock-consumption"> = 
   item: "A4 paper",
   campus: "Main Campus",
   unit: "ream",
-  quantity: "12",
+  quantity: "12.00",
   value: "15006.00",
 };
 
@@ -68,9 +68,9 @@ export const AUDIT_VARIANCE_ROW: InventoryReportRowOf<"audit-variance"> = {
   stock_item_id: ITEM_ID,
   sku: "PAPER-A4",
   item: "A4 paper",
-  expected_quantity: "42",
-  counted_quantity: "40",
-  variance: "-2",
+  expected_quantity: "42.00",
+  counted_quantity: "40.00",
+  variance: "-2.00",
   unit_cost: "1250.50",
   variance_value: "-2501.00",
 };

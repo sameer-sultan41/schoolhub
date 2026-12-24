@@ -249,7 +249,7 @@ describe("inventory reports", () => {
     reports.fetchReport.mockResolvedValue({
       kind: "asset-register",
       rows: [],
-      totals: { purchase_cost: "0", value: "0" },
+      totals: { purchase_cost: "0.00", value: "0.00" },
     });
     await renderReports("/inventory/reports");
 
