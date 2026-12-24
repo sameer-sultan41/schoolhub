@@ -84,6 +84,7 @@ import {
   TimetablePeriodsPage,
   TimetableRoomsPage,
   TimetableSubstitutionsPage,
+  VerifyPage,
   WeekGridPage,
 } from "@/pages";
 
@@ -169,6 +170,7 @@ export interface E2EFixtures {
   certificateDocumentsPage: CertificateDocumentsPage;
   certificateTemplatesPage: CertificateTemplatesPage;
   certificateSettingsPage: CertificateSettingsPage;
+  verifyPage: VerifyPage;
   staffAttendancePage: StaffAttendancePage;
   attendanceReportsPage: AttendanceReportsPage;
   messagesPage: MessagesPage;
@@ -451,6 +453,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   certificateSettingsPage: async ({ page }, use) => {
     await use(new CertificateSettingsPage(page));
+  },
+
+  verifyPage: async ({ page }, use) => {
+    await use(new VerifyPage(page));
   },
 
   staffAttendancePage: async ({ page }, use) => {

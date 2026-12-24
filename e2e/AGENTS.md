@@ -76,7 +76,7 @@ moment `tests/live/` grows past a handful of specs, so don't do that either — 
   `markerSession` does, when several tests need the same identity.
   `src/lib/live-exams.ts` holds three such per-worker identities for the examinations specs —
   `examStaffSession()` (exam staff), `teacherSession()` (teacher) and `principalSession()`
-  (the results approver) — so a worker running them adds at most three logins to the budget
+  (the results and certificates approver) — so a worker running them adds at most three logins to the budget
   above.
 
 ## Mirrored values

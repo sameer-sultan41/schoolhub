@@ -47,6 +47,7 @@ export * from "./dashboard/hr/approvals.page";
 export * from "./dashboard/hr/config.page";
 export * from "./dashboard/certificates/certificate-documents.page";
 export * from "./dashboard/certificates/certificates.page";
+export * from "./dashboard/certificates/verify.page";
 export * from "./dashboard/hr/reports.page";
 export * from "./dashboard/website/website-content.page";
 export * from "./dashboard/login.page";

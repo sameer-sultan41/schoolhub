@@ -47,3 +47,9 @@ export type {
   MyCertificateRequestInput,
   MyCertificateState,
 } from "./modules/my-certificates";
+
+export type {
+  CertificateVerificationOutcome,
+  PublicCertificate,
+  PublicCertificateStatus,
+} from "./modules/certificate-verification";

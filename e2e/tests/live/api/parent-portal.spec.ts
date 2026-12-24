@@ -113,8 +113,7 @@ test.describe("parent portal (live API)", () => {
       examinations: true,
       communication: true,
       timetable: true,
-      // The seed leaves `module.certificates` at its default, off.
-      certificates: false,
+      certificates: true,
     });
 
     // Fees: the one seeded invoice, and the same set `/fee-invoices?outstanding=true` gives

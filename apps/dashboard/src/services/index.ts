@@ -39,6 +39,7 @@ import { AuthService } from "./modules/auth";
 import { BroadcastsService } from "./modules/broadcasts";
 import { CertificateDocumentsService } from "./modules/certificate-documents";
 import { CertificateRegistryService } from "./modules/certificate-registry";
+import { CertificateVerificationService } from "./modules/certificate-verification";
 import { CertificatesService } from "./modules/certificates";
 import { CurriculumService } from "./modules/curriculum";
 import { DashboardService } from "./modules/dashboard";
@@ -207,6 +208,7 @@ export const Services = {
   certificateDocuments: CertificateDocumentsService,
   certificateRegistry: CertificateRegistryService,
   myCertificates: MyCertificatesService,
+  certificateVerification: CertificateVerificationService,
   admissionCampaigns: AdmissionCampaignsService,
   enquiries: EnquiriesService,
   leads: LeadsService,

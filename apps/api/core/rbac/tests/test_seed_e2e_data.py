@@ -274,6 +274,26 @@ class SeedE2EDataTests(TestCase):
                 )
             self.assertTrue(override.enabled, slug)
 
+    def test_certificates_is_enabled_for_both_tenants_and_stays_on(self) -> None:
+        """The other tenant too: a disabled module answers 403 before the 404 under test."""
+        call_command("seed_e2e_data")
+        for slug in (E2E_TENANT_SLUG, E2E_OTHER_TENANT_SLUG):
+            tenant = Tenant.objects.get(slug=slug)
+            with tenant_context(tenant.id):
+                TenantFeatureOverride.objects.filter(
+                    tenant=tenant, feature_flag__key="module.certificates"
+                ).update(enabled=False)
+
+        call_command("seed_e2e_data")
+
+        for slug in (E2E_TENANT_SLUG, E2E_OTHER_TENANT_SLUG):
+            tenant = Tenant.objects.get(slug=slug)
+            with tenant_context(tenant.id):
+                override = TenantFeatureOverride.objects.get(
+                    tenant=tenant, feature_flag__key="module.certificates"
+                )
+            self.assertTrue(override.enabled, slug)
+
     def test_fees_and_online_payments_are_enabled_with_ledger_accounts(self) -> None:
         """`online-payments.spec.ts` needs both flags and a fee income account to post to."""
         call_command("seed_e2e_data")
@@ -537,6 +557,14 @@ class SeedE2ENoticeGateTests(SeededTenantMixin, TestCase):
             {"communication.notice.update", "communication.notice.publish"},
             self.role_keys(E2E_NOTICE_AUTHOR_APPROVER_ROLE_SLUG),
         )
+
+
+class SeedE2ECertificatesTests(SeededTenantMixin, TestCase):
+    def test_the_principal_can_approve_a_certificate_and_not_prepare_or_issue_one(self) -> None:
+        keys = {key for key in self.role_keys("principal") if key.startswith("certificates.")}
+
+        self.assertEqual(keys, {"certificates.certificate.approve"})
+        self.assert_no_wider_than("principal", keys)
 
 
 class SeedE2EExaminationsTests(SeededTenantMixin, TestCase):
