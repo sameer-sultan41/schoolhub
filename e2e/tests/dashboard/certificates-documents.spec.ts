@@ -54,7 +54,7 @@ const template = buildCertificateTemplate({
   status: "active",
   merge_fields: [
     {
-      key: "student.name",
+      key: "student.full_name",
       label: "Student name",
       source: "record",
       required: true,
@@ -161,7 +161,7 @@ test("prepares a class and names the student left out, with the reason", async (
               total: 2,
               generated: 1,
               failed: 1,
-              failures: [{ subject_id: hamza.id, code: "validation_error", message: reason }],
+              failures: [{ subject_id: hamza.id, code: "domain_rule_violation", message: reason }],
             },
           },
         ],

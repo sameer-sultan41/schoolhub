@@ -52,7 +52,7 @@ describe("certificate-documents-service", () => {
     expect(page.items).toEqual([certificateDocumentRow()]);
     expect(mockGet).toHaveBeenCalledWith(
       "/generated-documents",
-      expect.objectContaining({ query: { page: 1, requested_in_portal: true } }),
+      expect.objectContaining({ query: { page: 1, page_size: 25, requested_in_portal: true } }),
     );
   });
 
@@ -140,7 +140,7 @@ describe("certificate-documents-service", () => {
     expect(page.items).toEqual([certificateApprovalRow()]);
     expect(mockGet).toHaveBeenCalledWith(
       "/certificate-approvals",
-      expect.objectContaining({ query: { page: 1, category: "bonafide" } }),
+      expect.objectContaining({ query: { page: 1, page_size: 25, category: "bonafide" } }),
     );
   });
 

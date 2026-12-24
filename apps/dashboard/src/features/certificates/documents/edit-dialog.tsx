@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
@@ -7,7 +8,9 @@ import { toast } from "sonner";
 import { Alert, AlertDescription, Skeleton } from "@schoolhub/ui";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
+import { ChangedElsewhereNotice } from "@/features/certificates/shared/changed-elsewhere-notice";
 import { PlainDialog } from "@/features/certificates/shared/plain-dialog";
+import { useChangedElsewhere } from "@/features/certificates/shared/use-changed-elsewhere";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { resolveErrorMessage } from "@/lib/error-message";
@@ -34,9 +37,13 @@ export function EditDialog({ documentId, onClose }: { documentId: string; onClos
   const tErrors = useTranslations("errors");
   const document = useDocument(documentId);
   const template = useDocumentTemplate(document.data?.document_template_id);
+  const [isOpened, setIsOpened] = useState(false);
 
-  // The form takes its values once, so it waits for the read made on opening.
-  if (document.isFetchedAfterMount && document.data && template.data) {
+  // A cached draft may be out of date, so the form waits for the read made on opening to succeed.
+  // Once open it stays, so a later read that fails takes nothing typed.
+  if (!isOpened && document.isFetchedAfterMount && document.isSuccess) setIsOpened(true);
+
+  if (isOpened && document.data && template.data) {
     return <EditForm document={document.data} template={template.data} onClose={onClose} />;
   }
   const error = document.error ?? template.error;
@@ -53,6 +60,16 @@ export function EditDialog({ documentId, onClose }: { documentId: string; onClos
       )}
     </PlainDialog>
   );
+}
+
+function toTypedValues(
+  document: CertificateDocument,
+  mergeFields: CertificateTemplate["merge_fields"],
+): CertificateTypedValues {
+  return {
+    purpose: document.purpose,
+    manual: toManualValues(mergeFields, document.merge_data),
+  };
 }
 
 function EditForm({
@@ -72,12 +89,18 @@ function EditForm({
 
   const form = useForm<CertificateTypedValues>({
     resolver: zodResolver(certificateTypedValuesSchema),
-    defaultValues: {
-      purpose: document.purpose,
-      manual: toManualValues(mergeFields, document.merge_data),
-    },
+    defaultValues: toTypedValues(document, mergeFields),
   });
-  const { handleSubmit, formError, isPending } = useFormDialogSubmit({
+  const [filledAt, setFilledAt] = useState(document.updated_at);
+  const { reset } = form;
+  const fill = useCallback(
+    (source: CertificateDocument) => {
+      reset(toTypedValues(source, mergeFields));
+      setFilledAt(source.updated_at);
+    },
+    [reset, mergeFields],
+  );
+  const { handleSubmit, formError, clearFormError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: (values: CertificateTypedValues) =>
       Services.certificateDocuments.updateDocument(document.id, toTypedValuesBody(values)),
@@ -89,6 +112,12 @@ function EditForm({
     },
     onError: invalidate,
     fallbackMessage: tCommon("submitFailed"),
+  });
+  const isChangedElsewhere = useChangedElsewhere({
+    source: document,
+    filledAt,
+    hasUnsavedChanges: form.formState.isDirty || isPending,
+    fill,
   });
 
   return (
@@ -105,6 +134,14 @@ function EditForm({
       isPending={isPending}
       submittingLabel={tCommon("saving")}
     >
+      {isChangedElsewhere && !isPending && (
+        <ChangedElsewhereNotice
+          onLoad={() => {
+            fill(document);
+            clearFormError();
+          }}
+        />
+      )}
       {inRecord.length > 0 && (
         <Alert variant="warning" appearance="light">
           <AlertDescription>

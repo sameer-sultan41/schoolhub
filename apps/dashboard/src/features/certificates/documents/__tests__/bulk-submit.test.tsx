@@ -93,7 +93,7 @@ describe("submitting the ticked drafts", () => {
       bulkOutcome({
         id: OTHER_DOCUMENT_ID,
         outcome: "refused",
-        code: "validation_error",
+        code: "domain_rule_violation",
         message: "Conduct has no value.",
       }),
     ]);

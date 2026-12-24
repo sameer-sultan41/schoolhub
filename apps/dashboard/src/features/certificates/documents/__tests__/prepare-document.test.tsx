@@ -1,5 +1,6 @@
 import { ApiError } from "@schoolhub/api-client";
 import { screen, waitFor } from "@testing-library/react";
+import type userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
 import {
@@ -60,6 +61,15 @@ async function openPrepare() {
   return user;
 }
 
+/** Chooses the student template and fills in all it needs. */
+async function fillIn(user: ReturnType<typeof userEvent.setup>) {
+  await pick(user, "Template", "Good character");
+  await user.click(button("Choose a student"));
+  await user.click(await screen.findByRole("button", { name: /Ayesha Khan/ }));
+  await user.type(screen.getByLabelText(/^Conduct/), "Excellent");
+  await user.type(screen.getByLabelText(/^Purpose/), "Visa");
+}
+
 beforeEach(() => {
   stubDocuments();
   mocked(Services.students.fetchStudentsPage).mockResolvedValue({
@@ -74,11 +84,7 @@ describe("preparing one document", () => {
   it("saves a draft for the student and opens it to preview and submit", async () => {
     createDocument.mockResolvedValue(certificateDocument());
     const user = await openPrepare();
-    await pick(user, "Template", "Good character");
-    await user.click(button("Choose a student"));
-    await user.click(await screen.findByRole("button", { name: /Ayesha Khan/ }));
-    await user.type(screen.getByLabelText(/^Conduct/), "Excellent");
-    await user.type(screen.getByLabelText(/^Purpose/), "Visa");
+    await fillIn(user);
 
     await user.click(button("Save draft"));
 
@@ -140,28 +146,38 @@ describe("preparing one document", () => {
     expect(createDocument).not.toHaveBeenCalled();
   });
 
-  it("shows every refusal at once, each on its input or at the top", async () => {
-    createDocument.mockRejectedValue(
-      new ApiError({
-        code: "validation_error",
-        message: "The request could not be processed.",
-        status: 422,
-        url: "/generated-documents",
-        details: [
-          { field: "student_id", issue: "Choose a student." },
-          { field: "manual.conduct", issue: "Conduct has no value." },
-          { field: "student.father_name", issue: "Father's name has no value." },
-        ],
-      }),
-    );
+  it("asks for the person and every blank value at once, before anything is sent", async () => {
     const user = await openPrepare();
     await pick(user, "Template", "Good character");
 
     await user.click(button("Save draft"));
 
-    expect(await screen.findByText("Choose a student.")).toBeInTheDocument();
-    expect(screen.getByLabelText(/^Conduct/)).toHaveAccessibleDescription(/Conduct has no value\./);
-    expect(screen.getByText("Father's name has no value.")).toBeInTheDocument();
+    expect(await screen.findAllByText("This field is required.")).toHaveLength(3);
+    expect(screen.getByLabelText(/^Conduct/)).toHaveAccessibleDescription(/This field is required/);
+    expect(screen.getByLabelText(/^Purpose/)).toHaveAccessibleDescription(/This field is required/);
+    expect(createDocument).not.toHaveBeenCalled();
+  });
+
+  it("shows every blank the server finds in the person's record", async () => {
+    createDocument.mockRejectedValue(
+      new ApiError({
+        code: "domain_rule_violation",
+        message: "The request could not be processed.",
+        status: 422,
+        url: "/generated-documents",
+        details: [
+          { field: "student.full_name", issue: "Student name has no value." },
+          { field: "student.father_name", issue: "Father's name has no value." },
+        ],
+      }),
+    );
+    const user = await openPrepare();
+    await fillIn(user);
+
+    await user.click(button("Save draft"));
+
+    expect(await screen.findByText(/Student name has no value\./)).toBeInTheDocument();
+    expect(screen.getByText(/Father's name has no value\./)).toBeInTheDocument();
   });
 
   it("explains a person the viewer can't reach", async () => {
@@ -169,7 +185,7 @@ describe("preparing one document", () => {
       new ApiError({ code: "not_found", message: "Not found.", status: 404, url: "/" }),
     );
     const user = await openPrepare();
-    await pick(user, "Template", "Good character");
+    await fillIn(user);
 
     await user.click(button("Save draft"));
 
@@ -178,14 +194,14 @@ describe("preparing one document", () => {
 
   it("shows a template taken out of use meanwhile on the template field", async () => {
     createDocument.mockRejectedValue(
-      refusal("document_template_id", "This template is not active."),
+      refusal("document_template_id", "Only an active template can be used."),
     );
     const user = await openPrepare();
-    await pick(user, "Template", "Good character");
+    await fillIn(user);
 
     await user.click(button("Save draft"));
 
-    expect(await screen.findByText("This template is not active.")).toBeInTheDocument();
+    expect(await screen.findByText("Only an active template can be used.")).toBeInTheDocument();
   });
 
   it("says when there is no template to use", async () => {

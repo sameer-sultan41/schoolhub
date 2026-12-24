@@ -21,9 +21,13 @@ interface ActionBody {
   ids?: string[];
 }
 
-/** The refusals of `approvals/services.py` and `approvals/eligibility.py`, word for word. */
+/** The refusals of `documents/services.py`, `approvals/services.py` and `approvals/eligibility.py`,
+ * word for word. */
 export const CERTIFICATE_MESSAGES = {
   notPending: "This document is not waiting for approval.",
+  subjectNeeded: "Choose the person this document is about.",
+  preparedIt: "Someone who prepared this document cannot decide it.",
+  alreadyDecided: "One person cannot decide two steps of a document.",
   assignedElsewhere: "This step is assigned to someone else.",
   preparerChooses:
     "You prepared this document, so you can reassign it only when nobody else can decide this step.",
@@ -71,7 +75,7 @@ export function buildCertificateDocument(
     cancel_reason: "",
     approved_by: null,
     approved_at: null,
-    merge_data: { "student.name": "Ayesha Khan" },
+    merge_data: { "student.full_name": "Ayesha Khan" },
     preparer_ids: [],
     approvals: [],
     created_at: "2026-12-10T08:00:00Z",
@@ -109,10 +113,25 @@ export class CertificateDocumentsStore {
     return document.approvals.find((step) => step.decision === "pending");
   }
 
-  isWaitingForViewer(document: CertificateDocumentRecord): boolean {
+  /** Why the viewer may not decide the current step, checked in the server's order. */
+  decisionRefusal(document: CertificateDocumentRecord): string | undefined {
+    const { id: viewerId } = this.options.user;
     const step = this.currentStep(document);
-    if (!step) return false;
-    return step.assignee_user_id === null || step.assignee_user_id === this.options.user.id;
+    if (!step) return CERTIFICATE_MESSAGES.notPending;
+    if (document.preparer_ids.includes(viewerId)) return CERTIFICATE_MESSAGES.preparedIt;
+    if (
+      document.approvals.some(({ id, approver_id }) => id !== step.id && approver_id === viewerId)
+    ) {
+      return CERTIFICATE_MESSAGES.alreadyDecided;
+    }
+    if (step.assignee_user_id !== null && step.assignee_user_id !== viewerId) {
+      return CERTIFICATE_MESSAGES.assignedElsewhere;
+    }
+    return undefined;
+  }
+
+  isWaitingForViewer(document: CertificateDocumentRecord): boolean {
+    return this.decisionRefusal(document) === undefined;
   }
 
   /** Whether the viewer may read `document` at all: any with the view key, else only the queue's. */
@@ -153,6 +172,23 @@ function refuse(field: string, message: string): MockResponse {
   });
 }
 
+/** The 422 naming every required field the office left blank, or `undefined` when there is none. */
+function refuseBlanks(
+  template: CertificateTemplateRecord,
+  { purpose, manual }: Pick<ApiSchemas["GeneratedDocumentCreate"], "purpose" | "manual">,
+): MockResponse | undefined {
+  const typed: Record<string, string | undefined> = { ...manual, "document.purpose": purpose };
+  const details = (template.merge_fields ?? [])
+    .filter(({ key, required }) => required && (key.startsWith("manual.") || key in typed))
+    .filter(({ key }) => !typed[key]?.trim())
+    .map(({ key, label }) => ({
+      field: key === "document.purpose" ? "purpose" : key,
+      issue: `${label} has no value.`,
+    }));
+  if (details.length === 0) return undefined;
+  return fail(422, details[0]?.issue ?? "", { code: "domain_rule_violation", details });
+}
+
 /** A document as a list sends it: without its printed values, preparers and steps. */
 function toRow({
   merge_data: _mergeData,
@@ -173,11 +209,15 @@ const pdf = (): MockResponse => ({
 function matching(documents: CertificateDocumentRecord[], params: URLSearchParams) {
   const status = params.get("status");
   const category = params.get("category");
+  const subjectType = params.get("subject_type");
+  const requestedInPortal = params.get("requested_in_portal");
   const search = params.get("search")?.toLowerCase();
   const rows = documents.filter(
     (document) =>
       (!status || document.status === status) &&
       (!category || document.category === category) &&
+      (!subjectType || document.subject_type === subjectType) &&
+      (!requestedInPortal || String(document.requested_in_portal) === requestedInPortal) &&
       (!search || document.subject_name.toLowerCase().includes(search)),
   );
   return ordered(rows, params.get("ordering") ?? "-created_at");
@@ -217,9 +257,8 @@ export function certificateDocumentsModule(store: CertificateDocumentsStore): Mo
     if (action !== "approve" && action !== "reject") {
       return harnessError(`No mock for generated document :${action ?? ""}`);
     }
-    if (!store.isWaitingForViewer(document)) {
-      return refuse("status", CERTIFICATE_MESSAGES.assignedElsewhere);
-    }
+    const refusal = store.decisionRefusal(document);
+    if (refusal) return refuse("status", refusal);
     if (action === "reject" && !body.reason) return fieldError("reason", REQUIRED);
     store.decide(document, action === "approve", body.note ?? body.reason ?? "");
     return ok(document);
@@ -228,13 +267,9 @@ export function certificateDocumentsModule(store: CertificateDocumentsStore): Mo
   function approveOne(id: string, note: string): BulkOutcome {
     const document = visible(id);
     if (!document) return { id, outcome: "not_found", code: null, message: null };
-    if (!store.isWaitingForViewer(document)) {
-      return {
-        id,
-        outcome: "refused",
-        code: "domain_rule_violation",
-        message: CERTIFICATE_MESSAGES.assignedElsewhere,
-      };
+    const refusal = store.decisionRefusal(document);
+    if (refusal) {
+      return { id, outcome: "refused", code: "domain_rule_violation", message: refusal };
     }
     store.decide(document, true, note);
     const outcome = document.status === "approved" ? "approved" : "pending_approval";
@@ -279,17 +314,20 @@ export function certificateDocumentsModule(store: CertificateDocumentsStore): Mo
     api.post("/generated-documents", (request) => {
       const body = (request.json() as ApiSchemas["GeneratedDocumentCreate"] | null) ?? undefined;
       const template = options.templates?.find((row) => row.id === body?.document_template_id);
-      const student = options.students?.find((row) => row.id === body?.student_id);
       if (!template) return fieldError("document_template_id", REQUIRED);
-      if (!student) return refuse("student_id", "Choose a student.");
+      if (!body?.student_id) return refuse("student_id", CERTIFICATE_MESSAGES.subjectNeeded);
+      const student = options.students?.find((row) => row.id === body.student_id);
+      if (!student) return fail(404, "Not found.");
+      const blanks = refuseBlanks(template, body);
+      if (blanks) return blanks;
       const name = `${student.first_name} ${student.last_name}`;
       const document = buildCertificateDocument({
         document_template_id: template.id,
         template_name: template.name,
         student_id: student.id,
         subject_name: name,
-        purpose: body?.purpose ?? "",
-        merge_data: { "student.name": name, ...body?.manual },
+        purpose: body.purpose ?? "",
+        merge_data: { "student.full_name": name, ...body.manual },
         preparer_ids: [options.user.id],
       });
       store.documents.push(document);

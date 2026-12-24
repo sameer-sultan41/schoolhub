@@ -35,8 +35,8 @@ export interface PrepareDialogProps {
 
 /**
  * Prepares one document: a template in use, the person it is about and the values the office
- * types. The server reads the rest from the person's record, and refuses every blank at once.
- * Mounted only while open.
+ * types, all checked here. The server reads the rest from the person's record, and names every
+ * blank in it at once. Mounted only while open.
  */
 export function PrepareDialog({ onClose, onPrepared }: PrepareDialogProps) {
   const t = useTranslations("certificates.documents.prepare");
@@ -47,8 +47,9 @@ export function PrepareDialog({ onClose, onPrepared }: PrepareDialogProps) {
   const [staff, setStaff] = useState<PickedStaff | null>(null);
 
   const schema = useMemo(
-    () => createCertificateDocumentSchema({ required: tCommon("requiredField") }),
-    [tCommon],
+    () =>
+      createCertificateDocumentSchema({ required: tCommon("requiredField") }, templates.data ?? []),
+    [tCommon, templates.data],
   );
   const form = useForm<CertificateDocumentFormValues>({
     resolver: zodResolver(schema),

@@ -11,7 +11,9 @@ import {
 import { NextIntlClientProvider } from "next-intl";
 import { useMemo, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import messages from "../messages/en.json";
+import { PREFERENCE_DEFAULTS } from "@/config/preferences-config";
 import type { RuntimeConfig } from "@/lib/runtime-config";
+import { PreferencesProvider } from "@/providers/preferences-provider";
 import { RuntimeConfigProvider } from "@/providers/runtime-config-provider";
 
 const URL_CHANGE_EVENT = "schoolhub:test-url-change";
@@ -93,30 +95,31 @@ export const TEST_RUNTIME_CONFIG: RuntimeConfig = {
   platformDomain: "schoolhub.test",
 };
 
-/** Shared render wrapper: a retry-disabled QueryClient plus English messages for next-intl. */
-export function renderWithProviders(ui: ReactElement, options?: RenderOptions) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+/** The contexts every page has: runtime config, English messages, default preferences (the
+ * shell's `Container` reads one) and the query client. */
+function TestProviders({ client, children }: { client: QueryClient; children: ReactNode }) {
+  return (
     <RuntimeConfigProvider config={TEST_RUNTIME_CONFIG}>
       <NextIntlClientProvider locale="en" messages={messages}>
-        <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+        <PreferencesProvider initialValues={PREFERENCE_DEFAULTS}>
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        </PreferencesProvider>
       </NextIntlClientProvider>
-    </RuntimeConfigProvider>,
-    options,
+    </RuntimeConfigProvider>
   );
+}
+
+/** Shared render wrapper: a retry-disabled QueryClient inside `TestProviders`. */
+export function renderWithProviders(ui: ReactElement, options?: RenderOptions) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<TestProviders client={queryClient}>{ui}</TestProviders>, options);
 }
 
 /** A fresh retry-disabled `QueryClient` and the provider tree (English messages) around it. */
 function createClientWrapper() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function Wrapper({ children }: { children: ReactNode }) {
-    return (
-      <RuntimeConfigProvider config={TEST_RUNTIME_CONFIG}>
-        <NextIntlClientProvider locale="en" messages={messages}>
-          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-        </NextIntlClientProvider>
-      </RuntimeConfigProvider>
-    );
+    return <TestProviders client={queryClient}>{children}</TestProviders>;
   }
   return { queryClient, Wrapper };
 }

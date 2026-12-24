@@ -4,7 +4,7 @@ import type userEvent from "@testing-library/user-event";
 
 import {
   asUser,
-  renderScreen,
+  openScreen,
   stubCertificates,
 } from "@/features/certificates/templates/__tests__/certificates-test-support";
 import { Services, type CertificateDocument, type CertificateDocumentRow } from "@/services";
@@ -61,12 +61,19 @@ export function stubDocuments(url = DOCUMENTS_URL) {
   fetchJob.mockResolvedValue(bulkJob());
 }
 
-/** The whole screen, once the list shows `rows`. */
-export async function openDocuments(rows: CertificateDocumentRow[] = [certificateDocumentRow()]) {
+/** The whole screen, once the list shows `rows`, with `openScreen`'s ways to read it all again. */
+export async function openDocumentsScreen(
+  rows: CertificateDocumentRow[] = [certificateDocumentRow()],
+) {
   fetchDocumentPage.mockResolvedValue(numberedPage(rows));
-  const user = await renderScreen(<DocumentsScreen />);
+  const opened = await openScreen(<DocumentsScreen />);
   if (rows[0]) await screen.findByText(rows[0].subject_name);
-  return user;
+  return opened;
+}
+
+/** `openDocumentsScreen` for a test that never refetches. */
+export async function openDocuments(rows?: CertificateDocumentRow[]) {
+  return (await openDocumentsScreen(rows)).user;
 }
 
 /** Opens a document's sheet from its row; the sheet, once it has loaded. */
