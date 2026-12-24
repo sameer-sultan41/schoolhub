@@ -45,6 +45,8 @@ export function toDocumentQueryParams(query: CertificateDocumentPageQuery): Quer
   return params as QueryParams;
 }
 
+const manualName = (key: string) => key.slice(CERTIFICATE_MANUAL_PREFIX.length);
+
 /** A field the office types; `name` is its input's path and the name the API gives its error. */
 export interface CertificateTypedField {
   name: string;
@@ -65,6 +67,17 @@ export function isPurposeRequired(mergeFields: MergeFields): boolean {
   );
 }
 
+/** The required fields the office types that `values` leaves blank, by the name of their input. */
+export function blankRequiredFields(
+  mergeFields: MergeFields,
+  { purpose, manual }: CertificateTypedValues,
+): string[] {
+  const blank = manualFields(mergeFields)
+    .filter(({ name, required }) => required && !manual[manualName(name)]?.trim())
+    .map(({ name }) => name);
+  return isPurposeRequired(mergeFields) && !purpose.trim() ? [...blank, "purpose"] : blank;
+}
+
 /** What a merge field is called: the template's label, or its key in words. */
 export function mergeFieldLabel(key: string, mergeFields: MergeFields): string {
   const label = (mergeFields ?? []).find((field) => field.key === key)?.label;
@@ -75,8 +88,6 @@ export function mergeFieldLabel(key: string, mergeFields: MergeFields): string {
 export function isTypedField(key: string): boolean {
   return isManualField(key) || key === CERTIFICATE_PURPOSE_FIELD;
 }
-
-const manualName = (key: string) => key.slice(CERTIFICATE_MANUAL_PREFIX.length);
 
 /** Each manual field's value from `values` (a document's `merge_data`), or blank. */
 export function toManualValues(

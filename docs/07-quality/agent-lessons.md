@@ -684,10 +684,11 @@
 - **Check.** When an edit form prefills ids that point at other records (classes, sections, campuses), compare them with the list the picker loads: show how many no longer resolve, drop them on any change, and send the field only when the user changed it (L72). Test it with a saved id missing from the mocked list: an unrelated edit's body omits the field, and a changed one carries only live ids.
 - **Again.** The admissions campaign form (PR #221) sent its whole body on every edit, so a campaign holding a deactivated target class refused even a seats-only change (422). For a form with many such fields, build the PATCH from `formState.dirtyFields` (read it during render: it is a proxy) and keep each saved id that no longer resolves visible, ticked, so it can be unticked (`buildCampaignUpdateInput`, `campaign-target-fields.tsx`).
 
-### L93. A page test mocks the shell's `Container`
+### L93. The shared test wrapper mounts every context the shell does
 
 - **Mistake.** The My notifications page test rendered `app/(app)/communication/preferences/page.tsx` through `renderWithProviders`, assuming the shell `Container`'s `usePreference` worked without a provider. It throws outside `<PreferencesProvider>`, which only the app shell mounts; CI's Jest job caught it (PR #211).
-- **Check.** A Jest test that renders a route's `page.tsx` mocks `@/app/(app)/shell/partials/common/container` to a plain wrapper, as `exams/[examId]/__tests__/page.test.tsx` does, or renders the feature component instead of the page.
+- **Mistake (again, certificates PR G).** `DocumentsScreen` renders `Container` itself, so rendering the feature component did not help: 90 tests in 6 suites failed on the missing provider, and one CI run told us nothing else.
+- **Check.** The render helpers in `apps/dashboard/src/test-utils.tsx` now mount `PreferencesProvider` with the defaults, so a new test needs no mock of `Container`. When a screen first uses a context the shell mounts, read what its hook does without a provider, and add the provider to `TestProviders` there, never per test file.
 
 ### L94. A provider's error text carries PII: mask it before storing
 
@@ -982,6 +983,8 @@
 
 - **Mistake.** The template editor filled its form once. A refetch brought a colleague's edit into the cache but not into the form, so the next save erased it and nothing told the user (certificates PR F review).
 - **Check.** Keep the `updated_at` the form was filled from. When a later one arrives, refill a form with nothing unsaved, and otherwise show a notice and let the user choose. Set the stored value from the user's own save, and compare with "later than", because an older read can arrive after the save. Test a clean form, a changed one and an own save.
+- **Mistake (again, certificates PR G).** The draft edit dialog filled its form once too. It also waited for `isFetchedAfterMount`, which is true after a refetch that failed, so it could open on an old cached copy.
+- **Check.** Reuse `useChangedElsewhere` (`features/certificates/shared/`). A form that must start from a fresh read waits for `isFetchedAfterMount && isSuccess`, then stays open when a later read fails (L170). Test the opening read failing over a cached copy.
 
 ### L172. A limit on each part does not limit the whole
 
@@ -997,6 +1000,16 @@
 
 - **Mistake.** Reassigning a step refused a preparer as the new approver but let a preparer choose the approver (certificates PR C review).
 - **Check.** For each separation-of-duties rule, list every action that changes the outcome (decide, reassign, cancel, edit the chain) and test the barred person as the actor and as the target.
+
+### L175. Work that outlives a dialog is followed from outside it
+
+- **Mistake.** The group preparation dialog said "You can close this", but it held the job's polling. Closing it stopped the watch, so the list never reloaded and the people left out could not be seen again (certificates PR G review).
+- **Check.** When a dialog may close before its job ends, the screen that opened it holds the watch and offers the result again (`bulk-prepare-run.tsx`). Test it: close the dialog, end the job, then assert the reload and the reopened result.
+
+### L176. Check a job's shared input before it starts
+
+- **Mistake.** `:bulk-generate` accepts blank required fields and answers 202, and the dialog left the check to the server, as the single form does. The job then failed once per person, each time for the same reason (certificates PR G review).
+- **Check.** For each async endpoint a form calls, read what the view checks before it answers 202. Whatever only the job checks, and is the same for every item, the form checks first. Test that nothing is sent.
 
 ## 4. Adding a lesson
 

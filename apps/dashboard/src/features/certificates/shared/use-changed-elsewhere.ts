@@ -2,36 +2,35 @@
 
 import { useEffect } from "react";
 
-import type { CertificateTemplate } from "@/services";
-
-interface ChangedElsewhereOptions {
-  template: CertificateTemplate | undefined;
-  /** The `updated_at` of the template the form holds. */
+interface ChangedElsewhereOptions<TSource extends { updated_at: string }> {
+  /** The record as last read. */
+  source: TSource | undefined;
+  /** The `updated_at` of the record the form holds. */
   filledAt: string | undefined;
   hasUnsavedChanges: boolean;
   /** Must be stable: the effect depends on it. */
-  fill: (source: CertificateTemplate) => void;
+  fill: (source: TSource) => void;
 }
 
 /**
  * Keeps an open draft in step with changes made elsewhere: a form with nothing unsaved takes them,
  * and one with unsaved changes is left alone. Returns whether the user has to choose.
  */
-export function useChangedElsewhere({
-  template,
+export function useChangedElsewhere<TSource extends { updated_at: string }>({
+  source,
   filledAt,
   hasUnsavedChanges,
   fill,
-}: ChangedElsewhereOptions): boolean {
+}: ChangedElsewhereOptions<TSource>): boolean {
   // Later, not just different: a read that began before the user's own save can arrive after it.
   const isBehind =
-    template !== undefined &&
+    source !== undefined &&
     filledAt !== undefined &&
-    Date.parse(template.updated_at) > Date.parse(filledAt);
+    Date.parse(source.updated_at) > Date.parse(filledAt);
 
   useEffect(() => {
-    if (template && isBehind && !hasUnsavedChanges) fill(template);
-  }, [template, isBehind, hasUnsavedChanges, fill]);
+    if (source && isBehind && !hasUnsavedChanges) fill(source);
+  }, [source, isBehind, hasUnsavedChanges, fill]);
 
   return isBehind && hasUnsavedChanges;
 }

@@ -1,5 +1,6 @@
 import { CERTIFICATE_DOCUMENT_STATUSES } from "../certificate-documents-constant";
 import {
+  blankRequiredFields,
   isBulkItemDone,
   isPurposeRequired,
   isTypedField,
@@ -16,6 +17,7 @@ import {
 } from "../certificate-documents-helper";
 import {
   createCertificateBulkSchema,
+  createCertificateDocumentSchema,
   type CertificateBulkFormValues,
   type CertificateDocumentFormValues,
 } from "../certificate-documents.schema";
@@ -103,6 +105,18 @@ describe("the typed fields", () => {
     });
   });
 
+  it("name each required one left blank, spaces included, but nothing the record holds", () => {
+    expect(blankRequiredFields(FIELDS, { purpose: " ", manual: { conduct: "  " } })).toEqual([
+      "manual.conduct",
+      "purpose",
+    ]);
+    expect(blankRequiredFields(FIELDS, { purpose: "", manual: {} })).toContain("manual.conduct");
+    expect(blankRequiredFields(FIELDS, { purpose: "Visa", manual: { conduct: "Good" } })).toEqual(
+      [],
+    );
+    expect(blankRequiredFields([], { purpose: "", manual: {} })).toEqual([]);
+  });
+
   it("go back under the API's keys, trimmed", () => {
     expect(toTypedValuesBody({ purpose: " Visa ", manual: { conduct: " Good " } })).toEqual({
       purpose: "Visa",
@@ -140,7 +154,7 @@ describe("toDocumentCreateBody", () => {
     });
   });
 
-  it("sends null for a person not chosen, for the API to refuse with the other blanks", () => {
+  it("sends null for a person not chosen", () => {
     expect(toDocumentCreateBody({ ...values, student_id: "" }, "student")).toEqual(
       expect.objectContaining({ student_id: null }),
     );
@@ -164,8 +178,43 @@ describe("toBulkGenerateBody", () => {
   });
 });
 
+const paths = (result: { error?: { issues: { path: PropertyKey[] }[] } }) =>
+  result.error?.issues.map((issue) => issue.path.join("."));
+
+describe("createCertificateDocumentSchema", () => {
+  const blank: CertificateDocumentFormValues = {
+    document_template_id: DOCUMENT_TEMPLATE.id,
+    student_id: "",
+    staff_id: "",
+    purpose: "",
+    manual: { conduct: "", remarks: "" },
+  };
+  const schemaFor = (subject_type: "student" | "staff" | "other") =>
+    createCertificateDocumentSchema({ required: "Required" }, [
+      { ...DOCUMENT_TEMPLATE, subject_type },
+    ]);
+
+  it.each([
+    ["student", ["student_id", "manual.conduct", "purpose"]],
+    ["staff", ["staff_id", "manual.conduct", "purpose"]],
+    ["other", ["manual.conduct", "purpose"]],
+  ] as const)("asks for all a template about %s needs at once", (subject, needed) => {
+    expect(paths(schemaFor(subject).safeParse(blank))).toEqual(needed);
+  });
+
+  it("asks only for a template until one is chosen", () => {
+    const result = schemaFor("student").safeParse({ ...blank, document_template_id: "" });
+    expect(paths(result)).toEqual(["document_template_id"]);
+  });
+});
+
 describe("createCertificateBulkSchema", () => {
-  const schema = createCertificateBulkSchema({ required: "Required" });
+  const schema = createCertificateBulkSchema({ required: "Required" }, []);
+
+  it("asks for every required value the template leaves to the office", () => {
+    const withTemplate = createCertificateBulkSchema({ required: "Required" }, [DOCUMENT_TEMPLATE]);
+    expect(paths(withTemplate.safeParse(bulkValues()))).toEqual(["manual.conduct", "purpose"]);
+  });
 
   it("asks for the group the target names, on its own input", () => {
     const result = schema.safeParse(bulkValues({ target: "staff_ids", staff_ids: [] }));

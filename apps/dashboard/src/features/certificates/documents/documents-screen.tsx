@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import { Container } from "@/app/(app)/shell/partials/common/container";
 import type { CertificateDocumentRow } from "@/services";
 import { BulkPrepareDialog } from "./bulk-prepare-dialog";
+import { BulkPrepareRun, type StartedBulkPrepare } from "./bulk-prepare-run";
 import { BulkSubmitDialog } from "./bulk-submit-dialog";
 import { DocumentActionDialog } from "./document-action-dialog";
 import type { DocumentAction, OnDocumentAction } from "./document-actions";
@@ -23,10 +24,12 @@ type OpenDialog =
       selectRows: (ids: readonly string[]) => void;
     };
 
-/** The prepared documents: the list, one document's sheet, and the dialogs both open. */
+/** The prepared documents: the list, one document's sheet, the dialogs both open, and the bulk
+ * preparations started here. */
 export function DocumentsScreen() {
   const [openedId, setOpenedId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const [runs, setRuns] = useState<StartedBulkPrepare[]>([]);
   const closeDialog = () => {
     setDialog(null);
   };
@@ -45,6 +48,19 @@ export function DocumentsScreen() {
             setDialog({ kind: "prepareMany" });
           }}
         />
+        {runs.length > 0 && (
+          <div className="space-y-3 pb-5">
+            {runs.map((run) => (
+              <BulkPrepareRun
+                key={run.jobId}
+                run={run}
+                onDismiss={() => {
+                  setRuns((current) => current.filter(({ jobId }) => jobId !== run.jobId));
+                }}
+              />
+            ))}
+          </div>
+        )}
       </Container>
       <Container>
         <DocumentsTable
@@ -71,7 +87,15 @@ export function DocumentsScreen() {
           }}
         />
       )}
-      {dialog?.kind === "prepareMany" && <BulkPrepareDialog onClose={closeDialog} />}
+      {dialog?.kind === "prepareMany" && (
+        <BulkPrepareDialog
+          onClose={closeDialog}
+          onStarted={(run) => {
+            closeDialog();
+            setRuns((current) => [...current, run]);
+          }}
+        />
+      )}
       {dialog?.kind === "action" && (
         <DocumentActionDialog
           action={dialog.action}

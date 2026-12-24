@@ -20,6 +20,7 @@ import {
   fetchDocumentPage,
   fetchTemplate,
   openDocuments,
+  openDocumentsScreen,
   openSheet,
   stubDocuments,
   submitDocument,
@@ -178,15 +179,15 @@ describe("cancelling", () => {
 describe("editing a draft", () => {
   async function openEdit(overrides: Partial<ReturnType<typeof certificateDocument>> = {}) {
     fetchDocument.mockResolvedValue(certificateDocument(overrides));
-    const user = await openDocuments();
+    const { user, refetchAll } = await openDocumentsScreen();
     await chooseRowAction(user, "Edit");
     await screen.findByLabelText(/^Conduct/);
-    return user;
+    return { user, refetchAll };
   }
 
   it("starts from the saved values and sends them all back", async () => {
     updateDocument.mockResolvedValue(certificateDocument());
-    const user = await openEdit();
+    const { user } = await openEdit();
     expect(screen.getByLabelText(/^Conduct/)).toHaveValue("Excellent");
 
     await user.type(screen.getByLabelText(/^Remarks/), "Prefect");
@@ -202,7 +203,7 @@ describe("editing a draft", () => {
   });
 
   it("marks each blank the office must fill, and says which are in the record", async () => {
-    const user = await openEdit({
+    const { user } = await openEdit({
       requested_in_portal: true,
       purpose: "",
       merge_data: { "student.full_name": "Ayesha Khan" },
@@ -219,7 +220,7 @@ describe("editing a draft", () => {
   it("shows every blank the server names at once, each on its input or at the top", async () => {
     updateDocument.mockRejectedValue(
       new ApiError({
-        code: "validation_error",
+        code: "domain_rule_violation",
         message: "The request could not be processed.",
         status: 422,
         url: "/generated-documents/1",
@@ -230,7 +231,11 @@ describe("editing a draft", () => {
         ],
       }),
     );
-    const user = await openEdit();
+    const { user } = await openEdit({
+      purpose: "",
+      merge_data: { "student.full_name": "Ayesha Khan" },
+      missing_fields: ["student.father_name", "manual.conduct", "document.purpose"],
+    });
 
     await user.click(button("Save"));
 
@@ -241,7 +246,7 @@ describe("editing a draft", () => {
 
   it("shows that somebody else submitted it first, and reloads the list", async () => {
     updateDocument.mockRejectedValue(refusal("status", "Only a draft can be edited."));
-    const user = await openEdit();
+    const { user } = await openEdit();
     const reads = fetchDocumentPage.mock.calls.length;
 
     await user.click(button("Save"));
@@ -250,6 +255,68 @@ describe("editing a draft", () => {
     await waitFor(() => {
       expect(fetchDocumentPage.mock.calls.length).toBeGreaterThan(reads);
     });
+  });
+
+  describe("that somebody else changed meanwhile", () => {
+    const NOTICE = /This draft was changed somewhere else after you opened it/;
+    const theirs = () =>
+      certificateDocument({
+        merge_data: { ...certificateDocument().merge_data, "manual.conduct": "Fair" },
+        updated_at: "2026-12-12T08:00:00Z",
+      });
+
+    it("takes the change into a form with nothing typed", async () => {
+      const { refetchAll } = await openEdit();
+
+      fetchDocument.mockResolvedValue(theirs());
+      await refetchAll();
+
+      await waitFor(() => {
+        expect(screen.getByLabelText(/^Conduct/)).toHaveValue("Fair");
+      });
+      expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+    });
+
+    it("leaves typed values alone until the user loads the change", async () => {
+      updateDocument.mockRejectedValue(refusal("status", "Only a draft can be edited."));
+      const { user } = await openEdit();
+      await user.type(screen.getByLabelText(/^Remarks/), "Prefect");
+      fetchDocument.mockResolvedValue(theirs());
+      await user.click(button("Save"));
+
+      expect(await screen.findByText(NOTICE)).toBeInTheDocument();
+      expect(screen.getByLabelText(/^Conduct/)).toHaveValue("Excellent");
+      expect(screen.getByLabelText(/^Remarks/)).toHaveValue("Prefect");
+      expect(screen.getByText("Only a draft can be edited.")).toBeInTheDocument();
+
+      await user.click(button("Load the changes"));
+
+      expect(screen.getByLabelText(/^Conduct/)).toHaveValue("Fair");
+      expect(screen.getByLabelText(/^Remarks/)).toHaveValue("");
+      expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+      expect(screen.queryByText("Only a draft can be edited.")).not.toBeInTheDocument();
+    });
+  });
+
+  it("doesn't open on the copy already read when reading it again fails", async () => {
+    const { user, sheet } = await openSheet();
+    fetchDocument.mockRejectedValue(new Error("offline"));
+
+    await user.click(sheet.getByRole("button", { name: "Edit" }));
+
+    const dialog = within(await screen.findByRole("dialog", { name: "Edit draft" }));
+    expect(await dialog.findByText("The document couldn't be loaded.")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Conduct/)).not.toBeInTheDocument();
+  });
+
+  it("keeps what was typed when a later read fails", async () => {
+    const { user, refetchAll } = await openEdit();
+    await user.type(screen.getByLabelText(/^Remarks/), "Prefect");
+
+    fetchDocument.mockRejectedValue(new Error("offline"));
+    await refetchAll();
+
+    expect(screen.getByLabelText(/^Remarks/)).toHaveValue("Prefect");
   });
 
   it.each([

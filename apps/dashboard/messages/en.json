@@ -6645,6 +6645,10 @@
     }
   },
   "certificates": {
+    "changedElsewhere": {
+      "notice": "This draft was changed somewhere else after you opened it. Saving replaces those changes. Loading them drops yours.",
+      "load": "Load the changes"
+    },
     "nav": {
       "label": "Certificates sections",
       "documents": "Documents",
@@ -6824,6 +6828,10 @@
         "running": "Preparing drafts: {progress}% done.",
         "progressLabel": "Drafts prepared",
         "canClose": "You can close this. The drafts will still be prepared.",
+        "background": "Drafts are being prepared for a group.",
+        "showProgress": "Show progress",
+        "showResult": "Show result",
+        "dismiss": "Dismiss",
         "stalled": "This is taking longer than usual. It may still be running.",
         "checkAgain": "Check again",
         "pollRefused": "The progress can't be shown. Check the list for the new drafts.",
@@ -6896,10 +6904,6 @@
       "identityFixed": "The code, category, subject and language can't change once a template is created.",
       "unsavedNote": "Save your changes before you preview, activate or deactivate this draft.",
       "readOnlyNote": "Only a draft can be edited, so a change needs a new version.",
-      "changedElsewhere": {
-        "notice": "This draft was changed somewhere else after you opened it. Saving replaces those changes. Loading them drops yours.",
-        "load": "Load the changes"
-      },
       "created": "Draft created.",
       "saved": "Draft saved.",
       "versionStarted": "Version {version} is ready to edit.",

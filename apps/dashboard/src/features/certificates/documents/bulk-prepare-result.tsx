@@ -9,9 +9,9 @@ import { FailureItem, FailureList } from "@/features/certificates/shared/failure
 import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import { toBulkGenerateResult } from "@/services/modules/certificate-documents/certificate-documents-helper";
-import type { BackgroundJobRecord } from "@/services/modules/jobs/jobs-service";
 import { STAFF_QUERY_MODULE } from "@/services/modules/staff/staff-constant";
 import { STUDENTS_QUERY_MODULE } from "@/services/modules/students/students-constant";
+import type { BulkPrepareWatch } from "./use-bulk-prepare-watch";
 
 /** Each name not already known is one request, so only this many are shown at a time. */
 const FAILURES_SHOWN = 20;
@@ -19,11 +19,7 @@ const FAILURES_SHOWN = 20;
 export type BulkSubject = "student" | "staff";
 
 export interface BulkPrepareResultProps {
-  endedJob: BackgroundJobRecord | undefined;
-  progress: number;
-  isStalled: boolean;
-  isPollRefused: boolean;
-  onResume: () => void;
+  watch: BulkPrepareWatch;
   subject: BulkSubject;
   /** The names already known, by id: the people picked one by one. */
   names: ReadonlyMap<string, string>;
@@ -31,11 +27,7 @@ export interface BulkPrepareResultProps {
 
 /** A bulk preparation's progress, then how many drafts it made and whom it left out, and why. */
 export function BulkPrepareResult({
-  endedJob,
-  progress,
-  isStalled,
-  isPollRefused,
-  onResume,
+  watch: { endedJob, progress, isStalled, isPollRefused, resume },
   subject,
   names,
 }: BulkPrepareResultProps) {
@@ -94,7 +86,7 @@ export function BulkPrepareResult({
       <div role="status" className="space-y-3 text-sm">
         <p>{t(isPollRefused ? "pollRefused" : "stalled")}</p>
         {isStalled && (
-          <Button type="button" variant="outline" onClick={onResume}>
+          <Button type="button" variant="outline" onClick={resume}>
             {t("checkAgain")}
           </Button>
         )}

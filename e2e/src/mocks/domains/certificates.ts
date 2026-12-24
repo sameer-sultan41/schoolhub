@@ -12,7 +12,7 @@ export type CertificateSettingsRecord = ApiSchemas["CertificateSettings"];
 export type CertificateDraftRecord = ApiSchemas["TemplateDraft"];
 
 const STUDENT_NAME = {
-  key: "student.name",
+  key: "student.full_name",
   label: "Student name",
   source: "record",
   required: true,
@@ -21,8 +21,13 @@ const STUDENT_NAME = {
 
 /** `GET /certificate-merge-fields`: every record field a template may print. */
 const MERGE_FIELDS: ApiSchemas["CertificateMergeField"][] = [
-  { key: "student.name", label: "Student name", subject_type: "student", sample: "Ayesha Khan" },
-  { key: "school.name", label: "School name", subject_type: null, sample: "City School" },
+  {
+    key: "student.full_name",
+    label: "Student name",
+    subject_type: "student",
+    sample: "Ayesha Khan",
+  },
+  { key: "tenant.name", label: "School name", subject_type: null, sample: "City School" },
 ];
 
 const PDF_PREVIEW = "%PDF-1.4 e2e certificate preview";
@@ -37,7 +42,7 @@ export function buildCertificateTemplate(
     code: "character",
     category: "character_certificate",
     subject_type: "student",
-    body_html: "<p>{{student.name}} is of good character.</p>",
+    body_html: "<p>{{student.full_name}} is of good character.</p>",
     merge_fields: [STUDENT_NAME],
     paper_size: "A4",
     orientation: "portrait",
@@ -68,7 +73,7 @@ export function buildCertificateDraft(
   overrides: Partial<CertificateDraftRecord> = {},
 ): CertificateDraftRecord {
   return {
-    body_html: "<p>We found {{student.name}} honest and polite.</p>",
+    body_html: "<p>We found {{student.full_name}} honest and polite.</p>",
     merge_fields: [STUDENT_NAME],
     model: "claude-test",
     prompt_version: "1",
