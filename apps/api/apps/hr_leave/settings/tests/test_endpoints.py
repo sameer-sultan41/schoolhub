@@ -334,7 +334,7 @@ class RoleTests(HrAPITestCase):
 
     def test_hr_staff_cannot_change_the_leave_year_with_a_form_body(self) -> None:
         """A form body has no `leave_year` key, yet a nested serializer could parse one: the
-        route takes JSON only, and the check reads validated data (L132)."""
+        route takes JSON only, and the check reads validated data (L141)."""
         response = self.client_as("hr_staff").patch(
             SETTINGS,
             "leave_year.basis=fiscal&leave_year.start_month=1",
@@ -418,7 +418,7 @@ class ModuleGateTests(HrAPITestCase):
     def test_the_guard_reads_the_target_school_whatever_is_bound(self) -> None:
         """Callers differ: `set_override` binds the target school, but `remove_override` and the
         plan change path (`plan_change_refusal`) call the guard unbound. The HR override is
-        RLS-protected, so the guard binds the school it asks about itself (L130); do not remove
+        RLS-protected, so the guard binds the school it asks about itself (L139); do not remove
         that binding as redundant. It hands back the caller's binding unchanged."""
         other = TenantFactory()
         invalidate_feature_cache()

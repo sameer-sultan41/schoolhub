@@ -116,7 +116,7 @@ def visible_kinds(user, staff: Staff) -> frozenset[str]:
     Qualification and document events need `module.staff` on and that record's own view key
     for this staff member; with the module off, its endpoints answer 403 `module_disabled`.
     Call it with the staff member's tenant bound (a request, or `tenant_atomic`), since the
-    flag's override is read under RLS (L130).
+    flag's override is read under RLS (L139).
     """
     kinds = set(KINDS)
     staff_on = is_feature_enabled(STAFF_FEATURE, tenant_id=staff.tenant_id)
