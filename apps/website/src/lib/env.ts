@@ -26,6 +26,13 @@ const envSchema = z.object({
   /** ISR safety net; publish webhooks do the real invalidation. */
   CONTENT_REVALIDATE_SECONDS: z.coerce.number().int().positive().default(300),
   REVALIDATE_WEBHOOK_SECRET: z.string().min(1).optional(),
+  /**
+   * The Cloudflare Turnstile widget's site key (ADR-0041): a public value, registered for the
+   * platform apex, passed to the admissions forms as a prop. Empty is the fake mode for dev, CI
+   * and the live E2E lane: the widget then emits `pass:<action>@<host>`, which only the API's
+   * fake verifier accepts, so a production renderer without a key fails closed.
+   */
+  TURNSTILE_SITE_KEY: z.string().trim().default(""),
 });
 
 const parsed = envSchema.safeParse({
@@ -35,6 +42,7 @@ const parsed = envSchema.safeParse({
   API_PUBLIC_ORIGIN: process.env.API_PUBLIC_ORIGIN,
   CONTENT_REVALIDATE_SECONDS: process.env.CONTENT_REVALIDATE_SECONDS,
   REVALIDATE_WEBHOOK_SECRET: process.env.REVALIDATE_WEBHOOK_SECRET,
+  TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY,
 });
 
 if (!parsed.success) {

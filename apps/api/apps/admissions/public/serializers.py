@@ -162,6 +162,7 @@ class PublicApplicationStatusSerializer(serializers.Serializer):
     form_data = serializers.JSONField()
     required_documents = serializers.ListField(child=serializers.CharField())
     documents = PublicDocumentSerializer(many=True)
+    can_upload = serializers.BooleanField(help_text="Whether this status still takes uploads.")
     next_interview = PublicInterviewSerializer(allow_null=True)
     decision = PublicDecisionSerializer(allow_null=True)
 

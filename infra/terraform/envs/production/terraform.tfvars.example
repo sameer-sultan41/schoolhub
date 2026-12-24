@@ -102,6 +102,10 @@ website_revalidate_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:s
 # Source: Cloudflare dashboard -> Turnstile -> the widget's secret key.
 turnstile_secret_key_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:schoolhub-production/turnstile/secret-key-AbCdEf"
 
+# The same widget's public site key, shown in the website's admissions forms. Not a secret.
+# Source: Cloudflare dashboard -> Turnstile -> the widget's site key.
+turnstile_site_key = "0x4-example-key"
+
 # Sentry DSN for the production project. Required — errors here page someone.
 sentry_dsn_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:schoolhub-production/sentry/dsn-AbCdEf"
 

@@ -18971,6 +18971,8 @@ export interface components {
             form_data: unknown;
             required_documents: string[];
             documents: components["schemas"]["PublicDocument"][];
+            /** @description Whether this status still takes uploads. */
+            can_upload: boolean;
             next_interview: components["schemas"]["PublicInterview"] | null;
             decision: components["schemas"]["PublicDecision"] | null;
             class: components["schemas"]["PublicCampaignClass"];
@@ -20058,6 +20060,7 @@ export interface components {
          *     * `teachers_grid` - Teachers
          *     * `classes_list` - Classes
          *     * `admissions_cta` - Admissions call to action
+         *     * `application_form` - Application form
          *     * `events_list` - Events
          *     * `news_list` - News
          *     * `notice_board` - Notice board
@@ -20067,7 +20070,7 @@ export interface components {
          *     * `faq` - FAQ
          * @enum {string}
          */
-        SectionTypeEnum: "hero" | "about_school" | "principal_message" | "departments_grid" | "teachers_grid" | "classes_list" | "admissions_cta" | "events_list" | "news_list" | "notice_board" | "gallery" | "contact_form" | "rich_text" | "faq";
+        SectionTypeEnum: "hero" | "about_school" | "principal_message" | "departments_grid" | "teachers_grid" | "classes_list" | "admissions_cta" | "application_form" | "events_list" | "news_list" | "notice_board" | "gallery" | "contact_form" | "rich_text" | "faq";
         /**
          * @description The body of `POST /exams/{id}:send-results-back` (§7.1).
          *

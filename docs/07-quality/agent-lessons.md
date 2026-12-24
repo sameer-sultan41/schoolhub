@@ -803,6 +803,10 @@
   `scope_reaches_campus`, as `leave_requests.services.hr_recipients`), never by role slug.
   Test that a campus-A-scoped holder is not told about a campus-B record and an `all` holder is.
 
+### L159. A form that PATCHes sends every field it shows, blanks included
+
+- **Mistake.** Admissions PR E's application form left a blank email and gender out of the body (`...(email ? { guardian_email: email } : {})`). The draft is saved with a partial PATCH, so clearing a field kept the old value. The campaign select also stayed editable after the draft existed, though only the create sends `campaign_id` (automated review, PR #226).
+- **Check.** For each optional field a PATCH form renders, write a test that restores a value, clears it, saves, and asserts the body carries `""`. Lock or hide every control whose field the PATCH serializer does not accept.
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
