@@ -33,7 +33,9 @@ export function Decision({
   const confirmed = decision.offer_confirmed_at != null;
   const expiresAt = decision.offer_expires_at;
   const expired = expiresAt != null && new Date(expiresAt).getTime() <= now;
-  const open = decision.outcome === "accepted" && !confirmed && !expired;
+  // A withdrawn or lapsed application keeps its approved decision; only an accepted one can confirm.
+  const open =
+    decision.outcome === "accepted" && application.status === "accepted" && !confirmed && !expired;
 
   async function confirm() {
     setBusy(true);

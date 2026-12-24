@@ -11,11 +11,12 @@ import {
   type PublicApplicationCreate,
 } from "@/lib/public-api";
 import { COPY } from "@/themes/default/copy";
+import { FieldShell } from "@/components/form-field";
 import { Turnstile, type TurnstileHandle } from "@/components/turnstile";
 import { type Answers, checkAnswers, parseFormFields } from "./answers";
 import { Confirmation } from "./confirmation";
 import { CoreFields } from "./core-fields";
-import { DynamicField, FieldShell, SelectControl } from "./fields";
+import { DynamicField, SelectControl } from "./fields";
 import { type RestoredDraft, useApplicationDraft } from "./use-application-draft";
 
 const CORE_REQUIRED = [
@@ -77,11 +78,21 @@ export function ApplicationForm({
   const idempotencyKey = useRef<string | null>(null);
 
   const api = useCallback(() => admissionsApi(apiOrigin, tenantSlug), [apiOrigin, tenantSlug]);
-  const restore = useCallback((draft: RestoredDraft) => {
-    setChosen(draft.campaignId);
-    setValues(draft.values);
-    setAnswers(draft.answers);
-  }, []);
+  // Set when the tab's saved draft belongs to a campaign that is no longer open.
+  const [draftClosed, setDraftClosed] = useState(false);
+  const restore = useCallback(
+    (draft: RestoredDraft) => {
+      if (!campaigns.some((item) => item.id === draft.campaignId)) {
+        setDraftClosed(true);
+        return false;
+      }
+      setChosen(draft.campaignId);
+      setValues(draft.values);
+      setAnswers(draft.answers);
+      return true;
+    },
+    [campaigns],
+  );
   const [draftToken, setDraftToken] = useApplicationDraft({
     api,
     tenantSlug,
@@ -131,16 +142,15 @@ export function ApplicationForm({
       setFormError(ERRORS.answersTooLarge);
       return null;
     }
-    const email = values.guardian_email?.trim();
-    const gender = values.applicant_gender;
+    // Optional fields go as "" when blank, so a PATCH clears a value the parent removed.
     return {
       body: {
         applicant_name: (values.applicant_name ?? "").trim(),
         applicant_dob: values.applicant_dob ?? "",
-        ...(gender ? { applicant_gender: gender } : {}),
+        applicant_gender: values.applicant_gender ?? "",
         guardian_name: (values.guardian_name ?? "").trim(),
         guardian_phone: (values.guardian_phone ?? "").trim(),
-        ...(email ? { guardian_email: email } : {}),
+        guardian_email: (values.guardian_email ?? "").trim(),
         class_id: values.class_id ?? "",
         form_data: checked.formData,
       },
@@ -194,6 +204,7 @@ export function ApplicationForm({
         }
         storeApplicationToken(tenantSlug, issued.token);
         setDraftToken(issued.token);
+        setDraftClosed(false);
         setPhase({ name: "editing", busy: "none", notice: "saved" });
         return;
       }
@@ -244,8 +255,17 @@ export function ApplicationForm({
       }}
       className="space-y-6"
     >
+      {draftClosed ? (
+        <Alert variant="info" role="status">
+          <AlertDescription>{copy.draftCampaignClosed}</AlertDescription>
+        </Alert>
+      ) : null}
       {!campaignId && campaigns.length > 1 ? (
-        <FieldShell id="apply-campaign" label={copy.campaign}>
+        <FieldShell
+          id="apply-campaign"
+          label={copy.campaign}
+          {...(draftToken ? { hint: copy.campaignLocked } : {})}
+        >
           {(aria) => (
             <SelectControl
               id="apply-campaign"
@@ -253,6 +273,8 @@ export function ApplicationForm({
               placeholder={copy.chooseCampaign}
               options={campaigns.map((item) => ({ value: item.id, label: item.name }))}
               onChange={setChosen}
+              // A saved draft stays in its campaign: only a create carries campaign_id.
+              disabled={draftToken != null}
               {...aria}
             />
           )}

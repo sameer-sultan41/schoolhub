@@ -56,8 +56,11 @@ export function useApplicationDraft({
   api: () => AdmissionsApi;
   tenantSlug: string;
   ready: boolean;
-  /** Must be stable (a `useCallback`), or the draft is read again on every render. */
-  onRestore: (draft: RestoredDraft) => void;
+  /**
+   * Returns false to refuse the draft (its campaign has closed); the token is then cleared.
+   * Must be stable (a `useCallback`), or the draft is read again on every render.
+   */
+  onRestore: (draft: RestoredDraft) => boolean;
 }) {
   const [token, setToken] = useState<string | null>(null);
 
@@ -76,8 +79,11 @@ export function useApplicationDraft({
           clearApplicationToken(tenantSlug);
           return;
         }
+        if (!onRestore(toRestored(draft))) {
+          clearApplicationToken(tenantSlug);
+          return;
+        }
         setToken(draftToken);
-        onRestore(toRestored(draft));
       } catch (error) {
         // Only the API's "no such application" ends the token; a throttle or a dropped
         // connection leaves it for the next visit.

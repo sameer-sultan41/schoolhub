@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AdmissionEnquiryForm } from "../admission-enquiry-form";
-import { fetchReply, lastRequest } from "./fetch-helpers";
+import { fetchError, fetchReply, lastRequest } from "./fetch-helpers";
 
 const mockFetch = jest.fn();
 
@@ -60,5 +60,46 @@ describe("AdmissionEnquiryForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "We could not send this. Please try again in a moment.",
     );
+  });
+
+  it("shows the API's field errors beside their inputs", async () => {
+    mockFetch.mockResolvedValue(
+      fetchError(400, "validation_error", [{ field: "email", issue: "Enter a valid email." }]),
+    );
+    render(<AdmissionEnquiryForm apiOrigin="" siteKey="" tenantSlug="cityschool" />);
+
+    fill();
+    const submit = screen.getByRole("button", { name: "Send enquiry" });
+    await waitFor(() => {
+      expect(submit).toBeEnabled();
+    });
+    fireEvent.click(submit);
+
+    expect(await screen.findByText("Enter a valid email.")).toBeVisible();
+    expect(screen.getByLabelText("Email (optional)")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("puts an error with no input of its own in the alert", async () => {
+    mockFetch.mockResolvedValue(
+      fetchError(400, "validation_error", [
+        { field: "campaign", issue: "This campaign is closed." },
+      ]),
+    );
+    render(<AdmissionEnquiryForm apiOrigin="" siteKey="" tenantSlug="cityschool" />);
+
+    fill();
+    const submit = screen.getByRole("button", { name: "Send enquiry" });
+    await waitFor(() => {
+      expect(submit).toBeEnabled();
+    });
+    fireEvent.click(submit);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This campaign is closed.");
+  });
+
+  it("caps the email at the API's 160 characters", () => {
+    render(<AdmissionEnquiryForm apiOrigin="" siteKey="" tenantSlug="cityschool" />);
+    expect(screen.getByLabelText("Email (optional)")).toHaveAttribute("maxLength", "160");
   });
 });

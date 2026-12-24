@@ -570,6 +570,17 @@ describe("the offer", () => {
     expect(request.headers.get("Idempotency-Key")).toBeTruthy();
   });
 
+  it("hides the confirm button when the application is no longer accepted", async () => {
+    visit("#t=tok");
+    // A withdrawn application keeps its approved "accepted" decision.
+    mockFetch.mockResolvedValueOnce(fetchReply({ ...offer(DAY), status: "withdrawn" }));
+
+    renderTrack();
+
+    await screen.findByText("APP-2027-0001");
+    expect(screen.queryByRole("button", { name: "Confirm your place" })).toBeNull();
+  });
+
   it("hides the confirm button once the offer has expired", async () => {
     visit("#t=tok");
     mockFetch.mockResolvedValueOnce(fetchReply(offer(-DAY)));

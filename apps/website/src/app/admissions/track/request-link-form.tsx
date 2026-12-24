@@ -3,13 +3,13 @@
 import { Alert, AlertDescription, Button, Input, Label } from "@schoolhub/ui";
 import { useRef, useState } from "react";
 import { Turnstile, type TurnstileHandle } from "@/components/turnstile";
+import { EMAIL_MAX } from "@/lib/admissions-limits";
 import type { AdmissionsApi } from "@/lib/public-api";
 import { COPY } from "@/themes/default/copy";
 
 const copy = COPY.admissions.track;
 // The API's own caps (`PublicRequestLinkSerializer`).
 const APPLICATION_NO_MAX = 30;
-const EMAIL_MAX = 160;
 
 /**
  * "Email me my link". The answer is the same whatever happened (a match, no match, a throttle, a

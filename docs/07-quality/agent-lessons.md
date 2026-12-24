@@ -739,6 +739,11 @@
 - **Mistake.** Admissions PR F replaced the lead queue's own overdue rule with the server's `is_follow_up_due`, but every Jest and e2e fixture paired a past date with `true` and a future date with `false`, so a client still recomputing from the date passed them all (final review, PR #221).
 - **Check.** For each server-derived field a client renders, give the test one row where the source says yes and the flag says no, and one the other way round (a future date with `true`, a past date with `false`). Then name the change that fails it: replacing the flag with the client's own computation.
 
+### L159. A form that PATCHes sends every field it shows, blanks included
+
+- **Mistake.** Admissions PR E's application form left a blank email and gender out of the body (`...(email ? { guardian_email: email } : {})`). The draft is saved with a partial PATCH, so clearing a field kept the old value. The campaign select also stayed editable after the draft existed, though only the create sends `campaign_id` (automated review, PR #226).
+- **Check.** For each optional field a PATCH form renders, write a test that restores a value, clears it, saves, and asserts the body carries `""`. Lock or hide every control whose field the PATCH serializer does not accept.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

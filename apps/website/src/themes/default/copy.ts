@@ -73,6 +73,10 @@ export const COPY = {
       loading: "Loading the application form",
       campaign: "Admission campaign",
       chooseCampaign: "Choose a campaign",
+      campaignLocked:
+        "Your saved draft belongs to this campaign. To apply to another one, open the application page in a new browser window.",
+      draftCampaignClosed:
+        "The campaign your saved draft was for has closed, so you are starting a new application.",
       applicantSection: "Applicant",
       guardianSection: "Parent or guardian",
       moreSection: "More about the applicant",

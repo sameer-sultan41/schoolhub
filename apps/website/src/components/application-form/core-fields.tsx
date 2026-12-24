@@ -1,17 +1,11 @@
 import { Input } from "@schoolhub/ui";
+import { EMAIL_MAX, NAME_MAX, PHONE_MAX } from "@/lib/admissions-limits";
 import { COPY } from "@/themes/default/copy";
-import { FieldShell, SelectControl } from "./fields";
+import { errorProp, FieldShell } from "@/components/form-field";
+import { SelectControl } from "./fields";
 
-const NAME_MAX = 150;
-const PHONE_MAX = 30;
-const EMAIL_MAX = 254;
 const GENDERS = ["male", "female", "other", "unspecified"] as const;
 const copy = COPY.admissions.apply;
-
-/** `error` only when there is one, so the optional prop stays absent (exactOptionalPropertyTypes). */
-function errorProp(error: string | undefined): { error?: string } {
-  return error ? { error } : {};
-}
 
 /** The applicant and guardian sections every application carries, whatever the campaign's own form adds. */
 export function CoreFields({

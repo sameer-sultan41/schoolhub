@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { fetchError, fetchReply, lastRequest } from "../../__tests__/fetch-helpers";
 import {
   CAMPAIGN,
@@ -170,5 +170,66 @@ describe("ApplicationForm, the CAPTCHA after a failure", () => {
 
     await screen.findByRole("alert");
     expect(widget.reset).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ApplicationForm, a draft and its campaign", () => {
+  const OTHER = { ...CAMPAIGN, id: "44444444-4444-4444-8444-444444444444", name: "2028 intake" };
+
+  it("locks the campaign choice once a draft exists, since a PATCH cannot move it", async () => {
+    mockFetch
+      .mockResolvedValueOnce(fetchReply([CAMPAIGN, OTHER]))
+      .mockResolvedValueOnce(fetchReply(DRAFT));
+    renderForm();
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Applicant's full name")).toHaveValue("Zain Ali");
+    });
+    const select = screen.getByLabelText("Admission campaign");
+    expect(select).toHaveValue(CAMPAIGN.id);
+    expect(select).toBeDisabled();
+  });
+
+  it("leaves the campaign choice open while there is no draft", async () => {
+    window.sessionStorage.clear();
+    mockFetch.mockResolvedValueOnce(fetchReply([CAMPAIGN, OTHER]));
+    renderForm();
+
+    expect(await screen.findByLabelText("Admission campaign")).toBeEnabled();
+  });
+
+  it("drops a draft whose campaign has closed and says why", async () => {
+    queue(fetchReply({ ...DRAFT, campaign: { id: OTHER.id, name: OTHER.name } }));
+    renderForm();
+
+    expect(
+      await screen.findByText(
+        "The campaign your saved draft was for has closed, so you are starting a new application.",
+      ),
+    ).toBeVisible();
+    expect(window.sessionStorage.getItem(TOKEN_KEY)).toBeNull();
+    // The one open campaign is chosen and the form is blank, not the closed draft's values.
+    expect(screen.getByLabelText("Applicant's full name")).toHaveValue("");
+  });
+
+  it("sends a cleared email and gender as blanks, so the PATCH removes them", async () => {
+    queue(
+      fetchReply({ ...DRAFT, guardian_email: "ali@example.test", applicant_gender: "male" }),
+      fetchReply(DRAFT),
+      fetchReply({ ...DRAFT, status: "submitted" }),
+    );
+    renderForm();
+    await waitFor(() => {
+      expect(screen.getByLabelText("Email (optional)")).toHaveValue("ali@example.test");
+    });
+
+    fireEvent.change(screen.getByLabelText("Email (optional)"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Gender (optional)"), { target: { value: "" } });
+    await submit();
+
+    await screen.findByText("Your application number is APP-1.");
+    const patch = lastRequest(mockFetch, 2);
+    expect(patch.method).toBe("PATCH");
+    expect(patch.body).toMatchObject({ guardian_email: "", applicant_gender: "" });
   });
 });

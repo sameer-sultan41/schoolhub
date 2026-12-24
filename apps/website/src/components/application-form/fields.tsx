@@ -1,48 +1,10 @@
-import { Input, Label, Textarea } from "@schoolhub/ui";
+import { Input, Textarea } from "@schoolhub/ui";
 import type { FormSchemaField } from "@schoolhub/types";
-import type { ReactNode } from "react";
+import { FieldShell } from "@/components/form-field";
 import type { Answers } from "./answers";
 
 const CONTROL_CLASS =
   "flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
-/** A label, its control, an optional hint and the error that applies, wired for assistive technology. */
-export function FieldShell({
-  id,
-  label,
-  hint,
-  error,
-  children,
-}: {
-  id: string;
-  label: string;
-  hint?: string;
-  error?: string;
-  children: (aria: { "aria-describedby"?: string; "aria-invalid"?: true }) => ReactNode;
-}) {
-  const described = [hint ? `${id}-hint` : null, error ? `${id}-error` : null]
-    .filter(Boolean)
-    .join(" ");
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      {children({
-        ...(described ? { "aria-describedby": described } : {}),
-        ...(error ? { "aria-invalid": true as const } : {}),
-      })}
-      {hint ? (
-        <p id={`${id}-hint`} className="text-sm text-muted-foreground">
-          {hint}
-        </p>
-      ) : null}
-      {error ? (
-        <p id={`${id}-error`} className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
-}
 
 export interface SelectOption {
   value: string;
@@ -56,6 +18,7 @@ export function SelectControl({
   options,
   placeholder,
   onChange,
+  disabled,
   ...aria
 }: {
   id: string;
@@ -63,6 +26,7 @@ export function SelectControl({
   options: SelectOption[];
   placeholder: string;
   onChange: (value: string) => void;
+  disabled?: boolean;
   "aria-describedby"?: string;
   "aria-invalid"?: true;
 }) {
@@ -70,6 +34,7 @@ export function SelectControl({
     <select
       id={id}
       value={value}
+      disabled={disabled}
       className={CONTROL_CLASS}
       onChange={(event) => {
         onChange(event.target.value);
