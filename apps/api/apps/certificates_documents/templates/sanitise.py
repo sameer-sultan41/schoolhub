@@ -9,6 +9,7 @@ import nh3
 from core.api.exceptions import DomainRuleViolation
 
 MAX_CELL_SPAN = 50
+MAX_TABLE_COLUMNS = 50
 # Formatted text in a list in a table cell is about 10 deep. The PDF renderer is recursive.
 MAX_NESTING_DEPTH = 30
 
@@ -20,6 +21,8 @@ _TAGS = {
 # The allowed tags that have no end tag, so they hold nothing.
 _VOID_TAGS = frozenset({"br", "hr", "col"})
 _SPANS = {"colspan", "rowspan"}
+_CELLS = {"td", "th"}
+_ROW_GROUPS = {"thead", "tbody", "tfoot"}
 _SIDES = ("top", "right", "bottom", "left")
 
 # nh3 filters by property name, not value. Nothing that can load a URL (`background*`,
@@ -76,6 +79,47 @@ class _Nesting(HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         if tag not in _VOID_TAGS:
             self.depth -= 1
+
+
+class _TableWidths(HTMLParser):
+    """Refuses a table that is too wide. Give it cleaned HTML, where every row is closed.
+
+    The PDF renderer allocates every row at the width of the widest one, so a wide row in a long
+    table takes gigabytes.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        # Per open table: (rows left, columns) of each cell that reaches the current row.
+        self._tables: list[list[tuple[int, int]]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "table":
+            self._tables.append([])
+        elif not self._tables:
+            return
+        elif tag in _ROW_GROUPS:
+            self._tables[-1] = []  # a cell cannot span into the next group
+        elif tag == "tr":
+            self._tables[-1] = [(left - 1, width) for left, width in self._tables[-1] if left > 1]
+        elif tag in _CELLS:
+            spans = dict(attrs)
+            cells = self._tables[-1]
+            cells.append((int(spans.get("rowspan") or 1), int(spans.get("colspan") or 1)))
+            if sum(width for _, width in cells) > MAX_TABLE_COLUMNS:
+                raise DomainRuleViolation(
+                    {"body_html": f"A table can have {MAX_TABLE_COLUMNS} columns at most."}
+                )
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "table" and self._tables:
+            self._tables.pop()
+
+
+def assert_tables_are_narrow(cleaned_body: str) -> None:
+    parser = _TableWidths()
+    parser.feed(cleaned_body)
+    parser.close()
 
 
 def assert_nesting_is_shallow(cleaned_body: str) -> None:

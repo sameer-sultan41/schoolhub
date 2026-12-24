@@ -130,11 +130,12 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 
 ## 11. Validations
 
-- Template body: disallowed markup is removed on save, and tags nested more than 30 deep are refused. A placeholder inside a tag is refused, and so is one that is not declared; the error names them. A declared field must be in the catalogue for the template's subject, or be a `manual.<slug>` field with a label.
+- Template body: disallowed markup is removed on save, and tags nested more than 30 deep are refused. So is a table wider than 50 columns, spans included. A placeholder inside a tag is refused, and so is one that is not declared; the error names them. A declared field must be in the catalogue for the template's subject, or be a `manual.<slug>` field with a label.
 - Template category and subject must match: bonafide, transfer and character certificates are about a student, the staff letters about a staff member, `custom` about either or neither. Code, language, category and subject cannot change after creation.
 - `requires_approval = false` is accepted for bonafide only. `one_per_session` and `requestable_in_portal` are for student templates only, and `one_per_session` is always on for transfer certificates.
 - An approval chain has 1 to 5 steps. A `reports_to` step is accepted on staff templates only.
 - A template code and language can be created once; a change to it is a new version. The code can be used again when every version is out of use.
+- The languages of one code share a category, a subject and the one-per-session rule, so a second language cannot give a student a second certificate. It is checked when a template is created, against drafts and active versions, and again at activation, against active ones. To change the rule, take the other language out of use first.
 - A signature image belongs to a signatory with a fixed name, and must be the caller's own ready `certificates.signature` upload. A signatory filled with the approver's name has no stored signature.
 - Template merge fields must all resolve; unresolved required fields block generation with a field-level error.
 - Transfer certificate: student must have no outstanding fee dues (cross-module check against fees-finance) and enrollment status must be `withdrawn`/`transferred` per student-management *(dues check configurable per tenant)*.

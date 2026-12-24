@@ -2,7 +2,7 @@
 
 Only a draft can be edited. `new_version` copies any other version into a draft, and
 `activate_template` supersedes the active version of the same code and locale (decision 22).
-Every write locks the whole family, the versions of one code and locale, before it reads them.
+Every write locks every version of the code, in all its languages, before it reads them.
 """
 
 from __future__ import annotations
@@ -27,7 +27,11 @@ from apps.certificates_documents.models import (
     TemplateStatus,
 )
 from apps.certificates_documents.rendering.layout import NameSource
-from apps.certificates_documents.templates.sanitise import assert_nesting_is_shallow, clean_body
+from apps.certificates_documents.templates.sanitise import (
+    assert_nesting_is_shallow,
+    assert_tables_are_narrow,
+    clean_body,
+)
 from apps.certificates_documents.templates.serial_format import assert_serial_format_is_valid
 from apps.certificates_documents.uploads import SIGNATURE
 from core.api.exceptions import DomainRuleViolation
@@ -52,6 +56,8 @@ CATEGORY_SUBJECTS = {
 
 # What makes versions one family, and what a family is about: fixed once created.
 IDENTITY_FIELDS = ("code", "locale", "category", "subject_type")
+# The same in every language in use, or a second language could get round one per session.
+SHARED_FIELDS = ("category", "subject_type", "one_per_session")
 CONTENT_FIELDS = (
     "name",
     "body_html",
@@ -68,6 +74,10 @@ CONTENT_FIELDS = (
 )
 
 NOT_A_DRAFT = "Only a draft can be edited. Start a new version instead."
+DIFFERS_BY_LANGUAGE = (
+    "This differs from the version of this template in another language. Make them the same, or "
+    "take the other one out of use first."
+)
 CODE_IN_USE = "A template with this code and language already exists. Start a new version of it."
 SIGNATURE_NOT_USABLE = "This file is not a ready signature image."
 
@@ -88,6 +98,7 @@ def create_template(*, tenant_id: uuid.UUID, values: dict, actor_id: uuid.UUID) 
             family = _lock_family(code=fields["code"], locale=fields["locale"])
             if any(row.status in (TemplateStatus.DRAFT, TemplateStatus.ACTIVE) for row in family):
                 raise DomainRuleViolation({"code": CODE_IN_USE})
+            _assert_languages_agree(fields, in_use=(TemplateStatus.DRAFT, TemplateStatus.ACTIVE))
             return DocumentTemplate.objects.create(
                 tenant_id=tenant_id,
                 version=_next_version(family),
@@ -129,6 +140,10 @@ def activate_template(
     if row.status != TemplateStatus.DRAFT:
         raise DomainRuleViolation({"status": "Only a draft can be activated."})
     _apply_content(row, {}, actor_id=actor_id)
+    _assert_languages_agree(
+        {field: getattr(row, field) for field in (*IDENTITY_FIELDS, *CONTENT_FIELDS)},
+        in_use=(TemplateStatus.ACTIVE,),
+    )
 
     superseded = None
     previous = next((other for other in family if other.status == TemplateStatus.ACTIVE), None)
@@ -171,11 +186,26 @@ def _violates(error: IntegrityError, constraint: str) -> bool:
 
 
 def _lock_family(*, code: str, locale: str) -> list[DocumentTemplate]:
-    family = DocumentTemplate.objects.alive().filter(code=code, locale=locale)
+    versions = DocumentTemplate.objects.alive().filter(code=code)
     # Evaluated for its locks only. Rows that another transaction committed while this one
     # waited are not in its snapshot, so the family is read again by the next statement.
-    list(family.select_for_update().order_by("id").values_list("id", flat=True))
-    return list(family.order_by("id"))
+    list(versions.select_for_update().order_by("id").values_list("id", flat=True))
+    return list(versions.filter(locale=locale).order_by("id"))
+
+
+def _assert_languages_agree(values: dict, *, in_use: tuple[TemplateStatus, ...]) -> None:
+    """Call it with the code locked. A draft may differ until it is activated."""
+    others = (
+        DocumentTemplate.objects.alive()
+        .filter(code=values["code"], status__in=in_use)
+        .exclude(locale=values["locale"])
+        .values(*SHARED_FIELDS)
+    )
+    differing = {
+        field for other in others for field in SHARED_FIELDS if other[field] != values[field]
+    }
+    if differing:
+        raise DomainRuleViolation(dict.fromkeys(sorted(differing), DIFFERS_BY_LANGUAGE))
 
 
 def _locked(template: DocumentTemplate) -> tuple[DocumentTemplate, list[DocumentTemplate]]:
@@ -232,6 +262,7 @@ def _checked_content(
     assert_no_placeholder_in_a_tag(values["body_html"])
     body = clean_body(values["body_html"])
     assert_nesting_is_shallow(body)
+    assert_tables_are_narrow(body)
     assert_body_is_valid(body, values["merge_fields"], subject_type)
     return {
         **{field: values[field] for field in CONTENT_FIELDS},
