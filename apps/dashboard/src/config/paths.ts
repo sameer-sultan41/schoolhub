@@ -76,6 +76,8 @@ export const Paths = {
   INVENTORY_PURCHASE_ORDERS: "/inventory/purchase-orders",
   INVENTORY_PURCHASE_ORDER: (orderId: string) => `/inventory/purchase-orders/${orderId}`,
   INVENTORY_PURCHASE_APPROVALS: "/inventory/purchase-orders/approvals",
+  INVENTORY_REPORTS: "/inventory/reports",
+  INVENTORY_INSIGHTS: "/inventory/insights",
   TIMETABLE: "/timetable",
   TIMETABLE_GRID: "/timetable/grid",
   TIMETABLE_PERIODS: "/timetable/periods",

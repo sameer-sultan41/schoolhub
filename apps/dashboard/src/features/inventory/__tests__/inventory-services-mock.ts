@@ -102,6 +102,8 @@ export function inventoryServicesMock() {
       "sendInvoiceToFinance",
       "fetchInvoiceFileUrl",
     ],
+    inventoryReports: ["fetchReport", "exportReport", "fetchExportDownloadUrl"],
+    inventoryInsights: ["fetchReorderInsights", "fetchMaintenanceInsights"],
     dashboard: ["fetchCampuses"],
     files: ["uploadFile"],
     jobs: ["fetchJob", "fetchFileDownloadUrl"],

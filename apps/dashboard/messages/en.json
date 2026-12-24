@@ -6698,6 +6698,8 @@
       "maintenance": "Maintenance",
       "suppliers": "Suppliers",
       "categories": "Asset categories",
+      "reports": "Reports",
+      "insights": "Insights",
       "settings": "Settings",
       "purchaseOrders": "Purchase orders",
       "purchaseApprovals": "Approvals",
@@ -7775,6 +7777,137 @@
         "noAccess": "You do not have access to finance's expense categories, so this cannot be changed here. The saved choice is kept.",
         "financeOff": "Fees and finance is off for your school, so this cannot be changed. The saved choice is kept.",
         "loadError": "The expense categories could not be loaded."
+      }
+    },
+    "reports": {
+      "title": "Inventory reports",
+      "summary": "Assets, stock, purchasing, stock counts and repairs, on screen or as a file.",
+      "loading": "Running the report…",
+      "loadError": "The report could not be run.",
+      "emptyDescription": "No rows match these dates and filters.",
+      "noDepartment": "No department",
+      "noCategory": "No category",
+      "form": {
+        "label": "Report options",
+        "kind": "Report",
+        "asOf": "As of",
+        "from": "From",
+        "to": "To"
+      },
+      "invalid": {
+        "title": "These dates can't run",
+        "description": "The end date comes before the start date."
+      },
+      "tooLarge": {
+        "title": "Too large to show — export instead",
+        "description": "This report has more than {limit, number} rows, which is too many to show here. Export it as a file instead.",
+        "noExport": "This report has more than {limit, number} rows, which is too many to show here. Narrow the dates or filters, or ask for export access."
+      },
+      "totals": {
+        "title": "Totals",
+        "hint": "For every row of the report. A row with no figure adds nothing."
+      },
+      "kinds": {
+        "asset-register": "Asset register",
+        "stock-valuation": "Stock valuation",
+        "stock-consumption": "Stock consumption",
+        "procurement": "Purchasing by supplier",
+        "procurement-spend": "Purchasing by category",
+        "audit-variance": "Stock count differences",
+        "maintenance-cost": "Maintenance cost"
+      },
+      "orderStatus": {
+        "draft": "Draft",
+        "pending_approval": "Pending approval",
+        "approved": "Approved",
+        "ordered": "Ordered",
+        "partially_received": "Partly received",
+        "received": "Received",
+        "closed_short": "Closed short",
+        "canceled": "Canceled"
+      },
+      "columns": {
+        "assetTag": "Tag",
+        "name": "Name",
+        "category": "Category",
+        "campus": "Campus",
+        "status": "Status",
+        "condition": "Condition",
+        "holder": "Held by",
+        "supplier": "Supplier",
+        "purchaseDate": "Purchase date",
+        "purchaseCost": "Purchase cost",
+        "value": "Value",
+        "sku": "SKU",
+        "item": "Item",
+        "quantity": "Quantity",
+        "averageCost": "Average cost",
+        "department": "Department",
+        "quantityUsed": "Quantity used",
+        "orderStatus": "Order status",
+        "orders": "Orders",
+        "orderedValue": "Ordered",
+        "receivedValue": "Received",
+        "outstandingValue": "Still to come",
+        "receivedNotBilled": "Received, not billed",
+        "averageLeadDays": "Average days to first delivery",
+        "expenseCategory": "Expense category",
+        "billedValue": "Billed",
+        "closedOn": "Closed on",
+        "expected": "Expected",
+        "counted": "Counted",
+        "variance": "Difference",
+        "unitCost": "Unit cost",
+        "varianceValue": "Value of the difference",
+        "completedWork": "Completed work",
+        "cost": "Cost",
+        "tax": "Tax",
+        "daysOut": "Days out of service"
+      }
+    },
+    "insights": {
+      "title": "Inventory insights",
+      "summary": "What may need reordering, and which assets may be worth replacing. These only advise: nothing is ordered for you.",
+      "loadError": "The insight could not be loaded.",
+      "off": {
+        "title": "Insights are turned off",
+        "description": "Inventory insights are not enabled for your school. Ask your administrator about turning them on."
+      },
+      "reorder": {
+        "title": "Stock to reorder",
+        "explanation": "Daily use is what was issued, less returns, over the last {days} days. The suggested order covers {supply} days of use and the reorder level, less what is in stock and on order.",
+        "empty": "There are no active stock items here.",
+        "notEnoughHistory": "Not enough history ({days, plural, one {# day} other {# days}})",
+        "noUse": "No recent use",
+        "columns": {
+          "item": "Item",
+          "campus": "Campus",
+          "inStock": "In stock",
+          "reorderLevel": "Reorder level",
+          "onOrder": "On order",
+          "used": "Used in {days} days",
+          "dailyUse": "Used per day",
+          "daysLeft": "Days left",
+          "suggested": "Suggested order"
+        }
+      },
+      "maintenance": {
+        "title": "Assets to consider replacing",
+        "explanation": "An asset is listed after {repairs} or more completed repairs in the last {months} months, or when those repairs cost more than half of its purchase cost, tax left out.",
+        "empty": "No asset matches these rules.",
+        "rules": {
+          "repair_count": "Repaired often",
+          "repair_cost": "Repairs cost over half of its price"
+        },
+        "columns": {
+          "asset": "Asset",
+          "campus": "Campus",
+          "why": "Why it is listed",
+          "repairs": "Repairs in {months} months",
+          "repairCost": "Repair cost",
+          "purchaseCost": "Purchase cost",
+          "share": "Share of purchase cost"
+        }
       }
     },
     "purchaseOrders": {

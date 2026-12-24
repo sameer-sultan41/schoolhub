@@ -67,6 +67,18 @@ export const INVENTORY_SECTIONS = [
     permission: "inventory.asset-category.view",
   },
   {
+    href: Paths.INVENTORY_REPORTS,
+    labelKey: "nav.reports",
+    menuTitle: "Reports",
+    permission: "inventory.report.view",
+  },
+  {
+    href: Paths.INVENTORY_INSIGHTS,
+    labelKey: "nav.insights",
+    menuTitle: "Insights",
+    permission: "inventory.insight.view",
+  },
+  {
     href: Paths.INVENTORY_SETTINGS,
     labelKey: "nav.settings",
     menuTitle: "Settings",
