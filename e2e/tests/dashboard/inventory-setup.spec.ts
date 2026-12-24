@@ -137,7 +137,7 @@ test.describe("inventory set-up", () => {
         approverRoles: [PRINCIPAL, OWNER],
       }),
     );
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 375, height: 812 });
 
     const screens = [
       { screen: suppliersPage, loaded: suppliersPage.row("Paper World") },

@@ -1,8 +1,9 @@
 import { expect, test } from "@/fixtures";
-import { buildUser, SCHOOL_ADMIN_PERMISSIONS } from "@/data/factories";
+import { buildUser, SCHOOL_ADMIN_PERMISSIONS, uuid } from "@/data/factories";
 import {
   buildAssetMaintenance,
   buildFeeExpenseCategory,
+  buildInventorySettings,
   buildMyAsset,
   emptyInventoryMaintenanceRequests,
   feesSpendModule,
@@ -21,6 +22,13 @@ import {
  */
 
 const TAG = "AST-00001";
+const KEEPER_PERMISSIONS = [
+  ...SCHOOL_ADMIN_PERMISSIONS,
+  "school.settings.view",
+  "inventory.maintenance.view",
+  "inventory.maintenance.update",
+  "inventory.setting.view",
+];
 const NO_PERMISSION = "You do not have permission to do that.";
 
 test.describe("a teacher's items", () => {
@@ -109,14 +117,7 @@ test.describe("a teacher's items", () => {
 test.describe("a store keeper's maintenance", () => {
   test.use({
     authUser: buildUser({
-      permissions: [
-        ...SCHOOL_ADMIN_PERMISSIONS,
-        "school.settings.view",
-        "fees.expense.view",
-        "inventory.maintenance.view",
-        "inventory.maintenance.update",
-        "inventory.setting.view",
-      ],
+      permissions: [...KEEPER_PERMISSIONS, "fees.expense.view"],
     }),
   });
 
@@ -145,6 +146,8 @@ test.describe("a store keeper's maintenance", () => {
     const submit = dialog.getByRole("button", { name: "Complete", exact: true });
     await dialog.getByLabel("Done on").fill("2026-02-10");
     await dialog.getByRole("textbox", { name: "Cost", exact: true }).fill("4500");
+    // The form asks for a category only once it knows that the school has no default one.
+    await expect(maintenancePage.expenseCategory(TAG)).toHaveText("No category");
     await submit.click();
     await expect(dialog).toContainText("Choose a category: a cost needs one");
     expect(received.completions).toEqual([]);
@@ -219,5 +222,41 @@ test.describe("a store keeper's maintenance", () => {
       );
       expect(overflow, `${path} is wider than the phone`).toBeLessThanOrEqual(0);
     }
+  });
+});
+
+test.describe("a default store keeper, who cannot read finance's categories", () => {
+  test.use({ authUser: buildUser({ permissions: KEEPER_PERMISSIONS }) });
+
+  test("completes with a cost, which goes under the school's default category", async ({
+    page,
+    mockApi,
+    signedIn: _signedIn,
+    maintenancePage,
+  }) => {
+    const received = emptyInventoryMaintenanceRequests();
+    const record = buildAssetMaintenance({ status: "in_progress" });
+    const defaultExpenseCategoryId = uuid();
+    const settings = buildInventorySettings({
+      default_expense_category_id: defaultExpenseCategoryId,
+    });
+    mockApi.use(schoolOrganizationModule());
+    mockApi.use(inventorySetupModule({ settings }));
+    mockApi.use(
+      inventoryMaintenanceModule({ records: [record], defaultExpenseCategoryId, received }),
+    );
+    await maintenancePage.goto({ path: `${maintenancePage.path}/${record.id}` });
+
+    await maintenancePage.action("Complete").click();
+    const dialog = maintenancePage.completeDialog(TAG);
+    await expect(dialog).toContainText("The default one from the inventory settings is used.");
+    await expect(maintenancePage.expenseCategory(TAG)).toHaveCount(0);
+    await dialog.getByLabel("Done on").fill("2026-02-10");
+    await dialog.getByRole("textbox", { name: "Cost", exact: true }).fill("4500");
+    await dialog.getByRole("button", { name: "Complete", exact: true }).click();
+
+    await expect(page.getByText("The cost was sent to finance.")).toBeVisible();
+    await expect(page.getByText("Waiting for finance", { exact: true })).toBeVisible();
+    expect(received.completions).toEqual([{ performed_on: "2026-02-10", cost: "4500" }]);
   });
 });

@@ -73,6 +73,8 @@ export interface InventoryMaintenanceOptions {
   myAssets?: MyAsset[];
   /** The school has the finance module off: no expense is recorded, and none can be sent. */
   isFinanceOff?: boolean;
+  /** The settings' default, which a cost without a category is recorded under. */
+  defaultExpenseCategoryId?: string;
   received?: InventoryMaintenanceRequests;
 }
 
@@ -97,6 +99,7 @@ export function inventoryMaintenanceModule(options: InventoryMaintenanceOptions 
       const message = "Fees and finance is not enabled for your school.";
       return fail(422, message, { code: "finance_disabled" });
     }
+    record.expense_category_id ??= options.defaultExpenseCategoryId ?? null;
     if (!record.expense_category_id) {
       return refuse(
         "expense_category_id",

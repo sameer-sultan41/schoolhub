@@ -30,10 +30,15 @@ export class MaintenancePage extends BasePage {
     return this.page.getByRole("dialog", { name: `Complete maintenance of ${tag}`, exact: true });
   }
 
+  expenseCategory(tag: string): Locator {
+    return this.completeDialog(tag).getByRole("combobox", {
+      name: "Expense category",
+      exact: true,
+    });
+  }
+
   async chooseExpenseCategory(tag: string, name: string): Promise<void> {
-    await this.completeDialog(tag)
-      .getByRole("combobox", { name: "Expense category", exact: true })
-      .click();
+    await this.expenseCategory(tag).click();
     await this.page.getByRole("option", { name, exact: true }).click();
   }
 }
