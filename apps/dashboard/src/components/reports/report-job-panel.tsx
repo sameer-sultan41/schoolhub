@@ -33,7 +33,7 @@ export interface ReportJobPanelProps {
  * the job's progress, then a button for the file. A failure says so; a timeout or a transient
  * poll error can check again (the job may well still be running); a refused poll (a 404 or 403)
  * has no job left to watch, so it offers to run the report again, as `useJobFileDownload` does.
- * A failed job's `error` is raw exception text, so the fixed message is shown instead (L144).
+ * A failed job's `error` is raw exception text, so the fixed message is shown instead (L153).
  * Its copy is the shared `reports` namespace; the attendance and exam reports use it.
  */
 export function ReportJobPanel({

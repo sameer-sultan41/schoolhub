@@ -4,6 +4,8 @@ download links carry, and one shared signer per process."""
 from __future__ import annotations
 
 import io
+import re
+import uuid
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
@@ -11,7 +13,7 @@ from django.test import SimpleTestCase, override_settings
 
 from core.files.models import File
 from core.files.services import get_download_url
-from core.files.storage import S3Presigner, get_presigner
+from core.files.storage import S3Presigner, get_presigner, storage_key_for
 
 STORAGE = {
     "S3_ENDPOINT_URL": "http://minio:9000",
@@ -170,3 +172,43 @@ class GetPresignerTests(SimpleTestCase):
 
         self.assertIsNot(during, before)
         self.assertIsNot(get_presigner(), during)
+
+
+class StorageKeyTests(SimpleTestCase):
+    """The key never carries the name the client sent: `File.original_name` keeps that."""
+
+    TENANT = uuid.UUID("00000000-0000-0000-0000-000000000001")
+
+    def key(self, original_name: str) -> str:
+        return storage_key_for(
+            tenant_id=self.TENANT, purpose="demo.public", original_name=original_name
+        )
+
+    def test_the_key_is_a_uuid_and_a_whitelisted_extension(self):
+        shape = rf"tenants/{self.TENANT}/demo\.public/[0-9a-f]{{32}}(\.[a-z0-9]{{1,10}})?"
+        for name, extension in (
+            ("birth.pdf", ".pdf"),
+            ("Photo.JPG", ".jpg"),
+            ("archive.tar.gz", ".gz"),
+            ("a${filename}", ""),
+            ("x${filename}.pdf", ".pdf"),
+            ("a.p${filename}", ""),
+            ("a.{x}", ""),
+            ("../../etc/passwd", ""),
+            ("a/b/../c.png", ".png"),
+            ("résumé.pdf", ".pdf"),
+            ("file.pdｆ", ""),
+            ("no extension", ""),
+            (".hidden", ""),
+            ("a.extensions12", ""),
+            ("", ""),
+        ):
+            with self.subTest(name):
+                key = self.key(name)
+                self.assertTrue(re.fullmatch(shape, key), key)
+                self.assertEqual(key.rpartition("/")[2][32:], extension)
+                for unsafe in ("$", "{", "}", ".."):
+                    self.assertNotIn(unsafe, key)
+
+    def test_two_uploads_of_one_name_get_two_keys(self):
+        self.assertNotEqual(self.key("a.pdf"), self.key("a.pdf"))
