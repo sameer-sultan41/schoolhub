@@ -41,7 +41,7 @@ import {
   type StockRequestFormValues,
 } from "@/services/modules/inventory/stock-requests/stock-requests.schema";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
-import { ItemsError } from "./items-error";
+import { ItemsGroup } from "./items-group";
 
 export interface RequestFormDialogProps {
   onOpenChange: (open: boolean) => void;
@@ -118,7 +118,7 @@ export function RequestFormDialog({ onOpenChange }: RequestFormDialogProps) {
           remove();
         }}
       />
-      <section aria-label={t("form.items")} className="space-y-3">
+      <ItemsGroup form={form} label={t("form.items")}>
         <p className="text-sm font-medium text-foreground">{t("form.items")}</p>
         {fields.map((line, index) => (
           <div key={line.id} className="flex items-start gap-2">
@@ -180,8 +180,7 @@ export function RequestFormDialog({ onOpenChange }: RequestFormDialogProps) {
             closeOnPick
           />
         )}
-        <ItemsError form={form} />
-      </section>
+      </ItemsGroup>
       <FormTextField
         form={form}
         name="needed_by"

@@ -24,7 +24,7 @@ import {
   type IssueFormValues,
 } from "@/services/modules/inventory/stock-requests/stock-requests.schema";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
-import { ItemsError } from "./items-error";
+import { ItemsGroup } from "./items-group";
 
 export interface IssueRequestDialogProps {
   request: StockRequestRecord;
@@ -96,18 +96,19 @@ export function IssueRequestDialog({ request, onOpenChange }: IssueRequestDialog
       submittingLabel={t("issue.submitting")}
       submitLabel={t("issue.submit")}
     >
-      {startValues.items.map((line, index) => (
-        <FormTextField
-          key={line.item_id}
-          form={form}
-          name={lineQuantityField(index)}
-          label={line.name}
-          description={t("issue.owed", { quantity: quantity(line.owed, line.unit) })}
-          inputMode="decimal"
-          autoComplete="off"
-        />
-      ))}
-      <ItemsError form={form} />
+      <ItemsGroup form={form} label={t("lines.title")}>
+        {startValues.items.map((line, index) => (
+          <FormTextField
+            key={line.item_id}
+            form={form}
+            name={lineQuantityField(index)}
+            label={line.name}
+            description={t("issue.owed", { quantity: quantity(line.owed, line.unit) })}
+            inputMode="decimal"
+            autoComplete="off"
+          />
+        ))}
+      </ItemsGroup>
     </FormDialogLayout>
   );
 }
