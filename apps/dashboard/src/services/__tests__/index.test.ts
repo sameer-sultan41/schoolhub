@@ -86,6 +86,7 @@ describe("Services", () => {
       "ledgerEntries",
       "marks",
       "messageThreads",
+      "myAssets",
       "navigationMenus",
       "newsPosts",
       "notices",

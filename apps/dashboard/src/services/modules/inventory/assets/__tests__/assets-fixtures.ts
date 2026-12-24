@@ -11,6 +11,7 @@ export const OTHER_CAMPUS_ID = "2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a";
 export const STAFF_ID = "9c3f2e4a-8d5f-4c7a-9e32-4f5a6b7c8d92";
 export const ROOM_ID = "ad4f3f5b-9e6a-4d8b-8f43-5a6b7c8d9ea3";
 export const ASSIGNMENT_ID = "be5a4a6c-0f7b-4e9c-9a54-6b7c8d9eafb4";
+export const MAINTENANCE_ID = "cf6b5b7d-1a8c-4fad-8b65-7c8d9eafb0c5";
 
 /** An asset in store, as `GET /assets` returns it. */
 export function assetRecord(overrides: Partial<AssetRecord> = {}): AssetRecord {
@@ -70,7 +71,7 @@ export function maintenanceRecord(
   overrides: Partial<AssetMaintenanceRecord> = {},
 ): AssetMaintenanceRecord {
   return {
-    id: "cf6b5b7d-1a8c-4fad-8b65-7c8d9eafb0c5",
+    id: MAINTENANCE_ID,
     asset_id: ASSET_ID,
     asset_tag: "AST-2026-00001",
     asset_name: "Dell Latitude",

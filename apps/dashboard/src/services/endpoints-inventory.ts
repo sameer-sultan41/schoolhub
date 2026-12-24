@@ -8,6 +8,8 @@ const suppliers = "/suppliers";
 const assetCategories = "/asset-categories";
 const assets = "/assets";
 const assetAssignments = "/asset-assignments";
+const assetMaintenance = "/asset-maintenance";
+const myAssets = "/my-assets";
 
 export const inventoryEndpoints = {
   settings: "/inventory/settings",
@@ -36,5 +38,16 @@ export const inventoryEndpoints = {
     list: assetAssignments,
     return: (id: string) => `${assetAssignments}/${id}:return`,
   },
-  assetMaintenance: { list: "/asset-maintenance" },
+  assetMaintenance: {
+    list: assetMaintenance,
+    detail: (id: string) => `${assetMaintenance}/${id}`,
+    start: (id: string) => `${assetMaintenance}/${id}:start`,
+    complete: (id: string) => `${assetMaintenance}/${id}:complete`,
+    cancel: (id: string) => `${assetMaintenance}/${id}:cancel`,
+    postExpense: (id: string) => `${assetMaintenance}/${id}:post-expense`,
+  },
+  myAssets: {
+    list: myAssets,
+    reportFault: (assetId: string) => `${myAssets}/${assetId}:report-fault`,
+  },
 } as const;

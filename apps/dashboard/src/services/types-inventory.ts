@@ -39,8 +39,12 @@ export type {
   AssetReturnInput,
 } from "./modules/inventory/asset-assignments";
 export type {
+  AssetMaintenanceCompleteInput,
+  AssetMaintenanceInput,
   AssetMaintenanceQuery,
   AssetMaintenanceRecord,
   AssetMaintenanceStatus,
   AssetMaintenanceType,
+  AssetMaintenanceUpdateInput,
 } from "./modules/inventory/asset-maintenance";
+export type { MyAssetQuery, MyAssetRecord } from "./modules/inventory/my-assets";
