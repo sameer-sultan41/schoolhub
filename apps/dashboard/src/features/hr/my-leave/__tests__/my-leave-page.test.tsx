@@ -236,8 +236,8 @@ describe("MyLeavePage", () => {
     );
 
     const sheet = await screen.findByRole("dialog", { name: "Study leave request" });
-    expect(within(sheet).getByText("Approval timeline")).toBeInTheDocument();
-    expect(within(sheet).getByText("Your manager: Imran Siddiqui")).toBeInTheDocument();
+    expect(within(sheet).getByText("Approval chain")).toBeInTheDocument();
+    expect(within(sheet).getByText("Manager: Imran Siddiqui")).toBeInTheDocument();
     // The request's own badge and the step's.
     expect(within(sheet).getAllByText("Rejected")).toHaveLength(2);
   });

@@ -8,6 +8,7 @@ import { Ban, Eye } from "lucide-react";
 
 import { useLeaveDates } from "@/features/attendance/leave/use-leave-dates";
 import { RequestStatusBadge } from "@/features/attendance/request-status-badge";
+import { useStaffStepKindLabel } from "@/features/hr/staff-approval-chain";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { formatDate, todayIsoDate } from "@/lib/helpers";
 import type { StaffLeaveRequestRecord } from "@/services";
@@ -30,6 +31,7 @@ export function useMyRequestsColumns(
   onCancel: (request: StaffLeaveRequestRecord) => void,
 ): ColumnDef<StaffLeaveRequestRecord>[] {
   const t = useTranslations("hr.myLeave");
+  const kindLabel = useStaffStepKindLabel();
   const locale = useLocale();
   const leaveDates = useLeaveDates();
 
@@ -76,9 +78,7 @@ export function useMyRequestsColumns(
         cell: ({ row }) => {
           const step = currentStep(row.original);
           if (!step) return EMPTY_VALUE;
-          const who =
-            step.assignee_name ??
-            (step.step_kind ? t(`timeline.kind.${step.step_kind}`) : EMPTY_VALUE);
+          const who = step.assignee_name ?? kindLabel(step);
           return t("stepOf", {
             level: step.level,
             total: row.original.approvals.length,
@@ -137,5 +137,5 @@ export function useMyRequestsColumns(
         },
       },
     ];
-  }, [t, locale, leaveDates, canCancel, onOpen, onCancel]);
+  }, [t, kindLabel, locale, leaveDates, canCancel, onOpen, onCancel]);
 }

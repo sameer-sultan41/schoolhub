@@ -16,7 +16,7 @@
 1. Every type imported from a barrel is exported by it (L1).
 2. Generated files came from the generators, never from an editor (L2).
 3. Every decision that rests on a premise has the premise checked end to end, including what the user can do after a failure (L3, L4).
-4. Fixtures, mocks and comments say what the real server says and does (L5, L12).
+4. Fixtures, mocks and comments say what the real server says and does; a list mock pages the way the viewset's `pagination_class` does (L5, L12, L151).
 5. Every wait and timeout is sized from the real path, using the existing named constant (L6).
 6. You searched other specs and PRs for behaviour your change alters (L7).
 7. Ids used as row or React keys are unique in the shape the API returns (L8).
@@ -33,6 +33,10 @@
 18. Every "fails when" line names a mutation the test catches, re-read against the test's own setup (L147).
 16. Every `useQuery` whose request carries a filter names that filter in its key (L149).
 17. A "my X" screen sends `mine=true` when its endpoint returns more than the caller's own rows (L150).
+18. A list endpoint that fills a form's options takes every key that can save that form (L152).
+19. A failed job shows a fixed message, never the raw `error` (L153).
+20. After merging a stacked branch, no `export *` barrel exports one name twice (L154).
+21. A field made required on the wire is in every fixture builder, including ones a merge brought in (L155).
 
 ## 3. Lessons
 
@@ -856,6 +860,31 @@
 
 - **Mistake.** My leave listed `/staff-leave-requests` and `/leave-balances` as returned. Their `get_queryset` also unions the requests whose step the caller decides and, for HR, every row in scope, so a manager saw their reports' requests and HR saw everyone's (hr-leave PR E, ruling 38).
 - **Check.** Before building a "my" screen, read the endpoint's `get_queryset`. If it returns more than the caller's own rows, send `mine=true`; if the filter does not exist, add it with backend tests (a manager, scoped HR, and a plain user's own row) and regenerate the contract.
+
+### L151. A list's paging and its mocks follow the viewset's `pagination_class`
+
+- **Mistake.** HR's balances, leave policies and adjustment history were wired to cursor paging, and their Jest and e2e mocks answered with cursor pages. The viewsets use `PageNumberPagination`, so only page 1 ever rendered and every test passed (hr-leave PR F, #224).
+- **Check.** Before wiring a list or mocking it, read the viewset's `pagination_class` (no attribute means the default `CursorPagination`). Page-numbered lists use `usePagedList` and `pageOf`/`numberedPage`; cursor lists use `useCollectionList` and `cursorPageOf`/`cursorPage`. Add a test that a page-2 request sends `page: 2`.
+
+### L152. A list that feeds a form is readable by every key that can save the form
+
+- **Mistake.** `GET /leave-policies/approver-roles` fills the role picker of every approval chain, but it was gated on `hr.leave-policy.create` alone. `/hr-settings` and policy edits also save chains, so `school_owner`, `it_admin` and update-only roles got a 403 and could neither pick nor see a role step (hr-leave PR F, fixed in `9325da12`).
+- **Check.** For each list endpoint a form reads for its options, list every endpoint that saves that form and its permission key. Gate the list with an `AnyOf` of all of them, and add a backend test that each key alone gets a 200.
+
+### L153. A failed job shows a fixed, translated message, never its raw `error`
+
+- **Mistake.** The year-close dialog rendered `job.error`, which `hr_leave/tasks.py` fills with `str(exc)`: a raw exception string, untranslated and possibly naming internals (hr-leave PR F, fixed in `e6e8a8c8`).
+- **Check.** A job's failure shows a message key of its own (`…failed`). Use the payload only for documented, name-free fields such as a result's counts. Test that a job with an `error` string shows the fixed message and not that string.
+
+### L154. After merging stacked branches, grep the barrels for a name exported twice
+
+- **Mistake.** Merging PR E into PR F left `e2e/src/mocks/domains/hr-leave.ts` and F's `hr-approvals.ts`/`hr-config.ts` exporting the same record types and builders. The `export *` barrel then failed with TS2308, seen only on push (hr-leave PR F, fixed in `3e81d916`).
+- **Check.** After merging a stacked branch, list the names each module behind an `export *` barrel exports (`apps/dashboard/src/services/`, `e2e/src/mocks/domains/`) and confirm none appears twice. Import a shared type from one module, and rename builders that build different shapes.
+
+### L155. A field made required on the wire is added to every fixture builder in the same commit
+
+- **Mistake.** PR F made `subject_user_id` (staff leave requests) and `staff_user_id` (balances) required on the wire, but PR E's fixture builders, merged in later, still built the old shape. The typecheck failed on push (hr-leave PR F, fixed in `90375d77`).
+- **Check.** When a regenerated contract turns a field required, grep every builder of that type (`test-fixtures/`, `__tests__/*fixtures*`, `e2e/src/mocks/`) and add the field in the same commit. Repeat after merging a branch that adds builders.
 
 ### L159. A form that PATCHes sends every field it shows, blanks included
 

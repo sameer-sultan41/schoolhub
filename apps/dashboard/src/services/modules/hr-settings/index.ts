@@ -1,6 +1,7 @@
-import { fetchHrSettings } from "./hr-settings-service";
+import { fetchHrSettings, updateHrSettings } from "./hr-settings-service";
 
 export const HrSettingsService = {
   fetchHrSettings,
+  updateHrSettings,
 };
-export type { HrLeaveYear, HrSettingsRecord } from "./hr-settings-type";
+export type { HrSettings, HrSettingsUpdate, LeaveYearBasis } from "./hr-settings-type";

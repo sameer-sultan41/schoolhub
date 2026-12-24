@@ -2864,6 +2864,8 @@ Deliberately not built in the hr-leave plan (decision 16; [`03-modules/hr-leave.
 - **The first-balance race on the leave year lock (out of scope).** The lock checks that no balance exists without locking against accrual, so a `PATCH /hr-settings` that changes the rule can commit in the same moment the first accrual opens a balance under the old rule. The window is one accrual run on the day a school is set up; closing it would mean taking the settings row lock in accrual too.
 - Pre-existing (attendance): the student leave submit path passes `uploaded_by=None` for callers other than students and guardians, so a staff account linked to a child can attach another family's `attendance.leave-attachment` file by UUID (L142).
 - **Staff history: changes made outside `PATCH /staff/{id}`.** Designation and department events come from that endpoint's audit rows; a change by import, or before auditing, is not on the timeline.
+- **Concurrent `/hr-settings` saves (PR F).** The settings screen PATCHes the whole object and the route has no ETag / `If-Match` (or `expected_updated_at`) check, so two admins saving at once overwrite each other: the last save wins. A 409 on a stale version would fix it.
+- **A separate confirmation step for year close (PR F).** "Close leave year" starts the job on submit of its one dialog (the last day of the year); there is no second "are you sure" step. The close is idempotent per year and the server refuses a date that is not a leave year's end.
 
 ### PR B (staff leave requests and approval)
 
@@ -2901,4 +2903,3 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 
 - **`Services.hrSettings` has no screen yet.** The read is in place for the configuration screens (PR F).
 - **`useFormDialogSubmit` hides a `non_field` refusal when a field error also matched.** `applyServerFieldErrors` sets the form message only when no field matched, so a 422 carrying both shows the field error alone. Showing both is a change to the shared hook and every form dialog's tests, not to My leave.
-- **`TimelineStep` nearly copies attendance's `LeaveChainStep`.** `features/hr/my-leave/request-timeline-sheet.tsx`'s step and `features/attendance/leave/leave-chain.tsx`'s differ in the line under the level (the step's kind and assignee versus the required key), their message namespace, and the staff step's "waiting" line also requiring `decision === "pending"` (a skipped step). Extract one shared step with a `subtitle` prop when PR F's approvals sheet needs a third.

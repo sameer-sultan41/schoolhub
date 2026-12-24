@@ -1,8 +1,8 @@
 import {
   Bolt,
   BookOpen,
+  Briefcase,
   CalendarClock,
-  CalendarHeart,
   ClipboardCheck,
   FileText,
   Globe,
@@ -113,7 +113,7 @@ export const MENU_SIDEBAR: MenuConfig = [
   },
   {
     title: "HR",
-    icon: CalendarHeart,
+    icon: Briefcase,
     module: "hr",
     // Shared with the HR tabs and landing; each child is gated on the key its screen needs.
     children: sectionMenuItems(HR_SECTIONS),

@@ -51,6 +51,8 @@ import { GuardiansService } from "./modules/guardians";
 import { JobsService } from "./modules/jobs";
 import { HrSettingsService } from "./modules/hr-settings";
 import { LeaveBalancesService } from "./modules/leave-balances";
+import { LeavePoliciesService } from "./modules/leave-policies";
+import { LeaveTypesService } from "./modules/leave-types";
 import { LeaveRequestsService } from "./modules/leave-requests";
 import { StaffLeaveRequestsService } from "./modules/staff-leave-requests";
 import { MarksService } from "./modules/marks";
@@ -133,10 +135,12 @@ export const Services = {
   staffAttendance: StaffAttendanceService,
   attendanceCorrections: AttendanceCorrectionsService,
   leaveRequests: LeaveRequestsService,
-  hrSettings: HrSettingsService,
-  leaveBalances: LeaveBalancesService,
-  staffLeaveRequests: StaffLeaveRequestsService,
   attendanceReports: AttendanceReportsService,
+  staffLeaveRequests: StaffLeaveRequestsService,
+  leaveBalances: LeaveBalancesService,
+  leaveTypes: LeaveTypesService,
+  leavePolicies: LeavePoliciesService,
+  hrSettings: HrSettingsService,
   gradingScales: GradingScalesService,
   exams: ExamsService,
   examSubjects: ExamSubjectsService,

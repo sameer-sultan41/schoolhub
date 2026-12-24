@@ -20,7 +20,7 @@ from apps.hr_leave.tests.factories import (
     disable_feature,
     grant,
 )
-from apps.school_organization.tests.factories import DepartmentFactory
+from apps.school_organization.tests.factories import DepartmentFactory, grant_default_role
 from apps.staff_management.tests.factories import DesignationFactory
 from core.rbac.models import Role
 from core.tenancy.context import tenant_context
@@ -186,6 +186,79 @@ class CreateAndReadTests(PolicyTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(response.json()["error"]["code"], "module_disabled")
+
+
+class ApproverRolesTests(PolicyTestCase):
+    def ids(self) -> set[str]:
+        response = self.client.get(f"{URL}/approver-roles", {"page_size": 100})
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        return {row["id"] for row in response.json()["data"]}
+
+    def test_lists_exactly_the_roles_a_role_step_accepts(self) -> None:
+        mine = Role.objects.create(tenant=self.tenant, slug="head", name="Head of section")
+        shared = Role.objects.create(tenant=None, slug="shared-default", name="Shared")
+        refused = [
+            Role.objects.create(tenant=None, slug="plat", name="Plat", is_platform=True),
+            Role.objects.create(
+                tenant=self.tenant, slug="portal", name="Portal", is_restricted_principal=True
+            ),
+            Role.objects.create(
+                tenant=self.tenant, slug="gone", name="Gone", deleted_at=timezone.now()
+            ),
+        ]
+
+        listed = self.ids()
+
+        self.assertTrue({str(mine.pk), str(shared.pk)} <= listed)
+        self.assertFalse({str(role.pk) for role in refused} & listed)
+        # Every listed role is one a chain accepts: the list and the validator share one rule.
+        chain = [{"kind": "role", "role_id": role_id} for role_id in sorted(listed)[:5]]
+        self.assertEqual(self.post(approval_chain=chain).status_code, status.HTTP_201_CREATED)
+
+    def test_a_school_owner_editing_the_default_chain_lists_the_roles(self) -> None:
+        # school_owner holds `school.settings.update` (PATCH /hr-settings) but no policy key.
+        owner = UserFactory(tenant=self.tenant)
+        grant_default_role(owner, "school_owner")
+        authenticate(self.client, owner)
+
+        response = self.client.get(f"{URL}/approver-roles")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+
+    def test_each_chain_write_key_alone_lists_the_roles(self) -> None:
+        # Spelled out, not read from `CHAIN_EDITORS`, so dropping a key from the gate fails here.
+        for key in (
+            "hr.leave-policy.create",
+            "hr.leave-policy.update",
+            "hr.settings.update",
+            "school.settings.update",
+        ):
+            with self.subTest(key=key):
+                editor = UserFactory(tenant=self.tenant)
+                grant(editor, key)
+                authenticate(self.client, editor)
+
+                response = self.client.get(f"{URL}/approver-roles")
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+
+    def test_reading_the_school_settings_does_not_list_the_roles(self) -> None:
+        reader = UserFactory(tenant=self.tenant)
+        grant(reader, "school.settings.view")
+        authenticate(self.client, reader)
+
+        response = self.client.get(f"{URL}/approver-roles")
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_listing_needs_the_chain_write_key(self) -> None:
+        reader = UserFactory(tenant=self.tenant)
+        grant(reader, "hr.leave-type.create")
+        authenticate(self.client, reader)
+
+        response = self.client.get(f"{URL}/approver-roles")
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
 
 class OverlapTests(PolicyTestCase):

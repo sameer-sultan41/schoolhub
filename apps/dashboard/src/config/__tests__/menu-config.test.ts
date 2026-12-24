@@ -151,11 +151,12 @@ describe("MENU_SIDEBAR's Admissions group", () => {
 describe("MENU_SIDEBAR's HR group", () => {
   const hrGroup = (menu: MenuConfig) => menu.find((item) => item.title === "HR");
 
-  it("shows My leave to a staff member who may request leave", () => {
+  it("shows My leave, and Approvals for a `reports_to` manager, to a staff member who may request leave", () => {
     const group = hrGroup(filterMenuByAccess(MENU_SIDEBAR, buildUser(["hr.leave-request.create"])));
 
     expect(group?.children?.map((child) => [child.title, child.path])).toEqual([
       ["My leave", Paths.HR_MY_LEAVE],
+      ["Approvals", Paths.HR_APPROVALS],
     ]);
   });
 

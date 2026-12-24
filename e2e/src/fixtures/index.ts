@@ -38,7 +38,11 @@ import {
   FeeStructuresPage,
   ForgotPasswordPage,
   GradingScalesPage,
+  HrApprovalsPage,
+  HrBalancesPage,
+  HrLeavePoliciesPage,
   HrMyLeavePage,
+  HrSettingsPage,
   ImpersonationPage,
   LedgerPage,
   LoginPage,
@@ -148,6 +152,10 @@ export interface E2EFixtures {
   attendanceSettingsPage: AttendanceSettingsPage;
   attendanceCorrectionsPage: AttendanceCorrectionsPage;
   attendanceLeavePage: AttendanceLeavePage;
+  hrApprovalsPage: HrApprovalsPage;
+  hrBalancesPage: HrBalancesPage;
+  hrLeavePoliciesPage: HrLeavePoliciesPage;
+  hrSettingsPage: HrSettingsPage;
   staffAttendancePage: StaffAttendancePage;
   attendanceReportsPage: AttendanceReportsPage;
   messagesPage: MessagesPage;
@@ -389,6 +397,22 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   attendanceLeavePage: async ({ page }, use) => {
     await use(new AttendanceLeavePage(page));
+  },
+
+  hrApprovalsPage: async ({ page }, use) => {
+    await use(new HrApprovalsPage(page));
+  },
+
+  hrBalancesPage: async ({ page }, use) => {
+    await use(new HrBalancesPage(page));
+  },
+
+  hrLeavePoliciesPage: async ({ page }, use) => {
+    await use(new HrLeavePoliciesPage(page));
+  },
+
+  hrSettingsPage: async ({ page }, use) => {
+    await use(new HrSettingsPage(page));
   },
 
   staffAttendancePage: async ({ page }, use) => {

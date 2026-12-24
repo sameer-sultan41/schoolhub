@@ -136,6 +136,38 @@ describe("StaffService", () => {
     });
   });
 
+  describe("searchStaffAccounts", () => {
+    it("searches active staff and offers only those who can sign in, by user id", async () => {
+      const { searchStaffAccounts } = await import("../staff-service");
+      mockGet.mockResolvedValue({
+        data: [
+          {
+            id: "st-1",
+            user_id: "u-1",
+            first_name: "Farah",
+            last_name: "Javed",
+            employee_number: "EMP-1",
+          },
+          {
+            id: "st-2",
+            user_id: null,
+            first_name: "Omar",
+            last_name: "Raza",
+            employee_number: "EMP-2",
+          },
+        ],
+        meta: { pagination: { page: 1, page_size: 20, total_count: 2, total_pages: 1 } },
+      });
+
+      const result = await searchStaffAccounts("Fa");
+
+      expect(mockGet).toHaveBeenCalledWith("/staff", {
+        query: { search: "Fa", employment_status: "active", page_size: 20 },
+      });
+      expect(result).toEqual([{ userId: "u-1", name: "Farah Javed", employeeNumber: "EMP-1" }]);
+    });
+  });
+
   describe("fetchTeachingStaffOptions", () => {
     const teacher = (id: string) => ({ id, first_name: "Ayesha", staff_type: "teaching" });
     const offsetMeta = (page: number, totalPages: number) => ({

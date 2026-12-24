@@ -5,19 +5,13 @@ import { cursorPageOf, pageOf } from "../list";
 import type { MockModule } from "../router";
 import { colonAction } from "./attendance-mock-utils";
 import { shiftIsoDate, todayUtc } from "./attendance-register-store";
+import type { StaffLeaveApprovalRecord, StaffLeaveRequestRecord } from "./hr-approvals";
+import type { LeaveBalanceRecord } from "./hr-config";
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 /** The generated shapes, writable here because this stub plays the server. */
 export type StaffLeaveTypeRecord = Mutable<ApiSchemas["LeaveType"]>;
-export type LeaveBalanceRecord = Mutable<ApiSchemas["LeaveBalance"]>;
-export type StaffLeaveApprovalRecord = Mutable<ApiSchemas["StaffLeaveApproval"]>;
-export type StaffLeaveRequestRecord = Omit<
-  Mutable<ApiSchemas["StaffLeaveRequest"]>,
-  "approvals"
-> & {
-  approvals: StaffLeaveApprovalRecord[];
-};
 
 /** The sentences `services.py` sends, copied verbatim (L5). */
 export const HR_LEAVE_MESSAGES = {
@@ -29,6 +23,8 @@ export const HR_LEAVE_MESSAGES = {
 const CREATED_AT = "2026-12-01T09:00:00Z";
 /** The signed-in staff member's record id. */
 export const HR_STAFF_ID = uuid();
+/** That staff member's sign-in, the subject of their own requests. */
+const HR_STAFF_USER_ID = uuid();
 const MANAGER = { id: uuid(), name: "Imran Siddiqui" };
 const SATURDAY = 6;
 const SUNDAY = 0;
@@ -52,7 +48,7 @@ export function buildStaffLeaveType(
 }
 
 /** This leave year's balance of `type`: 12 days, none used. */
-export function buildLeaveBalance(
+export function buildOwnLeaveBalance(
   type: StaffLeaveTypeRecord,
   overrides: Partial<LeaveBalanceRecord> = {},
 ): LeaveBalanceRecord {
@@ -61,6 +57,7 @@ export function buildLeaveBalance(
     id: uuid(),
     staff_id: HR_STAFF_ID,
     staff_name: "Hina Khan",
+    staff_user_id: HR_STAFF_USER_ID,
     leave_type_id: type.id,
     leave_type_name: type.name,
     leave_policy_id: uuid(),
@@ -79,7 +76,7 @@ export function buildLeaveBalance(
 }
 
 /** A pending request of `type`, waiting at the manager's step. */
-export function buildStaffLeaveRequest(
+export function buildOwnStaffLeaveRequest(
   type: StaffLeaveTypeRecord,
   overrides: Partial<StaffLeaveRequestRecord> = {},
 ): StaffLeaveRequestRecord {
@@ -90,6 +87,7 @@ export function buildStaffLeaveRequest(
     staff_name: "Hina Khan",
     employee_number: "EMP-0042",
     campus_id: uuid(),
+    subject_user_id: HR_STAFF_USER_ID,
     submitted_by: uuid(),
     submitted_by_name: "Hina Khan",
     leave_type_id: type.id,
@@ -155,7 +153,7 @@ export class HrLeaveStore {
   constructor(options: HrLeaveOptions = {}) {
     this.types = options.types ?? [buildStaffLeaveType()];
     const [first] = this.types;
-    this.balances = options.balances ?? (first ? [buildLeaveBalance(first)] : []);
+    this.balances = options.balances ?? (first ? [buildOwnLeaveBalance(first)] : []);
     this.requests = options.requests ?? [];
   }
 }
@@ -235,7 +233,7 @@ export function hrLeaveModule(store: HrLeaveStore): MockModule {
       const end = body.end_date ?? "";
       const dayPart = body.day_part ?? "full";
       const days = dayPart === "full" ? workingDays(start, end) : 0.5;
-      const created = buildStaffLeaveRequest(type, {
+      const created = buildOwnStaffLeaveRequest(type, {
         start_date: start,
         end_date: end,
         day_part: dayPart,
