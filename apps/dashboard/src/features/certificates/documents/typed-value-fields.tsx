@@ -49,13 +49,14 @@ function TypedField<TValues extends CertificateTypedValues>({
       control={form.control}
       name={name}
       render={({ field }) => {
-        const value: unknown = field.value;
-        const isStillBlank = isMissing && typeof value === "string" && value.trim() === "";
+        const raw: unknown = field.value;
+        const value = typeof raw === "string" ? raw : "";
+        const isStillBlank = isMissing && value.trim() === "";
         return (
           <FormItem>
             <FormLabel required={required}>{label}</FormLabel>
             <FormControl required={required}>
-              <Textarea rows={2} maxLength={maxLength} {...field} />
+              <Textarea rows={2} maxLength={maxLength} {...field} value={value} />
             </FormControl>
             {(isStillBlank || hint) && (
               <FormDescription>{isStillBlank ? t("stillBlank") : hint}</FormDescription>
