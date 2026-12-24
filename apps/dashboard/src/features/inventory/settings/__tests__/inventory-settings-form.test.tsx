@@ -1,6 +1,6 @@
 import { ApiError } from "@schoolhub/api-client";
 import type { PermissionKey } from "@schoolhub/types";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
@@ -12,7 +12,7 @@ import {
   PRINCIPAL_ROLE,
   REMOVED_ROLE_ID,
 } from "@/services/modules/inventory/inventory-settings/__tests__/inventory-settings-fixtures";
-import { buildUser, renderWithProviders, setUrl } from "@/test-utils";
+import { buildUser, renderWithClient, renderWithProviders, setUrl } from "@/test-utils";
 
 import { InventorySettingsForm } from "../inventory-settings-form";
 
@@ -47,6 +47,8 @@ const ADMIN: PermissionKey[] = [
 const NOT_ASCENDING = "This limit must be above the tier before it.";
 const MALFORMED =
   "The saved approval tiers cannot be used. Orders above the auto-approve limit are refused until you save valid tiers.";
+const OUTDATED =
+  "The approval tiers were changed while you were editing. Load the new tiers to save; your other changes are kept.";
 const NO_ACCESS =
   "You do not have access to finance's expense categories, so this cannot be changed here. The saved choice is kept.";
 
@@ -209,6 +211,91 @@ describe("inventory settings form", () => {
 
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+});
+
+describe("settings another user changes while the form is open", () => {
+  const theirs = [{ up_to: null, role_ids: [PRINCIPAL_ROLE.id] }];
+
+  /** Renders the form, and hands back a refetch of `changes` saved by someone else. */
+  async function renderOpenForm() {
+    const { queryClient } = renderWithClient(<InventorySettingsForm />);
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Add tier" })).toBeEnabled();
+    });
+    const refetchWith = async (changes: Partial<InventorySettings>) => {
+      stored = { ...stored, ...changes };
+      await act(() => queryClient.invalidateQueries());
+    };
+    return { user: userEvent.setup(), refetchWith };
+  }
+
+  it("shows them in an untouched form, and does not undo them", async () => {
+    const { user, refetchWith } = await renderOpenForm();
+    expect(limit(1)).toHaveValue("50000.00");
+    await refetchWith({ po_approval_tiers: theirs, po_auto_approve_limit: "7000.00" });
+
+    await waitFor(() => {
+      expect(screen.getByRole("textbox", { name: "Auto-approve limit" })).toHaveValue("7000.00");
+    });
+    expect(screen.queryByRole("group", { name: "Tier 2 roles" })).not.toBeInTheDocument();
+    expect(screen.queryByText(OUTDATED)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("switch", { name: "Stock requests need approval" }));
+    await user.click(saveButton());
+    await waitFor(() => {
+      expect(service.updateSettings.mock.calls).toEqual([
+        [{ stock_requests_need_approval: false }],
+      ]);
+    });
+  });
+
+  it("holds an edited form until the new tiers are loaded, and keeps the other edits", async () => {
+    const { user, refetchWith } = await renderOpenForm();
+    await retype(user, limit(1), "60000");
+    await user.click(screen.getByRole("switch", { name: "Stock requests need approval" }));
+    await refetchWith({ po_approval_tiers: theirs });
+
+    expect(await screen.findByText(OUTDATED)).toBeInTheDocument();
+    expect(limit(1)).toHaveValue("60000");
+    expect(saveButton()).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Load the new tiers" }));
+    expect(screen.queryByText(OUTDATED)).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Tier 2 roles" })).not.toBeInTheDocument();
+    await user.click(tier(1).getByRole("checkbox", { name: "School Owner" }));
+    await user.click(saveButton());
+
+    await waitFor(() => {
+      expect(service.updateSettings.mock.calls).toEqual([
+        [
+          {
+            stock_requests_need_approval: false,
+            po_approval_tiers: [{ up_to: null, role_ids: [PRINCIPAL_ROLE.id, OWNER_ROLE.id] }],
+          },
+        ],
+      ]);
+    });
+  });
+
+  it("lets an edited form save when only another setting changed", async () => {
+    const { user, refetchWith } = await renderOpenForm();
+    await retype(user, limit(1), "60000");
+    await refetchWith({ stock_requests_need_approval: false });
+    await user.click(saveButton());
+
+    await waitFor(() => {
+      expect(service.updateSettings.mock.calls).toEqual([
+        [
+          {
+            po_approval_tiers: [
+              { up_to: "60000", role_ids: [PRINCIPAL_ROLE.id] },
+              { up_to: null, role_ids: [OWNER_ROLE.id] },
+            ],
+          },
+        ],
+      ]);
+    });
   });
 });
 

@@ -109,6 +109,8 @@ export interface ApprovalTiersFieldProps {
   canUpdate: boolean;
   /** The stored tiers cannot be used, so orders above the auto-approve limit are refused. */
   isMalformed: boolean;
+  /** Set while the saved tiers are no longer the ones this form started from: loads them. */
+  onLoadSaved?: () => void;
 }
 
 /**
@@ -116,7 +118,12 @@ export interface ApprovalTiersFieldProps {
  * may approve orders are offered. A stored role no longer among them shows as unavailable, never
  * as its id, and can be unticked.
  */
-export function ApprovalTiersField({ form, canUpdate, isMalformed }: ApprovalTiersFieldProps) {
+export function ApprovalTiersField({
+  form,
+  canUpdate,
+  isMalformed,
+  onLoadSaved,
+}: ApprovalTiersFieldProps) {
   const t = useTranslations("inventory.settings.tiers");
   const tErrors = useTranslations("errors");
   const locale = useLocale();
@@ -135,6 +142,16 @@ export function ApprovalTiersField({ form, canUpdate, isMalformed }: ApprovalTie
         <h3 className="text-sm font-medium">{t("title")}</h3>
         <p className="text-sm text-muted-foreground">{t("hint", { max: APPROVAL_TIERS_MAX })}</p>
       </div>
+      {onLoadSaved && (
+        <>
+          <Alert variant="warning" appearance="light">
+            {t("outdated")}
+          </Alert>
+          <Button type="button" variant="outline" onClick={onLoadSaved}>
+            {t("loadSaved")}
+          </Button>
+        </>
+      )}
       {isMalformed && (
         <Alert variant="warning" appearance="light">
           {t("malformed")}

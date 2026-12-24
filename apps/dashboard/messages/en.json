@@ -7258,6 +7258,8 @@
         "title": "Approval tiers",
         "hint": "Who may approve an order, by its total. Up to {max} tiers, lowest limit first.",
         "malformed": "The saved approval tiers cannot be used. Orders above the auto-approve limit are refused until you save valid tiers.",
+        "outdated": "The approval tiers were changed while you were editing. Load the new tiers to save; your other changes are kept.",
+        "loadSaved": "Load the new tiers",
         "dropMalformed": "Use no tiers: anyone who may approve orders can approve any total.",
         "empty": "No tiers: anyone who may approve orders can approve any total.",
         "add": "Add tier",

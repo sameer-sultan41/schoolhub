@@ -557,8 +557,10 @@ shows the API's refusal.
   can be reported on an item with no open repair. It shows no cost, supplier or keeper.
 - **A reported fault** shows its description but not who reported it: the API gives only an id.
 - **A list the user cannot read** (staff, rooms, suppliers) is replaced by a sentence.
-- **Edits send only what changed.** The settings form compares with what it was opened with, so it
-  does not undo a change another user saved in the meantime.
+- **Edits send only what changed.** The settings form compares with the values it started from, so
+  it does not undo another user's change to a different setting. The approval tiers are saved as one
+  list. If the screen reads tiers that another user changed during an edit, it says so and holds
+  Save until the new tiers are loaded. The other edits are kept.
 - **Approval tiers.** The last tier has no limit input. Only roles from `GET
   /inventory/approver-roles` are offered. A stored role no longer in that list shows as "Unavailable
   role" and can be removed.

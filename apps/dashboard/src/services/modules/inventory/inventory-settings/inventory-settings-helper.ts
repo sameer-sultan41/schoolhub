@@ -55,6 +55,15 @@ function toSettingsInput(values: InventorySettingsFormValues) {
   };
 }
 
+/** Whether two readings of the settings hold the same approval tiers. */
+export function hasSameTiers(before: InventorySettings, now: InventorySettings): boolean {
+  const tiersOf = (settings: InventorySettings) => ({
+    tiers: settings.po_approval_tiers,
+    isMalformed: settings.po_approval_tiers_malformed,
+  });
+  return Object.keys(changedFields(tiersOf(now), tiersOf(before))).length === 0;
+}
+
 /**
  * The form -> only the settings that differ from `current`: the API checks again every key it is
  * sent, so an untouched value it would now refuse must not block another change. Malformed

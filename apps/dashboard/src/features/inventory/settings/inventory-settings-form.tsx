@@ -12,6 +12,7 @@ import { Toolbar, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { FormSwitchField } from "@/components/form-switch-field";
 import { FormTextField } from "@/components/form-text-field";
 import { LoadErrorCard } from "@/components/load-error-card";
+import { useFreshForm } from "@/features/inventory/shared/use-fresh-form";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
@@ -24,6 +25,7 @@ import {
 } from "@/services/modules/inventory/inventory-settings/inventory-settings-constant";
 import {
   buildSettingsChanges,
+  hasSameTiers,
   settingsErrorFields,
   settingsToFormValues,
   withReadableRoleErrors,
@@ -92,13 +94,19 @@ interface SettingsFormBodyProps {
 }
 
 /** Mounted once the settings are known, so the form always starts from them. */
-function SettingsFormBody({ settings, canUpdate, permissionsKnown }: SettingsFormBodyProps) {
+function SettingsFormBody({
+  settings: loadedSettings,
+  canUpdate,
+  permissionsKnown,
+}: SettingsFormBodyProps) {
   const t = useTranslations("inventory");
   const tCommon = useTranslations("common");
   const queryClient = useQueryClient();
   const invalidateInventory = useInvalidateModule(INVENTORY_QUERY_MODULE);
-  // What the form started from. A background refetch must not move it: another user's change
-  // would then look like an edit made here, and saving would undo it.
+  // Read here too, so a save's answer arrives in the same render as the reset that follows it.
+  const settings = useInventorySettings().data ?? loadedSettings;
+  // What the form started from. It follows a refetch only while the form is untouched: past that,
+  // another user's change would look like an edit made here, and saving would undo it.
   const [baseline, setBaseline] = useState(settings);
 
   const schema = useMemo(
@@ -119,6 +127,26 @@ function SettingsFormBody({ settings, canUpdate, permissionsKnown }: SettingsFor
     resolver: zodResolver(schema),
     defaultValues: settingsToFormValues(baseline),
   });
+  useFreshForm({ form, record: settings, toValues: settingsToFormValues });
+  const { isDirty } = form.formState;
+  if (!isDirty && baseline !== settings) setBaseline(settings);
+  // The tiers are saved as one list, so an edit of the old one would undo the new one.
+  const areTiersOutdated = isDirty && !hasSameTiers(baseline, settings);
+
+  /** Takes the tiers saved since the form was opened, and keeps every other edit made here. */
+  function loadSavedTiers() {
+    const { po_approval_tiers, po_approval_tiers_malformed } = settings;
+    const next = { ...baseline, po_approval_tiers, po_approval_tiers_malformed };
+    const started = settingsToFormValues(next);
+    const edited = {
+      ...form.getValues(),
+      po_approval_tiers: started.po_approval_tiers,
+      drop_malformed_tiers: false,
+    };
+    setBaseline(next);
+    form.reset(started);
+    form.reset(edited, { keepDefaultValues: true });
+  }
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
@@ -136,7 +164,6 @@ function SettingsFormBody({ settings, canUpdate, permissionsKnown }: SettingsFor
     onSuccess: (saved) => {
       queryClient.setQueryData(settingsQueryKey(), saved);
       invalidateInventory();
-      setBaseline(saved);
       form.reset(settingsToFormValues(saved));
       toast.success(t("settings.saved"));
     },
@@ -196,6 +223,7 @@ function SettingsFormBody({ settings, canUpdate, permissionsKnown }: SettingsFor
                 form={form}
                 canUpdate={canUpdate}
                 isMalformed={baseline.po_approval_tiers_malformed}
+                onLoadSaved={areTiersOutdated ? loadSavedTiers : undefined}
               />
             </section>
             <section className="space-y-4">
@@ -216,7 +244,7 @@ function SettingsFormBody({ settings, canUpdate, permissionsKnown }: SettingsFor
             {canUpdate && (
               <Button
                 type="submit"
-                disabled={!form.formState.isDirty}
+                disabled={!isDirty || areTiersOutdated}
                 isLoading={isPending}
                 loadingLabel={tCommon("saving")}
               >
