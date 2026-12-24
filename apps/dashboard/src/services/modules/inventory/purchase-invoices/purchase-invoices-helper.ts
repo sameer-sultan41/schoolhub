@@ -49,6 +49,15 @@ export function isOverReceived(amount: string, billed: BilledSoFar | undefined):
   return (toHundredths(billed.others) ?? 0n) + net > (toHundredths(billed.received) ?? 0n);
 }
 
+/** What the invoice asks for, tax included: the amount finance is sent. */
+export function invoiceTotal(
+  invoice: Pick<PurchaseInvoiceRecord, "amount" | "tax_amount">,
+): string {
+  return fromHundredths(
+    (toHundredths(invoice.amount) ?? 0n) + (toHundredths(invoice.tax_amount ?? "0") ?? 0n),
+  );
+}
+
 export function defaultInvoiceFormValues(): PurchaseInvoiceFormValues {
   return {
     invoice_no: "",

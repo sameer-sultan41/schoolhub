@@ -6699,6 +6699,8 @@
       "suppliers": "Suppliers",
       "categories": "Asset categories",
       "settings": "Settings",
+      "purchaseOrders": "Purchase orders",
+      "purchaseApprovals": "Approvals",
       "myItems": "My items"
     },
     "status": {
@@ -7773,6 +7775,270 @@
         "noAccess": "You do not have access to finance's expense categories, so this cannot be changed here. The saved choice is kept.",
         "financeOff": "Fees and finance is off for your school, so this cannot be changed. The saved choice is kept.",
         "loadError": "The expense categories could not be loaded."
+      }
+    },
+    "purchaseOrders": {
+      "title": "Purchase orders",
+      "summary": "What your school orders from suppliers, from draft to delivery and bill.",
+      "approvalsTitle": "Purchase order approvals",
+      "approvalsSummary": "Orders waiting for a decision. Open one to approve or reject it.",
+      "saved": "Order {number} saved.",
+      "status": {
+        "draft": "Draft",
+        "pending_approval": "Waiting for approval",
+        "approved": "Approved",
+        "ordered": "Ordered",
+        "partially_received": "Partly received",
+        "received": "Received",
+        "closed_short": "Closed short",
+        "canceled": "Canceled"
+      },
+      "filters": {
+        "search": "Search purchase orders",
+        "searchPlaceholder": "Order number or supplier",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "allStatuses": "All statuses"
+      },
+      "columns": {
+        "number": "Order",
+        "supplier": "Supplier",
+        "campus": "Campus",
+        "status": "Status",
+        "expectedDate": "Expected",
+        "lines": "Lines",
+        "total": "Total",
+        "created": "Created"
+      },
+      "list": {
+        "caption": "Purchase orders",
+        "loadError": "The purchase orders could not be loaded.",
+        "emptyTitle": "No purchase orders yet",
+        "emptyDescription": "Orders appear here once someone drafts one.",
+        "noMatches": "No matching purchase orders",
+        "noMatchesDescription": "Try a different search or clear the filters.",
+        "nothingWaiting": "Nothing is waiting for approval",
+        "nothingWaitingDescription": "Submitted orders appear here until someone decides on them."
+      },
+      "actions": {
+        "create": "New order",
+        "backToList": "Back to purchase orders",
+        "downloadPdf": "Download PDF",
+        "pdfFailed": "The PDF could not be downloaded.",
+        "submit": "Submit for approval",
+        "approve": "Approve",
+        "reject": "Reject",
+        "order": "Mark as ordered",
+        "receive": "Receive goods",
+        "close": "Close short",
+        "cancel": "Cancel order",
+        "recordInvoice": "Record invoice"
+      },
+      "form": {
+        "createTitle": "New purchase order",
+        "editTitle": "Edit {number}",
+        "supplier": "Supplier",
+        "chooseSupplier": "Choose a supplier",
+        "campus": "Campus",
+        "chooseCampus": "Choose a campus",
+        "expectedDate": "Expected date",
+        "taxAmount": "Tax",
+        "notes": "Notes",
+        "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",
+        "assetQuantityInvalid": "Enter a whole number from 1 to {max}.",
+        "listedTwice": "This item is already on another line."
+      },
+      "lines": {
+        "title": "Lines",
+        "hint": "Up to {max} lines. Each stock item can be listed once.",
+        "empty": "No lines yet. An order needs at least one before it can be submitted.",
+        "row": {
+          "stock_item": "Line {index}: stock item",
+          "asset": "Line {index}: asset"
+        },
+        "remove": "Remove line {index}",
+        "addStock": "Add stock item",
+        "addAsset": "Add asset",
+        "chooseCampusFirst": "Choose a campus to add its stock items.",
+        "quantityUnit": "{quantity} {unit}",
+        "stockItem": "Stock item",
+        "chooseStockItem": "Choose a stock item",
+        "stockOption": "{name} ({unit})",
+        "stockNoAccess": "You do not have access to stock items.",
+        "stockLoadError": "The stock items could not be loaded.",
+        "stockTruncated": "Only the first {count} stock items of the campus are listed.",
+        "assetCategory": "Asset category",
+        "chooseCategory": "Choose a category",
+        "description": "Description",
+        "quantity": "Quantity",
+        "unitPrice": "Unit price",
+        "lineTotal": "Line total: {amount}",
+        "item": "Item",
+        "total": "Total",
+        "caption": "Order lines"
+      },
+      "totals": {
+        "title": "Totals",
+        "subtotal": "Subtotal",
+        "tax": "Tax",
+        "total": "Order total"
+      },
+      "changeCampus": {
+        "title": "Change the campus?",
+        "intro": "Stock items belong to one campus, so the order's stock lines will be removed. Its asset lines stay.",
+        "submit": "Change and remove lines"
+      },
+      "category": {
+        "label": "Expense category",
+        "orderHint": "Where finance books the order's invoices. It can be chosen later, on an invoice.",
+        "invoiceHint": "Leave it out to use the order's category, or the school's default one.",
+        "requiredHint": "Finance needs one: neither the order nor the inventory settings name a category.",
+        "none": "None",
+        "noAccess": "You do not have access to finance's expense categories, so none can be chosen here.",
+        "financeOff": "Fees and finance is off for your school, so no category is needed."
+      },
+      "page": {
+        "loadError": "The purchase order could not be loaded.",
+        "notFound": "Purchase order not found",
+        "notFoundDescription": "It does not exist, or you do not have access to its campus.",
+        "details": "Details",
+        "orderedOn": "Ordered on",
+        "submittedOn": "Submitted on",
+        "approvedOn": "Approved on",
+        "autoApproved": "Approved automatically: the total is within the school's limit.",
+        "rejected": "This order was rejected. Correct it and submit it again.",
+        "rejectionNote": "Note: {note}",
+        "ownOrder": "You wrote or submitted this order, so somebody else has to decide on it.",
+        "canceled": "This order was canceled.",
+        "closedShort": "This order was closed before everything arrived.",
+        "reasonGiven": "Reason: {reason}"
+      },
+      "submit": {
+        "title": "Submit {number} for approval?",
+        "intro": "The order cannot be edited while it waits. An order within the school's limit is approved at once.",
+        "submit": "Submit",
+        "done": "{number} sent for approval.",
+        "doneApproved": "{number} approved automatically.",
+        "settingsPointer": "Who may approve is set in the approval settings.",
+        "settingsLink": "Open approval settings"
+      },
+      "approve": {
+        "title": "Approve {number}?",
+        "intro": "The order can then be sent to the supplier. Its total is {total}.",
+        "submit": "Approve",
+        "done": "{number} approved."
+      },
+      "reject": {
+        "title": "Reject {number}?",
+        "intro": "The order goes back to draft with your note.",
+        "reason": "Note",
+        "submit": "Reject",
+        "done": "{number} rejected."
+      },
+      "order": {
+        "title": "Mark {number} as ordered?",
+        "intro": "Do this once the order has gone to the supplier. Today becomes its order date.",
+        "submit": "Mark as ordered",
+        "done": "{number} marked as ordered."
+      },
+      "cancel": {
+        "title": "Cancel {number}?",
+        "intro": "A canceled order cannot be reopened.",
+        "reason": "Reason",
+        "submit": "Cancel order",
+        "done": "{number} canceled."
+      },
+      "close": {
+        "title": "Close {number} short?",
+        "intro": "What has not arrived is no longer expected. This cannot be undone.",
+        "reason": "Reason",
+        "submit": "Close short",
+        "done": "{number} closed short."
+      },
+      "receive": {
+        "title": "Receive goods for {number}",
+        "intro": "Stock is added and assets are registered as you save. Clear the quantity of a line that did not arrive.",
+        "receivedOn": "Received on",
+        "deliveryNoteNo": "Delivery note number",
+        "lines": "What arrived",
+        "remaining": "{quantity} still to come.",
+        "remainingUnit": "{quantity} {unit} still to come.",
+        "beforeOrdered": "This is before the order was placed.",
+        "quantityInvalid": "Enter a quantity of 0 or more, with up to 2 decimals.",
+        "assetQuantityInvalid": "Enter a whole number.",
+        "overRemaining": "This is more than is still to come.",
+        "nothingReceived": "Enter a quantity on at least one line.",
+        "tooManyAssets": "One receipt registers at most {max} assets. Receive the rest in another receipt.",
+        "submit": "Receive",
+        "done": "Delivery recorded for {number}."
+      },
+      "receipts": {
+        "title": "Deliveries",
+        "loadError": "The deliveries could not be loaded.",
+        "empty": "Nothing has arrived yet.",
+        "receivedOn": "Received on",
+        "deliveryNoteNo": "Delivery note",
+        "items": "Items",
+        "line": "{name}: {quantity}",
+        "lineUnit": "{name}: {quantity} {unit}"
+      },
+      "match": {
+        "title": "Ordered, received and billed",
+        "loadError": "The comparison could not be loaded.",
+        "item": "Item",
+        "orderedQuantity": "Ordered",
+        "receivedQuantity": "Received",
+        "remainingQuantity": "Still to come",
+        "receivedValue": "Received value",
+        "ordered": "Ordered value",
+        "received": "Received value",
+        "billed": "Billed, before tax",
+        "billedTax": "Tax billed",
+        "notBilled": "Received, not billed"
+      },
+      "invoices": {
+        "title": "Supplier invoices",
+        "loadError": "The invoices could not be loaded.",
+        "empty": "No invoice has been recorded yet.",
+        "number": "Invoice",
+        "date": "Date",
+        "amount": "Net amount",
+        "tax": "Tax",
+        "method": "Payment method",
+        "finance": "Finance",
+        "notSent": "Not sent to finance",
+        "actions": "Actions",
+        "edit": "Edit {number}",
+        "openBill": "Open bill {number}",
+        "billFailed": "The bill could not be opened.",
+        "send": "Send {number} to finance",
+        "saved": "Invoice {number} saved.",
+        "savedAndSent": "Invoice {number} saved and sent to finance.",
+        "form": {
+          "createTitle": "Record invoice for {number}",
+          "editTitle": "Edit invoice {number}",
+          "invoiceNo": "Invoice number",
+          "invoiceDate": "Invoice date",
+          "amount": "Net amount",
+          "amountHint": "Before tax.",
+          "taxAmount": "Tax",
+          "method": "Payment method",
+          "noMethod": "Not decided",
+          "bill": "Supplier's bill (PDF or image)",
+          "currentBill": "Uploaded bill",
+          "varianceNote": "Why the bills exceed what was received",
+          "varianceHint": "With this invoice, the bills pass the {received} received so far.",
+          "noteRequired": "Say why the bills exceed the value of the received goods.",
+          "netInvalid": "Enter an amount above 0, with up to 2 decimals.",
+          "locked": "Finance already has this invoice, so only the note can change.",
+          "ended": "Finance rejected or reversed this expense. Correct the invoice, save it, then send it to finance again."
+        },
+        "sendDialog": {
+          "title": "Send invoice {number} to finance?",
+          "intro": "Finance gets a new expense of {total} to approve.",
+          "submit": "Send to finance",
+          "done": "Invoice {number} sent to finance."
+        }
       }
     }
   },

@@ -5,6 +5,7 @@ import {
   defaultInvoiceFormValues,
   hasLiveExpense,
   invoiceToFormValues,
+  invoiceTotal,
   isOverReceived,
 } from "../purchase-invoices-helper";
 import {
@@ -53,6 +54,11 @@ describe("billing past what was received", () => {
   it("never reads the others as less than nothing", () => {
     expect(billedWithout({ ...match, billed: "0.00" }, { amount: "5.00" })?.others).toBe("0.00");
   });
+});
+
+it("adds the tax to what finance is sent", () => {
+  expect(invoiceTotal({ amount: "2000.10", tax_amount: "340.20" })).toBe("2340.30");
+  expect(invoiceTotal({ amount: "2000.10" })).toBe("2000.10");
 });
 
 describe("the invoice form's body", () => {

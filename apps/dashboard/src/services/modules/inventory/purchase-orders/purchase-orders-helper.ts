@@ -62,6 +62,18 @@ export function isOrderActionAllowed(
   return ACTION_STATUSES[action].includes(status);
 }
 
+const PLACED_STATUSES: readonly PurchaseOrderStatus[] = [
+  "ordered",
+  "partially_received",
+  "received",
+  "closed_short",
+];
+
+/** Whether the order went to its supplier, so there is something to compare and receive. */
+export function isOrderPlaced(status: PurchaseOrderStatus): boolean {
+  return PLACED_STATUSES.includes(status);
+}
+
 /** Whether Approve and Reject are offered: the key, a waiting order, and somebody else's work.
  * The server also checks the approver's role against the order's tier. */
 export function canDecideOrder(

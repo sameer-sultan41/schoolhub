@@ -49,6 +49,18 @@ export const INVENTORY_SECTIONS = [
     permission: "inventory.supplier.view",
   },
   {
+    href: Paths.INVENTORY_PURCHASE_ORDERS,
+    labelKey: "nav.purchaseOrders",
+    menuTitle: "Purchase orders",
+    permission: "inventory.purchase-order.view",
+  },
+  {
+    href: Paths.INVENTORY_PURCHASE_APPROVALS,
+    labelKey: "nav.purchaseApprovals",
+    menuTitle: "Approvals",
+    permission: "inventory.purchase-order.approve",
+  },
+  {
     href: Paths.INVENTORY_CATEGORIES,
     labelKey: "nav.categories",
     menuTitle: "Asset categories",
