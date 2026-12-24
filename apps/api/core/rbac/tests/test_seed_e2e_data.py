@@ -274,6 +274,19 @@ class SeedE2EDataTests(TestCase):
                 )
             self.assertTrue(override.enabled, slug)
 
+    def test_inventory_is_enabled_for_both_tenants(self) -> None:
+        """`inventory-purchase-to-stock.spec.ts` probes the other tenant for a 404, which a
+        disabled module would answer with a 403."""
+        call_command("seed_e2e_data")
+
+        for slug in (E2E_TENANT_SLUG, E2E_OTHER_TENANT_SLUG):
+            tenant = Tenant.objects.get(slug=slug)
+            with tenant_context(tenant.id):
+                override = TenantFeatureOverride.objects.get(
+                    tenant=tenant, feature_flag__key="module.inventory"
+                )
+            self.assertTrue(override.enabled, slug)
+
     def test_fees_and_online_payments_are_enabled_with_ledger_accounts(self) -> None:
         """`online-payments.spec.ts` needs both flags and a fee income account to post to."""
         call_command("seed_e2e_data")
@@ -576,6 +589,13 @@ class SeedE2EExaminationsTests(SeededTenantMixin, TestCase):
             .count(),
             1,
         )
+
+    def test_the_finance_owner_may_approve_a_purchase_order(self) -> None:
+        """The second person `inventory-purchase-to-stock.spec.ts` needs: an order's author may
+        not approve it."""
+        user = User.objects.get(tenant=self.tenant, email=E2E_FINANCE_OWNER_EMAIL)
+        role = UserRole.objects.get(user=user).role
+        self.assertIn("inventory.purchase-order.approve", self.role_keys(role.slug))
 
     def test_the_fees_fixtures_are_seeded_and_the_module_is_enabled(self) -> None:
         with tenant_context(self.tenant.id):
