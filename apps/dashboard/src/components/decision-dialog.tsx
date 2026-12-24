@@ -77,6 +77,7 @@ export interface DecisionDialogProps<TResult> {
  * An approve / reject dialog with a note, optional unless the module's schema requires it. A refusal shows inline and the dialog stays
  * open. A 409 (someone decided first) keeps the server's sentence, reloads the queue so the row
  * behind the dialog shows what happened, and holds the submit: the decision can no longer be made.
+ * It can't be closed while the server is deciding.
  *
  * Mounting contract: the caller mounts this only while it is open.
  */
@@ -153,6 +154,7 @@ export function DecisionDialog<TResult>({
       onSubmit={handleSubmit}
       formError={formError}
       isPending={isPending}
+      holdOpenWhilePending
       submittingLabel={copy.submitting}
       submitLabel={copy.submit}
       submitDisabled={alreadyDecided}

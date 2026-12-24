@@ -79,6 +79,7 @@ export function BulkPrepareDialog({
       onSubmit={handleSubmit}
       formError={formError}
       isPending={isPending}
+      holdOpenWhilePending
       submittingLabel={t("starting")}
       submitLabel={t("submit")}
     >

@@ -6,6 +6,7 @@ import { Tabs, TabsContent } from "@schoolhub/ui";
 
 import { ResponsiveSheetBody } from "@/components/responsive-dialog";
 import { ResponsiveTabsList, type ResponsiveTabItem } from "@/components/responsive-tabs-list";
+// Imported directly: unlike the staff sheet, this one has no provider for other modules' tabs.
 import { SubjectCertificates } from "@/features/certificates/profile/subject-certificates";
 import { CERTIFICATE_VIEW } from "@/features/certificates/registry/registry-permissions";
 import { hasPermission } from "@/lib/permissions";

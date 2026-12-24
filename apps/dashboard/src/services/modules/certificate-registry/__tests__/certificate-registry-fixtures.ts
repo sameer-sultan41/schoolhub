@@ -11,7 +11,9 @@ export const CERTIFICATE_ID = "ce72b3c4-0000-4000-8000-000000000001";
 export const DUPLICATE_ID = "ce72b3c4-0000-4000-8000-000000000002";
 export const SERIAL = "CHR/2026-27/00042";
 export const DUPLICATE_SERIAL = "CHR/2026-27/00043";
-export const VERIFICATION_URL = "https://city.schoolhub.test/verify/k3J9x";
+/** On the platform's app host, with the 43 characters of a code (`platform_app_url`). */
+export const VERIFICATION_URL =
+  "https://app.schoolhub.test/verify?code=k3J9xQ7mVb2LrT8wYc5HnE1sUa4GdZ6fPo0iKqR_-Mt";
 
 /** An original with its PDF made and no expiry. It was issued late in the UTC day: 11 December at
  * a school in Karachi. */
@@ -53,6 +55,8 @@ export function renderJob(overrides: Partial<BackgroundJobRecord> = {}): Backgro
   return {
     id: JOB_ID,
     job_type: "certificates.render",
+    created_at: new Date().toISOString(),
+    started_at: new Date().toISOString(),
     status: "succeeded",
     progress: 100,
     result: { rendered: 1, failed: 0, failures: [], remaining: [] },
@@ -62,12 +66,15 @@ export function renderJob(overrides: Partial<BackgroundJobRecord> = {}): Backgro
 }
 
 /** One that ended without the PDF of `certificateId`: the job itself still succeeds. */
-export function renderJobWithout(certificateId: string): BackgroundJobRecord {
+export function renderJobWithout(
+  certificateId: string,
+  reason: "render_failed" | "image_unavailable" = "render_failed",
+): BackgroundJobRecord {
   return renderJob({
     result: {
       rendered: 0,
       failed: 1,
-      failures: [{ certificate_id: certificateId, serial_number: SERIAL, reason: "Storage error" }],
+      failures: [{ certificate_id: certificateId, serial_number: SERIAL, reason }],
       remaining: [],
     },
   });

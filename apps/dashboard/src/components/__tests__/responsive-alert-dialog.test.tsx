@@ -90,6 +90,34 @@ describe("ResponsiveAlertDialog", () => {
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
   });
 
+  it("ignores Escape while isPending", async () => {
+    const onOpenChange = jest.fn();
+    renderWithProviders(
+      <ResponsiveAlertDialog {...baseProps()} isPending onOpenChange={onOpenChange} />,
+    );
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("closes on Escape when nothing is pending", async () => {
+    const onOpenChange = jest.fn();
+    renderWithProviders(<ResponsiveAlertDialog {...baseProps()} onOpenChange={onOpenChange} />);
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("offers no way out of the mobile Drawer while isPending", () => {
+    setMatchesMobile(true);
+    renderWithProviders(<ResponsiveAlertDialog {...baseProps()} isPending />);
+
+    expect(screen.queryByLabelText("Close")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  });
+
   it("closes without confirming when Cancel is clicked on the mobile Drawer", async () => {
     setMatchesMobile(true);
     const onOpenChange = jest.fn();

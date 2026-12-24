@@ -17,7 +17,8 @@ export type OnCertificateAction = (
 ) => void;
 
 /** The actions the viewer's keys and the certificate's state both allow: nothing on a revoked
- * one, and no duplicate of a duplicate. */
+ * one, and no duplicate of a duplicate. An expired one can be duplicated, as the API allows; the
+ * dialog says that the copy is expired too. */
 export function allowedCertificateActions(
   user: AuthenticatedUser | undefined,
   { status, is_duplicate: isDuplicate }: Pick<IssuedCertificate, "status" | "is_duplicate">,

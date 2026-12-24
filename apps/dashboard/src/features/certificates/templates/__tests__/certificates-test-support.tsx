@@ -129,3 +129,13 @@ export function wording() {
 export function button(name: string) {
   return screen.getByRole("button", { name });
 }
+
+/** Tries every way out of the open dialog while its request waits for an answer. */
+export async function expectHeldOpen(user: ReturnType<typeof userEvent.setup>) {
+  await waitFor(() => {
+    expect(button("Cancel")).toBeDisabled();
+  });
+  expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+  await user.keyboard("{Escape}");
+  expect(button("Cancel")).toBeInTheDocument();
+}

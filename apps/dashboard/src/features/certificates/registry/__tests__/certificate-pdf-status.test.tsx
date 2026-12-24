@@ -3,6 +3,7 @@ import { toast } from "sonner";
 
 import {
   asUser,
+  openScreen,
   refusal,
   renderScreen,
 } from "@/features/certificates/templates/__tests__/certificates-test-support";
@@ -21,7 +22,10 @@ import {
   renderJobWithout,
   SERIAL,
 } from "@/services/modules/certificate-registry/__tests__/certificate-registry-fixtures";
-import { CERTIFICATE_RENDER_JOBS_KEY } from "@/services/modules/certificate-registry/certificate-registry-constant";
+import {
+  CERTIFICATE_RENDER_JOBS_KEY,
+  CERTIFICATE_RENDER_LIMIT_MS,
+} from "@/services/modules/certificate-registry/certificate-registry-constant";
 
 import { CertificatePdfStatus } from "../certificate-pdf-status";
 import {
@@ -54,6 +58,11 @@ jest.mock("@/lib/helpers", () => ({
 const DOWNLOAD = `Download ${SERIAL}`;
 const RETRY = `Retry the PDF of ${SERIAL}`;
 const CHECK_AGAIN = `Check the PDF of ${SERIAL} again`;
+
+const LONG_AGO = new Date(Date.now() - CERTIFICATE_RENDER_LIMIT_MS - 60_000).toISOString();
+
+const pollError = (status: number) =>
+  new ApiError({ code: "refused", message: "Refused.", status, url: "/jobs" });
 
 /** As if this tab had started `JOB_ID` for `id`. */
 function rememberJob(id: string) {
@@ -139,6 +148,54 @@ describe("a PDF this tab asked for", () => {
     expect(screen.queryByText(/Traceback/)).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["killed while it ran", "running", LONG_AGO],
+    ["never taken by a worker", "queued", null],
+  ] as const)(
+    "offers Retry for a job %s, however new the certificate",
+    async (_label, status, startedAt) => {
+      rememberJob(CERTIFICATE_ID);
+      fetchJob.mockResolvedValue(
+        renderJob({ status, result: null, created_at: LONG_AGO, started_at: startedAt }),
+      );
+      await show(newCertificate());
+
+      expect(await screen.findByRole("button", { name: RETRY })).toBeInTheDocument();
+    },
+  );
+
+  it("is being prepared while a new job runs for an old certificate", async () => {
+    rememberJob(CERTIFICATE_ID);
+    fetchJob.mockResolvedValue(renderJob({ status: "running", result: null }));
+    const { refetchAll } = await openScreen(
+      <CertificatePdfStatus certificate={issuedCertificate({ has_pdf: false })} />,
+    );
+    await refetchAll();
+
+    expect(fetchJob).toHaveBeenCalled();
+    expect(screen.getByText("Preparing PDF")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: RETRY })).not.toBeInTheDocument();
+  });
+
+  it("says when an image of the template can't be read, in words of its own", async () => {
+    rememberJob(CERTIFICATE_ID);
+    fetchJob.mockResolvedValue(renderJobWithout(CERTIFICATE_ID, "image_unavailable"));
+    await show(newCertificate());
+
+    expect(await screen.findByText(/An image in its template.*can't be read/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: RETRY })).toBeInTheDocument();
+    expect(screen.queryByText(/image_unavailable/)).not.toBeInTheDocument();
+  });
+
+  it("prints no reason for any other failure", async () => {
+    rememberJob(CERTIFICATE_ID);
+    fetchJob.mockResolvedValue(renderJobWithout(CERTIFICATE_ID));
+    await show(newCertificate());
+
+    expect(await screen.findByText("PDF not made")).toBeInTheDocument();
+    expect(screen.queryByText(/An image in its template|render_failed/)).not.toBeInTheDocument();
+  });
+
   it("offers no Retry to someone who can't issue", async () => {
     asUser(REGISTRY_VIEWER);
     rememberJob(CERTIFICATE_ID);
@@ -188,13 +245,20 @@ describe("a PDF somebody else asked for", () => {
     expect(screen.getByRole("button", { name: RETRY })).toBeInTheDocument();
   });
 
-  it("offers Retry when the job is not the viewer's to read", async () => {
+  it.each([403, 404])("offers Retry when reading the job is refused with a %d", async (status) => {
     rememberJob(CERTIFICATE_ID);
-    fetchJob.mockRejectedValue(
-      new ApiError({ code: "not_found", message: "Not found.", status: 404, url: "/jobs" }),
-    );
+    fetchJob.mockRejectedValue(pollError(status));
     await show(issuedCertificate({ has_pdf: false }));
 
     expect(await screen.findByRole("button", { name: RETRY })).toBeInTheDocument();
+  });
+
+  it("offers only another check when the job couldn't be read for now", async () => {
+    rememberJob(CERTIFICATE_ID);
+    fetchJob.mockRejectedValue(pollError(503));
+    await show(issuedCertificate({ has_pdf: false }));
+
+    expect(await screen.findByRole("button", { name: CHECK_AGAIN })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: RETRY })).not.toBeInTheDocument();
   });
 });

@@ -51,6 +51,8 @@ function jobRecord(
   return {
     id,
     job_type: "export.students",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status,
     progress: status === "succeeded" ? 100 : 0,
     result: null,

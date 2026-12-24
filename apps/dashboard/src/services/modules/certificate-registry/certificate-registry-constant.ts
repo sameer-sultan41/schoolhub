@@ -19,6 +19,10 @@ export const CERTIFICATES_PER_PERSON_MAX = 100;
  * no PDF after this means that none is being made. */
 export const CERTIFICATE_RENDER_LIMIT_MS = 1_800_000;
 
+/** A render job's reason for an unreadable template image (`IMAGE_UNAVAILABLE`,
+ * `certificates_documents/registry/pdfs.py`). */
+export const CERTIFICATE_IMAGE_UNAVAILABLE = "image_unavailable";
+
 /** `sessionStorage` key of the PDF jobs this tab started. */
 export const CERTIFICATE_RENDER_JOBS_KEY = "certificates.render-jobs";
 
