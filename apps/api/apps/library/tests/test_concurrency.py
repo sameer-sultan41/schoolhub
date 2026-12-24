@@ -353,9 +353,9 @@ class FinePostingRaceTests(RaceMixin, TransactionTestCase):
         super().setUp()
         self.tenant = TenantFactory()
         self.user = UserFactory(tenant=self.tenant)
-        for flag in ("module.library", "module.fees_finance"):
-            enable_feature(self.tenant, flag)
         with tenant_atomic(self.tenant.id):
+            for flag in ("module.library", "module.fees_finance"):
+                enable_feature(self.tenant, flag)
             configure_library(self.tenant, fine_fee_head_id=str(make_fee_head(self.tenant).pk))
             copy = make_copy(make_title(self.tenant))
             loan = make_loan(make_member(self.tenant), copy, status=LoanStatus.RETURNED)
@@ -390,19 +390,21 @@ class NightlyJobRaceTests(RaceMixin, TransactionTestCase):
         super().setUp()
         self.tenant = TenantFactory()
         self.user = UserFactory(tenant=self.tenant)
-        enable_feature(self.tenant, "module.library")
-        configure_library(self.tenant, overdue_rate_per_day="10.00")
+        with tenant_atomic(self.tenant.id):
+            enable_feature(self.tenant, "module.library")
+            configure_library(self.tenant, overdue_rate_per_day="10.00")
         self.today = self.tenant.local_date()
 
     def loan_due(self, days: int) -> BookIssue:
         """A loan due `days` from today; negative is overdue."""
-        copy = make_copy(make_title(self.tenant), status=CopyStatus.ISSUED)
-        return make_loan(
-            make_member(self.tenant),
-            copy,
-            issued_on=self.today - datetime.timedelta(days=30),
-            due_on=self.today + datetime.timedelta(days=days),
-        )
+        with tenant_atomic(self.tenant.id):
+            copy = make_copy(make_title(self.tenant), status=CopyStatus.ISSUED)
+            return make_loan(
+                make_member(self.tenant),
+                copy,
+                issued_on=self.today - datetime.timedelta(days=30),
+                due_on=self.today + datetime.timedelta(days=days),
+            )
 
     def bring_back(self, loan: BookIssue) -> BookIssue:
         return return_copy(issue_id=loan.pk, condition="good", actor_id=self.user.pk)
@@ -437,7 +439,8 @@ class NightlyJobRaceTests(RaceMixin, TransactionTestCase):
 
     def test_fine_waived_during_run_stays_waived(self) -> None:
         loan = self.loan_due(-5)
-        fine = make_fine(loan, fine_type=LibraryFineType.OVERDUE, amount=Decimal("40.00"))
+        with tenant_atomic(self.tenant.id):
+            fine = make_fine(loan, fine_type=LibraryFineType.OVERDUE, amount=Decimal("40.00"))
 
         self.race(
             lambda: waive_fine(fine_id=fine.pk, reason="Goodwill", actor_id=self.user.pk),
