@@ -15,21 +15,10 @@ export type StaffLeaveDayPart = StaffLeaveRequestRecord["day_part"];
 /** The two step decisions, each its own route (`:approve`, `:reject`). */
 export type StaffLeaveDecision = "approve" | "reject";
 
-/**
- * The request as `GET /staff-leave-requests/{id}` answers it. `coverage_risk` is the advisory
- * coverage warning an approver sees when `ai.hr-coverage-risk` is on (hr-leave PR D); it is not
- * in the generated contract yet, so it is read as `unknown` and narrowed by `toCoverageRisk`.
- */
-export type StaffLeaveRequestDetail = StaffLeaveRequestRecord & { coverage_risk?: unknown };
-
-/** The coverage warning, as the detail sheet shows it. */
-export interface StaffLeaveCoverageRisk {
-  /** The busiest day of the request. */
-  day: string;
-  staffTotal: number;
-  awayIfApproved: number;
-  belowThreshold: boolean;
-}
+/** The request as `GET /staff-leave-requests/{id}` answers it: with `coverage_risk`, the advisory
+ * coverage warning an approver sees when `ai.hr-coverage-risk` is on. */
+export type StaffLeaveRequestDetail = ApiSchemas["StaffLeaveRequestDetail"];
+export type StaffLeaveCoverageRisk = ApiSchemas["CoverageRisk"];
 
 /** One page of the staff leave list (hr-leave.md §16): the page fields plus its filters. A type,
  * not an interface, so it can be a query key's params (`search` is unused: the list has none). */

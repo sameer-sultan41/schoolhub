@@ -76,6 +76,8 @@ export const Paths = {
   HR_LEAVE_POLICIES: "/hr/leave-policies",
   HR_BALANCES: "/hr/balances",
   HR_SETTINGS: "/hr/settings",
+  HR_REPORTS: "/hr/reports",
+  HR_LOP: "/hr/lop",
   COMMUNICATION: "/communication",
   COMMUNICATION_MESSAGES: "/communication/messages",
   COMMUNICATION_ANNOUNCEMENTS: "/communication/announcements",

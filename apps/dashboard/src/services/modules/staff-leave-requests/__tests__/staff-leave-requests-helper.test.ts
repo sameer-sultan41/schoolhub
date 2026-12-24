@@ -14,7 +14,6 @@ import {
   isOwnStaffLeave,
   isStaffApplicable,
   statusFilterToStaffStatus,
-  toCoverageRisk,
 } from "../staff-leave-requests-helper";
 
 const hr = buildUser(["hr.leave-request.manage"]);
@@ -33,22 +32,6 @@ describe("staff-leave-requests-helper", () => {
     expect(canOverrideStaffLeave(onBehalf, hr, true)).toBe(false);
     expect(isOwnStaffLeave(onBehalf, hr)).toBe(true);
     expect(isOwnStaffLeave(staffLeaveRecord({ subject_user_id: null }), hr)).toBe(false);
-  });
-
-  it("reads a coverage risk of the expected shape, and nothing from any other", () => {
-    expect(
-      toCoverageRisk({
-        department_id: "x",
-        day: "2026-12-15",
-        staff_total: 10,
-        away_if_approved: 4,
-        ratio: 0.6,
-        below_threshold: true,
-      }),
-    ).toEqual({ day: "2026-12-15", staffTotal: 10, awayIfApproved: 4, belowThreshold: true });
-    expect(toCoverageRisk(undefined)).toBeNull();
-    expect(toCoverageRisk(null)).toBeNull();
-    expect(toCoverageRisk({ day: "2026-12-15", staff_total: "10" })).toBeNull();
   });
 
   it("counts approved and moved-on items as decided, and nothing else", () => {

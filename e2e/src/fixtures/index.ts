@@ -41,7 +41,9 @@ import {
   HrApprovalsPage,
   HrBalancesPage,
   HrLeavePoliciesPage,
+  HrLopPage,
   HrMyLeavePage,
+  HrReportsPage,
   HrSettingsPage,
   ImpersonationPage,
   LedgerPage,
@@ -155,6 +157,8 @@ export interface E2EFixtures {
   hrApprovalsPage: HrApprovalsPage;
   hrBalancesPage: HrBalancesPage;
   hrLeavePoliciesPage: HrLeavePoliciesPage;
+  hrReportsPage: HrReportsPage;
+  hrLopPage: HrLopPage;
   hrSettingsPage: HrSettingsPage;
   staffAttendancePage: StaffAttendancePage;
   attendanceReportsPage: AttendanceReportsPage;
@@ -409,6 +413,14 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   hrLeavePoliciesPage: async ({ page }, use) => {
     await use(new HrLeavePoliciesPage(page));
+  },
+
+  hrReportsPage: async ({ page }, use) => {
+    await use(new HrReportsPage(page));
+  },
+
+  hrLopPage: async ({ page }, use) => {
+    await use(new HrLopPage(page));
   },
 
   hrSettingsPage: async ({ page }, use) => {

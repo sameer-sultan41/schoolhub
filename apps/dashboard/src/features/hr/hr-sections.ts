@@ -41,6 +41,19 @@ export const HR_SECTIONS = [
     permission: ["hr.leave-policy.create", "hr.leave-policy.update"],
   },
   {
+    href: Paths.HR_REPORTS,
+    labelKey: "nav.reports",
+    menuTitle: "HR reports",
+    // Running a report; exporting and the AI summary need their own keys on top.
+    permission: "hr.report.view",
+  },
+  {
+    href: Paths.HR_LOP,
+    labelKey: "nav.lop",
+    menuTitle: "Loss of pay",
+    permission: "hr.report.view",
+  },
+  {
     href: Paths.HR_SETTINGS,
     labelKey: "nav.settings",
     menuTitle: "HR settings",

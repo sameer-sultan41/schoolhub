@@ -12,7 +12,6 @@ import {
 import type {
   StaffLeaveApprovalRecord,
   StaffLeaveBulkOutcomeRecord,
-  StaffLeaveCoverageRisk,
   StaffLeaveCreateInput,
   StaffLeavePageQuery,
   StaffLeaveRequestRecord,
@@ -62,31 +61,6 @@ export function canOverrideStaffLeave(
   canManage: boolean,
 ): boolean {
   return canDecidePending(request, user, canManage) && !isOwnStaffLeave(request, user);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-/** The detail's `coverage_risk` when it has the shape the sheet reads; `null` otherwise, so a
- * request without one (the flag off, or a caller who is not an approver) shows nothing. */
-export function toCoverageRisk(value: unknown): StaffLeaveCoverageRisk | null {
-  if (!isRecord(value)) return null;
-  const { day, staff_total, away_if_approved, below_threshold } = value;
-  if (
-    typeof day !== "string" ||
-    typeof staff_total !== "number" ||
-    typeof away_if_approved !== "number" ||
-    typeof below_threshold !== "boolean"
-  ) {
-    return null;
-  }
-  return {
-    day,
-    staffTotal: staff_total,
-    awayIfApproved: away_if_approved,
-    belowThreshold: below_threshold,
-  };
 }
 
 /** Whether a bulk item's current step was approved (`approved`, or `pending` at its next step). */

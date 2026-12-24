@@ -1,0 +1,90 @@
+"use client";
+
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
+
+import { PickerPopover } from "@/features/communication/messages/picker-popover";
+import { RemovableChip } from "@/features/communication/messages/removable-chip";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { SEARCH_DEBOUNCE_MS } from "@/lib/constants";
+import { resolveErrorMessage } from "@/lib/error-message";
+import { queryKeys } from "@/lib/query-client";
+import { Services } from "@/services";
+import { PICKER_RESULTS_PAGE_SIZE } from "@/services/modules/message-threads/message-threads-constant";
+import { STAFF_QUERY_MODULE } from "@/services/modules/staff/staff-constant";
+
+export interface ReportStaffPickerProps {
+  /** The URL's staff id, or `""`. */
+  value: string;
+  onChange: (staffId: string) => void;
+}
+
+const fullName = (staff: { first_name: string; last_name: string }) =>
+  `${staff.first_name} ${staff.last_name}`;
+
+/**
+ * The staff-history report's staff member, searched through the staff list (`?search=`). Only the
+ * id is in the URL, so a link opened afresh reads the name from the staff record.
+ */
+export function ReportStaffPicker({ value, onChange }: ReportStaffPickerProps) {
+  const t = useTranslations("hr.reports.form");
+  const tErrors = useTranslations("errors");
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState("");
+  const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
+  const search = useDebouncedValue(input.trim(), SEARCH_DEBOUNCE_MS);
+
+  const staff = useQuery({
+    queryKey: queryKeys.list(STAFF_QUERY_MODULE, "report-picker", { search }),
+    queryFn: () =>
+      Services.staff.fetchStaffPage({ page: 1, pageSize: PICKER_RESULTS_PAGE_SIZE, search }),
+    enabled: open,
+  });
+  const knownName = picked?.id === value ? picked.name : null;
+  const record = useQuery({
+    queryKey: queryKeys.detail(STAFF_QUERY_MODULE, "report-picker", value),
+    queryFn: () => Services.staff.fetchStaffById(value),
+    enabled: value !== "" && knownName === null,
+  });
+  const chipName = knownName ?? (record.data ? fullName(record.data) : t("staffPicked"));
+
+  const options = (staff.data?.items ?? []).map((member) => ({
+    id: member.id,
+    label: fullName(member),
+    hint: member.designation_name,
+  }));
+
+  return (
+    <PickerPopover
+      triggerLabel={t("chooseStaff")}
+      open={open}
+      onOpenChange={setOpen}
+      searchLabel={t("searchStaff")}
+      search={input}
+      onSearchChange={setInput}
+      options={options}
+      isLoading={staff.isPending}
+      error={
+        staff.isError ? resolveErrorMessage(staff.error, tErrors, t("staffSearchFailed")) : null
+      }
+      onPick={(staffId) => {
+        const option = options.find((candidate) => candidate.id === staffId);
+        if (!option) return;
+        setPicked({ id: option.id, name: option.label });
+        onChange(option.id);
+      }}
+      closeOnPick
+    >
+      {value !== "" && (
+        <RemovableChip
+          label={chipName}
+          className="w-fit"
+          onRemove={() => {
+            onChange("");
+          }}
+        />
+      )}
+    </PickerPopover>
+  );
+}

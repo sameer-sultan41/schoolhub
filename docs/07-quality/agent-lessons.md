@@ -37,6 +37,18 @@
 19. A failed job shows a fixed message, never the raw `error` (L153).
 20. After merging a stacked branch, no `export *` barrel exports one name twice (L154).
 21. A field made required on the wire is in every fixture builder, including ones a merge brought in (L155).
+16. Every notice recipient passes the reader's scope check, and every sweep notice dedupes on (event, source) (L143, L144).
+17. Every aggregate a scoped reader gets covers only rows it may read, and a flag-gated endpoint checks its flag before any data read (L145, L146).
+18. Every "fails when" line names a mutation the test catches, re-read against the test's own setup (L147).
+19. Every `useQuery` whose request carries a filter names that filter in its key (L149).
+20. A "my X" screen sends `mine=true` when its endpoint returns more than the caller's own rows (L150).
+21. A list endpoint that fills a form's options takes every key that can save that form (L152).
+22. A failed job shows a fixed message, never the raw `error` (L153).
+23. After merging a stacked branch, no `export *` barrel exports one name twice (L154).
+24. A field made required on the wire is in every fixture builder, including ones a merge brought in (L155).
+25. Every branch of a new screen or component (each kind, permission and error state) has a test before the first push (L156).
+26. A badge or label next to a title sits outside the title element, so the title's accessible name is the title alone (L157).
+27. Every "today" or date of a timestamp in tenant code comes from `Tenant.local_date()` or the tenant's zone, never bare `timezone.localdate()` (L158).
 
 ## 3. Lessons
 
@@ -851,6 +863,7 @@
 - **Check.** The column a summary ranks or cuts by counts only the outcome the narrative
   names (approved leave for "leave taken"). Test with a long rejected request and a short
   approved one, and expect the approved one first.
+
 ### L149. A list read with a narrowing filter carries the filter in its query key
 
 - **Mistake.** `balance-cards.tsx` fetched `/leave-balances` with `{ mine: true }` under `queryKeys.list("leave-balances", "list")`, the key an unfiltered balances list would use, so HR's list and My leave would have shared one cache entry (hr-leave PR E review; fixed in `9dba583d`).
@@ -858,7 +871,7 @@
 
 ### L150. A "my X" screen narrows explicitly when the endpoint's visible set is wider than own
 
-- **Mistake.** My leave listed `/staff-leave-requests` and `/leave-balances` as returned. Their `get_queryset` also unions the requests whose step the caller decides and, for HR, every row in scope, so a manager saw their reports' requests and HR saw everyone's (hr-leave PR E, ruling 38).
+- **Mistake.** My leave listed `/staff-leave-requests` and `/leave-balances` as returned. Their `get_queryset` also unions the requests whose step the caller decides and, for HR, every row in scope, so a manager saw their reports' requests and HR saw everyone's (hr-leave PR E, ruling 43).
 - **Check.** Before building a "my" screen, read the endpoint's `get_queryset`. If it returns more than the caller's own rows, send `mine=true`; if the filter does not exist, add it with backend tests (a manager, scoped HR, and a plain user's own row) and regenerate the contract.
 
 ### L151. A list's paging and its mocks follow the viewset's `pagination_class`
@@ -885,6 +898,21 @@
 
 - **Mistake.** PR F made `subject_user_id` (staff leave requests) and `staff_user_id` (balances) required on the wire, but PR E's fixture builders, merged in later, still built the old shape. The typecheck failed on push (hr-leave PR F, fixed in `90375d77`).
 - **Check.** When a regenerated contract turns a field required, grep every builder of that type (`test-fixtures/`, `__tests__/*fixtures*`, `e2e/src/mocks/`) and add the field in the same commit. Repeat after merging a branch that adds builders.
+
+### L156. A new screen's branches are tested before its first push
+
+- **Mistake.** The HR reports screens landed with the staff-history tab, its staff picker and its columns untested. Dashboard branch coverage fell to 84.98% against the 85% global floor, and the Jest job failed on push (hr-leave PR G, fixed in `24c33183`).
+- **Check.** Before pushing a new screen, list its branches: each kind or tab, each permission gate, loading, empty and error states, each row shape. Name the test that reaches each one. A branch with no test gets one in the same commit; the floor is global, so one untested screen fails every PR after it.
+
+### L157. A badge beside a title sits outside the title element
+
+- **Mistake.** The AI summary card put its "AI-generated, read-only" badge inside `CardTitle`. The title's accessible name became "AI summaryAI-generated, read-only", so the E2E heading locator never matched (hr-leave PR G, fixed in `c147a590`).
+- **Check.** Put a badge, count or status label in a wrapper beside the title element, never inside it (`hr-anomalies-panel.tsx` and `hr-report-summary-panel.tsx` do this). Locate the title by its exact name in a test, so a label that leaks into it fails.
+
+### L158. "Today" is the school's date, not the server's
+
+- **Mistake.** hr-leave read "today" from `timezone.localdate()`. `TIME_ZONE` is UTC, so before 05:00 in Karachi balances, year close, notice checks, reminders, staff history and the anomaly report all used yesterday (hr-leave PRs A to D, review finding).
+- **Check.** In tenant code, take today from `request.tenant.local_date()` in a view and `core.tenancy.dates.local_date_for(tenant_id)` elsewhere; date a timestamp with `timezone.localdate(ts, timezone=zone)`, where `zone` is `request.tenant.zone` or `zone_for(tenant_id)`. Never add a module-local copy of these. Test with `core.tenancy.tests.clock.school_clock()` at 02:00 Karachi, where the UTC date is the day before, and with `zone=` a west-of-UTC zone in the evening.
 
 ### L159. A form that PATCHes sends every field it shows, blanks included
 

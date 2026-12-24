@@ -1134,7 +1134,8 @@
     "tabs": {
       "profile": "پروفائل",
       "qualifications": "قابلیت",
-      "documents": "دستاویزات"
+      "documents": "دستاویزات",
+      "label": "عملے کے ریکارڈ کے حصے"
     },
     "qualifications": {
       "title": "قابلیت",
@@ -3647,7 +3648,9 @@
       "leaveTypes": "چھٹی کی اقسام",
       "leavePolicies": "چھٹی کی پالیسیاں",
       "settings": "ایچ آر ترتیبات",
-      "myLeave": "میری چھٹی"
+      "myLeave": "میری چھٹی",
+      "reports": "رپورٹس",
+      "lop": "تنخواہ کی کٹوتی"
     },
     "approvals": {
       "title": "رخصت کی منظوریاں",
@@ -4122,6 +4125,170 @@
           "attachmentRequired": "اس قسم کی چھٹی کے لیے معاون دستاویز درکار ہے۔"
         }
       }
+    },
+    "ai": {
+      "advisory": "مشاورتی",
+      "readOnly": "AI سے تیار کردہ، صرف پڑھنے کے لیے"
+    },
+    "staffHistory": {
+      "tab": "تاریخ",
+      "title": "ملازمت کی تاریخ",
+      "loading": "تاریخ لوڈ ہو رہی ہے",
+      "loadError": "ہم اس ملازم کی تاریخ لوڈ نہیں کر سکے۔",
+      "notFound": "یہ ملازم اب موجود نہیں۔",
+      "emptyTitle": "ابھی کوئی تاریخ نہیں",
+      "emptyDescription": "شمولیت، عہدے کی تبدیلیاں، چھٹیاں اور حاضری یہاں ظاہر ہوں گی۔",
+      "none": "کوئی نہیں",
+      "joined": "ملازم نمبر {number}",
+      "changed": "{from} سے {to}",
+      "expires": "میعاد ختم {date}",
+      "leave": "{type}: {days} دن، {start} سے {end}",
+      "attendance": "حاضر {present}، غیر حاضر {absent}، تاخیر {late}، آدھا دن {halfDay}، چھٹی پر {onLeave}",
+      "events": {
+        "joined": "شمولیت",
+        "designation_changed": "عہدہ تبدیل",
+        "department_changed": "شعبہ تبدیل",
+        "qualification_added": "قابلیت شامل",
+        "document_added": "دستاویز شامل",
+        "leave_approved": "چھٹی منظور",
+        "attendance_month": "ماہانہ حاضری",
+        "exited": "اسکول چھوڑ دیا"
+      }
+    },
+    "reports": {
+      "title": "ایچ آر رپورٹس",
+      "summary": "چھٹیاں، بیلنس، غیر حاضریاں، حاضری کی بے قاعدگیاں، تنخواہ کی کٹوتی اور عملے کی تاریخ۔",
+      "tabsLabel": "رپورٹ",
+      "kinds": {
+        "leave-register": "چھٹیوں کا رجسٹر",
+        "leave-balance": "چھٹیوں کے بیلنس",
+        "absence-calendar": "غیر حاضری کیلنڈر",
+        "attendance-exceptions": "حاضری کی بے قاعدگیاں",
+        "lop": "تنخواہ کی کٹوتی",
+        "staff-history": "عملے کی تاریخ"
+      },
+      "notRunTitle": "رپورٹ چلائیں",
+      "notRunDescription": "مدت اور فلٹر منتخب کریں، پھر رپورٹ چلائیں دبائیں۔",
+      "loadError": "ہم یہ رپورٹ نہیں چلا سکے۔",
+      "stale": "فلٹر بدل گئے ہیں۔ نتائج تازہ کرنے کے لیے رپورٹ دوبارہ چلائیں۔",
+      "emptyDescription": "ان فلٹرز سے کوئی قطار نہیں ملی۔",
+      "range": "{from} سے {to}",
+      "unpaid": "بلا تنخواہ",
+      "overdrawn": "حد سے زیادہ",
+      "approvalStep": "درجہ {level}: {name}، {decision}",
+      "exceptions": {
+        "late": "تاخیر",
+        "early_departure": "جلدی روانگی",
+        "uninformed_absence": "بغیر اطلاع غیر حاضری"
+      },
+      "columns": {
+        "staff": "عملہ",
+        "department": "شعبہ",
+        "leaveType": "چھٹی کی قسم",
+        "dates": "تاریخیں",
+        "dayPart": "دن کا حصہ",
+        "days": "دن",
+        "status": "حیثیت",
+        "approvals": "منظوریاں",
+        "period": "مدت",
+        "entitled": "حق",
+        "carriedForward": "منتقل شدہ",
+        "adjustment": "ترمیم",
+        "used": "استعمال شدہ",
+        "pending": "زیر التوا",
+        "available": "دستیاب",
+        "daysOut": "غیر حاضر دن",
+        "leaveTypes": "چھٹی کی اقسام",
+        "date": "تاریخ",
+        "exception": "بے قاعدگی",
+        "minutes": "منٹ",
+        "checkIn": "آمد",
+        "checkOut": "روانگی",
+        "unpaidDays": "بلا تنخواہ دن",
+        "requests": "درخواستیں",
+        "event": "واقعہ",
+        "detail": "تفصیل"
+      },
+      "form": {
+        "label": "رپورٹ کے اختیارات",
+        "from": "سے",
+        "to": "تک",
+        "campus": "کیمپس",
+        "allCampuses": "تمام کیمپس",
+        "department": "شعبہ",
+        "allDepartments": "تمام شعبے",
+        "designation": "عہدہ",
+        "allDesignations": "تمام عہدے",
+        "leaveType": "چھٹی کی قسم",
+        "allLeaveTypes": "چھٹی کی تمام اقسام",
+        "view": "منظر",
+        "views": {
+          "daily": "روزانہ",
+          "weekly": "ہفتہ وار"
+        },
+        "run": "رپورٹ چلائیں",
+        "running": "رپورٹ چل رہی ہے",
+        "rangeHint": "زیادہ سے زیادہ {days} دن کی مدت۔",
+        "problems": {
+          "rangeOrder": "آغاز کی تاریخ اختتام کی تاریخ سے پہلے یا اسی دن ہونی چاہیے۔",
+          "rangeTooLong": "{days} دن یا اس سے کم کی مدت منتخب کریں۔",
+          "rangeIncomplete": "دونوں تاریخیں درج کریں، یا کوئی بھی نہیں۔",
+          "staffMissing": "ایک ملازم منتخب کریں۔"
+        },
+        "chooseStaff": "ملازم منتخب کریں",
+        "searchStaff": "عملہ تلاش کریں",
+        "staffSearchFailed": "ہم عملہ تلاش نہیں کر سکے۔",
+        "staffPicked": "منتخب ملازم"
+      }
+    },
+    "lop": {
+      "title": "تنخواہ کی کٹوتی",
+      "summary": "پے رول کے لیے ہر ملازم کی بلا تنخواہ چھٹیوں کے دن۔",
+      "tableTitle": "بلا تنخواہ چھٹی",
+      "from": "سے",
+      "to": "تک",
+      "campus": "کیمپس",
+      "allCampuses": "تمام کیمپس",
+      "rangeHint": "زیادہ سے زیادہ {days} دن کی مدت۔",
+      "rangeInvalid": "آغاز کی تاریخ اختتام سے پہلے یا اسی دن منتخب کریں، زیادہ سے زیادہ {days} دن کے فرق سے۔",
+      "loading": "تنخواہ کی کٹوتی لوڈ ہو رہی ہے",
+      "loadError": "ہم تنخواہ کی کٹوتی لوڈ نہیں کر سکے۔",
+      "emptyDescription": "اس مدت میں کوئی بلا تنخواہ چھٹی نہیں۔",
+      "columns": {
+        "staff": "عملہ",
+        "unpaidDays": "بلا تنخواہ دن",
+        "requests": "درخواستیں"
+      }
+    },
+    "anomalies": {
+      "title": "قابل توجہ رجحانات",
+      "loading": "رجحانات لوڈ ہو رہے ہیں",
+      "loadError": "ہم چھٹی اور حاضری کے رجحانات لوڈ نہیں کر سکے۔",
+      "window": "{from} سے {to} تک جانچا گیا۔",
+      "none": "اس مدت میں کچھ نمایاں نہیں۔",
+      "flag": "{name} ({number}): {rule}",
+      "rulesOff": "جانچ نہیں ہوئی: {rules}۔",
+      "rules": {
+        "adjacent_weekend_sick": "ہفتہ وار تعطیل کے ساتھ بیماری کی چھٹیاں",
+        "pre_holiday_cluster": "تعطیلات سے عین پہلے شروع ہونے والی چھٹیاں",
+        "lateness_outlier": "شعبے سے کہیں زیادہ تاخیر"
+      },
+      "evidence": {
+        "weekend": "بیماری کے {sick} دنوں میں سے {adjacent} ہفتہ وار تعطیل کے ساتھ تھے ({share}%)۔",
+        "dates": "تاریخیں: {dates}",
+        "preHoliday": "{starts} چھٹیاں تعطیل سے عین پہلے شروع ہوئیں۔",
+        "preHolidayLeave": "{date}، {holiday} سے پہلے",
+        "lateness": "{marks} تاخیریں، اوسطاً {minutes} منٹ دیر۔"
+      }
+    },
+    "summary": {
+      "title": "اے آئی خلاصہ",
+      "run": "رپورٹ کا خلاصہ بنائیں",
+      "again": "دوبارہ خلاصہ بنائیں",
+      "running": "خلاصہ بن رہا ہے",
+      "hint": "اسکرین پر موجود رپورٹ کا مختصر خلاصہ مانگیں۔ یہ صرف پڑھنے کے لیے ہے۔",
+      "failed": "ہم اس رپورٹ کا خلاصہ نہیں بنا سکے۔",
+      "budgetWarning": "اسکول اس مہینے کی اے آئی استعمال کی حد کے قریب ہے۔"
     }
   },
   "exams": {
@@ -7337,7 +7504,7 @@
     "emptyTitle": "کوئی قطار نہیں",
     "queued": {
       "title": "یہ رپورٹ فائل کی صورت میں بن رہی ہے",
-      "description": "اس میں 1,000 سے زیادہ قطاریں ہیں، جو یہاں دکھانے کے لیے بہت زیادہ ہیں، اس لیے سرور اسے CSV فائل کی صورت میں بنا رہا ہے۔",
+      "description": "اس میں {rowLimit, number} سے زیادہ قطاریں ہیں، جو یہاں دکھانے کے لیے بہت زیادہ ہیں، اس لیے سرور اسے CSV فائل کی صورت میں بنا رہا ہے۔",
       "progress": "فائل بن رہی ہے — {progress}%",
       "ready": "فائل تیار ہے۔",
       "download": "CSV ڈاؤن لوڈ کریں",

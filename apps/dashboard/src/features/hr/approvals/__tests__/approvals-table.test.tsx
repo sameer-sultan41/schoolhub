@@ -238,6 +238,7 @@ describe("ApprovalsTable", () => {
     expect(
       await within(sheet).findByText(/^Coverage risk on .*: 4 of 10 staff in the department/),
     ).toBeInTheDocument();
+    expect(within(sheet).getByText("Advisory")).toBeInTheDocument();
     expect(within(sheet).getByText("Family wedding")).toBeInTheDocument();
     expect(within(sheet).getByText("Manager: Farah Javed")).toBeInTheDocument();
     // A manager may not read another person's balance, so it is not asked for.
@@ -254,6 +255,7 @@ describe("ApprovalsTable", () => {
       expect(fetchDetail).toHaveBeenCalledWith(STAFF_LEAVE_ID);
     });
     expect(within(sheet).queryByText(/Coverage/)).not.toBeInTheDocument();
+    expect(within(sheet).queryByText("Advisory")).not.toBeInTheDocument();
   });
 });
 
