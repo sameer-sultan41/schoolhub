@@ -79,6 +79,16 @@ class CertificateVerifyThrottle(SimpleRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": client_ip(request) or "unknown"}
 
 
+class PublicReadThrottle(PublicFormThrottle):
+    """Anonymous public reads a browser makes (the open admission campaigns), per client IP.
+
+    The `anon` rate, not `public_form`: a visitor browsing the admissions page must not spend
+    the 5/min write bucket the form they then submit needs.
+    """
+
+    scope = "anon"
+
+
 class PublicFormTenantThrottle(SimpleRateThrottle):
     """The public contact form, per school (the `X-Tenant-Slug` it names).
 
@@ -94,6 +104,53 @@ class PublicFormTenantThrottle(SimpleRateThrottle):
         # Only a slug-shaped value is a key part; anything else shares one sentinel bucket.
         ident = slug if _SLUG_RE.fullmatch(slug) else "invalid"
         return self.cache_format % {"scope": self.scope, "ident": ident}
+
+
+class PublicAdmissionsTenantThrottle(PublicFormTenantThrottle):
+    """The admissions public writes, per school, in a bucket of their own.
+
+    Same rule and rate as the contact form's, but a separate scope, so contact-form spam at
+    a school cannot use up the budget its admissions forms need, nor the reverse.
+    """
+
+    scope = "public_admissions_tenant"
+
+
+class PublicApplicationTokenThrottle(SimpleRateThrottle):
+    """The applicant's token routes, per session token (admissions D5).
+
+    Keyed on the token's sha256, never the raw value, so the cache holds nothing that opens
+    an application. A request without a token has no bucket here; the per-IP throttle beside
+    it still applies, and the view answers it 404.
+    """
+
+    scope = "public_application_token"
+    header = "X-Application-Token"
+
+    def get_cache_key(self, request, view):
+        raw = request.headers.get(self.header, "")
+        if not raw:
+            return None
+        ident = hashlib.sha256(raw.encode()).hexdigest()
+        return self.cache_format % {"scope": self.scope, "ident": ident}
+
+
+class PublicApplicationUploadThrottle(SimpleRateThrottle):
+    """The applicant's upload requests, per application (admissions D6).
+
+    A presign carries no CAPTCHA, so it gets a bucket of its own: one applicant's uploads
+    cannot spend the school's create bucket or another application's. Like the per-school
+    bucket, the view calls `allow_request` itself, once a slot is reserved.
+    """
+
+    scope = "public_application_upload"
+
+    def __init__(self, application_id) -> None:
+        super().__init__()
+        self.application_id = application_id
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": str(self.application_id)}
 
 
 class AIRequestThrottle(UserRateThrottle):

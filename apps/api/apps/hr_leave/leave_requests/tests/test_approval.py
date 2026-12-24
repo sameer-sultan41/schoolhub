@@ -279,7 +279,7 @@ class LateResolutionTests(StaffLeaveAPITestCase):
         self.assertEqual(self.carried(), Decimal("12.0"))
 
     def test_close_failure_rolls_back_the_decision(self) -> None:
-        """A real database error inside the close (L131), not a Python one: it aborts the
+        """A real database error inside the close (L140), not a Python one: it aborts the
         transaction, and the decision is rolled back with it."""
         self.close()
 
@@ -302,7 +302,7 @@ class LateResolutionTests(StaffLeaveAPITestCase):
 
     def test_notice_failure_does_not_fail_the_late_decision(self) -> None:
         """The close is part of the decision (ruling 29); its notice is not. A real database
-        error (L131), so only a savepoint keeps the decision's transaction usable."""
+        error (L140), so only a savepoint keeps the decision's transaction usable."""
         self.close()
 
         def division_by_zero(*args, **kwargs):

@@ -25,6 +25,8 @@ import { safeNextPath } from "@/lib/safe-next-path";
 export const Paths = {
   DASHBOARD: "/dashboard",
   STUDENTS: "/students",
+  /** The directory searched for one student: it has no per-student route. */
+  STUDENT_SEARCH: (name: string) => `/students?search=${encodeURIComponent(name)}`,
   STAFF: "/staff",
   SCHOOL: "/school",
   /** The onboarding wizard (`?step=` picks the step). */
@@ -41,6 +43,18 @@ export const Paths = {
   ACADEMICS_CURRICULUM: "/academics/curriculum",
   ACADEMICS_ALLOCATIONS: "/academics/allocations",
   ACADEMICS_PROMOTIONS: "/academics/promotions",
+  ADMISSIONS: "/admissions",
+  ADMISSIONS_CAMPAIGNS: "/admissions/campaigns",
+  ADMISSIONS_ENQUIRIES: "/admissions/enquiries",
+  /** One enquiry's detail over the list: the duplicate warning's link. */
+  ADMISSIONS_ENQUIRY: (enquiryId: string) => `/admissions/enquiries?enquiry=${enquiryId}`,
+  ADMISSIONS_LEADS: "/admissions/leads",
+  ADMISSIONS_APPLICATIONS: "/admissions/applications",
+  ADMISSIONS_INTERVIEWS: "/admissions/interviews",
+  ADMISSIONS_DECISIONS: "/admissions/decisions",
+  ADMISSIONS_REPORTS: "/admissions/reports",
+  /** One application's page; a converted lead lands on it. */
+  ADMISSIONS_APPLICATION: (applicationId: string) => `/admissions/applications/${applicationId}`,
   TIMETABLE: "/timetable",
   TIMETABLE_GRID: "/timetable/grid",
   TIMETABLE_PERIODS: "/timetable/periods",

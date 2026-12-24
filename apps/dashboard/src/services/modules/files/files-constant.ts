@@ -20,3 +20,6 @@ export const WEBSITE_MEDIA_MIME_TYPES = [
 
 /** A signatory's scanned signature on a certificate template. */
 export const CERTIFICATE_SIGNATURE_PURPOSE = "certificates.signature";
+
+/** Staff upload of an applicant's document (`core/files/purposes.py`); module-gated. */
+export const ADMISSIONS_DOCUMENT_PURPOSE = "admissions.application-document";
