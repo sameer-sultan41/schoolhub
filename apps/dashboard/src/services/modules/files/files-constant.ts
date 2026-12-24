@@ -20,3 +20,8 @@ export const WEBSITE_MEDIA_MIME_TYPES = [
 
 /** Staff upload of an applicant's document (`core/files/purposes.py`); module-gated. */
 export const ADMISSIONS_DOCUMENT_PURPOSE = "admissions.application-document";
+
+/** An asset's one photo (`apps/inventory_assets/uploads.py`); module-gated, so it is shown through
+ * `GET /assets/{id}/photo`. */
+export const ASSET_PHOTO_PURPOSE = "inventory.asset-photo";
+export const ASSET_PHOTO_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;

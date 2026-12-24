@@ -21,3 +21,26 @@ export type {
   InventorySettings,
   InventorySettingsInput,
 } from "./modules/inventory/inventory-settings";
+export type {
+  AssetCondition,
+  AssetDisposalOutcome,
+  AssetHandoverInput,
+  AssetInput,
+  AssetQuery,
+  AssetRecord,
+  AssetStatus,
+  AssetUpdateInput,
+} from "./modules/inventory/assets";
+export type {
+  AssetAssignmentQuery,
+  AssetAssignmentRecord,
+  AssetAssignmentStatus,
+  AssetReturnCondition,
+  AssetReturnInput,
+} from "./modules/inventory/asset-assignments";
+export type {
+  AssetMaintenanceQuery,
+  AssetMaintenanceRecord,
+  AssetMaintenanceStatus,
+  AssetMaintenanceType,
+} from "./modules/inventory/asset-maintenance";

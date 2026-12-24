@@ -3,6 +3,7 @@ import type { Page } from "@schoolhub/types";
 
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
+import { fetchWholeList, type WholeList } from "@/services/shared/inventory";
 import { toSupplierQueryParams } from "./suppliers-helper";
 import type {
   SupplierInput,
@@ -19,6 +20,11 @@ const paths = endpoints.inventory.suppliers;
 
 export async function fetchSupplierPage(query: SupplierQuery = {}): Promise<Page<SupplierRecord>> {
   return fetchPage<SupplierRecord>(apiClient, paths.list, { query: toSupplierQueryParams(query) });
+}
+
+/** Every supplier by name, for a picker or a filter. */
+export async function fetchAllSuppliers(): Promise<WholeList<SupplierRecord>> {
+  return fetchWholeList<SupplierRecord>(apiClient, paths.list, "name");
 }
 
 export async function createSupplier(input: SupplierInput): Promise<SupplierRecord> {

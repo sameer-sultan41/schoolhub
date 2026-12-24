@@ -42,6 +42,16 @@ describe("suppliers-service", () => {
     });
   });
 
+  it("reads every supplier by name for a picker", async () => {
+    const { fetchAllSuppliers } = await import("../suppliers-service");
+
+    await expect(fetchAllSuppliers()).resolves.toEqual({ items: [{ id: ID }], isTruncated: false });
+
+    expect(mockGet).toHaveBeenCalledWith("/suppliers", {
+      query: { page: 1, page_size: 100, ordering: "name" },
+    });
+  });
+
   it("creates, edits and changes the status on the supplier's own paths", async () => {
     const service = await import("../suppliers-service");
 

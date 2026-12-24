@@ -6,6 +6,8 @@
 
 const suppliers = "/suppliers";
 const assetCategories = "/asset-categories";
+const assets = "/assets";
+const assetAssignments = "/asset-assignments";
 
 export const inventoryEndpoints = {
   settings: "/inventory/settings",
@@ -18,4 +20,21 @@ export const inventoryEndpoints = {
     list: assetCategories,
     detail: (id: string) => `${assetCategories}/${id}`,
   },
+  assets: {
+    list: assets,
+    detail: (id: string) => `${assets}/${id}`,
+    photo: (id: string) => `${assets}/${id}/photo`,
+    assign: (id: string) => `${assets}/${id}:assign`,
+    dispose: (id: string) => `${assets}/${id}:dispose`,
+    recover: (id: string) => `${assets}/${id}:recover`,
+    bulkAssign: `${assets}:bulk-assign`,
+    import: `${assets}:import`,
+    printLabels: `${assets}:print-labels`,
+    labelFile: (jobId: string) => `${assets}/label-jobs/${jobId}/file`,
+  },
+  assetAssignments: {
+    list: assetAssignments,
+    return: (id: string) => `${assetAssignments}/${id}:return`,
+  },
+  assetMaintenance: { list: "/asset-maintenance" },
 } as const;

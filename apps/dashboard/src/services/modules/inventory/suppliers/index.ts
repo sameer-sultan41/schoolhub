@@ -1,5 +1,6 @@
 import {
   createSupplier,
+  fetchAllSuppliers,
   fetchSupplierPage,
   setSupplierStatus,
   updateSupplier,
@@ -7,6 +8,7 @@ import {
 
 export const SuppliersService = {
   fetchSupplierPage,
+  fetchAllSuppliers,
   createSupplier,
   updateSupplier,
   setSupplierStatus,
