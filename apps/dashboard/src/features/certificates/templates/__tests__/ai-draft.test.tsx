@@ -126,6 +126,27 @@ describe("drafting a certificate with AI", () => {
     ).toEqual(["manual.destination", "manual.reason", "student.name"]);
   });
 
+  it("doesn't label what is typed after the draft was saved", async () => {
+    const user = await openTemplate({ body_html: "", merge_fields: [] });
+    const saved = certificateTemplate({
+      body_html: DRAFT.body_html,
+      updated_at: "2026-12-03T08:00:00Z",
+    });
+    updateTemplate.mockResolvedValue(saved);
+    fetchTemplate.mockResolvedValue(saved);
+    await askForDraft(user);
+    await screen.findByText("AI draft");
+    await user.click(button("Save draft"));
+    await waitFor(() => {
+      expect(button("Save draft")).toBeDisabled();
+    });
+
+    fireEvent.change(wording(), { target: { value: "<p>Written by hand.</p>" } });
+
+    expect(button("Save draft")).toBeEnabled();
+    expect(screen.queryByText("AI draft")).not.toBeInTheDocument();
+  });
+
   it("asks before replacing wording, and cancelling leaves it alone", async () => {
     const user = await openTemplate();
 

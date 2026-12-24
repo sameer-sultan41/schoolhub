@@ -22,13 +22,14 @@ const offQueryKey = queryKeys.list(CERTIFICATES_QUERY_MODULE, CERTIFICATE_AI_DRA
  * Drafting the wording with AI: fills the form's body and merge fields and saves nothing. No
  * endpoint tells the dashboard a feature flag, so the first refusal is what shows the school has
  * it off; that is kept in the query cache and the control isn't offered again.
+ * `filledAt` is the `updated_at` of the template the form was last filled from.
  */
-export function useAiDraft(form: TemplateForm) {
+export function useAiDraft(form: TemplateForm, filledAt: string | undefined) {
   const t = useTranslations("certificates.templates.ai");
   const tErrors = useTranslations("errors");
   const queryClient = useQueryClient();
   const { guard } = useSubmitGuard();
-  const [hasDraft, setHasDraft] = useState(false);
+  const [draftedOn, setDraftedOn] = useState<{ filledAt: string | undefined } | null>(null);
   const { isDirty } = form.formState;
   const off = useQuery<boolean>({ queryKey: offQueryKey, queryFn: skipToken, gcTime: Infinity });
 
@@ -47,7 +48,7 @@ export function useAiDraft(form: TemplateForm) {
       form.setValue("body_html", draft.body_html, { shouldDirty: true });
       form.setValue("merge_fields", fields, { shouldDirty: true });
       form.clearErrors(["body_html", "merge_fields"]);
-      setHasDraft(true);
+      setDraftedOn({ filledAt });
     },
     onError: (error) => {
       if (isModuleDisabled(error)) queryClient.setQueryData(offQueryKey, true);
@@ -55,8 +56,9 @@ export function useAiDraft(form: TemplateForm) {
   });
 
   const wasRefusedAsOff = isModuleDisabled(mutation.error);
-  // Once saved, the wording is the school's own: somebody checked it.
-  const isDrafted = hasDraft && isDirty;
+  // Once saved, the wording is the school's own: somebody checked it. A save or a load fills the
+  // form again, so later typing doesn't bring the label back.
+  const isDrafted = draftedOn !== null && draftedOn.filledAt === filledAt && isDirty;
   return {
     /** The school has AI drafting switched off. */
     isOff: off.data === true || wasRefusedAsOff,
@@ -82,7 +84,7 @@ export function useAiDraft(form: TemplateForm) {
       }),
     /** The wording was replaced by something else, so it is no longer the AI's. */
     forgetDraft: () => {
-      setHasDraft(false);
+      setDraftedOn(null);
     },
   };
 }

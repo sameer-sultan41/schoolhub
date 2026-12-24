@@ -44,7 +44,7 @@ export function TemplateEditor({
     catalogue: mergeFields,
     onSaved,
   });
-  const aiDraft = useAiDraft(form);
+  const aiDraft = useAiDraft(form, filledAt);
   const { isDrafting } = aiDraft;
   const { isDirty } = form.formState;
   const hasUnsavedChanges = isDirty || isUploading || isDrafting;
@@ -69,7 +69,6 @@ export function TemplateEditor({
                       disabled={isUploading || isDrafting}
                       onClick={() => {
                         fill(template);
-                        aiDraft.forgetDraft();
                       }}
                     >
                       {t("changedElsewhere.load")}
