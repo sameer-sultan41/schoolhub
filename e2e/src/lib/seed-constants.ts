@@ -88,6 +88,8 @@ export const E2E_PRINCIPAL_PERMISSIONS: PermissionKey[] = [
   "platform.notification.view",
   "communication.notice.view",
   "communication.notice.publish",
+  "admissions.decision.view",
+  "admissions.decision.approve",
 ];
 
 /**

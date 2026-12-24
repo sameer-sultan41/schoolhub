@@ -2,6 +2,7 @@ export * from "./envelope";
 export * from "./router";
 export * from "./domains/auth";
 export * from "./domains/account-invitations";
+export * from "./domains/admissions-funnel";
 export * from "./domains/school-organization";
 export * from "./domains/school-setup";
 export * from "./domains/school-structure";

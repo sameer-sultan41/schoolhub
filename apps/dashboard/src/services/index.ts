@@ -1,4 +1,12 @@
 import { AdmitCardsService } from "./modules/admit-cards";
+import { ApplicationDocumentsService } from "./modules/admissions/application-documents";
+import { ApplicationsService } from "./modules/admissions/applications";
+import { AdmissionCampaignsService } from "./modules/admissions/campaigns";
+import { AdmissionDecisionsService } from "./modules/admissions/decisions";
+import { EnquiriesService } from "./modules/admissions/enquiries";
+import { InterviewsService } from "./modules/admissions/interviews";
+import { LeadsService } from "./modules/admissions/leads";
+import { AdmissionReportsService } from "./modules/admissions/reports";
 import { AnnouncementsService } from "./modules/announcements";
 import { BudgetsService } from "./modules/budgets";
 import { ExpenseCategoriesService } from "./modules/expense-categories";
@@ -186,4 +194,12 @@ export const Services = {
   galleryAlbums: GalleryAlbumsService,
   contactSubmissions: ContactSubmissionsService,
   customDomains: CustomDomainsService,
+  admissionCampaigns: AdmissionCampaignsService,
+  enquiries: EnquiriesService,
+  leads: LeadsService,
+  applications: ApplicationsService,
+  applicationDocuments: ApplicationDocumentsService,
+  interviews: InterviewsService,
+  admissionDecisions: AdmissionDecisionsService,
+  admissionReports: AdmissionReportsService,
 } as const;
