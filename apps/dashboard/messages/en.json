@@ -2745,7 +2745,10 @@
         "searchStudents": "Search students",
         "addRecipients": "Add recipients",
         "chooseRecipient": "Choose a colleague",
-        "searchRecipients": "Search colleagues"
+        "searchRecipients": "Search colleagues",
+        "chooseStaff": "Choose staff member",
+        "searchStaff": "Search staff",
+        "staffSearchFailed": "We couldn't search staff."
       },
       "newThread": {
         "open": "New conversation",
@@ -4218,9 +4221,6 @@
           "rangeIncomplete": "Enter both dates, or neither.",
           "staffMissing": "Choose a staff member."
         },
-        "chooseStaff": "Choose staff member",
-        "searchStaff": "Search staff",
-        "staffSearchFailed": "We couldn't search staff.",
         "staffPicked": "Selected staff member"
       }
     },

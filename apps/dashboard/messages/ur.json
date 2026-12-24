@@ -2745,7 +2745,10 @@
         "searchStudents": "طلبہ تلاش کریں",
         "addRecipients": "وصول کنندگان شامل کریں",
         "chooseRecipient": "ساتھی منتخب کریں",
-        "searchRecipients": "ساتھی تلاش کریں"
+        "searchRecipients": "ساتھی تلاش کریں",
+        "chooseStaff": "ملازم منتخب کریں",
+        "searchStaff": "عملہ تلاش کریں",
+        "staffSearchFailed": "ہم عملہ تلاش نہیں کر سکے۔"
       },
       "newThread": {
         "open": "نئی گفتگو",
@@ -4218,9 +4221,6 @@
           "rangeIncomplete": "دونوں تاریخیں درج کریں، یا کوئی بھی نہیں۔",
           "staffMissing": "ایک ملازم منتخب کریں۔"
         },
-        "chooseStaff": "ملازم منتخب کریں",
-        "searchStaff": "عملہ تلاش کریں",
-        "staffSearchFailed": "ہم عملہ تلاش نہیں کر سکے۔",
         "staffPicked": "منتخب ملازم"
       }
     },
