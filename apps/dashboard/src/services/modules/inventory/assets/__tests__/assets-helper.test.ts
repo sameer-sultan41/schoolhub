@@ -1,4 +1,5 @@
 import {
+  isAssetGone,
   buildAssetInput,
   buildAssetUpdateInput,
   buildHandoverInput,
@@ -103,5 +104,17 @@ describe("the statuses each action starts from", () => {
     expect(needsDetails({ serial_no: "", status: "assigned" })).toBe(true);
     expect(needsDetails({ serial_no: "SN-1", status: "assigned" })).toBe(false);
     expect(needsDetails({ serial_no: "", status: "lost" })).toBe(false);
+  });
+});
+
+describe("isAssetGone", () => {
+  it.each([
+    ["lost", true],
+    ["disposed", true],
+    ["in_store", false],
+    ["assigned", false],
+    ["under_maintenance", false],
+  ] as const)("a %s asset: %s", (status, expected) => {
+    expect(isAssetGone(status)).toBe(expected);
   });
 });
