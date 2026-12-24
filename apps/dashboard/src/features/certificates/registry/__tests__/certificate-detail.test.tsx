@@ -322,10 +322,14 @@ describe("revoking", () => {
     expect(third).not.toBe(first);
   });
 
-  it("says that a duplicate's original stays valid", async () => {
-    const { dialog } = await openRevoke({ is_duplicate: true });
+  it("says that only the duplicate is revoked, and nothing of whether its original is valid", async () => {
+    const { dialog } = await openRevoke({
+      is_duplicate: true,
+      expires_at: "2020-01-31T18:59:59Z",
+    });
 
-    expect(dialog.getByText(/The original stays valid/)).toBeInTheDocument();
+    expect(dialog.getByText(/Only this duplicate is revoked/)).toBeInTheDocument();
+    expect(dialog.queryByText(/valid/)).not.toBeInTheDocument();
   });
 
   it("needs a reason", async () => {

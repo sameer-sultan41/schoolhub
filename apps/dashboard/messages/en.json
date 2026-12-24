@@ -7226,7 +7226,7 @@
       "revoke": {
         "title": "Revoke {serial}?",
         "introOriginal": "This can't be undone. Its duplicates are revoked too. Say why.",
-        "introDuplicate": "This can't be undone. The original stays valid. Say why.",
+        "introDuplicate": "This can't be undone. Only this duplicate is revoked, not the original. Say why.",
         "reason": "Reason",
         "confirm": "Revoke",
         "done": "Certificate {serial} revoked."

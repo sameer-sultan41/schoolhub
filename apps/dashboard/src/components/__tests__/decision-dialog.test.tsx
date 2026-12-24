@@ -9,6 +9,7 @@ import {
   type DecisionDialogCopy,
   type DecisionDialogProps,
 } from "@/components/decision-dialog";
+import { deferred } from "@/services/modules/promotions/__tests__/promotions-fixtures";
 import { renderWithClient } from "@/test-utils";
 
 jest.mock("sonner", () => ({
@@ -221,6 +222,25 @@ describe("DecisionDialog", () => {
       expect(onOpenChange).toHaveBeenCalledWith(false);
     });
     expect(onDecided).toHaveBeenCalledTimes(1);
+  });
+
+  it("can't be closed while the server is deciding, then closes on the answer", async () => {
+    const answer = deferred<{ marked: number }>();
+    const { user, onOpenChange } = renderDialog(jest.fn().mockReturnValue(answer.promise));
+
+    await user.click(submit());
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    });
+    expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    answer.resolve({ marked: 2 });
+    await waitFor(() => {
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
   });
 
   it("falls back to the generic message for a failure that is not an API error", async () => {
