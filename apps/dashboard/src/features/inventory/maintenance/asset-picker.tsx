@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 
 import { PickerPopover } from "@/features/communication/messages/picker-popover";
 import { RemovableChip } from "@/features/communication/messages/removable-chip";
+import { pickerResults } from "@/features/inventory/shared/picker-results";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { SEARCH_DEBOUNCE_MS } from "@/lib/constants";
 import { resolveErrorMessage } from "@/lib/error-message";
@@ -13,7 +14,6 @@ import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import { ASSETS_RESOURCE } from "@/services/modules/inventory/assets/assets-constant";
 import { isAssetGone } from "@/services/modules/inventory/assets/assets-helper";
-import { PICKER_RESULTS_PAGE_SIZE } from "@/services/modules/message-threads/message-threads-constant";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 
 /** Lost and disposed assets are dropped here, as `/assets` cannot leave out two statuses; the
@@ -37,6 +37,7 @@ export interface AssetPickerProps {
 /** One asset, searched by tag or name; the chosen one shows as a chip. */
 export function AssetPicker({ value, onChange, triggerLabel, includeGone }: AssetPickerProps) {
   const t = useTranslations("inventory.maintenance.assetPicker");
+  const tForm = useTranslations("inventory.form");
   const tErrors = useTranslations("errors");
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -49,14 +50,15 @@ export function AssetPicker({ value, onChange, triggerLabel, includeGone }: Asse
     enabled: open,
   });
 
-  const options = (assets.data?.items ?? [])
-    .filter((asset) => includeGone || !isAssetGone(asset.status))
-    .slice(0, PICKER_RESULTS_PAGE_SIZE)
-    .map((asset) => ({
-      id: asset.id,
-      label: [asset.asset_tag, asset.name].filter(Boolean).join(" "),
-      hint: asset.holder_name,
-    }));
+  const { results, hasMore } = pickerResults(
+    assets.data,
+    (asset) => includeGone || !isAssetGone(asset.status),
+  );
+  const options = results.map((asset) => ({
+    id: asset.id,
+    label: [asset.asset_tag, asset.name].filter(Boolean).join(" "),
+    hint: asset.holder_name,
+  }));
 
   return (
     <PickerPopover
@@ -74,6 +76,7 @@ export function AssetPicker({ value, onChange, triggerLabel, includeGone }: Asse
         if (option) onChange({ id: option.id, label: option.label });
       }}
       closeOnPick
+      note={hasMore ? tForm("moreMatches") : undefined}
     >
       {value && (
         <RemovableChip

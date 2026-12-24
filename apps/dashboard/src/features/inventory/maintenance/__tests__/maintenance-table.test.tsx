@@ -11,7 +11,10 @@ import {
   maintenanceRecord,
   onePage,
 } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
-import { SUPPLIER_ID } from "@/services/modules/inventory/suppliers/__tests__/suppliers-fixtures";
+import {
+  SUPPLIER_ID,
+  supplierRecord,
+} from "@/services/modules/inventory/suppliers/__tests__/suppliers-fixtures";
 import { lastArg, pick, rowOf, urlParam } from "@/test-fixtures/list-screen";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { renderWithProviders, setUrl } from "@/test-utils";
@@ -130,6 +133,17 @@ describe("maintenance list", () => {
     await pick(user, "Type", "All types");
     expect(urlParam("status")).toBeNull();
     expect(urlParam("type")).toBeNull();
+  });
+
+  it("says so when the supplier filter lists only some of them", async () => {
+    renderScreen(KEEPER, () => {
+      jest.mocked(Services.suppliers.fetchAllSuppliers).mockResolvedValue({
+        items: [supplierRecord()],
+        isTruncated: true,
+      });
+    });
+
+    expect(await screen.findByText("Only the first 1 suppliers are listed.")).toBeInTheDocument();
   });
 
   it("explains the filters a viewer cannot use", async () => {

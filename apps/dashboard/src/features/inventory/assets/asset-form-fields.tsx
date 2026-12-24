@@ -89,6 +89,11 @@ export function AssetFormFields({ form, record, onUploadingChange }: AssetFormFi
               unavailable,
             )}
             emptyOption={none}
+            description={
+              categories.isTruncated
+                ? t("assets.form.categoriesTruncated", { count: categories.options.length })
+                : undefined
+            }
           />
         </LookupGate>
         <FormTextField

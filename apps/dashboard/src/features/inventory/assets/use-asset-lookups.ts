@@ -18,6 +18,8 @@ export interface AssetLookup {
   canRead: boolean;
   query: Pick<UseQueryResult, "data" | "isError" | "error" | "refetch" | "isPending">;
   options: readonly LookupOption[];
+  /** The school has more than the options hold. */
+  isTruncated: boolean;
   /** The record's name; "Unavailable" when the viewer cannot look it up. */
   nameOf: (id: string | null | undefined) => string;
 }
@@ -29,6 +31,7 @@ function useLookup(
   canRead: boolean,
   query: AssetLookup["query"],
   options: readonly LookupOption[],
+  isTruncated = false,
 ): AssetLookup {
   const t = useTranslations("inventory.assets");
   const isLoading = canRead && query.isPending;
@@ -39,7 +42,7 @@ function useLookup(
       return names.get(id) ?? (isLoading ? EMPTY_VALUE : t("unavailable"));
     };
   }, [options, isLoading, t]);
-  return { canRead, query, options, nameOf };
+  return { canRead, query, options, isTruncated, nameOf };
 }
 
 /** The lists an asset names records from: categories, campuses and suppliers. */
@@ -57,8 +60,18 @@ export function useAssetLookups() {
   );
 
   return {
-    categories: useLookup(canReadCategories, categories, categoryOptions),
+    categories: useLookup(
+      canReadCategories,
+      categories,
+      categoryOptions,
+      categories.data?.isTruncated,
+    ),
     campuses: useLookup(canReadCampuses, campuses, campuses.data ?? NO_OPTIONS),
-    suppliers: useLookup(canReadSuppliers, suppliers, suppliers.data?.items ?? NO_OPTIONS),
+    suppliers: useLookup(
+      canReadSuppliers,
+      suppliers,
+      suppliers.data?.items ?? NO_OPTIONS,
+      suppliers.data?.isTruncated,
+    ),
   };
 }

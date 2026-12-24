@@ -5,6 +5,7 @@ import { Services } from "@/services";
 import {
   ASSET_ID,
   assetRecord,
+  onePage,
   OTHER_ASSET_ID,
   OTHER_CAMPUS_ID,
   ROOM_ID,
@@ -14,7 +15,14 @@ import { lastArg, pick } from "@/test-fixtures/list-screen";
 import { renderWithProviders } from "@/test-utils";
 
 import { AssignAssetsDialog } from "../assign-assets-dialog";
-import { MANAGER, refusal, schoolToday, stubAssetReads, submitTwice } from "./assets-support";
+import {
+  MANAGER,
+  refusal,
+  schoolToday,
+  staffMember,
+  stubAssetReads,
+  submitTwice,
+} from "./assets-support";
 
 jest.mock("next/navigation", () => {
   const testUtils = jest.requireActual<{ createNavigationMock: () => unknown }>("@/test-utils");
@@ -120,7 +128,22 @@ describe("assign dialog", () => {
     expect(screen.queryByRole("button", { name: /Bilal/ })).not.toBeInTheDocument();
   });
 
-  it("offers the rooms of the asset's own campus, and none for assets on two", async () => {
+  it("says so when it lists only some of the matching staff", async () => {
+    const user = renderDialog();
+    jest
+      .mocked(Services.staff.fetchStaffPage)
+      .mockResolvedValue(
+        onePage(Array.from({ length: 11 }, (_, index) => staffMember({ id: `staff-${index}` }))),
+      );
+    await user.click(await screen.findByRole("button", { name: "Choose a staff member" }));
+
+    expect(await screen.findAllByRole("button", { name: /Ayesha Khan/ })).toHaveLength(10);
+    expect(
+      screen.getByText("There may be more matches. Type more to find them."),
+    ).toBeInTheDocument();
+  });
+
+  it("asks for the rooms of the asset's own campus", async () => {
     const user = renderDialog([assetRecord({ campus_id: OTHER_CAMPUS_ID })]);
     await user.click(await screen.findByRole("radio", { name: "A room" }));
     await waitFor(() => {

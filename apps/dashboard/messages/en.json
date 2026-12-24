@@ -6749,7 +6749,8 @@
       "tooLong": "This is too long.",
       "amountInvalid": "Enter an amount of 0 or more, with up to 2 decimals.",
       "dateInvalid": "Enter a date.",
-      "future": "This date is in the future."
+      "future": "This date is in the future.",
+      "moreMatches": "There may be more matches. Type more to find them."
     },
     "assets": {
       "title": "Assets",
@@ -6858,6 +6859,7 @@
         "campusLocked": "The campus can change only while the asset is in store.",
         "condition": "Condition",
         "supplier": "Supplier",
+        "categoriesTruncated": "Only the first {count} categories are listed.",
         "suppliersTruncated": "Only the first {count} suppliers are listed.",
         "none": "None",
         "purchaseCost": "Purchase cost",

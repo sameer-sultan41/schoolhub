@@ -28,6 +28,8 @@ export interface PickerPopoverProps {
   onPick: (id: string) => void;
   /** Close after a pick (a single choice); stay open to add several. */
   closeOnPick: boolean;
+  /** Shown under the matches, e.g. that there are more than these. */
+  note?: string;
   /** Shown above the trigger: what is already chosen. */
   children?: ReactNode;
 }
@@ -49,6 +51,7 @@ export function PickerPopover({
   error,
   onPick,
   closeOnPick,
+  note,
   children,
 }: PickerPopoverProps) {
   const t = useTranslations("communication.messages.picker");
@@ -96,6 +99,7 @@ export function PickerPopover({
               </li>
             ))}
           </ul>
+          {note && <p className="px-1 text-xs text-muted-foreground">{note}</p>}
         </PopoverContent>
       </Popover>
     </div>

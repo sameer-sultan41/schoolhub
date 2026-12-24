@@ -51,7 +51,7 @@ export function schoolToday(): string {
   return today;
 }
 
-function staffMember(overrides: Partial<StaffDirectoryRecord>): StaffDirectoryRecord {
+export function staffMember(overrides: Partial<StaffDirectoryRecord>): StaffDirectoryRecord {
   return {
     id: STAFF_ID,
     first_name: "Ayesha",

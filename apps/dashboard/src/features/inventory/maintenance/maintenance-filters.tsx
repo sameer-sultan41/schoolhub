@@ -69,12 +69,16 @@ export function MaintenanceFilters({
       canRead: canReadCampuses,
       query: campuses,
       options: campuses.data ?? [],
+      note: undefined,
     },
     {
       key: "supplier",
       canRead: canReadSuppliers,
       query: suppliers,
       options: suppliers.data?.items ?? [],
+      note: suppliers.data?.isTruncated
+        ? t("assets.form.suppliersTruncated", { count: suppliers.data.items.length })
+        : undefined,
     },
   ] as const;
 
@@ -111,13 +115,14 @@ export function MaintenanceFilters({
           name: enumLabel(t, MAINTENANCE_TYPE_LABEL_KEY, type),
         }))}
       />
-      {lookups.map(({ key, canRead, query, options }) => (
+      {lookups.map(({ key, canRead, query, options, note }) => (
         <LookupGate
           key={key}
           canRead={canRead}
           noAccess={t(`assets.lookups.${key}.noAccess`)}
           loadError={t(`assets.lookups.${key}.loadError`)}
           query={query}
+          note={note}
         >
           <FilterSelect
             label={t(`assets.filters.${key}`)}

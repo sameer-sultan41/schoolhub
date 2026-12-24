@@ -44,6 +44,7 @@ jest.mock("@/services", () =>
 
 const maintenance = jest.mocked(Services.assetMaintenance);
 const onOpenChange = jest.fn();
+const MORE_MATCHES = "There may be more matches. Type more to find them.";
 
 function renderDialog(record?: AssetMaintenanceRecord, permissions: PermissionKey[] = KEEPER) {
   stubMaintenanceReads(permissions, record);
@@ -110,6 +111,22 @@ describe("scheduling maintenance", () => {
 
     expect(await screen.findByRole("button", { name: /Dell Latitude/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Old/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["no more pages", 1, false],
+    ["more pages than it read", 2, true],
+  ])("says whether assets may be missing from the list with %s", async (_name, pages, hasMore) => {
+    const { user } = renderDialog();
+    const page = onePage([assetRecord()]);
+    jest.mocked(Services.assets.fetchAssetPage).mockResolvedValue({
+      ...page,
+      pagination: { page: 1, page_size: 50, total_count: 1, total_pages: pages },
+    });
+    await user.click(await screen.findByRole("button", { name: "Choose an asset" }));
+
+    expect(await screen.findByRole("button", { name: /Dell Latitude/ })).toBeInTheDocument();
+    expect(screen.queryAllByText(MORE_MATCHES)).toHaveLength(hasMore ? 1 : 0);
   });
 
   it("asks for an asset, and says so when the search fails", async () => {

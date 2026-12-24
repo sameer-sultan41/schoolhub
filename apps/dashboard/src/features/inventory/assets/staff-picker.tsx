@@ -6,12 +6,12 @@ import { useTranslations } from "next-intl";
 
 import { PickerPopover } from "@/features/communication/messages/picker-popover";
 import { RemovableChip } from "@/features/communication/messages/removable-chip";
+import { pickerResults } from "@/features/inventory/shared/picker-results";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { SEARCH_DEBOUNCE_MS } from "@/lib/constants";
 import { resolveErrorMessage } from "@/lib/error-message";
 import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
-import { PICKER_RESULTS_PAGE_SIZE } from "@/services/modules/message-threads/message-threads-constant";
 import { STAFF_QUERY_MODULE } from "@/services/modules/staff/staff-constant";
 
 /** Those who have left are dropped here, as `/staff` cannot leave out several statuses; the read
@@ -35,6 +35,7 @@ export interface StaffPickerProps {
 /** One staff member, searched through the staff list; the chosen one shows as a chip. */
 export function StaffPicker({ value, onChange, triggerLabel, includeLeft }: StaffPickerProps) {
   const t = useTranslations("inventory.assets.staffPicker");
+  const tForm = useTranslations("inventory.form");
   const tErrors = useTranslations("errors");
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -47,14 +48,15 @@ export function StaffPicker({ value, onChange, triggerLabel, includeLeft }: Staf
     enabled: open,
   });
 
-  const options = (staff.data?.items ?? [])
-    .filter((member) => includeLeft || !LEFT_STATUSES.includes(member.employment_status))
-    .slice(0, PICKER_RESULTS_PAGE_SIZE)
-    .map((member) => ({
-      id: member.id,
-      label: `${member.first_name} ${member.last_name}`,
-      hint: [member.designation_name, member.campus_name].filter(Boolean).join(" · "),
-    }));
+  const { results, hasMore } = pickerResults(
+    staff.data,
+    (member) => includeLeft || !LEFT_STATUSES.includes(member.employment_status),
+  );
+  const options = results.map((member) => ({
+    id: member.id,
+    label: `${member.first_name} ${member.last_name}`,
+    hint: [member.designation_name, member.campus_name].filter(Boolean).join(" · "),
+  }));
 
   return (
     <PickerPopover
@@ -72,6 +74,7 @@ export function StaffPicker({ value, onChange, triggerLabel, includeLeft }: Staf
         if (option) onChange({ id: option.id, name: option.label });
       }}
       closeOnPick
+      note={hasMore ? tForm("moreMatches") : undefined}
     >
       {value && (
         <RemovableChip

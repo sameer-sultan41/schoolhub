@@ -12,7 +12,11 @@ import {
   ROOM_ID,
   STAFF_ID,
 } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
-import { SUPPLIER_ID } from "@/services/modules/inventory/suppliers/__tests__/suppliers-fixtures";
+import {
+  SUPPLIER_ID,
+  supplierRecord,
+} from "@/services/modules/inventory/suppliers/__tests__/suppliers-fixtures";
+import { categoryRecord } from "@/services/modules/inventory/asset-categories/__tests__/asset-categories-fixtures";
 import { lastArg, pick, urlParam } from "@/test-fixtures/list-screen";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { renderWithProviders, setUrl } from "@/test-utils";
@@ -143,6 +147,22 @@ describe("asset register filters", () => {
     await pick(user, "Held by room", "All rooms");
     expect(urlParam("room")).toBeNull();
     expect(room).toBeDisabled();
+  });
+
+  it("says which filters list only part of the school's records", async () => {
+    renderScreen(MANAGER, () => {
+      jest.mocked(Services.suppliers.fetchAllSuppliers).mockResolvedValue({
+        items: [supplierRecord()],
+        isTruncated: true,
+      });
+      jest.mocked(Services.assetCategories.fetchAssetCategories).mockResolvedValue({
+        items: [categoryRecord()],
+        isTruncated: true,
+      });
+    });
+
+    expect(await screen.findByText("Only the first 1 suppliers are listed.")).toBeInTheDocument();
+    expect(await screen.findByText("Only the first 1 categories are listed.")).toBeInTheDocument();
   });
 
   it("explains a filter the viewer cannot use in place of the picker", async () => {

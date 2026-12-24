@@ -8,6 +8,7 @@ import {
   assetRecord,
   CAMPUS_ID,
 } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
+import { categoryRecord } from "@/services/modules/inventory/asset-categories/__tests__/asset-categories-fixtures";
 import { pick } from "@/test-fixtures/list-screen";
 import { renderWithClient, stubObjectUrls } from "@/test-utils";
 
@@ -75,6 +76,17 @@ describe("a new asset", () => {
       }),
     );
     expect(toast.success).toHaveBeenCalledWith("Asset AST-2026-00001 saved.");
+  });
+
+  it("says so when it lists only some of the categories", async () => {
+    stubAssetReads(MANAGER);
+    jest.mocked(Services.assetCategories.fetchAssetCategories).mockResolvedValue({
+      items: [categoryRecord()],
+      isTruncated: true,
+    });
+    renderWithClient(dialog());
+
+    expect(await screen.findByText("Only the first 1 categories are listed.")).toBeInTheDocument();
   });
 
   it("offers no status and no holder", async () => {

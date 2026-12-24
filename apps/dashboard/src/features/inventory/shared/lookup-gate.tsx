@@ -16,6 +16,8 @@ export interface LookupGateProps {
   /** Said when the list fails to load and the error names nothing more specific. */
   loadError: string;
   query: Pick<UseQueryResult, "data" | "isError" | "error" | "refetch">;
+  /** Shown under a filter's picker, which has no description of its own. */
+  note?: string;
   /** The picker, once the list is there. */
   children: ReactNode;
 }
@@ -27,11 +29,20 @@ export function LookupGate({
   noAccess,
   loadError,
   query,
+  note,
   children,
 }: LookupGateProps) {
   const { data: user } = useCurrentUser();
 
-  if (query.data !== undefined) return children;
+  if (query.data !== undefined) {
+    if (note === undefined) return children;
+    return (
+      <div className="w-full space-y-1 sm:w-40">
+        {children}
+        <p className="text-xs text-muted-foreground">{note}</p>
+      </div>
+    );
+  }
   return (
     <LookupStandIn
       label={label}
