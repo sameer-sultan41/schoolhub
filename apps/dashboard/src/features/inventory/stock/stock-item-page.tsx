@@ -77,11 +77,11 @@ export function StockItemPage({ itemId }: { itemId: string }) {
         <ToolbarHeading
           title={item.name}
           description={
-            <>
-              {item.sku && <bdi>{item.sku}</bdi>}
+            <div className="flex flex-wrap items-center gap-2">
+              {item.sku && <bdi className="break-all">{item.sku}</bdi>}
               <StockItemStatusBadge item={item} />
               <LowStockBadge item={item} />
-            </>
+            </div>
           }
         />
         <ToolbarActions>

@@ -170,7 +170,13 @@ test.describe("stock", () => {
     stockPage,
     stockItemPage,
   }) => {
-    const paper = buildStockItem({ campus_id: MAIN.id, current_quantity: "40.00" });
+    // The longest SKU there can be, without a space to break at, beside both badges.
+    const paper = buildStockItem({
+      campus_id: MAIN.id,
+      current_quantity: "4.00",
+      sku: "PAPER".repeat(10),
+      status: "inactive",
+    });
     mockApi.use(organization());
     mockApi.use(inventoryStockModule({ items: [paper] }));
     await page.setViewportSize({ width: 375, height: 812 });
