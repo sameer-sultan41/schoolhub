@@ -91,6 +91,22 @@ describe("applyStarter", () => {
       { title: "Principal", name_source: "approver", name: "", signature_file_id: "" },
     ]);
   });
+
+  it("drops the one-per-session rule with the category that fixed it on", () => {
+    const transfer = applyStarter(formValues(), certificateStarter());
+
+    const bonafide = applyStarter(transfer, certificateStarter({ category: "bonafide" }));
+
+    expect(bonafide.one_per_session).toBe(false);
+  });
+
+  it("keeps a one-per-session rule the user chose", () => {
+    const chosen = formValues({ category: "custom", one_per_session: true });
+
+    const bonafide = applyStarter(chosen, certificateStarter({ category: "bonafide" }));
+
+    expect(bonafide.one_per_session).toBe(true);
+  });
 });
 
 describe("merge fields", () => {
