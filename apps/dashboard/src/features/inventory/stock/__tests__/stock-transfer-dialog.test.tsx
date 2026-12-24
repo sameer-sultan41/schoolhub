@@ -58,7 +58,8 @@ const quantity = () => screen.getByRole("textbox", { name: "Quantity" });
 const submit = () => screen.getByRole("button", { name: "Transfer" });
 const CITY = "City Campus (3 ream there)";
 const NO_TARGET =
-  "No other campus has an active item with the SKU PAP-A4 counted in ream. Add one there first.";
+  "No other campus you can see has an active item with the SKU PAP-A4 counted in ream. " +
+  "Stock can be transferred only where such an item exists.";
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -173,6 +174,20 @@ describe("when there is nowhere to transfer to", () => {
       await screen.findByText(/Too many items match this SKU to check them all/),
     ).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Transfer to" })).toBeInTheDocument();
+  });
+
+  it("does not say there is none when the search was cut short", async () => {
+    renderDialog({
+      stub: () => {
+        stockItems.fetchTransferTargets.mockResolvedValue({ items: [], isTruncated: true });
+      },
+    });
+
+    expect(
+      await screen.findByText(/Too many items match this SKU to check them all/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/No other campus/)).not.toBeInTheDocument();
+    expect(submit()).toBeDisabled();
   });
 
   it("says a viewer who cannot read the campuses has none to choose from", async () => {

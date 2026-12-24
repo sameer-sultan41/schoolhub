@@ -27,6 +27,7 @@ import {
   createStockMovementFormSchema,
   type StockMovementFormValues,
 } from "@/services/modules/inventory/stock-movements/stock-movements.schema";
+import { useMoveOutcome } from "./use-move-outcome";
 import { useStockMoveSubmit } from "./use-stock-move-submit";
 
 export interface StockMovementDialogProps {
@@ -50,19 +51,23 @@ export function StockMovementDialog({ type, item, onOpenChange }: StockMovementD
   const [staff, setStaff] = useState<PickedStaff | null>(null);
   const isIssue = type === "issue_out";
   const verb = isIssue ? "issue" : "return";
-  const balance = formatDecimal(locale, item.current_quantity);
+  const outcome = useMoveOutcome(item.current_quantity);
+  const { limit } = outcome;
 
   const schema = useMemo(
     () =>
       createStockMovementFormSchema(
         {
           quantityInvalid: t("stock.move.quantityInvalid"),
-          aboveBalance: t("stock.move.aboveBalance", { quantity: balance, unit: item.unit }),
+          aboveBalance: t("stock.move.aboveBalance", {
+            quantity: formatDecimal(locale, limit),
+            unit: item.unit,
+          }),
           tooLong: t("form.tooLong"),
         },
-        isIssue ? item.current_quantity : undefined,
+        isIssue ? limit : undefined,
       ),
-    [t, balance, isIssue, item.current_quantity, item.unit],
+    [t, locale, isIssue, limit, item.unit],
   );
   const form = useForm<StockMovementFormValues>({
     resolver: zodResolver(schema),
@@ -71,6 +76,7 @@ export function StockMovementDialog({ type, item, onOpenChange }: StockMovementD
 
   const { handleSubmit, formError, isPending } = useStockMoveSubmit({
     form,
+    outcome,
     move: (values, key) =>
       Services.stockMovements.recordStockMovement(
         buildStockMovementInput(item.id, type, values),
@@ -93,7 +99,10 @@ export function StockMovementDialog({ type, item, onOpenChange }: StockMovementD
       open
       onOpenChange={onOpenChange}
       title={t(`stock.${verb}.title`, { name: item.name })}
-      description={t("stock.move.inStock", { quantity: balance, unit: item.unit })}
+      description={t("stock.move.inStock", {
+        quantity: formatDecimal(locale, item.current_quantity),
+        unit: item.unit,
+      })}
       form={form}
       onSubmit={handleSubmit}
       formError={formError}

@@ -7107,7 +7107,7 @@
         "option": "{campus} ({quantity} {unit} there)",
         "reason": "Reason",
         "noSku": "This item has no SKU. Stock moves only between items with the same SKU, so give it one first.",
-        "noTarget": "No other campus has an active item with the SKU {sku} counted in {unit}. Add one there first.",
+        "noTarget": "No other campus you can see has an active item with the SKU {sku} counted in {unit}. Stock can be transferred only where such an item exists.",
         "truncated": "Too many items match this SKU to check them all, so a campus may be missing here.",
         "loadError": "The items on other campuses could not be loaded.",
         "done": "{quantity} {unit} transferred."

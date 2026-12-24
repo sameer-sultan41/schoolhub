@@ -20,6 +20,7 @@ import {
   type StockTransferFormValues,
 } from "@/services/modules/inventory/stock-movements/stock-movements.schema";
 import { StockTransferFields } from "./stock-transfer-fields";
+import { useMoveOutcome } from "./use-move-outcome";
 import { useStockMoveSubmit } from "./use-stock-move-submit";
 import { useTransferTargets } from "./use-transfer-targets";
 
@@ -40,7 +41,8 @@ export function StockTransferDialog({ item, onOpenChange }: StockTransferDialogP
   const tCommon = useTranslations("common");
   const locale = useLocale();
   const targets = useTransferTargets(item);
-  const balance = formatDecimal(locale, item.current_quantity);
+  const outcome = useMoveOutcome(item.current_quantity);
+  const { limit } = outcome;
 
   const schema = useMemo(
     () =>
@@ -48,12 +50,15 @@ export function StockTransferDialog({ item, onOpenChange }: StockTransferDialogP
         {
           targetRequired: t("stock.transfer.targetRequired"),
           quantityInvalid: t("stock.move.quantityInvalid"),
-          aboveBalance: t("stock.move.aboveBalance", { quantity: balance, unit: item.unit }),
+          aboveBalance: t("stock.move.aboveBalance", {
+            quantity: formatDecimal(locale, limit),
+            unit: item.unit,
+          }),
           tooLong: t("form.tooLong"),
         },
-        item.current_quantity,
+        limit,
       ),
-    [t, balance, item.current_quantity, item.unit],
+    [t, locale, limit, item.unit],
   );
   const form = useForm<StockTransferFormValues>({
     resolver: zodResolver(schema),
@@ -62,6 +67,7 @@ export function StockTransferDialog({ item, onOpenChange }: StockTransferDialogP
 
   const { handleSubmit, formError, isPending } = useStockMoveSubmit({
     form,
+    outcome,
     move: (values, key) =>
       Services.stockMovements.transferStock(buildStockTransferInput(item.id, values), key),
     knownFields: STOCK_TRANSFER_ERROR_FIELDS,
@@ -77,13 +83,17 @@ export function StockTransferDialog({ item, onOpenChange }: StockTransferDialogP
   });
 
   const hasTargets = targets.options.length > 0;
+  const isTruncated = targets.query.data?.isTruncated ?? false;
 
   return (
     <FormDialogLayout
       open
       onOpenChange={onOpenChange}
       title={t("stock.transfer.title", { name: item.name })}
-      description={t("stock.move.inStock", { quantity: balance, unit: item.unit })}
+      description={t("stock.move.inStock", {
+        quantity: formatDecimal(locale, item.current_quantity),
+        unit: item.unit,
+      })}
       form={form}
       onSubmit={handleSubmit}
       formError={formError}
@@ -107,12 +117,12 @@ export function StockTransferDialog({ item, onOpenChange }: StockTransferDialogP
             loadError={t("stock.transfer.loadError")}
             query={targets.query}
           >
-            {!hasTargets && (
-              <p className="text-sm">
+            {!hasTargets && !isTruncated && (
+              <p className="text-sm break-words">
                 {t("stock.transfer.noTarget", { sku: item.sku, unit: item.unit })}
               </p>
             )}
-            {targets.query.data?.isTruncated && (
+            {isTruncated && (
               <p className="text-sm text-muted-foreground">{t("stock.transfer.truncated")}</p>
             )}
             {hasTargets && <StockTransferFields form={form} options={targets.options} />}
