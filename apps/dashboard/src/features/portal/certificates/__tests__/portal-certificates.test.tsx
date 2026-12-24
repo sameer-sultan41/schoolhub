@@ -1,6 +1,4 @@
-import { ApiError } from "@schoolhub/api-client";
 import { screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 
 import type * as HelpersModule from "@/lib/helpers";
 import { downloadFile } from "@/lib/helpers";
@@ -14,12 +12,16 @@ import {
   myCertificate,
   REQUEST_ID,
 } from "@/services/modules/my-certificates/__tests__/my-certificates-fixtures";
-import { mocked, pick } from "@/test-fixtures/list-screen";
+import { mocked } from "@/test-fixtures/list-screen";
 import { AYESHA_ID, BILAL_ID, portalDashboard } from "@/test-fixtures/portal";
-import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
-import { buildUser, renderWithProviders } from "@/test-utils";
+import { buildUser } from "@/test-utils";
 
-import { PortalCertificates } from "../portal-certificates";
+import {
+  choose,
+  openRequest,
+  refusal,
+  renderCertificates,
+} from "./portal-certificates-test-support";
 
 const mockUseParams = jest.fn();
 
@@ -52,42 +54,6 @@ jest.mock("@/lib/helpers", () => ({
 
 const REQUEST_KEY = "certificates.certificate.request";
 const api = Services.myCertificates;
-
-/** The server's 422 on one field (`DomainRuleViolation`). */
-function refusal(field: string, issue: string) {
-  return new ApiError({
-    code: "domain_rule_violation",
-    message: issue,
-    status: 422,
-    url: "/my-certificates",
-    details: [{ field, issue }],
-  });
-}
-
-async function renderCertificates() {
-  renderWithProviders(
-    <>
-      <UserLoaded />
-      <PortalCertificates />
-    </>,
-  );
-  await screen.findByText(USER_LOADED);
-  return userEvent.setup();
-}
-
-async function openRequest() {
-  const user = await renderCertificates();
-  await user.click(await screen.findByRole("button", { name: "Request certificate" }));
-  return { user, dialog: await screen.findByRole("dialog") };
-}
-
-/** Picks a certificate once the choices have loaded. */
-async function choose(user: ReturnType<typeof userEvent.setup>, name: string) {
-  await waitFor(() => {
-    expect(screen.getByRole("combobox", { name: "Certificate" })).toBeEnabled();
-  });
-  await pick(user, "Certificate", name);
-}
 
 describe("PortalCertificates", () => {
   beforeEach(() => {
@@ -175,6 +141,14 @@ describe("PortalCertificates", () => {
   describe("the PDF", () => {
     const downloadName = /^Download the Character certificate/;
 
+    it("gives the day the certificate was issued, not the day it was started", async () => {
+      mocked(api.fetchMyCertificates).mockResolvedValue([issuedToMe(), myCertificate()]);
+      await renderCertificates();
+
+      expect(await screen.findByText("Issued on December 12th, 2026")).toBeInTheDocument();
+      expect(screen.getByText("Requested on December 10th, 2026")).toBeInTheDocument();
+    });
+
     it("downloads through the certificate's own link", async () => {
       mocked(api.fetchMyCertificates).mockResolvedValue([issuedToMe()]);
       mocked(api.fetchMyCertificateDownloadUrl).mockResolvedValue("https://signed.test/c.pdf");
@@ -192,7 +166,9 @@ describe("PortalCertificates", () => {
       mocked(api.fetchMyCertificates).mockResolvedValue([issuedToMe({ can_download: false })]);
       await renderCertificates();
 
-      expect(await screen.findByText(/its PDF is being prepared/)).toBeInTheDocument();
+      expect(
+        await screen.findByText(/its PDF is being prepared.*contact the school office/),
+      ).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: downloadName })).not.toBeInTheDocument();
     });
 

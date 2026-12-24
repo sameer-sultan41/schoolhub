@@ -28,7 +28,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const { studentId } = useSelectedChild(summary.data?.children);
   // A failed summary leaves the module-free tabs, and their pages, usable.
   const modules = summary.data?.modules ?? (summary.isError ? NO_PORTAL_MODULES : undefined);
-  const blocksPage = summary.isError && !SUMMARY_FREE_PATHS.includes(pathname);
+  // Only a summary that never loaded blocks the page: a failed reload keeps what is open (L170).
+  const blocksPage = summary.isError && !summary.data && !SUMMARY_FREE_PATHS.includes(pathname);
   const portalDisabled =
     summary.error instanceof ApiError && summary.error.code === MODULE_DISABLED_CODE;
 

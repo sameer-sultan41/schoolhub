@@ -18,7 +18,8 @@ export function ChildGate({ children }: { children: (child: PortalChild) => Reac
   const { child } = useSelectedChild(summary.data?.children);
 
   if (summary.isPending) return <Skeleton className="h-40 w-full" />;
-  if (summary.isError) return null;
+  // A failed reload keeps the page that is already open, and what is typed in it (L170).
+  if (!summary.data) return null;
   if (child === undefined) {
     return (
       <EmptyState icon={Users} title={t("notFoundTitle")} description={t("notFoundDescription")} />

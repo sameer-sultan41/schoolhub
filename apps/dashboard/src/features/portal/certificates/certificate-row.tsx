@@ -1,11 +1,11 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@schoolhub/ui";
 
 import { PortalDownloadButton } from "@/features/portal/portal-download-button";
 import { useSchoolDate } from "@/hooks/use-school-time-zone";
-import { downloadFile } from "@/lib/helpers";
+import { downloadFile, formatDate } from "@/lib/helpers";
 import { Services, type MyCertificate } from "@/services";
 import {
   certificateState,
@@ -22,11 +22,15 @@ export interface CertificateRowProps {
 /** One certificate: where it stands, the office's reason when it ended the request, and its PDF. */
 export function CertificateRow({ certificate, onCancel }: CertificateRowProps) {
   const t = useTranslations("portal.certificates");
+  const locale = useLocale();
   const schoolDate = useSchoolDate();
   const invalidate = useInvalidateChildCertificates();
   const state = certificateState(certificate);
   const name = certificate.template_name;
-  const date = schoolDate(certificate.created_at);
+  // Every certificate not issued yet is the viewer's own request.
+  const date = certificate.issued_on
+    ? formatDate(certificate.issued_on, locale)
+    : schoolDate(certificate.created_at);
 
   const notes: string[] = [];
   if (certificate.purpose) notes.push(t("purposeLine", { purpose: certificate.purpose }));
@@ -53,7 +57,9 @@ export function CertificateRow({ certificate, onCancel }: CertificateRowProps) {
     <li className="flex flex-wrap items-start justify-between gap-3 py-3">
       <div className="min-w-0 space-y-1 break-words">
         <p className="font-medium text-foreground">{name}</p>
-        <p className="text-xs text-muted-foreground">{t("startedOn", { date })}</p>
+        <p className="text-xs text-muted-foreground">
+          {t(certificate.issued_on ? "issuedOn" : "requestedOn", { date })}
+        </p>
         {notes.map((note) => (
           <p key={note} className="text-sm text-foreground">
             {note}

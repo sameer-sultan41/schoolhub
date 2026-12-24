@@ -177,6 +177,9 @@ test.describe("a guardian's certificates", () => {
     await portalPage.goto();
     await portalPage.tab("Certificates").click();
 
+    await expect(portalCertificatesPage.row(CHARACTER)).toContainText(
+      "Issued on November 12th, 2026",
+    );
     const downloadPromise = page.waitForEvent("download");
     await portalCertificatesPage.download(CHARACTER).click();
 

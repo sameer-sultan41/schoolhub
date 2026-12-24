@@ -49,7 +49,15 @@ export function RequestCertificateDialog({ studentId, onClose }: RequestCertific
   const templateId = useWatch({ control: form.control, name: "template_id" });
   const option = options?.find(({ id }) => id === templateId);
 
-  const { handleSubmit, formError, isPending } = useFormDialogSubmit({
+  /** Reads what is on offer again, and drops the pick if the school has withdrawn it. */
+  async function reloadOptions() {
+    const { data } = await optionsQuery.refetch();
+    if (data && !data.some(({ id }) => id === form.getValues("template_id"))) {
+      form.setValue("template_id", "");
+    }
+  }
+
+  const { handleSubmit, formError, clearFormError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: (values: MyCertificateRequestValues) =>
       Services.myCertificates.requestMyCertificate(toRequestBody(studentId, values)),
@@ -62,7 +70,10 @@ export function RequestCertificateDialog({ studentId, onClose }: RequestCertific
       toast.success(t("done"));
       onClose();
     },
-    onError: invalidate,
+    onError: () => {
+      invalidate();
+      void reloadOptions();
+    },
     fallbackMessage: t("failed"),
   });
 
@@ -80,6 +91,7 @@ export function RequestCertificateDialog({ studentId, onClose }: RequestCertific
       isPending={isPending}
       submittingLabel={t("submitting")}
       submitLabel={t("submit")}
+      holdOpenWhilePending
       submitDisabled={!options?.length}
     >
       {failedToLoad ? (
@@ -103,8 +115,10 @@ export function RequestCertificateDialog({ studentId, onClose }: RequestCertific
           description={options?.length === 0 ? t("noOptions") : undefined}
           onPick={(id) => {
             const picked = options?.find((candidate) => candidate.id === id);
+            if (!picked) return;
+            clearFormError();
             form.clearErrors();
-            form.setValue("manual", toManualValues(picked?.fields_to_fill));
+            form.setValue("manual", toManualValues(picked.fields_to_fill));
           }}
         />
       )}
