@@ -34,12 +34,20 @@ should not have to re-decide how.
    `pass:<action>@<host>` verifies with that action and hostname, `spent` fails as
    `timeout-or-duplicate`, and anything else (a bare `pass` too) fails as
    `invalid-input-response`. Tests build tokens with
-   `core.integrations.captcha.testing.fake_captcha_token(action, host)`.
+   `core.integrations.captcha.testing.fake_captcha_token(action, host)`. Such a token is
+   reusable; `single_use=<nonce>` appends `#<nonce>`, and that token redeems for one
+   siteverify `idempotency_key`, then fails as `timeout-or-duplicate`.
 5. **The token travels in the `CF-Turnstile-Response` header, never in the body**, so it
    stays out of the `Idempotency-Key` request fingerprint: a retry after `turnstile.reset()`
    replays instead of returning 422. Siteverify's own `idempotency_key` is
-   `captcha_idempotency_key(tenant_id, client_key) = uuid5(tenant_id, client Idempotency-Key)`,
-   so a retried request reuses one verification.
+   `captcha_idempotency_key(tenant_id, client_key, fingerprint) = uuid5(tenant_id,
+   "<client_key>:<fingerprint>")`, where the fingerprint is `request_fingerprint` of the data the
+   `Idempotency-Key` is bound to. A retry of the same body reuses one verification; another body
+   under the same token and client key is a new one, which the provider refuses. `:submit` has
+   no body, so its client key is `<application id>:<Idempotency-Key>`. Turnstile's duplicate
+   detection is eventually consistent
+   ([server-side validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)),
+   so requests sent within seconds of each other may all pass; the per-IP throttle bounds them.
 6. **Actions** are `admissions-enquiry`, `admissions-apply`, `admissions-submit` and
    `admissions-request-link`. A new public form adds its own.
 7. **Operational facts.**

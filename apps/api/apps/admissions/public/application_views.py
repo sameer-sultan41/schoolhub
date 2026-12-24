@@ -140,7 +140,9 @@ class PublicApplicationCreateView(PublicAdmissionsView):
                 return with_token(Response(fake, status=201), token)
 
             def execute() -> Response:
-                self.verify_captcha(request, tenant, action=APPLY_ACTION, key=key)
+                self.verify_captcha(
+                    request, tenant, action=APPLY_ACTION, key=key, request_data=body
+                )
                 application = services.create_public_application(
                     tenant=tenant, data=data, submit=submit
                 )
@@ -293,7 +295,14 @@ class PublicApplicationSubmitView(PublicApplicationTokenView):
     def post(self, request: Request) -> Response:
         def submit(tenant: Tenant, application: Application, _: dict) -> Application:
             key = request.headers.get(IDEMPOTENCY_HEADER, "")
-            self.verify_captcha(request, tenant, action=SUBMIT_ACTION, key=key)
+            # `:submit` has no body, so the application is what tells two requests apart.
+            self.verify_captcha(
+                request,
+                tenant,
+                action=SUBMIT_ACTION,
+                key=f"{application.pk}:{key}",
+                request_data={},
+            )
             return services.submit_public_application(application)
 
         return self.idempotent(request, name="submit", execute=submit)
@@ -382,7 +391,13 @@ class PublicRequestLinkView(PublicAdmissionsView):
         values = serializer.validated_data
         with self.bound(tenant, require_live=False):
             # No Idempotency-Key here: each request is its own siteverify call.
-            self.verify_captcha(request, tenant, action=REQUEST_LINK_ACTION, key=str(uuid.uuid4()))
+            self.verify_captcha(
+                request,
+                tenant,
+                action=REQUEST_LINK_ACTION,
+                key=str(uuid.uuid4()),
+                request_data=body,
+            )
             tenant_id = str(tenant.pk)
             application_no = values["application_no"].strip()
             email_digest = guardian_email_digest(values["guardian_email"])

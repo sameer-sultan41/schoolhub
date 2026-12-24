@@ -25,9 +25,14 @@ def get_verifier() -> CaptchaVerifier:
     return _VERIFIERS[name]()
 
 
-def captcha_idempotency_key(*, tenant_id: uuid.UUID, client_key: str) -> uuid.UUID:
-    """Siteverify's own ``idempotency_key``: stable per school and client ``Idempotency-Key``."""
-    return uuid.uuid5(tenant_id, client_key)
+def captcha_idempotency_key(
+    *, tenant_id: uuid.UUID, client_key: str, fingerprint: str
+) -> uuid.UUID:
+    """Siteverify's own ``idempotency_key``: per school, client ``Idempotency-Key`` and body.
+
+    Bound to the body because the provider accepts a spent token again under the same key.
+    """
+    return uuid.uuid5(tenant_id, f"{client_key}:{fingerprint}")
 
 
 def require_captcha(
