@@ -1,0 +1,181 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { useLocale, useTranslations } from "next-intl";
+import { toast } from "sonner";
+import { isOffsetPagination } from "@schoolhub/types";
+import { Alert, AlertDescription, Button } from "@schoolhub/ui";
+
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/responsive-dialog";
+import { ADJUSTMENT_KIND_LABEL_KEY } from "@/features/inventory/inventory-labels";
+import { Fact } from "@/features/inventory/shared/fact";
+import { useQuantity } from "@/features/inventory/shared/use-quantity";
+import { useConfirmAction } from "@/hooks/use-confirm-action";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { useInvalidateModule } from "@/hooks/use-invalidate-module";
+import { enumLabel } from "@/lib/enum-label";
+import { formatDateTime } from "@/lib/helpers";
+import { hasPermission } from "@/lib/permissions";
+import { queryKeys } from "@/lib/query-client";
+import { Services, type StockAdjustmentRecord } from "@/services";
+import {
+  PENDING_ADJUSTMENTS_MAX,
+  STOCK_ADJUSTMENTS_RESOURCE,
+} from "@/services/modules/inventory/stock-adjustments/stock-adjustments-constant";
+import {
+  isDecidableBy,
+  resultingBalances,
+} from "@/services/modules/inventory/stock-adjustments/stock-adjustments-helper";
+import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
+import { toHundredths } from "@/services/shared/quantity";
+import { AdjustmentStatusBadge } from "./adjustment-status-badge";
+import { OtherPending } from "./other-pending";
+import { SignedQuantity } from "./signed-quantity";
+
+export interface ReviewAdjustmentDialogProps {
+  adjustment: StockAdjustmentRecord;
+  onOpenChange: (open: boolean) => void;
+  onReject: () => void;
+}
+
+/**
+ * One adjustment with what a decision rests on: the balance it would leave, and the item's other
+ * pending ones. Approve and Reject show only to an approver who did not ask for it. Mounted only
+ * while open.
+ */
+export function ReviewAdjustmentDialog({
+  adjustment,
+  onOpenChange,
+  onReject,
+}: ReviewAdjustmentDialogProps) {
+  const t = useTranslations("inventory");
+  const tCommon = useTranslations("common");
+  const locale = useLocale();
+  const quantity = useQuantity();
+  const { data: user } = useCurrentUser();
+  const invalidateInventory = useInvalidateModule(INVENTORY_QUERY_MODULE);
+  const isPendingStatus = adjustment.status === "pending";
+  const canApprove = hasPermission(user, "inventory.stock-adjustment.approve");
+  const canDecide = canApprove && isDecidableBy(adjustment, user?.id);
+
+  const params = {
+    page: 1,
+    pageSize: PENDING_ADJUSTMENTS_MAX,
+    stockItemId: adjustment.stock_item_id,
+    status: "pending" as const,
+  };
+  const pending = useQuery({
+    queryKey: queryKeys.list(INVENTORY_QUERY_MODULE, STOCK_ADJUSTMENTS_RESOURCE, params),
+    queryFn: () => Services.stockAdjustments.fetchAdjustmentPage(params),
+    enabled: isPendingStatus,
+    // The balance is what the decision rests on, so it is read again on every open.
+    staleTime: 0,
+  });
+  const others = pending.data?.items.filter((other) => other.id !== adjustment.id);
+  const pagination = pending.data?.pagination;
+  const isTruncated =
+    pagination !== undefined && isOffsetPagination(pagination) && pagination.total_pages > 1;
+  // The list's row may be old: the read just made carries the balance of now.
+  const live = pending.data?.items.find((row) => row.id === adjustment.id) ?? adjustment;
+  const balances = resultingBalances(live, others ?? []);
+  const isShort = (toHundredths(balances.after) ?? 0) < 0;
+
+  const { error, isPending, confirm } = useConfirmAction({
+    mutationFn: () => Services.stockAdjustments.approveAdjustment(adjustment.id),
+    onSuccess: () => {
+      invalidateInventory();
+      toast.success(t("stockAdjustments.review.approved"));
+      onOpenChange(false);
+    },
+    fallbackMessage: tCommon("submitFailed"),
+  });
+
+  return (
+    <ResponsiveDialog open onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent className="max-w-lg" closeLabel={tCommon("close")}>
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>
+            {t("stockAdjustments.review.title", { name: adjustment.stock_item_name })}
+          </ResponsiveDialogTitle>
+        </ResponsiveDialogHeader>
+        <ResponsiveDialogBody className="max-h-[65vh] space-y-4 overflow-y-auto pe-1">
+          <AdjustmentStatusBadge status={adjustment.status} />
+          {error && <Alert variant="destructive">{error}</Alert>}
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-4">
+            <Fact label={t("stockAdjustments.columns.kind")}>
+              {enumLabel(t, ADJUSTMENT_KIND_LABEL_KEY, adjustment.kind)}
+            </Fact>
+            <Fact label={t("stockAdjustments.columns.change")}>
+              <SignedQuantity value={adjustment.quantity_delta} unit={adjustment.unit} />
+            </Fact>
+            <Fact label={t("stockAdjustments.columns.requestedAt")}>
+              {formatDateTime(adjustment.created_at, locale)}
+            </Fact>
+            <Fact label={t("stockAdjustments.columns.reason")}>{adjustment.reason}</Fact>
+            {isPendingStatus && (
+              <>
+                <Fact label={t("stockAdjustments.review.current")}>
+                  {quantity(balances.current, adjustment.unit)}
+                </Fact>
+                <Fact label={t("stockAdjustments.review.after")}>
+                  {quantity(balances.after, adjustment.unit)}
+                </Fact>
+                {others !== undefined && others.length > 0 && !isTruncated && (
+                  <Fact label={t("stockAdjustments.review.afterAll")}>
+                    {quantity(balances.afterAll, adjustment.unit)}
+                  </Fact>
+                )}
+              </>
+            )}
+            {adjustment.decision_note && (
+              <Fact label={t("stockAdjustments.review.note")}>{adjustment.decision_note}</Fact>
+            )}
+          </dl>
+          {isPendingStatus && isShort && (
+            <Alert variant="warning" appearance="light">
+              <AlertDescription>{t("stockAdjustments.review.short")}</AlertDescription>
+            </Alert>
+          )}
+          {isPendingStatus && (
+            <OtherPending others={others} isTruncated={isTruncated} query={pending} />
+          )}
+          {isPendingStatus && canApprove && !canDecide && (
+            <p className="text-sm text-muted-foreground">{t("stockAdjustments.review.own")}</p>
+          )}
+        </ResponsiveDialogBody>
+        <ResponsiveDialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => {
+              onOpenChange(false);
+            }}
+          >
+            {tCommon("close")}
+          </Button>
+          {canDecide && (
+            <>
+              <Button
+                variant="destructive"
+                appearance="light"
+                disabled={isPending}
+                onClick={onReject}
+              >
+                {t("stockAdjustments.review.reject")}
+              </Button>
+              <Button isLoading={isPending} loadingLabel={tCommon("saving")} onClick={confirm}>
+                {t("stockAdjustments.review.approve")}
+              </Button>
+            </>
+          )}
+        </ResponsiveDialogFooter>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
+  );
+}

@@ -30,6 +30,8 @@ export const ADJUSTMENT_NOTE_MAX = 500;
 
 /** The stock items one search shows. */
 export const ADJUSTABLE_ITEMS_PAGE_SIZE = 20;
+/** One item's pending adjustments read for a decision: the API's largest page. */
+export const PENDING_ADJUSTMENTS_MAX = 100;
 
 /** Column id -> `StockAdjustmentViewSet.ordering_fields`. */
 export const ADJUSTMENTS_SORT_FIELD: Readonly<Record<string, string>> = {
