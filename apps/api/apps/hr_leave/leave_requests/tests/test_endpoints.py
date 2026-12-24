@@ -657,11 +657,19 @@ class StaleLevelTests(StaffLeaveAPITestCase):
         self.assert_still_at_step_two()
 
     def test_same_user_double_submit_is_409(self) -> None:
-        """The level check runs before rule 3, so a repeated click is a 409, not a 422."""
-        response = self.act(self.approver, self.request, "approve", {"level": 1})
+        """The level check runs before rule 3, so a repeated click is a 409, not a 422.
+
+        The approver also holds the view key: without it, a decided step leaves the request
+        outside their visible set, and the repeat is a 404 before any rule runs.
+        """
+        viewer = self.make_user(APPROVE, CREATE, VIEW)
+        request = self.submitted(start=next_monday(3))
+        self.assertEqual(self.act(viewer, request, "approve", {"level": 1}).status_code, 200)
+
+        response = self.act(viewer, request, "approve", {"level": 1})
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.json())
-        self.assert_still_at_step_two()
+        self.assertEqual(self.reload(request.pk).current_approval_level, 2)
 
     def test_decide_as_admin_with_stale_level_is_409(self) -> None:
         response = self.act(
