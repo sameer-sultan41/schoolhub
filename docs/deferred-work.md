@@ -2973,3 +2973,11 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   the figures of every active item are worked out for each request. Measure it with a large catalog.
 - **Negative numbers in the platform export.** `apps/platform_admin/export/services.py` still puts an
   apostrophe before a negative number. `core/exports` leaves numbers as they are.
+- **Decimal columns stored as text in XLSX exports.** `core/exports` writes whole numbers and `Decimal`
+  values as numbers and everything else as text. Floating-point columns stay text, so a spreadsheet
+  SUM skips them: attendance's average late minutes and examinations' average uses.
+- **An unchecked key in the admissions export.** `apps/api/apps/admissions/reports/viewset.py` stores an
+  optional `Idempotency-Key` without a length check, and the column holds 64 characters. Inventory's
+  `optional_request_key` has the check.
+- **`RowIconButton` belongs in `components/`.** The inventory lists import it from
+  `features/admissions/row-icon-button.tsx`. Move it once no admissions branch is open.

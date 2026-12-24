@@ -506,6 +506,32 @@ describe planned behaviour.
 - **Audit.** Recording and each real change of an invoice get an entry, and so does `:post-expense` when
   it recorded an expense.
 
+### Dashboard screens
+
+The screens are in `apps/dashboard/src/features/inventory`, and their API calls in
+`apps/dashboard/src/services/modules/inventory`. `inventory-sections.ts` is the one list behind the
+tabs, the landing page and the sidebar. Each section needs its view key; a user who can open none
+gets no sidebar entry. The sidebar does not read the module flag: with the module off, a screen
+shows the API's refusal.
+
+| Route | Screen |
+| ----- | ------ |
+| `/inventory/suppliers` | Server-paged list with search, status and tag filters kept in the URL. Add, edit, deactivate and reactivate; no delete |
+| `/inventory/categories` | The category tree. Add, add under, rename, move and set the yearly rate. The parent picker leaves out the category and everything under it |
+| `/inventory/settings` | Number patterns, auto-approve limit, approval tiers, stock request approval, default expense category |
+
+- **Edits send only what changed.** The settings form compares with what it was opened with, so it
+  does not undo a change another user saved in the meantime.
+- **Approval tiers.** The last tier has no limit input. Only roles from `GET
+  /inventory/approver-roles` are offered. A stored role no longer in that list shows as "Unavailable
+  role" and can be removed.
+- **Malformed tiers** show a warning. Saving another setting leaves them alone. Replacing them with no
+  tiers takes a separate checkbox, because then anyone who may approve orders can approve any total.
+- **Default expense category** needs `fees.expense.view` and the finance module. Without either, a
+  sentence replaces the picker and the stored value is kept.
+- **Whole lists.** The tree and the role list load every page, up to 2,000 rows, and say so when
+  they stop there.
+
 ### Planned rules
 
 - **Notices** go to holders of the relevant key whose scope reaches the campus.
@@ -520,7 +546,8 @@ describe planned behaviour.
 | D | Stock items, movements, adjustments, requests, audits | Built, not merged |
 | E | Purchase orders, receipts, invoices | Built, not merged |
 | F | Reports and insights | Built, not merged |
-| G–I | Dashboard screens | Planned |
+| G | Dashboard: suppliers, asset categories, settings | In progress |
+| H–I | Remaining dashboard screens | Planned |
 
 The staff exit check ships in the first inventory PR opened after library's clearance registry
 (`apps/staff_management/exit_hooks.py`) is on `main`.

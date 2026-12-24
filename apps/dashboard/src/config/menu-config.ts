@@ -1,6 +1,7 @@
 import {
   Bolt,
   BookOpen,
+  Boxes,
   Briefcase,
   CalendarClock,
   ClipboardCheck,
@@ -34,6 +35,7 @@ import { COMMUNICATION_SECTIONS } from "@/features/communication/communication-s
 import { EXAMS_SECTIONS } from "@/features/exams/exams-sections";
 import { FEES_SECTIONS } from "@/features/fees/fees-sections";
 import { HR_SECTIONS } from "@/features/hr/hr-sections";
+import { INVENTORY_SECTIONS } from "@/features/inventory/inventory-sections";
 import { PLATFORM_SECTIONS } from "@/features/platform/platform-sections";
 import { SCHOOL_SECTIONS } from "@/features/school/school-sections";
 import { TIMETABLE_SECTIONS } from "@/features/timetable/timetable-sections";
@@ -139,6 +141,13 @@ export const MENU_SIDEBAR: MenuConfig = [
     module: "fees",
     // Shared with the Fees tabs and landing, gated the same way.
     children: sectionMenuItems(FEES_SECTIONS),
+  },
+  {
+    title: "Inventory",
+    icon: Boxes,
+    module: "inventory",
+    // Shared with the Inventory tabs and landing; each child is gated on its section's key.
+    children: sectionMenuItems(INVENTORY_SECTIONS),
   },
   {
     title: "Website",

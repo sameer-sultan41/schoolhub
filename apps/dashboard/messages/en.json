@@ -6690,6 +6690,181 @@
       }
     }
   },
+  "inventory": {
+    "nav": {
+      "label": "Inventory sections",
+      "suppliers": "Suppliers",
+      "categories": "Asset categories",
+      "settings": "Settings"
+    },
+    "status": {
+      "supplier": {
+        "active": "Active",
+        "inactive": "Inactive"
+      }
+    },
+    "supplierTag": {
+      "stationery": "Stationery",
+      "furniture": "Furniture",
+      "electronics": "Electronics",
+      "books": "Books",
+      "vehicle_workshop": "Vehicle workshop",
+      "maintenance": "Maintenance",
+      "other": "Other"
+    },
+    "form": {
+      "tooLong": "This is too long.",
+      "amountInvalid": "Enter an amount of 0 or more, with up to 2 decimals."
+    },
+    "suppliers": {
+      "title": "Suppliers",
+      "summary": "The businesses your school buys from.",
+      "saved": "Supplier saved.",
+      "actions": {
+        "create": "New supplier",
+        "editRow": "Edit {name}",
+        "deactivateRow": "Deactivate {name}",
+        "reactivateRow": "Reactivate {name}"
+      },
+      "filters": {
+        "search": "Search suppliers",
+        "searchPlaceholder": "Name, contact, phone or email",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "tag": "Supplies",
+        "allTags": "All supplies"
+      },
+      "columns": {
+        "name": "Name",
+        "contact": "Contact",
+        "categories": "Supplies",
+        "address": "Address",
+        "taxNo": "Tax number",
+        "status": "Status"
+      },
+      "list": {
+        "caption": "Suppliers",
+        "loadError": "The suppliers could not be loaded.",
+        "emptyTitle": "No suppliers yet",
+        "emptyDescription": "Suppliers appear here once someone adds them.",
+        "noMatches": "No matching suppliers",
+        "noMatchesDescription": "Try a different search or clear the filters."
+      },
+      "form": {
+        "createTitle": "New supplier",
+        "editTitle": "Edit supplier",
+        "name": "Name",
+        "contactPerson": "Contact person",
+        "phone": "Phone",
+        "email": "Email",
+        "emailInvalid": "Enter a valid email address.",
+        "taxNo": "Tax number",
+        "address": "Address",
+        "categories": "What they supply"
+      },
+      "deactivate": {
+        "title": "Deactivate {name}?",
+        "description": "It can no longer be chosen for new records. Existing records keep it, and you can reactivate it later.",
+        "confirm": "Deactivate",
+        "done": "Supplier deactivated."
+      },
+      "reactivate": {
+        "title": "Reactivate {name}?",
+        "description": "It can be chosen for new records again.",
+        "confirm": "Reactivate",
+        "done": "Supplier reactivated."
+      }
+    },
+    "categories": {
+      "title": "Asset categories",
+      "summary": "How your school groups its assets, and how fast each group loses value.",
+      "loading": "Loading asset categories",
+      "loadError": "The asset categories could not be loaded.",
+      "saved": "Category saved.",
+      "truncated": "This tree is incomplete: only the first {count} categories are shown.",
+      "emptyTitle": "No asset categories yet",
+      "emptyDescription": "Categories appear here once someone adds them.",
+      "actions": {
+        "create": "New category",
+        "addUnder": "Add a category under {name}",
+        "editRow": "Edit {name}"
+      },
+      "tree": {
+        "rate": "Loses {rate}% a year",
+        "childrenOf": "Categories under {name}"
+      },
+      "form": {
+        "createTitle": "New category",
+        "editTitle": "Edit category",
+        "name": "Name",
+        "parent": "Parent category",
+        "noParent": "None (top level)",
+        "unlistedParent": "Current parent (not in the list)",
+        "rate": "Depreciation rate (% a year)",
+        "rateHint": "Leave blank for no depreciation.",
+        "rateInvalid": "Enter a number from 0 to 100, with up to 2 decimals."
+      }
+    },
+    "settings": {
+      "title": "Inventory settings",
+      "summary": "Numbering, purchase order approval and stock requests.",
+      "loading": "Loading inventory settings",
+      "loadError": "The inventory settings could not be loaded.",
+      "saved": "Inventory settings saved.",
+      "readOnly": "You can view these settings but not change them.",
+      "numbering": {
+        "title": "Numbering",
+        "hint": "{year} becomes the year and {seq} the running number. {padded} pads the number with zeros to 5 digits.",
+        "assetTag": "Asset tag pattern",
+        "poNo": "Purchase order number pattern",
+        "sequenceMissing": "Include {seq}, or every record gets the same number."
+      },
+      "approval": {
+        "title": "Purchase order approval",
+        "autoLimit": "Auto-approve limit",
+        "autoLimitHint": "Orders up to this total need no approval. At 0, every order needs it."
+      },
+      "tiers": {
+        "title": "Approval tiers",
+        "hint": "Who may approve an order, by its total. Up to {max} tiers, lowest limit first.",
+        "malformed": "The saved approval tiers cannot be used. Orders above the auto-approve limit are refused until you save valid tiers.",
+        "dropMalformed": "Use no tiers: anyone who may approve orders can approve any total.",
+        "empty": "No tiers: anyone who may approve orders can approve any total.",
+        "add": "Add tier",
+        "row": "Tier {index}",
+        "remove": "Remove tier {index}",
+        "upTo": "Orders up to",
+        "upToName": "Tier {index} limit",
+        "noLimit": "Any higher total. The last tier has no limit.",
+        "roles": "Roles that may approve",
+        "rolesName": "Tier {index} roles",
+        "unavailableRole": "Unavailable role",
+        "noRoles": "No role in your school may approve purchase orders, so no tier can be saved.",
+        "rolesLoadError": "The roles could not be loaded.",
+        "rolesTruncated": "Only the first {count} roles are listed. A role marked unavailable may just be missing from the list.",
+        "notAscending": "This limit must be above the tier before it.",
+        "belowAutoApprove": "This limit must be above the auto-approve limit.",
+        "rolesRequired": "Choose at least one role.",
+        "roleRefused": "A role ticked here can no longer approve purchase orders. Untick any unavailable role and save again.",
+        "tooManyRoles": "Choose at most {max} roles."
+      },
+      "other": {
+        "title": "Requests and costs",
+        "stockRequests": "Stock requests need approval",
+        "stockRequestsHint": "When off, the store can issue a request as soon as it is made."
+      },
+      "expenseCategory": {
+        "label": "Default expense category",
+        "hint": "Used for an inventory cost that names no category of its own.",
+        "none": "None",
+        "unavailable": "Unavailable category",
+        "noAccess": "You do not have access to finance's expense categories, so this cannot be changed here. The saved choice is kept.",
+        "financeOff": "Fees and finance is off for your school, so this cannot be changed. The saved choice is kept.",
+        "loadError": "The expense categories could not be loaded."
+      }
+    }
+  },
   "website": {
     "nav": {
       "label": "Website sections",
