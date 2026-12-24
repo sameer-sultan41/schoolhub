@@ -33,9 +33,15 @@ class IdempotencyKeyTests(SimpleTestCase):
     def test_captcha_idempotency_key_is_stable_uuid5(self) -> None:
         tenant = uuid.UUID("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")
 
-        def derive(**overrides: object) -> uuid.UUID:
-            parts = {"tenant_id": tenant, "client_key": "client-key-1", "fingerprint": "body-1"}
-            return captcha_idempotency_key(**(parts | overrides))  # type: ignore[arg-type]
+        def derive(
+            *,
+            tenant_id: uuid.UUID = tenant,
+            client_key: str = "client-key-1",
+            fingerprint: str = "body-1",
+        ) -> uuid.UUID:
+            return captcha_idempotency_key(
+                tenant_id=tenant_id, client_key=client_key, fingerprint=fingerprint
+            )
 
         key = derive()
 

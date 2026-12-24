@@ -31,6 +31,8 @@ SINGLE_USE_SEPARATOR = "#"
 
 class FakeCaptchaVerifier:
     provider = "fake"
+    # The stand-in widget repeats one string; a `#<nonce>` token is redeemed once in `verify`.
+    single_use_tokens = False
 
     def verify(
         self, *, token: str, remote_ip: str | None, idempotency_key: uuid.UUID

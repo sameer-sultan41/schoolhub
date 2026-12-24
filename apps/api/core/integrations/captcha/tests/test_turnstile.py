@@ -10,6 +10,7 @@ import json
 import uuid
 from unittest import mock
 
+from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 
 from core.integrations.captcha.base import CaptchaFailed, CaptchaResult
@@ -158,6 +159,31 @@ class RequireCaptchaTests(SimpleTestCase):
         error = CaptchaFailed()
         self.assertEqual(error.status_code, 400)
         self.assertEqual(error.default_code, "captcha_failed")
+
+
+@override_settings(CAPTCHA_PROVIDER="turnstile")
+class TokenClaimTests(SimpleTestCase):
+    def test_a_token_is_refused_under_a_second_key_before_siteverify(self) -> None:
+        cache.clear()
+        # Siteverify accepts everything here, as it can for requests sent close together.
+        accept = CaptchaResult(True, (), "school.test", "admissions-apply")
+        with mock.patch.object(TurnstileVerifier, "verify", return_value=accept) as verify:
+
+            def require(key: uuid.UUID) -> None:
+                require_captcha(
+                    token="claimed-once",
+                    remote_ip=None,
+                    expected_hosts={"school.test"},
+                    expected_action="admissions-apply",
+                    idempotency_key=key,
+                )
+
+            require(KEY)
+            require(KEY)  # a retry of the same request
+            with self.assertRaises(CaptchaFailed):
+                require(uuid.uuid4())
+
+        self.assertEqual(verify.call_count, 2)
 
 
 @override_settings(CAPTCHA_PROVIDER="fake")

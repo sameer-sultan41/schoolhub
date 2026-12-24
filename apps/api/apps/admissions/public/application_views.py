@@ -201,11 +201,12 @@ class PublicApplicationTokenView(PublicAdmissionsView):
         request: Request,
         *,
         name: str,
-        execute: Callable[[Tenant, Application, dict], Application],
+        execute: Callable[[Tenant, Application, dict, dict], Application],
         with_body: Callable[[dict], dict] | None = None,
     ) -> Response:
         """Run ``execute`` once per `Idempotency-Key`, then answer with the application now.
 
+        ``execute`` gets the validated values and the body the key is bound to.
         Header checks come first, then the body (``with_body`` validates it), then the token.
         The endpoint names the application, so one key never replays another's receipt.
         """
@@ -223,7 +224,7 @@ class PublicApplicationTokenView(PublicAdmissionsView):
                 key=key,
                 endpoint=f"public-admissions-application:{name}:{application.pk}",
                 request_data=body,
-                execute=lambda: _receipt(execute(tenant, application, values)),
+                execute=lambda: _receipt(execute(tenant, application, values, body)),
             )
             return _current(application)
 
@@ -293,15 +294,15 @@ class PublicApplicationSubmitView(PublicApplicationTokenView):
         auth=[],
     )
     def post(self, request: Request) -> Response:
-        def submit(tenant: Tenant, application: Application, _: dict) -> Application:
+        def submit(tenant: Tenant, application: Application, _: dict, body: dict) -> Application:
             key = request.headers.get(IDEMPOTENCY_HEADER, "")
-            # `:submit` has no body, so the application is what tells two requests apart.
+            # `:submit` sends no body, so the application is what tells two requests apart.
             self.verify_captcha(
                 request,
                 tenant,
                 action=SUBMIT_ACTION,
                 key=f"{application.pk}:{key}",
-                request_data={},
+                request_data=body,
             )
             return services.submit_public_application(application)
 
@@ -327,7 +328,7 @@ class PublicApplicationConfirmOfferView(PublicApplicationTokenView):
         auth=[],
     )
     def post(self, request: Request) -> Response:
-        def confirm(_: Tenant, application: Application, __: dict) -> Application:
+        def confirm(_: Tenant, application: Application, __: dict, ___: dict) -> Application:
             services.confirm_public_offer(application)
             return application
 
@@ -356,7 +357,7 @@ class PublicApplicationWithdrawView(PublicApplicationTokenView):
             serializer.is_valid(raise_exception=True)
             return dict(serializer.validated_data)
 
-        def withdraw(_: Tenant, application: Application, values: dict) -> Application:
+        def withdraw(_: Tenant, application: Application, values: dict, __: dict) -> Application:
             return services.withdraw_public_application(
                 application=application, reason=values["reason"]
             )

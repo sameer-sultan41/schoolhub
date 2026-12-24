@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-09
-- **Enforced by:** `core/integrations/captcha/tests/test_turnstile.py` (`test_turnstile_posts_secret_response_remoteip`, `test_turnstile_network_error_fails_closed`, `test_require_captcha_rejects_hostname_mismatch`, `test_require_captcha_rejects_action_mismatch`, `test_require_captcha_missing_token`) and `test_registry.py` (`test_captcha_idempotency_key_is_stable_uuid5`, `test_prod_settings_refuse_fake_provider`, `test_prod_settings_require_the_turnstile_secret`); `tests/test_api_contract.py` (the `captcha_failed` code is listed in `packages/types/src/api.ts`); `prod.py` refuses to boot without `TURNSTILE_SECRET_KEY` or with `CAPTCHA_PROVIDER=fake`
+- **Enforced by:** `core/integrations/captcha/tests/test_turnstile.py` (`test_turnstile_posts_secret_response_remoteip`, `test_turnstile_network_error_fails_closed`, `test_require_captcha_rejects_hostname_mismatch`, `test_require_captcha_rejects_action_mismatch`, `test_require_captcha_missing_token`, `test_a_token_is_refused_under_a_second_key_before_siteverify`) and `test_registry.py` (`test_captcha_idempotency_key_is_stable_uuid5`, `test_prod_settings_refuse_fake_provider`, `test_prod_settings_require_the_turnstile_secret`); `tests/test_api_contract.py` (the `captcha_failed` code is listed in `packages/types/src/api.ts`); `prod.py` refuses to boot without `TURNSTILE_SECRET_KEY` or with `CAPTCHA_PROVIDER=fake`
 
 ## Context
 
@@ -43,11 +43,14 @@ should not have to re-decide how.
    `captcha_idempotency_key(tenant_id, client_key, fingerprint) = uuid5(tenant_id,
    "<client_key>:<fingerprint>")`, where the fingerprint is `request_fingerprint` of the data the
    `Idempotency-Key` is bound to. A retry of the same body reuses one verification; another body
-   under the same token and client key is a new one, which the provider refuses. `:submit` has
-   no body, so its client key is `<application id>:<Idempotency-Key>`. Turnstile's duplicate
-   detection is eventually consistent
+   under the same token and client key is a new one. `:submit` has no body, so its client key
+   is `<application id>:<Idempotency-Key>`. Before calling siteverify, `require_captcha` claims
+   the token's sha256 for that key with `cache.add` (Redis `SET NX`, kept for the token's 300 s
+   lifetime) and refuses a second key, so concurrent reuse is stopped by us. Turnstile's own
+   duplicate detection, which is eventually consistent
    ([server-side validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)),
-   so requests sent within seconds of each other may all pass; the per-IP throttle bounds them.
+   is the backstop. The fake's tokens are not claimed: the dev and E2E stand-in widget repeats
+   one string.
 6. **Actions** are `admissions-enquiry`, `admissions-apply`, `admissions-submit` and
    `admissions-request-link`. A new public form adds its own.
 7. **Operational facts.**
