@@ -114,6 +114,7 @@ export const Paths = {
   CERTIFICATES: "/certificates",
   CERTIFICATES_DOCUMENTS: "/certificates/documents",
   CERTIFICATES_APPROVALS: "/certificates/approvals",
+  CERTIFICATES_REGISTRY: "/certificates/registry",
   CERTIFICATES_TEMPLATES: "/certificates/templates",
   CERTIFICATES_TEMPLATE_NEW: "/certificates/templates/new",
   CERTIFICATES_SETTINGS: "/certificates/settings",

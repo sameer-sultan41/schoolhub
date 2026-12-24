@@ -6650,7 +6650,8 @@
       "documents": "Documents",
       "approvals": "Approvals",
       "templates": "Templates",
-      "settings": "Settings"
+      "settings": "Settings",
+      "registry": "Registry"
     },
     "documents": {
       "title": "Documents",
@@ -6664,7 +6665,8 @@
         "edit": "Edit",
         "submit": "Submit for approval",
         "reassign": "Reassign step",
-        "cancel": "Cancel document"
+        "cancel": "Cancel document",
+        "issue": "Issue certificate"
       },
       "status": {
         "draft": "Draft",
@@ -6703,7 +6705,7 @@
         "emptyDescription": "Prepare one from an active template.",
         "rowActions": "Actions for {document}",
         "openRow": "Open {document}",
-        "selectAll": "Select every draft on this page",
+        "selectAll": "Select every document on this page that can be submitted or issued",
         "selectRow": "Select {document}",
         "selected": "{count} selected, at most {max} at a time"
       },
@@ -6836,6 +6838,23 @@
         "showMore": "Show more ({count} left)",
         "unnamedStudent": "A student whose name couldn't be loaded",
         "unnamedStaff": "A staff member whose name couldn't be loaded"
+      },
+      "issue": {
+        "title": "Issue this certificate?",
+        "description": "{document} gets its number now and can't be edited after this.",
+        "expiresAt": "Valid until (optional)",
+        "expiresAtHint": "The last day it is valid. Leave it blank for a certificate that doesn't expire.",
+        "noTimeZone": "An expiry date can't be set: the school's time zone couldn't be read.",
+        "invalidDate": "Enter a valid date.",
+        "confirm": "Issue",
+        "submitting": "Issuing"
+      },
+      "bulkIssue": {
+        "open": "Issue selected",
+        "title": "{count, plural, one {Issue # certificate?} other {Issue # certificates?}}",
+        "description": "Each gets its number now and has no expiry date. To set one, issue that document by itself. A document that can't be issued stays as it is, with the reason.",
+        "confirm": "Issue",
+        "done": "{count, plural, one {# certificate issued. Its PDF will be in the registry.} other {# certificates issued. Their PDFs will be in the registry.}}"
       }
     },
     "approvals": {
@@ -7119,6 +7138,104 @@
       "chainHint": "Used by every template that doesn't have its own chain.",
       "clearDues": "Transfer certificates need clear dues",
       "clearDuesHint": "A transfer certificate can't be issued while the student owes fees."
+    },
+    "registry": {
+      "title": "Certificate registry",
+      "summary": "Every certificate the school has issued, with its PDF and verification link.",
+      "fields": {
+        "serial": "Certificate number",
+        "holder": "Issued to",
+        "status": "Status",
+        "category": "Category",
+        "session": "Academic session",
+        "issuedAt": "Issued on",
+        "expiresAt": "Valid until",
+        "approvedBy": "Approved by",
+        "pdf": "PDF",
+        "verification": "Verification link"
+      },
+      "status": {
+        "issued": "Issued",
+        "expired": "Expired",
+        "revoked": "Revoked"
+      },
+      "duplicateBadge": "Duplicate",
+      "copyLink": "Copy the verification link",
+      "copyLinkNamed": "Copy the verification link of {serial}",
+      "actions": {
+        "duplicate": "Issue duplicate",
+        "revoke": "Revoke"
+      },
+      "list": {
+        "caption": "Issued certificates",
+        "loadError": "The certificates couldn't be loaded.",
+        "search": "Search certificates",
+        "searchPlaceholder": "Certificate number, name, admission or employee number",
+        "clearSearch": "Clear search",
+        "allStatuses": "All statuses",
+        "allCategories": "All categories",
+        "allSessions": "All sessions",
+        "noMatches": "Nothing matches these filters",
+        "noMatchesDescription": "Change or clear the filters to see more.",
+        "emptyTitle": "No certificates yet",
+        "emptyDescription": "A certificate appears here once an approved document is issued.",
+        "rowActions": "Actions for {serial}",
+        "openRow": "Open {serial}"
+      },
+      "pdf": {
+        "preparing": "Preparing PDF",
+        "failed": "PDF not made",
+        "download": "Download",
+        "downloadNamed": "Download {serial}",
+        "downloading": "Getting the PDF",
+        "downloadFailed": "The PDF couldn't be downloaded.",
+        "retry": "Retry",
+        "retryNamed": "Retry the PDF of {serial}",
+        "retrying": "Starting",
+        "retryFailed": "The PDF couldn't be started again.",
+        "checkAgain": "Check again",
+        "checkAgainNamed": "Check the PDF of {serial} again"
+      },
+      "issued": {
+        "title": "Certificate issued",
+        "duplicateTitle": "Duplicate issued",
+        "description": "The PDF is made in the background. You can close this and download it later from the registry."
+      },
+      "detail": {
+        "title": "Certificate",
+        "loadError": "The certificate couldn't be loaded.",
+        "notFound": "This certificate is gone, or you can no longer see it.",
+        "revoked": "Revoked on {date}. The verification page says it is no longer valid.",
+        "isDuplicate": "This is a duplicate of another certificate.",
+        "openOriginal": "Open the original",
+        "noExpiry": "Doesn't expire",
+        "noApprovalNeeded": "No approval needed"
+      },
+      "duplicate": {
+        "title": "Issue a duplicate?",
+        "description": "The duplicate of {serial} gets its own number and PDF, and is marked as a duplicate. The original stays valid.",
+        "confirm": "Issue duplicate"
+      },
+      "revoke": {
+        "title": "Revoke {serial}?",
+        "introOriginal": "This can't be undone. Its duplicates are revoked too. Say why.",
+        "introDuplicate": "This can't be undone. The original stays valid. Say why.",
+        "reason": "Reason",
+        "confirm": "Revoke",
+        "done": "Certificate revoked."
+      }
+    },
+    "profile": {
+      "tab": "Certificates",
+      "listLabel": "Issued certificates",
+      "loading": "Loading the certificates",
+      "loadError": "The certificates couldn't be loaded.",
+      "moduleOff": "Certificates are switched off for this school.",
+      "emptyTitle": "No certificates yet",
+      "emptyDescription": "Nothing has been issued to this person.",
+      "issuedOn": "Issued on {date}.",
+      "validUntil": "Valid until {date}.",
+      "limited": "Only the newest {max} are shown. Find the others in the registry."
     }
   },
   "website": {

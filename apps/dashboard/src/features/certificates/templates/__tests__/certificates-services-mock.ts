@@ -43,10 +43,21 @@ export function certificatesServicesMock() {
       "fetchEligibleApprovers",
       "reassignDocument",
     ],
+    certificateRegistry: [
+      "issueDocument",
+      "bulkIssueDocuments",
+      "fetchCertificatePage",
+      "fetchCertificate",
+      "fetchCertificateDownloadUrl",
+      "renderCertificate",
+      "issueDuplicate",
+      "revokeCertificate",
+    ],
     jobs: ["fetchJob"],
+    schoolSettings: ["fetchSchoolSettings"],
     students: ["fetchStudentsPage", "fetchStudentById"],
     staff: ["fetchStaffPage", "fetchStaffById"],
-    schoolOrganization: ["fetchClasses", "fetchSections"],
+    schoolOrganization: ["fetchClasses", "fetchSections", "fetchAcademicSessions"],
     dashboard: ["fetchDepartments"],
   });
 }

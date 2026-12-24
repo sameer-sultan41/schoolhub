@@ -20,6 +20,12 @@ export const CERTIFICATES_SECTIONS = [
     permission: "certificates.certificate.approve",
   },
   {
+    href: Paths.CERTIFICATES_REGISTRY,
+    labelKey: "nav.registry",
+    menuTitle: "Registry",
+    permission: "certificates.document.view",
+  },
+  {
     href: Paths.CERTIFICATES_TEMPLATES,
     labelKey: "nav.templates",
     menuTitle: "Templates",

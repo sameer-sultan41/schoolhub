@@ -32,3 +32,11 @@ export type {
   CertificateDocumentStatus,
   CertificateEligibleApprover,
 } from "./modules/certificate-documents";
+
+export type {
+  CertificateValidity,
+  CertificateWithJob,
+  IssuedCertificate,
+  IssuedCertificatePageQuery,
+  IssuedCertificateStatus,
+} from "./modules/certificate-registry";

@@ -1,0 +1,55 @@
+"use client";
+
+import { useState } from "react";
+import { useTranslations } from "next-intl";
+
+import { ResponsiveAlertDialog } from "@/components/responsive-alert-dialog";
+import { useConfirmAction } from "@/hooks/use-confirm-action";
+import { useInvalidateModule } from "@/hooks/use-invalidate-module";
+import { Services, type IssuedCertificate } from "@/services";
+import { CERTIFICATES_QUERY_MODULE } from "@/services/modules/certificates/certificates-constant";
+import { IssuedDialog } from "./issued-dialog";
+import { useRenderJobs } from "./use-render-jobs";
+
+/** Issues another copy of a certificate, then shows it. Mounted only while open. */
+export function DuplicateDialog({
+  certificate,
+  onClose,
+}: {
+  certificate: IssuedCertificate;
+  onClose: () => void;
+}) {
+  const t = useTranslations("certificates.registry.duplicate");
+  const tCommon = useTranslations("common");
+  const invalidate = useInvalidateModule(CERTIFICATES_QUERY_MODULE);
+  const { track } = useRenderJobs();
+  // One key for as long as the dialog is open: a double click or a retry makes one duplicate.
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const [duplicate, setDuplicate] = useState<IssuedCertificate | null>(null);
+  const { error, isPending, confirm } = useConfirmAction({
+    mutationFn: () => Services.certificateRegistry.issueDuplicate(certificate.id, idempotencyKey),
+    onSuccess: ({ certificate: issued, jobId }) => {
+      track([issued.id], jobId);
+      invalidate();
+      setDuplicate(issued);
+    },
+    onRefused: invalidate,
+    fallbackMessage: tCommon("submitFailed"),
+  });
+
+  if (duplicate) return <IssuedDialog certificate={duplicate} onClose={onClose} />;
+  return (
+    <ResponsiveAlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={t("title")}
+      description={t("description", { serial: certificate.serial_number })}
+      confirmLabel={t("confirm")}
+      isPending={isPending}
+      error={error ?? undefined}
+      onConfirm={confirm}
+    />
+  );
+}

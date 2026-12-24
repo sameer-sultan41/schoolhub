@@ -36,10 +36,11 @@ describe("certificates sections", () => {
     mockFetchCurrentUser.mockResolvedValue(buildUser([TEMPLATE_VIEW]));
   });
 
-  it("holds Documents, Approvals, Templates and Settings, each on its own key", () => {
+  it("holds Documents, Approvals, Registry, Templates and Settings, each on its own key", () => {
     expect(CERTIFICATES_SECTIONS.map((section) => [section.href, section.permission])).toEqual([
       ["/certificates/documents", DOCUMENT_VIEW],
       ["/certificates/approvals", APPROVE],
+      ["/certificates/registry", DOCUMENT_VIEW],
       ["/certificates/templates", TEMPLATE_VIEW],
       ["/certificates/settings", SETTINGS_VIEW],
     ]);
@@ -88,6 +89,7 @@ describe("certificates sections", () => {
     );
 
     expect(await screen.findByRole("link", { name: "Documents" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Registry" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Templates" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Certificates sections" })).toBeInTheDocument();
   });
