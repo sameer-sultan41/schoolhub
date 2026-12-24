@@ -36,6 +36,8 @@ describe("ReportExportButtons", () => {
     fetchJob.mockResolvedValue({
       id: JOB_ID,
       job_type: "some.report-export",
+      created_at: "2026-12-20T09:00:00Z",
+      started_at: "2026-12-20T09:00:01Z",
       status: "succeeded",
       progress: 100,
       result: { result_file_id: FILE_ID },
