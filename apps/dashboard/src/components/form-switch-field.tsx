@@ -17,6 +17,7 @@ export interface FormSwitchFieldProps<TFieldValues extends FieldValues> {
   name: Path<TFieldValues>;
   label: string;
   description?: string;
+  disabled?: boolean;
 }
 
 /** A form `Switch` with its label, hint and error message, for a boolean field. */
@@ -25,6 +26,7 @@ export function FormSwitchField<TFieldValues extends FieldValues>({
   name,
   label,
   description,
+  disabled,
 }: FormSwitchFieldProps<TFieldValues>) {
   return (
     <FormField
@@ -35,7 +37,11 @@ export function FormSwitchField<TFieldValues extends FieldValues>({
           <div className="flex items-center justify-between gap-3">
             <FormLabel>{label}</FormLabel>
             <FormControl>
-              <Switch checked={field.value === true} onCheckedChange={field.onChange} />
+              <Switch
+                checked={field.value === true}
+                onCheckedChange={field.onChange}
+                disabled={disabled}
+              />
             </FormControl>
           </div>
           {description && <FormDescription>{description}</FormDescription>}

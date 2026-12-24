@@ -14,6 +14,7 @@ from apps.hr_leave.settings.serializers import ChainStepSerializer
 from apps.school_organization.models import Campus, Department
 from apps.school_organization.serializer_helpers import READ_ONLY_FIELDS
 from apps.staff_management.models import Designation, StaffType
+from core.rbac.models import Role
 
 HALF_DAY = Decimal("0.5")
 # Context key: the school's default chain, read once per response.
@@ -155,3 +156,12 @@ class LeavePolicySerializer(serializers.ModelSerializer):
         for field, value in validated_data.items():
             setattr(instance, field, value)
         return services.save_policy(instance)
+
+
+class ApproverRoleSerializer(serializers.ModelSerializer):
+    """A role a chain's `role` step may name (`GET /leave-policies/approver-roles`)."""
+
+    class Meta:
+        model = Role
+        fields = ("id", "name")
+        read_only_fields = fields

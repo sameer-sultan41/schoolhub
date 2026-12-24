@@ -136,6 +136,70 @@ describe("StaffService", () => {
     });
   });
 
+  describe("searchStaffAccounts", () => {
+    it("searches active staff and offers only those who can sign in, by user id", async () => {
+      const { searchStaffAccounts } = await import("../staff-service");
+      mockGet.mockResolvedValue({
+        data: [
+          {
+            id: "st-1",
+            user_id: "u-1",
+            first_name: "Farah",
+            last_name: "Javed",
+            employee_number: "EMP-1",
+          },
+          {
+            id: "st-2",
+            user_id: null,
+            first_name: "Omar",
+            last_name: "Raza",
+            employee_number: "EMP-2",
+          },
+        ],
+        meta: { pagination: { page: 1, page_size: 20, total_count: 2, total_pages: 1 } },
+      });
+
+      const result = await searchStaffAccounts("Fa");
+
+      expect(mockGet).toHaveBeenCalledWith("/staff", {
+        query: { search: "Fa", employment_status: "active", page_size: 20 },
+      });
+      expect(result).toEqual([{ userId: "u-1", name: "Farah Javed", employeeNumber: "EMP-1" }]);
+    });
+  });
+
+  describe("fetchInterviewerOptions", () => {
+    const member = (id: string, userId: string | null) => ({
+      id,
+      user_id: userId,
+      first_name: "Staff",
+      last_name: id,
+    });
+    const meta = (page: number) => ({
+      pagination: { page, page_size: 100, total_count: 101, total_pages: 2 },
+    });
+
+    it("asks for active staff on every page and keeps those with a sign-in", async () => {
+      const { fetchInterviewerOptions } = await import("../staff-service");
+      mockGet
+        .mockResolvedValueOnce({ data: [member("a", "u-a"), member("b", null)], meta: meta(1) })
+        .mockResolvedValueOnce({ data: [member("c", "u-c")], meta: meta(2) });
+
+      const result = await fetchInterviewerOptions();
+
+      expect(mockGet).toHaveBeenNthCalledWith(1, "/staff", {
+        query: { employment_status: "active", page_size: 100, page: 1 },
+      });
+      expect(mockGet).toHaveBeenNthCalledWith(2, "/staff", {
+        query: { employment_status: "active", page_size: 100, page: 2 },
+      });
+      expect(result).toEqual([
+        { id: "a", name: "Staff a" },
+        { id: "c", name: "Staff c" },
+      ]);
+    });
+  });
+
   describe("fetchTeachingStaffOptions", () => {
     const teacher = (id: string) => ({ id, first_name: "Ayesha", staff_type: "teaching" });
     const offsetMeta = (page: number, totalPages: number) => ({

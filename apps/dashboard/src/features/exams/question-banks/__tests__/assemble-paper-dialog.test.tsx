@@ -175,7 +175,7 @@ describe("AssemblePaperDialog", () => {
     expect(assemblePaper).not.toHaveBeenCalled();
   });
 
-  it("toasts the job's own failure", async () => {
+  it("toasts a fixed message when the job fails, never the job's raw error", async () => {
     assemblePaper.mockResolvedValue({ jobId: "job-2" });
     fetchJob.mockResolvedValue({
       id: "job-2",
@@ -192,10 +192,11 @@ describe("AssemblePaperDialog", () => {
     await user.click(screen.getByRole("button", { name: "Assemble paper" }));
 
     await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith(
-        "The bank changed after the blueprint was accepted.",
-      );
+      expect(toast.error).toHaveBeenCalledWith("The paper couldn't be assembled.");
     });
+    expect(toast.error).not.toHaveBeenCalledWith(
+      "The bank changed after the blueprint was accepted.",
+    );
     expect(downloadFile).not.toHaveBeenCalled();
   });
 
