@@ -744,6 +744,11 @@
 - **Mistake.** The admissions cross-tenant export-download test used an intruder who was not the job's requester, so the requester filter alone returned the 404 and the test would have passed with tenant scoping removed (fixed in `325c30dd`).
 - **Check.** In a cross-tenant test, make the intruder pass every other filter on the route (own the row, hold the permission, sit in the campus) so tenant scope is the only reason left for the 404. Assert the response's message or `code`, then name the change that fails it: dropping the tenant filter.
 
+### L159. A form that PATCHes sends every field it shows, blanks included
+
+- **Mistake.** Admissions PR E's application form left a blank email and gender out of the body (`...(email ? { guardian_email: email } : {})`). The draft is saved with a partial PATCH, so clearing a field kept the old value. The campaign select also stayed editable after the draft existed, though only the create sends `campaign_id` (automated review, PR #226).
+- **Check.** For each optional field a PATCH form renders, write a test that restores a value, clears it, saves, and asserts the body carries `""`. Lock or hide every control whose field the PATCH serializer does not accept.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

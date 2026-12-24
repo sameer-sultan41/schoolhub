@@ -16,6 +16,8 @@ export interface SectionProps {
   host: string;
   /** The page the section renders on. */
   pageId: string;
+  /** The page's published path (`/apply`), for links back to the page that hosts the section. */
+  pagePath: string;
 }
 
 export type SectionComponent = (props: SectionProps) => ReactNode | Promise<ReactNode>;
