@@ -461,7 +461,10 @@ class QueueTests(StaffLeaveAPITestCase):
         self.as_user(approver_staff_user)
         response = self.client.post(
             f"{URL}:bulk-approve",
-            {"ids": [str(theirs.pk), str(own.pk), str(missing)], "note": "Fine."},
+            {
+                "items": [{"id": str(pk), "level": 1} for pk in (theirs.pk, own.pk, missing)],
+                "note": "Fine.",
+            },
             format="json",
         )
 
@@ -500,6 +503,7 @@ class QueueTests(StaffLeaveAPITestCase):
         ):
             outcomes = services.bulk_approve(
                 requests=newest_first,
+                levels={row.pk: row.current_approval_level for row in requests},
                 actor_id=self.approver.pk,
                 note=None,
                 today=self.tenant.local_date(),
@@ -512,9 +516,8 @@ class QueueTests(StaffLeaveAPITestCase):
 
     def test_bulk_approve_takes_at_most_fifty(self) -> None:
         self.as_user(self.approver)
-        response = self.client.post(
-            f"{URL}:bulk-approve", {"ids": [str(uuid.uuid4()) for _ in range(51)]}, format="json"
-        )
+        items = [{"id": str(uuid.uuid4()), "level": 1} for _ in range(51)]
+        response = self.client.post(f"{URL}:bulk-approve", {"items": items}, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
@@ -617,6 +620,130 @@ class OverrideTests(StaffLeaveAPITestCase):
         with tenant_context(self.tenant.id):
             audits = AuditLog.objects.filter(action="decide-as-admin", resource_id=request.pk)
             self.assertEqual(audits.count(), 1)
+
+
+class StaleLevelTests(StaffLeaveAPITestCase):
+    """A decision names the step the user saw; one made from a stale screen is a 409."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.set_chain({"kind": "any"}, {"kind": "any"})
+        # Eligible for step 2: holds the approve key and did not decide step 1.
+        self.second = self.make_user(APPROVE, CREATE)
+        self.request = self.submitted()
+        approved = self.act(self.approver, self.request, "approve", {"level": 1})
+        self.assertEqual(approved.status_code, status.HTTP_200_OK, approved.json())
+
+    def assert_still_at_step_two(self) -> None:
+        reloaded = self.reload(self.request.pk)
+        self.assertEqual(
+            (reloaded.status, reloaded.current_approval_level), (LeaveStatus.PENDING, 2)
+        )
+        self.assertEqual(self.steps(self.request), [(1, "any", "approved"), (2, "any", "pending")])
+        balance = self.balance()
+        self.assertEqual((balance.pending_days, balance.used_days), (Decimal("3.0"), Decimal(0)))
+
+    def test_approve_with_stale_level_is_409_and_changes_nothing(self) -> None:
+        response = self.act(self.second, self.request, "approve", {"level": 1})
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.json())
+        self.assertEqual(response.json()["error"]["code"], "conflict")
+        self.assert_still_at_step_two()
+
+    def test_reject_with_stale_level_is_409(self) -> None:
+        response = self.act(self.second, self.request, "reject", {"level": 1, "note": "No."})
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.json())
+        self.assert_still_at_step_two()
+
+    def test_same_user_double_submit_is_409(self) -> None:
+        """The level check runs before rule 3, so a repeated click is a 409, not a 422."""
+        response = self.act(self.approver, self.request, "approve", {"level": 1})
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.json())
+        self.assert_still_at_step_two()
+
+    def test_decide_as_admin_with_stale_level_is_409(self) -> None:
+        response = self.act(
+            self.hr, self.request, "decide-as-admin", {"level": 1, "approve": True, "note": "Away."}
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.json())
+        self.assert_still_at_step_two()
+        with tenant_context(self.tenant.id):
+            self.assertFalse(AuditLog.objects.filter(action="decide-as-admin").exists())
+
+    def test_decide_as_admin_double_submit_is_409(self) -> None:
+        request = self.submitted(start=next_monday(3))
+        body = {"level": 1, "approve": True, "note": "Away."}
+        self.assertEqual(self.act(self.hr, request, "decide-as-admin", body).status_code, 200)
+
+        response = self.act(self.hr, request, "decide-as-admin", body)
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT, response.json())
+        self.assertEqual(self.reload(request.pk).current_approval_level, 2)
+
+    def test_reassign_with_stale_level_is_409_and_moves_no_step(self) -> None:
+        stand_in = self.make_user(APPROVE, CREATE)
+        self.make_staff(stand_in)
+        body = {"assignee_user_id": str(stand_in.pk), "reason": "Away."}
+
+        stale = self.act(self.hr, self.request, "reassign", {**body, "level": 1})
+
+        self.assertEqual(stale.status_code, status.HTTP_409_CONFLICT, stale.json())
+        with tenant_context(self.tenant.id):
+            steps = self.request.approvals.alive()
+            assignees = set(steps.values_list("assignee_user_id", flat=True))
+        self.assertNotIn(stand_in.pk, assignees)
+        fresh = self.act(self.hr, self.request, "reassign", {**body, "level": 2})
+        self.assertEqual(fresh.status_code, status.HTTP_200_OK, fresh.json())
+
+    def test_bulk_approve_stale_item_is_refused(self) -> None:
+        other_user = self.make_user(CREATE)
+        self.make_staff(other_user)
+        fresh = self.submitted(other_user)
+
+        self.as_user(self.second)
+        response = self.client.post(
+            f"{URL}:bulk-approve",
+            {
+                "items": [
+                    {"id": str(fresh.pk), "level": 1},
+                    {"id": str(self.request.pk), "level": 1},
+                ]
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        results = {row["id"]: row for row in response.json()["data"]["results"]}
+        self.assertEqual(results[str(fresh.pk)]["outcome"], LeaveStatus.PENDING)
+        self.assertEqual(results[str(self.request.pk)]["outcome"], "refused")
+        self.assertEqual(results[str(self.request.pk)]["code"], "conflict")
+        self.assertEqual(self.reload(fresh.pk).current_approval_level, 2)
+        self.assert_still_at_step_two()
+
+    def test_level_is_required(self) -> None:
+        url = f"{URL}/{self.request.pk}"
+        calls = (
+            (self.second, ":approve", {}),
+            (self.second, ":reject", {"note": "No."}),
+            (self.hr, ":decide-as-admin", {"approve": True, "note": "Away."}),
+            (self.hr, ":reassign", {"assignee_user_id": str(self.second.pk), "reason": "x"}),
+        )
+        for user, action, body in calls:
+            with self.subTest(action=action):
+                self.as_user(user)
+                response = self.client.post(f"{url}{action}", body, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertEqual(self.field_errors(response), {"level"})
+        self.as_user(self.second)
+        bulk = self.client.post(
+            f"{URL}:bulk-approve", {"items": [{"id": str(self.request.pk)}]}, format="json"
+        )
+        self.assertEqual(bulk.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assert_still_at_step_two()
 
 
 class NotificationTests(StaffLeaveAPITestCase):

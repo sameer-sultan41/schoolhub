@@ -149,6 +149,55 @@ describe("HrReportsScreen", () => {
     expect(summarizeHrReport).toHaveBeenCalledWith(expect.objectContaining(NOVEMBER_REGISTER));
   });
 
+  it("labels each known AI fact from the messages and leaves an unknown one out", async () => {
+    asUser(SUMMARIZE);
+    runHrReport.mockResolvedValue(registerAnswer);
+    summarizeHrReport.mockResolvedValue({
+      summary: hrSummary({
+        facts: {
+          period_start: "2026-11-01",
+          total_entitled_days: "1250.5",
+          rows_shown: "40",
+          mystery_metric: "7",
+        },
+      }),
+      budgetWarning: false,
+    });
+    const user = await renderHrReports();
+
+    await user.click(await screen.findByRole("button", { name: "Summarize report" }));
+
+    const entitled = await screen.findByText("Days entitled");
+    expect(entitled.nextElementSibling).toHaveTextContent("1,250.5");
+    expect(screen.getByText("Period start").nextElementSibling).toHaveTextContent(
+      "November 1st, 2026",
+    );
+    // Only the two known facts: rows_shown is internal and mystery_metric has no message.
+    expect(entitled.closest("dl")?.querySelectorAll("dt")).toHaveLength(2);
+    expect(screen.queryByText("mystery_metric")).not.toBeInTheDocument();
+  });
+
+  it("clears the AI summary when the same report is run again", async () => {
+    asUser(SUMMARIZE);
+    runHrReport.mockResolvedValue(registerAnswer);
+    summarizeHrReport.mockResolvedValue({ summary: hrSummary(), budgetWarning: false });
+    const user = await renderHrReports();
+    await user.click(await screen.findByRole("button", { name: "Summarize report" }));
+    await screen.findByText("Leave rose in December, mostly annual leave in Science.");
+
+    await user.click(screen.getByRole("button", { name: "Run report" }));
+
+    await waitFor(() => {
+      expect(runHrReport).toHaveBeenCalledTimes(2);
+    });
+    await waitFor(() => {
+      expect(
+        screen.queryByText("Leave rose in December, mostly annual leave in Science."),
+      ).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: "Summarize report" })).toBeInTheDocument();
+  });
+
   it("does not offer the summary without hr.report.summarize", async () => {
     runHrReport.mockResolvedValue(registerAnswer);
     await renderHrReports();

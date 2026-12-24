@@ -22,7 +22,7 @@ export const STAFF_LEAVE_QUEUE_ORDERING = "start_date";
 /** `REASON_MAX_LENGTH` in `hr_leave/leave_requests/services.py`: every note and reason. */
 export const STAFF_LEAVE_NOTE_MAX_LENGTH = 500;
 
-/** `BULK_APPROVE_MAX`: the most ids one `:bulk-approve` takes. */
+/** `BULK_APPROVE_MAX`: the most items one `:bulk-approve` takes. */
 export const STAFF_LEAVE_BULK_MAX = 50;
 
 /** The decision bodies' key for the note (`StaffLeaveDecisionSerializer.note`). */
