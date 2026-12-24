@@ -6694,6 +6694,7 @@
     "nav": {
       "label": "Inventory sections",
       "assets": "Assets",
+      "stock": "Stock",
       "maintenance": "Maintenance",
       "suppliers": "Suppliers",
       "categories": "Asset categories",
@@ -6985,6 +6986,163 @@
         "details": "Details",
         "supplier": "Supplier",
         "cost": "Cost"
+      }
+    },
+    "stock": {
+      "title": "Stock",
+      "summary": "Supplies your school keeps, how much of each there is and where it went.",
+      "lowStock": "Low stock",
+      "quantityWithUnit": "{quantity} {unit}",
+      "saved": "{name} saved.",
+      "status": {
+        "active": "Active",
+        "inactive": "Inactive"
+      },
+      "movementType": {
+        "purchase_in": "Purchase",
+        "issue_out": "Issue",
+        "return_in": "Return",
+        "adjustment": "Adjustment",
+        "transfer_in": "Transfer in",
+        "transfer_out": "Transfer out",
+        "write_off": "Write-off"
+      },
+      "actions": {
+        "create": "New stock item",
+        "editRow": "Edit {name}",
+        "deactivate": "Deactivate",
+        "reactivate": "Reactivate",
+        "issue": "Issue",
+        "return": "Return",
+        "transfer": "Transfer",
+        "backToList": "Back to stock"
+      },
+      "filters": {
+        "search": "Search stock",
+        "searchPlaceholder": "Name or SKU",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "category": "Category",
+        "categoryAll": "All categories",
+        "campus": "Campus",
+        "campusAll": "All campuses",
+        "lowStock": "Low stock"
+      },
+      "columns": {
+        "name": "Name",
+        "sku": "SKU",
+        "quantity": "In stock",
+        "reorderLevel": "Reorder level",
+        "averageCost": "Average cost",
+        "category": "Category",
+        "campus": "Campus",
+        "storageLocation": "Storage location",
+        "status": "Status"
+      },
+      "list": {
+        "caption": "Stock items",
+        "loadError": "The stock items could not be loaded.",
+        "emptyTitle": "No stock items yet",
+        "emptyDescription": "Stock items appear here once someone adds them.",
+        "noMatches": "No matching stock items",
+        "noMatchesDescription": "Try a different search or clear the filters."
+      },
+      "form": {
+        "createTitle": "New stock item",
+        "editTitle": "Edit stock item",
+        "name": "Name",
+        "sku": "SKU",
+        "skuHint": "Give the same item the same SKU on every campus, so its stock can be transferred between them.",
+        "category": "Category",
+        "none": "None",
+        "unit": "Unit",
+        "unitHint": "For example: piece, box or ream. It is fixed once stock has moved.",
+        "unitFixedHint": "It cannot change once stock has moved or the item is on an open purchase order.",
+        "campus": "Campus",
+        "chooseCampus": "Choose a campus",
+        "campusFixed": "A stock item stays on its campus. Transfer its stock instead.",
+        "storageLocation": "Storage location",
+        "reorderLevel": "Reorder level",
+        "reorderHint": "The item is marked as low at or below this quantity.",
+        "openingQuantity": "Opening quantity",
+        "openingHint": "What is in store now. Later changes are made by moving stock.",
+        "openingUnitCost": "Opening unit cost",
+        "quantityInvalid": "Enter a quantity of 0 or more, with up to 2 decimals.",
+        "costWithoutQuantity": "Enter the opening quantity this cost is for."
+      },
+      "facts": {
+        "balance": "Balance",
+        "title": "Details"
+      },
+      "page": {
+        "loadError": "The stock item could not be loaded.",
+        "notFound": "Stock item not found",
+        "notFoundDescription": "It may be on a campus you cannot see, or the link may be wrong."
+      },
+      "move": {
+        "quantity": "Quantity",
+        "inStock": "{quantity} {unit} in stock.",
+        "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",
+        "aboveBalance": "Only {quantity} {unit} in stock.",
+        "chooseStaff": "Choose a staff member",
+        "reference": "Reference"
+      },
+      "issue": {
+        "title": "Issue {name}",
+        "staff": "Issued to (optional)",
+        "done": "{quantity} {unit} issued."
+      },
+      "return": {
+        "title": "Return {name}",
+        "staff": "Returned by (optional)",
+        "done": "{quantity} {unit} returned to stock."
+      },
+      "transfer": {
+        "title": "Transfer {name}",
+        "target": "Transfer to",
+        "chooseTarget": "Choose a campus",
+        "targetHint": "Campuses that keep the same SKU in the same unit.",
+        "targetRequired": "Choose a campus.",
+        "option": "{campus} ({quantity} {unit} there)",
+        "reason": "Reason",
+        "noSku": "This item has no SKU. Stock moves only between items with the same SKU, so give it one first.",
+        "noTarget": "No other campus has an active item with the SKU {sku} counted in {unit}. Add one there first.",
+        "truncated": "Too many items match this SKU to check them all, so a campus may be missing here.",
+        "loadError": "The items on other campuses could not be loaded.",
+        "done": "{quantity} {unit} transferred."
+      },
+      "deactivate": {
+        "title": "Deactivate {name}?",
+        "description": "It can no longer be ordered or receive transfers. Its stock and history stay, and you can reactivate it later.",
+        "done": "Stock item deactivated."
+      },
+      "reactivate": {
+        "title": "Reactivate {name}?",
+        "description": "It can be ordered and receive transfers again.",
+        "done": "Stock item reactivated."
+      },
+      "ledger": {
+        "title": "Stock movements",
+        "loadError": "The stock movements could not be loaded.",
+        "empty": "No stock has moved yet.",
+        "movedAt": "Date",
+        "type": "Type",
+        "quantity": "Quantity",
+        "balance": "Balance after",
+        "staff": "Staff member",
+        "reference": "Reference",
+        "reason": "Reason"
+      },
+      "purchases": {
+        "title": "Purchase history",
+        "loadError": "The purchase history could not be loaded.",
+        "empty": "Nothing has been received on a purchase order yet.",
+        "receivedOn": "Received on",
+        "supplier": "Supplier",
+        "quantity": "Quantity",
+        "unitPrice": "Unit price",
+        "order": "Purchase order"
       }
     },
     "maintenance": {

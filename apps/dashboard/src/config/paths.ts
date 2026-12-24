@@ -60,6 +60,8 @@ export const Paths = {
   INVENTORY_ASSET: (assetId: string) => `/inventory/assets/${assetId}`,
   INVENTORY_MAINTENANCE: "/inventory/maintenance",
   INVENTORY_MAINTENANCE_RECORD: (recordId: string) => `/inventory/maintenance/${recordId}`,
+  INVENTORY_STOCK: "/inventory/stock",
+  INVENTORY_STOCK_ITEM: (itemId: string) => `/inventory/stock/${itemId}`,
   INVENTORY_SUPPLIERS: "/inventory/suppliers",
   INVENTORY_CATEGORIES: "/inventory/categories",
   INVENTORY_SETTINGS: "/inventory/settings",

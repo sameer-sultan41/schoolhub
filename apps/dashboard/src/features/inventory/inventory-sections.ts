@@ -19,6 +19,12 @@ export const INVENTORY_SECTIONS = [
     permission: "inventory.maintenance.view",
   },
   {
+    href: Paths.INVENTORY_STOCK,
+    labelKey: "nav.stock",
+    menuTitle: "Stock",
+    permission: "inventory.stock-item.view",
+  },
+  {
     href: Paths.INVENTORY_SUPPLIERS,
     labelKey: "nav.suppliers",
     menuTitle: "Suppliers",

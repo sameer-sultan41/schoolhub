@@ -5,6 +5,8 @@ import type {
   AssetMaintenanceType,
   AssetStatus,
   ExpenseStatus,
+  StockItemStatus,
+  StockMovementType,
   SupplierStatus,
   SupplierTag,
 } from "@/services";
@@ -109,4 +111,25 @@ export const MAINTENANCE_EXPENSE_MEANING_KEY: Readonly<Record<ExpenseStatus, str
   paid: "maintenance.expense.meaning.paid",
   rejected: "maintenance.expense.meaning.rejected",
   reversed: "maintenance.expense.meaning.reversed",
+};
+
+export const STOCK_ITEM_STATUS_LABEL_KEY: Readonly<Record<StockItemStatus, string>> = {
+  active: "stock.status.active",
+  inactive: "stock.status.inactive",
+};
+
+export const STOCK_ITEM_STATUS_VARIANT: Readonly<Record<StockItemStatus, "success" | "secondary">> =
+  {
+    active: "success",
+    inactive: "secondary",
+  };
+
+export const STOCK_MOVEMENT_TYPE_LABEL_KEY: Readonly<Record<StockMovementType, string>> = {
+  purchase_in: "stock.movementType.purchase_in",
+  issue_out: "stock.movementType.issue_out",
+  return_in: "stock.movementType.return_in",
+  adjustment: "stock.movementType.adjustment",
+  transfer_in: "stock.movementType.transfer_in",
+  transfer_out: "stock.movementType.transfer_out",
+  write_off: "stock.movementType.write_off",
 };

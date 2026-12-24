@@ -28,10 +28,13 @@ const STORE_KEEPER: PermissionKey[] = [
   "inventory.custody.view",
   "inventory.asset.view",
   "inventory.maintenance.view",
+  "inventory.stock-item.view",
   "inventory.supplier.view",
   "inventory.asset-category.view",
   "inventory.setting.view",
 ];
+/** The owner approves stock changes and does not see the asset register. */
+const SCHOOL_OWNER: PermissionKey[] = ["inventory.custody.view", "inventory.stock-item.view"];
 const LIBRARIAN: PermissionKey[] = ["inventory.custody.view", "inventory.supplier.view"];
 const IT_ADMIN: PermissionKey[] = [
   "inventory.custody.view",
@@ -73,8 +76,17 @@ describe("inventory sections hide what the user cannot open", () => {
     [
       "a store keeper",
       STORE_KEEPER,
-      ["Assets", "Maintenance", "Suppliers", "Asset categories", "Settings", "My items"],
+      [
+        "Assets",
+        "Maintenance",
+        "Stock",
+        "Suppliers",
+        "Asset categories",
+        "Settings",
+        "My items",
+      ],
     ],
+    ["a school owner", SCHOOL_OWNER, ["Stock", "My items"]],
     ["a librarian", LIBRARIAN, ["Suppliers", "My items"]],
     ["an IT admin", IT_ADMIN, ["Assets", "Asset categories", "My items"]],
     ["a teacher", TEACHER, ["My items"]],
