@@ -13,7 +13,11 @@ from apps.certificates_documents.approvals.eligibility import (
     OWN_DOCUMENT,
     PREPARED_IT,
 )
-from apps.certificates_documents.approvals.services import CANNOT_APPROVE, NOT_PENDING
+from apps.certificates_documents.approvals.services import (
+    CANNOT_APPROVE,
+    NOT_PENDING,
+    PREPARER_CHOOSES,
+)
 from apps.certificates_documents.approvals.services import (
     OWN_DOCUMENT as REASSIGNS_OWN_DOCUMENT,
 )
@@ -75,6 +79,21 @@ class ReassignTests(ReassignTestCase):
         self.assert_refused_because(self.approve(document, other), "status", ASSIGNED_ELSEWHERE)
         data = self.assert_ok(self.approve(document, chosen))
         self.assertEqual(data["status"], DocumentStatus.APPROVED)
+
+    def test_a_preparer_cannot_choose_the_approver_while_the_step_can_be_decided(self) -> None:
+        holder, role = self.approver_and_role(VIEW)
+        friend, next_friend = self.approver(), self.approver()
+        document = self.pending(role_step(role))
+
+        response = self.reassign(document, friend, user=self.user)
+
+        self.assert_refused_because(response, "assignee_user_id", PREPARER_CHOOSES)
+        self.assert_not_reassigned(document)
+        self.deactivate(holder)
+        self.assert_ok(self.reassign(document, friend, user=self.user))
+        # Their choice can decide, so the step is no longer stuck.
+        response = self.reassign(document, next_friend, user=self.user)
+        self.assert_refused_because(response, "assignee_user_id", PREPARER_CHOOSES)
 
     def test_reassign_refuses_a_preparer(self) -> None:
         self.approver()
