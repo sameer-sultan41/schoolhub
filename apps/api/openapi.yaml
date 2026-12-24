@@ -40652,6 +40652,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PublicDocument'
+        can_upload:
+          type: boolean
+          description: Whether this status still takes uploads.
         next_interview:
           allOf:
           - $ref: '#/components/schemas/PublicInterview'
@@ -40668,6 +40671,7 @@ components:
       - applicant_name
       - application_no
       - campaign
+      - can_upload
       - class
       - decision
       - documents
@@ -43182,6 +43186,7 @@ components:
       - teachers_grid
       - classes_list
       - admissions_cta
+      - application_form
       - events_list
       - news_list
       - notice_board
@@ -43198,6 +43203,7 @@ components:
         * `teachers_grid` - Teachers
         * `classes_list` - Classes
         * `admissions_cta` - Admissions call to action
+        * `application_form` - Application form
         * `events_list` - Events
         * `news_list` - News
         * `notice_board` - Notice board

@@ -58,6 +58,7 @@ DEFAULT_PAGES: tuple[tuple[str, str, str, tuple[tuple[str, dict[str, Any]], ...]
                 "admissions_cta",
                 {"heading": "Join us", "body": "Explain how families can apply."},
             ),
+            ("application_form", {"heading": "Apply online"}),
         ),
     ),
     (
