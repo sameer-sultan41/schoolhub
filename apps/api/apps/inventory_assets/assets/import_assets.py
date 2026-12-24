@@ -148,7 +148,9 @@ def _cell(row: Row, column: str) -> str:
 def _rule_issues(exc: DomainRuleViolation) -> Issues:
     if not isinstance(exc.detail, dict):
         return {"non_field": str(exc.detail)}
-    return {COLUMN_OF.get(field, field): str(detail) for field, detail in exc.detail.items()}
+    return {
+        COLUMN_OF.get(str(field), str(field)): str(detail) for field, detail in exc.detail.items()
+    }
 
 
 def _split_repeated_tags(rows: Iterable[Row]) -> tuple[list[Row], list[Row]]:
