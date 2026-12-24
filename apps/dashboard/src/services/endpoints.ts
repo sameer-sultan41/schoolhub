@@ -1,5 +1,6 @@
 import { admissionsEndpoints } from "./endpoints-admissions";
 import { communicationEndpoints } from "./endpoints-communication";
+import { hrEndpoints } from "./endpoints-hr";
 import { websiteEndpoints } from "./endpoints-website";
 
 /**
@@ -527,4 +528,5 @@ export const endpoints = {
     report: (key: string) => `/platform/reports/${key}`,
   },
   ...communicationEndpoints,
+  ...hrEndpoints,
 } as const;

@@ -261,7 +261,7 @@ class LateResolutionTests(StaffLeaveAPITestCase):
         self.close()
         self.assertEqual(self.carried(), Decimal("10.0"))
 
-        response = self.act(self.approver, self.request, "reject")
+        response = self.act(self.approver, self.request, "reject", {"note": "Needed."})
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         self.assertEqual(self.balance(year=self.old_year).pending_days, Decimal(0))
@@ -291,7 +291,7 @@ class LateResolutionTests(StaffLeaveAPITestCase):
         with mock.patch(
             "apps.hr_leave.leave_balances.year_close.next_leave_year", side_effect=division_by_zero
         ):
-            response = self.act(self.approver, self.request, "reject")
+            response = self.act(self.approver, self.request, "reject", {"note": "Needed."})
 
         self.assertEqual(response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
         request = self.reload(self.request.pk)
@@ -312,7 +312,7 @@ class LateResolutionTests(StaffLeaveAPITestCase):
         with mock.patch(
             "apps.hr_leave.leave_balances.year_close._announce", side_effect=division_by_zero
         ) as announce:
-            response = self.act(self.approver, self.request, "reject")
+            response = self.act(self.approver, self.request, "reject", {"note": "Needed."})
 
         announce.assert_called_once()
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
@@ -325,7 +325,7 @@ class LateResolutionTests(StaffLeaveAPITestCase):
         first_hour = datetime.datetime.combine(self.year.start, datetime.time(1), KARACHI)
 
         with self.school_clock(first_hour):
-            response = self.act(self.approver, self.request, "reject")
+            response = self.act(self.approver, self.request, "reject", {"note": "Needed."})
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         self.assertEqual(self.carried(), Decimal("12.0"))

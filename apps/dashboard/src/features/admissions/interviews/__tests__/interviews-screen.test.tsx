@@ -30,7 +30,7 @@ jest.mock("@/services", () => ({
       cancelInterview: jest.fn(),
       rescheduleInterview: jest.fn(),
     },
-    staff: { fetchStaffDirectory: jest.fn() },
+    staff: { fetchInterviewerOptions: jest.fn() },
   },
 }));
 

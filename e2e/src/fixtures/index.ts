@@ -38,6 +38,13 @@ import {
   FeeStructuresPage,
   ForgotPasswordPage,
   GradingScalesPage,
+  HrApprovalsPage,
+  HrBalancesPage,
+  HrLeavePoliciesPage,
+  HrLopPage,
+  HrMyLeavePage,
+  HrReportsPage,
+  HrSettingsPage,
   ImpersonationPage,
   LedgerPage,
   LoginPage,
@@ -147,6 +154,12 @@ export interface E2EFixtures {
   attendanceSettingsPage: AttendanceSettingsPage;
   attendanceCorrectionsPage: AttendanceCorrectionsPage;
   attendanceLeavePage: AttendanceLeavePage;
+  hrApprovalsPage: HrApprovalsPage;
+  hrBalancesPage: HrBalancesPage;
+  hrLeavePoliciesPage: HrLeavePoliciesPage;
+  hrReportsPage: HrReportsPage;
+  hrLopPage: HrLopPage;
+  hrSettingsPage: HrSettingsPage;
   staffAttendancePage: StaffAttendancePage;
   attendanceReportsPage: AttendanceReportsPage;
   messagesPage: MessagesPage;
@@ -161,6 +174,7 @@ export interface E2EFixtures {
   portalChildPage: PortalChildPage;
   portalCommunicationPage: PortalCommunicationPage;
   portalLeavePage: PortalLeavePage;
+  hrMyLeavePage: HrMyLeavePage;
   examsPage: ExamsPage;
   examPage: ExamPage;
   examSchedulePage: ExamSchedulePage;
@@ -389,6 +403,30 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
     await use(new AttendanceLeavePage(page));
   },
 
+  hrApprovalsPage: async ({ page }, use) => {
+    await use(new HrApprovalsPage(page));
+  },
+
+  hrBalancesPage: async ({ page }, use) => {
+    await use(new HrBalancesPage(page));
+  },
+
+  hrLeavePoliciesPage: async ({ page }, use) => {
+    await use(new HrLeavePoliciesPage(page));
+  },
+
+  hrReportsPage: async ({ page }, use) => {
+    await use(new HrReportsPage(page));
+  },
+
+  hrLopPage: async ({ page }, use) => {
+    await use(new HrLopPage(page));
+  },
+
+  hrSettingsPage: async ({ page }, use) => {
+    await use(new HrSettingsPage(page));
+  },
+
   staffAttendancePage: async ({ page }, use) => {
     await use(new StaffAttendancePage(page));
   },
@@ -438,6 +476,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   portalLeavePage: async ({ page }, use) => {
     await use(new PortalLeavePage(page));
+  },
+
+  hrMyLeavePage: async ({ page }, use) => {
+    await use(new HrMyLeavePage(page));
   },
 
   examsPage: async ({ page }, use) => {

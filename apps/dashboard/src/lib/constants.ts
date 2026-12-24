@@ -60,5 +60,9 @@ export const HTTP_STATUS_NOT_FOUND = 404;
 export const HTTP_STATUS_CONFLICT = 409;
 export const HTTP_STATUS_UNPROCESSABLE = 422;
 
+/** The API's 403 code for a module or feature the school has switched off
+ * (`core/api/exceptions.py` `ModuleDisabled`). */
+export const MODULE_DISABLED_CODE = "module_disabled";
+
 /** What a table cell or detail line shows for a value that isn't set. */
 export const EMPTY_VALUE = "—";

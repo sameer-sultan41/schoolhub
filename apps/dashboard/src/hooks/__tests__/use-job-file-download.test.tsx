@@ -268,18 +268,17 @@ describe("useJobFileDownload", () => {
     expect(mockFetchJob).toHaveBeenCalledWith("job-r2");
   });
 
-  it("toasts job.error once when the job fails, even if a re-render changes the messages", async () => {
-    mockFetchJob.mockResolvedValue(
-      jobRecord("job-5", "failed", { error: "Storage backend unavailable." }),
-    );
+  it("toasts messages.failed, never the job's raw error, once when the job fails, even if a re-render changes the messages", async () => {
+    mockFetchJob.mockResolvedValue(jobRecord("job-5", "failed", { error: "boom" }));
     const { result, rerender } = renderDownload(startReturning("job-5"));
 
     act(() => {
       result.current.run();
     });
     await waitFor(() => {
-      expect(mockToastError).toHaveBeenCalledWith("Storage backend unavailable.");
+      expect(mockToastError).toHaveBeenCalledWith(MESSAGES.failed);
     });
+    expect(mockToastError).not.toHaveBeenCalledWith("boom");
 
     rerender({ hookMessages: CHANGED_MESSAGES });
     await act(async () => {

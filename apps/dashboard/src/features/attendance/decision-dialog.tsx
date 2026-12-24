@@ -32,6 +32,14 @@ export interface DecisionDialogCopy {
   note: string;
   noteHint: string;
   noteTooLong: string;
+  /** Shown when a required note is empty; only a schema that requires the note reads it. */
+  noteRequired?: string;
+}
+
+/** The messages a note schema is built with. */
+export interface NoteSchemaMessages {
+  noteTooLong: string;
+  noteRequired: string;
 }
 
 /** The form's values: just the note, under its API field name. */
@@ -42,7 +50,7 @@ export interface DecisionDialogProps<TResult> {
   onOpenChange: (open: boolean) => void;
   copy: DecisionDialogCopy;
   /** The module's note schema, keyed by `noteField`; module-level, so the memo holds. */
-  createSchema: (messages: { noteTooLong: string }) => z.ZodType<NoteValues, NoteValues>;
+  createSchema: (messages: NoteSchemaMessages) => z.ZodType<NoteValues, NoteValues>;
   /** The note's API field name, so a server error on it lands under the input. */
   noteField: string;
   noteMaxLength: number;
@@ -59,7 +67,7 @@ export interface DecisionDialogProps<TResult> {
 }
 
 /**
- * An approve / reject dialog with an optional note. A refusal shows inline and the dialog stays
+ * An approve / reject dialog with a note, optional unless the module's schema requires it. A refusal shows inline and the dialog stays
  * open. A 409 (someone decided first) keeps the server's sentence, reloads the queue so the row
  * behind the dialog shows what happened, and holds the submit: the decision can no longer be made.
  *
@@ -83,8 +91,8 @@ export function DecisionDialog<TResult>({
   const [alreadyDecided, setAlreadyDecided] = useState(false);
 
   const schema = useMemo(
-    () => createSchema({ noteTooLong: copy.noteTooLong }),
-    [createSchema, copy.noteTooLong],
+    () => createSchema({ noteTooLong: copy.noteTooLong, noteRequired: copy.noteRequired ?? "" }),
+    [createSchema, copy.noteTooLong, copy.noteRequired],
   );
   const form = useForm<NoteValues>({
     resolver: zodResolver(schema),
