@@ -23,7 +23,8 @@ from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 from core.rbac.permissions import scope_queryset
 
-CREATE_KEY, UPDATE_KEY = "inventory.maintenance.create", "inventory.maintenance.update"
+CREATE_KEY = "inventory.maintenance.create"
+UPDATE_KEY = "inventory.maintenance.update"
 
 
 class AssetMaintenanceViewSet(

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import uuid
 from decimal import Decimal
 
 from apps.fees_finance.models import Expense
@@ -65,7 +64,7 @@ class MaintenanceRaceTests(InventoryConcurrencyTestCase):
 
         def complete_first() -> None:
             complete_maintenance(
-                self.locked(record), changes={"cost": Decimal("10.00")}, actor_id=uuid.uuid4()
+                self.locked(record), changes={"cost": Decimal("10.00")}, actor_id=self.user.pk
             )
 
         response = self.post_during(complete_first, self.url(record, "complete"), {"cost": "10.00"})
@@ -78,7 +77,7 @@ class MaintenanceRaceTests(InventoryConcurrencyTestCase):
         record = self.make(finished_repair, expense_category=self.category, cost="10.00")
 
         response = self.post_during(
-            lambda: post_expense(self.locked(record), actor_id=uuid.uuid4()),
+            lambda: post_expense(self.locked(record), actor_id=self.user.pk),
             self.url(record, "post-expense"),
             {},
         )
@@ -91,7 +90,7 @@ class MaintenanceRaceTests(InventoryConcurrencyTestCase):
 
         def complete_first() -> None:
             complete_maintenance(
-                self.locked(record), changes={"cost": Decimal("10.00")}, actor_id=uuid.uuid4()
+                self.locked(record), changes={"cost": Decimal("10.00")}, actor_id=self.user.pk
             )
 
         response = self.patch_during(
@@ -108,7 +107,7 @@ class MaintenanceRaceTests(InventoryConcurrencyTestCase):
         first, second = (self.make(repair_in_progress, asset=row) for _ in range(2))
 
         response = self.post_during(
-            lambda: complete_maintenance(self.locked(first), changes={}, actor_id=uuid.uuid4()),
+            lambda: complete_maintenance(self.locked(first), changes={}, actor_id=self.user.pk),
             self.url(second, "complete"),
             {},
         )
@@ -126,7 +125,7 @@ class MaintenanceRaceTests(InventoryConcurrencyTestCase):
                 asset=lock_asset(Asset.objects.all(), row.pk),
                 outcome=DisposalOutcome.DISPOSED,
                 reason="Broken",
-                actor_id=uuid.uuid4(),
+                actor_id=self.user.pk,
             )
 
         body = {"asset_id": str(row.pk), "maintenance_type": "repair"}
@@ -142,7 +141,7 @@ class MaintenanceRaceTests(InventoryConcurrencyTestCase):
         second = self.make(maintenance, asset=row)
 
         response = self.post_during(
-            lambda: complete_maintenance(self.locked(first), changes={}, actor_id=uuid.uuid4()),
+            lambda: complete_maintenance(self.locked(first), changes={}, actor_id=self.user.pk),
             self.url(second, "start"),
             {},
         )
