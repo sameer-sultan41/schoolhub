@@ -100,6 +100,7 @@ export async function RenderPage({ segments }: { segments: string[] | undefined 
               tenant={tenant}
               host={host}
               pageId={page.id}
+              pagePath={page.path}
             />
           );
         })}

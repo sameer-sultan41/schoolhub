@@ -3,6 +3,7 @@ import { Footer } from "./chrome/footer";
 import { Navigation } from "./chrome/navigation";
 import { AboutSchool } from "./sections/about-school";
 import { AdmissionsCta } from "./sections/admissions-cta";
+import { ApplicationForm } from "./sections/application-form";
 import { ClassesList } from "./sections/classes-list";
 import { ContactForm } from "./sections/contact-form";
 import { DepartmentsGrid } from "./sections/departments-grid";
@@ -34,6 +35,7 @@ export const defaultTheme: Theme = {
     teachers_grid: TeachersGrid,
     classes_list: ClassesList,
     admissions_cta: AdmissionsCta,
+    application_form: ApplicationForm,
     events_list: EventsList,
     news_list: NewsList,
     notice_board: NoticeBoard,

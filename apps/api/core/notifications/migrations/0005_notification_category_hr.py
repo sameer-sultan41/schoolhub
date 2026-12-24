@@ -4,7 +4,7 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-    dependencies = [("notifications", "0003_per_channel_render")]
+    dependencies = [("notifications", "0004_external_recipients")]
 
     operations = [
         migrations.AlterField(

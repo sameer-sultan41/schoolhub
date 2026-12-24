@@ -6,6 +6,9 @@ export const TRAILING_SLASH_PATTERN = /\/+$/;
  * -> "cityschool.schoolhub.pk". */
 export const PORT_SUFFIX_PATTERN = /:\d+$/;
 
+/** Where a request path's query or fragment starts. */
+export const QUERY_OR_FRAGMENT_PATTERN = /[?#]/;
+
 /** Strips a trailing dot from a fully-qualified Host header value. */
 export const TRAILING_DOT_PATTERN = /\.$/;
 

@@ -70,6 +70,8 @@ CREDENTIAL_FIELDS = {
     "credentials_ciphertext",
     "callback_token",
     "verification_token",
+    "public_token",
+    "tracking_link_hash",
 }
 
 
@@ -503,6 +505,8 @@ NOT_SECRET = {
     "output_tokens",
     "cache_creation_input_tokens",
     "cache_read_input_tokens",
+    # When an applicant's session token was issued (admissions D5): a time, not the token.
+    "public_token_issued_at",
 }
 
 

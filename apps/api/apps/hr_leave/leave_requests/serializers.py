@@ -143,7 +143,7 @@ class StaffLeaveRequestDetailSerializer(StaffLeaveRequestSerializer):
 @extend_schema_field(OpenApiTypes.UUID)
 class _AliveRowField(serializers.PrimaryKeyRelatedField):
     """A live row of ``model`` in the caller's school. The queryset is built per request: the
-    scoped manager filters by the tenant bound at call time (L129)."""
+    scoped manager filters by the tenant bound at call time (L138)."""
 
     def __init__(self, model, **kwargs) -> None:
         self.model = model

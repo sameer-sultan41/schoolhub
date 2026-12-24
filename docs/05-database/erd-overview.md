@@ -14,7 +14,7 @@
 | [`entities/attendance.md`](entities/attendance.md) | Attendance & leave | student_attendance, staff_attendance, attendance_corrections, leave_types, leave_policies, leave_balances, leave_requests, leave_approvals |
 | [`entities/examinations.md`](entities/examinations.md) | Examinations & assessment | exams, exam_subjects, exam_schedules, grading_scales, grade_bands, marks, results, report_cards, admit_cards, question_banks, questions |
 | [`entities/finance.md`](entities/finance.md) | Finance & payroll | fee_heads, fee_structures, fee_schedules, fee_invoices, fee_invoice_lines, discounts, scholarships, fines, payments, receipts, refunds, fee_vouchers, voucher_collection_imports, ledger_accounts, ledger_entries, expense_categories, expenses, budgets, salary_structures, salary_components, payroll_runs, payslips |
-| [`entities/admissions.md`](entities/admissions.md) | Admissions & lead management | admission_campaigns, enquiries, leads, applications, application_documents, interviews, admission_decisions |
+| [`entities/admissions.md`](entities/admissions.md) | Admissions & lead management | admission_campaigns, enquiries, leads, applications, application_documents, application_document_uploads, interviews, admission_decisions |
 | [`entities/communication.md`](entities/communication.md) | Communication | announcements, notices, message_threads, messages, notification_templates, notifications, notification_preferences, delivery_logs |
 | [`entities/library-transport-inventory.md`](entities/library-transport-inventory.md) | Library, transport, inventory & assets | book_categories, book_titles, book_copies, library_members, book_issues, library_fines, vehicles, drivers, routes, route_stops, student_transport_assignments, vehicle_maintenance, suppliers, asset_categories, assets, asset_assignments, asset_maintenance, stock_items, stock_movements, purchase_orders, purchase_order_items |
 | [`entities/website-cms.md`](entities/website-cms.md) | Website & CMS | website_settings, themes, website_pages, page_sections, navigation_menus, news_posts, school_events, gallery_albums, gallery_items, contact_submissions, seo_settings |
@@ -140,6 +140,7 @@ erDiagram
     enquiries |o--o| leads : "promoted to"
     leads |o--o| applications : "converted to"
     applications ||--o{ application_documents : "uploads"
+    applications ||--o{ application_document_uploads : "upload slots"
     applications ||--o{ interviews : "scheduled for"
     applications ||--|| admission_decisions : "decided by"
     admission_decisions }o--|| students : "enrolls as"

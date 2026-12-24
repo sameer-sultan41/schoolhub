@@ -7,6 +7,9 @@ type PublicSite = ApiSchemas["PublicSite"];
 
 export const TEST_HOST = "cityschool.schoolhub.pk";
 
+/** The `module.admissions` feature key, as the API lists it in `enabled_modules`. */
+export const ADMISSIONS_ON = ["module.admissions"];
+
 const EMPTY_BRANDING: ApiSchemas["PublicBranding"] = {
   primary_color: null,
   secondary_color: null,
@@ -63,7 +66,7 @@ export function makeSection(
 
 /** The props every section component receives, around one section. */
 export function sectionProps(props: Record<string, unknown> = {}, tenant = makeTenant()) {
-  return { section: makeSection(props), tenant, host: TEST_HOST, pageId: "p1" };
+  return { section: makeSection(props), tenant, host: TEST_HOST, pageId: "p1", pagePath: "/" };
 }
 
 export function makePage(overrides: Partial<PublicPage> = {}): PublicPage {
