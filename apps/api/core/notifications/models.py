@@ -47,6 +47,7 @@ class NotificationCategory(models.TextChoices):
     LIBRARY = "library", "Library"
     TRANSPORT = "transport", "Transport"
     ACADEMIC = "academic", "Academic"
+    HR = "hr", "HR"
     GENERAL = "general", "General"
     EMERGENCY = "emergency", "Emergency"
 

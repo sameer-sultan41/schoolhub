@@ -26,6 +26,7 @@
 11. A viewset you edited is the one `config/api_v1.py` routes to (L40), and every fixture of a type the regenerated contract changed was updated in the same commit (L41).
 12. Every value Terraform passes to an app is read by that app, under that name, at that port or path (L91).
 13. A service that must never run twice has `deployment_maximum_percent` ≤ 100 in code, with a test (L95).
+14. No `AnyOf` you add or plan lists a `.view` key; a wider reader is widened in `get_queryset` (L136).
 
 ## 3. Lessons
 
@@ -743,12 +744,40 @@
 
 - **Mistake.** The admissions cross-tenant export-download test used an intruder who was not the job's requester, so the requester filter alone returned the 404 and the test would have passed with tenant scoping removed (fixed in `325c30dd`).
 - **Check.** In a cross-tenant test, make the intruder pass every other filter on the route (own the row, hold the permission, sit in the campus) so tenant scope is the only reason left for the 404. Assert the response's message or `code`, then name the change that fails it: dropping the tenant filter.
+### L136. An `AnyOf` never lists a `.view` key
+
+- **Mistake.** The hr-leave plan keyed `/leave-types` reads on `AnyOf("attendance.leave-request.view", …)` and `/leave-balances` reads on `AnyOf("hr.leave-balance.view", "hr.leave-balance.update")`. `test_an_any_of_never_lists_a_read_key` (`apps/api/tests/test_endpoint_contracts.py:185`) failed the build both times (hr-leave PR A, Tasks A2 `f3537e8e` and A3 `276de2cf`).
+- **Check.** Before a plan or viewset names an `AnyOf`, confirm no key in it ends in `.view`. To let a wider key read too, declare the narrower key as the read key and widen the rows in `get_queryset` by the wider key's scope (`apps/hr_leave/leave_balances/viewset.py`); for reads several roles share, list their non-view keys (`/leave-types`).
+
+### L137. A new `# noqa` grows the lint baseline: fix the cause
+
+- **Mistake.** The year-close job caught `Exception` with `# noqa: BLE001`. Repo-hygiene's "Lint baselines only shrink" job (`.github/scripts/check_baselines_shrink.py`) rejected the grown backend baseline (hr-leave PR A, Task A4, fixed in `e2b8926d`).
+- **Check.** Never add a `noqa`, `eslint-disable` or baseline entry to pass a rule (stop rule 2). Satisfy the rule instead: here, `logger.exception(...)` plus `mark_failed(...)` makes the broad catch a handled, logged failure.
+
+### L138. A serializer field's queryset on a tenant-scoped manager is built per request
+
+- **Mistake.** `LeavePolicySerializer` declared `PrimaryKeyRelatedField(queryset=LeaveType.objects.alive())`. `.alive()` runs the scoped manager's `get_queryset` at import, with no tenant bound, so the field held `.none()` and every policy create was a 400 (hr-leave PR A final fix, CI on `9edbf24e`). A bare `LeaveType.objects` works only because DRF calls `.all()` on a Manager per request.
+- **Check.** Never call `.alive()`, `.filter()` or any QuerySet method on a tenant-scoped manager in a class body. To narrow a related field, subclass it and override `get_queryset()` (`leave_policies/serializers.py` `_AliveLeaveTypeField`).
+
+### L139. `is_feature_enabled` in a sweep runs under `tenant_atomic`
+
+- **Mistake.** The hr-leave sweeps checked `module.hr` with `is_feature_enabled` before binding the tenant. `tenant_feature_overrides` has RLS, so the override was invisible and every school looked off; the sweeps did nothing (hr-leave PR A final fix, `test_tasks.py` on `9edbf24e`). The request path hides this: the middleware binds the tenant first.
+- **Check.** Outside a request, call `is_feature_enabled` inside `tenant_atomic(tenant_id)`, as `website_cms/custom_domains/services.py` does. A test grants the flag through an override, so an unbound read fails it.
+
+### L140. A savepoint test raises a database error, not a Python one
+
+- **Mistake.** `FailureIsolationTests` patched `_close_balance` to raise `RuntimeError`. A Python exception never aborts the Postgres transaction, so the test still passed with the per-balance savepoint removed (hr-leave PR A, change-reviewer on `2e8aaf65`).
+- **Check.** To prove a savepoint isolates a failure, make the failure a real database error (`cursor.execute("SELECT 1/0")`, or an `IntegrityError`), run it both before and after the unit that must survive, and state the result the test gets without the savepoint.
+
+### L141. A permission check reads validated data, never raw `request.data`
+
+- **Mistake.** `PATCH /hr-settings` refused `hr_staff` a leave year change when `"leave_year" in request.data`. A form body (`leave_year.basis=fiscal`) has no such key, but DRF's nested serializer still parses it, so the check was skipped (hr-leave PR A review, fixed in `d0240f5d`). Security-relevant.
+- **Check.** Decide a field-level permission after `is_valid()`, on `validated_data`, and only when the value actually changes. Pin `parser_classes = [JSONParser]` on a route that has no use for form bodies. Test it with a form-encoded body.
 
 ### L159. A form that PATCHes sends every field it shows, blanks included
 
 - **Mistake.** Admissions PR E's application form left a blank email and gender out of the body (`...(email ? { guardian_email: email } : {})`). The draft is saved with a partial PATCH, so clearing a field kept the old value. The campaign select also stayed editable after the draft existed, though only the create sends `campaign_id` (automated review, PR #226).
 - **Check.** For each optional field a PATCH form renders, write a test that restores a value, clears it, saves, and asserts the body carries `""`. Lock or hide every control whose field the PATCH serializer does not accept.
-
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

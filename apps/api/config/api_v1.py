@@ -18,6 +18,7 @@ urlpatterns = [
     path("", include("apps.academics.urls")),
     path("", include("apps.timetable.urls")),
     path("", include("apps.attendance.urls")),
+    path("", include("apps.hr_leave.urls")),
     path("", include("apps.examinations.urls")),
     path("", include("apps.fees_finance.urls")),
     path("", include("apps.communication.urls")),

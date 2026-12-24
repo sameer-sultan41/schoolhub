@@ -28,7 +28,7 @@ posting instead of one line.
 accounts and a fee head are school-wide — a campus does not have its own idea of
 what tuition is called. Left at the mixin's `campus_id` default, every
 campus-scoped caller would get a `FieldError` on a column that does not exist,
-the bug `LeaveTypeViewSet` documents. `fee_structures` has a real `campus_id`
+the bug `apps/hr_leave/leave_types/viewset.py` documents. `fee_structures` has a real `campus_id`
 and keeps the default.
 """
 

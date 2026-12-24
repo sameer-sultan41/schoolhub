@@ -383,15 +383,12 @@ class LeaveStatus(models.TextChoices):
 
 
 class ApprovalDecision(models.TextChoices):
-    """`skipped` is declared and **unreachable today.**
+    """`skipped` is what a chain step becomes when it cannot or need not be decided.
 
-    The locked entity map lists it, and it is what a chain step becomes when a
-    tenant's configuration removes a level that a request has already passed —
-    the case `hr-leave` (Tier 6) meets when it makes the chain editable
-    mid-flight. Nothing in this module edits a chain after a request is raised,
-    so `decide_leave_step` only ever produces `approved` or `rejected`. Reserved,
-    not implemented, and said here rather than left for a reader to infer a
-    workflow from an enum.
+    Staff leave (`hr_leave`) writes it when a step becomes current and has no eligible
+    person, or its only eligible person already decided an earlier step (hr-leave.md §7).
+    Student leave never produces it: that chain is fixed and `decide_leave_step` only
+    writes `approved` or `rejected`.
     """
 
     PENDING = "pending", "Pending"
@@ -483,6 +480,11 @@ class LeavePolicy(TenantOwnedModel):
     )
     effective_from = models.DateField()
     effective_to = models.DateField(null=True, blank=True, help_text="Null = open-ended.")
+    approval_chain = models.JSONField(
+        null=True,
+        blank=True,
+        help_text="1-5 approval steps for staff leave; null = the school's default chain.",
+    )
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -506,20 +508,28 @@ class LeavePolicy(TenantOwnedModel):
 
 
 class LeaveBalance(TenantOwnedModel):
-    """Per-staff entitlement and usage for one policy in one cycle.
+    """Per-staff entitlement and usage for one leave type in one leave year.
 
-    **Staff only**, and maintained by `hr-leave`'s accrual jobs — see
-    `LeavePolicy`'s docstring. Nothing in this module writes it.
+    **Staff only**, and written by `hr_leave` (accrual, holds, adjustments); nothing in
+    this module writes it. One row per staff member, type and year: `leave_policy` is the
+    policy governing it now, so a policy change re-points the row and usage carries over.
     """
 
     staff = models.ForeignKey(
         "staff_management.Staff", on_delete=models.PROTECT, related_name="leave_balances"
     )
+    leave_type = models.ForeignKey(LeaveType, on_delete=models.PROTECT, related_name="balances")
     leave_policy = models.ForeignKey(LeavePolicy, on_delete=models.PROTECT, related_name="balances")
     period_start = models.DateField(help_text="Balance cycle start (session or calendar year).")
     period_end = models.DateField()
     entitled_days = models.DecimalField(max_digits=5, decimal_places=1)
     carried_forward_days = models.DecimalField(max_digits=5, decimal_places=1, default=0)
+    adjustment_days = models.DecimalField(
+        max_digits=5,
+        decimal_places=1,
+        default=0,
+        help_text="HR's manual correction, signed; entitlement is computed plus this.",
+    )
     used_days = models.DecimalField(max_digits=5, decimal_places=1, default=0)
     pending_days = models.DecimalField(
         max_digits=5, decimal_places=1, default=0, help_text="Soft hold for pending requests."
@@ -530,9 +540,15 @@ class LeaveBalance(TenantOwnedModel):
         ordering = ["-period_start"]
         constraints = [
             models.UniqueConstraint(
-                fields=["tenant", "staff", "leave_policy", "period_start"],
+                fields=["tenant", "staff", "leave_type", "period_start"],
                 name="leave_balances_unique_cycle",
                 condition=models.Q(deleted_at__isnull=True),
+            ),
+            models.CheckConstraint(
+                condition=models.Q(pending_days__gte=0), name="leave_balances_pending_not_negative"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(used_days__gte=0), name="leave_balances_used_not_negative"
             ),
             models.CheckConstraint(
                 condition=models.Q(period_end__gte=models.F("period_start")),
@@ -592,6 +608,14 @@ class LeaveRequest(TenantOwnedModel):
         blank=True,
         related_name="leave_requests",
         db_column="attachment_file_id",
+    )
+    leave_balance = models.ForeignKey(
+        "attendance.LeaveBalance",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="requests",
+        help_text="Staff only: the balance this request's hold and usage move against.",
     )
     status = models.CharField(
         max_length=20, choices=LeaveStatus.choices, default=LeaveStatus.PENDING
@@ -706,6 +730,18 @@ class LeaveApproval(TenantOwnedModel):
     approver_id = models.UUIDField(
         null=True, blank=True, help_text="users(id); set on decision, differs from submitted_by."
     )
+    step_kind = models.CharField(
+        max_length=20,
+        null=True,
+        blank=True,
+        help_text="Staff leave: reports_to, role or any. Null on a student step.",
+    )
+    assignee_role_id = models.UUIDField(
+        null=True, blank=True, help_text="roles(id) for a `role` step; copied from the chain."
+    )
+    assignee_user_id = models.UUIDField(
+        null=True, blank=True, help_text="users(id); filled when the step becomes current."
+    )
     decision = models.CharField(
         max_length=20, choices=ApprovalDecision.choices, default=ApprovalDecision.PENDING
     )
@@ -725,6 +761,9 @@ class LeaveApproval(TenantOwnedModel):
         indexes = [
             models.Index(
                 fields=["tenant", "approver_id", "decision"], name="leave_step_approver_idx"
+            ),
+            models.Index(
+                fields=["tenant", "assignee_user_id", "decision"], name="leave_step_assignee_idx"
             ),
         ]
 
@@ -756,13 +795,15 @@ class StaffAttendanceSource(models.TextChoices):
     member to check themselves in, which no student may do.
 
     `device` is reserved and unreachable for the same reason it is on the student
-    table — §21's biometric/RFID scope.
+    table — §21's biometric/RFID scope. `system` marks a row `hr_leave` wrote when it
+    approved leave, so a person never mistakes it for a manual entry.
     """
 
     MANUAL = "manual", "Manual"
     SELF = "self", "Self check-in"
     IMPORT = "import", "Import"
     DEVICE = "device", "Device"
+    SYSTEM = "system", "System"
 
 
 class StaffAttendance(TenantOwnedModel):

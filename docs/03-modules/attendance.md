@@ -273,7 +273,7 @@ threshold carried into exports behind them. With PR C the module is complete ful
 | Area | State |
 | ---- | ----- |
 | Entities | All eight §15 tables — `student_attendance`, `staff_attendance`, `attendance_corrections`, `leave_types`, `leave_policies`, `leave_balances`, `leave_requests`, `leave_approvals` — tenant-owned with RLS policies |
-| §16 endpoints | `GET /student-attendance` (filters: `date`, `date__gte`, `date__lte`, `class_id`, `section_id`, `student_id`, `period_id`, `academic_session_id`, `status`, `is_locked`; cursor paginated), `POST /student-attendance:bulk-mark` (accepts `Idempotency-Key`; its 200 is typed as the marked rows), `GET /student-attendance/register`, `GET /student-attendance/my-registers`, `GET/PATCH /attendance-settings`, `GET/POST /attendance-corrections`, `POST /attendance-corrections/{id}:approve` · `:reject`, `GET/POST /leave-requests`, `POST /leave-requests/{id}:approve` · `:reject` · `:cancel`, `GET /leave-types` (read-only — see below), `GET/POST /staff-attendance`, `GET /staff-attendance/register`, `POST /staff-attendance/{id}:check-out`, `GET/POST /reports/attendance-summary`, `POST /student-attendance-imports` |
+| §16 endpoints | `GET /student-attendance` (filters: `date`, `date__gte`, `date__lte`, `class_id`, `section_id`, `student_id`, `period_id`, `academic_session_id`, `status`, `is_locked`; cursor paginated), `POST /student-attendance:bulk-mark` (accepts `Idempotency-Key`; its 200 is typed as the marked rows), `GET /student-attendance/register`, `GET /student-attendance/my-registers`, `GET/PATCH /attendance-settings`, `GET/POST /attendance-corrections`, `POST /attendance-corrections/{id}:approve` · `:reject`, `GET/POST /leave-requests`, `POST /leave-requests/{id}:approve` · `:reject` · `:cancel`, `GET /leave-types` (served by `hr_leave` — see below), `GET/POST /staff-attendance`, `GET /staff-attendance/register`, `POST /staff-attendance/{id}:check-out`, `GET/POST /reports/attendance-summary`, `POST /student-attendance-imports` |
 | §4 permissions | All ten keys registered. `mark` was already in `core/rbac/registry.py`'s `EXTRA_ACTIONS` |
 | §11 validations (marking) | Not future-dated · not a weekend or holiday (via `school_organization.calendar`) · one row per student per date/period, enforced by two partial unique indexes · the markers of §11, through one predicate (`register.may_mark_register`) · the period's shape for the mode · the register's session contains the date, in either mode (422 on `academic_session_id`) · `late_minutes` computed server-side (from the period's start for a period row) and a client value discarded · corrections need a locked target, a changed value, and an approver who is not the requester |
 | Attendance mode | `tenant_settings.academic.attendance_mode`, read by `services.attendance_mode()` (daily for a missing or unknown value) and written through `PATCH /attendance-settings` ([ADR-0028](../decisions/0028-one-attendance-mode-per-tenant.md)). In period mode: markers widened per §11, an on-leave student refused in every period register, guardian alerts deduplicated per (student, date, event) across every row that date, and `my-registers` built from the teacher's own lessons that day. The importer and approved-leave auto-marking stay mode-agnostic and write daily rows |
@@ -333,31 +333,16 @@ depends on:
   `Student.filter_owned_by_user` rather than restating the portal-enabled
   guardian join.
 
-### The leave-type write gap, and why it is shaped this way
+### Where `/leave-types` lives
 
-**§16 of this module lists `GET/POST/PATCH /api/v1/leave-types`, `/leave-policies`
-and `/leave-balances`. §4 of this module declares no permission key for any of
-them.** The keys that govern them — `hr.leave-type.*`, `hr.leave-policy.*`,
-`hr.leave-balance.*` — are declared by [`hr-leave.md`](hr-leave.md) §4.
-
-Registering another module's `hr.*` keys from this app would break the permission
-registry the day hr-leave ships its own `permissions.py` (duplicate key), and
-inventing `attendance.leave-type.*` would put keys in the registry that no module
-doc declares. So the split is by what §4 here *can* key:
-
-- **Reading** the catalogue is part of working with leave requests, so
-  `GET /leave-types` takes `attendance.leave-request.view` — the same move
-  `timetable` makes for `/periods` and `/rooms`, which its §4 also leaves
-  unkeyed. `.view` rather than `.create`, because §4 grants `.view` to
-  requesters *and* approvers: an approver reading a request needs the type's
-  name, and a key only requesters hold would hide it from the one person who has
-  to decide.
-- **Writing** leave types, and all of `/leave-policies` and `/leave-balances`, is
-  HR configuration and ships with hr-leave (Tier 6).
-
-**The consequence is real: until hr-leave lands, a tenant's leave types come from
-the seeds (`seed_e2e_data`, `seed_dev_data`), not from the API.** Recorded here
-rather than worked around, because the workaround would be a key nobody declared.
+`/leave-types` is served by `hr_leave` (`apps/hr_leave/leave_types/`), so one module owns the
+route. It keeps the portal-readable reads this module's leave form depends on: `GET` needs
+`module.attendance` and the key of anyone who works with leave (`attendance.leave-request.create` or
+`.approve`, `hr.leave-request.create`, `hr.leave-type.create`), and answers a guardian with HR
+switched off. Writes
+(`POST`/`PATCH`/`DELETE`) are keyed `hr.leave-type.create/.update/.delete`, and a student-only
+type needs only `module.attendance` where a type staff can use needs `module.hr` too
+([`hr-leave.md`](hr-leave.md) §16 and §20 "Built (PR A)"). Leave policies and balances are `hr_leave`'s as well.
 
 ### Deliberately not built
 
