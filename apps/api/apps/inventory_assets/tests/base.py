@@ -39,6 +39,7 @@ from core.tenancy.context import tenant_context
 from core.tenancy.models import TenantSettings
 
 SETTINGS_URL = "/api/v1/inventory/settings"
+APPROVER_ROLES_URL = "/api/v1/inventory/approver-roles"
 SUPPLIERS_URL = "/api/v1/suppliers"
 ASSET_CATEGORIES_URL = "/api/v1/asset-categories"
 ASSETS_URL = "/api/v1/assets"

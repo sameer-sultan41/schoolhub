@@ -305,6 +305,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 **Built:**
 
 - `GET/PATCH /api/v1/inventory/settings`
+- `GET /api/v1/inventory/approver-roles` — with `inventory.setting.view`; `id` and `name` of the roles an approval tier accepts: live staff roles of the school or shared defaults that hold `inventory.purchase-order.approve`; ordering: `name`
 - `GET/POST/PATCH /api/v1/suppliers`
 - `GET/POST/PATCH /api/v1/asset-categories`
 - `GET/POST/PATCH /api/v1/assets` — filters: `status`, `asset_category_id`, `campus_id`, `supplier_id`, `holder_staff_id`, `room_id`, `needs_details`, `search`
@@ -399,7 +400,7 @@ The app is `apps/api/apps/inventory_assets`, with one package per resource
 
 | Part | What it does |
 | ---- | ------------ |
-| Settings (`settings/`) | `GET/PATCH /inventory/settings` reads and writes `tenant_settings.inventory`: asset tag and PO number patterns, auto-approve limit, approval tiers, whether stock requests need approval, default expense category. A malformed stored value falls back to its default. Malformed approval tiers are the exception, and stored settings that are not an object count as such: the response flags them and orders above the auto-approve limit cannot be submitted until valid tiers are saved. A role named in a tier must hold `inventory.purchase-order.approve` |
+| Settings (`settings/`) | `GET/PATCH /inventory/settings` reads and writes `tenant_settings.inventory`: asset tag and PO number patterns, auto-approve limit, approval tiers, whether stock requests need approval, default expense category. A malformed stored value falls back to its default. Malformed approval tiers are the exception, and stored settings that are not an object count as such: the response flags them and orders above the auto-approve limit cannot be submitted until valid tiers are saved. A role named in a tier must hold `inventory.purchase-order.approve`; `GET /inventory/approver-roles` lists those roles from the same query the check uses |
 | Suppliers (`suppliers/`) | Register with contact details, tags and an active/inactive status. No delete: a supplier is made inactive. `resolve_supplier` is how other modules accept a supplier id; a missing, foreign, deleted or inactive one gets the same 422. `supplier_summaries` names suppliers on existing rows, inactive ones included |
 | Asset categories (`asset_categories/`) | Tree with an optional yearly depreciation rate (0–100). A category cannot sit under itself or its own subcategories |
 | Assets (`assets/`) | Register of tagged items. A blank tag takes the next number of the school's pattern and skips tags already in use, so numbers can have gaps. Campus is required, must be active and within the caller's scope when chosen, and changes only while the asset is `in_store`; an asset at a campus that became inactive stays editable and can move out. Status and disposal fields are read-only; descriptive fields stay editable in every status, disposed and lost included. A supplier that became inactive stays on its assets but cannot be newly chosen. `needs_details=true` lists assets with no serial number that are neither disposed nor lost. `asset_summaries` names assets for other modules. No delete |

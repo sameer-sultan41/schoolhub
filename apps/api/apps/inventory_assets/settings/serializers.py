@@ -8,6 +8,7 @@ from rest_framework import serializers
 
 from apps.inventory_assets.settings import services
 from apps.inventory_assets.settings.services import ApprovalTier
+from core.rbac.models import Role
 
 
 class ApprovalTierSerializer(serializers.Serializer):
@@ -70,3 +71,12 @@ class InventorySettingsUpdateSerializer(serializers.Serializer):
         return tuple(
             ApprovalTier(up_to=tier["up_to"], role_ids=tuple(tier["role_ids"])) for tier in value
         )
+
+
+class PurchaseApproverRoleSerializer(serializers.ModelSerializer):
+    """A role that an approval tier may name."""
+
+    class Meta:
+        model = Role
+        fields = ("id", "name")
+        read_only_fields = fields
