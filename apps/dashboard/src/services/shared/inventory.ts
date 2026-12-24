@@ -1,0 +1,77 @@
+import { fetchPage, MAX_PAGE_SIZE, type ApiClient, type QueryParams } from "@schoolhub/api-client";
+import { isOffsetPagination } from "@schoolhub/types";
+
+/**
+ * What the inventory domains share. Each keeps its own five files (ADR-0019) and builds on
+ * these: one query-key module, so any inventory write refreshes every inventory read, one
+ * list-query shape, and the read of a whole list.
+ */
+
+export const INVENTORY_QUERY_MODULE = "inventory";
+
+/** The list parameters every inventory list takes (`PageNumberPagination`, `?search=`). */
+export interface InventoryListQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  ordering?: string;
+}
+
+/** The list's query string, blank and missing parameters left out; `filters` adds a domain's own. */
+export function toInventoryQueryParams(
+  query: InventoryListQuery,
+  filters: QueryParams = {},
+): QueryParams {
+  const params: QueryParams = {
+    page: query.page,
+    page_size: query.pageSize,
+    search: query.search,
+    ordering: query.ordering,
+    ...filters,
+  };
+  return Object.fromEntries(
+    Object.entries(params).filter(([, value]) => value !== undefined && value !== ""),
+  );
+}
+
+/** The most pages a whole-list read follows: 2,000 rows at the API's largest page size. */
+export const WHOLE_LIST_MAX_PAGES = 20;
+
+/** A list read page by page. `isTruncated` means the page cap was reached and rows are missing,
+ * which the screen has to say. */
+export interface WholeList<T> {
+  items: T[];
+  isTruncated: boolean;
+}
+
+/** Every page of a page-numbered list, up to `WHOLE_LIST_MAX_PAGES`. Unlike
+ * `collectNumberedPages`, it reports when the cap cut the list short. */
+export async function fetchWholeList<T>(
+  client: ApiClient,
+  path: string,
+  ordering: string,
+): Promise<WholeList<T>> {
+  const items: T[] = [];
+  for (let page = 1; page <= WHOLE_LIST_MAX_PAGES; page += 1) {
+    const result = await fetchPage<T>(client, path, {
+      query: toInventoryQueryParams({ page, pageSize: MAX_PAGE_SIZE, ordering }),
+    });
+    items.push(...result.items);
+    const { pagination } = result;
+    if (!pagination || !isOffsetPagination(pagination) || page >= pagination.total_pages) {
+      return { items, isTruncated: false };
+    }
+  }
+  return { items, isTruncated: true };
+}
+
+/** The fields of `next` that differ from `current`, for a PATCH body. Lists and nested objects
+ * go whole when any part of them differs. */
+export function changedFields<T extends object>(next: T, current: T): Partial<T> {
+  const before = current as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(next).filter(
+      ([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key]),
+    ),
+  ) as Partial<T>;
+}

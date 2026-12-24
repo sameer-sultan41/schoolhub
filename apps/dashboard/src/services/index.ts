@@ -48,6 +48,9 @@ import { ExamsService } from "./modules/exams";
 import { FilesService } from "./modules/files";
 import { GradingScalesService } from "./modules/grading-scales";
 import { GuardiansService } from "./modules/guardians";
+import { AssetCategoriesService } from "./modules/inventory/asset-categories";
+import { InventorySettingsService } from "./modules/inventory/inventory-settings";
+import { SuppliersService } from "./modules/inventory/suppliers";
 import { JobsService } from "./modules/jobs";
 import { HrReportsService } from "./modules/hr-reports";
 import { HrSettingsService } from "./modules/hr-settings";
@@ -206,4 +209,7 @@ export const Services = {
   interviews: InterviewsService,
   admissionDecisions: AdmissionDecisionsService,
   admissionReports: AdmissionReportsService,
+  suppliers: SuppliersService,
+  assetCategories: AssetCategoriesService,
+  inventorySettings: InventorySettingsService,
 } as const;

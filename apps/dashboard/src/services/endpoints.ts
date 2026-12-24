@@ -1,6 +1,7 @@
 import { admissionsEndpoints } from "./endpoints-admissions";
 import { communicationEndpoints } from "./endpoints-communication";
 import { hrEndpoints } from "./endpoints-hr";
+import { inventoryEndpoints } from "./endpoints-inventory";
 import { websiteEndpoints } from "./endpoints-website";
 
 /**
@@ -500,6 +501,9 @@ export const endpoints = {
   },
   /** Admissions (`endpoints-admissions.ts`): campaigns through enrollment. */
   admissions: admissionsEndpoints,
+
+  /** Inventory (`endpoints-inventory.ts`): settings, suppliers and asset categories. */
+  inventory: inventoryEndpoints,
   /** The website CMS (`endpoints-website.ts`): pages, news, events, gallery, settings, menus,
    * SEO and the contact inbox. */
   website: websiteEndpoints,
