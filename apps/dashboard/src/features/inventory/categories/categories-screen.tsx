@@ -100,7 +100,8 @@ function CategoriesCard({ list }: { list: WholeList<AssetCategoryRecord> }) {
           onOpenChange={(open) => {
             if (!open) setEditTarget(null);
           }}
-          record={editTarget}
+          // The live record, so a refetch reaches an untouched form.
+          record={list.items.find((item) => item.id === editTarget.id) ?? editTarget}
         />
       )}
       {addUnder && (

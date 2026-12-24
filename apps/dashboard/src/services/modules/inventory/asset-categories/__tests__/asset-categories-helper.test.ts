@@ -54,14 +54,12 @@ describe("parentOptions", () => {
 
 describe("buildAssetCategoryUpdateInput", () => {
   it("sends a move to the top level and a cleared rate as null, and nothing else", () => {
-    const record = categoryRecord({ parent_id: CHAIRS_ID, depreciation_rate: "10.00" });
-    const values = {
-      ...recordToAssetCategoryFormValues(record),
-      parent_id: "",
-      depreciation_rate: "",
-    };
+    const initial = recordToAssetCategoryFormValues(
+      categoryRecord({ parent_id: CHAIRS_ID, depreciation_rate: "10.00" }),
+    );
+    const values = { ...initial, parent_id: "", depreciation_rate: "" };
 
-    expect(buildAssetCategoryUpdateInput(values, record)).toEqual({
+    expect(buildAssetCategoryUpdateInput(values, initial)).toEqual({
       parent_id: null,
       depreciation_rate: null,
     });

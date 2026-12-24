@@ -8,20 +8,22 @@ import { supplierRecord } from "./suppliers-fixtures";
 
 describe("suppliers-helper", () => {
   it("sends an edit's changed fields alone", () => {
-    const record = supplierRecord();
-    const values = { ...recordToSupplierFormValues(record), phone: "0300 7654321", tax_no: "" };
+    const initial = recordToSupplierFormValues(supplierRecord());
+    const values = { ...initial, phone: "0300 7654321", tax_no: "" };
 
-    expect(buildSupplierUpdateInput(values, record)).toEqual({ phone: "0300 7654321", tax_no: "" });
+    expect(buildSupplierUpdateInput(values, initial)).toEqual({
+      phone: "0300 7654321",
+      tax_no: "",
+    });
   });
 
   it("reads tags picked in another order as unchanged", () => {
-    const record = supplierRecord({ categories: ["books", "stationery"] });
-    const values = {
-      ...recordToSupplierFormValues(record),
-      categories: ["stationery" as const, "books" as const],
-    };
+    const initial = recordToSupplierFormValues(
+      supplierRecord({ categories: ["books", "stationery"] }),
+    );
+    const values = { ...initial, categories: ["stationery" as const, "books" as const] };
 
-    expect(buildSupplierUpdateInput(values, record)).toEqual({});
+    expect(buildSupplierUpdateInput(values, initial)).toEqual({});
   });
 
   it("reads a supplier stored without tags as one with none", () => {

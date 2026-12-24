@@ -1,6 +1,6 @@
 import { ApiError } from "@schoolhub/api-client";
 import type { PermissionKey } from "@schoolhub/types";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
@@ -13,7 +13,7 @@ import {
 } from "@/services/modules/inventory/suppliers/__tests__/suppliers-fixtures";
 import { lastArg, pick, urlParam } from "@/test-fixtures/list-screen";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
-import { buildUser, renderWithProviders, setUrl } from "@/test-utils";
+import { buildUser, renderWithClient, renderWithProviders, setUrl } from "@/test-utils";
 
 import { SuppliersTable } from "../suppliers-table";
 import { SuppliersToolbar } from "../suppliers-toolbar";
@@ -295,6 +295,31 @@ describe("supplier form", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
     expect(suppliers.createSupplier).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows a refetch until it is edited, and never undoes another user's change", async () => {
+    const { queryClient } = renderWithClient(<SuppliersTable />);
+    const user = userEvent.setup();
+    const refetchWith = async (changes: Partial<SupplierRecord>) => {
+      suppliers.fetchSupplierPage.mockResolvedValue(supplierPage([supplierRecord(changes)]));
+      await act(() => queryClient.invalidateQueries());
+    };
+    await user.click(await screen.findByRole("button", { name: "Edit Paper World" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Edit supplier" }));
+    const phone = dialog.getByRole("textbox", { name: "Phone" });
+
+    await refetchWith({ phone: "0300 1111111" });
+    await waitFor(() => {
+      expect(phone).toHaveValue("0300 1111111");
+    });
+
+    await user.clear(dialog.getByRole("textbox", { name: "Tax number" }));
+    await refetchWith({ phone: "0300 2222222", categories: ["books"] });
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(suppliers.updateSupplier.mock.calls).toEqual([[SUPPLIER_ID, { tax_no: "" }]]);
+    });
   });
 
   it("sends an edit's changed fields alone", async () => {

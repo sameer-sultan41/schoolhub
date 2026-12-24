@@ -11,6 +11,7 @@ import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormSelectField } from "@/components/form-select-field";
 import { FormTextField } from "@/components/form-text-field";
 import { LoadErrorCard } from "@/components/load-error-card";
+import { useFreshForm } from "@/features/inventory/shared/use-fresh-form";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { resolveErrorMessage } from "@/lib/error-message";
@@ -37,14 +38,15 @@ import { useAssetCategories } from "./use-asset-categories";
 export interface CategoryFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The category to edit; omitted to add one. */
+  /** The live category to edit; omitted to add one. */
   record?: AssetCategoryRecord;
   /** The parent a new category starts under. */
   parentId?: string;
 }
 
 /**
- * Adds a category, or renames, moves or re-rates one and sends only what changed. The parent
+ * Adds a category, or renames, moves or re-rates one and sends only what was changed here. A
+ * refetch while it is open updates an untouched form and leaves a touched one alone. The parent
  * picker leaves out the category itself and everything under it.
  *
  * Mounting contract: the caller mounts this only while it is open, so every open is a fresh form.
@@ -77,13 +79,20 @@ export function CategoryFormDialog({
       : defaultAssetCategoryFormValues(parentId),
   });
 
+  useFreshForm({ form, record, toValues: recordToAssetCategoryFormValues });
+  const { isDirty, defaultValues } = form.formState;
+
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: (values: AssetCategoryFormValues) =>
       record
         ? Services.assetCategories.updateAssetCategory(
             record.id,
-            buildAssetCategoryUpdateInput(values, record),
+            // Against what the form started from, so another user's edit since is not undone.
+            buildAssetCategoryUpdateInput(values, {
+              ...recordToAssetCategoryFormValues(record),
+              ...defaultValues,
+            }),
           )
         : Services.assetCategories.createAssetCategory(buildAssetCategoryInput(values)),
     knownFields: ASSET_CATEGORY_ERROR_FIELDS,
@@ -141,7 +150,7 @@ export function CategoryFormDialog({
       formError={formError}
       isPending={isPending}
       submittingLabel={tCommon("saving")}
-      submitDisabled={!items || (record !== undefined && !form.formState.isDirty)}
+      submitDisabled={!items || (record !== undefined && !isDirty)}
     >
       <FormTextField
         form={form}

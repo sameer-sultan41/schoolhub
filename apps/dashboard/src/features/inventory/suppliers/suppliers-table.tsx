@@ -160,7 +160,8 @@ export function SuppliersTable() {
           onOpenChange={(open) => {
             if (!open) setEditTarget(null);
           }}
-          record={editTarget}
+          // The live row, so a refetch reaches an untouched form.
+          record={rows.find((row) => row.id === editTarget.id) ?? editTarget}
         />
       )}
       {statusTarget && (

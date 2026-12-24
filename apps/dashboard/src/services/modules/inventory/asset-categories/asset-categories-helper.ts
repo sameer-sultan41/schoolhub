@@ -66,13 +66,10 @@ export function buildAssetCategoryInput(values: AssetCategoryFormValues): AssetC
   };
 }
 
-/** An edit's PATCH body: only the fields that differ from `record`. */
+/** An edit's PATCH body: only the fields that differ from what the form started from. */
 export function buildAssetCategoryUpdateInput(
   values: AssetCategoryFormValues,
-  record: AssetCategoryRecord,
+  initial: AssetCategoryFormValues,
 ): AssetCategoryUpdateInput {
-  return changedFields(
-    buildAssetCategoryInput(values),
-    buildAssetCategoryInput(recordToAssetCategoryFormValues(record)),
-  );
+  return changedFields(buildAssetCategoryInput(values), buildAssetCategoryInput(initial));
 }

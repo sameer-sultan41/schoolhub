@@ -53,13 +53,10 @@ export function buildSupplierInput(values: SupplierFormValues): SupplierInput {
   };
 }
 
-/** An edit's PATCH body: only the fields that differ from `record`. */
+/** An edit's PATCH body: only the fields that differ from what the form started from. */
 export function buildSupplierUpdateInput(
   values: SupplierFormValues,
-  record: SupplierRecord,
+  initial: SupplierFormValues,
 ): SupplierUpdateInput {
-  return changedFields(
-    buildSupplierInput(values),
-    buildSupplierInput(recordToSupplierFormValues(record)),
-  );
+  return changedFields(buildSupplierInput(values), buildSupplierInput(initial));
 }

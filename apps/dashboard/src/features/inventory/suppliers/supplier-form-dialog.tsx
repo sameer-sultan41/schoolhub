@@ -35,17 +35,19 @@ import {
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 import { SUPPLIER_TAG_LABEL_KEY } from "@/features/inventory/inventory-labels";
 import { ChecklistField } from "@/features/inventory/shared/checklist-field";
+import { useFreshForm } from "@/features/inventory/shared/use-fresh-form";
 
 export interface SupplierFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The supplier to edit; omitted to add one. */
+  /** The live supplier to edit; omitted to add one. */
   record?: SupplierRecord;
 }
 
 /**
- * Adds a supplier, or edits one and sends only what changed. A server error naming a field (a
- * name already taken) shows under it; any other is the form's message.
+ * Adds a supplier, or edits one and sends only what was changed here. A refetch while it is open
+ * updates an untouched form and leaves a touched one alone. A server error naming a field (a name
+ * already taken) shows under it; any other is the form's message.
  *
  * Mounting contract: the caller mounts this only while it is open, so every open is a fresh form.
  */
@@ -68,11 +70,22 @@ export function SupplierFormDialog({ open, onOpenChange, record }: SupplierFormD
     defaultValues: record ? recordToSupplierFormValues(record) : defaultSupplierFormValues(),
   });
 
+  useFreshForm({ form, record, toValues: recordToSupplierFormValues });
+  const { isDirty, defaultValues } = form.formState;
+
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: (values: SupplierFormValues) =>
       record
-        ? Services.suppliers.updateSupplier(record.id, buildSupplierUpdateInput(values, record))
+        ? Services.suppliers.updateSupplier(
+            record.id,
+            // Against what the form started from, so another user's edit since is not undone.
+            buildSupplierUpdateInput(values, {
+              ...recordToSupplierFormValues(record),
+              ...defaultValues,
+              categories: SUPPLIER_TAGS.filter((tag) => defaultValues?.categories?.includes(tag)),
+            }),
+          )
         : Services.suppliers.createSupplier(buildSupplierInput(values)),
     knownFields: SUPPLIER_ERROR_FIELDS,
     onSuccess: () => {
@@ -93,7 +106,7 @@ export function SupplierFormDialog({ open, onOpenChange, record }: SupplierFormD
       formError={formError}
       isPending={isPending}
       submittingLabel={tCommon("saving")}
-      submitDisabled={record !== undefined && !form.formState.isDirty}
+      submitDisabled={record !== undefined && !isDirty}
     >
       <FormTextField
         form={form}

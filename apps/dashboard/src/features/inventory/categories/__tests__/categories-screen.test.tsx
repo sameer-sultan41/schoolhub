@@ -1,6 +1,6 @@
 import { ApiError } from "@schoolhub/api-client";
 import type { PermissionKey } from "@schoolhub/types";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { Services } from "@/services";
@@ -13,7 +13,7 @@ import {
   categoryRecord,
 } from "@/services/modules/inventory/asset-categories/__tests__/asset-categories-fixtures";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
-import { buildUser, renderWithProviders, setUrl } from "@/test-utils";
+import { buildUser, renderWithClient, renderWithProviders, setUrl } from "@/test-utils";
 
 import { CategoriesScreen } from "../categories-screen";
 
@@ -149,6 +149,36 @@ describe("category form", () => {
       expect(categories.updateAssetCategory.mock.calls).toEqual([
         [CHAIRS_ID, { parent_id: VEHICLES_ID }],
       ]);
+    });
+  });
+
+  it("follows a refetch until it is edited, and never undoes another user's change", async () => {
+    const { queryClient } = renderWithClient(<CategoriesScreen />);
+    const user = userEvent.setup();
+    const refetchWith = async (rate: string) => {
+      const items = CATEGORIES.map((record) =>
+        record.id === CHAIRS_ID ? { ...record, depreciation_rate: rate } : record,
+      );
+      categories.fetchAssetCategories.mockResolvedValue({ items, isTruncated: false });
+      await act(() => queryClient.invalidateQueries());
+    };
+    await user.click(await screen.findByRole("button", { name: "Edit Chairs" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Edit category" }));
+    const rate = dialog.getByRole("textbox", { name: "Depreciation rate (% a year)" });
+
+    await refetchWith("15.00");
+    await waitFor(() => {
+      expect(rate).toHaveValue("15.00");
+    });
+
+    const name = dialog.getByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "Seats");
+    await refetchWith("20.00");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(categories.updateAssetCategory.mock.calls).toEqual([[CHAIRS_ID, { name: "Seats" }]]);
     });
   });
 
