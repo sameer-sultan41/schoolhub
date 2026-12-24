@@ -377,6 +377,10 @@ E2E_PRINCIPAL_PERMISSIONS = [
     # as this identity (communication-publishing.spec.ts).
     "communication.notice.view",
     "communication.notice.publish",
+    # Admissions §4's decision approver. The drafter may not approve its own decision
+    # (`DrafterCannotApprove`), so the live admissions journey approves as this identity.
+    "admissions.decision.view",
+    "admissions.decision.approve",
 ]
 # A `class_teacher` identity, and it exists for one reason: **§4 grants
 # `attendance.student-attendance.mark` to `teacher`/`class_teacher` and to nobody
@@ -818,6 +822,7 @@ class Command(BaseCommand):
             self._ensure_examinations_enabled(tenant)
             self._ensure_teacher_login_staff(tenant, campus, user=teacher_user)
             self._ensure_website_enabled(tenant)
+            self._ensure_admissions_enabled(tenant)
 
         # The grading scale is the examinations module's to write (ADR-0013: `core`
         # imports no app), so it is seeded by that module's own command, by name.
@@ -848,6 +853,9 @@ class Command(BaseCommand):
             self._ensure_examinations_enabled(other_tenant)
             # And for the website: its public site is the cross-tenant probe's target.
             self._ensure_website_enabled(other_tenant)
+            # And for admissions: a token of this school sent with the other's slug must be
+            # refused by the token lookup, not by the module gate.
+            self._ensure_admissions_enabled(other_tenant)
 
         # The parent portal's per-card records for the comms child (attendance, an
         # outstanding invoice, a published result, a notice). They live in the portal app's
@@ -1098,6 +1106,11 @@ class Command(BaseCommand):
         not tell a live site from a disabled module. Called for both tenants.
         """
         self._ensure_feature_enabled(tenant, "module.website")
+
+    def _ensure_admissions_enabled(self, tenant: Tenant) -> None:
+        """`module.admissions` defaults off (apps/admissions/features.py); without it every
+        public admissions route 404s. Called for both tenants (`admissions-public.spec.ts`)."""
+        self._ensure_feature_enabled(tenant, "module.admissions")
 
     def _ensure_fees_enabled(self, tenant: Tenant) -> None:
         """`module.fees_finance` and `fees.online-payments` both default off.

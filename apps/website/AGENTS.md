@@ -32,8 +32,11 @@ Read the monorepo root [`../../AGENTS.md`](../../AGENTS.md) first — it holds t
 
 1. **Read-only:** this app holds a scoped machine token with read-only public-content
    permissions. It never writes tenant data. The only POSTs are the public form endpoints
-   (`/api/v1/public/...` — contact, admission enquiry), which are rate-limited and
-   CAPTCHA-protected server-side.
+   (`/api/v1/public/...` — contact, admission enquiry), which are rate-limited server-side.
+   The admissions writes will also carry a Turnstile token in the `CF-Turnstile-Response`
+   header, verified by the API ([ADR-0041](../../docs/decisions/0041-captcha-verifier.md)); that
+   lands with the public admissions endpoints in PR D of the admissions stack, and the contact
+   form does not carry it.
 2. **Tenant resolution is the security boundary:** every data fetch is scoped to the tenant
    resolved from the Host header; never accept a tenant identifier from query params or cookies.
 3. **Never leak private data:** only entities the CMS marks publishable (e.g. `show_on_website`)

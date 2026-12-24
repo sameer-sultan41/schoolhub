@@ -59,6 +59,8 @@ import {
   PortalPage,
   PromotionBatchPage,
   PromotionsPage,
+  EnquiriesPage,
+  LeadsPage,
   PublicSitePage,
   QuestionBanksPage,
   WebsiteContentPage,
@@ -134,6 +136,8 @@ export interface E2EFixtures {
   studentDetailPage: StudentDetailPage;
   promotionBatchPage: PromotionBatchPage;
   promotionsPage: PromotionsPage;
+  enquiriesPage: EnquiriesPage;
+  leadsPage: LeadsPage;
   curriculumPage: CurriculumPage;
   allocationsPage: AllocationsPage;
   weekGridPage: WeekGridPage;
@@ -327,6 +331,14 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   promotionsPage: async ({ page }, use) => {
     await use(new PromotionsPage(page));
+  },
+
+  enquiriesPage: async ({ page }, use) => {
+    await use(new EnquiriesPage(page));
+  },
+
+  leadsPage: async ({ page }, use) => {
+    await use(new LeadsPage(page));
   },
 
   curriculumPage: async ({ page }, use) => {
