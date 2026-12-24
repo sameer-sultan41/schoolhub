@@ -192,7 +192,13 @@ describe("asset register actions", () => {
     await user.click(await box(`Select ${TAG}`));
     expect(screen.getByText("1 asset selected")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /^Status/ }));
+    await user.click(screen.getByRole("button", { name: "Status" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Sort Status ascending" }));
+    await waitFor(() => {
+      expect(lastArg(assets.fetchAssetPage)).toEqual(
+        expect.objectContaining({ ordering: "status" }),
+      );
+    });
     expect(screen.getByText("1 asset selected")).toBeInTheDocument();
 
     await screen.findByRole("combobox", { name: "Campus" });

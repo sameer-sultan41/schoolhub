@@ -97,7 +97,7 @@ describe("a new asset", () => {
 
     await waitFor(() => {
       expect(textbox("Asset tag")).toHaveAccessibleDescription(
-        "An asset with this tag already exists.",
+        /An asset with this tag already exists\./,
       );
     });
     expect(textbox("Name")).toHaveValue("Projector");
@@ -198,7 +198,7 @@ describe("editing an asset", () => {
     });
   });
 
-  it("uploads a photo for assets, holding Save meanwhile, and can remove it", async () => {
+  it("uploads a photo for assets, holding Save meanwhile, then sends its file", async () => {
     const restore = stubObjectUrls("blob:photo");
     let finish: (fileId: string) => void = () => undefined;
     jest.mocked(Services.files.uploadFile).mockReturnValue(
@@ -215,12 +215,29 @@ describe("editing an asset", () => {
     expect(Services.files.uploadFile).toHaveBeenCalledWith(photo, "inventory.asset-photo");
     expect(save()).toBeDisabled();
     finish("file-1");
-    await user.click(await screen.findByRole("button", { name: "Remove photo" }));
+    await waitFor(() => {
+      expect(save()).toBeEnabled();
+    });
     await user.click(save());
 
     await waitFor(() => {
-      expect(assets.updateAsset).toHaveBeenCalledWith(ASSET_ID, { serial_no: "SN-1009" });
+      expect(assets.updateAsset).toHaveBeenCalledWith(ASSET_ID, {
+        serial_no: "SN-1009",
+        photo_file_id: "file-1",
+      });
     });
     restore();
+  });
+
+  it("removes the saved photo", async () => {
+    assets.updateAsset.mockResolvedValue(assetRecord());
+    assets.fetchAssetPhotoUrl.mockResolvedValue("https://files.example/laptop.png");
+    const { user } = renderDialog(assetRecord({ photo_file_id: "file-1" }));
+    await user.click(screen.getByRole("button", { name: "Remove photo" }));
+    await user.click(save());
+
+    await waitFor(() => {
+      expect(assets.updateAsset).toHaveBeenCalledWith(ASSET_ID, { photo_file_id: null });
+    });
   });
 });

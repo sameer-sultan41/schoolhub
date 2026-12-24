@@ -127,7 +127,7 @@ describe("asset page actions", () => {
   });
 
   it("disposes with a reason, and shows why the server refuses", async () => {
-    const issue = "This asset has an open repair. Finish or cancel it first.";
+    const issue = "This asset is assigned. Return it first.";
     const user = renderPage(assetRecord());
     assets.disposeAsset.mockRejectedValueOnce(refusal("status", issue)).mockResolvedValue();
     await user.click(await screen.findByRole("button", { name: "Dispose" }));

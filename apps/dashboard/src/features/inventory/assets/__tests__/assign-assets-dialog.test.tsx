@@ -157,11 +157,11 @@ describe("assign dialog", () => {
       refusal("assigned_on", "AST-2026-00001 was returned on 2026-12-20."),
     );
     await pickStaff(user);
-    fireEvent.change(screen.getByLabelText("Assigned on"), { target: { value: "2026-12-02" } });
+    fireEvent.change(screen.getByLabelText("Assigned on"), { target: { value: "2026-01-02" } });
     await user.click(submit());
 
     expect(await screen.findByText(/was returned on 2026-12-20/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Assigned on")).toHaveValue("2026-12-02");
+    expect(screen.getByLabelText("Assigned on")).toHaveValue("2026-01-02");
     expect(
       within(screen.getByRole("group", { name: "Staff member" })).getByText("Ayesha Khan"),
     ).toBeInTheDocument();

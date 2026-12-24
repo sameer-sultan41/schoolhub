@@ -96,7 +96,9 @@ describe("asset import", () => {
     renderWithProviders(<AssetImportButton />);
     await importFile(userEvent.setup());
 
-    expect(await screen.findByText("The first 200 rows were created.")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith("The first 200 rows were created.");
+    });
   });
 
   it("explains the columns, and is hidden without its key", async () => {
