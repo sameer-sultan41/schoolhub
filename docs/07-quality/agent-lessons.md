@@ -919,12 +919,17 @@
 - **Mistake.** Admissions PR E's application form left a blank email and gender out of the body (`...(email ? { guardian_email: email } : {})`). The draft is saved with a partial PATCH, so clearing a field kept the old value. The campaign select also stayed editable after the draft existed, though only the create sends `campaign_id` (automated review, PR #226).
 - **Check.** For each optional field a PATCH form renders, write a test that restores a value, clears it, saves, and asserts the body carries `""`. Lock or hide every control whose field the PATCH serializer does not accept.
 
-### L160. An action on a record that moves through steps sends the step the user saw
+### L160. A provider's idempotency key covers everything that makes the request different
+
+- **Mistake.** Siteverify's `idempotency_key` was derived from the client's `Idempotency-Key` alone, so one solved CAPTCHA passed for any number of bodies sent before the first stored its replay record (admissions, PRs #221 and #226).
+- **Check.** When a single-use credential is verified under a retry key, derive that key from the client key and the request fingerprint (and the target resource when the body is empty). Claim it in your own store when the provider's reuse detection is eventually consistent, and test with a provider stub that accepts both.
+
+### L161. An action on a record that moves through steps sends the step the user saw
 
 - **Mistake.** HR PR F's approve, reject, reassign and decide-as-admin calls sent no step level. The request stays `pending` between steps, so an approver whose queue still showed step 1 decided step 2, including the final approval, and the "already decided" 409 never fired (review of PR #224).
 - **Check.** For each action on a record with a step, version or status pointer, send the value the user saw and refuse a mismatch with 409 under the row lock (ADR-0045). Test it with a different user who could act on the next step, not with the same user repeating, whom an earlier rule may already refuse.
 
-### L161. A form over a list of references shows a stored id whose record is gone
+### L162. A form over a list of references shows a stored id whose record is gone
 
 - **Mistake.** HR PR F's leave-policy applicability field drew a checkbox only for departments, campuses and designations that still exist. A deleted one stayed in the form value with nothing to untick, the server refused it, and no edit to that policy could be saved (review of PR #224).
 - **Check.** For each multi-select over references, render a selected id that has no option as a visible, removable entry, including when the option list is empty. Never drop it silently: removing the last value of an applicability list widens it to everyone. On the server, accept ids the record already stores; refuse only newly added unknown ones.

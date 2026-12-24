@@ -52,6 +52,7 @@ from apps.admissions.tests.factories import (
 )
 from apps.website_cms.models import WebsiteSettings
 from core.audit.models import AuditLog
+from core.integrations.captcha.testing import fake_captcha_token
 from core.notifications.models import Notification
 from core.tenancy.context import tenant_context
 
@@ -500,6 +501,22 @@ class PublicTokenTests(PublicApplicationCase):
         self.assertEqual(submitted.json()["data"]["status"], "submitted")
         self.assertNotIn("token", submitted.json()["data"])
         self.assertEqual(self.application().status, ApplicationStatus.SUBMITTED)
+
+    def test_one_captcha_solve_cannot_submit_two_applications(self) -> None:
+        # `:submit` has no body, so only the application tells these two requests apart.
+        first = self.applied_token()
+        second = self.applied_token(applicant_name="Sara Ali", applicant_dob="2019-03-02")
+        solve = fake_captcha_token(SUBMIT_ACTION, f"greenfield.{PLATFORM}", single_use="one")
+        # No `action=`: `act` would replace this header with a reusable token.
+        headers = {"key": "shared", "HTTP_CF_TURNSTILE_RESPONSE": solve}
+
+        with self.captureOnCommitCallbacks(execute=True):
+            submitted = self.act("submit", first, **headers)
+            refused = self.act("submit", second, **headers)
+
+        self.assertEqual(submitted.status_code, 200, submitted.content)
+        self.assertEqual(refused.status_code, 400, refused.content)
+        self.assertEqual(refused.json()["error"]["code"], "captcha_failed")
 
     def test_confirm_offer_via_token(self) -> None:
         token = self.applied_token()

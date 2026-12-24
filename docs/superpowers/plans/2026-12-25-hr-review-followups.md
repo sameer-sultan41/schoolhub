@@ -34,7 +34,7 @@ the review threads on #223, #224 and #228; ADR-0005 (generated contract), ADR-00
   every staff member.
 - Each `fix` commit has a `Root cause:` line (ADR-0016). No `Co-Authored-By` trailer.
 - Each reviewer-caught mistake gets a lesson in `docs/07-quality/agent-lessons.md` (next free
-  number: L160).
+  number: L161).
 
 ## Review Focus
 
@@ -181,9 +181,9 @@ campus, department and designation filters, which the Staff history tab hides bu
   Indexed in `docs/decisions/README.md`.
 - `docs/deferred-work.md`: the student-leave entry (Task 1).
 - `docs/07-quality/agent-lessons.md`:
-  - **L160:** an action on a multi-step record sends the step the user saw, and the server refuses a
+  - **L161:** an action on a multi-step record sends the step the user saw, and the server refuses a
     mismatch.
-  - **L161:** a form over a list of references shows a stored id whose record is gone.
+  - **L162:** a form over a list of references shows a stored id whose record is gone.
 
 ## Alternatives considered (why not)
 

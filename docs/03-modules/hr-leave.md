@@ -128,7 +128,7 @@ For each payroll period, fees-finance requests the LOP summary (`/lop-summary` f
 - Balance sufficiency for paid types (unless policy allows negative up to a cap — configuration); required documents present (e.g. medical certificate beyond N sick days).
 - Approver ≠ requester at every step; approver holds the step's permission and scope (e.g. campus).
 - A rejection carries a note saying why: `:reject` without a non-blank `note` is a 400 on that field. Approving takes an optional note.
-- A policy's applicability ids must name live campuses, departments and designations of the school. On update, an id the policy already stores is accepted even if its record was since deleted, so an unrelated edit still saves; a newly added or re-added unknown id is a 400. The editor shows such an id as a removable entry, since dropping the last id of a dimension widens the policy to everyone ([L161](../07-quality/agent-lessons.md)).
+- A policy's applicability ids must name live campuses, departments and designations of the school. On update, an id the policy already stores is accepted even if its record was since deleted, so an unrelated edit still saves; a newly added or re-added unknown id is a 400. The editor shows such an id as a removable entry, since dropping the last id of a dimension widens the policy to everyone ([L162](../07-quality/agent-lessons.md)).
 - Balance adjustments require a reason and are audit-logged with before/after values.
 - Leave days counted excluding tenant holidays/weekends per academic calendar configuration.
 
