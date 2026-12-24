@@ -20,6 +20,8 @@ import {
   BroadcastPage,
   CertificateApprovalsPage,
   CertificateDocumentsPage,
+  CertificateRegistryPage,
+  CertificateReportsPage,
   CertificateSettingsPage,
   CertificateTemplatesPage,
   CurriculumPage,
@@ -166,6 +168,8 @@ export interface E2EFixtures {
   hrSettingsPage: HrSettingsPage;
   certificateApprovalsPage: CertificateApprovalsPage;
   certificateDocumentsPage: CertificateDocumentsPage;
+  certificateRegistryPage: CertificateRegistryPage;
+  certificateReportsPage: CertificateReportsPage;
   certificateTemplatesPage: CertificateTemplatesPage;
   certificateSettingsPage: CertificateSettingsPage;
   staffAttendancePage: StaffAttendancePage;
@@ -441,6 +445,14 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   certificateDocumentsPage: async ({ page }, use) => {
     await use(new CertificateDocumentsPage(page));
+  },
+
+  certificateRegistryPage: async ({ page }, use) => {
+    await use(new CertificateRegistryPage(page));
+  },
+
+  certificateReportsPage: async ({ page }, use) => {
+    await use(new CertificateReportsPage(page));
   },
 
   certificateTemplatesPage: async ({ page }, use) => {

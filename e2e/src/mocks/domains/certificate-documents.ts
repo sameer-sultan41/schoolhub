@@ -5,6 +5,7 @@ import { fail, harnessError, ok, type MockResponse } from "../envelope";
 import { ordered, pageOf } from "../list";
 import type { MockModule } from "../router";
 import { colonAction, fieldError, REQUIRED } from "./attendance-mock-utils";
+import type { CertificateRegistryStore } from "./certificate-registry";
 import type { CertificateTemplateRecord } from "./certificates";
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -94,6 +95,8 @@ export interface CertificateDocumentsOptions {
   eligibleApprovers?: ApiSchemas["EligibleApprover"][];
   /** The job a bulk preparation starts; `jobsModule` serves it. */
   bulkJobId?: string;
+  /** Where `:issue` and `:bulk-issue` put the certificates. */
+  registry?: CertificateRegistryStore;
 }
 
 /** The prepared documents one test's server holds, as the signed-in user meets them. */
@@ -165,7 +168,7 @@ export class CertificateDocumentsStore {
   }
 }
 
-function refuse(field: string, message: string): MockResponse {
+export function refuseCertificate(field: string, message: string): MockResponse {
   return fail(422, message, {
     code: "domain_rule_violation",
     details: [{ field, issue: message }],
@@ -225,7 +228,7 @@ function matching(documents: CertificateDocumentRecord[], params: URLSearchParam
 
 /**
  * Prepared documents and the approval queue: `/generated-documents` with `:preview`, `:approve`,
- * `:reject`, `:reassign`, `eligible-approvers` and the two bulk actions, and
+ * `:reject`, `:reassign`, `:issue`, `eligible-approvers` and the three bulk actions, and
  * `/certificate-approvals`, which lists only what waits for the signed-in user. Whether the server
  * agrees is the Django suite's job (`apps/certificates_documents/`).
  */
@@ -238,14 +241,15 @@ export function certificateDocumentsModule(store: CertificateDocumentsStore): Mo
 
   function act(document: CertificateDocumentRecord, action: string | undefined, body: ActionBody) {
     const step = store.currentStep(document);
-    if (!step) return refuse("status", CERTIFICATE_MESSAGES.notPending);
+    if (!step) return refuseCertificate("status", CERTIFICATE_MESSAGES.notPending);
     if (action === "reassign") {
       const assignee = options.eligibleApprovers?.find(
         (person) => person.id === body.assignee_user_id,
       );
-      if (!assignee) return refuse("assignee_user_id", "This person cannot approve certificates.");
+      if (!assignee)
+        return refuseCertificate("assignee_user_id", "This person cannot approve certificates.");
       if (document.preparer_ids.includes(options.user.id)) {
-        return refuse("assignee_user_id", CERTIFICATE_MESSAGES.preparerChooses);
+        return refuseCertificate("assignee_user_id", CERTIFICATE_MESSAGES.preparerChooses);
       }
       store.updateStep(document, {
         assignee_user_id: assignee.id,
@@ -258,7 +262,7 @@ export function certificateDocumentsModule(store: CertificateDocumentsStore): Mo
       return harnessError(`No mock for generated document :${action ?? ""}`);
     }
     const refusal = store.decisionRefusal(document);
-    if (refusal) return refuse("status", refusal);
+    if (refusal) return refuseCertificate("status", refusal);
     if (action === "reject" && !body.reason) return fieldError("reason", REQUIRED);
     store.decide(document, action === "approve", body.note ?? body.reason ?? "");
     return ok(document);
@@ -315,7 +319,8 @@ export function certificateDocumentsModule(store: CertificateDocumentsStore): Mo
       const body = (request.json() as ApiSchemas["GeneratedDocumentCreate"] | null) ?? undefined;
       const template = options.templates?.find((row) => row.id === body?.document_template_id);
       if (!template) return fieldError("document_template_id", REQUIRED);
-      if (!body?.student_id) return refuse("student_id", CERTIFICATE_MESSAGES.subjectNeeded);
+      if (!body?.student_id)
+        return refuseCertificate("student_id", CERTIFICATE_MESSAGES.subjectNeeded);
       const student = options.students?.find((row) => row.id === body.student_id);
       if (!student) return fail(404, "Not found.");
       const blanks = refuseBlanks(template, body);
@@ -338,12 +343,25 @@ export function certificateDocumentsModule(store: CertificateDocumentsStore): Mo
       const { id, action } = colonAction(request.params["action"]);
       const document = visible(id);
       if (!document) return fail(404, "Not found.");
+      if (action === "issue") {
+        if (!options.registry) return harnessError("Give the store a registry to issue into");
+        return options.registry.issue(document, request);
+      }
       return act(document, action, (request.json() as ActionBody | null) ?? {});
     });
 
     api.post("/generated-documents:bulk-approve", (request) => {
       const { ids = [], note = "" } = (request.json() as ActionBody | null) ?? {};
       return ok({ results: ids.map((id) => approveOne(id, note)) });
+    });
+
+    api.post("/generated-documents:bulk-issue", (request) => {
+      if (!options.registry) return harnessError("Give the store a registry to issue into");
+      const { ids = [] } = (request.json() as ActionBody | null) ?? {};
+      return options.registry.bulkIssue(
+        ids.map((id) => ({ id, document: visible(id) })),
+        request,
+      );
     });
 
     api.post("/generated-documents:bulk-generate", () =>

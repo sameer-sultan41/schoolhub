@@ -26,6 +26,17 @@ export const CERTIFICATES_SECTIONS = [
     permission: "certificates.document.view",
   },
   {
+    href: Paths.CERTIFICATES_REPORTS,
+    labelKey: "nav.reports",
+    menuTitle: "Reports",
+    // Each report has its own key; any one of them opens the section.
+    permission: [
+      "certificates.certificate.export",
+      "certificates.certificate.approve",
+      "certificates.revocation.view",
+    ],
+  },
+  {
     href: Paths.CERTIFICATES_TEMPLATES,
     labelKey: "nav.templates",
     menuTitle: "Templates",

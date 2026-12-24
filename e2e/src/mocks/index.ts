@@ -32,6 +32,8 @@ export * from "./domains/attendance-reports-import";
 export * from "./domains/hr-approvals";
 export * from "./domains/hr-config";
 export * from "./domains/certificate-documents";
+export * from "./domains/certificate-registry";
+export * from "./domains/certificate-reports";
 export * from "./domains/certificates";
 export * from "./domains/communication-store";
 export * from "./domains/communication";

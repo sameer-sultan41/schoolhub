@@ -170,6 +170,33 @@ describe("issuing one document", () => {
     expect(await screen.findByText("Only an approved document can be issued.")).toBeInTheDocument();
   });
 
+  it("reads the list again after a refusal, so the row shows what the document is now", async () => {
+    fetchDocumentPage
+      .mockResolvedValueOnce(numberedPage([APPROVED]))
+      .mockResolvedValue(numberedPage([{ ...APPROVED, status: "issued" }]));
+    issueDocument.mockRejectedValue(refusal("status", "Only an approved document can be issued."));
+    const user = await renderScreen(
+      <>
+        <DocumentsTable onOpen={jest.fn()} onAction={jest.fn()} onBulkAction={jest.fn()} />
+        <DocumentActionDialog action="issue" document={APPROVED} onClose={onClose} />
+      </>,
+    );
+    // Behind the open dialog, so hidden from assistive technology.
+    const table = () => within(screen.getByRole("table", { hidden: true }));
+    await waitFor(() => {
+      expect(table().getByText("Approved")).toBeInTheDocument();
+      expect(button("Issue")).toBeEnabled();
+    });
+
+    await user.click(button("Issue"));
+
+    await waitFor(() => {
+      expect(table().getByText("Issued")).toBeInTheDocument();
+    });
+    expect(table().queryByText("Approved")).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("sends the same key when an unanswered request is tried again", async () => {
     issueDocument
       .mockRejectedValueOnce(new Error("offline"))

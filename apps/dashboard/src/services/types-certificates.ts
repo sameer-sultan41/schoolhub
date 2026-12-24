@@ -40,3 +40,14 @@ export type {
   IssuedCertificatePageQuery,
   IssuedCertificateStatus,
 } from "./modules/certificate-registry";
+
+export type {
+  CertificateReportFormValues,
+  CertificateReportKind,
+  CertificateReportProblem,
+  CertificateReportQuery,
+  CertificateReportRows,
+  CertificateReportRun,
+  InlineCertificateReport,
+  QueuedCertificateReport,
+} from "./modules/certificate-reports";

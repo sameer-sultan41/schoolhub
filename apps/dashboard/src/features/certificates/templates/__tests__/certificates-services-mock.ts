@@ -53,10 +53,15 @@ export function certificatesServicesMock() {
       "issueDuplicate",
       "revokeCertificate",
     ],
+    certificateReports: [
+      "runCertificateReport",
+      "exportCertificateReport",
+      "fetchCertificateReportDownloadUrl",
+    ],
     jobs: ["fetchJob"],
     schoolSettings: ["fetchSchoolSettings"],
     students: ["fetchStudentsPage", "fetchStudentById"],
-    staff: ["fetchStaffPage", "fetchStaffById"],
+    staff: ["fetchStaffPage", "fetchStaffById", "searchStaffAccounts"],
     schoolOrganization: ["fetchClasses", "fetchSections", "fetchAcademicSessions"],
     dashboard: ["fetchDepartments"],
   });

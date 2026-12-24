@@ -39,6 +39,13 @@ export const certificatesEndpoints = {
     issue: (documentId: string) => `/generated-documents/${documentId}:issue`,
     bulkIssue: "/generated-documents:bulk-issue",
   },
+  /** `/certificate-reports/{kind}`: run it, build it as a file, and fetch that file's link. */
+  certificateReports: {
+    run: (kind: string) => `/certificate-reports/${kind}`,
+    export: (kind: string) => `/certificate-reports/${kind}:export`,
+    download: (kind: string, jobId: string) =>
+      `/certificate-reports/${kind}/exports/${jobId}:download`,
+  },
   /** `/document-templates`: DELETE on the detail path deactivates, it never removes the row. */
   certificateTemplates: {
     list: "/document-templates",

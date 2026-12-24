@@ -1,4 +1,4 @@
-import { dayInZone, endOfDayInZone, isTimeZone } from "../school-day";
+import { dayInZone, endOfDayInZone, isTimeZone, todayInZone } from "../school-day";
 
 describe("dayInZone", () => {
   it.each([
@@ -10,6 +10,19 @@ describe("dayInZone", () => {
 
   it("gives back a value that isn't a date", () => {
     expect(dayInZone("soon", "Asia/Karachi")).toBe("soon");
+  });
+});
+
+describe("todayInZone", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("is the school's day while it is still yesterday elsewhere", () => {
+    jest.useFakeTimers({ now: new Date("2026-12-10T20:00:00Z") });
+
+    expect(todayInZone("Asia/Karachi")).toBe("2026-12-11");
+    expect(todayInZone("America/New_York")).toBe("2026-12-10");
   });
 });
 
