@@ -946,6 +946,16 @@
 - **Mistake.** `book-copies/<uuid:pk>:issue` was declared in `apps/library/circulation/urls.py`, which `apps/library/urls.py` includes after `copies/urls.py`. The `book-copies` router's detail pattern `[^/.]+` accepts a colon, so it matched first and every issue request would have returned 405. The path still appeared in `openapi.yaml` (library PR B review).
 - **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash.
 
+### L180. A skip-if-exists check with no unique index behind it needs a lock taken before the check
+
+- **Mistake.** The catalogue import looked for a title by name, authors and edition and created it when absent. No unique index covers those columns, so two imports running at once each found nothing and created the title twice (library PR D, review of the import task).
+- **Check.** For every "look it up, else create it", name the unique index that refuses the second insert. If there is none, lock a row both callers share before the lookup, as `import_title_row` does with the school's `tenants` row, and add a two-connection test in the module's `test_concurrency.py`.
+
+### L181. A permission key in a loop is bound by a `for` statement, never by a comprehension
+
+- **Mistake.** `reaches_whole_school` in `apps/library/scoping.py` called `scopes_for(user, key) for key in keys` inside `all(...)`. `_bindings` in `apps/api/tests/test_endpoint_contracts.py` reads `for` statements and assignments only, so `test_every_inline_permission_key_can_be_read` could not resolve `key` (library PR D review).
+- **Check.** Where the key given to `scopes_for`, `scope_queryset`, `holds_key_for` or `holds_key_for_row` is a loop variable, write `for key in keys:`, as `readable_under` does. Do not add a `DATA_KEY_SITES` entry for it.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

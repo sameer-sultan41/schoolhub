@@ -69,7 +69,7 @@ class MergeTitlesTests(LibraryAPITestCase):
         target, source = self.stored(self.target), self.stored(self.source)
         self.assertEqual((target.publisher, target.isbn), ("", "9780306406157"))
         self.assertIsNotNone(source.deleted_at)
-        self.assertEqual(source.updated_by, self.user.pk)
+        self.assertEqual((source.merged_into_id, source.updated_by), (target.pk, self.user.pk))
         self.assertEqual((source.total_copies, source.available_copies), (0, 0))
 
     def test_merge_audits_both_titles(self) -> None:

@@ -35,7 +35,7 @@ from apps.library.tests.factories import (
 )
 from core.api.pagination import PageNumberPagination
 from core.audit.models import AuditLog
-from core.exports.scope import MISSING_SCOPE_PERMISSION
+from core.exports.scope import MISSING_SCOPE_PERMISSION, SCOPE_PERMISSION
 from core.jobs.models import BackgroundJob, JobStatus
 from core.jobs.services import create_job
 from core.jobs.tests.base import assert_sent_on_commit
@@ -230,6 +230,36 @@ class ReportExportRequestTests(ReportExportTestCase):
             job = BackgroundJob.objects.get(pk=job.pk)
         self.assertEqual((job.status, job.error), (JobStatus.FAILED, MISSING_SCOPE_PERMISSION))
         self.storage.put.assert_not_called()
+
+    def test_job_naming_no_report_fails_and_is_logged(self) -> None:
+        self.allow(*VIEW_KEYS, *EXPORT_KEYS)
+        payload = {
+            "filters": ReportFilters(as_of=self.today).as_payload(),
+            "format": "csv",
+            SCOPE_PERMISSION: list(EXPORT_KEYS[:1]),
+        }
+
+        for kind in ({"kind": "unknown"}, {}):
+            with self.subTest(kind=kind):
+                with tenant_context(self.tenant.id):
+                    job = create_job(
+                        tenant_id=self.tenant.pk,
+                        job_type=REPORT_EXPORT_JOB,
+                        payload={**payload, **kind},
+                        actor_id=self.user.pk,
+                    )
+
+                with self.assertLogs("apps.library.tasks", level="ERROR") as logs:
+                    tasks.export_report_task(
+                        tenant_id=str(self.tenant.pk),
+                        job_id=str(job.pk),
+                        actor_id=str(self.user.pk),
+                    )
+
+                self.assertIn(str(job.pk), logs.output[0])
+                with tenant_context(self.tenant.id):
+                    job = BackgroundJob.objects.get(pk=job.pk)
+                self.assertEqual((job.status, job.error), (JobStatus.FAILED, tasks.EXPORT_FAILED))
 
     def test_filters_survive_the_job_payload(self) -> None:
         filters = ReportFilters(

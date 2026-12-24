@@ -310,8 +310,10 @@ def export_report_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> N
     job = claim_queued_job(tenant_id=uuid.UUID(tenant_id), job_id=job_id)
     if job is None:
         return
-    report = REPORTS.get(job.payload.get("kind"))
+    kind = job.payload.get("kind")
+    report = REPORTS.get(kind)
     if report is None:
+        logger.error("library report export job %s failed: no report named %r", job.pk, kind)
         mark_failed(job=job, error=EXPORT_FAILED)
         return
     _write_export(

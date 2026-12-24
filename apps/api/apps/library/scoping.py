@@ -70,4 +70,7 @@ def may_reach_campus(user: RbacUser, permission: str | AnyOf, campus_id: UUID | 
 
 def reaches_whole_school(user: RbacUser, *keys: str | AnyOf) -> bool:
     """Whether `user` holds every one of `keys` for all campuses."""
-    return all(RecordScope.ALL in scopes_for(user, key) for key in keys)
+    whole = True
+    for key in keys:
+        whole = whole and RecordScope.ALL in scopes_for(user, key)
+    return whole

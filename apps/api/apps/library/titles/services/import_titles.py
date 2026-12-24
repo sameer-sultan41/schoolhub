@@ -13,6 +13,7 @@ from typing import Any, NamedTuple
 from uuid import UUID
 
 from django.db import DataError, IntegrityError
+from django.db.models import Q
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
@@ -249,7 +250,7 @@ def _add_row(
     """Add the row's copies, and its title when it is new; the column and reason if it is skipped.
 
     An existing title is never edited, and without an accession number it gets no copies, so
-    importing the same file again adds nothing.
+    importing the same file again adds nothing, even after its titles were merged.
     """
     accession_no = copy_fields.get("accession_no")
     # Deleted copies included: a number is never used again.
@@ -273,16 +274,27 @@ def _add_row(
 
 
 def _existing_title(fields: dict[str, Any]) -> BookTitle | None:
-    """The title a row names: by ISBN, or without one by title, authors and edition."""
-    titles = BookTitle.objects.alive()
+    """The live title a row names: by ISBN, or without one by title, authors and edition.
+
+    When none matches, the title that a merged one matching the row was merged into.
+    """
     if isbn := fields.get("isbn"):
-        return titles.filter(isbn=isbn).first()
-    return (
-        titles.filter(
+        named = Q(isbn=isbn)
+    else:
+        named = Q(
             title__iexact=fields["title"],
             authors__iexact=fields["authors"],
             edition__iexact=fields.get("edition", ""),
         )
-        .order_by("created_at", "pk")
+    title = BookTitle.objects.alive().filter(named).order_by("created_at", "pk").first()
+    if title is not None:
+        return title
+    merged = (
+        BookTitle.objects.filter(
+            named, merged_into__isnull=False, merged_into__deleted_at__isnull=True
+        )
+        .select_related("merged_into")
+        .order_by("-deleted_at", "pk")
         .first()
     )
+    return merged.merged_into if merged is not None else None

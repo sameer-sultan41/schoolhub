@@ -170,6 +170,10 @@ class BookTitle(TenantOwnedModel):
     description = models.TextField(blank=True, default="")
     total_copies = models.PositiveIntegerField(default=0)
     available_copies = models.PositiveIntegerField(default=0)
+    # Set with `deleted_at` by a merge, never to a title that was itself merged away.
+    merged_into = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, editable=False, related_name="+"
+    )
 
     class Meta:
         db_table = "book_titles"

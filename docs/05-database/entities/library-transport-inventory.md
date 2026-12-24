@@ -40,9 +40,10 @@ Bibliographic works — one row per title/edition; physical stock lives in `book
 | description | text | NO | `''` | |
 | total_copies | integer | NO | `0` | Denormalized; copies that are not `lost` or `withdrawn`. Written only by the `recount_title` service |
 | available_copies | integer | NO | `0` | Denormalized; copies whose `book_copies.status` is `available`. Written only by the `recount_title` service |
+| merged_into_id | uuid | YES | — | FK → `book_titles.id`; the title a merge moved this one's copies to. Set only on titles a merge deleted, and moved on when that title is itself merged. Not in the API; the import reads it |
 
 Indexes: partial UNIQUE `(tenant_id, isbn)`; GIN full-text on `to_tsvector('simple', …)` over title, subtitle and authors; `(tenant_id, book_category_id)`.
-Relationships: N:1 `book_categories`; 1:N `book_copies`; N:1 `files` (cover).
+Relationships: N:1 `book_categories`; 1:N `book_copies`; N:1 `files` (cover); N:1 `book_titles` (merged into).
 
 ### book_copies
 

@@ -23,7 +23,7 @@ from apps.library.tests.factories import (
     make_copy,
     make_title,
 )
-from apps.library.titles.services import import_titles
+from apps.library.titles.services import import_titles, merge_titles
 from apps.library.titles.services.import_titles import MAX_COPIES_PER_ROW
 from core.api.exceptions import DomainRuleViolation
 from core.audit.models import AuditLog
@@ -323,6 +323,90 @@ class ImportRowTests(ImportTestCase):
             ]
             with self.subTest(table=table):
                 self.assertEqual(len(reads), 1, reads)
+
+
+class ImportAfterMergeTests(ImportTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow(IMPORT_KEY)
+
+    def merge(self, source: str, *, into: str) -> None:
+        """Merge the live title named `source` into the one named `into`."""
+        ids = {title.title: title.pk for title in self.titles()}
+        with tenant_context(self.tenant.id):
+            merge_titles(target_id=ids[into], source_id=ids[source], actor_id=self.user.pk)
+
+    def assert_reimport_adds_nothing(self, *rows: dict[str, object], fields: list[str]) -> None:
+        """Import `rows` again: each is skipped on its field in `fields`, and nothing is added."""
+        titles, copies = self.titles(), self.copies()
+
+        again = self.outcome(*rows)
+
+        self.assertEqual((again["succeeded"], again["failed"]), (0, 0), again["errors"])
+        self.assertEqual([row["field"] for row in again["skipped_rows"]], fields)
+        self.assertEqual(self.titles(), titles)
+        self.assertEqual(self.copies(), copies)
+
+    def test_reimport_after_merges_skips_every_row(self) -> None:
+        rows = (
+            {"title": "Physics", "copies": "2"},
+            {"title": "Physics (dup)", "copies": "3"},
+            {"title": "Physics (old)", "accession_no": "OLD-1"},
+        )
+        self.outcome(*rows)
+        self.merge("Physics (dup)", into="Physics")
+        self.merge("Physics (old)", into="Physics")
+        self.assertEqual([title.total_copies for title in self.titles()], [6])
+
+        self.assert_reimport_adds_nothing(*rows, fields=["title", "title", "accession_no"])
+
+    def test_reimport_finds_a_merged_title_by_its_isbn(self) -> None:
+        self.outcome({"title": "Physics"}, {"title": "Physics (dup)", "isbn": ISBN_13})
+        self.merge("Physics (dup)", into="Physics")
+
+        self.assert_reimport_adds_nothing({"title": "Retyped", "isbn": ISBN_13}, fields=["title"])
+
+    def test_reimport_after_a_chain_of_merges_skips_every_row(self) -> None:
+        rows = ({"title": "First"}, {"title": "Second", "isbn": ISBN_13}, {"title": "Third"})
+        self.outcome(*rows)
+        self.merge("First", into="Second")
+        self.merge("Second", into="Third")
+
+        self.assert_reimport_adds_nothing(*rows, fields=["title", "title", "title"])
+
+    def test_row_is_new_when_the_merge_target_was_deleted(self) -> None:
+        source = make_title(self.tenant, title="Source", authors="R. Khan", edition="")
+        target = make_title(self.tenant, title="Target")
+        self.merge("Source", into="Target")
+        with tenant_context(self.tenant.id):
+            BookTitle.objects.filter(pk=target.pk).update(deleted_at=timezone.now())
+
+        result = self.outcome({"title": "Source"})
+
+        self.assertEqual((result["succeeded"], result["skipped"]), (1, 0))
+        (title,), (copy,) = self.titles(), self.copies()
+        self.assertNotIn(title.pk, (source.pk, target.pk))
+        self.assertEqual((title.title, copy.book_title_id), ("Source", title.pk))
+
+    def test_new_number_on_a_merged_title_goes_to_its_target(self) -> None:
+        make_title(self.tenant, title="Source", authors="R. Khan", edition="")
+        target = make_title(self.tenant, title="Target")
+        self.merge("Source", into="Target")
+
+        self.outcome({"title": "Source", "accession_no": "OLD-1"})
+
+        self.assertEqual([title.title for title in self.titles()], ["Target"])
+        self.assertEqual([copy.book_title_id for copy in self.copies()], [target.pk])
+
+    def test_live_title_is_matched_before_a_merged_one(self) -> None:
+        make_title(self.tenant, title="Source", authors="R. Khan", edition="")
+        make_title(self.tenant, title="Target")
+        self.merge("Source", into="Target")
+        live = make_title(self.tenant, title="Source", authors="R. Khan", edition="")
+
+        self.outcome({"title": "Source", "accession_no": "OLD-1"})
+
+        self.assertEqual([copy.book_title_id for copy in self.copies()], [live.pk])
 
 
 class ImportScopeTests(ImportTestCase):

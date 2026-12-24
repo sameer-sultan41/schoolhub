@@ -20,6 +20,7 @@ def merge_titles(*, target_id: UUID, source_id: UUID, actor_id: UUID) -> BookTit
     """Move every copy of `source_id` to `target_id` and soft-delete the source.
 
     The target's own fields do not change. Loans and fines name the copy, so they follow it.
+    The source keeps a link to the target, which the catalogue import follows.
     """
     if target_id == source_id:
         raise DomainRuleViolation({"source_id": "A title cannot be merged into itself."})
@@ -50,6 +51,11 @@ def merge_titles(*, target_id: UUID, source_id: UUID, actor_id: UUID) -> BookTit
         recount_title(title_id=title_id)
     source = titles[source_id]
     source.deleted_at = now
+    source.merged_into_id = target_id
     source.updated_by = actor_id
-    source.save(update_fields=["deleted_at", "updated_by", "updated_at"])
+    source.save(update_fields=["deleted_at", "merged_into", "updated_by", "updated_at"])
+    # Titles merged into the source earlier, so a link never leads to another link.
+    BookTitle.objects.filter(merged_into_id=source_id).update(
+        merged_into_id=target_id, updated_by=actor_id, updated_at=now
+    )
     return BookTitle.objects.select_related("cover_file").get(pk=target_id)
