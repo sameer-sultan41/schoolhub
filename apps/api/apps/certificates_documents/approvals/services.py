@@ -71,6 +71,9 @@ MOVED_ON = "This document changed since you opened it. Load it again."
 REASON_NEEDED = "Say why this document is being rejected."
 REJECTED_NOTE = "Closed: the document was rejected."
 OWN_DOCUMENT = "You cannot reassign a document about yourself."
+PREPARER_CHOOSES = (
+    "You prepared this document, so you can reassign it only when nobody else can decide this step."
+)
 CANNOT_APPROVE = "This person cannot approve certificates."
 NOT_DECIDED = "This document could not be decided."
 
@@ -204,6 +207,7 @@ def reassign(
 ) -> StepChange:
     """Give the current step to one person, who must be able to decide it.
 
+    A preparer may only free a stuck step: they must not pick who approves their own work.
     The step's note holds the reason until the decision's own note replaces it.
     """
     row, step = _lock_step(document)
@@ -222,6 +226,8 @@ def reassign(
         refusal = CANNOT_APPROVE  # says nothing about whether the user exists elsewhere
     if refusal is not None:
         raise DomainRuleViolation({"assignee_user_id": refusal})
+    if actor_id in row.preparer_ids and steps.can_be_decided(step, row, directory):
+        raise DomainRuleViolation({"assignee_user_id": PREPARER_CHOOSES})
     step.assignee_user_id = assignee_user_id
     step.note = reason.strip()
     step.updated_by = actor_id

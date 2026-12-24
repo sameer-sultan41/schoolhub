@@ -109,7 +109,7 @@ Steps: (1) requester (staff with `document.generate`, or student/guardian with `
 - **Who never can:** anyone who prepared, edited or submitted the document, and the person it is about. One person decides at most one step.
 - **A step nobody can decide is skipped** when it becomes current. If that leaves no step at submission, the submission is refused with 422 and nothing changes. If it leaves no step after a real approval, the document is approved in the name of that last approver.
 - **Reject** is final and needs a reason, which the family can read in the portal.
-- **Reassign** (`certificates.document.reassign`) gives the current step to one person who can decide it, whatever role the step asked for. For a `reports_to` step, the staff member's manager now may have the approve key for another campus; anyone else's key must reach the document's campus. It is the way out when an approver is away or leaves.
+- **Reassign** (`certificates.document.reassign`) gives the current step to one person who can decide it, whatever role the step asked for. For a `reports_to` step, the staff member's manager now may have the approve key for another campus; anyone else's key must reach the document's campus. It is the way out when an approver is away or leaves. Someone who prepared the document may use it only when nobody else can decide the step, so they cannot choose who approves their own work.
 - **Cancel** closes the steps still open.
 
 ### 7.2 Template lifecycle
