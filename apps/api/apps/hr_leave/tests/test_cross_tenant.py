@@ -386,6 +386,70 @@ class StaffLeaveRequestCrossTenantTests(HrCrossTenantTestCase):
                 self.assertIn(field, self.field_errors(response))
 
 
+class HrAnomaliesCrossTenantTests(HrCrossTenantTestCase):
+    """`/hr-anomalies` has no id: the leak to rule out is another school's staff in the list,
+    or another school's leave type counting as this school's sick type."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        enable_feature(self.tenant, "ai.hr-anomalies")
+        enable_feature(self.other, "ai.hr-anomalies")
+        configure_hr(self.other, anomaly_rules={"sick_leave_type_ids": [str(self.other_type.pk)]})
+        monday = timezone.localdate() - datetime.timedelta(days=timezone.localdate().weekday())
+        with tenant_context(self.other.id):
+            campus = CampusFactory(tenant=self.other)
+            staff = StaffFactory(tenant=self.other, campus=campus)
+            for weeks in (1, 2, 3):
+                day = monday - datetime.timedelta(weeks=weeks)
+                LeaveRequest.objects.create(
+                    tenant=self.other,
+                    requester_type=RequesterType.STAFF,
+                    staff=staff,
+                    leave_type=self.other_type,
+                    start_date=day,
+                    end_date=day,
+                    days_count=Decimal("1.0"),
+                    reason="Theirs.",
+                    submitted_by=uuid.uuid4(),
+                    status=LeaveStatus.APPROVED,
+                    current_approval_level=1,
+                )
+            # A lateness outlier too: that rule reads no leave type, so a leak of the other
+            # school's register would show here whatever sick type this school names.
+            department = DepartmentFactory(tenant=self.other)
+            members = [
+                StaffFactory(tenant=self.other, campus=campus, department=department)
+                for _ in range(4)
+            ]
+            for member, minutes in zip(members, (60, 5, 5, 5), strict=True):
+                for offset in range(1, 13):
+                    StaffAttendance.objects.create(
+                        tenant=self.other,
+                        staff=member,
+                        attendance_date=timezone.localdate() - datetime.timedelta(days=offset),
+                        status=StaffAttendanceStatus.LATE,
+                        late_minutes=minutes + offset % 2,
+                        marked_by=uuid.uuid4(),
+                    )
+
+    def test_hr_anomalies_cross_tenant_404(self) -> None:
+        """No id to 404 on. With this school's own sick type set, the rule runs, and the other
+        school's flagged staff never appear; naming the other school's type switches the rule
+        off rather than counting its leave."""
+        with tenant_context(self.tenant.id):
+            mine = LeaveTypeFactory(tenant=self.tenant)
+        for sick_type, enabled in ((mine, True), (self.other_type, False)):
+            with self.subTest(enabled=enabled):
+                configure_hr(
+                    self.tenant, anomaly_rules={"sick_leave_type_ids": [str(sick_type.pk)]}
+                )
+
+                data = self.client.get("/api/v1/hr-anomalies").json()["data"]
+
+                self.assertEqual(data["rules"][0]["enabled"], enabled)
+                self.assertEqual(data["anomalies"], [])
+
+
 class LopSummaryCrossTenantTests(HrCrossTenantTestCase):
     def test_lop_summary_cross_tenant_404(self) -> None:
         """`/lop-summary` has no path id to 404 on, so this asserts isolation: another school's
@@ -511,3 +575,27 @@ class HrReportsCrossTenantTests(HrCrossTenantTestCase):
             self.assertFalse(
                 BackgroundJob.objects.filter(job_type="hr-leave.report-export").exists()
             )
+
+    def test_hr_report_summary_cross_tenant_404(self) -> None:
+        """A summary naming another school's campus or leave type covers none of its staff:
+        the report is empty, so no prompt is sent at all."""
+        from apps.hr_leave import ai
+        from core.ai.providers.fake import fake_provider
+
+        fake_provider.reset()
+        self.addCleanup(fake_provider.reset)
+        enable_feature(self.tenant, ai.FEATURE_FLAG)
+        campus, _ = self.other_school_staff()
+        january = {"start_date": "2026-01-01", "end_date": "2026-01-31"}
+        for params in (
+            january,
+            {**january, "campus": str(campus.pk), "leave_type": str(self.other_type.pk)},
+        ):
+            with self.subTest(params=params):
+                response = self.client.post(
+                    "/api/v1/hr-reports/leave-register:summarize", params, format="json"
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+                self.assertEqual(response.json()["data"]["facts"]["row_count"], "0")
+        self.assertEqual(fake_provider.calls, [])

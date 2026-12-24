@@ -58,7 +58,7 @@ KIND_PARAMETER = OpenApiParameter(
 JOB_RESPONSE = OpenApiResponse(description="A job resource; poll GET /jobs/{id}.")
 
 
-def _known(kind: str) -> str:
+def known_kind(kind: str) -> str:
     if kind not in builders.KINDS:
         raise Http404
     return kind
@@ -120,7 +120,7 @@ class HrReportView(TenantScopedViewSetMixin, APIView):
     )
     def get(self, request: Request, kind: str) -> Response:
         """One §13 report's rows, covering only the staff the caller reaches under this key."""
-        kind = _known(kind)
+        kind = known_kind(kind)
         query = HrReportQuerySerializer(data=request.query_params, context={"kind": kind})
         query.is_valid(raise_exception=True)
         filters = query.filters()
@@ -161,7 +161,7 @@ class HrReportExportView(TenantScopedViewSetMixin, APIView):
     )
     def post(self, request: Request, kind: str) -> Response:
         """Always a job, however small: §4 keys export separately from reading."""
-        kind = _known(kind)
+        kind = known_kind(kind)
         body = HrReportExportSerializer(data=request.data, context={"kind": kind})
         body.is_valid(raise_exception=True)
         filters = body.filters()

@@ -126,30 +126,40 @@ def build_rows(
     filters: ReportFilters,
     user: RbacUser,
     permission: str | AnyOf,
+    also: str | AnyOf | None = None,
     limit: int | None = None,
 ) -> list[Row]:
     """One report's rows, covering only the staff `user` reaches under `permission`.
 
     `permission` is the declaration the request was admitted on: the view key inline, the
-    export key (or the view key, for an inline report over the row ceiling) in a job.
-    `limit` returns at most that many rows; the inline read asks for one past its ceiling,
-    so deciding to queue a file does not build the whole report first.
+    export key (or the view key, for an inline report over the row ceiling) in a job. `also`
+    narrows further, to the staff reached under a second key as well: the AI summary passes
+    the view key and its own `hr.report.summarize` (ADR-0031 decision 3). `limit` returns at
+    most that many rows; the inline read asks for one past its ceiling, so deciding to queue
+    a file does not build the whole report first.
     """
     if kind not in BUILDERS:
         raise ValueError(f"Unknown HR report kind {kind!r}")
-    staff = scoped_staff(filters=filters, user=user, permission=permission)
+    staff = scoped_staff(filters=filters, user=user, permission=permission, also=also)
     return BUILDERS[kind](filters=filters, staff=staff, user=user, limit=limit)
 
 
 def scoped_staff(
-    *, filters: ReportFilters, user: RbacUser, permission: str | AnyOf
+    *,
+    filters: ReportFilters,
+    user: RbacUser,
+    permission: str | AnyOf,
+    also: str | AnyOf | None = None,
 ) -> QuerySet[Staff]:
-    """The staff members a report may cover: the role scope for `permission`, then the filters.
+    """The staff members a report may cover: the role scope for `permission` (and `also`),
+    then the filters.
 
     Scoped on the staff record itself (its campus, `own` as the linked user, `assigned` as
     staff-management's department-head hook), so every kind narrows the same way.
     """
     staff = scope_queryset(Staff.objects.alive(), user, permission=permission, **STAFF_SCOPE)
+    if also is not None:
+        staff = scope_queryset(staff, user, permission=also, **STAFF_SCOPE)
     narrowing = {
         "campus_id": filters.campus_id,
         "department_id": filters.department_id,
@@ -158,7 +168,7 @@ def scoped_staff(
     return staff.filter(**{field: value for field, value in narrowing.items() if value})
 
 
-def _range(filters: ReportFilters) -> tuple[datetime.date, datetime.date]:
+def report_range(filters: ReportFilters) -> tuple[datetime.date, datetime.date]:
     """The report's dates; every kind but staff-history requires them (the query serializer)."""
     if filters.start_date is None or filters.end_date is None:
         raise ValueError("This report needs start_date and end_date.")
@@ -182,7 +192,7 @@ _STAFF_ORDER = ("staff__last_name", "staff__first_name", "staff_id")
 
 def _staff_requests(filters: ReportFilters, staff: QuerySet[Staff]) -> QuerySet[LeaveRequest]:
     """Staff leave of the covered staff overlapping the range, of the filtered type."""
-    start, end = _range(filters)
+    start, end = report_range(filters)
     requests = LeaveRequest.objects.alive().filter(
         requester_type=RequesterType.STAFF,
         staff__in=staff,
@@ -202,7 +212,7 @@ def leave_balance(
 ) -> list[Row]:
     """Every balance whose leave year overlaps the range. `overdrawn` when used and held days
     exceed the entitlement and carry (decision 8's flag, which HR fixes with `:adjust`)."""
-    start, end = _range(filters)
+    start, end = report_range(filters)
     balances = (
         LeaveBalance.objects.alive()
         .filter(staff__in=staff, period_start__lte=end, period_end__gte=start)
@@ -304,7 +314,7 @@ def absence_calendar(
     never counts more than 1 when approved requests overlap. Holidays and non-working days
     are never listed (the attendance calendar, read once).
     """
-    start, end = _range(filters)
+    start, end = report_range(filters)
     requests = list(
         _staff_requests(filters, staff)
         .filter(status=LeaveStatus.APPROVED)
@@ -373,7 +383,7 @@ def attendance_exceptions(
     *, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser, limit: int | None = None
 ) -> list[Row]:
     """Late arrivals, early departures and uninformed absences, from the staff register."""
-    start, end = _range(filters)
+    start, end = report_range(filters)
     found = staff_exceptions(staff=staff, start=start, end=end)[:limit]
     people = {
         member.pk: member
@@ -401,7 +411,7 @@ def lop(
     *, filters: ReportFilters, staff: QuerySet[Staff], user: RbacUser, limit: int | None = None
 ) -> list[Row]:
     """`GET /lop-summary`'s rows over the covered staff (one service, so the two agree)."""
-    start, end = _range(filters)
+    start, end = report_range(filters)
     requests = LeaveRequest.objects.alive().filter(staff__in=staff)
     if filters.leave_type_id:
         requests = requests.filter(leave_type_id=filters.leave_type_id)

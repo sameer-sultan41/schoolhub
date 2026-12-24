@@ -525,6 +525,11 @@ either this file or `project-status.md`.
     `ai-evals:write-baseline` label) still fails without the key. So a green `ai-evals` check
     proves nothing about quality until the key is set and the baseline is committed, and the
     go-live item above is what closes this.
+  - **`ai-evals` scores one feature on a pull request.** The workflow's `FEATURE` defaults to
+    `fees.report-summary` for every trigger but a hand-run dispatch, so a PR that changes
+    `hr_leave/ai.py` or its prompt scores the fees suite, not `hr.report-summary` (AI-HRL-03). Its
+    golden set exists; it has no committed `baseline.json`. Score every registered suite (a
+    matrix over `eval_suites.keys()`) before either flag is turned on.
 
 - **Account invitations: what Task A2 left out** (PR A, `feat/account-invitations`;
   [ADR-0033](decisions/0033-account-invitations-and-auth-email.md)).
@@ -2880,3 +2885,14 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Sweep N+1 (extends the PR B "Per-approver queries in the step rule" item).** The escalation sweep calls `eligible_user_ids` per due step and `hr_recipients` per request; the coverage sweep calls `manager_user_id` and `hr_recipients` per request.
 - **Report filter ids.** An unknown or other-school `campus`, `department`, `designation`, `leave_type` or `staff` id returns 200 `[]`, not 404. Kept: the empty answer reveals nothing about whether a record exists, and attendance's reports do the same. The reason is consistency with attendance only.
 - **Staff-history `detail` is untyped in the client.** The `staff-history` report row's `detail` is a plain `JSONField`, so the generated client types it as an open object; `GET /staff/{id}/history` types each event's detail per kind (ADR-0022).
+
+### PR D (AI-HRL-03 report summaries)
+
+- **SQL per-kind aggregation for summaries.** The summary facts are built in Python from every report row, so `:summarize` refuses more than `SYNCHRONOUS_ROW_LIMIT` (2000) rows with a 422 asking for narrower filters. Aggregating each kind's facts and per-person table in SQL would let a large school summarise a whole term without narrowing.
+- **Anomaly-threshold overrides cannot be cleared through `PATCH /hr-settings`.** `anomaly_rules` merges the keys it is sent, and a null is refused, so a school that set `lateness_min_marks` cannot return it to the named default except by setting the default's value. Revisit when a school asks to reset a threshold, or when the settings screen gets a "reset to default" control.
+- **`LATENESS_MIN_PEER_MARKS` is also the write bound of `lateness_min_marks`.** The statistical minimum (a standard deviation needs two values) and the lowest threshold a school may set are one constant (`settings/services.LATENESS_MIN_MARKS_MIN`). Revisit when either needs to change without the other.
+- **AI-HRL-02 coverage counts approved leave only.** A pending request for the same day does not lower the ratio, so two pending requests in one department each look safe on their own. Revisit when an approver reports approving into a gap that pending leave already made, or when the high-absence-day forecast is built.
+- **The `lateness_min_peers` floor is 2.** A school may set 2, where the comparison is against two colleagues' own lateness; the default of 3 is the privacy line §14 states. Revisit when a school asks for 2, or before AI-HRL-01 leaves default-off.
+- **`core/ai/context.py` has no direct tests.** `downsample`, `input_digest` and `report_context` are covered only through `fees` and `hr_leave` summaries. Revisit when a third AI feature uses them, or when any of the three changes.
+- **Coverage head-count and calendar can disagree across campuses (M5).** The department head-count spans every campus, but the working days come from the subject's campus calendar, so a holiday on another campus counts its staff as present. Revisit when a department spans campuses with different calendars at a real school.
+- **Lateness peers include exited staff (M6).** The AI-HRL-01 peer group reads every late mark in the window, so a colleague who has since left still shapes the department norm. Revisit when a school with high staff turnover turns AI-HRL-01 on, or with any change to the peer query.
