@@ -6647,8 +6647,177 @@
   "certificates": {
     "nav": {
       "label": "Certificates sections",
+      "documents": "Documents",
       "templates": "Templates",
       "settings": "Settings"
+    },
+    "documents": {
+      "title": "Documents",
+      "summary": "Certificates and letters being prepared, from draft to issue.",
+      "nameWithPerson": "{template} for {person}",
+      "requestedInPortal": "Requested from portal",
+      "preparedByOffice": "Prepared by the office",
+      "actions": {
+        "prepare": "Prepare document",
+        "prepareMany": "Prepare for a group",
+        "edit": "Edit",
+        "submit": "Submit for approval",
+        "cancel": "Cancel document"
+      },
+      "status": {
+        "draft": "Draft",
+        "pending_approval": "Waiting for approval",
+        "approved": "Approved",
+        "issued": "Issued",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled"
+      },
+      "fields": {
+        "document": "Document",
+        "person": "Person",
+        "status": "Status",
+        "createdAt": "Prepared on",
+        "updatedAt": "Last changed",
+        "category": "Category",
+        "subject": "About",
+        "source": "Source",
+        "purpose": "Purpose",
+        "approvedAt": "Approved on"
+      },
+      "list": {
+        "caption": "Prepared documents",
+        "loadError": "The documents couldn't be loaded.",
+        "allStatuses": "All",
+        "moreStatuses": "More statuses",
+        "search": "Search documents",
+        "searchPlaceholder": "Name, admission or employee number",
+        "clearSearch": "Clear search",
+        "allCategories": "All categories",
+        "allSubjects": "All subjects",
+        "allSources": "All sources",
+        "noMatches": "Nothing matches these filters",
+        "noMatchesDescription": "Change or clear the filters to see more.",
+        "emptyTitle": "No documents yet",
+        "emptyDescription": "Prepare one from an active template.",
+        "rowActions": "Actions for {document}",
+        "openRow": "Open {document}",
+        "selectAll": "Select every draft on this page",
+        "selectRow": "Select {document}",
+        "selected": "{count} selected, at most {max} at a time"
+      },
+      "missing": {
+        "badge": "{count, plural, one {# field to fill} other {# fields to fill}}",
+        "notice": "{count, plural, one {A required field is blank: {fields}.} other {Required fields are blank: {fields}.}} The document can't be submitted until they are filled.",
+        "inRecord": "Blank in the person's record: {fields}. Correct the record, then save this draft to read it again."
+      },
+      "form": {
+        "template": "Template",
+        "chooseTemplate": "Choose a template",
+        "templateInLanguage": "{name} ({language})",
+        "noTemplates": "No active template can be used here. Activate one under Templates first.",
+        "templatesFailed": "The templates couldn't be loaded.",
+        "purpose": "Purpose",
+        "purposePrinted": "Printed on the document.",
+        "purposeKept": "Kept with the document. This template doesn't print it.",
+        "stillBlank": "Still blank. The document needs this before it can be submitted."
+      },
+      "prepare": {
+        "title": "Prepare a document",
+        "description": "This saves a draft. You can preview it before you submit it.",
+        "student": "Student",
+        "staff": "Staff member",
+        "aboutNobody": "This template isn't about a student or staff member.",
+        "submit": "Save draft",
+        "submitting": "Saving the draft",
+        "done": "Draft saved.",
+        "personNotFound": "You can't prepare a document for this person, or their record is gone."
+      },
+      "edit": {
+        "title": "Edit draft",
+        "description": "Saving also reads the person's record again, so the draft has their latest details.",
+        "done": "Draft updated."
+      },
+      "submit": {
+        "title": "Submit for approval?",
+        "description": "{document} can't be edited after this.",
+        "confirm": "Submit",
+        "result": {
+          "approved": "Approved. This template needs no approval.",
+          "sent": "Sent for approval.",
+          "sentSkipping": "Sent for approval. Steps nobody could take were skipped."
+        }
+      },
+      "cancel": {
+        "title": "Cancel this document?",
+        "introDraft": "The draft can't be used after this. A reason is optional.",
+        "introSubmitted": "It can't be approved or issued after this. Say why.",
+        "introPortal": "The family that asked for it will see your reason.",
+        "reason": "Reason",
+        "confirm": "Cancel document",
+        "done": "Document cancelled."
+      },
+      "detail": {
+        "title": "Document",
+        "loadError": "The document couldn't be loaded.",
+        "rejected": "Rejected: {reason}",
+        "cancelled": "Cancelled: {reason}",
+        "cancelledNoReason": "Cancelled. No reason was given.",
+        "printed": "What it prints",
+        "noApprovalNeeded": "Approved when it was submitted: this template needs no approval."
+      },
+      "bulkResult": {
+        "notDone": "{count, plural, one {# document was left as it was.} other {# documents were left as they were.}}",
+        "notDoneLabel": "Documents left as they were",
+        "notFound": "This document is gone, or you can no longer see it."
+      },
+      "bulkSubmit": {
+        "open": "Submit selected",
+        "title": "{count, plural, one {Submit # draft for approval?} other {Submit # drafts for approval?}}",
+        "description": "They can't be edited after this. A draft that can't be submitted stays as it is, with the reason.",
+        "confirm": "Submit",
+        "sent": "{count, plural, one {# document sent for approval.} other {# documents sent for approval.}}",
+        "approved": "{count, plural, one {# document approved: its template needs no approval.} other {# documents approved: their templates need no approval.}}",
+        "mixed": "{sent} sent for approval and {approved} approved at once, as their templates need no approval."
+      },
+      "bulkPrepare": {
+        "title": "Prepare for a group",
+        "description": "This saves one draft for each person. It runs in the background.",
+        "target": "Prepare for",
+        "targets": {
+          "section_id": "A section",
+          "class_id": "A whole class",
+          "student_ids": "Chosen students",
+          "department_id": "A department",
+          "staff_ids": "Chosen staff"
+        },
+        "class": "Class",
+        "chooseClass": "Choose a class",
+        "section": "Section",
+        "chooseSection": "Choose a section",
+        "department": "Department",
+        "chooseDepartment": "Choose a department",
+        "students": "Students",
+        "staff": "Staff",
+        "optionsFailed": "This list couldn't be loaded. Close this and try again.",
+        "submit": "Prepare drafts",
+        "starting": "Starting",
+        "nobody": "There is nobody here you can prepare a document for.",
+        "running": "Preparing drafts: {progress}% done.",
+        "progressLabel": "Drafts prepared",
+        "canClose": "You can close this. The drafts will still be prepared.",
+        "stalled": "This is taking longer than usual. It may still be running.",
+        "checkAgain": "Check again",
+        "pollRefused": "The progress can't be shown. Check the list for the new drafts.",
+        "failed": "The drafts couldn't all be prepared. Check the list before you try again.",
+        "madeBeforeFailing": "{count, plural, one {# draft was prepared before it stopped.} other {# drafts were prepared before it stopped.}}",
+        "made": "{count, plural, =0 {No drafts were prepared.} one {# draft prepared.} other {# drafts prepared.}}",
+        "leftOut": "{count, plural, one {# person was left out.} other {# people were left out.}}",
+        "leftOutLabel": "People left out",
+        "noReason": "No reason was given.",
+        "showMore": "Show more ({count} left)",
+        "unnamedStudent": "A student whose name couldn't be loaded",
+        "unnamedStaff": "A staff member whose name couldn't be loaded"
+      }
     },
     "templates": {
       "title": "Certificate templates",

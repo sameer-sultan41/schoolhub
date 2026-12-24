@@ -1,0 +1,252 @@
+import { CERTIFICATE_DOCUMENT_STATUSES } from "../certificate-documents-constant";
+import {
+  isBulkItemDone,
+  isPurposeRequired,
+  isTypedField,
+  manualFields,
+  mergeFieldLabel,
+  submissionResult,
+  toBulkGenerateBody,
+  toBulkGenerateResult,
+  toDocumentCreateBody,
+  toDocumentQueryParams,
+  toManualValues,
+  toTypedValuesBody,
+} from "../certificate-documents-helper";
+import {
+  createCertificateBulkSchema,
+  type CertificateBulkFormValues,
+  type CertificateDocumentFormValues,
+} from "../certificate-documents.schema";
+import {
+  approvalStep,
+  certificateDocument,
+  DOCUMENT_TEMPLATE,
+  STAFF_ID,
+  STUDENT_ID,
+} from "./certificate-documents-fixtures";
+
+const FIELDS = DOCUMENT_TEMPLATE.merge_fields;
+
+function bulkValues(overrides: Partial<CertificateBulkFormValues> = {}): CertificateBulkFormValues {
+  return {
+    document_template_id: DOCUMENT_TEMPLATE.id,
+    target: "section_id",
+    section_id: "section-1",
+    class_id: "class-1",
+    department_id: "department-1",
+    student_ids: [{ id: STUDENT_ID, name: "Ayesha Khan" }],
+    staff_ids: [{ id: STAFF_ID, name: "Bilal Ahmed" }],
+    purpose: "",
+    manual: {},
+    ...overrides,
+  };
+}
+
+describe("toDocumentQueryParams", () => {
+  it("sends the documents the office prepared as false, not as no filter", () => {
+    expect(toDocumentQueryParams({ requestedInPortal: false, status: "" })).toEqual({
+      requested_in_portal: false,
+    });
+  });
+
+  it("uses the API's name for every filter", () => {
+    expect(
+      toDocumentQueryParams({
+        page: 1,
+        pageSize: 25,
+        ordering: "-created_at",
+        search: "khan",
+        status: "draft",
+        category: "custom",
+        subjectType: "staff",
+        requestedInPortal: true,
+      }),
+    ).toEqual({
+      page: 1,
+      page_size: 25,
+      ordering: "-created_at",
+      search: "khan",
+      status: "draft",
+      category: "custom",
+      subject_type: "staff",
+      requested_in_portal: true,
+    });
+  });
+});
+
+describe("the typed fields", () => {
+  it("are the template's manual ones, in its order", () => {
+    expect(manualFields(FIELDS)).toEqual([
+      { name: "manual.conduct", label: "Conduct", required: true },
+      { name: "manual.remarks", label: "Remarks", required: false },
+    ]);
+    expect(manualFields(undefined)).toEqual([]);
+  });
+
+  it("include a purpose only a template that prints it can require", () => {
+    expect(isPurposeRequired(FIELDS)).toBe(true);
+    expect(isPurposeRequired([])).toBe(false);
+  });
+
+  it("tell what the office types from what the record holds", () => {
+    expect(["manual.conduct", "document.purpose", "student.father_name"].map(isTypedField)).toEqual(
+      [true, true, false],
+    );
+  });
+
+  it("take their values from the document, and are blank without one", () => {
+    expect(toManualValues(FIELDS, { "manual.conduct": "Good" })).toEqual({
+      conduct: "Good",
+      remarks: "",
+    });
+  });
+
+  it("go back under the API's keys, trimmed", () => {
+    expect(toTypedValuesBody({ purpose: " Visa ", manual: { conduct: " Good " } })).toEqual({
+      purpose: "Visa",
+      manual: { "manual.conduct": "Good" },
+    });
+  });
+});
+
+describe("mergeFieldLabel", () => {
+  it("is the template's label, or the key in words without one", () => {
+    expect(mergeFieldLabel("student.father_name", FIELDS)).toBe("Father's name");
+    expect(mergeFieldLabel("student.father_name", undefined)).toBe("Father name");
+  });
+});
+
+describe("toDocumentCreateBody", () => {
+  const values: CertificateDocumentFormValues = {
+    document_template_id: DOCUMENT_TEMPLATE.id,
+    student_id: STUDENT_ID,
+    staff_id: STAFF_ID,
+    purpose: "Visa",
+    manual: {},
+  };
+
+  it.each([
+    ["student", { student_id: STUDENT_ID }],
+    ["staff", { staff_id: STAFF_ID }],
+    ["other", {}],
+  ] as const)("names only the person a %s template is about", (subject, person) => {
+    expect(toDocumentCreateBody(values, subject)).toEqual({
+      document_template_id: DOCUMENT_TEMPLATE.id,
+      purpose: "Visa",
+      manual: {},
+      ...person,
+    });
+  });
+
+  it("sends null for a person not chosen, for the API to refuse with the other blanks", () => {
+    expect(toDocumentCreateBody({ ...values, student_id: "" }, "student")).toEqual(
+      expect.objectContaining({ student_id: null }),
+    );
+  });
+});
+
+describe("toBulkGenerateBody", () => {
+  it.each([
+    ["section_id", "section-1"],
+    ["class_id", "class-1"],
+    ["department_id", "department-1"],
+    ["student_ids", [STUDENT_ID]],
+    ["staff_ids", [STAFF_ID]],
+  ] as const)("names only the %s chosen", (target, sent) => {
+    expect(toBulkGenerateBody(bulkValues({ target }))).toEqual({
+      document_template_id: DOCUMENT_TEMPLATE.id,
+      purpose: "",
+      manual: {},
+      [target]: sent,
+    });
+  });
+});
+
+describe("createCertificateBulkSchema", () => {
+  const schema = createCertificateBulkSchema({ required: "Required" });
+
+  it("asks for the group the target names, on its own input", () => {
+    const result = schema.safeParse(bulkValues({ target: "staff_ids", staff_ids: [] }));
+    expect(result.error?.issues.map((issue) => [issue.path, issue.message])).toEqual([
+      [["staff_ids"], "Required"],
+    ]);
+  });
+
+  it("ignores the groups the target doesn't name", () => {
+    expect(schema.safeParse(bulkValues({ class_id: "", staff_ids: [] })).success).toBe(true);
+  });
+});
+
+describe("submissionResult", () => {
+  it.each([
+    ["approved", certificateDocument({ status: "approved" })],
+    ["sent", certificateDocument({ status: "pending_approval", approvals: [approvalStep()] })],
+    [
+      "sentSkipping",
+      certificateDocument({
+        status: "pending_approval",
+        approvals: [approvalStep({ decision: "skipped" }), approvalStep({ level: 2 })],
+      }),
+    ],
+  ])("is %s", (expected, document) => {
+    expect(submissionResult(document)).toBe(expected);
+  });
+});
+
+describe("isBulkItemDone", () => {
+  it.each([
+    ["approved", true],
+    ["pending_approval", true],
+    ["issued", true],
+    ["refused", false],
+    ["not_found", false],
+    ["failed", false],
+  ] as const)("reads %s as %s", (outcome, done) => {
+    expect(isBulkItemDone({ outcome })).toBe(done);
+  });
+});
+
+describe("toBulkGenerateResult", () => {
+  it("reads the drafts made and who was left out", () => {
+    expect(
+      toBulkGenerateResult({
+        total: 3,
+        generated: 1,
+        failed: 2,
+        failures: [
+          { subject_id: STUDENT_ID, code: "invalid", message: "Father's name has no value." },
+          { subject_id: STAFF_ID, code: "invalid" },
+        ],
+      }),
+    ).toEqual({
+      generated: 1,
+      failures: [
+        { subjectId: STUDENT_ID, message: "Father's name has no value." },
+        { subjectId: STAFF_ID, message: "" },
+      ],
+    });
+  });
+
+  it("reads a job that stopped part-way, or left no result", () => {
+    expect(toBulkGenerateResult({ generated: 4 })).toEqual({ generated: 4, failures: [] });
+    expect(toBulkGenerateResult(null)).toEqual({ generated: 0, failures: [] });
+  });
+
+  it("drops a failure that names nobody", () => {
+    expect(
+      toBulkGenerateResult({ generated: 0, failures: [null, { code: "x" }] }).failures,
+    ).toEqual([]);
+  });
+});
+
+it("lists the statuses in the order a document passes through them", () => {
+  expect(CERTIFICATE_DOCUMENT_STATUSES).toEqual([
+    "draft",
+    "pending_approval",
+    "approved",
+    "issued",
+    "rejected",
+    "cancelled",
+  ]);
+});

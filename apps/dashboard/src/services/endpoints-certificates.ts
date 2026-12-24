@@ -6,7 +6,19 @@
 /** The colon-actions on one template: put it in use, start its next version, render a sample. */
 export type CertificateTemplateAction = "activate" | "new-version" | "preview";
 
+/** The colon-actions on one prepared document that `Services.certificateDocuments` calls. */
+export type CertificateDocumentAction = "preview" | "cancel" | "submit-for-approval";
+
 export const certificatesEndpoints = {
+  /** `/generated-documents`: a document prepared from a template, before it is issued. */
+  certificateDocuments: {
+    list: "/generated-documents",
+    detail: (id: string) => `/generated-documents/${id}`,
+    action: (id: string, action: CertificateDocumentAction) =>
+      `/generated-documents/${id}:${action}`,
+    bulkSubmit: "/generated-documents:bulk-submit",
+    bulkGenerate: "/generated-documents:bulk-generate",
+  },
   /** `/document-templates`: DELETE on the detail path deactivates, it never removes the row. */
   certificateTemplates: {
     list: "/document-templates",

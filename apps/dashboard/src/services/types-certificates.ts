@@ -20,3 +20,13 @@ export type {
   CertificateTemplateStarter,
   CertificateTemplateStatus,
 } from "./modules/certificates";
+
+export type {
+  CertificateApprovalStep,
+  CertificateBulkOutcome,
+  CertificateBulkTarget,
+  CertificateDocument,
+  CertificateDocumentPageQuery,
+  CertificateDocumentRow,
+  CertificateDocumentStatus,
+} from "./modules/certificate-documents";

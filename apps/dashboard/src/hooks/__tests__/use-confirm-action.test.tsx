@@ -14,12 +14,14 @@ const noop = () => undefined;
 interface HarnessProps {
   mutationFn: () => Promise<string>;
   onSuccess?: (result: string) => void;
+  onRefused?: () => void;
 }
 
-function Harness({ mutationFn, onSuccess = noop }: HarnessProps) {
+function Harness({ mutationFn, onSuccess = noop, onRefused }: HarnessProps) {
   const { error, failure, isPending, confirm } = useConfirmAction({
     mutationFn,
     onSuccess,
+    onRefused,
     fallbackMessage: FALLBACK,
   });
 
@@ -99,6 +101,21 @@ describe("useConfirmAction", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(issue);
     expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it("tells the caller of a refusal, for what somebody else may have changed", async () => {
+    const onRefused = jest.fn();
+    renderWithProviders(
+      <Harness
+        mutationFn={() => Promise.reject(refusal("status", "Already decided."))}
+        onRefused={onRefused}
+      />,
+    );
+
+    await confirmNow();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Already decided.");
+    expect(onRefused).toHaveBeenCalledTimes(1);
   });
 
   it("folds a refusal that names a field into the message, as there are no inputs", async () => {

@@ -37,6 +37,7 @@ import { AttendanceReportsService } from "./modules/attendance-reports";
 import { AttendanceSettingsService } from "./modules/attendance-settings";
 import { AuthService } from "./modules/auth";
 import { BroadcastsService } from "./modules/broadcasts";
+import { CertificateDocumentsService } from "./modules/certificate-documents";
 import { CertificatesService } from "./modules/certificates";
 import { CurriculumService } from "./modules/curriculum";
 import { DashboardService } from "./modules/dashboard";
@@ -201,6 +202,7 @@ export const Services = {
   contactSubmissions: ContactSubmissionsService,
   customDomains: CustomDomainsService,
   certificates: CertificatesService,
+  certificateDocuments: CertificateDocumentsService,
   admissionCampaigns: AdmissionCampaignsService,
   enquiries: EnquiriesService,
   leads: LeadsService,
