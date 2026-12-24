@@ -59,6 +59,12 @@ def eligible_user_ids(step: CertificateApproval, document: GeneratedDocument) ->
     return list(_who_can_decide(step, document, ApproverDirectory(document.tenant_id)))
 
 
+def can_be_decided(
+    step: CertificateApproval, document: GeneratedDocument, directory: ApproverDirectory
+) -> bool:
+    return next(_who_can_decide(step, document, directory), None) is not None
+
+
 def eligible_approvers(step: CertificateApproval, document: GeneratedDocument) -> list[User]:
     """Everyone ``step`` may be given to, whatever role it asks for."""
     directory = ApproverDirectory(document.tenant_id)
@@ -77,7 +83,7 @@ def enter_step(
     """Assign a `reports_to` step to the manager; skip any step nobody can decide."""
     if step.assignee_user_id is None:
         step.assignee_user_id = manager_user_id(step, document)
-    if next(_who_can_decide(step, document, directory), None) is not None:
+    if can_be_decided(step, document, directory):
         step.save(update_fields=["assignee_user_id", "updated_at"])
         return True
     if step.step_kind == STEP_REPORTS_TO:

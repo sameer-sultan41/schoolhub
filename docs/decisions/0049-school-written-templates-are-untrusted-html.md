@@ -30,7 +30,9 @@ loads `data:` URIs only.
    (`templates/sanitise.py`). Links, images, scripts, style elements and `id` attributes are
    removed. No allowed CSS property can load a URL or position an element. A cell span above 50 is
    dropped. A body whose tags nest more than 30 deep after cleaning is refused, because the PDF
-   renderer is recursive; formatted text in a list in a table cell is about 10 deep.
+   renderer is recursive; formatted text in a list in a table cell is about 10 deep. A table wider
+   than 50 columns, spans included, is refused, because the renderer allocates every row at the
+   width of the widest one.
 2. **The body is cleaned when it is saved, and again when it is rendered.** The stored value is
    what the author gets back, and a row written around the API still cannot place its own markup.
 3. **Placeholders are plain substitution.** `{{key}}` is replaced by the escaped value of a

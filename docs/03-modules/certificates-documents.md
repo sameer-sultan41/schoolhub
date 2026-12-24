@@ -109,7 +109,7 @@ Steps: (1) requester (staff with `document.generate`, or student/guardian with `
 - **Who never can:** anyone who prepared, edited or submitted the document, and the person it is about. One person decides at most one step.
 - **A step nobody can decide is skipped** when it becomes current. If that leaves no step at submission, the submission is refused with 422 and nothing changes. If it leaves no step after a real approval, the document is approved in the name of that last approver.
 - **Reject** is final and needs a reason, which the family can read in the portal.
-- **Reassign** (`certificates.document.reassign`) gives the current step to one person who can decide it, whatever role the step asked for. For a `reports_to` step, the staff member's manager now may have the approve key for another campus; anyone else's key must reach the document's campus. It is the way out when an approver is away or leaves.
+- **Reassign** (`certificates.document.reassign`) gives the current step to one person who can decide it, whatever role the step asked for. For a `reports_to` step, the staff member's manager now may have the approve key for another campus; anyone else's key must reach the document's campus. It is the way out when an approver is away or leaves. Someone who prepared the document may use it only when nobody else can decide the step, so they cannot choose who approves their own work.
 - **Cancel** closes the steps still open.
 
 ### 7.2 Template lifecycle
@@ -146,11 +146,12 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 
 ## 11. Validations
 
-- Template body: disallowed markup is removed on save, and tags nested more than 30 deep are refused. A placeholder inside a tag is refused, and so is one that is not declared; the error names them. A declared field must be in the catalogue for the template's subject, or be a `manual.<slug>` field with a label.
+- Template body: disallowed markup is removed on save, and tags nested more than 30 deep are refused. So is a table wider than 50 columns, spans included. A placeholder inside a tag is refused, and so is one that is not declared; the error names them. A declared field must be in the catalogue for the template's subject, or be a `manual.<slug>` field with a label.
 - Template category and subject must match: bonafide, transfer and character certificates are about a student, the staff letters about a staff member, `custom` about either or neither. Code, language, category and subject cannot change after creation.
 - `requires_approval = false` is accepted for bonafide only. `one_per_session` and `requestable_in_portal` are for student templates only, and `one_per_session` is always on for transfer certificates.
 - An approval chain has 1 to 5 steps. A `reports_to` step is accepted on staff templates only.
 - A template code and language can be created once; a change to it is a new version. The code can be used again when every version is out of use.
+- The languages of one code share a category, a subject and the one-per-session rule, so a second language cannot give a student a second certificate. It is checked when a template is created, against drafts and active versions, and again at activation, against active ones. To change the rule, take the other language out of use first.
 - A signature image belongs to a signatory with a fixed name, and must be the caller's own ready `certificates.signature` upload. The file is read when the template is saved and again when it is activated, and one that is not a PNG, JPEG or WebP image is refused on `signatory_config`. A signatory filled with the approver's name has no stored signature.
 - Every required merge field needs a value; one 422 names all that have none, keyed by field. The purpose is always keyed `purpose`, whether it is missing or too long. A typed value for a field the template does not declare as `manual.<slug>` is refused.
 - Only an active template can start a document. The subject must be the kind the template is about, and one the caller may both see and prepare documents for; anyone else answers 404. The caller must also be able to open the finished draft.
@@ -276,7 +277,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **Code:** `documents/` (endpoints, services, `rules.py` for eligibility) and `merge/resolve.py` (values from the record). Dues come from `fees_finance.services.student_dues`.
 - **Which enrolment:** class, section, roll number and session come from the active enrolment, else the latest one. A staff letter or a document about nobody uses the current session.
 - **Parents** come from live guardian links to live guardians; the primary guardian is used when two share a relationship.
-- **Leaving date** is the enrolment's end date, else the effective date of the latest completed outgoing transfer. It is blank while the student is enrolled.
+- **Leaving date** is the enrolment's end date (for a graduate, the last day of the session), else the effective date of the latest completed outgoing transfer. It is blank while the student is enrolled.
 - **`document.date` is never stored** in `merge_data`: a preview prints today at the school.
 - **An edit reads the record again** but does not repeat the eligibility checks or ask for the template to be still active. Eligibility is checked when the draft is made and at submission, and must be checked again at issue.
 - **Each write locks the document** and reads its status, values and preparers under that lock, so two people editing at once both stay in `preparer_ids`.

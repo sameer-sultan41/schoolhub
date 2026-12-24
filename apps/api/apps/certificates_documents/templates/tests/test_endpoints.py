@@ -14,7 +14,11 @@ from apps.certificates_documents.merge.catalog import MERGE_FIELDS as CATALOGUE
 from apps.certificates_documents.merge.placeholders import used_keys
 from apps.certificates_documents.models import DocumentTemplate, PaperSize, TemplateStatus
 from apps.certificates_documents.templates import services
-from apps.certificates_documents.templates.sanitise import MAX_NESTING_DEPTH
+from apps.certificates_documents.templates.sanitise import (
+    MAX_CELL_SPAN,
+    MAX_NESTING_DEPTH,
+    MAX_TABLE_COLUMNS,
+)
 from apps.certificates_documents.templates.serial_format import (
     LONGEST_TOKEN_VALUES,
     MAX_SEQUENCE_WIDTH,
@@ -282,6 +286,31 @@ class TemplateCreateTests(TemplateAPITestCase):
                     self.assert_refused(response, "body_html")
                 else:
                     self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_a_table_can_be_only_so_wide(self) -> None:
+        cell, name = "<td>x</td>", "<p>{{student.full_name}}</p>"
+        full = f"<tr>{cell * MAX_TABLE_COLUMNS}</tr>"
+        tall = f'<tr><td rowspan="{MAX_CELL_SPAN}">x</td></tr>'
+        inner = f"<td><table>{full}</table></td>"
+        cases = (
+            ("full rows", full * 3, False),
+            ("one cell too many", f"<tr>{cell * (MAX_TABLE_COLUMNS + 1)}</tr>", True),
+            ("wide cells", f'<tr><td colspan="{MAX_CELL_SPAN}">x</td>{cell}</tr>', True),
+            ("a cell reaching down into a full row", tall + full, True),
+            ("a cell that ended in the row above", f"<tr>{cell}</tr>{full}", False),
+            ("a cell in an earlier group", f"<thead>{tall}</thead><tbody>{full}</tbody>", False),
+            ("one inside another", f"<tr>{inner}{cell * (MAX_TABLE_COLUMNS - 1)}</tr>", False),
+        )
+        for number, (label, rows, refused) in enumerate(cases):
+            with self.subTest(label):
+                body = f"<table>{rows}</table>{name}"
+
+                response = self.create(code=f"wide-{number}", body_html=body)
+
+                if refused:
+                    self.assert_refused(response, "body_html")
+                else:
+                    self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
 
     def test_undeclared_placeholder_is_422_with_names(self) -> None:
         response = self.create(
@@ -576,6 +605,38 @@ class TemplateLifecycleTests(TemplateAPITestCase):
         self.assertEqual(self.stored(english.pk).status, TemplateStatus.SUPERSEDED)
         self.assertEqual(self.stored(urdu.pk).status, TemplateStatus.ACTIVE)
         self.assertEqual(self.stored(other.pk).status, TemplateStatus.ACTIVE)
+
+    def test_a_new_template_agrees_with_its_other_languages(self) -> None:
+        for state in (TemplateStatus.DRAFT, TemplateStatus.ACTIVE):
+            with self.subTest(status=state):
+                code = f"tc-{state}"
+                rules = {"category": "custom", "one_per_session": True}
+                self.template(code=code, locale="en", status=state, **rules)
+
+                differs = self.create(code=code, locale="ur")
+                same = self.create(code=code, locale="ur", **rules)
+
+                self.assert_refused(differs, "category", "one_per_session")
+                self.assertEqual(same.status_code, status.HTTP_201_CREATED, same.json())
+
+    def test_a_retired_language_does_not_hold_a_new_one_back(self) -> None:
+        self.template(
+            code="tc", locale="en", status=TemplateStatus.DEACTIVATED, one_per_session=True
+        )
+
+        response = self.create(code="tc", locale="ur")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+
+    def test_activation_refuses_a_version_that_differs_from_another_language(self) -> None:
+        urdu = self.template(code="tc", locale="ur", status=TemplateStatus.ACTIVE)
+        draft = self.template(code="tc", locale="en", one_per_session=True)
+
+        self.assert_refused(self.action(draft, "activate"), "one_per_session")
+        self.assertEqual(self.stored(draft.pk).status, TemplateStatus.DRAFT)
+
+        self.client.delete(f"{TEMPLATES}/{urdu.pk}")
+        self.assertEqual(self.action(draft, "activate").status_code, status.HTTP_200_OK)
 
     def test_only_a_draft_can_be_activated(self) -> None:
         for state in (

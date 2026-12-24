@@ -6,6 +6,7 @@ from apps.certificates_documents.approvals.eligibility import APPROVE_KEY
 from apps.certificates_documents.documents.tests.base import (
     DOCUMENTS,
     PREPARER_KEYS,
+    VIEW,
     DocumentAPITestCase,
 )
 from apps.certificates_documents.documents.viewset import REASSIGN_KEY
@@ -28,11 +29,13 @@ def role_step(role) -> dict:
 
 
 class ApprovalAPITestCase(DocumentAPITestCase):
-    """`self.user` prepares, submits and reassigns, and holds no approve key."""
+    """`self.user` prepares and submits, `self.registrar` reassigns; neither may approve."""
 
     def setUp(self) -> None:
         super().setUp()
         self.allow(*PREPARER_KEYS, REASSIGN_KEY)
+        self.registrar = UserFactory(tenant=self.tenant)
+        self.allow(VIEW, REASSIGN_KEY, user=self.registrar)
 
     def approver(self, *keys: str, **scope):
         """A user holding the approve key alone, or with ``keys`` too."""
@@ -74,6 +77,7 @@ class ApprovalAPITestCase(DocumentAPITestCase):
         return self.act("reject", document, user=user, reason=reason)
 
     def reassign(self, document: GeneratedDocument, to, *, user=None, **body):
+        user = user or self.registrar
         return self.act("reassign", document, user=user, assignee_user_id=str(to.pk), **body)
 
     def assert_ok(self, response) -> dict:
