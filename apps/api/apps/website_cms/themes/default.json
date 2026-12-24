@@ -201,6 +201,29 @@
         }
       }
     },
+    "application_form": {
+      "label": "Application form",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "heading": {
+            "type": "string",
+            "maxLength": 200,
+            "x-widget": "text"
+          },
+          "intro": {
+            "type": "string",
+            "maxLength": 1000,
+            "x-widget": "textarea"
+          },
+          "campaign_id": {
+            "type": "string",
+            "maxLength": 36,
+            "x-widget": "text"
+          }
+        }
+      }
+    },
     "events_list": {
       "label": "Events",
       "schema": {

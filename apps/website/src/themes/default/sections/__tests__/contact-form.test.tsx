@@ -1,21 +1,37 @@
 import { render, screen } from "@testing-library/react";
-import { makeContact, makeTenant, sectionProps } from "@/test-utils";
+import { ADMISSIONS_ON, makeContact, makeTenant, sectionProps } from "@/test-utils";
 import { ContactForm } from "../contact-form";
 
 jest.mock("@/components/public-enquiry-form", () => ({
   PublicEnquiryForm: ({
     apiOrigin,
-    kind,
     tenantSlug,
     sourcePageId,
+    kind,
   }: {
     apiOrigin: string;
-    kind: string;
     tenantSlug: string;
     sourcePageId?: string;
+    kind?: string;
   }) => (
     <div data-testid="enquiry-form">
-      {apiOrigin} / {kind} / {tenantSlug} / {sourcePageId}
+      {apiOrigin} / {tenantSlug} / {sourcePageId} / {kind ?? "contact"}
+    </div>
+  ),
+}));
+
+jest.mock("@/components/admission-enquiry-form", () => ({
+  AdmissionEnquiryForm: ({
+    apiOrigin,
+    siteKey,
+    tenantSlug,
+  }: {
+    apiOrigin: string;
+    siteKey: string;
+    tenantSlug: string;
+  }) => (
+    <div data-testid="admission-enquiry-form">
+      {apiOrigin} / {siteKey} / {tenantSlug}
     </div>
   ),
 }));
@@ -42,16 +58,79 @@ describe("ContactForm", () => {
     );
   });
 
-  it("renders the enquiry form with the runtime API origin, the tenant, the kind and the page", () => {
+  it("renders the contact form with the runtime API origin, the tenant and the page", () => {
+    render(<ContactForm {...sectionProps({}, makeTenant({ slug: "greenvalley" }))} />);
+
+    expect(screen.getByTestId("enquiry-form")).toHaveTextContent(
+      "https://api.schoolhub.test / greenvalley / p1 / contact",
+    );
+  });
+
+  it("renders the admission enquiry form, with the Turnstile site key, for that form kind", () => {
     render(
       <ContactForm
-        {...sectionProps({ form: "admission_enquiry" }, makeTenant({ slug: "greenvalley" }))}
+        {...sectionProps(
+          { form: "admission_enquiry" },
+          makeTenant({ slug: "greenvalley", enabled_modules: ADMISSIONS_ON }),
+        )}
+      />,
+    );
+
+    expect(screen.getByTestId("admission-enquiry-form")).toHaveTextContent(
+      "https://api.schoolhub.test / / greenvalley",
+    );
+    expect(screen.queryByTestId("enquiry-form")).not.toBeInTheDocument();
+  });
+
+  it("links an admission enquiry on a custom domain to the platform subdomain", () => {
+    const tenant = makeTenant({
+      slug: "greenvalley",
+      custom_domain: "www.greenvalley.edu.pk",
+      enabled_modules: ADMISSIONS_ON,
+    });
+    render(
+      <ContactForm
+        {...{
+          ...sectionProps({ form: "admission_enquiry" }, tenant),
+          host: "www.greenvalley.edu.pk",
+          pagePath: "/enquire",
+        }}
+      />,
+    );
+
+    expect(screen.getByRole("link")).toHaveAttribute(
+      "href",
+      "https://greenvalley.schoolhub.test/enquire",
+    );
+    expect(screen.queryByTestId("admission-enquiry-form")).not.toBeInTheDocument();
+  });
+
+  it("falls back to the contact submission, tagged as an enquiry, while admissions is off", () => {
+    render(
+      <ContactForm
+        {...sectionProps({ form: "admission_enquiry" }, makeTenant({ enabled_modules: [] }))}
       />,
     );
 
     expect(screen.getByTestId("enquiry-form")).toHaveTextContent(
-      "https://api.schoolhub.test / admission_enquiry / greenvalley / p1",
+      "https://api.schoolhub.test / cityschool / p1 / admission_enquiry",
     );
+    expect(screen.queryByTestId("admission-enquiry-form")).not.toBeInTheDocument();
+  });
+
+  it("falls back, rather than linking out, on a custom domain while admissions is off", () => {
+    const tenant = makeTenant({ slug: "greenvalley", custom_domain: "www.greenvalley.edu.pk" });
+    render(
+      <ContactForm
+        {...{
+          ...sectionProps({ form: "admission_enquiry" }, tenant),
+          host: "www.greenvalley.edu.pk",
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId("enquiry-form")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("omits contact details the API withholds", () => {
