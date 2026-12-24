@@ -2862,10 +2862,10 @@ Deliberately not built in the hr-leave plan (decision 16; [`03-modules/hr-leave.
 - **Guarding a session date edit that moves a leave year.** On the `session` basis, editing an academic session's dates after balances exist moves the leave year; the next accrual then opens a second balance for the new `period_start` with the full quota, and the carries of the two periods overwrite each other. `PATCH /hr-settings` refuses a leave year rule change once any balance exists, but a session edit is not guarded: that guard belongs in academics (refuse moving a session's start or end while `leave_balances` hold its period), through a hook hr_leave registers, as the attendance disable guard does.
 - **Effective-dated leave-year switch.** The leave year rule is set once, before the first balance opens; after that `PATCH /hr-settings` refuses a change (422) and support changes it by hand. A switch that takes effect from the next year start (stored with its effective date, the current year closing under the old rule) is not built.
 - **The first-balance race on the leave year lock (out of scope).** The lock checks that no balance exists without locking against accrual, so a `PATCH /hr-settings` that changes the rule can commit in the same moment the first accrual opens a balance under the old rule. The window is one accrual run on the day a school is set up; closing it would mean taking the settings row lock in accrual too.
-- **Concurrent `/hr-settings` saves (PR F).** The settings screen PATCHes the whole object and the route has no ETag / `If-Match` (or `expected_updated_at`) check, so two admins saving at once overwrite each other: the last save wins. A 409 on a stale version would fix it.
-- **A separate confirmation step for year close (PR F).** "Close leave year" starts the job on submit of its one dialog (the last day of the year); there is no second "are you sure" step. The close is idempotent per year and the server refuses a date that is not a leave year's end.
 - Pre-existing (attendance): the student leave submit path passes `uploaded_by=None` for callers other than students and guardians, so a staff account linked to a child can attach another family's `attendance.leave-attachment` file by UUID (L142).
 - **Staff history: changes made outside `PATCH /staff/{id}`.** Designation and department events come from that endpoint's audit rows; a change by import, or before auditing, is not on the timeline.
+- **Concurrent `/hr-settings` saves (PR F).** The settings screen PATCHes the whole object and the route has no ETag / `If-Match` (or `expected_updated_at`) check, so two admins saving at once overwrite each other: the last save wins. A 409 on a stale version would fix it.
+- **A separate confirmation step for year close (PR F).** "Close leave year" starts the job on submit of its one dialog (the last day of the year); there is no second "are you sure" step. The close is idempotent per year and the server refuses a date that is not a leave year's end.
 
 ### PR B (staff leave requests and approval)
 
@@ -2877,11 +2877,6 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **No test of the `IntegrityError` retry in `_apply_approved_staff_leave`.** It needs a real conflicting insert between the read and the write (L140), which a `TestCase` cannot stage without a second connection.
 - **No test of an `on_step_current` callback that writes with `.update()`.** `move_to_next_pending_step` re-reads `decision` after the callback, so it would work, but nothing proves it.
 - **The student submit path reads `days_count` twice.** Harmless; folding the two reads is a cleanup.
-
-### PR E (dashboard, My leave)
-
-- **`Services.hrSettings` has no screen yet.** The read is in place for the configuration screens (PR F).
-- **`useFormDialogSubmit` hides a `non_field` refusal when a field error also matched.** `applyServerFieldErrors` sets the form message only when no field matched, so a 422 carrying both shows the field error alone. Showing both is a change to the shared hook and every form dialog's tests, not to My leave.
 
 ### PR C (reminders, LOP, staff history and reports)
 
@@ -2903,6 +2898,11 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **`core/ai/context.py` has no direct tests.** `downsample`, `input_digest` and `report_context` are covered only through `fees` and `hr_leave` summaries. Revisit when a third AI feature uses them, or when any of the three changes.
 - **Coverage head-count and calendar can disagree across campuses (M5).** The department head-count spans every campus, but the working days come from the subject's campus calendar, so a holiday on another campus counts its staff as present. Revisit when a department spans campuses with different calendars at a real school.
 - **Lateness peers include exited staff (M6).** The AI-HRL-01 peer group reads every late mark in the window, so a colleague who has since left still shapes the department norm. Revisit when a school with high staff turnover turns AI-HRL-01 on, or with any change to the peer query.
+
+### PR E (dashboard, My leave)
+
+- **`Services.hrSettings` has no screen yet.** The read is in place for the configuration screens (PR F).
+- **`useFormDialogSubmit` hides a `non_field` refusal when a field error also matched.** `applyServerFieldErrors` sets the form message only when no field matched, so a 422 carrying both shows the field error alone. Showing both is a change to the shared hook and every form dialog's tests, not to My leave.
 
 ### PR G (dashboard: reports, LOP, staff history, AI panels)
 
