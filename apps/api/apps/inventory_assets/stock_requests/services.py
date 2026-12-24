@@ -12,6 +12,7 @@ from collections.abc import Iterable, Sequence
 from decimal import Decimal
 from typing import NamedTuple
 
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import transaction
 from django.db.models import Prefetch, Q, QuerySet, prefetch_related_objects
 from django.shortcuts import get_object_or_404
@@ -48,7 +49,7 @@ from core.api.exceptions import DomainRuleViolation
 from core.idempotency.services import IdempotencyKeyReused
 from core.money import quantize_money
 from core.notifications.services import Recipient, notify
-from core.rbac.permissions import RbacUser, holders_reaching_campus, own_or_wider_scope
+from core.rbac.permissions import holders_reaching_campus, own_or_wider_scope
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +73,7 @@ def request_lines() -> Prefetch:
     return Prefetch("items", queryset=StockRequestItem.objects.select_related("stock_item"))
 
 
-def request_campuses(user: RbacUser, *, permission: str) -> QuerySet[Campus]:
+def request_campuses(user: AbstractBaseUser, *, permission: str) -> QuerySet[Campus]:
     """Where the caller can request: their own staff campus, plus those the key reaches.
 
     An `own` or `assigned` role reaches no campus, yet its holder still works at one.
@@ -86,7 +87,7 @@ def request_campuses(user: RbacUser, *, permission: str) -> QuerySet[Campus]:
 @transaction.atomic
 def submit_request(
     *,
-    user: RbacUser,
+    user: AbstractBaseUser,
     campus_id: uuid.UUID,
     lines: Sequence[Line],
     needed_by: datetime.date | None = None,
