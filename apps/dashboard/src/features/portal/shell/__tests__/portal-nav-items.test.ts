@@ -27,6 +27,7 @@ describe("portalNavItems", () => {
       examinations: false,
       communication: false,
       timetable: false,
+      certificates: false,
     };
 
     expect(labels(portalNavItems(modules, AYESHA_ID))).toEqual([

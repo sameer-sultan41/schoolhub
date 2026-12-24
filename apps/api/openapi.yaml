@@ -44051,8 +44051,11 @@ components:
           type: boolean
         timetable:
           type: boolean
+        certificates:
+          type: boolean
       required:
       - attendance
+      - certificates
       - communication
       - examinations
       - fees

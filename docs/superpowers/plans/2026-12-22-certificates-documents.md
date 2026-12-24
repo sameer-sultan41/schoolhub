@@ -338,6 +338,8 @@ A report's `:export` uses the same key as the report.
 - Portal: request dialog, status list with the rejection reason, cancel, download. Mirrors `features/portal/leave/`.
 - `/verify`: public, never redirected, signed in or not; joins `proxy.ts` as its own `OPEN_PATHS` list. The code comes from the URL or a form. Results use words as well as colour: valid, expired, revoked, not found, too many attempts, service unavailable. `noindex`.
 
+- **Added 2026-12-25:** `certificates` in `modules` of `GET /parent-portal/dashboard` (request key and `module.certificates`), because the portal shows its tabs from that answer only and had no way to hide this one.
+
 - [ ] **Tests, then implement:** signed-in and signed-out visitors both see `/verify`; a network failure is not shown as "not found"; Urdu renders right to left; the portal hides revoked downloads.
 - [ ] **Live E2E:** template → generate → approve as principal → issue → download → verify → revoke → verify shows revoked; school B gets 404 for school A's document.
 - [ ] **Docs, commit, push, read CI, open PR I.**

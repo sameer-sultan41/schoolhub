@@ -22,6 +22,7 @@ export const ALL_MODULES_ON: PortalModules = {
   examinations: true,
   communication: true,
   timetable: true,
+  certificates: true,
 };
 
 export function portalChild(

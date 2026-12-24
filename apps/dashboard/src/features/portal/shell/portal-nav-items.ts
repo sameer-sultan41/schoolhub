@@ -9,6 +9,7 @@ export const NO_PORTAL_MODULES: PortalModules = {
   examinations: false,
   communication: false,
   timetable: false,
+  certificates: false,
 };
 
 /** Portal pages that read nothing from the summary, so a failed summary never blocks them. */
