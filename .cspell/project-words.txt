@@ -99,6 +99,7 @@ gapless
 gatekeeping
 generatable
 Geodata
+Ghalib
 graphify
 graphify's
 greenvalley
@@ -130,6 +131,7 @@ Kashif
 Keyspace
 Laiba
 Laravel
+lastgroup
 launchable
 libgobject
 libharfbuzz
@@ -438,3 +440,4 @@ hcaptcha
 tftests
 tstzrange
 extrasaction
+kahaniyan

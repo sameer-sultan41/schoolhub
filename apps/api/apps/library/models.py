@@ -12,6 +12,8 @@ from django.db.models.functions import Upper
 
 from core.tenancy.models import TenantOwnedModel
 
+#: Also the longest catalogue search and the longest AI search question.
+TITLE_MAX_LENGTH = 255
 #: Also the longest code a stock audit scan accepts.
 BARCODE_MAX_LENGTH = 100
 
@@ -153,7 +155,7 @@ class BookTitle(TenantOwnedModel):
     """One catalogue entry. `total_copies` and `available_copies` are written by
     `titles.services.recount_title` only."""
 
-    title = models.CharField(max_length=255)
+    title = models.CharField(max_length=TITLE_MAX_LENGTH)
     subtitle = models.CharField(max_length=255, blank=True, default="")
     authors = models.CharField(max_length=255)
     isbn = models.CharField(max_length=20, blank=True, default="")

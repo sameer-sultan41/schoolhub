@@ -4162,6 +4162,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/BookTitle'
           description: ''
+  /api/v1/book-titles:ask:
+    post:
+      operationId: book_titles:ask_create
+      description: |-
+        The first page of titles for the filters AI read in the question.
+
+        When AI cannot answer, or is unsure, the question itself is the search text and
+        `used_fallback` is true. 403 when the feature is off for the school.
+      summary: Search the catalogue with a question
+      tags:
+      - book-titles:ask
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookTitleAsk'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookTitleAskResponse'
+          description: ''
   /api/v1/book-titles:export:
     post:
       operationId: book_titles:export_create
@@ -29327,6 +29353,63 @@ components:
       - title
       - total_copies
       - updated_at
+    BookTitleAnswer:
+      type: object
+      properties:
+        interpreted_filters:
+          allOf:
+          - $ref: '#/components/schemas/InterpretedFilters'
+          description: The filters `results` came from; send them to GET /book-titles
+            for more pages.
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BookTitle'
+          description: The first page of matching titles.
+        used_fallback:
+          type: boolean
+          description: True when AI did not interpret the question and its words were
+            searched for.
+      required:
+      - interpreted_filters
+      - results
+      - used_fallback
+    BookTitleAnswerMeta:
+      type: object
+      properties:
+        total_count:
+          type: integer
+          description: Matching titles on every page.
+        ai_request_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: For feedback on the interpretation; null when AI gave none.
+        budget_warning:
+          type: boolean
+      required:
+      - ai_request_id
+      - budget_warning
+      - total_count
+    BookTitleAsk:
+      type: object
+      properties:
+        question:
+          type: string
+          description: What to look for, in everyday words.
+          maxLength: 255
+      required:
+      - question
+    BookTitleAskResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/BookTitleAnswer'
+        meta:
+          $ref: '#/components/schemas/BookTitleAnswerMeta'
+      required:
+      - data
+      - meta
     BookTitleExport:
       type: object
       description: The title list's own filters, and the file format.
@@ -34436,6 +34519,28 @@ components:
       required:
       - payment_id
       - redirect_url
+    InterpretedFilters:
+      type: object
+      description: The title list's own filters; null means the filter was not applied.
+      properties:
+        search:
+          type: string
+          nullable: true
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        language:
+          type: string
+          nullable: true
+        available:
+          type: boolean
+          nullable: true
+      required:
+      - available
+      - category_id
+      - language
+      - search
     Interview:
       type: object
       properties:

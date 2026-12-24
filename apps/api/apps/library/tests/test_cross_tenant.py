@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import datetime
+import json
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.library.exports.jobs import DOWNLOAD_KEYS
+from apps.library.features import CATALOGUE_SEARCH_FEATURE
 from apps.library.models import (
     BookCategory,
     BookCopy,
@@ -47,6 +49,7 @@ from apps.library.tests.factories import (
     stored_library,
 )
 from apps.library.uploads import BOOK_COVER
+from core.ai.providers.fake import fake_provider, ok_result
 from core.jobs.models import BackgroundJob, JobStatus
 from core.jobs.tests.factories import BackgroundJobFactory
 from core.tenancy.context import tenant_context
@@ -115,6 +118,34 @@ class CrossTenantCatalogueTests(LibraryAPITestCase):
         for path, query in filters.items():
             with self.subTest(path=path, query=query):
                 self.assertEqual(self.client.get(path, query).json()["data"], [])
+
+    def test_asking_neither_sends_nor_finds_another_schools_catalogue(self) -> None:
+        enable_feature(self.tenant, CATALOGUE_SEARCH_FEATURE)
+        make_title(self.other, title="Foreign too", language="Turkish")
+        fake_provider.reset()
+        self.addCleanup(fake_provider.reset)
+        guessed = {
+            "search": "Foreign",
+            "category_id": str(self.category.pk),
+            "language": "Turkish",
+            "available": None,
+            "confidence": 1,
+        }
+        fake_provider.script(ok_result(json.dumps(guessed)))
+
+        response = self.client.post(
+            "/api/v1/book-titles:ask", {"question": "an atlas"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()["data"]
+        self.assertEqual(data["results"], [])
+        self.assertEqual(
+            data["interpreted_filters"],
+            {"search": "Foreign", "category_id": None, "language": None, "available": None},
+        )
+        for secret in ("Foreign", str(self.category.pk), "Turkish"):
+            self.assertNotIn(secret, fake_provider.last_call.user)
 
     def test_detail_edit_and_delete_return_404(self) -> None:
         bodies = {

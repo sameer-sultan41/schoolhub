@@ -33,6 +33,36 @@ class PseudonymizerTests(SimpleTestCase):
     def test_text_with_no_alias_is_unchanged(self) -> None:
         self.assertEqual(Pseudonymizer().restore("Nothing to restore."), "Nothing to restore.")
 
+    def test_contacts_in_free_text_are_aliased_and_restored(self) -> None:
+        names = Pseudonymizer()
+        typed = "Ayesha, ayesha.k@example.com or +92 300 1234567, asked for 20 books of 2024"
+
+        sent = names.alias_contacts(typed)
+
+        self.assertEqual(sent, "Ayesha, Email-1 or Number-1, asked for 20 books of 2024")
+        self.assertEqual(names.restore(sent), typed)
+
+    def test_an_email_beside_a_number_gets_an_alias_of_its_own(self) -> None:
+        for typed, expected in (
+            ("a@b.com 9780306406157", "Email-1 Number-1"),
+            ("9780306406157 a@b.com", "Number-1 Email-1"),
+        ):
+            with self.subTest(typed=typed):
+                names = Pseudonymizer()
+
+                sent = names.alias_contacts(typed)
+
+                self.assertEqual(sent, expected)
+                self.assertEqual(names.restore(sent), typed)
+
+    def test_a_range_of_years_is_not_a_long_number(self) -> None:
+        for typed in ("2019-2024", "1900 2099", "atlases of 1998-2003, please"):
+            with self.subTest(typed=typed):
+                self.assertEqual(Pseudonymizer().alias_contacts(typed), typed)
+        for typed in ("3456-7890", "2019-7890", "1899-2024", "2019-2100", "2019-2024-55"):
+            with self.subTest(typed=typed):
+                self.assertEqual(Pseudonymizer().alias_contacts(typed), "Number-1")
+
     def test_a_kind_must_be_a_word(self) -> None:
         with self.assertRaises(ValueError):
             Pseudonymizer().alias("cashier 1", "Ayesha Khan")

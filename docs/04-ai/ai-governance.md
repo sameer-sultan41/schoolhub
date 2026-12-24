@@ -16,6 +16,7 @@ The platform processes minors' PII (SEC-17). AI features add an external data fl
    | **Always removed** | Government ID numbers, credentials/secrets, bank/salary details, medical notes, guardian contact details (phone/email/address), photos and document images | Every feature — except OCR intake features, where the document *is* the input and is sent for extraction only |
    | **Pseudonymized** | Student/staff names and admission numbers, replaced by stable per-request tokens (`Student-A`, `S-104`) | Analytics and scoring features (`AI-STU-01/02`, `AI-ATT-01/02`, `AI-FEE-01/04`, `AI-HRL-01/02`, `AI-ADM-01`, `AI-STF-01`); the token map never leaves the backend and is re-applied to responses before display |
    | **Aggregates only, per-kind allowlist** | Report figures as SQL totals and grouped rows over the caller's scoped set; no student, guardian or staff name, admission number, user id, expense number or description, vendor, discount/scholarship/budget name, or row id. Cashiers and budgets become `Cashier-N` / `Budget-N`, restored after validation; ledger-account and expense-category names are fenced in `<report_data>` as untrusted; the student ledger is refused | `AI-FEE-02` (`apps/fees_finance/ai.py`, `CONTEXT_ALLOWLIST`; tested by `test_context_keys_are_allowlisted_for_every_kind`) |
+   | **Typed question, catalogue labels only** | The question as typed, with email addresses and numbers of seven or more digits aliased; the school's book category names with ids, and its book languages. No title, copy, member, loan or user. **Not recognised, and sent as typed: a person's name, a number under seven digits such as an admission number, a range of years and a postal address** | `AI-LIB-02` (`apps/library/ai.py`; tested by `test_prompt_contains_no_member_data` and `test_contacts_in_a_question_are_aliased_and_restored`) |
 | **Retained only where essential** | First name and class for drafting that must address a person; a child's records within `own` scope for that child's guardian | `AI-ATT-03`/`AI-COM-01`/`AI-FEE-03` drafts; `AI-PAR-01/02` guardian features |
 
    Redaction rules are code (declared per feature next to its context schema), unit-tested, and covered by the adversarial CI suite — not an operational habit.
@@ -108,6 +109,7 @@ Design rule (from [`../01-phases/phase-3-ai.md`](../01-phases/phase-3-ai.md) §3
 | `ai.usage.view` | `GET /ai/usage`: this month's tokens against the budget, by feature | `school_owner`, `it_admin` |
 | `ai.feedback.create` | `POST /ai/requests/{id}:feedback`: thumbs up/down and a comment on one's own AI output | every staff role |
 | `fees.report.summarize` | `POST /reports/finance-summary:summarize` (AI-FEE-02) | the `fees.report.view` roles: `accountant`, `school_owner`, `principal`, `school_admin` |
+| `library.catalogue.query` | `POST /book-titles:ask` (AI-LIB-02) | every staff role |
 
 ## 10. Per-Feature Governance Checklist (ship gate)
 

@@ -24,6 +24,10 @@ either this file or `project-status.md`.
   - **No stored date for a lost book.** `book_issues` records when a book was returned but not when it was marked lost, so the circulation report counts a loss on the day the loan was last changed. That is right while nothing changes a lost loan. Code that ever edits one, a data migration included, must first add a `lost_on` column and point the report at it.
   - **No index for the circulation dates.** The circulation and utilization reports filter loans by `issued_on` and `returned_on`, and `book_issues` has an index on neither. One school's loans are few enough today; add `(tenant, issued_on)` and `(tenant, returned_on)` when a large library makes the reports slow.
   - **Reports use a student's current class.** A loan is counted under the class the student is in now, so last year's figures move with promotion. Counting it under the class of the time needs a student-management service that gives a student's class on a date.
+  - **AI-LIB-02 has no eval baseline.** Its golden set exists, but nothing has been scored. The baseline needs the `ai-evals` environment's `ANTHROPIC_API_KEY` and a run that writes it. The `ai-evals:write-baseline` label alone scores the fees suite (see "`ai-evals` scores one feature on a pull request" below), so run the workflow by hand on the branch with `feature` set to `library.catalogue-search` and `write_baseline` on, then commit the uploaded `baseline.json`. No school's flag may be turned on before that and the governance §10 checklist.
+  - **The AI search fallback needs every word.** When AI cannot answer, the whole question goes to the catalogue search, which matches titles holding all its words, so a sentence usually finds nothing. Dropping common words or matching any word would change the search every screen uses.
+  - **Names typed into an AI question reach the provider.** Only email addresses and long numbers are aliased. Recognising names would need the school's people read for each question, or a name detector.
+  - **AI-LIB-01 (reading recommendations) and AI-LIB-03 (cover OCR).** Recommendations are wave 3 in `ai-features.md`. OCR needs the AI gateway to accept images; it accepts text only.
   - **Domain events.** The module doc plans `library.book.issued`, `library.book.overdue` and `library.fine.posted`, but the repository has no event bus or webhook delivery to send them through. Notifications and audit rows cover today's consumers; emit the events when that delivery exists.
   - **Fee reminders still run for suspended schools.** `send_fee_reminders` in `fees_finance/tasks.py` visits every school through the same sweep as the library's nightly job, with no status check. A suspended or deprovisioned school's families still get invoice reminders, and its invoices still become overdue. Finance needs to decide whether to skip schools that are not operational, as the library job does.
   - **Invoice generation locks more fines than it bills.** It locks the pending fines of every student the fee structure covers before it skips the ones already billed for the period. A waiver or edit of a skipped student's fine waits for the run and then succeeds. Working out who is already billed before reading the fines would avoid the wait.
@@ -546,9 +550,10 @@ either this file or `project-status.md`.
     go-live item above is what closes this.
   - **`ai-evals` scores one feature on a pull request.** The workflow's `FEATURE` defaults to
     `fees.report-summary` for every trigger but a hand-run dispatch, so a PR that changes
-    `hr_leave/ai.py` or its prompt scores the fees suite, not `hr.report-summary` (AI-HRL-03). Its
-    golden set exists; it has no committed `baseline.json`. Score every registered suite (a
-    matrix over `eval_suites.keys()`) before either flag is turned on.
+    `hr_leave/ai.py` or `library/ai.py`, or their prompts, scores the fees suite, not
+    `hr.report-summary` (AI-HRL-03) or `library.catalogue-search` (AI-LIB-02). Their golden sets
+    exist; neither has a committed `baseline.json`. Score every registered suite (a
+    matrix over `eval_suites.keys()`) before any of these flags is turned on.
 
 - **Account invitations: what Task A2 left out** (PR A, `feat/account-invitations`;
   [ADR-0033](decisions/0033-account-invitations-and-auth-email.md)).

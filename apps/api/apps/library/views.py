@@ -15,6 +15,7 @@ CATALOGUE_UPDATE = "library.book.update"
 CATALOGUE_DELETE = "library.book.delete"
 CATALOGUE_IMPORT = "library.book.import"
 CATALOGUE_EXPORT = "library.book.export"
+CATALOGUE_QUERY = "library.catalogue.query"
 
 MEMBER_VIEW = "library.member.view"
 MEMBER_CREATE = "library.member.create"

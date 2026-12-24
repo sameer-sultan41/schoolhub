@@ -12,6 +12,14 @@ import re
 
 _KIND = re.compile(r"^[A-Z][A-Za-z]*$")
 
+#: Each named group is an alias kind. The unnamed branch, a range of years, is left as typed.
+_CONTACT = re.compile(
+    r"(?P<Email>[\w.+-]+@[\w-]+(?:\.[\w-]+)+)"
+    r"|(?:19|20)\d{2}[ ().-]{1,2}(?:19|20)\d{2}(?![ ().-]{0,2}\d)"
+    # Seven digits or more, however they are spaced: phone numbers, ID card numbers, ISBNs.
+    r"|(?P<Number>\+?\d(?:[ ().-]{0,2}\d){6,})"
+)
+
 
 class Pseudonymizer:
     def __init__(self) -> None:
@@ -31,6 +39,19 @@ class Pseudonymizer:
         self._alias_by_value[(kind, value)] = alias
         self._value_by_alias[alias] = value
         return alias
+
+    def alias_contacts(self, text: str) -> str:
+        """Free text a person typed, with email addresses and long numbers as aliases.
+
+        A name cannot be recognised in free text, so it stays; the feature's docs say so.
+        """
+
+        def swap(match: re.Match[str]) -> str:
+            kind = match.lastgroup
+            return self.alias(kind, match.group(0)) if kind else match.group(0)
+
+        # One pass, so an alias is never itself read as part of a number.
+        return _CONTACT.sub(swap, text)
 
     @property
     def aliases(self) -> frozenset[str]:
