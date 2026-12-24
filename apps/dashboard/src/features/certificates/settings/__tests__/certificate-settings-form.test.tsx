@@ -7,6 +7,7 @@ import {
   button,
   fetchApproverRoles,
   fetchCertificateSettings,
+  openScreen,
   refusal,
   renderScreen,
   stubCertificates,
@@ -110,6 +111,34 @@ describe("CertificateSettingsForm", () => {
     });
     expect(duesSwitch()).not.toBeChecked();
   });
+
+  it.each(["before", "after"])(
+    "sends only the dues rule when a colleague's chain arrives %s it is changed",
+    async (order) => {
+      updateCertificateSettings.mockResolvedValue(
+        certificateSettings({ tc_requires_clear_dues: false }),
+      );
+      const { user, refetchAll } = await openScreen(<CertificateSettingsForm />);
+      await screen.findByRole("switch");
+      if (order === "after") await user.click(duesSwitch());
+
+      fetchCertificateSettings.mockResolvedValue(
+        certificateSettings({ default_approval_chain: [{ kind: "role", role_id: ROLE_ID }] }),
+      );
+      await refetchAll();
+      expect(await screen.findByRole("combobox", { name: "Step 1 role" })).toHaveTextContent(
+        "Principal",
+      );
+
+      if (order === "before") await user.click(duesSwitch());
+      expect(duesSwitch()).not.toBeChecked();
+      await user.click(button("Save"));
+
+      await waitFor(() => {
+        expect(updateCertificateSettings).toHaveBeenCalledWith({ tc_requires_clear_dues: false });
+      });
+    },
+  );
 
   it("doesn't offer the subject's manager as an approver", async () => {
     const user = await openSettings();

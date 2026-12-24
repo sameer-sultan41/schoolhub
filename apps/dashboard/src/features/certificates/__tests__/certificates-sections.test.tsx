@@ -94,7 +94,7 @@ describe("certificates sections", () => {
   });
 
   it("hides the group from a user with no certificates key", () => {
-    const menu = filterMenuByAccess(MENU_SIDEBAR, buildUser(["timetable.timetable.view"]));
+    const menu = filterMenuByAccess(MENU_SIDEBAR, buildUser([SETTINGS_VIEW]));
 
     expect(menu.some((item) => item.title === "Certificates")).toBe(false);
   });

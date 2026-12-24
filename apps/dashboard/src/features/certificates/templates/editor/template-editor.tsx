@@ -3,12 +3,13 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { AuthenticatedUser } from "@schoolhub/types";
-import { Alert, Button, Card, CardContent, Form } from "@schoolhub/ui";
+import { Alert, AlertDescription, Button, Card, CardContent, Form } from "@schoolhub/ui";
 
 import type { CertificateTemplate } from "@/services";
 import { StarterPicker } from "./starter-picker";
 import { TemplateFields } from "./template-fields";
 import { useAiDraft } from "./use-ai-draft";
+import { useChangedElsewhere } from "./use-changed-elsewhere";
 import { useTemplateForm } from "./use-template-form";
 import { useMergeFieldCatalogue } from "./use-template-options";
 import { useUploadingRows } from "./use-uploading-rows";
@@ -24,7 +25,8 @@ interface TemplateEditorProps {
   renderHeader: (state: { hasUnsavedChanges: boolean }) => ReactNode;
 }
 
-/** The template form under its heading. The caller keys it by template: the form is filled once. */
+/** The template form under its heading. A draft changed elsewhere is loaded into it, unless that
+ * would lose unsaved changes: then the user is asked. */
 export function TemplateEditor({
   currentUser,
   template,
@@ -37,7 +39,7 @@ export function TemplateEditor({
   const catalogue = useMergeFieldCatalogue(editable);
   const mergeFields = catalogue.data ?? [];
   const { isUploading, setRowUploading } = useUploadingRows();
-  const { form, handleSubmit, formError, isPending } = useTemplateForm({
+  const { form, filledAt, fill, handleSubmit, formError, isPending } = useTemplateForm({
     template,
     catalogue: mergeFields,
     onSaved,
@@ -45,15 +47,36 @@ export function TemplateEditor({
   const aiDraft = useAiDraft(form);
   const { isDrafting } = aiDraft;
   const { isDirty } = form.formState;
+  const hasUnsavedChanges = isDirty || isUploading || isDrafting;
+  const isChangedElsewhere = useChangedElsewhere({ template, filledAt, hasUnsavedChanges, fill });
 
   return (
     <div className="space-y-6">
-      {renderHeader({ hasUnsavedChanges: isDirty || isUploading || isDrafting })}
+      {renderHeader({ hasUnsavedChanges })}
       <Card>
         <CardContent className="p-6">
           <Form {...form}>
             <form noValidate onSubmit={handleSubmit} className="space-y-6">
               {formError && <Alert variant="destructive">{formError}</Alert>}
+              {template && isChangedElsewhere && !isPending && (
+                <Alert variant="warning" appearance="light">
+                  <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+                    {t("changedElsewhere.notice")}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isUploading || isDrafting}
+                      onClick={() => {
+                        fill(template);
+                        aiDraft.forgetDraft();
+                      }}
+                    >
+                      {t("changedElsewhere.load")}
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              )}
               {/* Also locked while saving or drafting: the reply replaces what the form holds. */}
               <fieldset
                 disabled={!editable || isPending || isDrafting}
@@ -66,7 +89,7 @@ export function TemplateEditor({
                   editable={editable}
                   isNew={!template}
                   catalogue={mergeFields}
-                  catalogueFailed={catalogue.isError}
+                  catalogueFailed={catalogue.isError && !catalogue.data}
                   aiDraft={aiDraft}
                   isUploading={isUploading}
                   onUploadingChange={setRowUploading}

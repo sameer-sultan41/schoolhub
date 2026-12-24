@@ -8,6 +8,7 @@ import { certificateTemplate } from "./certificates-fixtures";
 
 const schema = createCertificateTemplateFormSchema({
   required: "required",
+  tooLong: (max) => `at most ${String(max)}`,
   code: "bad code",
   signatoryName: "name needed",
   chain: (problem, rules) => `${problem} ${String(rules.allowReportsTo)}`,
@@ -49,6 +50,19 @@ describe("createCertificateTemplateFormSchema", () => {
       expect(problems({ code })).toEqual({ code: "bad code" });
     },
   );
+
+  it("says how long a text may be, at the top level and inside a row", () => {
+    const long = "x".repeat(151);
+
+    expect(
+      problems({
+        name: long,
+        signatory_config: [
+          { title: "Principal", name_source: "fixed", name: long, signature_file_id: "" },
+        ],
+      }),
+    ).toEqual({ name: "at most 150", "signatory_config.0.name": "at most 150" });
+  });
 
   it("accepts a code joined by a hyphen or an underscore", () => {
     expect(problems({ code: "leaving-cert_2" })).toEqual({});

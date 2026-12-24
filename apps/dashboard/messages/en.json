@@ -5886,8 +5886,12 @@
       "newTitle": "New certificate template",
       "newSummary": "It is saved as a draft. Nobody can use it until it is activated.",
       "identityFixed": "The code, category, subject and language can't change once a template is created.",
-      "unsavedNote": "Save your changes before you preview or activate this draft.",
+      "unsavedNote": "Save your changes before you preview, activate or deactivate this draft.",
       "readOnlyNote": "Only a draft can be edited, so a change needs a new version.",
+      "changedElsewhere": {
+        "notice": "This draft was changed somewhere else after you opened it. Saving replaces those changes. Loading them drops yours.",
+        "load": "Load the changes"
+      },
       "created": "Draft created.",
       "saved": "Draft saved.",
       "versionStarted": "Version {version} is ready to edit.",
@@ -5909,7 +5913,8 @@
         "createDraft": "Create draft",
         "activate": "Activate",
         "deactivate": "Deactivate",
-        "newVersion": "Create new version"
+        "newVersion": "Create new version",
+        "replace": "Replace"
       },
       "list": {
         "caption": "Certificate templates",
@@ -6044,7 +6049,9 @@
       "starters": {
         "title": "Start from a built-in template",
         "hint": "This replaces the name, code, category, wording, fields, header and signatories below.",
-        "loadFailed": "The built-in templates couldn't be loaded. You can still write your own."
+        "loadFailed": "The built-in templates couldn't be loaded. You can still write your own.",
+        "replaceTitle": "Replace what you have written?",
+        "replaceDescription": "The built-in template takes the place of the name, code, category, wording, fields, header and signatories below."
       },
       "preview": {
         "open": "Preview",
@@ -6072,6 +6079,7 @@
       "validation": {
         "code": "Use lowercase letters and numbers, joined by single hyphens or underscores.",
         "signatoryName": "Enter the name to print.",
+        "tooLong": "Keep this to {max} characters or fewer.",
         "chain": "Give the chain 1 to 5 steps, with a role on every role step."
       },
       "ai": {
@@ -6085,8 +6093,7 @@
         "off": "Drafting with AI isn't switched on for your school. You can still write the wording yourself.",
         "budgetWarning": "The school is close to its AI usage limit for this month.",
         "replaceTitle": "Replace the wording?",
-        "replaceDescription": "The AI draft takes the place of the wording you have now and the record fields it uses. Your own manual fields stay.",
-        "replaceConfirm": "Replace"
+        "replaceDescription": "The AI draft takes the place of the wording you have now and the record fields it uses. Your own manual fields stay."
       }
     },
     "settings": {

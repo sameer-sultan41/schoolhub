@@ -276,8 +276,9 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **Code:** `apps/dashboard/src/features/certificates/` and `src/services/modules/certificates/`. The routes are `/certificates/templates`, `/certificates/templates/new`, `/certificates/templates/{id}` and `/certificates/settings`.
 - **The list** filters by status, category and subject, searches by name or code, and keeps all of it in the URL. A draft shows "Edit" to a holder of `certificates.template.update`; every other row shows "View".
 - **Only a draft can be edited.** Any other version is read-only and offers "Create new version". The code, category, subject and language are fixed once a template is created.
-- **A new template can start from a built-in one**, which fills the form. Nothing is saved until "Create draft".
-- **The wording is edited as HTML and never rendered in the browser.** "Preview" opens the PDF of the saved template, so with unsaved changes the button reads "Save to preview" and is disabled. Activation waits for a save too.
+- **A new template can start from a built-in one**, which fills the form. It asks first when something is already written. Nothing is saved until "Create draft".
+- **The wording is edited as HTML and never rendered in the browser.** "Preview" opens the PDF of the saved template, so with unsaved changes the button reads "Save to preview" and is disabled. Activating and deactivating a draft wait for a save too.
+- **A draft changed by someone else** is loaded into the form when nothing in it is unsaved. Otherwise the typed text stays, and a notice offers to load the changes. Saving instead replaces them.
 - **"Insert a merge field" writes at the cursor** and declares the field. It offers the record fields for the template's subject and the manual fields the template declares.
 - **A refusal shows on the field it names**, in the server's words. One that names no field on the form shows at the top.
 - **The approval chain is the school's default or the template's own.** "Their manager" is offered for staff templates only. A template switched to another subject keeps such a step, says why it can't be used, and can't be saved until it is changed.
@@ -285,7 +286,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **A role the viewer can't look up** keeps its place in the chain and says that its name can't be shown.
 - **"Draft with AI"** shows in an editable template to a holder of `certificates.template.create`. It fills the wording and adds the merge fields the draft uses, keeps the manual fields already declared, and saves nothing. It asks first when there is wording to replace. The wording is labelled "AI draft" until it is saved, so a person checks it. A failure leaves the wording and the instructions as they were.
 - **With AI drafting switched off**, the control disappears after the first refusal. The dashboard has no endpoint that tells it a feature flag, so it cannot know before then.
-- **Settings** hold the default approval chain and the dues rule for transfer certificates. The tab needs `school.settings.view`; saving needs `school.settings.update`, and without it the screen is read-only. "Their manager" is not offered, because the default chain also covers students. Only the setting that changed is sent.
+- **Settings** hold the default approval chain and the dues rule for transfer certificates. The tab needs `school.settings.view`; saving needs `school.settings.update`, and without it the screen is read-only. "Their manager" is not offered, because the default chain also covers students. Only the settings the user changed are sent, and a refetch updates the others.
 
 ### Drafts
 

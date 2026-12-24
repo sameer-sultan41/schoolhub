@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
 
 import {
@@ -80,6 +80,8 @@ describe("NewTemplate", () => {
     const user = await renderScreen(<NewTemplate />);
 
     await user.click(await screen.findByRole("button", { name: "Transfer certificate" }));
+    // Nothing was written yet, so there is nothing to ask about.
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Code" })).toHaveValue("leaving");
     expect(wording()).toHaveValue("<p>{{student.name}} has left {{school.name}}.</p>");
     await user.click(button("Create draft"));
@@ -91,6 +93,30 @@ describe("NewTemplate", () => {
       category: "transfer_certificate",
       one_per_session: true,
     });
+  });
+
+  it("asks before a built-in template replaces what was written", async () => {
+    const user = await renderScreen(<NewTemplate />);
+    const starter = await screen.findByRole("button", { name: "Transfer certificate" });
+    await fillIn(user);
+
+    await user.click(starter);
+    const asked = within(
+      await screen.findByRole("alertdialog", { name: "Replace what you have written?" }),
+    );
+    await user.click(asked.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+    expect(wording()).toHaveValue("<p>Of good conduct.</p>");
+
+    await user.click(starter);
+    const askedAgain = within(await screen.findByRole("alertdialog"));
+    await user.click(askedAgain.getByRole("button", { name: "Replace" }));
+    await waitFor(() => {
+      expect(wording()).toHaveValue("<p>{{student.name}} has left {{school.name}}.</p>");
+    });
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("still lets a template be written when the built-in ones can't be loaded", async () => {

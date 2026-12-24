@@ -284,23 +284,24 @@ describe("mergeFieldsWithDraft", () => {
 });
 
 describe("buildSettingsUpdate", () => {
-  const saved = certificateSettings({
-    default_approval_chain: [{ kind: "role", role_id: ROLE_ID }, { kind: "any" }],
-  });
-  const values = settingsToFormValues(saved);
+  const values = settingsToFormValues(
+    certificateSettings({
+      default_approval_chain: [{ kind: "role", role_id: ROLE_ID }, { kind: "any" }],
+    }),
+  );
 
   it("sends nothing when nothing changed", () => {
-    expect(buildSettingsUpdate(values, saved)).toEqual({});
+    expect(buildSettingsUpdate(values, values)).toEqual({});
   });
 
   it("sends only the setting that changed", () => {
-    expect(buildSettingsUpdate({ ...values, tc_requires_clear_dues: false }, saved)).toEqual({
+    expect(buildSettingsUpdate({ ...values, tc_requires_clear_dues: false }, values)).toEqual({
       tc_requires_clear_dues: false,
     });
     expect(
       buildSettingsUpdate(
         { ...values, default_approval_chain: [{ kind: "role", role_id: ROLE_ID }] },
-        saved,
+        values,
       ),
     ).toEqual({ default_approval_chain: [{ kind: "role", role_id: ROLE_ID }] });
   });

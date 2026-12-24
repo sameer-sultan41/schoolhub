@@ -123,7 +123,7 @@ describe("preview", () => {
     }
   });
 
-  it("isn't offered, nor is activation, while there are unsaved changes", async () => {
+  it("isn't offered, nor is activation or deactivation, while there are unsaved changes", async () => {
     const user = await openTemplate();
 
     await user.type(wording(), " ");
@@ -131,8 +131,9 @@ describe("preview", () => {
     expect(button("Save to preview")).toBeDisabled();
     expect(action("Preview")).not.toBeInTheDocument();
     expect(button("Activate")).toBeDisabled();
+    expect(button("Deactivate")).toBeDisabled();
     expect(
-      screen.getByText("Save your changes before you preview or activate this draft."),
+      screen.getByText("Save your changes before you preview, activate or deactivate this draft."),
     ).toBeInTheDocument();
   });
 
@@ -212,7 +213,7 @@ describe("activation", () => {
     expect(await dialog.findByText(/so nothing is replaced/)).toBeInTheDocument();
   });
 
-  it("can't be confirmed before the version in use is known", async () => {
+  it("can be cancelled but not confirmed before the version in use is known", async () => {
     fetchActiveVersion.mockReturnValue(new Promise(() => undefined));
     const user = await openTemplate();
 
@@ -220,6 +221,11 @@ describe("activation", () => {
 
     expect(dialog.getByText("Checking which version is in use…")).toBeInTheDocument();
     expect(dialog.getByRole("button", { name: /Activate/ })).toBeDisabled();
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+    expect(activateTemplate).not.toHaveBeenCalled();
   });
 
   it("still allows activation, saying what is unknown, when the check fails", async () => {

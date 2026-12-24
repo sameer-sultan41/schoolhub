@@ -1,9 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@schoolhub/ui";
 
+import type { CertificateTemplateStarter } from "@/services";
 import { applyStarter } from "@/services/modules/certificates/certificates-helper";
+import { ReplaceDialog } from "./replace-dialog";
 import type { TemplateForm } from "./template-form";
 import { useTemplateStarters } from "./use-template-options";
 
@@ -12,12 +15,21 @@ interface StarterPickerProps {
   onApplied: () => void;
 }
 
-/** The built-in templates a new one can start from; picking one fills the form in. */
+/** The built-in templates a new one can start from; picking one fills the form in,
+ * asking first when that would replace something. */
 export function StarterPicker({ form, onApplied }: StarterPickerProps) {
   const t = useTranslations("certificates.templates.starters");
   const starters = useTemplateStarters();
+  const [waiting, setWaiting] = useState<CertificateTemplateStarter | null>(null);
+  const { isDirty } = form.formState;
 
-  if (starters.isError) {
+  function apply(starter: CertificateTemplateStarter) {
+    // The empty form stays the comparison, so the filled-in one counts as changed.
+    form.reset(applyStarter(form.getValues(), starter), { keepDefaultValues: true });
+    onApplied();
+  }
+
+  if (starters.isError && !starters.data) {
     return (
       <p role="alert" className="text-sm text-destructive">
         {t("loadFailed")}
@@ -36,15 +48,25 @@ export function StarterPicker({ form, onApplied }: StarterPickerProps) {
             variant="outline"
             size="sm"
             onClick={() => {
-              // The empty form stays the comparison, so the filled-in one counts as changed.
-              form.reset(applyStarter(form.getValues(), starter), { keepDefaultValues: true });
-              onApplied();
+              if (isDirty) setWaiting(starter);
+              else apply(starter);
             }}
           >
             {starter.name}
           </Button>
         ))}
       </div>
+      <ReplaceDialog
+        open={waiting !== null}
+        title={t("replaceTitle")}
+        description={t("replaceDescription")}
+        onClose={() => {
+          setWaiting(null);
+        }}
+        onReplace={() => {
+          if (waiting) apply(waiting);
+        }}
+      />
     </div>
   );
 }

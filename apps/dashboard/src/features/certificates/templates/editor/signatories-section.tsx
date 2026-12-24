@@ -13,10 +13,7 @@ import {
   CERTIFICATE_NAME_SOURCES,
   CERTIFICATE_TEMPLATE_LIMITS,
 } from "@/services/modules/certificates/certificates-constant";
-import {
-  CERTIFICATE_SIGNATURE_MIME_TYPES,
-  CERTIFICATE_SIGNATURE_PURPOSE,
-} from "@/services/modules/files/files-constant";
+import { CERTIFICATE_SIGNATURE_PURPOSE } from "@/services/modules/files/files-constant";
 import { SectionError } from "./section-error";
 import type { TemplateSectionProps } from "./template-form";
 
@@ -26,7 +23,6 @@ const NEW_SIGNATORY = {
   name: "",
   signature_file_id: "",
 };
-const SIGNATURE_ACCEPT = CERTIFICATE_SIGNATURE_MIME_TYPES.join(",");
 /** The section unmounts with its form, so an upload it started always belongs to that form. */
 const uploadStillWanted = () => () => true;
 
@@ -156,7 +152,6 @@ function SignatoryRow({
                 fileIdField={`signatory_config.${index}.signature_file_id`}
                 fallbackName={title}
                 label={t("signatories.signature")}
-                accept={SIGNATURE_ACCEPT}
                 uploadPurpose={CERTIFICATE_SIGNATURE_PURPOSE}
                 onUploadStart={uploadStillWanted}
                 onUploadingChange={reportUploading}

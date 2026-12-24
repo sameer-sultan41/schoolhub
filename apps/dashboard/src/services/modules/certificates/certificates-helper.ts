@@ -286,16 +286,17 @@ export function settingsToFormValues(settings: CertificateSettings): Certificate
   };
 }
 
-/** Only what changed, so a save never writes back a setting somebody else has just changed. */
+/** Only what the user changed from the values the form was filled with, so a save never writes back
+ * a setting somebody else has just changed. */
 export function buildSettingsUpdate(
   values: CertificateSettingsFormValues,
-  saved: CertificateSettings,
+  filledWith: CertificateSettingsFormValues,
 ): CertificateSettingsUpdate {
   const chain = toChainBody(values.default_approval_chain);
-  const savedChain = toChainBody(chainToFormSteps(saved.default_approval_chain));
+  const filledChain = toChainBody(filledWith.default_approval_chain);
   return {
-    ...(JSON.stringify(chain) !== JSON.stringify(savedChain) && { default_approval_chain: chain }),
-    ...(values.tc_requires_clear_dues !== saved.tc_requires_clear_dues && {
+    ...(JSON.stringify(chain) !== JSON.stringify(filledChain) && { default_approval_chain: chain }),
+    ...(values.tc_requires_clear_dues !== filledWith.tc_requires_clear_dues && {
       tc_requires_clear_dues: values.tc_requires_clear_dues,
     }),
   };

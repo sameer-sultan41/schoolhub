@@ -28,7 +28,7 @@ interface TemplateHeaderProps {
 }
 
 /** The version's name, state and actions, each offered only to a holder of its permission key.
- * Preview and Activate act on the saved version, so both wait for unsaved changes to be saved. */
+ * All but a new version act on the saved draft, so they wait for unsaved changes to be saved. */
 export function TemplateHeader({
   template,
   currentUser,
@@ -67,6 +67,7 @@ export function TemplateHeader({
           {isInUse && hasPermission(currentUser, TEMPLATE_DELETE) && (
             <Button
               variant="outline-danger"
+              disabled={hasUnsavedChanges}
               onClick={() => {
                 setDialog("deactivate");
               }}

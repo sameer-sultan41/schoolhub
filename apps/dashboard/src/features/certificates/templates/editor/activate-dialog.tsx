@@ -57,8 +57,9 @@ export function ActivateDialog({ template, onClose, onActivated }: ActivateDialo
       title={t("title", { name: template.name, version: template.version })}
       description={replacementText()}
       confirmLabel={t("confirm")}
+      isPending={isPending}
       // The person must have been told what is replaced before they can confirm it.
-      isPending={isPending || current.isFetching}
+      isConfirmDisabled={current.isFetching}
       error={error ?? undefined}
       onConfirm={confirm}
     />

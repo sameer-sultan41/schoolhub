@@ -6,8 +6,8 @@ import { Alert, Button, Label, Textarea } from "@schoolhub/ui";
 import { Sparkles } from "lucide-react";
 
 import { AiLabel } from "@/components/ai-label";
-import { ResponsiveAlertDialog } from "@/components/responsive-alert-dialog";
 import { CERTIFICATE_AI_INSTRUCTIONS_MAX } from "@/services/modules/certificates/certificates-constant";
+import { ReplaceDialog } from "./replace-dialog";
 import type { TemplateForm } from "./template-form";
 import type { AiDraft } from "./use-ai-draft";
 
@@ -75,15 +75,14 @@ export function AiDraftPanel({ form, aiDraft }: { form: TemplateForm; aiDraft: A
         )}
         {aiDraft.budgetWarning && <Alert variant="warning">{t("budgetWarning")}</Alert>}
       </div>
-      <ResponsiveAlertDialog
+      <ReplaceDialog
         open={isConfirming}
-        onOpenChange={setIsConfirming}
         title={t("replaceTitle")}
         description={t("replaceDescription")}
-        confirmLabel={t("replaceConfirm")}
-        isPending={false}
-        onConfirm={() => {
+        onClose={() => {
           setIsConfirming(false);
+        }}
+        onReplace={() => {
           void aiDraft.draft(request);
         }}
       />

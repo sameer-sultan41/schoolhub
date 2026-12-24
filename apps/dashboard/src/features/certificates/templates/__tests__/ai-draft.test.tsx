@@ -222,8 +222,12 @@ describe("drafting a certificate with AI", () => {
     await askForDraft(user);
     await screen.findByText("AI draft");
     await user.click(await screen.findByRole("button", { name: "Transfer certificate" }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    await user.click(dialog.getByRole("button", { name: "Replace" }));
 
-    expect(screen.queryByText("AI draft")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText("AI draft")).not.toBeInTheDocument();
+    });
     expect(createTemplate).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
@@ -36,6 +36,7 @@ export function useTemplateForm({ template, catalogue, onSaved }: TemplateFormOp
     () =>
       createCertificateTemplateFormSchema({
         required: tCommon("requiredField"),
+        tooLong: (max) => t("validation.tooLong", { max }),
         code: t("validation.code"),
         signatoryName: t("validation.signatoryName"),
         chain: (problem, { allowReportsTo }) => {
@@ -49,6 +50,15 @@ export function useTemplateForm({ template, catalogue, onSaved }: TemplateFormOp
     resolver: zodResolver(schema),
     defaultValues: templateToFormValues(template),
   });
+  const { reset } = form;
+  const [filledAt, setFilledAt] = useState(template?.updated_at);
+  const fill = useCallback(
+    (source: CertificateTemplate) => {
+      reset(templateToFormValues(source));
+      setFilledAt(source.updated_at);
+    },
+    [reset],
+  );
 
   const submit = useFormDialogSubmit({
     form,
@@ -66,11 +76,18 @@ export function useTemplateForm({ template, catalogue, onSaved }: TemplateFormOp
     },
     knownFields: () => visibleTemplateFields(form.getValues()),
     onSuccess: (saved) => {
-      form.reset(templateToFormValues(saved));
+      fill(saved);
       onSaved(saved);
     },
     fallbackMessage: tCommon("submitFailed"),
   });
 
-  return { form, ...submit };
+  return {
+    form,
+    /** The `updated_at` of the template the form was last filled from. */
+    filledAt,
+    /** Replaces what the form holds with `source`. */
+    fill,
+    ...submit,
+  };
 }

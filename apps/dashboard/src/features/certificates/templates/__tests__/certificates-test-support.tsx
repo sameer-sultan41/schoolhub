@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { ApiError } from "@schoolhub/api-client";
 import type { PermissionKey } from "@schoolhub/types";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { Services, type CertificateTemplate } from "@/services";
@@ -76,16 +76,28 @@ export function stubCertificates(url: string) {
   fetchApproverRoles.mockResolvedValue([{ id: ROLE_ID, name: "Principal" }]);
 }
 
-/** Renders `ui` and waits for the viewer's permissions. */
-export async function renderScreen(ui: ReactElement) {
-  renderWithClient(
+/** Renders `ui` and waits for the viewer's permissions. `refetchAll` reads everything again, as a
+ * reconnect does, and lets the results reach the screen. */
+export async function openScreen(ui: ReactElement) {
+  const { queryClient } = renderWithClient(
     <>
       <UserLoaded />
       {ui}
     </>,
   );
   await screen.findByText(USER_LOADED);
-  return userEvent.setup();
+  const refetchAll = () =>
+    act(async () => {
+      await queryClient.invalidateQueries();
+      // TanStack Query hands results to React on a zero timeout.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  return { user: userEvent.setup(), refetchAll };
+}
+
+/** `openScreen` for a test that never refetches. */
+export async function renderScreen(ui: ReactElement) {
+  return (await openScreen(ui)).user;
 }
 
 /** Opens a template's own page and waits for its form. */

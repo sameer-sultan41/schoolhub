@@ -43,7 +43,8 @@ export function NewTemplate() {
     router.push(certificateTemplatePath(created.id));
   }
 
-  if (userQuery.isError) {
+  // A failed background refetch must not unmount a form being edited.
+  if (userQuery.isError && !userQuery.data) {
     return (
       <LoadErrorCard
         message={tCommon("permissionsLoadFailed")}

@@ -48,6 +48,8 @@ export interface ResponsiveAlertDialogProps {
   confirmLabel: string;
   onConfirm: () => void;
   isPending: boolean;
+  /** Holds back the confirm alone, while something it depends on loads; Cancel stays usable. */
+  isConfirmDisabled?: boolean;
   /** A server error to show inline, without closing the dialog — e.g. a 422
    * segregation-of-duties rejection on a transfer decision. */
   error?: string;
@@ -68,6 +70,7 @@ export function ResponsiveAlertDialog({
   confirmLabel,
   onConfirm,
   isPending,
+  isConfirmDisabled = false,
   error,
   variant,
   children,
@@ -95,7 +98,7 @@ export function ResponsiveAlertDialog({
             <AlertDialogCancel disabled={isPending}>{tCommon("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant={variant}
-              disabled={isPending}
+              disabled={isPending || isConfirmDisabled}
               onClick={(event) => {
                 event.preventDefault();
                 onConfirm();
@@ -128,7 +131,7 @@ export function ResponsiveAlertDialog({
           >
             {tCommon("cancel")}
           </Button>
-          <Button variant={variant} disabled={isPending} onClick={onConfirm}>
+          <Button variant={variant} disabled={isPending || isConfirmDisabled} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </DrawerFooter>

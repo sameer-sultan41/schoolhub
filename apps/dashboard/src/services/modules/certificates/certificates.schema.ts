@@ -30,17 +30,11 @@ import type {
 /** The messages the template form shows, by the form's own keys. */
 export interface CertificateTemplateFormMessages {
   required: string;
+  tooLong: (max: number) => string;
   code: string;
   signatoryName: string;
   chain: (problem: ChainProblem, rules: Required<ChainRules>) => string;
 }
-
-const mergeFieldSchema = z.object({
-  key: z.string(),
-  label: z.string().trim().max(LIMITS.label),
-  required: z.boolean(),
-  requester_may_fill: z.boolean(),
-});
 
 /** Whether a template about `subject` may name "their manager": only a staff member has one. */
 export function chainAllowsReportsTo(subject: CertificateSubjectType): boolean {
@@ -57,13 +51,22 @@ export function templateNeedsApproval(values: {
 
 /** The template form, with the API's field names; "" stands for no signature file. */
 export function createCertificateTemplateFormSchema(messages: CertificateTemplateFormMessages) {
+  /** Text of at most `max` characters, trimmed. */
+  const text = (max: number) => z.string().trim().max(max, messages.tooLong(max));
+
+  const mergeFieldSchema = z.object({
+    key: z.string(),
+    label: text(LIMITS.label),
+    required: z.boolean(),
+    requester_may_fill: z.boolean(),
+  });
   const signatorySchema = z
     .object({
-      title: z.string().trim().min(1, messages.required).max(LIMITS.label),
+      title: text(LIMITS.label).min(1, messages.required),
       name_source: z.enum(
         CERTIFICATE_NAME_SOURCES as [CertificateNameSource, ...CertificateNameSource[]],
       ),
-      name: z.string().trim().max(LIMITS.signatoryName),
+      name: text(LIMITS.signatoryName),
       signature_file_id: z.string(),
     })
     .refine((signatory) => signatory.name_source !== "fixed" || signatory.name !== "", {
@@ -73,12 +76,9 @@ export function createCertificateTemplateFormSchema(messages: CertificateTemplat
 
   return z
     .object({
-      name: z.string().trim().min(1, messages.required).max(LIMITS.name),
-      code: z
-        .string()
-        .trim()
+      name: text(LIMITS.name).min(1, messages.required),
+      code: text(LIMITS.code)
         .min(1, messages.required)
-        .max(LIMITS.code)
         .regex(Regex.CERTIFICATE_CODE, messages.code),
       locale: z.string(),
       category: z.enum(CERTIFICATE_CATEGORIES as [CertificateCategory, ...CertificateCategory[]]),
@@ -87,7 +87,7 @@ export function createCertificateTemplateFormSchema(messages: CertificateTemplat
       ),
       body_html: z
         .string()
-        .max(LIMITS.body)
+        .max(LIMITS.body, messages.tooLong(LIMITS.body))
         .refine((body) => body.trim() !== "", messages.required),
       merge_fields: z.array(mergeFieldSchema),
       paper_size: z.enum(
@@ -99,8 +99,8 @@ export function createCertificateTemplateFormSchema(messages: CertificateTemplat
       header_config: z.object({
         show_logo: z.boolean(),
         show_school_name: z.boolean(),
-        title: z.string().trim().max(LIMITS.headerTitle),
-        subtitle: z.string().trim().max(LIMITS.headerSubtitle),
+        title: text(LIMITS.headerTitle),
+        subtitle: text(LIMITS.headerSubtitle),
         align: z.enum(
           CERTIFICATE_HEADER_ALIGNS as [CertificateHeaderAlign, ...CertificateHeaderAlign[]],
         ),
@@ -111,7 +111,7 @@ export function createCertificateTemplateFormSchema(messages: CertificateTemplat
       approval_chain: z.array(chainStepFormSchema),
       one_per_session: z.boolean(),
       requestable_in_portal: z.boolean(),
-      serial_format: z.string().trim().max(LIMITS.serialFormat),
+      serial_format: text(LIMITS.serialFormat),
     })
     .superRefine((values, context) => {
       values.merge_fields.forEach((field, index) => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
@@ -93,7 +93,7 @@ interface SettingsFormBodyProps {
   currentUser: AuthenticatedUser | undefined;
 }
 
-/** Mounted once the settings are known, so the form always starts from them. */
+/** Mounted once the settings are known. A refetch fills in the fields the user hasn't changed. */
 function SettingsFormBody({ settings, currentUser }: SettingsFormBodyProps) {
   const t = useTranslations("certificates.settings");
   const tTemplates = useTranslations("certificates.templates");
@@ -113,17 +113,22 @@ function SettingsFormBody({ settings, currentUser }: SettingsFormBodyProps) {
       }),
     [tTemplates, tChain],
   );
+  const filledWith = useMemo(() => settingsToFormValues(settings), [settings]);
   const form = useForm<CertificateSettingsFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: settingsToFormValues(settings),
+    defaultValues: filledWith,
   });
+  const { reset } = form;
+  useEffect(() => {
+    reset(filledWith, { keepDirtyValues: true });
+  }, [reset, filledWith]);
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: async (values: CertificateSettingsFormValues) => {
       try {
         return await Services.certificates.updateCertificateSettings(
-          buildSettingsUpdate(values, settings),
+          buildSettingsUpdate(values, filledWith),
         );
       } catch (error) {
         throw foldNestedFieldErrors(error);
@@ -132,7 +137,7 @@ function SettingsFormBody({ settings, currentUser }: SettingsFormBodyProps) {
     knownFields: CERTIFICATE_SETTINGS_ERROR_FIELDS,
     onSuccess: (saved) => {
       queryClient.setQueryData(settingsQueryKey, saved);
-      form.reset(settingsToFormValues(saved));
+      reset(settingsToFormValues(saved));
       toast.success(t("saved"));
     },
     fallbackMessage: tCommon("submitFailed"),

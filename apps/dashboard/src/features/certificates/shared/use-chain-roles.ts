@@ -29,7 +29,7 @@ export function useChainRoles(currentUser: AuthenticatedUser | undefined) {
   });
   return {
     roles: roles.data ?? [],
-    rolesUnavailable: roles.isError,
+    rolesUnavailable: roles.isError && !roles.data,
     rolesHidden: !canRead,
   };
 }
