@@ -22,7 +22,8 @@ export function createReturnFormSchema(messages: ReturnFormMessages, today: stri
       .refine((value) => today === undefined || value <= today, messages.future),
     condition: z
       .union([z.enum(RETURN_CONDITIONS), z.literal("")])
-      .refine((value) => value !== "", messages.required),
+      // `: boolean` stops an inferred type guard from taking "" out of the form's values.
+      .refine((value): boolean => value !== "", messages.required),
   });
 }
 
