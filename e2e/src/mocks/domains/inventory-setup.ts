@@ -148,10 +148,16 @@ export function inventorySetupModule(options: InventorySetupOptions = {}): MockM
   };
 }
 
-/** The same screens' reads as the API answers a viewer without the view keys. */
+/** Every inventory section's read but "My items", as the API answers a viewer without the view keys. */
 export function inventoryForbiddenModule(): MockModule {
   return (api) => {
-    for (const path of ["/suppliers", "/asset-categories", "/inventory/settings"]) {
+    for (const path of [
+      "/assets",
+      "/asset-maintenance",
+      "/suppliers",
+      "/asset-categories",
+      "/inventory/settings",
+    ]) {
       api.get(path, () => fail(403, "You do not have permission to perform this action."));
     }
   };

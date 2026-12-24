@@ -220,7 +220,6 @@ describe("completing the work", () => {
   it("refuses a future day, and a next due date that is not after it", async () => {
     const { user } = await renderDialog();
     fireEvent.change(screen.getByLabelText("Done on"), { target: { value: "2099-01-01" } });
-    fireEvent.change(screen.getByLabelText("Next due"), { target: { value: "" } });
     await user.click(complete());
     expect(await screen.findByText("This date is in the future.")).toBeInTheDocument();
 

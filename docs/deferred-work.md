@@ -2932,6 +2932,10 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   them. It needs library's clearance registry (`apps/staff_management/exit_hooks.py`) on `main`, and
   ships in the first inventory PR opened after that.
 - **More than one document per asset.** An asset holds one photo.
+- **Who reported a fault.** The maintenance API returns the reporter's id and no name, so the screen
+  shows the description alone.
+- **The supplier while completing maintenance.** `:complete` takes no supplier. The keeper sets it with
+  "Edit" first, because finance gets the expense in the supplier's name.
 - **Outgoing webhooks for inventory events.** `inventory.stock.low`, `inventory.po-decision` and
   `inventory.asset.assigned` will be sent as notifications only.
 - **The academic calendar in the reorder insight.** `AI-INV-01` uses movement history alone.

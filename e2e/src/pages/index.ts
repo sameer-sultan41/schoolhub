@@ -49,6 +49,8 @@ export * from "./dashboard/hr/reports.page";
 export * from "./dashboard/inventory/asset.page";
 export * from "./dashboard/inventory/assets.page";
 export * from "./dashboard/inventory/categories.page";
+export * from "./dashboard/inventory/maintenance.page";
+export * from "./dashboard/inventory/my-items.page";
 export * from "./dashboard/inventory/settings.page";
 export * from "./dashboard/inventory/suppliers.page";
 export * from "./dashboard/website/website-content.page";

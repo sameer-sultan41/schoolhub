@@ -518,9 +518,12 @@ shows the API's refusal.
 | ----- | ------ |
 | `/inventory/assets` | The register: server paged, sorted and searched, with status, category, campus, supplier, holder and "needs details" filters kept in the URL. Add, edit, assign, import, bulk assign and print labels |
 | `/inventory/assets/[id]` | One asset: its facts, purchase, custody history and repairs, and its actions |
+| `/inventory/maintenance` | The maintenance records: server paged, sorted and searched, with status, type, campus, supplier, asset and "next due before" filters kept in the URL. Schedule maintenance |
+| `/inventory/maintenance/[id]` | One record: the work, the reported fault, the cost and what finance did with it, and its actions |
 | `/inventory/suppliers` | Server-paged list with search, status and tag filters kept in the URL. Add, edit, deactivate and reactivate; no delete |
 | `/inventory/categories` | The category tree. Add, add under, rename, move and set the yearly rate. The parent picker leaves out the category and everything under it |
 | `/inventory/settings` | Number patterns, auto-approve limit, approval tiers, stock request approval, default expense category |
+| `/inventory/my-items` | What the signed-in staff member holds, and "Report a fault". The only section a teacher has |
 
 - **Asset actions** show only to their key and only from a status that allows them. Assign needs
   `in_store`. Return needs an active assignment, so an asset under repair can still be returned.
@@ -537,6 +540,22 @@ shows the API's refusal.
   and saving sends only what the user changed. The campus is locked unless the asset is in store.
 - **Import** lists what goes in each column, then the created count and each refused row with its
   line, field and issue. Rows already created stay, and the dialog says so.
+- **Maintenance actions** show only to `inventory.maintenance.update` and only from a status that
+  allows them: start from `scheduled`, complete from `in_progress`, cancel from either, post expense
+  from `completed` with a cost and no live expense. A canceled record cannot be edited. The asset's
+  page links to its records and offers "Schedule maintenance", unless the asset is lost or disposed.
+- **Completing** asks for the day it was done (today in the school's time zone, not later), the next
+  due date (after it) and the cost. A category is required when the cost is above zero and the
+  settings have no default. The screen checks that only when the user can read finance's categories;
+  otherwise it says which category is used, and the API's refusal shows in the dialog.
+- **The cost in finance** shows as text with what it means: waiting for finance, approved, paid,
+  rejected or reversed. While finance has it, the cost fields, the supplier and the day it was done
+  are read-only. After a rejection or reversal they can be changed and sent again.
+- **With fees and finance off** the work still completes. The screen says the cost was kept and can be
+  sent later with "Post expense".
+- **My items** shows the tag, the name, the two dates and "In repair" while a repair is open. A fault
+  can be reported on an item with no open repair. It shows no cost, supplier or keeper.
+- **A reported fault** shows its description but not who reported it: the API gives only an id.
 - **A list the user cannot read** (staff, rooms, suppliers) is replaced by a sentence.
 - **Edits send only what changed.** The settings form compares with what it was opened with, so it
   does not undo a change another user saved in the meantime.
@@ -564,7 +583,7 @@ shows the API's refusal.
 | D | Stock items, movements, adjustments, requests, audits | Built, not merged |
 | E | Purchase orders, receipts, invoices | Built, not merged |
 | F | Reports and insights | Built, not merged |
-| G | Dashboard: asset register, suppliers, asset categories, settings | In progress |
+| G | Dashboard: asset register, maintenance, my items, suppliers, asset categories, settings | In progress |
 | H–I | Remaining dashboard screens | Planned |
 
 The staff exit check ships in the first inventory PR opened after library's clearance registry

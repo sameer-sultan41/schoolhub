@@ -155,9 +155,9 @@ test.describe("inventory set-up", () => {
   });
 });
 
-test.describe("inventory for a teacher", () => {
+test.describe("inventory for a user with no section", () => {
   test.use({
-    // A teacher's own inventory key opens none of the set-up screens.
+    // An inventory key that opens no screen yet.
     authUser: buildUser({
       permissions: [...SCHOOL_ADMIN_PERMISSIONS, "inventory.stock-request.create"],
     }),
