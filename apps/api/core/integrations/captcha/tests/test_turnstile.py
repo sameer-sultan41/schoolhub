@@ -194,6 +194,15 @@ class FakeCaptchaVerifierTests(SimpleTestCase):
         self.assertEqual(token, "pass:admissions-apply@school.test")
         self._require(token)
 
+    def test_a_single_use_token_redeems_for_one_idempotency_key(self) -> None:
+        token = fake_captcha_token("admissions-apply", "school.test", single_use=str(uuid.uuid4()))
+
+        self._require(token)
+        self._require(token)
+
+        with self.assertRaises(CaptchaFailed):
+            self._require(token, idempotency_key=uuid.uuid4())
+
     def test_the_fake_runs_the_same_scope_checks_as_a_real_provider(self) -> None:
         for token in (
             fake_captcha_token("admissions-apply", "evil.test"),

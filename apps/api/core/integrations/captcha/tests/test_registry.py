@@ -33,16 +33,17 @@ class IdempotencyKeyTests(SimpleTestCase):
     def test_captcha_idempotency_key_is_stable_uuid5(self) -> None:
         tenant = uuid.UUID("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")
 
-        key = captcha_idempotency_key(tenant_id=tenant, client_key="client-key-1")
+        def derive(**overrides: object) -> uuid.UUID:
+            parts = {"tenant_id": tenant, "client_key": "client-key-1", "fingerprint": "body-1"}
+            return captcha_idempotency_key(**(parts | overrides))  # type: ignore[arg-type]
 
-        self.assertEqual(key, uuid.uuid5(tenant, "client-key-1"))
-        self.assertEqual(key, captcha_idempotency_key(tenant_id=tenant, client_key="client-key-1"))
-        self.assertNotEqual(
-            key, captcha_idempotency_key(tenant_id=tenant, client_key="client-key-2")
-        )
-        self.assertNotEqual(
-            key, captcha_idempotency_key(tenant_id=uuid.uuid4(), client_key="client-key-1")
-        )
+        key = derive()
+
+        self.assertEqual(key, uuid.uuid5(tenant, "client-key-1:body-1"))
+        self.assertEqual(key, derive())
+        self.assertNotEqual(key, derive(client_key="client-key-2"))
+        self.assertNotEqual(key, derive(fingerprint="body-2"))
+        self.assertNotEqual(key, derive(tenant_id=uuid.uuid4()))
 
 
 class ProdSettingsTests(SimpleTestCase):

@@ -130,6 +130,27 @@ class PublicEnquiryCreateTests(PublicAdmissionsCase):
         self.assertEqual((row.email, row.child_name, row.message), ("", "", ""))
         self.assertIsNone(row.admission_campaign_id)
 
+    def test_a_spent_captcha_token_cannot_submit_a_second_body(self) -> None:
+        token = fake_captcha_token(ENQUIRY_ACTION, f"greenfield.{PLATFORM}", single_use="one")
+        first = self.post_enquiry(captcha=token, key="shared")
+        self.forget_idempotency_records()
+
+        second = self.post_enquiry(self.body(message="Another"), captcha=token, key="shared")
+
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 400)
+        self.assertEqual(second.json()["error"]["code"], "captcha_failed")
+        self.assertEqual(self.stored(), 1)
+
+    def test_a_concurrent_retry_of_the_same_body_passes_the_captcha_again(self) -> None:
+        token = fake_captcha_token(ENQUIRY_ACTION, f"greenfield.{PLATFORM}", single_use="one")
+        first = self.post_enquiry(captcha=token, key="shared")
+        self.forget_idempotency_records()
+
+        second = self.post_enquiry(captcha=token, key="shared")
+
+        self.assertEqual((first.status_code, second.status_code), (201, 201))
+
     def test_enquiry_requires_captcha(self) -> None:
         cases = {
             "missing": None,
