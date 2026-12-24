@@ -28,6 +28,9 @@
 13. A service that must never run twice has `deployment_maximum_percent` ≤ 100 in code, with a test (L95).
 14. No `AnyOf` you add or plan lists a `.view` key; a wider reader is widened in `get_queryset` (L136).
 15. Every attach checks who uploaded the file, or its purpose is private to the record kind (L142).
+16. Every notice recipient passes the reader's scope check, and every sweep notice dedupes on (event, source) (L143, L144).
+17. Every aggregate a scoped reader gets covers only rows it may read, and a flag-gated endpoint checks its flag before any data read (L145, L146).
+18. Every "fails when" line names a mutation the test catches, re-read against the test's own setup (L147).
 16. Every `useQuery` whose request carries a filter names that filter in its key (L149).
 17. A "my X" screen sends `mine=true` when its endpoint returns more than the caller's own rows (L150).
 
@@ -290,6 +293,12 @@
   a parent (a grid, a batch) scopes the ids, not only the parent, and a gate that passes
   `campus` must be followed by a per-row campus check. Test it with a mixed user: the key on
   campus A, an unrelated or action key at `all`, and a campus-B row.
+- **Mistake (again, hr-leave PR C).** The staff-history report and its export resolved the
+  subject under `hr.report.view` alone, so a reader without `hr.staff-history.view` or
+  `staff.staff.view` got the timeline `GET /staff/{id}/history` refused (fixed in `96c602e5`).
+- **Check (second read paths).** Every second read path of a record (a report, an export, an
+  AI context) resolves its subject through the endpoint's own `readable_*` helper
+  (`staff_history.services.readable_staff`), never a narrower query of its own.
 
 ### L37. Read `captured_queries` before the next request
 
@@ -779,11 +788,65 @@
 - **Mistake.** `PATCH /hr-settings` refused `hr_staff` a leave year change when `"leave_year" in request.data`. A form body (`leave_year.basis=fiscal`) has no such key, but DRF's nested serializer still parses it, so the check was skipped (hr-leave PR A review, fixed in `d0240f5d`). Security-relevant.
 - **Check.** Decide a field-level permission after `is_valid()`, on `validated_data`, and only when the value actually changes. Pin `parser_classes = [JSONParser]` on a route that has no use for form bodies. Test it with a form-encoded body.
 
-### L142. A file field checks who uploaded it unless the purpose is private to the filer
+### L142. A file field checks who uploaded it unless the purpose is private to the record kind
 
 - **Mistake.** Staff leave attachments shared `attendance.leave-attachment` with student leave. The student submit path calls `assert_file_usable(uploaded_by=None)` for any non-portal caller, so a staff document of that purpose could be attached to a student request and read through it (hr-leave PR B final review, finding 1). `uploaded_by=None` accepts anyone's upload: it fails open.
 - **Check.** Pass `uploaded_by` on every attach unless every file of the purpose is one the caller may read anyway. Give each record kind whose readers differ its own upload purpose, and filter the download on that purpose. Test that a file of the other purpose is a 422 on the field.
 
+### L143. A beat sweep's notice dedupes on (event, source) before sending
+
+- **Mistake.** The escalation sweep sent `hr.leave-escalation` every time it ran on a due day,
+  so a redelivered or re-run beat repeated the notice (hr-leave PR C, task C1, fixed in
+  `a3fa964a`). Celery beat delivers at least once; a sweep is not run exactly once a day.
+- **Check.** Before a sweep sends, it skips any (event key, source record) already notified:
+  the step and the wait for an escalation, the request for a coverage notice. Test it by
+  running the sweep twice for the same day and expecting the second to send 0.
+
+### L144. Notice recipients pass the same scope check as the reader
+
+- **Mistake.** The escalation and coverage sweeps sent to every `hr_staff` or `school_admin`
+  role holder in the school, so HR scoped to campus A was told about campus-B staff leave it
+  could not open (hr-leave PR C final review, items 1 and 2).
+- **Check.** Pick notice recipients by the permission key that reads the record, filtered by
+  the same scope check the reader passes (`holders_of_permission` plus
+  `scope_reaches_campus`, as `leave_requests.services.hr_recipients`), never by role slug.
+  Test that a campus-A-scoped holder is not told about a campus-B record and an `all` holder is.
+
+### L145. An aggregate a scoped reader sees covers only rows that reader can read
+
+- **Mistake.** The AI-HRL-01 lateness rule put the department's peer mean and standard
+  deviation in each anomaly's evidence, so a campus-scoped `hr.report.view` holder read
+  statistics computed over colleagues on campuses it cannot open (hr-leave PR D, task D2).
+- **Check.** An aggregate or evidence field returned to a scoped reader is computed only over
+  rows that reader can read, or reveals no peer statistic at all. Test the response of a
+  campus-scoped reader for the absence of every peer figure.
+
+### L146. A feature-gated endpoint checks its flag before any data read
+
+- **Mistake.** `POST /hr-reports/{kind}:summarize` built the report rows before the AI
+  gateway checked `ai.hr-report-summaries`, so a school with the feature off still paid for
+  a full report read (hr-leave PR D, task D1, fixed in `d4dc0ee7`).
+- **Check.** Read the flag (and `ai.gateway` for an AI feature, through
+  `features.detector_enabled`) first, in the same transaction, and skip every query when it
+  is off. Test it by asserting the row builder is not called with the flag off.
+
+### L147. A "fails when" line names a mutation its test actually catches
+
+- **Mistake.** The task-D1 report listed "fails when" lines that did not hold: the named
+  change would still have passed the test, given that test's own setup (hr-leave PR D, D1
+  review).
+- **Check.** For each line, re-read the test's setup and assertions and confirm the named
+  mutation changes an asserted value. If it would not, change the test or drop the line;
+  never write one from the test's name alone.
+
+### L148. An AI ranking uses only the outcome its narrative describes
+
+- **Mistake.** The leave-register summary ranked people by every requested day, rejected and
+  cancelled included, so the model was told someone who asked and was refused "took" the most
+  leave (hr-leave PR D, task D1, fixed in `d4dc0ee7`).
+- **Check.** The column a summary ranks or cuts by counts only the outcome the narrative
+  names (approved leave for "leave taken"). Test with a long rejected request and a short
+  approved one, and expect the approved one first.
 ### L149. A list read with a narrowing filter carries the filter in its query key
 
 - **Mistake.** `balance-cards.tsx` fetched `/leave-balances` with `{ mine: true }` under `queryKeys.list("leave-balances", "list")`, the key an unfiltered balances list would use, so HR's list and My leave would have shared one cache entry (hr-leave PR E review; fixed in `9dba583d`).

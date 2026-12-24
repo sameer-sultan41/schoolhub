@@ -21,17 +21,16 @@ Every figure reaches the model as a named fact, and the model must cite it as
 
 from __future__ import annotations
 
-import datetime
-import heapq
-from dataclasses import dataclass, field
-from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 
 from apps.fees_finance import reports
 from core.ai import grounding
+from core.ai.context import MAX_TABLE_ROWS as MAX_TABLE_ROWS
+from core.ai.context import SummaryContext, report_context
+from core.ai.context import SummaryFacts as SummaryFacts
+from core.ai.context import downsample as downsample
 from core.ai.evals import EvalCase, EvalSuite, eval_suites
-from core.ai.grounding import GroundingContext
 from core.ai.redaction import Pseudonymizer
 from core.ai.registry import AIFeature, registry
 
@@ -39,9 +38,6 @@ FEATURE_KEY = "fees.report-summary"
 FEATURE_FLAG = "ai.fee-report-summary"
 PROMPT_VERSION = "fees.report-summary@1"
 PROMPT_PATH = Path(__file__).parent / "prompts" / "report_summary_v1.txt"
-
-#: The table a prompt carries is cut to this many rows; the facts always span every row.
-MAX_TABLE_ROWS = 50
 
 #: Kinds no summary is offered for. A student ledger is one family's statement.
 REFUSED_KINDS = frozenset({"student-ledger"})
@@ -125,111 +121,16 @@ KIND_TITLES = {
 }
 
 
-@dataclass
-class SummaryFacts:
-    """What one report contributes to a summary.
-
-    ``facts`` are the headline figures over the whole scoped set; ``table`` holds at
-    most ``MAX_TABLE_ROWS`` rows. ``input_ref`` is a hash of both, for the audit row.
-    """
-
-    facts: dict[str, str]
-    table: list[dict[str, str]]
-    input_ref: str
-    is_empty: bool = False
-    pseudonymizer: Pseudonymizer = field(default_factory=Pseudonymizer)
-
-
-@dataclass(frozen=True)
-class SummaryContext:
-    user_prompt: str
-    grounding: GroundingContext
-
-
-def _neutralise(value: str) -> str:
-    """Record text cannot close the fence or start a new line of instructions."""
-    cleaned = " ".join(value.split()).replace("<", "‹").replace(">", "›").replace('"', "'")
-    return cleaned.replace("{{", "{ {").replace("}}", "} }")[:80]
-
-
-def _years(facts: dict[str, str]) -> frozenset[str]:
-    """The years the period covers, quotable as written ("in 2026")."""
-    try:
-        start = datetime.date.fromisoformat(facts["period_start"]).year
-        end = datetime.date.fromisoformat(facts["period_end"]).year
-    except KeyError, ValueError:
-        return frozenset()
-    if end - start > 10:
-        return frozenset()
-    return frozenset(str(year) for year in range(start, end + 1))
-
-
-def _size(value: str) -> Decimal:
-    """A row's magnitude for downsampling: the number in a money string, else 0."""
-    digits = "".join(ch for ch in value if ch.isdigit() or ch in ".-")
-    try:
-        return abs(Decimal(digits))
-    except InvalidOperation:
-        return Decimal(0)
-
-
-def downsample(rows: list[dict[str, str]], *, size_key: str) -> list[dict[str, str]]:
-    """At most ``MAX_TABLE_ROWS`` rows, in their original order: the first, the last,
-    and the largest by ``size_key`` in between."""
-    if len(rows) <= MAX_TABLE_ROWS:
-        return rows
-    middle = range(1, len(rows) - 1)
-    largest = heapq.nlargest(MAX_TABLE_ROWS - 2, middle, key=lambda i: _size(rows[i][size_key]))
-    keep = sorted({0, len(rows) - 1, *largest})
-    return [rows[i] for i in keep]
-
-
 def build_summary_context(*, kind: str, summary: SummaryFacts) -> SummaryContext:
     """The prompt and grounding for one report, keeping only what the allowlist names."""
-    allowed = CONTEXT_ALLOWLIST[kind]
-    facts = {key: value for key, value in summary.facts.items() if key in allowed}
-    labels: set[str] = set(_years(facts))
-    if kind == "outstanding-aging":
-        labels |= AGING_LABELS
-
-    row_lines: list[str] = []
-    for number, row in enumerate(summary.table, start=1):
-        parts: list[str] = []
-        for column in sorted(row):
-            if column not in allowed:
-                continue
-            if column in LABEL_COLUMNS:
-                # Account and category names are text a school typed: neutralised, only
-                # ever inside the fence, and never a source of quotable digits (only
-                # aliases, bucket names and the period's years are).
-                parts.append(f'{column} "{_neutralise(row[column])}"')
-            else:
-                key = f"row_{number}_{column}"
-                facts[key] = row[column]
-                parts.append(f"{column} {{{{fact:{key}}}}}")
-        row_lines.append(f"- row {number}: " + "; ".join(parts))
-
-    fact_lines = [f"- {key} = {value}" for key, value in sorted(facts.items())]
-    body = [
-        f"report: {KIND_TITLES[kind]}",
-        "facts (cite each as {{fact:<key>}}):",
-        *fact_lines,
-    ]
-    if row_lines:
-        body += ["rows:", *row_lines]
-    prompt = "\n".join(
-        [
-            "Summarise this finance report for the school's staff.",
-            "<report_data>",
-            *body,
-            "</report_data>",
-        ]
-    )
-    return SummaryContext(
-        user_prompt=prompt,
-        grounding=GroundingContext(
-            facts=facts, allowed_labels=frozenset(labels) | summary.pseudonymizer.aliases
-        ),
+    labels = AGING_LABELS if kind == "outstanding-aging" else frozenset()
+    return report_context(
+        instruction="Summarise this finance report for the school's staff.",
+        title=KIND_TITLES[kind],
+        summary=summary,
+        allowed=CONTEXT_ALLOWLIST[kind],
+        label_columns=LABEL_COLUMNS,
+        extra_labels=labels,
     )
 
 

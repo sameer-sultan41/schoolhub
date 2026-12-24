@@ -525,6 +525,11 @@ either this file or `project-status.md`.
     `ai-evals:write-baseline` label) still fails without the key. So a green `ai-evals` check
     proves nothing about quality until the key is set and the baseline is committed, and the
     go-live item above is what closes this.
+  - **`ai-evals` scores one feature on a pull request.** The workflow's `FEATURE` defaults to
+    `fees.report-summary` for every trigger but a hand-run dispatch, so a PR that changes
+    `hr_leave/ai.py` or its prompt scores the fees suite, not `hr.report-summary` (AI-HRL-03). Its
+    golden set exists; it has no committed `baseline.json`. Score every registered suite (a
+    matrix over `eval_suites.keys()`) before either flag is turned on.
 
 - **Account invitations: what Task A2 left out** (PR A, `feat/account-invitations`;
   [ADR-0033](decisions/0033-account-invitations-and-auth-email.md)).
@@ -2852,11 +2857,13 @@ Deliberately not built in the hr-leave plan (decision 16; [`03-modules/hr-leave.
 - **Opening-balance CSV import.** HR sets opening balances with `:adjust`.
 - **AI-HRL-02 forecasting.** The high-absence-day forecast is deferred; only the per-request coverage warning ships.
 - **`hr.lop-notice` and the LOP freeze.** Freezing at the payroll run and the LOP notice wait for payroll.
-- **Per-school run times for the hr-leave beat.** The beat runs at fixed UTC times (accrual 04:30, year close 04:50, and the reminder sweeps that come with the ops PR). Each run reads "today" as the school's date, so it acts on the right day, but at the wrong local hour for a school far from UTC: for a UTC-6 to UTC-10 school the 05:10 coverage run lands at 21:00-23:00 on the previous local evening, and year close and accrual lag the local midnight by hours. The standard fix is an hourly sweep that processes a school only when its local hour equals the target hour. Launch is Pakistan-only (UTC+5, so the runs land at 09:30-10:10 local), so it is deferred.
+- **Per-school run times for the hr-leave beat.** The beat runs at fixed UTC times (accrual 04:30, year close 04:50, escalation reminders 05:00, coverage notices 05:10). Each run reads "today" as the school's date, so it acts on the right day, but at the wrong local hour for a school far from UTC: for a UTC-6 to UTC-10 school the 05:10 coverage run lands at 21:00-23:00 on the previous local evening, and year close and accrual lag the local midnight by hours. The standard fix is an hourly sweep that processes a school only when its local hour equals the target hour. Launch is Pakistan-only (UTC+5, so the runs land at 09:30-10:10 local), so it is deferred.
 - **Year close beyond 800 days.** The daily sweep looks back 800 days; an older unclosed year is closed by hand with `POST /leave-balances:year-close`.
 - **Guarding a session date edit that moves a leave year.** On the `session` basis, editing an academic session's dates after balances exist moves the leave year; the next accrual then opens a second balance for the new `period_start` with the full quota, and the carries of the two periods overwrite each other. `PATCH /hr-settings` refuses a leave year rule change once any balance exists, but a session edit is not guarded: that guard belongs in academics (refuse moving a session's start or end while `leave_balances` hold its period), through a hook hr_leave registers, as the attendance disable guard does.
 - **Effective-dated leave-year switch.** The leave year rule is set once, before the first balance opens; after that `PATCH /hr-settings` refuses a change (422) and support changes it by hand. A switch that takes effect from the next year start (stored with its effective date, the current year closing under the old rule) is not built.
 - **The first-balance race on the leave year lock (out of scope).** The lock checks that no balance exists without locking against accrual, so a `PATCH /hr-settings` that changes the rule can commit in the same moment the first accrual opens a balance under the old rule. The window is one accrual run on the day a school is set up; closing it would mean taking the settings row lock in accrual too.
+- Pre-existing (attendance): the student leave submit path passes `uploaded_by=None` for callers other than students and guardians, so a staff account linked to a child can attach another family's `attendance.leave-attachment` file by UUID (L142).
+- **Staff history: changes made outside `PATCH /staff/{id}`.** Designation and department events come from that endpoint's audit rows; a change by import, or before auditing, is not on the timeline.
 
 ### PR B (staff leave requests and approval)
 
@@ -2868,6 +2875,27 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **No test of the `IntegrityError` retry in `_apply_approved_staff_leave`.** It needs a real conflicting insert between the read and the write (L140), which a `TestCase` cannot stage without a second connection.
 - **No test of an `on_step_current` callback that writes with `.update()`.** `move_to_next_pending_step` re-reads `decision` after the callback, so it would work, but nothing proves it.
 - **The student submit path reads `days_count` twice.** Harmless; folding the two reads is a cleanup.
+
+### PR C (reminders, LOP, staff history and reports)
+
+- **Designation and department names with `module.staff` off.** The staff history still shows designation and department change events, with their names, while staff-management is off; the names come from the staff record's own audit rows, not from staff-management's endpoints. Kept by ruling.
+- **§13 item 5's payslip reconciliation.** The `lop` report gives the per-period unpaid days; reconciling them against payslips waits for payroll.
+- **C1: the reminder dedupe is check-then-insert.** Two workers running the same sweep at once can both pass the "already notified" check and both send. A missed beat day is not caught up. `days_waiting` in the escalation notice is untested, and so is a subject with no `reports_to` (coverage then goes to HR only).
+- **C2: LOP and history dates use the server time zone,** not the school's. The view-level query count of `GET /lop-summary` and `GET /staff/{id}/history` has no test.
+- **Sweep N+1 (extends the PR B "Per-approver queries in the step rule" item).** The escalation sweep calls `eligible_user_ids` per due step and `hr_recipients` per request; the coverage sweep calls `manager_user_id` and `hr_recipients` per request.
+- **Report filter ids.** An unknown or other-school `campus`, `department`, `designation`, `leave_type` or `staff` id returns 200 `[]`, not 404. Kept: the empty answer reveals nothing about whether a record exists, and attendance's reports do the same. The reason is consistency with attendance only.
+- **Staff-history `detail` is untyped in the client.** The `staff-history` report row's `detail` is a plain `JSONField`, so the generated client types it as an open object; `GET /staff/{id}/history` types each event's detail per kind (ADR-0022).
+
+### PR D (AI-HRL-03 report summaries)
+
+- **SQL per-kind aggregation for summaries.** The summary facts are built in Python from every report row, so `:summarize` refuses more than `SYNCHRONOUS_ROW_LIMIT` (2000) rows with a 422 asking for narrower filters. Aggregating each kind's facts and per-person table in SQL would let a large school summarise a whole term without narrowing.
+- **Anomaly-threshold overrides cannot be cleared through `PATCH /hr-settings`.** `anomaly_rules` merges the keys it is sent, and a null is refused, so a school that set `lateness_min_marks` cannot return it to the named default except by setting the default's value. Revisit when a school asks to reset a threshold, or when the settings screen gets a "reset to default" control.
+- **`LATENESS_MIN_PEER_MARKS` is also the write bound of `lateness_min_marks`.** The statistical minimum (a standard deviation needs two values) and the lowest threshold a school may set are one constant (`settings/services.LATENESS_MIN_MARKS_MIN`). Revisit when either needs to change without the other.
+- **AI-HRL-02 coverage counts approved leave only.** A pending request for the same day does not lower the ratio, so two pending requests in one department each look safe on their own. Revisit when an approver reports approving into a gap that pending leave already made, or when the high-absence-day forecast is built.
+- **The `lateness_min_peers` floor is 2.** A school may set 2, where the comparison is against two colleagues' own lateness; the default of 3 is the privacy line §14 states. Revisit when a school asks for 2, or before AI-HRL-01 leaves default-off.
+- **`core/ai/context.py` has no direct tests.** `downsample`, `input_digest` and `report_context` are covered only through `fees` and `hr_leave` summaries. Revisit when a third AI feature uses them, or when any of the three changes.
+- **Coverage head-count and calendar can disagree across campuses (M5).** The department head-count spans every campus, but the working days come from the subject's campus calendar, so a holiday on another campus counts its staff as present. Revisit when a department spans campuses with different calendars at a real school.
+- **Lateness peers include exited staff (M6).** The AI-HRL-01 peer group reads every late mark in the window, so a colleague who has since left still shapes the department norm. Revisit when a school with high staff turnover turns AI-HRL-01 on, or with any change to the peer query.
 
 ### PR E (dashboard, My leave)
 

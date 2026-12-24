@@ -6,6 +6,10 @@ decide the current step, `hr.leave-unassigned` asks HR to reassign it. The calle
 out the recipients (`leave_requests.services`), because who may decide is the approval rule's
 question, not this module's.
 
+`hr.leave-escalation` goes to a pending step's eligible users and HR every `escalation_days`
+it waits, and `hr.leave-coverage` to the subject's manager and `school_admin` on the day an
+approved leave starts (`reminders`).
+
 `hr.year-close` goes to the holders of `hr.leave-balance.update` (HR staff): the year was closed,
 could not be (no next session yet), or left balances overdrawn that need an `:adjust`. The
 notice carries counts and a link to the balances list, never staff names: every holder of the
@@ -229,6 +233,103 @@ def notify_leave_decided(
         tenant_id=request.tenant_id,
         recipients=[Recipient(user_id=user_id) for user_id in recipient_ids],
         context={**_leave_context(request), "decision": decision or request.status},
+        source_type=LEAVE_SOURCE,
+        source_id=request.pk,
+    )
+    return len(recipient_ids)
+
+
+LEAVE_ESCALATION = "hr.leave-escalation"
+LEAVE_COVERAGE = "hr.leave-coverage"
+APPROVAL_SOURCE = "leave_approval"
+
+_ESCALATION_VARS = {"staff_name", "leave_type", "start_date", "end_date", "days_waiting"}
+_COVERAGE_VARS = {"staff_name", "leave_type", "start_date", "end_date", "days_count"}
+
+catalog.register(
+    LEAVE_ESCALATION,
+    template_code=LEAVE_ESCALATION,
+    category=NotificationCategory.HR,
+    channels={NotificationChannel.EMAIL},
+    variables=_ESCALATION_VARS,
+    description="A staff leave request has waited on its current approval step too long.",
+)
+for _channel in (NotificationChannel.IN_APP, NotificationChannel.EMAIL):
+    templates.register(
+        LEAVE_ESCALATION,
+        channel=_channel,
+        subject="Leave request from {{ staff_name }} is still waiting",
+        body=(
+            "The {{ leave_type }} request from {{ staff_name }} ({{ start_date }} to "
+            "{{ end_date }}) has been waiting on a decision for {{ days_waiting }} day(s)."
+        ),
+        variables=_ESCALATION_VARS,
+    )
+
+catalog.register(
+    LEAVE_COVERAGE,
+    template_code=LEAVE_COVERAGE,
+    category=NotificationCategory.HR,
+    channels=set(),
+    variables=_COVERAGE_VARS,
+    description="An approved staff leave starts today, so the person needs cover.",
+)
+templates.register(
+    LEAVE_COVERAGE,
+    channel=NotificationChannel.IN_APP,
+    subject="{{ staff_name }} is on leave from today",
+    body=(
+        "{{ staff_name }} is on {{ leave_type }} from {{ start_date }} to {{ end_date }} "
+        "({{ days_count }} day(s))."
+    ),
+    variables=_COVERAGE_VARS,
+)
+
+
+def notify_leave_escalation(
+    *, request, approval, recipient_ids: list[uuid.UUID], days_waiting: int
+) -> int:
+    """Remind the step's deciders and HR; returns how many were told.
+
+    The source type carries the wait (`leave_approval:6`), so a redelivered or re-run sweep
+    sends nothing twice while day 6 still follows day 3.
+    """
+    source_type = f"{APPROVAL_SOURCE}:{days_waiting}"
+    if (
+        not recipient_ids
+        or Notification.objects.filter(
+            event_key=LEAVE_ESCALATION, source_type=source_type, source_id=approval.pk
+        ).exists()
+    ):
+        return 0
+    notify(
+        LEAVE_ESCALATION,
+        tenant_id=request.tenant_id,
+        recipients=[Recipient(user_id=user_id) for user_id in recipient_ids],
+        context={**_leave_context(request), "days_waiting": str(days_waiting)},
+        source_type=source_type,
+        source_id=approval.pk,
+    )
+    return len(recipient_ids)
+
+
+def notify_leave_coverage(*, request, recipient_ids: list[uuid.UUID]) -> int:
+    """Tell the manager and school admins a leave starts today, once per request.
+
+    The check on an earlier notice is what makes a re-run of the day's sweep harmless.
+    """
+    if (
+        not recipient_ids
+        or Notification.objects.filter(
+            event_key=LEAVE_COVERAGE, source_type=LEAVE_SOURCE, source_id=request.pk
+        ).exists()
+    ):
+        return 0
+    notify(
+        LEAVE_COVERAGE,
+        tenant_id=request.tenant_id,
+        recipients=[Recipient(user_id=user_id) for user_id in recipient_ids],
+        context={**_leave_context(request), "days_count": str(request.days_count)},
         source_type=LEAVE_SOURCE,
         source_id=request.pk,
     )
