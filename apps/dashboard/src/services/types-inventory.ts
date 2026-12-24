@@ -67,3 +67,28 @@ export type {
   StockTransferInput,
   StockTransferResult,
 } from "./modules/inventory/stock-movements";
+export type {
+  StockCatalogRecord,
+  StockRequestInput,
+  StockRequestIssueInput,
+  StockRequestItemRecord,
+  StockRequestQuery,
+  StockRequestRecord,
+  StockRequestStatus,
+} from "./modules/inventory/stock-requests";
+export type {
+  AdjustableStockItem,
+  StockAdjustmentInput,
+  StockAdjustmentKind,
+  StockAdjustmentQuery,
+  StockAdjustmentRecord,
+  StockAdjustmentStatus,
+} from "./modules/inventory/stock-adjustments";
+export type {
+  StockAuditInput,
+  StockAuditItemRecord,
+  StockAuditQuery,
+  StockAuditRecord,
+  StockAuditStatus,
+  StockCountLine,
+} from "./modules/inventory/stock-audits";

@@ -12,6 +12,9 @@ const assetMaintenance = "/asset-maintenance";
 const myAssets = "/my-assets";
 const stockItems = "/stock-items";
 const stockMovements = "/stock-movements";
+const stockRequests = "/stock-requests";
+const stockAdjustments = "/stock-adjustments";
+const stockAudits = "/stock-audits";
 
 export const inventoryEndpoints = {
   settings: "/inventory/settings",
@@ -60,5 +63,27 @@ export const inventoryEndpoints = {
   stockMovements: {
     list: stockMovements,
     transfer: `${stockMovements}:transfer`,
+  },
+  stockRequests: {
+    list: stockRequests,
+    catalog: "/stock-catalog",
+    approve: (id: string) => `${stockRequests}/${id}:approve`,
+    reject: (id: string) => `${stockRequests}/${id}:reject`,
+    cancel: (id: string) => `${stockRequests}/${id}:cancel`,
+    issue: (id: string) => `${stockRequests}/${id}:issue`,
+  },
+  stockAdjustments: {
+    list: stockAdjustments,
+    /** The stock items an adjustment can name. */
+    items: "/stock-items",
+    approve: (id: string) => `${stockAdjustments}/${id}:approve`,
+    reject: (id: string) => `${stockAdjustments}/${id}:reject`,
+  },
+  stockAudits: {
+    list: stockAudits,
+    detail: (id: string) => `${stockAudits}/${id}`,
+    items: (id: string) => `${stockAudits}/${id}/items`,
+    close: (id: string) => `${stockAudits}/${id}:close`,
+    cancel: (id: string) => `${stockAudits}/${id}:cancel`,
   },
 } as const;

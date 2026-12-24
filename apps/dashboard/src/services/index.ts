@@ -56,6 +56,9 @@ import { InventorySettingsService } from "./modules/inventory/inventory-settings
 import { MyAssetsService } from "./modules/inventory/my-assets";
 import { StockItemsService } from "./modules/inventory/stock-items";
 import { StockMovementsService } from "./modules/inventory/stock-movements";
+import { StockAdjustmentsService } from "./modules/inventory/stock-adjustments";
+import { StockAuditsService } from "./modules/inventory/stock-audits";
+import { StockRequestsService } from "./modules/inventory/stock-requests";
 import { SuppliersService } from "./modules/inventory/suppliers";
 import { JobsService } from "./modules/jobs";
 import { HrReportsService } from "./modules/hr-reports";
@@ -224,4 +227,7 @@ export const Services = {
   myAssets: MyAssetsService,
   stockItems: StockItemsService,
   stockMovements: StockMovementsService,
+  stockRequests: StockRequestsService,
+  stockAdjustments: StockAdjustmentsService,
+  stockAudits: StockAuditsService,
 } as const;
