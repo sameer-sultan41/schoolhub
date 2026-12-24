@@ -32,8 +32,13 @@ Read the monorepo root [`../../AGENTS.md`](../../AGENTS.md) first — it holds t
 
 1. **Read-only:** this app holds a scoped machine token with read-only public-content
    permissions. It never writes tenant data. The only POSTs are the public form endpoints
-   (`/api/v1/public/...` — contact, admission enquiry), which are rate-limited and
-   CAPTCHA-protected server-side.
+   (`/api/v1/public/...` — contact, admission enquiry), which are rate-limited server-side.
+   The admissions writes that open or close a record (enquiry, application create, `:submit`) and the `:request-link` email carry a
+   Turnstile token in the `CF-Turnstile-Response` header, verified by the API
+   ([ADR-0041](../../docs/decisions/0041-captcha-verifier.md)); the draft PATCH, upload, `:confirm-offer`, `:exchange-link` and the contact form do not. The tracking page (`/admissions/track`) is `noindex`, sends `Referrer-Policy: no-referrer`, and reads its token from `location.hash` only. The
+   applicant's session token travels only in `X-Application-Token`, kept in `sessionStorage`
+   and the tracking URL fragment, never a cookie or the query string. If a CSP is added, allow
+   `https://challenges.cloudflare.com` in `script-src` and `frame-src`.
 2. **Tenant resolution is the security boundary:** every data fetch is scoped to the tenant
    resolved from the Host header; never accept a tenant identifier from query params or cookies.
 3. **Never leak private data:** only entities the CMS marks publishable (e.g. `show_on_website`)
@@ -63,7 +68,7 @@ Read the monorepo root [`../../AGENTS.md`](../../AGENTS.md) first — it holds t
 | Theme registry + token contract             | `src/themes/index.ts`, `src/themes/default/`                                                                                                                                                                                 |
 | Publish invalidation webhook (HMAC)         | `src/app/api/revalidate/route.ts` — the signer's `tenant:<id>…` tags, plus `tenant-host:<host>`                                                                                                           |
 | Unknown host landing                        | `src/app/platform-landing/page.tsx` (the proxy rewrites here)                                                                                                                                                                |
-| Configuration                               | `src/lib/env.ts` (server-only and runtime: secrets, `PLATFORM_DOMAIN`, `API_PUBLIC_ORIGIN` — never import from a client component; pass a value as a prop). No `NEXT_PUBLIC_*`: one image serves every environment |
+| Configuration                               | `src/lib/env.ts` (server-only and runtime: secrets, `PLATFORM_DOMAIN`, `API_PUBLIC_ORIGIN`, `TURNSTILE_SITE_KEY` (public; empty means the fake captcha used in dev and E2E) — never import from a client component; pass a value as a prop). No `NEXT_PUBLIC_*`: one image serves every environment |
 | Public form submission (the one write path) | `src/lib/public-api.ts` — browser → public API, endpoint registry; never through `api.ts`                                                                                                                                    |
 | Imports and lint baseline                   | `@/…` alias only (ESLint bans `../` outside tests); `eslint-suppressions.json` may only shrink (ADR-0014)                                                                                                                    |
 

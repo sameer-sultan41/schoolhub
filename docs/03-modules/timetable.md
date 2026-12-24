@@ -246,7 +246,10 @@ in `substitutions/services.py` as one cohesive file (splitting the automatic
 half from the manual half would fragment logic that calls back and forth
 into itself); the root wrapper exists only so `apps.attendance.tasks`'
 existing cross-app import, `from apps.timetable.services import
-propose_substitutions_for_absence`, keeps resolving. The wrapper's import is
+propose_substitutions_for_absence`, keeps resolving. A second wrapper,
+`cancel_cover_proposals_for_leave`, lets attendance withdraw the `proposed`
+cover (today on) a staff leave raised when that leave is cancelled or
+revoked; confirmed cover stays an approver's to cancel. The wrapper's import is
 lazy (inside the function body), not module-level — `substitutions/
 services.py` itself imports `assert_staff_is_active_teacher` from this same
 root module, and a module-level re-export in both directions would race

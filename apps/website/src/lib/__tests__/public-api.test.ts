@@ -1,9 +1,4 @@
-import {
-  ADMISSION_ENQUIRY_SUBJECT,
-  CONTACT_SUBMISSIONS_PATH,
-  HONEYPOT_FIELD,
-  submitPublicForm,
-} from "../public-api";
+import { CONTACT_SUBMISSIONS_PATH, HONEYPOT_FIELD, submitPublicForm } from "../public-api";
 
 const mockFetch = jest.fn();
 
@@ -35,7 +30,7 @@ describe("submitPublicForm", () => {
     mockFetch.mockResolvedValue({ ok: true });
 
     await expect(
-      submitPublicForm(API_ORIGIN, "contact", "cityschool", SUBMISSION, FORM_FILL_ID),
+      submitPublicForm(API_ORIGIN, "cityschool", SUBMISSION, FORM_FILL_ID),
     ).resolves.toBe(true);
 
     const { url, init, headers } = lastCall();
@@ -49,7 +44,7 @@ describe("submitPublicForm", () => {
   it("names the school and sends the caller's idempotency key", async () => {
     mockFetch.mockResolvedValue({ ok: true });
 
-    await submitPublicForm(API_ORIGIN, "contact", "cityschool", SUBMISSION, FORM_FILL_ID);
+    await submitPublicForm(API_ORIGIN, "cityschool", SUBMISSION, FORM_FILL_ID);
 
     const { headers } = lastCall();
     expect(headers["X-Tenant-Slug"]).toBe("cityschool");
@@ -61,7 +56,6 @@ describe("submitPublicForm", () => {
 
     await submitPublicForm(
       API_ORIGIN,
-      "contact",
       "cityschool",
       { ...SUBMISSION, [HONEYPOT_FIELD]: "spam" },
       FORM_FILL_ID,
@@ -70,26 +64,10 @@ describe("submitPublicForm", () => {
     expect(JSON.parse(lastCall().init.body as string)).toMatchObject({ company_website: "spam" });
   });
 
-  it("posts an admission enquiry as a contact submission with the fixed subject", async () => {
-    mockFetch.mockResolvedValue({ ok: true });
-
-    await submitPublicForm(
-      API_ORIGIN,
-      "admission_enquiry",
-      "cityschool",
-      { ...SUBMISSION, subject: "x" },
-      FORM_FILL_ID,
-    );
-
-    const { url, init } = lastCall();
-    expect(url.endsWith(CONTACT_SUBMISSIONS_PATH)).toBe(true);
-    expect(JSON.parse(init.body as string)).toMatchObject({ subject: ADMISSION_ENQUIRY_SUBJECT });
-  });
-
   it("posts to its own origin when the API origin is empty (same-origin proxy)", async () => {
     mockFetch.mockResolvedValue({ ok: true });
 
-    await submitPublicForm("", "contact", "cityschool", SUBMISSION, FORM_FILL_ID);
+    await submitPublicForm("", "cityschool", SUBMISSION, FORM_FILL_ID);
 
     expect(lastCall().url).toBe(CONTACT_SUBMISSIONS_PATH);
   });
@@ -97,7 +75,7 @@ describe("submitPublicForm", () => {
   it("resolves false when the API refuses the submission", async () => {
     mockFetch.mockResolvedValue({ ok: false });
     await expect(
-      submitPublicForm(API_ORIGIN, "contact", "cityschool", SUBMISSION, FORM_FILL_ID),
+      submitPublicForm(API_ORIGIN, "cityschool", SUBMISSION, FORM_FILL_ID),
     ).resolves.toBe(false);
   });
 });

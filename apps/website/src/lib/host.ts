@@ -89,3 +89,16 @@ export const HOST_INDEPENDENT_PATHS: ReadonlySet<string> = new Set([
   "/api/preview",
   "/api/health",
 ]);
+
+/**
+ * The school's platform-subdomain URL for `path` (a `/`-rooted path). The admissions forms work
+ * only there (D2b): the one Turnstile widget is registered for the platform apex.
+ */
+export function platformSiteUrl(slug: string, platformDomain: string, path: string): string {
+  return `https://${slug}.${platformDomain.trim().toLowerCase()}${path}`;
+}
+
+/** Whether the request came in on the school's own custom domain rather than the platform's. */
+export function isCustomDomainHost(customDomain: string | null, host: string): boolean {
+  return customDomain !== null && customDomain.toLowerCase() === host.toLowerCase();
+}

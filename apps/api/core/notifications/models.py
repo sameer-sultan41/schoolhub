@@ -47,6 +47,7 @@ class NotificationCategory(models.TextChoices):
     LIBRARY = "library", "Library"
     TRANSPORT = "transport", "Transport"
     ACADEMIC = "academic", "Academic"
+    HR = "hr", "HR"
     GENERAL = "general", "General"
     EMERGENCY = "emergency", "Emergency"
 
@@ -82,7 +83,19 @@ class Notification(TenantOwnedModel):
     that a notification was owed.
     """
 
-    user_id = models.UUIDField(help_text="users(id) — the recipient, tenant-checked at write time.")
+    user_id = models.UUIDField(
+        null=True,
+        blank=True,
+        help_text="users(id) — the recipient, tenant-checked at write time. NULL for an "
+        "external recipient (ADR-0042).",
+    )
+    recipient_email = models.EmailField(
+        max_length=254,
+        null=True,
+        blank=True,
+        help_text="An external recipient's full address (ADR-0042), read again on every "
+        "send and retry. NULL for a user recipient.",
+    )
     event_key = models.CharField(
         max_length=100, help_text="Producing event, e.g. 'attendance.student-absent'."
     )
@@ -109,6 +122,16 @@ class Notification(TenantOwnedModel):
     class Meta:
         db_table = "notifications"
         ordering = ["-created_at"]
+        constraints = [
+            # Exactly one target, as `services.Recipient` requires.
+            models.CheckConstraint(
+                condition=(
+                    models.Q(user_id__isnull=False, recipient_email__isnull=True)
+                    | models.Q(user_id__isnull=True, recipient_email__isnull=False)
+                ),
+                name="notifications_one_recipient",
+            ),
+        ]
         indexes = [
             models.Index(
                 fields=["tenant", "user_id", "read_at", "-created_at"],
@@ -120,7 +143,7 @@ class Notification(TenantOwnedModel):
         ]
 
     def __str__(self) -> str:
-        return f"{self.event_key} -> {self.user_id}"
+        return f"{self.event_key} -> {self.user_id or 'external'}"
 
 
 class DeliveryLog(TenantOwnedModel):

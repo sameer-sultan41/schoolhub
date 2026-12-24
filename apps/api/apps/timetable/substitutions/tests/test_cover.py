@@ -229,6 +229,64 @@ class CancelTests(CoverTestCase):
         self.assertEqual(self.cancel(cover).status_code, status.HTTP_409_CONFLICT)
 
 
+class CancelCoverForLeaveTests(CoverTestCase):
+    """Attendance withdraws the cover a staff leave raised when the leave is cancelled or
+    revoked; nothing else is touched."""
+
+    def leave(self, on: datetime.date) -> LeaveRequest:
+        with tenant_context(self.tenant.id):
+            leave_type, _ = LeaveType.objects.get_or_create(
+                tenant=self.tenant,
+                code="CL",
+                defaults={"name": "Casual", "applies_to": LeaveAppliesTo.STAFF},
+            )
+            return LeaveRequest.objects.create(
+                tenant=self.tenant,
+                requester_type=RequesterType.STAFF,
+                staff=self.teacher,
+                leave_type=leave_type,
+                start_date=on,
+                end_date=on,
+                days_count=1,
+                reason="Away.",
+                submitted_by=self.user.pk,
+                status=LeaveStatus.APPROVED,
+            )
+
+    def test_only_this_leaves_open_proposals_from_today_are_cancelled(self) -> None:
+        withdrawn = self.leave(next_monday())
+        other = self.leave(next_monday() + datetime.timedelta(weeks=2))
+        proposed = self.open_cover(on=next_monday(), leave_request=withdrawn)
+        confirmed = self.open_cover(
+            on=next_monday() + datetime.timedelta(weeks=1),
+            leave_request=withdrawn,
+            status=SubstitutionStatus.CONFIRMED,
+        )
+        past = self.open_cover(on=MONDAY, leave_request=withdrawn)
+        another_leaves = self.open_cover(
+            on=next_monday() + datetime.timedelta(weeks=2), leave_request=other
+        )
+
+        with tenant_context(self.tenant.id):
+            cancelled = services.cancel_cover_proposals_for_leave(
+                leave_request_id=withdrawn.pk, actor_id=self.user.pk
+            )
+
+        self.assertEqual(cancelled, 1)
+        self.assertEqual(self.status_of(proposed), SubstitutionStatus.CANCELLED)
+        for kept, expected in (
+            (confirmed, SubstitutionStatus.CONFIRMED),
+            (past, SubstitutionStatus.PROPOSED),
+            (another_leaves, SubstitutionStatus.PROPOSED),
+        ):
+            with self.subTest(substitution=kept.pk):
+                self.assertEqual(self.status_of(kept), expected)
+        with tenant_context(self.tenant.id):
+            told = Notification.objects.get(user_id=self.cover.user_id)
+        self.assertEqual(told.event_key, notifications.SUBSTITUTION_CANCELLED)
+        self.assertEqual(told.source_id, proposed.pk)
+
+
 class CoverAgainTests(CoverTestCase):
     """A declined or cancelled cover holds nothing: the slot can be covered again that day."""
 

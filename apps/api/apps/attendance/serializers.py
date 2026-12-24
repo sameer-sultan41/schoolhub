@@ -399,26 +399,6 @@ class CorrectionDecisionSerializer(serializers.Serializer):
     review_note = serializers.CharField(max_length=500, required=False, allow_null=True)
 
 
-class LeaveTypeSerializer(serializers.ModelSerializer):
-    """`leave_types` — read-only here. See views.py for why writes are hr-leave's."""
-
-    class Meta:
-        model = LeaveType
-        fields = (
-            "id",
-            "name",
-            "code",
-            "applies_to",
-            "is_paid",
-            "requires_attachment",
-            "max_consecutive_days",
-            "is_active",
-            "created_at",
-            "updated_at",
-        )
-        read_only_fields = fields
-
-
 class LeaveApprovalSerializer(UserNamesModelSerializer):
     """One step of §7.2's chain, nested on the request it belongs to."""
 
