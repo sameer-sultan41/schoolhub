@@ -7,6 +7,12 @@ import { Paths } from "@/config/paths";
  */
 export const INVENTORY_SECTIONS = [
   {
+    href: Paths.INVENTORY_ASSETS,
+    labelKey: "nav.assets",
+    menuTitle: "Assets",
+    permission: "inventory.asset.view",
+  },
+  {
     href: Paths.INVENTORY_SUPPLIERS,
     labelKey: "nav.suppliers",
     menuTitle: "Suppliers",

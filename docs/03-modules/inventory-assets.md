@@ -516,10 +516,28 @@ shows the API's refusal.
 
 | Route | Screen |
 | ----- | ------ |
+| `/inventory/assets` | The register: server paged, sorted and searched, with status, category, campus, supplier, holder and "needs details" filters kept in the URL. Add, edit, assign, import, bulk assign and print labels |
+| `/inventory/assets/[id]` | One asset: its facts, purchase, custody history and repairs, and its actions |
 | `/inventory/suppliers` | Server-paged list with search, status and tag filters kept in the URL. Add, edit, deactivate and reactivate; no delete |
 | `/inventory/categories` | The category tree. Add, add under, rename, move and set the yearly rate. The parent picker leaves out the category and everything under it |
 | `/inventory/settings` | Number patterns, auto-approve limit, approval tiers, stock request approval, default expense category |
 
+- **Asset actions** show only to their key and only from a status that allows them. Assign needs
+  `in_store`. Return needs an active assignment, so an asset under repair can still be returned.
+  Dispose needs `in_store` or `lost`, mark as lost needs `in_store`, recover needs `lost`. The API's
+  refusal shows in the dialog.
+- **The ticked assets** stay ticked across pages and sorts, with their count shown. A new search or
+  filter clears them, so an action never reaches an asset that is no longer in the list. Up to 100
+  are assigned at once, and up to 500 labels are printed.
+- **A bulk assignment that is refused** assigns none, names the asset by its tag and keeps the
+  selection. Assets on two campuses can go to a staff member but not to a room.
+- **Custody dates** start at today in the school's time zone (`GET /school-settings`), and a later
+  date is refused. While that date is unknown the field starts blank and the API alone checks it.
+- **The asset form** follows a refetch while it is untouched. Once touched it keeps what was typed,
+  and saving sends only what the user changed. The campus is locked unless the asset is in store.
+- **Import** lists what goes in each column, then the created count and each refused row with its
+  line, field and issue. Rows already created stay, and the dialog says so.
+- **A list the user cannot read** (staff, rooms, suppliers) is replaced by a sentence.
 - **Edits send only what changed.** The settings form compares with what it was opened with, so it
   does not undo a change another user saved in the meantime.
 - **Approval tiers.** The last tier has no limit input. Only roles from `GET
@@ -546,7 +564,7 @@ shows the API's refusal.
 | D | Stock items, movements, adjustments, requests, audits | Built, not merged |
 | E | Purchase orders, receipts, invoices | Built, not merged |
 | F | Reports and insights | Built, not merged |
-| G | Dashboard: suppliers, asset categories, settings | In progress |
+| G | Dashboard: asset register, suppliers, asset categories, settings | In progress |
 | H–I | Remaining dashboard screens | Planned |
 
 The staff exit check ships in the first inventory PR opened after library's clearance registry

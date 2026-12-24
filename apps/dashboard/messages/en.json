@@ -6693,6 +6693,7 @@
   "inventory": {
     "nav": {
       "label": "Inventory sections",
+      "assets": "Assets",
       "suppliers": "Suppliers",
       "categories": "Asset categories",
       "settings": "Settings"
@@ -6701,6 +6702,23 @@
       "supplier": {
         "active": "Active",
         "inactive": "Inactive"
+      },
+      "asset": {
+        "in_store": "In store",
+        "assigned": "Assigned",
+        "under_maintenance": "Under maintenance",
+        "disposed": "Disposed",
+        "lost": "Lost"
+      },
+      "assignment": {
+        "active": "Held now",
+        "returned": "Returned"
+      },
+      "maintenance": {
+        "scheduled": "Scheduled",
+        "in_progress": "In progress",
+        "completed": "Completed",
+        "canceled": "Canceled"
       }
     },
     "supplierTag": {
@@ -6712,9 +6730,258 @@
       "maintenance": "Maintenance",
       "other": "Other"
     },
+    "condition": {
+      "new": "New",
+      "good": "Good",
+      "fair": "Fair",
+      "poor": "Poor",
+      "broken": "Broken"
+    },
+    "maintenanceType": {
+      "repair": "Repair",
+      "service": "Service",
+      "inspection": "Inspection",
+      "calibration": "Calibration"
+    },
     "form": {
       "tooLong": "This is too long.",
-      "amountInvalid": "Enter an amount of 0 or more, with up to 2 decimals."
+      "amountInvalid": "Enter an amount of 0 or more, with up to 2 decimals.",
+      "dateInvalid": "Enter a date.",
+      "future": "This date is in the future."
+    },
+    "assets": {
+      "title": "Assets",
+      "summary": "Everything your school owns, where it is and who has it.",
+      "saved": "Asset {tag} saved.",
+      "unavailable": "Unavailable",
+      "reason": "Reason",
+      "serialMissing": "Serial number missing",
+      "actions": {
+        "create": "New asset",
+        "editRow": "Edit {tag}",
+        "assignRow": "Assign {tag}",
+        "assign": "Assign",
+        "return": "Return",
+        "retryReturn": "Return could not be loaded. Try again",
+        "markLost": "Mark as lost",
+        "dispose": "Dispose",
+        "recover": "Recover",
+        "printLabel": "Print label",
+        "backToList": "Back to assets"
+      },
+      "filters": {
+        "search": "Search assets",
+        "searchPlaceholder": "Tag, name or serial number",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "category": "Category",
+        "categoryAll": "All categories",
+        "campus": "Campus",
+        "campusAll": "All campuses",
+        "supplier": "Supplier",
+        "supplierAll": "All suppliers",
+        "staff": "Held by staff member",
+        "chosenStaff": "Chosen staff member",
+        "room": "Held by room",
+        "roomAll": "All rooms",
+        "roomNeedsCampus": "Choose a campus to filter by room",
+        "needsDetails": "Needs details"
+      },
+      "lookups": {
+        "category": {
+          "noAccess": "You do not have access to asset categories.",
+          "loadError": "The asset categories could not be loaded."
+        },
+        "campus": {
+          "noAccess": "You do not have access to campuses.",
+          "loadError": "The campuses could not be loaded."
+        },
+        "supplier": {
+          "noAccess": "You do not have access to suppliers.",
+          "loadError": "The suppliers could not be loaded."
+        },
+        "staff": {
+          "noAccess": "You do not have access to the staff list."
+        },
+        "room": {
+          "noAccess": "You do not have access to rooms.",
+          "loadError": "The rooms could not be loaded."
+        }
+      },
+      "staffPicker": {
+        "search": "Search staff",
+        "loadError": "The staff list could not be loaded."
+      },
+      "columns": {
+        "tag": "Tag",
+        "name": "Name",
+        "status": "Status",
+        "holder": "Held by",
+        "category": "Category",
+        "campus": "Campus",
+        "condition": "Condition",
+        "purchaseDate": "Purchase date",
+        "warrantyExpiry": "Warranty expiry"
+      },
+      "list": {
+        "caption": "Assets",
+        "loadError": "The assets could not be loaded.",
+        "emptyTitle": "No assets yet",
+        "emptyDescription": "Assets appear here once someone adds or imports them.",
+        "noMatches": "No matching assets",
+        "noMatchesDescription": "Try a different search or clear the filters."
+      },
+      "selection": {
+        "selectAll": "Select every asset on this page",
+        "select": "Select",
+        "selectRow": "Select {tag}",
+        "count": "{count, plural, one {# asset selected} other {# assets selected}}",
+        "clear": "Clear selection",
+        "assign": "Assign ({count})",
+        "printLabels": "Print labels ({count})",
+        "assignLimit": "Up to {max} assets can be assigned at once.",
+        "labelsLimit": "Up to {max} labels can be printed at once."
+      },
+      "form": {
+        "createTitle": "New asset",
+        "editTitle": "Edit asset",
+        "name": "Name",
+        "tag": "Asset tag",
+        "tagHint": "Leave blank and the next tag is allocated.",
+        "category": "Category",
+        "serialNo": "Serial number",
+        "campus": "Campus",
+        "chooseCampus": "Choose a campus",
+        "campusLocked": "The campus can change only while the asset is in store.",
+        "condition": "Condition",
+        "supplier": "Supplier",
+        "suppliersTruncated": "Only the first {count} suppliers are listed.",
+        "none": "None",
+        "purchaseCost": "Purchase cost",
+        "purchaseDate": "Purchase date",
+        "warrantyExpiry": "Warranty expiry",
+        "removePhoto": "Remove photo"
+      },
+      "assign": {
+        "title": "Assign {tag}",
+        "bulkTitle": "{count, plural, one {Assign # asset} other {Assign # assets}}",
+        "bulkIntro": "All of them are assigned, or none if one cannot be.",
+        "assigneeType": "Assign to",
+        "to": {
+          "staff": "A staff member",
+          "room": "A room"
+        },
+        "staff": "Staff member",
+        "chooseStaff": "Choose a staff member",
+        "room": "Room",
+        "chooseRoom": "Choose a room",
+        "roomHint": "Rooms on the asset's campus.",
+        "severalCampuses": "The selected assets are on more than one campus, so no single room can take them all.",
+        "assignedOn": "Assigned on",
+        "dueBackOn": "Due back on",
+        "dueBackHint": "Optional.",
+        "staffRequired": "Choose a staff member.",
+        "roomRequired": "Choose a room.",
+        "dueBeforeAssigned": "This is before the assignment date.",
+        "submit": "Assign",
+        "done": "{count, plural, one {Asset assigned.} other {# assets assigned.}}"
+      },
+      "return": {
+        "title": "Return {tag}",
+        "intro": "Held by {holder}.",
+        "returnedOn": "Returned on",
+        "condition": "Condition on return",
+        "chooseCondition": "Choose a condition",
+        "submit": "Return",
+        "done": "{tag} returned."
+      },
+      "dispose": {
+        "title": "Dispose of {tag}?",
+        "intro": "The asset leaves the register for good. This cannot be undone.",
+        "submit": "Dispose",
+        "done": "{tag} disposed."
+      },
+      "markLost": {
+        "title": "Mark {tag} as lost?",
+        "intro": "You can recover it if it turns up.",
+        "submit": "Mark as lost",
+        "done": "{tag} marked as lost."
+      },
+      "recover": {
+        "title": "Recover {tag}?",
+        "intro": "The asset goes back in store.",
+        "submit": "Recover",
+        "done": "{tag} is back in store."
+      },
+      "import": {
+        "open": "Import",
+        "title": "Import assets",
+        "description": "Add assets from a CSV or Excel file of up to {max} rows. Each row becomes one asset in store.",
+        "partialNote": "The imported rows are saved. Correct the rows below and import only those.",
+        "columns": {
+          "name": "The asset's name.",
+          "category": "An asset category's name, or Parent / Child when two share it.",
+          "campus_code": "The campus's code.",
+          "asset_tag": "Blank allocates the next tag.",
+          "serial_no": "The serial number.",
+          "condition": "One of: new, good, fair, poor, broken. Blank means good.",
+          "purchase_date": "Year-month-day, like 2026-03-31.",
+          "purchase_cost": "An amount without a currency sign.",
+          "warranty_expiry": "Year-month-day, like 2027-03-31."
+        }
+      },
+      "labels": {
+        "printing": "Printing labels: {progress}%",
+        "checkStatus": "Check the label sheet",
+        "startFailed": "The labels could not be printed.",
+        "downloadFailed": "The label sheet could not be downloaded.",
+        "timedOut": "The label sheet is still being made. Check again shortly.",
+        "failed": "The label sheet failed.",
+        "done": "{count, plural, one {# label downloaded.} other {# labels downloaded.}}",
+        "doneSkipped": "{count, plural, one {# label downloaded.} other {# labels downloaded.}} Left out because they no longer exist: {skipped}."
+      },
+      "page": {
+        "loadError": "The asset could not be loaded.",
+        "notFound": "Asset not found",
+        "notFoundDescription": "It may be on a campus you do not have access to.",
+        "serialMissing": "Serial number missing. Edit the asset to add it."
+      },
+      "facts": {
+        "title": "Asset",
+        "photoAlt": "Photo of {name}"
+      },
+      "purchase": {
+        "title": "Purchase",
+        "fromOrder": "Received on a purchase order."
+      },
+      "gone": {
+        "lost": "Lost",
+        "disposed": "Disposed",
+        "date": "Date"
+      },
+      "custody": {
+        "title": "Custody history",
+        "loadError": "The custody history could not be loaded.",
+        "empty": "No one has held this asset yet.",
+        "holder": "Held by",
+        "status": "Status",
+        "assignedOn": "Assigned on",
+        "dueBackOn": "Due back on",
+        "returnedOn": "Returned on",
+        "condition": "Condition on return"
+      },
+      "repairs": {
+        "title": "Repairs and services",
+        "loadError": "The repairs could not be loaded.",
+        "empty": "No repairs or services recorded.",
+        "type": "Type",
+        "status": "Status",
+        "date": "Date",
+        "details": "Details",
+        "supplier": "Supplier",
+        "cost": "Cost"
+      }
     },
     "suppliers": {
       "title": "Suppliers",

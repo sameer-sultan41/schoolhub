@@ -2979,5 +2979,10 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **An unchecked key in the admissions export.** `apps/api/apps/admissions/reports/viewset.py` stores an
   optional `Idempotency-Key` without a length check, and the column holds 64 characters. Inventory's
   `optional_request_key` has the check.
+- **An asset's purchase order number and who disposed of it.** The API sends only their ids, so the
+  asset page says "Received on a purchase order" and shows a disposal's date and reason. PR I links
+  the order once it has a page.
+- **Shared pickers in feature folders.** The staff picker uses `PickerPopover` and `RemovableChip`
+  from `features/communication/messages`. Move them to `components/` with `RowIconButton`.
 - **`RowIconButton` belongs in `components/`.** The inventory lists import it from
   `features/admissions/row-icon-button.tsx`. Move it once no admissions branch is open.

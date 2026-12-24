@@ -1,4 +1,12 @@
-import type { SupplierStatus, SupplierTag } from "@/services";
+import type {
+  AssetAssignmentStatus,
+  AssetCondition,
+  AssetMaintenanceStatus,
+  AssetMaintenanceType,
+  AssetStatus,
+  SupplierStatus,
+  SupplierTag,
+} from "@/services";
 
 /** The inventory enums' message keys (under `inventory`) and badge variants. */
 
@@ -20,4 +28,65 @@ export const SUPPLIER_TAG_LABEL_KEY: Readonly<Record<SupplierTag, string>> = {
   vehicle_workshop: "supplierTag.vehicle_workshop",
   maintenance: "supplierTag.maintenance",
   other: "supplierTag.other",
+};
+
+export const ASSET_STATUS_LABEL_KEY: Readonly<Record<AssetStatus, string>> = {
+  in_store: "status.asset.in_store",
+  assigned: "status.asset.assigned",
+  under_maintenance: "status.asset.under_maintenance",
+  disposed: "status.asset.disposed",
+  lost: "status.asset.lost",
+};
+
+export const ASSET_STATUS_VARIANT: Readonly<
+  Record<AssetStatus, "success" | "info" | "warning" | "secondary" | "destructive">
+> = {
+  in_store: "success",
+  assigned: "info",
+  under_maintenance: "warning",
+  disposed: "secondary",
+  lost: "destructive",
+};
+
+export const ASSET_CONDITION_LABEL_KEY: Readonly<Record<AssetCondition, string>> = {
+  new: "condition.new",
+  good: "condition.good",
+  fair: "condition.fair",
+  poor: "condition.poor",
+  broken: "condition.broken",
+};
+
+export const ASSIGNMENT_STATUS_LABEL_KEY: Readonly<Record<AssetAssignmentStatus, string>> = {
+  active: "status.assignment.active",
+  returned: "status.assignment.returned",
+};
+
+export const ASSIGNMENT_STATUS_VARIANT: Readonly<
+  Record<AssetAssignmentStatus, "info" | "secondary">
+> = {
+  active: "info",
+  returned: "secondary",
+};
+
+export const MAINTENANCE_TYPE_LABEL_KEY: Readonly<Record<AssetMaintenanceType, string>> = {
+  repair: "maintenanceType.repair",
+  service: "maintenanceType.service",
+  inspection: "maintenanceType.inspection",
+  calibration: "maintenanceType.calibration",
+};
+
+export const MAINTENANCE_STATUS_LABEL_KEY: Readonly<Record<AssetMaintenanceStatus, string>> = {
+  scheduled: "status.maintenance.scheduled",
+  in_progress: "status.maintenance.in_progress",
+  completed: "status.maintenance.completed",
+  canceled: "status.maintenance.canceled",
+};
+
+export const MAINTENANCE_STATUS_VARIANT: Readonly<
+  Record<AssetMaintenanceStatus, "info" | "warning" | "success" | "secondary">
+> = {
+  scheduled: "info",
+  in_progress: "warning",
+  completed: "success",
+  canceled: "secondary",
 };

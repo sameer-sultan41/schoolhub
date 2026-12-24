@@ -1,0 +1,282 @@
+import { ApiError } from "@schoolhub/api-client";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { PermissionKey } from "@schoolhub/types";
+
+import { Services, type AssetRecord } from "@/services";
+import {
+  ASSET_ID,
+  assetRecord,
+  ASSIGNMENT_ID,
+  assignmentRecord,
+  maintenanceRecord,
+  onePage,
+} from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
+import { pick } from "@/test-fixtures/list-screen";
+import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
+import { renderWithProviders, stubImageLoading } from "@/test-utils";
+
+import { AssetPage } from "../asset-page";
+import { MANAGER, refusal, schoolToday, stubAssetReads, VIEWER } from "./assets-support";
+
+jest.mock("next/navigation", () => {
+  const testUtils = jest.requireActual<{ createNavigationMock: () => unknown }>("@/test-utils");
+  return testUtils.createNavigationMock();
+});
+
+jest.mock("sonner", () => ({
+  toast: { success: jest.fn(), error: jest.fn(), warning: jest.fn() },
+}));
+
+jest.mock("@/services", () =>
+  jest
+    .requireActual<{ inventoryServicesMock: () => unknown }>(
+      "@/features/inventory/__tests__/inventory-services-mock",
+    )
+    .inventoryServicesMock(),
+);
+
+const assets = jest.mocked(Services.assets);
+const custody = jest.mocked(Services.assetAssignments);
+const maintenance = jest.mocked(Services.assetMaintenance);
+
+function renderPage(record: AssetRecord, permissions: PermissionKey[] = MANAGER, isHeld = false) {
+  stubAssetReads(permissions);
+  assets.fetchAsset.mockResolvedValue(record);
+  custody.fetchAssignmentPage.mockResolvedValue(onePage(isHeld ? [assignmentRecord()] : []));
+  renderWithProviders(
+    <>
+      <AssetPage assetId={ASSET_ID} />
+      <UserLoaded />
+    </>,
+  );
+  return userEvent.setup();
+}
+
+const ACTIONS = ["Edit", "Print label", "Assign", "Return", "Recover", "Mark as lost", "Dispose"];
+const shownActions = () =>
+  ACTIONS.filter((name) => screen.queryByRole("button", { name }) !== null);
+
+const held = assetRecord({ status: "assigned", holder_name: "Ayesha Khan" });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+describe("asset page actions", () => {
+  it.each([
+    [
+      "in store",
+      assetRecord(),
+      false,
+      ["Edit", "Print label", "Assign", "Mark as lost", "Dispose"],
+    ],
+    ["assigned", held, true, ["Edit", "Print label", "Return"]],
+    [
+      "under maintenance",
+      assetRecord({ status: "under_maintenance" }),
+      false,
+      ["Edit", "Print label"],
+    ],
+    [
+      "under maintenance and still held",
+      assetRecord({ status: "under_maintenance", holder_name: "Ayesha Khan" }),
+      true,
+      ["Edit", "Print label", "Return"],
+    ],
+    ["lost", assetRecord({ status: "lost" }), false, ["Edit", "Print label", "Recover", "Dispose"]],
+    ["disposed", assetRecord({ status: "disposed" }), false, ["Edit", "Print label"]],
+  ])("offers what an asset %s allows", async (_name, record, isHeld, expected) => {
+    renderPage(record, MANAGER, isHeld);
+    await screen.findByRole("heading", { name: "Dell Latitude" });
+    await screen.findByText(USER_LOADED);
+
+    await waitFor(() => {
+      expect(shownActions()).toEqual(expected);
+    });
+  });
+
+  it.each([
+    ["inventory.asset.update", assetRecord(), ["Edit", "Print label"]],
+    ["inventory.asset.assign", assetRecord(), ["Assign"]],
+    ["inventory.asset.assign", held, ["Return"]],
+    ["inventory.asset.dispose", assetRecord(), ["Mark as lost", "Dispose"]],
+    ["inventory.asset.dispose", assetRecord({ status: "lost" }), ["Recover", "Dispose"]],
+  ] as const)("%s alone opens only its own actions", async (key, record, expected) => {
+    renderPage(record, [...VIEWER, key], record.status === "assigned");
+    await screen.findByText(USER_LOADED);
+
+    await waitFor(() => {
+      expect(shownActions()).toEqual(expected);
+    });
+  });
+
+  it("dispose is offered only to its key and not for an assigned asset", async () => {
+    renderPage(held, MANAGER, true);
+    expect(await screen.findByRole("button", { name: "Return" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dispose" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark as lost" })).not.toBeInTheDocument();
+  });
+
+  it("gives a viewer no action", async () => {
+    renderPage(assetRecord(), VIEWER);
+    await screen.findByRole("heading", { name: "Dell Latitude" });
+    await screen.findByText(USER_LOADED);
+
+    expect(shownActions()).toEqual([]);
+  });
+
+  it("disposes with a reason, and shows why the server refuses", async () => {
+    const issue = "This asset has an open repair. Finish or cancel it first.";
+    const user = renderPage(assetRecord());
+    assets.disposeAsset.mockRejectedValueOnce(refusal("status", issue)).mockResolvedValue();
+    await user.click(await screen.findByRole("button", { name: "Dispose" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await user.type(dialog.getByRole("textbox", { name: "Reason" }), "Beyond repair");
+    await user.click(dialog.getByRole("button", { name: "Dispose" }));
+
+    expect(await dialog.findByText(issue)).toBeInTheDocument();
+    expect(dialog.getByRole("textbox", { name: "Reason" })).toHaveValue("Beyond repair");
+    await user.click(dialog.getByRole("button", { name: "Dispose" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(assets.disposeAsset).toHaveBeenLastCalledWith(ASSET_ID, "disposed", "Beyond repair");
+  });
+
+  it("records a loss, and a recovery, each through its own call", async () => {
+    const user = renderPage(assetRecord());
+    assets.disposeAsset.mockResolvedValue();
+    assets.recoverAsset.mockResolvedValue();
+    await user.click(await screen.findByRole("button", { name: "Mark as lost" }));
+    await user.type(await screen.findByRole("textbox", { name: "Reason" }), "Stolen");
+    assets.fetchAsset.mockResolvedValue(assetRecord({ status: "lost" }));
+    await user.click(screen.getByRole("button", { name: "Mark as lost" }));
+
+    await user.click(await screen.findByRole("button", { name: "Recover" }));
+    await user.type(await screen.findByRole("textbox", { name: "Reason" }), "Found");
+    await user.click(screen.getByRole("button", { name: "Recover" }));
+
+    await waitFor(() => {
+      expect(assets.recoverAsset).toHaveBeenCalledWith(ASSET_ID, "Found");
+    });
+    expect(assets.disposeAsset).toHaveBeenCalledWith(ASSET_ID, "lost", "Stolen");
+  });
+
+  it("returns the held asset with the date and the condition picked", async () => {
+    const user = renderPage(held, MANAGER, true);
+    custody.returnAsset.mockResolvedValue(assignmentRecord({ status: "returned" }));
+    await user.click(await screen.findByRole("button", { name: "Return" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await waitFor(() => {
+      expect(dialog.getByLabelText("Returned on")).toHaveValue(schoolToday());
+    });
+    await user.click(dialog.getByRole("button", { name: "Return" }));
+    expect(await dialog.findByText("This field is required.")).toBeInTheDocument();
+    expect(custody.returnAsset).not.toHaveBeenCalled();
+
+    await pick(user, "Condition on return", "Poor");
+    await user.click(dialog.getByRole("button", { name: "Return" }));
+
+    await waitFor(() => {
+      expect(custody.returnAsset).toHaveBeenCalledWith(ASSIGNMENT_ID, {
+        returned_on: schoolToday(),
+        condition: "poor",
+      });
+    });
+  });
+});
+
+describe("asset page facts", () => {
+  it("shows the holder, the purchase and who held it before", async () => {
+    renderPage(
+      assetRecord({ purchase_order_id: "order-1", holder_name: "Computer Lab" }),
+      MANAGER,
+      true,
+    );
+
+    expect(await screen.findByText("150,000.00")).toBeInTheDocument();
+    expect(screen.getByText("Computer Lab")).toBeInTheDocument();
+    expect(screen.getByText("Received on a purchase order.")).toBeInTheDocument();
+    const history = within(await screen.findByRole("table", { name: "Custody history" }));
+    expect(history.getByText("Ayesha Khan")).toBeInTheDocument();
+    expect(history.getByText("Held now")).toBeInTheDocument();
+  });
+
+  it("asks for a serial number while there is none", async () => {
+    renderPage(assetRecord({ serial_no: "" }));
+    expect(await screen.findByText(/Serial number missing/)).toBeInTheDocument();
+  });
+
+  it("shows the photo from the asset's own route", async () => {
+    const restore = stubImageLoading();
+    stubAssetReads(VIEWER);
+    assets.fetchAsset.mockResolvedValue(assetRecord({ photo_file_id: "file-1" }));
+    assets.fetchAssetPhotoUrl.mockResolvedValue("https://files.example/laptop.png");
+    renderWithProviders(<AssetPage assetId={ASSET_ID} />);
+
+    expect(await screen.findByRole("img", { name: "Photo of Dell Latitude" })).toHaveAttribute(
+      "src",
+      "https://files.example/laptop.png",
+    );
+    expect(assets.fetchAssetPhotoUrl).toHaveBeenCalledWith(ASSET_ID);
+    restore();
+  });
+
+  it("lists the repairs only for the maintenance key", async () => {
+    renderPage(assetRecord(), VIEWER);
+    await screen.findByText("No one has held this asset yet.");
+    await screen.findByText(USER_LOADED);
+
+    expect(screen.queryByText("Repairs and services")).not.toBeInTheDocument();
+    expect(maintenance.fetchMaintenancePage).not.toHaveBeenCalled();
+  });
+
+  it("shows a repair with its cost, and a retry when the repairs fail to load", async () => {
+    stubAssetReads(MANAGER);
+    maintenance.fetchMaintenancePage
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(onePage([maintenanceRecord()]));
+    renderWithProviders(<AssetPage assetId={ASSET_ID} />);
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("The repairs could not be loaded.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    const repairs = within(await screen.findByRole("table", { name: "Repairs and services" }));
+    expect(repairs.getByText("Cracked screen")).toBeInTheDocument();
+    expect(repairs.getByText("4,500.00")).toBeInTheDocument();
+  });
+
+  it("pages through a long custody history", async () => {
+    const user = renderPage(assetRecord(), VIEWER);
+    custody.fetchAssignmentPage.mockImplementation((query) =>
+      Promise.resolve({
+        items: [assignmentRecord({ holder_name: `Holder ${String(query?.page)}` })],
+        pagination: { page: query?.page ?? 1, page_size: 10, total_count: 11, total_pages: 2 },
+      }),
+    );
+
+    expect(await screen.findByText("Holder 1")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(await screen.findByText("Holder 2")).toBeInTheDocument();
+  });
+
+  it("says an unknown asset is not found, and offers a retry for any other failure", async () => {
+    stubAssetReads(VIEWER);
+    assets.fetchAsset.mockRejectedValueOnce(
+      new ApiError({ code: "not_found", message: "Not found.", status: 404, url: "/assets" }),
+    );
+    const { unmount } = renderWithProviders(<AssetPage assetId={ASSET_ID} />);
+    expect(await screen.findByText("Asset not found")).toBeInTheDocument();
+    unmount();
+
+    assets.fetchAsset.mockRejectedValueOnce(new Error("offline"));
+    renderWithProviders(<AssetPage assetId={ASSET_ID} />);
+    expect(await screen.findByText("The asset could not be loaded.")).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Dell Latitude" })).toBeInTheDocument();
+  });
+});

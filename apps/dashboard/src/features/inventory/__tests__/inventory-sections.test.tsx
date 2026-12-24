@@ -25,12 +25,13 @@ const mockFetchCurrentUser = jest.mocked(Services.auth.fetchCurrentUser);
 
 /** The view keys each default role holds (`inventory_assets/permissions.py`). */
 const STORE_KEEPER: PermissionKey[] = [
+  "inventory.asset.view",
   "inventory.supplier.view",
   "inventory.asset-category.view",
   "inventory.setting.view",
 ];
 const LIBRARIAN: PermissionKey[] = ["inventory.supplier.view"];
-const IT_ADMIN: PermissionKey[] = ["inventory.asset-category.view"];
+const IT_ADMIN: PermissionKey[] = ["inventory.asset.view", "inventory.asset-category.view"];
 /** A teacher holds inventory keys, but none that opens a section. */
 const TEACHER: PermissionKey[] = ["inventory.stock-request.view", "inventory.stock-request.create"];
 
@@ -57,9 +58,9 @@ describe("inventory sections hide what the user cannot open", () => {
   });
 
   it.each([
-    ["a store keeper", STORE_KEEPER, ["Suppliers", "Asset categories", "Settings"]],
+    ["a store keeper", STORE_KEEPER, ["Assets", "Suppliers", "Asset categories", "Settings"]],
     ["a librarian", LIBRARIAN, ["Suppliers"]],
-    ["an IT admin", IT_ADMIN, ["Asset categories"]],
+    ["an IT admin", IT_ADMIN, ["Assets", "Asset categories"]],
   ])("shows %s the same sections in the tabs and the sidebar", async (_role, keys, titles) => {
     renderShell(keys);
 
@@ -68,11 +69,11 @@ describe("inventory sections hide what the user cannot open", () => {
     expect(sidebarTitles(keys)).toEqual(titles);
   });
 
-  it("lands an IT admin on Categories, not on a page they cannot open", async () => {
-    renderShell(IT_ADMIN);
+  it("lands a librarian on Suppliers, not on the register they cannot open", async () => {
+    renderShell(LIBRARIAN);
 
     await waitFor(() => {
-      expect(mockReplace).toHaveBeenCalledWith("/inventory/categories");
+      expect(mockReplace).toHaveBeenCalledWith("/inventory/suppliers");
     });
     expect(mockReplace).toHaveBeenCalledTimes(1);
   });

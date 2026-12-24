@@ -56,6 +56,8 @@ export const Paths = {
   /** One application's page; a converted lead lands on it. */
   ADMISSIONS_APPLICATION: (applicationId: string) => `/admissions/applications/${applicationId}`,
   INVENTORY: "/inventory",
+  INVENTORY_ASSETS: "/inventory/assets",
+  INVENTORY_ASSET: (assetId: string) => `/inventory/assets/${assetId}`,
   INVENTORY_SUPPLIERS: "/inventory/suppliers",
   INVENTORY_CATEGORIES: "/inventory/categories",
   INVENTORY_SETTINGS: "/inventory/settings",
