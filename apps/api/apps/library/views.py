@@ -23,6 +23,11 @@ LOAN_ISSUE = "library.book.issue"
 LOAN_RETURN = "library.book.return"
 LOAN_RENEW = "library.book.renew"
 
+FINE_VIEW = "library.fine.view"
+FINE_CREATE = "library.fine.create"
+FINE_UPDATE = "library.fine.update"
+FINE_WAIVE = "library.fine.waive"
+
 # Reads students and guardians share; the viewset narrows the rows or the fields.
 PORTAL_PERMISSIONS = [IsAuthenticated, RequiresModuleFeature, HasPermissionKey]
 STAFF_PERMISSIONS = [*PORTAL_PERMISSIONS, DenyRestrictedPrincipals]

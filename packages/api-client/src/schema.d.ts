@@ -4356,6 +4356,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/library-fines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `/library-fines`: what students owe the library for late, damaged and lost books. */
+        get: operations["library_fines_list"];
+        put?: never;
+        /** @description Charge a student for a damaged or lost book. */
+        post: operations["library_fines_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library-fines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `/library-fines`: what students owe the library for late, damaged and lost books. */
+        get: operations["library_fines_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Change a pending fine's amount. */
+        patch: operations["library_fines_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/library-fines/{id}:post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Post a pending fine to the student's fees. Accepts `Idempotency-Key`. */
+        post: operations["library_fines_:post_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library-fines/{id}:waive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Waive a pending fine. Whoever set its amount may not. */
+        post: operations["library_fines_:waive_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library-members": {
         parameters: {
             query?: never;
@@ -9972,6 +10042,19 @@ export interface components {
             title: string;
             sections: components["schemas"]["PaperSection"][];
         };
+        AssessFine: {
+            /** Format: uuid */
+            book_issue_id: string;
+            /**
+             * @description `damage` for a returned loan or `lost` for a lost one.
+             *
+             *     * `lost` - Lost
+             *     * `damage` - Damage
+             */
+            fine_type: components["schemas"]["ChargeableFineTypeEnum"];
+            /** Format: decimal */
+            amount: string;
+        };
         /** @description A file's short-lived signed link: every `:download` action answers with one. */
         AttachmentDownload: {
             download_url: string;
@@ -10513,6 +10596,12 @@ export interface components {
             roll_number?: string | null;
             capacity_override_reason?: string | null;
         };
+        /**
+         * @description * `lost` - Lost
+         *     * `damage` - Damage
+         * @enum {string}
+         */
+        ChargeableFineTypeEnum: "lost" | "damage";
         Class: {
             /** Format: uuid */
             readonly id: string;
@@ -11797,9 +11886,9 @@ export interface components {
             amount: string;
             reason: string;
             /** @description Originating module slug, e.g. `library`. Null for a hand-raised fine. */
-            source_module?: string | null;
+            readonly source_module: string | null;
             /** Format: uuid */
-            source_reference?: string | null;
+            readonly source_reference: string | null;
             readonly status: components["schemas"]["FineStatusEnum"];
             /** Format: uuid */
             readonly waived_by: string | null;
@@ -12571,6 +12660,60 @@ export interface components {
             readonly cover_url: string | null;
             readonly available_copies: number;
         };
+        /** @description A fine as staff see it. */
+        LibraryFine: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly book_issue_id: string;
+            readonly accession_no: string;
+            readonly book_title: string;
+            /** Format: uuid */
+            readonly member_id: string;
+            readonly member_no: string;
+            readonly member_name: string;
+            /** Format: uuid */
+            readonly student_id: string | null;
+            readonly fine_type: components["schemas"]["LibraryFineTypeEnum"];
+            /** Format: decimal */
+            readonly amount: string;
+            /**
+             * @description A posted fine is `paid` or `waived` once finance says so.
+             *
+             *     * `pending` - Pending
+             *     * `posted` - Posted
+             *     * `paid` - Paid
+             *     * `waived` - Waived
+             */
+            readonly status: components["schemas"]["LibraryFineStatusEnum"];
+            /** Format: uuid */
+            readonly posted_fine_id: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            /** Format: uuid */
+            readonly assessed_by_id: string | null;
+            /** Format: uuid */
+            readonly waived_by_id: string | null;
+            readonly waived_reason: string;
+        };
+        LibraryFineRead: components["schemas"]["LibraryFine"] | components["schemas"]["PortalLibraryFine"];
+        /**
+         * @description * `pending` - Pending
+         *     * `posted` - Posted
+         *     * `paid` - Paid
+         *     * `waived` - Waived
+         * @enum {string}
+         */
+        LibraryFineStatusEnum: "pending" | "posted" | "paid" | "waived";
+        /**
+         * @description * `overdue` - Overdue
+         *     * `lost` - Lost
+         *     * `damage` - Damage
+         * @enum {string}
+         */
+        LibraryFineTypeEnum: "overdue" | "lost" | "damage";
         LibraryMember: {
             /** Format: uuid */
             readonly id: string;
@@ -13696,6 +13839,17 @@ export interface components {
                 };
             };
         };
+        PaginatedLibraryFineReadList: {
+            data?: components["schemas"]["LibraryFineRead"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedLibraryMemberList: {
             data?: components["schemas"]["LibraryMember"][];
             meta?: {
@@ -14812,9 +14966,9 @@ export interface components {
             amount?: string;
             reason?: string;
             /** @description Originating module slug, e.g. `library`. Null for a hand-raised fine. */
-            source_module?: string | null;
+            readonly source_module?: string | null;
             /** Format: uuid */
-            source_reference?: string | null;
+            readonly source_reference?: string | null;
             readonly status?: components["schemas"]["FineStatusEnum"];
             /** Format: uuid */
             readonly waived_by?: string | null;
@@ -15737,6 +15891,10 @@ export interface components {
             /** Format: date-time */
             readonly updated_at?: string;
         };
+        PatchedUpdateFine: {
+            /** Format: decimal */
+            amount?: string;
+        };
         /** @description PATCH cannot change `page_type`: a page's type fixes its role on the site. */
         PatchedWebsitePageUpdate: {
             title?: string;
@@ -15984,6 +16142,39 @@ export interface components {
         };
         PortalInviteResponse: {
             readonly portal_status: components["schemas"]["PortalStatusEnum"];
+        };
+        /** @description A fine as a student or guardian sees it: not who set its amount or waived it, nor why. */
+        PortalLibraryFine: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly book_issue_id: string;
+            readonly accession_no: string;
+            readonly book_title: string;
+            /** Format: uuid */
+            readonly member_id: string;
+            readonly member_no: string;
+            readonly member_name: string;
+            /** Format: uuid */
+            readonly student_id: string | null;
+            readonly fine_type: components["schemas"]["LibraryFineTypeEnum"];
+            /** Format: decimal */
+            readonly amount: string;
+            /**
+             * @description A posted fine is `paid` or `waived` once finance says so.
+             *
+             *     * `pending` - Pending
+             *     * `posted` - Posted
+             *     * `paid` - Paid
+             *     * `waived` - Waived
+             */
+            readonly status: components["schemas"]["LibraryFineStatusEnum"];
+            /** Format: uuid */
+            readonly posted_fine_id: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
         };
         PortalModules: {
             attendance: boolean;
@@ -18541,6 +18732,9 @@ export interface components {
          *     409 naming a constraint into a field error naming the field.
          */
         Waive: {
+            reason: string;
+        };
+        WaiveFine: {
             reason: string;
         };
         /**
@@ -25177,6 +25371,175 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedLibraryCatalogueList"];
+                };
+            };
+        };
+    };
+    library_fines_list: {
+        parameters: {
+            query?: {
+                book_issue_id?: string;
+                /**
+                 * @description * `overdue` - Overdue
+                 *     * `lost` - Lost
+                 *     * `damage` - Damage
+                 */
+                fine_type?: "damage" | "lost" | "overdue";
+                member_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description The status shown: a posted fine is `paid` or `waived` once finance says so.
+                 *
+                 *     * `pending` - Pending
+                 *     * `posted` - Posted
+                 *     * `paid` - Paid
+                 *     * `waived` - Waived
+                 */
+                status?: "paid" | "pending" | "posted" | "waived";
+                student_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedLibraryFineReadList"];
+                };
+            };
+        };
+    };
+    library_fines_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssessFine"];
+                "application/x-www-form-urlencoded": components["schemas"]["AssessFine"];
+                "multipart/form-data": components["schemas"]["AssessFine"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryFine"];
+                };
+            };
+        };
+    };
+    library_fines_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this library fine. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryFineRead"];
+                };
+            };
+        };
+    };
+    library_fines_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this library fine. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedUpdateFine"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedUpdateFine"];
+                "multipart/form-data": components["schemas"]["PatchedUpdateFine"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryFine"];
+                };
+            };
+        };
+    };
+    "library_fines_:post_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryFine"];
+                };
+            };
+        };
+    };
+    "library_fines_:waive_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WaiveFine"];
+                "application/x-www-form-urlencoded": components["schemas"]["WaiveFine"];
+                "multipart/form-data": components["schemas"]["WaiveFine"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryFine"];
                 };
             };
         };

@@ -63,6 +63,7 @@ CREATEROLE
 criticals
 cutover
 dataloaders
+datname
 dblink
 dbname
 deactivatable
@@ -424,3 +425,5 @@ otpauth
 timecode
 unskip
 unskipped
+kiritimati
+unpriced

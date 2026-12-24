@@ -24,6 +24,9 @@ MEMBER_USER_UNIQUE = "library_members_user_unique"
 # Not about a request field: circulation/services.py reports it as a conflict.
 LOAN_OPEN_COPY_UNIQUE = "book_issues_open_copy_unique"
 
+# Not about a request field either: fines/services.py reports it as a conflict.
+FINE_LOAN_TYPE_UNIQUE = "library_fines_loan_type_unique"
+
 
 class CopyCondition(models.TextChoices):
     NEW = "new", "New"
@@ -65,6 +68,34 @@ class LoanStatus(models.TextChoices):
 
 #: Loans whose book is still out.
 OPEN_LOAN_STATUSES = (LoanStatus.ISSUED, LoanStatus.OVERDUE)
+
+
+class LibraryFineType(models.TextChoices):
+    OVERDUE = "overdue", "Overdue"
+    LOST = "lost", "Lost"
+    DAMAGE = "damage", "Damage"
+
+
+#: The fine types staff may charge by hand. An overdue fine is only ever calculated.
+CHARGEABLE_FINE_TYPES = [
+    (fine_type.value, fine_type.label)
+    for fine_type in (LibraryFineType.LOST, LibraryFineType.DAMAGE)
+]
+
+
+class LibraryFineStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    POSTED = "posted", "Posted"
+    WAIVED = "waived", "Waived"
+
+
+class ShownFineStatus(models.TextChoices):
+    """A fine's status as the API shows it. `paid` comes from finance and is never stored."""
+
+    PENDING = "pending", "Pending"
+    POSTED = "posted", "Posted"
+    PAID = "paid", "Paid"
+    WAIVED = "waived", "Waived"
 
 
 class ReturnCondition(models.TextChoices):
@@ -292,3 +323,67 @@ class BookIssue(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.book_copy_id} to {self.library_member_id}"
+
+
+class LibraryFine(TenantOwnedModel):
+    """What a student owes on one loan, until it is waived here or posted to fees.
+
+    Whether a posted fine was paid is read from finance, never stored here.
+    """
+
+    book_issue = models.ForeignKey(BookIssue, on_delete=models.PROTECT, related_name="fines")
+    library_member = models.ForeignKey(
+        LibraryMember, on_delete=models.PROTECT, related_name="fines"
+    )
+    fine_type = models.CharField(max_length=10, choices=LibraryFineType.choices)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    status = models.CharField(
+        max_length=10, choices=LibraryFineStatus.choices, default=LibraryFineStatus.PENDING
+    )
+    posted_fine = models.ForeignKey(
+        "fees_finance.Fine", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    # The last person who set the amount, or null when the system did. Someone else must waive it.
+    assessed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    waived_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    waived_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "library_fines"
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount__gte=0), name="library_fines_amount_not_negative"
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "book_issue", "fine_type"],
+                name=FINE_LOAN_TYPE_UNIQUE,
+                condition=models.Q(deleted_at__isnull=True),
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "posted_fine"],
+                name="library_fines_posted_fine_unique",
+                condition=models.Q(deleted_at__isnull=True, posted_fine__isnull=False),
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["tenant", "library_member", "status"],
+                name="library_fines_member_idx",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.fine_type} {self.amount} on {self.book_issue_id}"

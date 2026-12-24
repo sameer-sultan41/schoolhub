@@ -868,6 +868,12 @@ class FineViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         return super().get_queryset().select_related("student", "fee_head")
 
+    def perform_update(self, serializer):
+        """Edit the locked row, so billing or a waiver cannot land between check and save."""
+        with transaction.atomic():
+            serializer.instance = services.lock_fine_for_edit(fine=serializer.instance)
+            super().perform_update(serializer)
+
     @extend_schema(request=WaiveSerializer, responses={200: FineSerializer})
     def waive(self, request: Request, pk: str | None = None) -> Response:
         """`POST /fines/{id}:waive` — §4's `fees.fine.waive`."""
