@@ -99,6 +99,8 @@ describe("Services", () => {
       "periods",
       "platform",
       "promotions",
+      "purchaseInvoices",
+      "purchaseOrders",
       "questionBanks",
       "receipts",
       "refunds",

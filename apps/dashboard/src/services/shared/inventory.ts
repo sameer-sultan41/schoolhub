@@ -45,16 +45,17 @@ export interface WholeList<T> {
 }
 
 /** Every page of a page-numbered list, up to `WHOLE_LIST_MAX_PAGES`. Unlike
- * `collectNumberedPages`, it reports when the cap cut the list short. */
+ * `collectNumberedPages`, it reports when the cap cut the list short. `filters` narrow the list. */
 export async function fetchWholeList<T>(
   client: ApiClient,
   path: string,
   ordering: string,
+  filters: QueryParams = {},
 ): Promise<WholeList<T>> {
   const items: T[] = [];
   for (let page = 1; page <= WHOLE_LIST_MAX_PAGES; page += 1) {
     const result = await fetchPage<T>(client, path, {
-      query: toInventoryQueryParams({ page, pageSize: MAX_PAGE_SIZE, ordering }),
+      query: toInventoryQueryParams({ page, pageSize: MAX_PAGE_SIZE, ordering }, filters),
     });
     items.push(...result.items);
     const { pagination } = result;

@@ -15,6 +15,8 @@ const stockMovements = "/stock-movements";
 const stockRequests = "/stock-requests";
 const stockAdjustments = "/stock-adjustments";
 const stockAudits = "/stock-audits";
+const purchaseOrders = "/purchase-orders";
+const purchaseInvoices = "/purchase-invoices";
 
 export const inventoryEndpoints = {
   settings: "/inventory/settings",
@@ -85,5 +87,27 @@ export const inventoryEndpoints = {
     items: (id: string) => `${stockAudits}/${id}/items`,
     close: (id: string) => `${stockAudits}/${id}:close`,
     cancel: (id: string) => `${stockAudits}/${id}:cancel`,
+  },
+  purchaseOrders: {
+    list: purchaseOrders,
+    detail: (id: string) => `${purchaseOrders}/${id}`,
+    receipts: (id: string) => `${purchaseOrders}/${id}/receipts`,
+    match: (id: string) => `${purchaseOrders}/${id}/match`,
+    pdf: (id: string) => `${purchaseOrders}/${id}/pdf`,
+    submit: (id: string) => `${purchaseOrders}/${id}:submit`,
+    approve: (id: string) => `${purchaseOrders}/${id}:approve`,
+    reject: (id: string) => `${purchaseOrders}/${id}:reject`,
+    order: (id: string) => `${purchaseOrders}/${id}:order`,
+    receive: (id: string) => `${purchaseOrders}/${id}:receive`,
+    close: (id: string) => `${purchaseOrders}/${id}:close`,
+    cancel: (id: string) => `${purchaseOrders}/${id}:cancel`,
+    /** The stock items an order's lines pick from. */
+    stockItems: "/stock-items",
+  },
+  purchaseInvoices: {
+    list: purchaseInvoices,
+    detail: (id: string) => `${purchaseInvoices}/${id}`,
+    file: (id: string) => `${purchaseInvoices}/${id}/file`,
+    postExpense: (id: string) => `${purchaseInvoices}/${id}:post-expense`,
   },
 } as const;
