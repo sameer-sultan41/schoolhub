@@ -556,7 +556,10 @@ shows the API's refusal.
 - **My items** shows the tag, the name, the two dates and "In repair" while a repair is open. A fault
   can be reported on an item with no open repair. It shows no cost, supplier or keeper.
 - **A reported fault** shows its description but not who reported it: the API gives only an id.
-- **A list the user cannot read** (staff, rooms, suppliers) is replaced by a sentence.
+- **A list the user cannot read** (staff, rooms, suppliers) is replaced by a sentence. If the form
+  needs a choice from that list, Save stays off.
+- **After a refused action** the screen reads the record again, so it offers only what the record now
+  allows. The refusal stays in the open dialog.
 - **Edits send only what changed.** The settings form compares with the values it started from, so
   it does not undo another user's change to a different setting. The approval tiers are saved as one
   list. If the screen reads tiers that another user changed during an edit, it says so and holds
@@ -568,8 +571,9 @@ shows the API's refusal.
   tiers takes a separate checkbox, because then anyone who may approve orders can approve any total.
 - **Default expense category** needs `fees.expense.view` and the finance module. Without either, a
   sentence replaces the picker and the stored value is kept.
-- **Whole lists.** The tree and the role list load every page, up to 2,000 rows, and say so when
-  they stop there.
+- **Whole lists.** The tree, the role list and the supplier and category lists load every page, up to
+  2,000 rows, and say so when they stop there. The asset and staff pickers show 10 matches and say
+  when there may be more.
 
 ### Planned rules
 

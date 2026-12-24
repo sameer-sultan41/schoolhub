@@ -2988,5 +2988,10 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   the order once it has a page.
 - **Shared pickers in feature folders.** The staff picker uses `PickerPopover` and `RemovableChip`
   from `features/communication/messages`. Move them to `components/` with `RowIconButton`.
+- **`ReasonDialog` belongs in `components/`.** The asset actions and the fault report import it
+  from `features/fees/shared`. Move it with the shared pickers.
+- **Three checkbox lists.** `features/inventory/shared/checklist-field.tsx` does what the private
+  copies in `features/admissions/campaigns/campaign-target-fields.tsx` and
+  `features/communication/audience/audience-fields.tsx` do. Move one to `components/` and use it in all.
 - **`RowIconButton` belongs in `components/`.** The inventory lists import it from
   `features/admissions/row-icon-button.tsx`. Move it once no admissions branch is open.
