@@ -109,7 +109,7 @@ class TurnstileVerifierTests(SimpleTestCase):
 
 class RequireCaptchaTests(SimpleTestCase):
     def _require(self, result: CaptchaResult | None, **overrides: object) -> None:
-        verifier = mock.Mock(provider="turnstile")
+        verifier = mock.Mock(provider="turnstile", single_use_tokens=False)
         if result is not None:
             verifier.verify.return_value = result
         kwargs: dict[str, object] = {

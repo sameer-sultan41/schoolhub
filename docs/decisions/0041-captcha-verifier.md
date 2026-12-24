@@ -46,7 +46,9 @@ should not have to re-decide how.
    under the same token and client key is a new one. `:submit` has no body, so its client key
    is `<application id>:<Idempotency-Key>`. Before calling siteverify, `require_captcha` claims
    the token's sha256 for that key with `cache.add` (Redis `SET NX`, kept for the token's 300 s
-   lifetime) and refuses a second key, so concurrent reuse is stopped by us. Turnstile's own
+   lifetime) and refuses a second key, so concurrent reuse under a second key is stopped by us
+   (identical concurrent requests share a key; that is the idempotency race in
+   `docs/deferred-work.md`). Turnstile's own
    duplicate detection, which is eventually consistent
    ([server-side validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)),
    is the backstop. The fake's tokens are not claimed: the dev and E2E stand-in widget repeats
