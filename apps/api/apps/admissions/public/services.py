@@ -206,6 +206,7 @@ class PublicApplication:
     form_data: dict
     required_documents: list[str]
     documents: list[PublicDocument]
+    can_upload: bool
     next_interview: PublicInterview | None
     decision: PublicDecision | None
 
@@ -258,6 +259,7 @@ def application_status(application: Application) -> PublicApplication:
         form_data=application.form_data,
         required_documents=list(campaign.required_documents or []),
         documents=documents,
+        can_upload=application.status in UPLOAD_STATUSES,
         next_interview=None
         if interview is None
         else PublicInterview(
