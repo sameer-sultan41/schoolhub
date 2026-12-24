@@ -115,6 +115,16 @@ variable "turnstile_secret_key_arn" {
   type        = string
 }
 
+variable "turnstile_site_key" {
+  description = "The Cloudflare Turnstile widget's public site key, shown in the website's admissions forms (ADR-0041). The same widget as turnstile_secret_key_arn. Not a secret; empty is refused, because the renderer then runs the widget in fake mode."
+  type        = string
+
+  validation {
+    condition     = trimspace(var.turnstile_site_key) != ""
+    error_message = "turnstile_site_key must be the widget's site key; an empty value runs the fake CAPTCHA."
+  }
+}
+
 variable "app_database_url_arn" {
   description = "Secrets Manager ARN holding the application DATABASE_URL — schoolhub_app, directly on 5432 in v1 (no pooler, ADR-0040). Never the master URL."
   type        = string
