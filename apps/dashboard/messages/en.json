@@ -1232,6 +1232,776 @@
       }
     }
   },
+  "admissions": {
+    "nav": {
+      "label": "Admissions sections",
+      "campaigns": "Campaigns",
+      "enquiries": "Enquiries",
+      "leads": "Leads",
+      "applications": "Applications",
+      "interviews": "Interviews",
+      "decisions": "Decisions",
+      "reports": "Reports"
+    },
+    "filters": {
+      "all": "All",
+      "search": "Search",
+      "clearSearch": "Clear search"
+    },
+    "status": {
+      "campaign": {
+        "draft": "Draft",
+        "open": "Open",
+        "closed": "Closed",
+        "archived": "Archived"
+      },
+      "enquiry": {
+        "new": "New",
+        "contacted": "Contacted",
+        "converted": "Converted",
+        "closed": "Closed"
+      },
+      "lead": {
+        "new": "New",
+        "contacted": "Contacted",
+        "engaged": "Engaged",
+        "application_started": "Application started",
+        "converted": "Converted",
+        "lost": "Lost"
+      },
+      "application": {
+        "draft": "Draft",
+        "submitted": "Submitted",
+        "under_review": "Under review",
+        "documents_pending": "Documents pending",
+        "interview_scheduled": "Interview scheduled",
+        "decision_pending": "Decision pending",
+        "accepted": "Accepted",
+        "rejected": "Rejected",
+        "waitlisted": "Waitlisted",
+        "withdrawn": "Withdrawn",
+        "enrolled": "Enrolled",
+        "offer_lapsed": "Offer lapsed"
+      },
+      "interview": {
+        "scheduled": "Scheduled",
+        "completed": "Completed",
+        "no_show": "No-show",
+        "canceled": "Cancelled",
+        "rescheduled": "Rescheduled"
+      },
+      "decision": {
+        "pending_approval": "Awaiting approval",
+        "approved": "Approved",
+        "returned": "Returned",
+        "superseded": "Superseded"
+      },
+      "document": {
+        "pending": "Pending",
+        "verified": "Verified",
+        "rejected": "Rejected"
+      }
+    },
+    "documentTypes": {
+      "birth_certificate": "Birth certificate",
+      "photo": "Photo",
+      "transfer_certificate": "Transfer certificate",
+      "report_card": "Report card",
+      "id_document": "ID document",
+      "guardian_id": "Guardian ID",
+      "other": "Other"
+    },
+    "fieldTypes": {
+      "text": "Short text",
+      "textarea": "Long text",
+      "date": "Date",
+      "number": "Number",
+      "select": "Choice list",
+      "boolean": "Yes or no"
+    },
+    "campaigns": {
+      "title": "Campaigns",
+      "summary": "Admission drives by session: dates, classes, seats, the application form and the documents to collect.",
+      "saved": "Campaign saved.",
+      "published": "Campaign published.",
+      "closed": "Campaign closed.",
+      "cloned": "Campaign cloned as a draft.",
+      "everyCampus": "Every campus",
+      "dateRange": "{start} to {end}",
+      "seatsOfTarget": "{filled} of {target}",
+      "seatsNoTarget": "{filled} filled",
+      "onWebsite": "On the website",
+      "list": {
+        "caption": "Admission campaigns",
+        "searchPlaceholder": "Search by name",
+        "emptyTitle": "No campaigns yet",
+        "emptyDescription": "Create a campaign to start taking applications.",
+        "noMatches": "No campaigns match these filters",
+        "noMatchesDescription": "Try a different search, or clear a filter.",
+        "loadError": "The campaigns couldn't be loaded."
+      },
+      "columns": {
+        "name": "Name",
+        "session": "Session",
+        "dates": "Dates",
+        "seats": "Seats",
+        "status": "Status"
+      },
+      "filters": {
+        "status": "Status",
+        "session": "Session"
+      },
+      "actions": {
+        "create": "New campaign",
+        "editRow": "Edit {name}",
+        "publishRow": "Publish {name}",
+        "closeRow": "Close {name}",
+        "cloneRow": "Clone {name}"
+      },
+      "form": {
+        "createTitle": "New campaign",
+        "editTitle": "Edit campaign",
+        "description": "Description",
+        "name": "Name",
+        "session": "Academic session",
+        "selectSession": "Select a session",
+        "campus": "Campus",
+        "startDate": "Start date",
+        "endDate": "End date",
+        "seatsTarget": "Seat target",
+        "seatsTargetHint": "Leave blank for no target.",
+        "applicationFee": "Application fee",
+        "applicationFeeHint": "Shown on the public page only; nothing is invoiced yet.",
+        "targetClasses": "Classes admitted",
+        "targetClassesHint": "Leave all unticked to admit every class.",
+        "requiredDocuments": "Required documents",
+        "requiredDocumentsHint": "Applicants are asked to upload these.",
+        "noClasses": "No active classes yet.",
+        "inactiveClass": "{name} (inactive)",
+        "errors": {
+          "endBeforeStart": "The campaign cannot end before it starts.",
+          "seatsInvalid": "Enter a whole number of at least 1.",
+          "amountInvalid": "Enter an amount such as 1500 or 1500.50.",
+          "keyInvalid": "Use lower-case letters, digits and underscores, starting with a letter (up to 40).",
+          "keyDuplicate": "Each key is used once.",
+          "labelTooLong": "Labels are at most {max} characters.",
+          "optionsRequired": "A choice list needs at least one option.",
+          "tooManyOptions": "At most {max} options.",
+          "optionTooLong": "Each option is at most {max} characters.",
+          "duplicateOption": "Options must be distinct.",
+          "tooManyFields": "At most {max} fields.",
+          "formTooLarge": "The form is too long. Shorten some labels or options."
+        },
+        "classLoading": "Loading class…"
+      },
+      "builder": {
+        "title": "Application form",
+        "hint": "Questions applicants answer besides the standard ones, up to {max} fields.",
+        "empty": "No extra questions.",
+        "add": "Add field",
+        "row": "Field {index}",
+        "key": "Key",
+        "keyName": "Field {index} key",
+        "keyHint": "Stored with each answer, e.g. previous_school.",
+        "label": "Question",
+        "labelName": "Field {index} question",
+        "type": "Type",
+        "typeName": "Field {index} type",
+        "required": "Required",
+        "requiredName": "Field {index} required",
+        "options": "Options",
+        "optionsName": "Field {index} options",
+        "optionsHint": "One option per line.",
+        "remove": "Remove field {index}"
+      },
+      "publish": {
+        "title": "Publish {name}?",
+        "description": "It goes on the school website and opens for applications.",
+        "confirm": "Publish"
+      },
+      "close": {
+        "title": "Close {name}?",
+        "description": "It stops taking applications and comes off the website. A closed campaign cannot be reopened or edited.",
+        "confirm": "Close campaign"
+      },
+      "clone": {
+        "title": "Clone {name}",
+        "description": "Copies the campaign into another session as a draft, with its dates moved into that session.",
+        "targetSession": "Into session",
+        "name": "New name",
+        "nameHint": "Leave blank to keep the same name.",
+        "confirm": "Clone",
+        "submitting": "Cloning"
+      }
+    },
+    "sources": {
+      "website": "Website",
+      "walk_in": "Walk-in",
+      "phone": "Phone call",
+      "referral": "Referral",
+      "event": "Event",
+      "other": "Other"
+    },
+    "formErrors": {
+      "tooLong": "This is too long.",
+      "emailInvalid": "Enter a valid email address."
+    },
+    "enquiries": {
+      "title": "Enquiries",
+      "summary": "Walk-ins, calls, referrals and website enquiries, from first contact to a lead.",
+      "list": {
+        "caption": "Admission enquiries",
+        "searchPlaceholder": "Search by name, phone or email",
+        "emptyTitle": "No enquiries yet",
+        "emptyDescription": "Enquiries from the website and the front desk show here.",
+        "noMatches": "No enquiries match these filters",
+        "noMatchesDescription": "Try a different search, or clear a filter.",
+        "loadError": "The enquiries couldn't be loaded."
+      },
+      "columns": {
+        "enquirer": "Enquirer",
+        "phone": "Phone",
+        "child": "Child",
+        "source": "Source",
+        "status": "Status",
+        "received": "Received"
+      },
+      "filters": {
+        "status": "Status",
+        "source": "Source"
+      },
+      "actions": {
+        "create": "New enquiry",
+        "viewRow": "View {name}",
+        "convertRow": "Convert {name} to a lead",
+        "closeRow": "Close {name}"
+      },
+      "capture": {
+        "title": "New enquiry",
+        "description": "Take the parent's details now; the rest can follow.",
+        "enquirerName": "Parent or guardian name",
+        "phone": "Phone",
+        "phoneHint": "Type it as given, such as 0300 1234567. It is saved in international form.",
+        "email": "Email",
+        "childName": "Child's name",
+        "class": "Class",
+        "noClass": "No class yet",
+        "source": "Source",
+        "message": "Notes",
+        "saved": "Enquiry saved."
+      },
+      "duplicate": {
+        "title": "Possible duplicate",
+        "description": "The enquiry is saved. An open enquiry with the same phone or email already exists.",
+        "open": "Open the existing enquiry",
+        "merge": "Merge into the existing enquiry",
+        "merged": "Merged into the existing enquiry.",
+        "done": "Done"
+      },
+      "convert": {
+        "title": "Convert {name} to a lead",
+        "description": "The lead takes the enquiry's contact details, class and campaign.",
+        "studentName": "Child's name",
+        "studentNameHint": "The enquiry has no child's name, and a lead needs one.",
+        "confirm": "Convert",
+        "submitting": "Converting",
+        "converted": "Lead created."
+      },
+      "close": {
+        "title": "Close {name}",
+        "description": "A closed enquiry can no longer be edited or converted.",
+        "reason": "Reason",
+        "confirm": "Close enquiry",
+        "closed": "Enquiry closed.",
+        "submitting": "Closing"
+      },
+      "detail": {
+        "title": "Enquiry",
+        "notFound": "This enquiry isn't available to you.",
+        "loadError": "The enquiry couldn't be loaded.",
+        "email": "Email",
+        "class": "Class",
+        "message": "Notes",
+        "closedReason": "Reason closed"
+      }
+    },
+    "leads": {
+      "title": "Leads",
+      "summary": "The follow-up queue: soonest follow-up first, overdue ones marked.",
+      "overdue": "Overdue",
+      "noFollowUp": "Not set",
+      "list": {
+        "caption": "Admission leads",
+        "searchPlaceholder": "Search by name, phone or email",
+        "emptyTitle": "No leads yet",
+        "emptyDescription": "Convert an enquiry, or import leads from a spreadsheet.",
+        "noMatches": "No leads match these filters",
+        "noMatchesDescription": "Try a different search, or clear a filter.",
+        "loadError": "The leads couldn't be loaded."
+      },
+      "columns": {
+        "student": "Child",
+        "guardian": "Guardian",
+        "phone": "Phone",
+        "stage": "Stage",
+        "followUp": "Next follow-up"
+      },
+      "filters": {
+        "stage": "Stage"
+      },
+      "actions": {
+        "import": "Import",
+        "stageRow": "Update stage for {name}",
+        "followUpRow": "Update follow-up for {name}",
+        "convertRow": "Convert {name} to an application"
+      },
+      "import": {
+        "title": "Import leads",
+        "description": "Bring leads over from a spreadsheet. Each row becomes a lead; a row whose phone matches an open lead is skipped and listed."
+      },
+      "stage": {
+        "title": "Update {name}",
+        "stage": "Stage",
+        "lostReason": "Reason lost",
+        "lostReasonRequired": "Give a reason for losing this lead.",
+        "nextFollowUp": "Next follow-up",
+        "saved": "Lead updated."
+      },
+      "convert": {
+        "title": "Convert {name} to an application",
+        "description": "Starts a draft application in the campaign you pick.",
+        "campaign": "Campaign",
+        "selectCampaign": "Select an open campaign",
+        "noCampaigns": "No campaign is open.",
+        "campus": "Campus",
+        "selectCampus": "Select a campus",
+        "campusHint": "This campaign is for every campus. Pick the campus the application belongs to.",
+        "class": "Class",
+        "selectClass": "Select a class",
+        "applicantDob": "Date of birth",
+        "confirm": "Start application",
+        "submitting": "Starting",
+        "converted": "Draft application {number} started."
+      }
+    },
+    "decisionOutcomes": {
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "waitlisted": "Waitlisted"
+    },
+    "applications": {
+      "title": "Applications",
+      "summary": "Submitted and in-progress applications across campaigns.",
+      "list": {
+        "caption": "Applications",
+        "searchPlaceholder": "Search by name, number, phone or email",
+        "emptyTitle": "No applications yet",
+        "emptyDescription": "Applications appear here once a lead is converted or a family applies.",
+        "noMatches": "No applications match these filters",
+        "noMatchesDescription": "Try a different search, or clear a filter.",
+        "loadError": "The applications couldn't be loaded."
+      },
+      "columns": {
+        "number": "Number",
+        "applicant": "Applicant",
+        "guardian": "Guardian",
+        "status": "Status",
+        "submittedAt": "Submitted"
+      },
+      "filters": {
+        "status": "Status",
+        "campaign": "Campaign"
+      },
+      "tabs": {
+        "overview": "Overview",
+        "documents": "Documents",
+        "interviews": "Interviews",
+        "decision": "Decision"
+      },
+      "page": {
+        "notFound": "This application doesn't exist or isn't in your school.",
+        "notFoundDescription": "It may have been removed, or the link is wrong.",
+        "loadError": "The application couldn't be loaded."
+      },
+      "actions": {
+        "backToList": "All applications",
+        "submit": "Submit application",
+        "review": "Start review",
+        "withdraw": "Withdraw application",
+        "draftDecision": "Draft decision",
+        "reissue": "Reissue tracking link"
+      },
+      "submit": {
+        "done": "Application submitted.",
+        "failed": "The application couldn't be submitted.",
+        "duplicates": "This application may duplicate another one.",
+        "duplicateLink": "Possible duplicate application"
+      },
+      "review": {
+        "done": "Review started.",
+        "failed": "The review couldn't be started."
+      },
+      "fields": {
+        "applicant_name": "Applicant name",
+        "applicant_dob": "Date of birth",
+        "guardian_name": "Guardian name",
+        "guardian_phone": "Guardian phone",
+        "class_id": "Class"
+      },
+      "gender": {
+        "male": "Male",
+        "female": "Female",
+        "other": "Other",
+        "unspecified": "Not specified"
+      },
+      "overview": {
+        "applicant": "Applicant",
+        "guardian": "Guardian",
+        "gender": "Gender",
+        "campaign": "Campaign",
+        "guardianEmail": "Guardian email",
+        "answers": "Application form"
+      },
+      "missing": {
+        "title": "Missing before a decision",
+        "document": "{type} (verified)"
+      },
+      "withdraw": {
+        "title": "Withdraw {name}",
+        "description": "The application ends and cannot be reopened. The reason is kept on the record.",
+        "reason": "Reason",
+        "confirm": "Withdraw",
+        "submitting": "Withdrawing",
+        "done": "Application withdrawn."
+      },
+      "late": {
+        "title": "Submit a late application",
+        "description": "The campaign is closed to applications. Submitting now overrides the campaign window; the reason is kept in the audit log.",
+        "reason": "Reason for the late submission",
+        "confirm": "Submit late application",
+        "submitting": "Submitting",
+        "blocked": "This campaign is closed to applications. Only a campaign manager can submit late."
+      },
+      "reissue": {
+        "title": "Reissue the tracking link?",
+        "description": "The old link stops working as soon as you confirm. Share the new link with the guardian.",
+        "confirm": "Reissue link",
+        "failed": "The tracking link couldn't be reissued.",
+        "linkTitle": "New tracking link",
+        "shownOnce": "This link is shown once. Copy it or scan the code before closing.",
+        "oldStopped": "The old link stops working.",
+        "linkLabel": "Tracking link",
+        "qrTitle": "QR code for the tracking link",
+        "copy": "Copy link",
+        "copied": "Link copied.",
+        "copyFailed": "The link couldn't be copied.",
+        "done": "Done"
+      },
+      "documents": {
+        "title": "Documents",
+        "empty": "No documents uploaded yet.",
+        "verify": "Verify",
+        "verifyRow": "Verify {name}",
+        "rejectAction": "Reject",
+        "rejectRow": "Reject {name}",
+        "verified": "Document verified.",
+        "verifyFailed": "The document couldn't be verified.",
+        "downloadFailed": "The file couldn't be downloaded.",
+        "reject": {
+          "title": "Reject document",
+          "description": "The reason is shown to the applicant's family.",
+          "reason": "Reason",
+          "confirm": "Reject",
+          "submitting": "Rejecting",
+          "done": "Document rejected."
+        },
+        "upload": {
+          "title": "Upload document",
+          "description": "Upload on the family's behalf. A staff upload still needs verifying.",
+          "type": "Document type",
+          "documentTitle": "Title (optional)",
+          "file": "File",
+          "confirm": "Attach",
+          "submitting": "Attaching",
+          "done": "Document attached."
+        }
+      },
+      "interviews": {
+        "title": "Interviews",
+        "empty": "No interviews scheduled.",
+        "loadError": "The interviews couldn't be loaded."
+      },
+      "decisions": {
+        "title": "Decisions",
+        "empty": "No decisions drafted yet.",
+        "loadError": "The decisions couldn't be loaded."
+      },
+      "decision": {
+        "title": "Draft a decision",
+        "description": "A draft reaches the family only after an approver confirms it.",
+        "outcome": "Outcome",
+        "reason": "Reason",
+        "offerExpires": "Offer expires",
+        "submit": "Draft decision",
+        "submitting": "Drafting",
+        "drafted": "Decision drafted."
+      }
+    },
+    "interviews": {
+      "title": "Interviews",
+      "summary": "Scheduled, completed and missed interviews, by day.",
+      "filterStatus": "Status",
+      "allStatuses": "All statuses",
+      "statusAll": "All statuses",
+      "empty": "No interviews found",
+      "emptyDescription": "Schedule an interview to see it here.",
+      "loadError": "The interviews couldn't be loaded.",
+      "schedule": "Schedule interview",
+      "withInterviewer": "With {name}",
+      "minutes": "{minutes} min",
+      "actions": {
+        "recordResult": "Record result",
+        "reschedule": "Reschedule",
+        "cancel": "Cancel interview"
+      },
+      "recommendations": {
+        "recommend": "Recommend",
+        "hold": "Hold",
+        "reject": "Reject"
+      },
+      "modes": {
+        "in_person": "In person",
+        "online": "Online"
+      },
+      "record": {
+        "title": "Record result for {name}",
+        "description": "A completed interview needs a score and a recommendation.",
+        "outcome": "Outcome",
+        "completed": "Completed",
+        "noShow": "No show",
+        "score": "Score",
+        "recommendation": "Recommendation",
+        "selectRecommendation": "Select a recommendation",
+        "remarks": "Remarks",
+        "submit": "Save result",
+        "submitting": "Saving",
+        "done": "Result recorded.",
+        "scoreInvalid": "Enter a score like 7 or 7.5."
+      },
+      "scheduleDialog": {
+        "title": "Schedule an interview",
+        "description": "The interviewer must be active staff with a portal account.",
+        "application": "Application",
+        "selectApplication": "Select an application",
+        "interviewer": "Interviewer",
+        "selectInterviewer": "Select an interviewer",
+        "when": "Date and time",
+        "duration": "Duration (minutes)",
+        "mode": "Mode",
+        "location": "Location",
+        "submit": "Schedule",
+        "submitting": "Scheduling",
+        "done": "Interview scheduled.",
+        "noApplications": "No application is ready for an interview."
+      },
+      "rescheduleDialog": {
+        "title": "Reschedule interview",
+        "description": "The old slot is kept in the history; a new interview takes its place.",
+        "keepInterviewer": "Keep the same interviewer",
+        "submit": "Reschedule",
+        "submitting": "Rescheduling",
+        "done": "Interview rescheduled."
+      },
+      "cancelDialog": {
+        "title": "Cancel this interview?",
+        "description": "The applicant's slot is released. This can't be undone.",
+        "confirm": "Cancel interview",
+        "done": "Interview canceled."
+      }
+    },
+    "decisions": {
+      "title": "Decisions",
+      "summary": "Drafted decisions waiting for approval, and accepted offers waiting to be enrolled.",
+      "filterStatus": "Status",
+      "allStatuses": "All statuses",
+      "empty": "No decisions found",
+      "emptyDescription": "Decisions appear here once an application has one drafted.",
+      "loadError": "The decisions couldn't be loaded.",
+      "offerExpires": "Offer expires {date}",
+      "offerConfirmed": "Offer confirmed {date}",
+      "enrolled": "Enrolled",
+      "actions": {
+        "approve": "Approve",
+        "return": "Return",
+        "confirmOffer": "Confirm offer",
+        "enroll": "Enroll student",
+        "viewApplication": "View application"
+      },
+      "approve": {
+        "title": "Approve decision for {name}",
+        "description": "Approving publishes the outcome to the applicant. You can't approve a decision you drafted.",
+        "seatReason": "Seat override reason",
+        "seatHint": "The campaign is past its seat target. Give a reason to approve anyway.",
+        "submit": "Approve",
+        "submitting": "Approving",
+        "done": "Decision approved."
+      },
+      "return": {
+        "title": "Return decision for {name}",
+        "description": "The drafter sees your comment and can draft again.",
+        "comment": "Comment",
+        "submit": "Return decision",
+        "submitting": "Returning",
+        "done": "Decision returned."
+      },
+      "confirmOffer": {
+        "title": "Confirm the offer for {name}?",
+        "description": "Record that the family accepted the offer. Enrolling needs this first.",
+        "confirm": "Confirm offer",
+        "done": "Offer confirmed."
+      },
+      "enroll": {
+        "title": "Enroll {name}",
+        "description": "Creates the student, links a guardian and closes the application.",
+        "loadError": "The application couldn't be loaded.",
+        "firstName": "First name",
+        "lastName": "Last name",
+        "gender": "Gender",
+        "selectGender": "Select gender",
+        "campus": "Campus",
+        "selectCampus": "Select a campus",
+        "section": "Section",
+        "selectSection": "Select a section",
+        "admissionDate": "Admission date",
+        "rollNumber": "Roll number (optional)",
+        "relationship": "Relationship to the student",
+        "selectRelationship": "Select a relationship",
+        "guardian": "Guardian",
+        "selectGuardian": "Choose a guardian",
+        "newGuardian": "Create a new guardian",
+        "candidate": "{name}, {phone}, {count, plural, one {# child} other {# children}}",
+        "newFirstName": "Guardian first name",
+        "newLastName": "Guardian last name",
+        "newPhone": "Guardian phone",
+        "newEmail": "Guardian email (optional)",
+        "duplicateReason": "Reason to enroll despite a possible duplicate",
+        "duplicateHint": "A student with this name and date of birth already exists.",
+        "submit": "Enroll student",
+        "submitting": "Enrolling",
+        "done": "{name} is enrolled.",
+        "viewStudent": "View student",
+        "relationships": {
+          "father": "Father",
+          "mother": "Mother",
+          "grandparent": "Grandparent",
+          "sibling": "Sibling",
+          "legal_guardian": "Legal guardian",
+          "other": "Other"
+        }
+      }
+    },
+    "reports": {
+      "title": "Admissions reports",
+      "summary": "The funnel, campaigns, leads, applications, interviews and the waitlist, as a table or a file.",
+      "loading": "Running the report…",
+      "loadError": "The report could not be run.",
+      "emptyDescription": "No rows match these dates and filters.",
+      "percent": "{value}%",
+      "unassigned": "Unassigned",
+      "form": {
+        "label": "Report options",
+        "kind": "Report",
+        "from": "From",
+        "to": "To",
+        "source": "Source",
+        "allSources": "All sources",
+        "stage": "Stage",
+        "allStages": "All stages",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "campaign": "Campaign",
+        "allCampaigns": "All campaigns",
+        "session": "Academic session",
+        "allSessions": "All sessions",
+        "campus": "Campus",
+        "allCampuses": "All campuses",
+        "class": "Class",
+        "allClasses": "All classes"
+      },
+      "kinds": {
+        "funnel": "Funnel",
+        "campaign-performance": "Campaign performance",
+        "lead-pipeline": "Lead pipeline",
+        "application-register": "Application register",
+        "interview-outcomes": "Interview outcomes",
+        "waitlist": "Waitlist"
+      },
+      "funnelStages": {
+        "enquiry": "Enquiries",
+        "lead": "Leads",
+        "application": "Applications",
+        "interviewed": "Interviewed",
+        "accepted": "Accepted",
+        "enrolled": "Enrolled"
+      },
+      "columns": {
+        "stage": "Stage",
+        "count": "Count",
+        "conversionRate": "Conversion",
+        "overallRate": "Of enquiries",
+        "campaign": "Campaign",
+        "session": "Session",
+        "campus": "Campus",
+        "status": "Status",
+        "enquiries": "Enquiries",
+        "leads": "Leads",
+        "applications": "Applications",
+        "interviewed": "Interviewed",
+        "accepted": "Accepted",
+        "enrolled": "Enrolled",
+        "seatsTarget": "Seats",
+        "seatsFilled": "Seats filled",
+        "seatFillRate": "Seats filled (%)",
+        "owner": "Owner",
+        "overdueFollowUps": "Overdue follow-ups",
+        "applicationNo": "Application",
+        "applicant": "Applicant",
+        "guardian": "Guardian",
+        "guardianPhone": "Guardian phone",
+        "class": "Class",
+        "submitted": "Submitted",
+        "documentsVerified": "Documents verified",
+        "documentsPending": "Documents pending",
+        "documentsRejected": "Documents rejected",
+        "interview": "Interview",
+        "interviewScore": "Interview score",
+        "decision": "Decision",
+        "decisionStatus": "Decision status",
+        "offerExpires": "Offer expires",
+        "date": "Date",
+        "interviewer": "Interviewer",
+        "scheduled": "Scheduled",
+        "completed": "Completed",
+        "noShow": "No-show",
+        "canceled": "Canceled",
+        "recommended": "Recommended",
+        "averageScore": "Average score",
+        "position": "Position",
+        "waitlisted": "Waitlisted",
+        "offersLapsed": "Lapsed offers in class",
+        "lastLapsedOffer": "Last offer lapsed"
+      },
+      "invalid": {
+        "title": "These dates can't run",
+        "description": "The end date comes before the start date."
+      },
+      "tooLarge": {
+        "title": "Too large to show — export instead",
+        "description": "This report has more than {limit} rows, too many to show here. Export it as a file.",
+        "noExport": "This report has more than {limit} rows, too many to show here. Narrow the dates or filters, or ask for permission to export it."
+      }
+    }
+  },
   "academicSession": {
     "label": "Academic session",
     "placeholder": "Select a session",
@@ -6262,6 +7032,7 @@
         "teachers_grid": "Teachers",
         "classes_list": "Classes",
         "admissions_cta": "Admissions call to action",
+        "application_form": "Application form",
         "events_list": "Events",
         "news_list": "News",
         "notice_board": "Notice board",

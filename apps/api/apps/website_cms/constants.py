@@ -102,6 +102,7 @@ class SectionType(models.TextChoices):
     TEACHERS_GRID = "teachers_grid", "Teachers"
     CLASSES_LIST = "classes_list", "Classes"
     ADMISSIONS_CTA = "admissions_cta", "Admissions call to action"
+    APPLICATION_FORM = "application_form", "Application form"
     EVENTS_LIST = "events_list", "Events"
     NEWS_LIST = "news_list", "News"
     NOTICE_BOARD = "notice_board", "Notice board"

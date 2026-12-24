@@ -437,3 +437,9 @@ ihdr
 جاتی
 اسکول
 طالب
+prereqs
+remoteip
+siteverify
+hcaptcha
+tftests
+tstzrange

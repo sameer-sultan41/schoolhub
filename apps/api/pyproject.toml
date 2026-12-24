@@ -36,6 +36,8 @@ dependencies = [
     "pyotp>=2.12.0",
     # Cleans certificate template bodies, which a school writes as HTML (ADR-0049).
     "nh3>=0.3",
+    # E.164 normalization, so "0300…", "92300…" and "+92300…" compare as one (core/contacts).
+    "phonenumbers>=9.0.45",
 ]
 
 [dependency-groups]
