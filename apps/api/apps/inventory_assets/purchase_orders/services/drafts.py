@@ -7,6 +7,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from decimal import Decimal
 from typing import Any, NamedTuple
 
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import transaction
 from django.db.models import Prefetch, QuerySet, prefetch_related_objects
 from rest_framework.generics import get_object_or_404
@@ -33,7 +34,6 @@ from apps.inventory_assets.settings.services import (
 from apps.inventory_assets.stock_movements.services import LISTED_TWICE, UNKNOWN_ITEM
 from core.api.exceptions import DomainRuleViolation
 from core.money import MONEY_MAX, ZERO, quantize_money
-from core.rbac.permissions import RbacUser
 
 VIEW_KEY = "inventory.purchase-order.view"
 CREATE_KEY = "inventory.purchase-order.create"
@@ -91,7 +91,7 @@ def assert_status(order: PurchaseOrder, *allowed: PurchaseOrderStatus, refusal: 
         raise DomainRuleViolation({"status": refusal})
 
 
-def change_order(order: PurchaseOrder, user: RbacUser, **values: Any) -> OrderUpdate:
+def change_order(order: PurchaseOrder, user: AbstractBaseUser, **values: Any) -> OrderUpdate:
     """Write ``values`` on a locked order; the result names only the ones that changed."""
     before = {field: getattr(order, field) for field in values}
     after = {field: value for field, value in values.items() if value != before[field]}
@@ -105,7 +105,11 @@ def change_order(order: PurchaseOrder, user: RbacUser, **values: Any) -> OrderUp
 
 @transaction.atomic
 def create_draft(
-    fields: Mapping[str, Any], *, lines: Sequence[Line], tenant_id: uuid.UUID, user: RbacUser
+    fields: Mapping[str, Any],
+    *,
+    lines: Sequence[Line],
+    tenant_id: uuid.UUID,
+    user: AbstractBaseUser,
 ) -> PurchaseOrder:
     """A new draft with the next number of the school's pattern."""
     _assert_references_usable(fields, tenant_id=tenant_id, user=user, permission=CREATE_KEY)
@@ -134,7 +138,7 @@ def update_draft(
     *,
     changes: Mapping[str, Any],
     lines: Sequence[Line] | None,
-    user: RbacUser,
+    user: AbstractBaseUser,
 ) -> OrderUpdate:
     """Change a draft found in ``orders``; ``lines``, unless None, replaces all of its lines."""
     order = lock_order(orders, order_id)
@@ -172,7 +176,7 @@ def update_draft(
     return OrderUpdate(order, before, after)
 
 
-def assert_order_usable(order: PurchaseOrder, *, user: RbacUser) -> None:
+def assert_order_usable(order: PurchaseOrder, *, user: AbstractBaseUser) -> None:
     """Refuse a stored draft that could not be written again as it is."""
     stored = ("supplier_id", "campus_id", "expense_category_id")
     _assert_references_usable(
@@ -185,7 +189,7 @@ def assert_order_usable(order: PurchaseOrder, *, user: RbacUser) -> None:
 
 
 def _assert_references_usable(
-    fields: Mapping[str, Any], *, tenant_id: uuid.UUID, user: RbacUser, permission: str
+    fields: Mapping[str, Any], *, tenant_id: uuid.UUID, user: AbstractBaseUser, permission: str
 ) -> None:
     """Refuse a supplier, campus or expense category that ``fields`` may not name."""
     if (supplier_id := fields.get("supplier_id")) is not None:

@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any, NamedTuple
 
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import transaction
 from django.db.models import Prefetch, QuerySet
 
@@ -46,7 +47,6 @@ from apps.inventory_assets.stock_movements.services import (
 from core.api.exceptions import DomainRuleViolation
 from core.idempotency.services import IdempotencyKeyReused
 from core.money import quantize_money
-from core.rbac.permissions import RbacUser
 
 RECEIVE_KEY = "inventory.purchase-order.receive"
 
@@ -110,7 +110,7 @@ def receive_order(
     delivery_note_no: str,
     lines: Sequence[ReceivedLine],
     request_key: str,
-    user: RbacUser,
+    user: AbstractBaseUser,
 ) -> Receiving:
     """Record a delivery: stock is posted and assets are registered for every line, or for none.
 
@@ -178,7 +178,7 @@ def receive_order(
 
 @transaction.atomic
 def close_order(
-    orders: QuerySet[PurchaseOrder], order_id: uuid.UUID, *, reason: str, user: RbacUser
+    orders: QuerySet[PurchaseOrder], order_id: uuid.UUID, *, reason: str, user: AbstractBaseUser
 ) -> OrderUpdate:
     """End an order whose rest will not arrive. One nothing arrived for is canceled instead."""
     order = lock_order(orders, order_id)

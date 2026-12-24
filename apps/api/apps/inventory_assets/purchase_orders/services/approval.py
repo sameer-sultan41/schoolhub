@@ -7,6 +7,7 @@ import uuid
 from collections.abc import Iterable, Mapping
 from decimal import Decimal
 
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
@@ -38,7 +39,7 @@ from apps.inventory_assets.settings.services import (
 from apps.inventory_assets.stock_movements.services import lock_items
 from core.api.exceptions import DomainRuleViolation
 from core.notifications.services import Recipient, notify
-from core.rbac.permissions import RbacUser, holders_reaching_campus
+from core.rbac.permissions import holders_reaching_campus
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +70,7 @@ NOT_IN_TIER = "Your role may not approve an order of this total on this campus."
 
 @transaction.atomic
 def submit_order(
-    orders: QuerySet[PurchaseOrder], order_id: uuid.UUID, *, user: RbacUser
+    orders: QuerySet[PurchaseOrder], order_id: uuid.UUID, *, user: AbstractBaseUser
 ) -> OrderUpdate:
     """Send a draft for approval, or approve it at once when its total is within the limit."""
     order = lock_order(orders, order_id)
@@ -122,7 +123,7 @@ def submit_order(
 
 @transaction.atomic
 def approve_order(
-    orders: QuerySet[PurchaseOrder], order_id: uuid.UUID, *, user: RbacUser
+    orders: QuerySet[PurchaseOrder], order_id: uuid.UUID, *, user: AbstractBaseUser
 ) -> OrderUpdate:
     order = lock_order(orders, order_id)
     assert_status(order, PurchaseOrderStatus.PENDING_APPROVAL, refusal=NOT_PENDING)
@@ -144,7 +145,7 @@ def approve_order(
 
 @transaction.atomic
 def reject_order(
-    orders: QuerySet[PurchaseOrder], order_id: uuid.UUID, *, note: str, user: RbacUser
+    orders: QuerySet[PurchaseOrder], order_id: uuid.UUID, *, note: str, user: AbstractBaseUser
 ) -> OrderUpdate:
     """Return the order to draft with the note.
 
@@ -172,7 +173,7 @@ def reject_order(
 
 @transaction.atomic
 def place_order(
-    orders: QuerySet[PurchaseOrder], order_id: uuid.UUID, *, user: RbacUser
+    orders: QuerySet[PurchaseOrder], order_id: uuid.UUID, *, user: AbstractBaseUser
 ) -> OrderUpdate:
     """Record that an approved order was sent to its supplier, today in the school's zone."""
     order = lock_order(orders, order_id)
@@ -189,7 +190,7 @@ def place_order(
 
 @transaction.atomic
 def cancel_order(
-    orders: QuerySet[PurchaseOrder], order_id: uuid.UUID, *, reason: str, user: RbacUser
+    orders: QuerySet[PurchaseOrder], order_id: uuid.UUID, *, reason: str, user: AbstractBaseUser
 ) -> OrderUpdate:
     """Cancel an order nothing was received for; its submission and approval stay on it."""
     order = lock_order(orders, order_id)
@@ -248,7 +249,7 @@ def _parties(order: PurchaseOrder) -> list[uuid.UUID]:
     return list(dict.fromkeys(user_id for user_id in people if user_id is not None))
 
 
-def _assert_not_own(order: PurchaseOrder, user: RbacUser) -> None:
+def _assert_not_own(order: PurchaseOrder, user: AbstractBaseUser) -> None:
     if user.pk in _parties(order):
         raise DomainRuleViolation({"approved_by": OWN_ORDER})
 

@@ -8,6 +8,7 @@ from contextlib import AbstractContextManager
 from decimal import Decimal
 from typing import Any, NamedTuple
 
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import transaction
 from django.db.models import QuerySet, Sum
 from django.shortcuts import get_object_or_404
@@ -38,7 +39,7 @@ from core.api.exceptions import DomainRuleViolation
 from core.files.models import File
 from core.files.services import assert_file_usable
 from core.money import ZERO
-from core.rbac.permissions import RbacUser, scope_queryset
+from core.rbac.permissions import scope_queryset
 
 UNKNOWN_ORDER = "Choose an existing purchase order."
 NOTHING_RECEIVED = "Only an order with a receipt can be billed."
@@ -80,7 +81,7 @@ class InvoiceUpdate(NamedTuple):
 
 @transaction.atomic
 def create_invoice(
-    fields: Mapping[str, Any], *, tenant_id: uuid.UUID, user: RbacUser
+    fields: Mapping[str, Any], *, tenant_id: uuid.UUID, user: AbstractBaseUser
 ) -> PurchaseInvoice:
     """Save a bill for received goods and, when the school uses finance, its expense."""
     order = _lock_billable_order(fields["purchase_order_id"], user=user)
@@ -109,7 +110,7 @@ def update_invoice(
     invoice_id: uuid.UUID,
     *,
     changes: Mapping[str, Any],
-    user: RbacUser,
+    user: AbstractBaseUser,
 ) -> InvoiceUpdate:
     """Correct an invoice found in ``invoices``; only a value that differs is checked."""
     invoice = _lock_invoice(invoices, invoice_id)
@@ -137,7 +138,7 @@ def update_invoice(
 
 @transaction.atomic
 def post_expense(
-    invoices: QuerySet[PurchaseInvoice], invoice_id: uuid.UUID, *, user: RbacUser
+    invoices: QuerySet[PurchaseInvoice], invoice_id: uuid.UUID, *, user: AbstractBaseUser
 ) -> InvoiceUpdate:
     """Record the expense of an invoice that has no live one; a repeat changes nothing."""
     invoice = _lock_invoice(invoices, invoice_id)
@@ -151,7 +152,7 @@ def post_expense(
     return InvoiceUpdate(invoice, before, {field: getattr(invoice, field) for field in audited})
 
 
-def _lock_billable_order(order_id: uuid.UUID, *, user: RbacUser) -> PurchaseOrder:
+def _lock_billable_order(order_id: uuid.UUID, *, user: AbstractBaseUser) -> PurchaseOrder:
     """The order, locked; one the caller may not edit answers like an unknown one."""
     orders = PurchaseOrder.objects.alive().select_related("supplier", "campus")
     for key in (VIEW_KEY, UPDATE_KEY):
@@ -175,7 +176,9 @@ def _refuse_same_number() -> AbstractContextManager[None]:
     return refuse_duplicate("purchase_invoices_no_unique", field="invoice_no", message=NUMBER_TAKEN)
 
 
-def _assert_usable(changes: Mapping[str, Any], *, tenant_id: uuid.UUID, user: RbacUser) -> None:
+def _assert_usable(
+    changes: Mapping[str, Any], *, tenant_id: uuid.UUID, user: AbstractBaseUser
+) -> None:
     """Refuse a date, category, payment method or file the invoice may not have."""
     if (invoice_date := changes.get("invoice_date")) is not None:
         assert_not_future(invoice_date, tenant_id=tenant_id, field="invoice_date")
