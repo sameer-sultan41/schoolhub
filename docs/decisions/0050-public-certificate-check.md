@@ -49,7 +49,8 @@ Four things make this harder than an ordinary read:
    certificates do. The check still answers when the school is suspended or has turned the module
    off, because the paper outlives both. One reader does not get that answer: a browser holding a
    Django session for a suspended school's user is refused with 403 `tenant_suspended`, whatever
-   code it asks about. The dashboard signs in with tokens, so this is rare.
+   code it asks about. The `/verify` page sends no cookies, so it
+   is not affected; only a direct call to the API is.
 8. **Answers are not cached** (`Cache-Control: no-store`), so a revocation shows at once.
 9. **30 checks a minute per address**, in a bucket of its own (`certificate_verify`). The code cannot
    be guessed; the limit protects the database, and slows anyone checking a stolen list of codes.

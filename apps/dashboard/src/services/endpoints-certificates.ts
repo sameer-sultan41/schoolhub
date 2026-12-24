@@ -39,6 +39,8 @@ export const certificatesEndpoints = {
     issue: (documentId: string) => `/generated-documents/${documentId}:issue`,
     bulkIssue: "/generated-documents:bulk-issue",
   },
+  /** Anyone checks a certificate by its code, with no session (ADR-0050). */
+  certificateVerification: { verify: "/public/certificates:verify" },
   /** `/document-templates`: DELETE on the detail path deactivates, it never removes the row. */
   certificateTemplates: {
     list: "/document-templates",

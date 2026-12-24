@@ -2932,7 +2932,8 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   a suspended school's user gets 403 `tenant_suspended` on every code, because `TenantMiddleware`
   runs first. Its `EXEMPT_PREFIXES` lists `/api/v1/public/` but nothing reads it. The list also
   names `/api/v1/auth/`, so using it as it stands would change sign-in for suspended schools. Decide
-  what sign-in should do, then use the list or delete it.
+  what sign-in should do, then use the list or delete it. The `/verify` page sends no cookies, so its
+  readers are not affected; only someone who opens the API address itself is.
 - **A signature lost after issue.** The template's signature file is read when the template is saved
   and activated, and again at issue. If it is lost between the issue and the render, the PDF cannot
   be made, `:render` fails each time, and a duplicate is refused. An issued certificate keeps its
@@ -3000,3 +3001,30 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Two saves of one draft at the same moment.** The editor notices a colleague's change only when it
   reads the draft again, so a save made before that still replaces it. Send the `updated_at` the form
   was filled from with the `PATCH`, and refuse it when the stored one is later.
+- **Reading documents with AI (AI-CRT-01 and AI-CRT-03).** Summarising an uploaded document and
+  extracting the fields of a scanned certificate both need a file in the prompt, and the AI gateway
+  accepts text only. Build them once it accepts files.
+- **A fee for a certificate request.** Whether a school may charge one is still an open question (§19
+  of the module doc). It would be an invoice through fees-finance.
+- **Cryptographic signing of the PDF.** A certificate is proved by its public check, not by a
+  signature inside the file. Add signing when an authority asks for a signed PDF.
+- **Webhooks for `certificate.*` events.** The spec names `certificate.requested`,
+  `certificate.issued` and `certificate.revoked`, but the platform has nothing that sends webhooks.
+  Add them with the first emitter.
+- **One print file for a bulk issue.** `:bulk-issue` makes a PDF per certificate, and each is
+  downloaded alone. Add a merged file when an office prints a whole class at a time.
+- **Staff downloading their own letters.** HR hands a staff letter over. The portal serves students
+  and guardians only, and notices carry no attachments.
+- **Certificates for a leaver whose portal account is closed.** They cannot sign in to download, so
+  the office hands the PDF over.
+- **Exam results on a certificate.** Grades and conduct are typed as manual fields. If a school wants
+  them filled in, read examinations' `visible_results` (published and not withheld).
+- **A rich-text template editor.** The wording is edited as HTML, because `packages/ui` has no
+  rich-text editor. Starter templates cover the common certificates.
+- **Certificate PDFs in a school's storage quota.** `create_ready_file` skips `check_quota` for every
+  module, so files the platform makes are not counted before they are stored. Fix it in
+  `core/files`, not here.
+- **A live test of a portal certificate request.** `e2e/tests/live/certificates.spec.ts` starts from
+  the office. A request made by a guardian or student is covered by the backend tests and the mocked
+  browser tests only. Add a live journey: request in the portal, complete in the office, issue, then
+  download in the portal.

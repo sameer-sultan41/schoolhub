@@ -151,6 +151,9 @@ export const Paths = {
   /** The impersonation handoff (ADR-0037): the console's link opens it on the school's host with
    * a single-use code in the fragment. Public to the proxy, never redirected. */
   IMPERSONATE: "/impersonate",
+  /** The public certificate check, printed on certificates as `/verify?code=…` on the bare app
+   * host. The path and the parameter can never change (ADR-0050). */
+  VERIFY: "/verify",
 } as const;
 
 /** Where an impersonated tab lands once its session is over: ended, released or expired. */

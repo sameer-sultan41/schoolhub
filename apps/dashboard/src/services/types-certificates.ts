@@ -40,3 +40,9 @@ export type {
   IssuedCertificatePageQuery,
   IssuedCertificateStatus,
 } from "./modules/certificate-registry";
+
+export type {
+  CertificateVerificationOutcome,
+  PublicCertificate,
+  PublicCertificateStatus,
+} from "./modules/certificate-verification";
