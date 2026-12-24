@@ -1,5 +1,5 @@
 import type { PermissionKey } from "@schoolhub/types";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
@@ -11,7 +11,7 @@ import {
   myAssetRecord,
 } from "@/services/modules/inventory/my-assets/__tests__/my-assets-fixtures";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
-import { buildUser, renderWithProviders } from "@/test-utils";
+import { buildUser, renderWithClient, renderWithProviders } from "@/test-utils";
 
 import { MyItems } from "../my-items";
 import { MyItemsToolbar } from "../my-items-toolbar";
@@ -114,6 +114,19 @@ describe("my items", () => {
     expect(await screen.findByText("Your items could not be loaded.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Dell Latitude")).toBeInTheDocument();
+  });
+
+  it("keeps the items shown when a refetch fails", async () => {
+    jest.mocked(Services.auth.fetchCurrentUser).mockResolvedValue(buildUser(TEACHER));
+    myAssets.fetchMyAssetPage.mockResolvedValue(onePage([myAssetRecord()]));
+    const { queryClient } = renderWithClient(<MyItems />);
+    await screen.findByText("Dell Latitude");
+    myAssets.fetchMyAssetPage.mockRejectedValue(new Error("offline"));
+    await act(() => queryClient.invalidateQueries());
+
+    expect(myAssets.fetchMyAssetPage).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("Dell Latitude")).toBeInTheDocument();
+    expect(screen.queryByText("Your items could not be loaded.")).not.toBeInTheDocument();
   });
 
   it("goes back a page when the last one is gone", async () => {

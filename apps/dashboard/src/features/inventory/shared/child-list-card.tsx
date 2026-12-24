@@ -47,8 +47,9 @@ export function ChildListCard<T>({
   const pagination = query.data?.pagination;
   const pages = pagination && isOffsetPagination(pagination) ? pagination.total_pages : 1;
 
+  // Data first: a failed refetch leaves the rows already shown.
   function body() {
-    if (query.isError) {
+    if (query.isError && !query.data) {
       return (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm text-muted-foreground">
