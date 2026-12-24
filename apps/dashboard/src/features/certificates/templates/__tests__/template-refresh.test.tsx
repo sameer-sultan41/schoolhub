@@ -15,6 +15,7 @@ import {
   fetchStarters,
   fetchTemplate,
   openScreen,
+  refusal,
   stubCertificates,
   updateTemplate,
   wording,
@@ -84,6 +85,39 @@ describe("a draft changed by somebody else", () => {
     expect(wording()).toHaveValue(THEIRS);
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
     expect(button("Save draft")).toBeDisabled();
+  });
+
+  it("takes the last save's error away with the wording it was about", async () => {
+    const issue = "This category always needs approval.";
+    updateTemplate.mockRejectedValue(refusal("requires_approval", issue));
+    const { user, refetchAll } = await openDraft();
+    write(MINE);
+    await user.click(button("Save draft"));
+    expect(await screen.findByText(issue)).toBeInTheDocument();
+
+    fetchTemplate.mockResolvedValue(colleaguesDraft());
+    await refetchAll();
+    await user.click(await screen.findByRole("button", { name: "Load the changes" }));
+
+    expect(wording()).toHaveValue(THEIRS);
+    expect(screen.queryByText(issue)).not.toBeInTheDocument();
+  });
+
+  it("isn't mistaken for the user's own save when typing goes on after it", async () => {
+    const { user } = await openDraft();
+    const saved = certificateTemplate({ body_html: MINE, updated_at: "2026-12-04T08:00:00Z" });
+    updateTemplate.mockResolvedValue(saved);
+    fetchTemplate.mockResolvedValue(saved);
+    write(MINE);
+    await user.click(button("Save draft"));
+    await waitFor(() => {
+      expect(button("Save draft")).toBeDisabled();
+    });
+
+    write("<p>More of mine.</p>");
+
+    expect(button("Save draft")).toBeEnabled();
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
   });
 
   it("isn't mistaken for the user's own save, even when an older read arrives after it", async () => {

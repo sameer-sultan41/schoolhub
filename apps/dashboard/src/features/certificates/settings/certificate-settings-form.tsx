@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { AuthenticatedUser } from "@schoolhub/types";
-import { Alert, Button, Card, CardContent, Form, Skeleton } from "@schoolhub/ui";
+import { Alert, AlertDescription, Button, Card, CardContent, Form, Skeleton } from "@schoolhub/ui";
 
 import { Toolbar, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { FormChainField } from "@/components/chain-editor/form-chain-field";
@@ -36,6 +36,7 @@ import {
   createCertificateSettingsSchema,
   type CertificateSettingsFormValues,
 } from "@/services/modules/certificates/certificates.schema";
+import { useChainChangedElsewhere } from "./use-chain-changed-elsewhere";
 
 const settingsQueryKey = queryKeys.detail(
   CERTIFICATES_QUERY_MODULE,
@@ -122,10 +123,13 @@ function SettingsFormBody({ settings, currentUser }: SettingsFormBodyProps) {
   useEffect(() => {
     reset(filledWith, { keepDirtyValues: true });
   }, [reset, filledWith]);
+  const isChainChangedElsewhere = useChainChangedElsewhere(form, filledWith.default_approval_chain);
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: async (values: CertificateSettingsFormValues) => {
+      // A read that began before this save would put the old values back when it arrives.
+      await queryClient.cancelQueries({ queryKey: settingsQueryKey });
       try {
         return await Services.certificates.updateCertificateSettings(
           buildSettingsUpdate(values, filledWith),
@@ -155,6 +159,23 @@ function SettingsFormBody({ settings, currentUser }: SettingsFormBodyProps) {
               </Alert>
             )}
             {formError && <Alert variant="destructive">{formError}</Alert>}
+            {isChainChangedElsewhere && !isPending && (
+              <Alert variant="warning" appearance="light">
+                <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+                  {t("changedElsewhere.notice")}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      form.resetField("default_approval_chain");
+                    }}
+                  >
+                    {t("changedElsewhere.load")}
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            )}
             <div className="space-y-2">
               <FormChainField
                 form={form}

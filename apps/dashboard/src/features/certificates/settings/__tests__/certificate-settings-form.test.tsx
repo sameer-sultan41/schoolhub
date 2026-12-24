@@ -1,7 +1,8 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import type { PermissionKey } from "@schoolhub/types";
 
+import type { CertificateSettings } from "@/services";
 import {
   asUser,
   button,
@@ -38,6 +39,7 @@ jest.mock("@/services", () =>
 
 const VIEW: PermissionKey[] = ["school.settings.view"];
 const EDIT: PermissionKey[] = [...VIEW, "school.settings.update"];
+const CHAIN_MOVED = /The approval chain was changed somewhere else/;
 const READ_ONLY = "You can see these settings but not change them.";
 
 const duesSwitch = () =>
@@ -139,6 +141,81 @@ describe("CertificateSettingsForm", () => {
       });
     },
   );
+
+  it("says when the chain being changed was changed elsewhere, and loads that change", async () => {
+    const { user, refetchAll } = await openScreen(<CertificateSettingsForm />);
+    await screen.findByRole("switch");
+    await user.click(duesSwitch());
+    await user.click(button("Add step"));
+    expect(screen.queryByText(CHAIN_MOVED)).not.toBeInTheDocument();
+
+    fetchCertificateSettings.mockResolvedValue(
+      certificateSettings({ default_approval_chain: [{ kind: "role", role_id: ROLE_ID }] }),
+    );
+    await refetchAll();
+
+    expect(await screen.findByText(CHAIN_MOVED)).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Step 2 approver" })).toBeInTheDocument();
+
+    await user.click(button("Load the change"));
+
+    expect(await screen.findByRole("combobox", { name: "Step 1 role" })).toHaveTextContent(
+      "Principal",
+    );
+    expect(screen.queryByRole("combobox", { name: "Step 2 approver" })).not.toBeInTheDocument();
+    expect(screen.queryByText(CHAIN_MOVED)).not.toBeInTheDocument();
+    // The other unsaved change stays.
+    expect(duesSwitch()).not.toBeChecked();
+    expect(button("Save")).toBeEnabled();
+  });
+
+  it("keeps the saved values when a read that began before the save arrives after it", async () => {
+    updateCertificateSettings.mockResolvedValue(
+      certificateSettings({ tc_requires_clear_dues: false }),
+    );
+    const { user, queryClient } = await openScreen(<CertificateSettingsForm />);
+    await screen.findByRole("switch");
+    let answer: (settings: CertificateSettings) => void = () => undefined;
+    fetchCertificateSettings.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    fetchCertificateSettings.mockClear();
+    void queryClient.invalidateQueries();
+    await waitFor(() => {
+      expect(fetchCertificateSettings).toHaveBeenCalled();
+    });
+
+    await user.click(duesSwitch());
+    await user.click(button("Save"));
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith("Certificate settings saved.");
+    });
+    await act(async () => {
+      answer(certificateSettings());
+      // TanStack Query hands results to React on a zero timeout.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(duesSwitch()).not.toBeChecked();
+  });
+
+  it("keeps the role names already loaded when reading them again fails", async () => {
+    fetchCertificateSettings.mockResolvedValue(
+      certificateSettings({ default_approval_chain: [{ kind: "role", role_id: ROLE_ID }] }),
+    );
+    const { refetchAll } = await openScreen(<CertificateSettingsForm />);
+    const role = await screen.findByRole("combobox", { name: "Step 1 role" });
+    await waitFor(() => {
+      expect(role).toHaveTextContent("Principal");
+    });
+
+    fetchApproverRoles.mockRejectedValue(new Error("offline"));
+    await refetchAll();
+
+    expect(screen.getByRole("combobox", { name: "Step 1 role" })).toBeEnabled();
+  });
 
   it("doesn't offer the subject's manager as an approver", async () => {
     const user = await openSettings();

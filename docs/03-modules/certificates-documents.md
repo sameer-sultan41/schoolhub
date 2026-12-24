@@ -286,7 +286,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **A role the viewer can't look up** keeps its place in the chain and says that its name can't be shown.
 - **"Draft with AI"** shows in an editable template to a holder of `certificates.template.create`. It fills the wording and adds the merge fields the draft uses, keeps the manual fields already declared, and saves nothing. It asks first when there is wording to replace. The wording is labelled "AI draft" until it is saved, so a person checks it. A failure leaves the wording and the instructions as they were.
 - **With AI drafting switched off**, the control disappears after the first refusal. The dashboard has no endpoint that tells it a feature flag, so it cannot know before then.
-- **Settings** hold the default approval chain and the dues rule for transfer certificates. The tab needs `school.settings.view`; saving needs `school.settings.update`, and without it the screen is read-only. "Their manager" is not offered, because the default chain also covers students. Only the settings the user changed are sent, and a refetch updates the others.
+- **Settings** hold the default approval chain and the dues rule for transfer certificates. The tab needs `school.settings.view`; saving needs `school.settings.update`, and without it the screen is read-only. "Their manager" is not offered, because the default chain also covers students. Only the settings the user changed are sent, and a refetch updates the others. If the chain was changed elsewhere while the user was changing it, a notice offers to load that change.
 
 ### Drafts
 

@@ -6103,6 +6103,10 @@
       "loading": "Loading the certificate settings",
       "saved": "Certificate settings saved.",
       "readOnly": "You can see these settings but not change them.",
+      "changedElsewhere": {
+        "notice": "The approval chain was changed somewhere else after you opened this page. Saving replaces that change. Loading it drops yours.",
+        "load": "Load the change"
+      },
       "chain": "Default approval chain",
       "chainHint": "Used by every template that doesn't have its own chain.",
       "clearDues": "Transfer certificates need clear dues",

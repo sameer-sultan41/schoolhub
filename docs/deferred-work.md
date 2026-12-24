@@ -2943,6 +2943,8 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   the start.
 - **No warning before leaving with unsaved changes.** No dashboard screen warns, so a link or a
   reload drops what was typed in the template editor. Add one shared guard for every long form.
+  The same text is dropped without a word when a colleague activates, deactivates or removes the
+  draft while it is being edited; say why, and let the user copy what they typed.
 - **Two saves of one draft at the same moment.** The editor notices a colleague's change only when it
   reads the draft again, so a save made before that still replaces it. Send the `updated_at` the form
   was filled from with the `PATCH`, and refuse it when the stored one is later.

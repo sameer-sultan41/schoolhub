@@ -286,8 +286,8 @@ export function settingsToFormValues(settings: CertificateSettings): Certificate
   };
 }
 
-/** Only what the user changed from the values the form was filled with, so a save never writes back
- * a setting somebody else has just changed. */
+/** Only what the user changed from the values the form was filled with, so a save leaves alone every
+ * setting they didn't touch. */
 export function buildSettingsUpdate(
   values: CertificateSettingsFormValues,
   filledWith: CertificateSettingsFormValues,

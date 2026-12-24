@@ -92,7 +92,7 @@ export async function openScreen(ui: ReactElement) {
       // TanStack Query hands results to React on a zero timeout.
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-  return { user: userEvent.setup(), refetchAll };
+  return { user: userEvent.setup(), refetchAll, queryClient };
 }
 
 /** `openScreen` for a test that never refetches. */

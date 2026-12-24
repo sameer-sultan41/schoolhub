@@ -39,11 +39,8 @@ export function TemplateEditor({
   const catalogue = useMergeFieldCatalogue(editable);
   const mergeFields = catalogue.data ?? [];
   const { isUploading, setRowUploading } = useUploadingRows();
-  const { form, filledAt, fill, handleSubmit, formError, isPending } = useTemplateForm({
-    template,
-    catalogue: mergeFields,
-    onSaved,
-  });
+  const { form, filledAt, fill, handleSubmit, formError, clearFormError, isPending } =
+    useTemplateForm({ template, catalogue: mergeFields, onSaved });
   const aiDraft = useAiDraft(form, filledAt);
   const { isDrafting } = aiDraft;
   const { isDirty } = form.formState;
@@ -69,6 +66,7 @@ export function TemplateEditor({
                       disabled={isUploading || isDrafting}
                       onClick={() => {
                         fill(template);
+                        clearFormError();
                       }}
                     >
                       {t("changedElsewhere.load")}
