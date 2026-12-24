@@ -17,6 +17,7 @@ const stockAdjustments = "/stock-adjustments";
 const stockAudits = "/stock-audits";
 const purchaseOrders = "/purchase-orders";
 const purchaseInvoices = "/purchase-invoices";
+const reports = "/inventory/reports";
 
 export const inventoryEndpoints = {
   settings: "/inventory/settings",
@@ -109,5 +110,14 @@ export const inventoryEndpoints = {
     detail: (id: string) => `${purchaseInvoices}/${id}`,
     file: (id: string) => `${purchaseInvoices}/${id}/file`,
     postExpense: (id: string) => `${purchaseInvoices}/${id}:post-expense`,
+  },
+  reports: {
+    kind: (kind: string) => `${reports}/${kind}`,
+    export: (kind: string) => `${reports}/${kind}:export`,
+    exportFile: (jobId: string) => `/inventory/report-exports/${jobId}/file`,
+  },
+  insights: {
+    reorder: "/inventory/insights/reorder",
+    maintenance: "/inventory/insights/maintenance",
   },
 } as const;
