@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
      */
     useTypeScriptCli: false,
   },
-  transpilePackages: ["@schoolhub/ui", "@schoolhub/types"],
+  transpilePackages: ["@schoolhub/ui", "@schoolhub/types", "@schoolhub/api-client"],
   poweredByHeader: false,
   // Only the public API's file route, which 302s to presigned storage (src/lib/image-config.ts).
   images: imagesConfig({
@@ -50,6 +50,12 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         ],
+      },
+      {
+        // Later rules win per key: the tracking URL carries a private token in its fragment, and
+        // a browser may include it in a `Referer`; send none at all.
+        source: "/admissions/track",
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
     ];
   },

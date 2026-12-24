@@ -16,6 +16,7 @@ const CATEGORY_ORDER: Record<NotificationCategory, true> = {
   academic: true,
   library: true,
   transport: true,
+  hr: true,
   general: true,
   emergency: true,
 };

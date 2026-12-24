@@ -26,6 +26,11 @@
 11. A viewset you edited is the one `config/api_v1.py` routes to (L40), and every fixture of a type the regenerated contract changed was updated in the same commit (L41).
 12. Every value Terraform passes to an app is read by that app, under that name, at that port or path (L91).
 13. A service that must never run twice has `deployment_maximum_percent` ≤ 100 in code, with a test (L95).
+14. No `AnyOf` you add or plan lists a `.view` key; a wider reader is widened in `get_queryset` (L136).
+15. Every attach checks who uploaded the file, or its purpose is private to the record kind (L142).
+16. Every notice recipient passes the reader's scope check, and every sweep notice dedupes on (event, source) (L143, L144).
+17. Every aggregate a scoped reader gets covers only rows it may read, and a flag-gated endpoint checks its flag before any data read (L145, L146).
+18. Every "fails when" line names a mutation the test catches, re-read against the test's own setup (L147).
 
 ## 3. Lessons
 
@@ -190,6 +195,7 @@
 ### L25. A new kind of subject re-opens every identity rule
 
 - **Mistake.** Attendance corrections refused only an approver who had *raised* the request. Staff corrections added a target that is itself a user, so HR could raise a correction to the principal's locked day and the principal could approve their own payroll inputs (PR C, caught in the whole-branch review).
+- **Mistake (again, hr-leave PR B).** Staff leave let HR file on someone's behalf, so the submitter and the subject became two people. `decide_leave_step` first refused only the submitter, and the principal could approve the leave HR filed for them (Task B1 review, fixed in `0a0bf194`).
 - **Check.** When a workflow gains a target kind, list every party to it (requester, subject, approver) and decide for each segregation-of-duties rule whether it covers them; test the refusal for each party, and expose what the client needs to mirror it (`subject_user_id`).
 
 ### L26. A job's task is sent after its row commits
@@ -284,6 +290,12 @@
   a parent (a grid, a batch) scopes the ids, not only the parent, and a gate that passes
   `campus` must be followed by a per-row campus check. Test it with a mixed user: the key on
   campus A, an unrelated or action key at `all`, and a campus-B row.
+- **Mistake (again, hr-leave PR C).** The staff-history report and its export resolved the
+  subject under `hr.report.view` alone, so a reader without `hr.staff-history.view` or
+  `staff.staff.view` got the timeline `GET /staff/{id}/history` refused (fixed in `96c602e5`).
+- **Check (second read paths).** Every second read path of a record (a report, an export, an
+  AI context) resolves its subject through the endpoint's own `readable_*` helper
+  (`staff_history.services.readable_staff`), never a narrower query of its own.
 
 ### L37. Read `captured_queries` before the next request
 
@@ -649,6 +661,7 @@
 
 - **Mistake.** The announcement and notice forms prefilled a saved class audience and sent `audience_filter` on every `PATCH`. A class deactivated since then is not in the picker's active list, and the server answers an id it cannot find with `404` (G5), so a title fix failed with an error the author could not clear (PR #210 review).
 - **Check.** When an edit form prefills ids that point at other records (classes, sections, campuses), compare them with the list the picker loads: show how many no longer resolve, drop them on any change, and send the field only when the user changed it (L72). Test it with a saved id missing from the mocked list: an unrelated edit's body omits the field, and a changed one carries only live ids.
+- **Again.** The admissions campaign form (PR #221) sent its whole body on every edit, so a campaign holding a deactivated target class refused even a seats-only change (422). For a form with many such fields, build the PATCH from `formState.dirtyFields` (read it during render: it is a proxy) and keep each saved id that no longer resolves visible, ticked, so it can be unticked (`buildCampaignUpdateInput`, `campaign-target-fields.tsx`).
 
 ### L93. A page test mocks the shell's `Container`
 
@@ -700,22 +713,161 @@
 - **Mistake.** The public form throttle used DRF's `get_ident`, which trusts `X-Forwarded-For` unless `NUM_PROXIES` is set, so a client could rotate the header to escape its limit (website CMS PR C, fixed in `07446368`).
 - **Check.** Every throttle and stored IP reads `core.api.client_ip.client_ip`. A throttle test sends two requests with different `X-Forwarded-For` values from one address and expects the second refused, with `NUM_PROXIES` unset and set.
 
-### L127. Optional text is `NOT NULL DEFAULT ''`, and a unique index on it excludes `''`
+### L127. A test reads a tenant row back inside `tenant_context`
+
+- **Mistake.** Admissions campaign tests called `refresh_from_db()` after a request, outside any tenant context. The tenant-scoped manager fails closed with no tenant bound, so the read raised `DoesNotExist` (admissions PR B, B2, fixed in `c0e4934c`; caught again before push in `8b116659`).
+- **Check.** Every ORM read or write in a test body after the request, `refresh_from_db()` included, goes inside `with tenant_context(<the row's tenant>.id):`. For a cross-tenant "untouched" check, that is the other tenant's id.
+
+### L128. A RED push includes the new package's `__init__.py`
+
+- **Mistake.** Admissions B3 pushed its failing tests under `enquiries/tests/` and `leads/tests/` before `enquiries/__init__.py` and `leads/__init__.py` existed. Django's runner does not descend into a directory that is not a package, so none of those tests ran and the RED run failed only on the cross-tenant module (`cf04938a`, rerun with the packages in `e27cb39e`).
+- **Check.** A RED commit for a new resource package carries `<resource>/__init__.py` as well as `<resource>/tests/__init__.py`. Before calling a run RED, find one test name from each new test module in its log.
+
+### L129. A second record named in a body resolves through the viewset's scoped queryset
+
+- **Mistake.** Admissions B3's `:merge` took `drop_id` as a `PrimaryKeyRelatedField(queryset=Enquiry.objects)`. RLS kept it inside the school, but not inside the caller's record scope, so an own-scope user could merge, and read, any enquiry in the school (ADR-0031; fixed in review round 1).
+- **Check.** When an action takes the id of another row of the same resource, look it up with `get_object_or_404(self.get_queryset(), pk=...)`, never the model manager, and add an own-scope test that expects a 404 with nothing changed.
+
+### L130. L129 holds across resources: a related id in a body resolves through its own viewset's scope
+
+- **Mistake.** After L129, admissions PR B still resolved `admission_campaign_id` on enquiries, leads and `:convert` through `AdmissionCampaign.objects`, so a campus-B user could convert into a campus-A campaign and probe campaign ids (change-reviewer, PR #216).
+- **Check.** For every foreign key a write accepts, ask which viewset serves that model. If it narrows by record scope, resolve the id with `scope_queryset(..., **ThatViewSet.scope_kwargs())` (see `admissions/campaigns/reach.py`), and test a campus- or own-scoped caller naming an out-of-scope row.
+
+### L131. A test helper that sets defaults resets the state you built
+
+- **Mistake.** Two admissions C4 campus tests cleared the applicant's campus with `DecisionsTestCase.ready(application, campus=None)`. `ready()` also writes its defaults (`status=under_review`), so the accepted applicant stopped being accepted, `:enroll` answered 409, and the tests never reached the campus rule they named (CI caught it; fixed in `8255d6d4`).
+- **Check.** Before changing one field through a shared helper, read the helper: if it writes defaults, pass every field the test depends on (`ready(app, campus=None, status=ApplicationStatus.ACCEPTED)`), or use `Model.objects.filter(pk=...).update(field=...)`. Then assert the response's error `code` or field, not only its status, so a test failing for another reason shows it.
+
+### L132. Before a fix commit, the staged paths match what its message says it fixes
+
+- **Mistake.** Admissions C4's follow-up fix `a7e62651` described the fail-closed `HoldsAlsoRequiredKeys` rule, but its `apps/admissions/views.py` edit was never staged, so the test it added stayed red and needed a second fix commit, `e0899d04` (api run 48636528467). L80 is the opposite case: a path staged that should not be.
+- **Check.** Before every `fix` commit, run `git diff --cached --stat` and tick each file the message names, or the fix needs, against that list; then confirm `git status --short` shows nothing of the fix left unstaged.
+
+### L133. A client-supplied string inside a signed S3 policy or key is not data
+
+- **Mistake.** Admissions D3 built the POST-policy key from `original_name`. botocore turns a key ending in `${filename}` into a `starts-with $key` condition, so `original_name="a${filename}"` widened the exact-key policy to the whole tenant prefix for 15 minutes (change-reviewer, PR #219; fixed by `storage_key_for` in `core/files/storage.py`).
+- **Check.** Never put a client string into an object key, policy condition or header. Build keys from a uuid plus a whitelisted extension, keep the name in the database, and assert the policy's `conditions` hold the exact key. Test the helper with `$`, `{`, `}`, `/`, `..`, unicode and no extension.
+
+### L134. A derived flag's fixtures disagree with the values it is derived from
+
+- **Mistake.** Admissions PR F replaced the lead queue's own overdue rule with the server's `is_follow_up_due`, but every Jest and e2e fixture paired a past date with `true` and a future date with `false`, so a client still recomputing from the date passed them all (final review, PR #221).
+- **Check.** For each server-derived field a client renders, give the test one row where the source says yes and the flag says no, and one the other way round (a future date with `true`, a past date with `false`). Then name the change that fails it: replacing the flag with the client's own computation.
+
+### L135. A cross-tenant test fails only when tenant scope is the thing refusing
+
+- **Mistake.** The admissions cross-tenant export-download test used an intruder who was not the job's requester, so the requester filter alone returned the 404 and the test would have passed with tenant scoping removed (fixed in `325c30dd`).
+- **Check.** In a cross-tenant test, make the intruder pass every other filter on the route (own the row, hold the permission, sit in the campus) so tenant scope is the only reason left for the 404. Assert the response's message or `code`, then name the change that fails it: dropping the tenant filter.
+### L136. An `AnyOf` never lists a `.view` key
+
+- **Mistake.** The hr-leave plan keyed `/leave-types` reads on `AnyOf("attendance.leave-request.view", …)` and `/leave-balances` reads on `AnyOf("hr.leave-balance.view", "hr.leave-balance.update")`. `test_an_any_of_never_lists_a_read_key` (`apps/api/tests/test_endpoint_contracts.py:185`) failed the build both times (hr-leave PR A, Tasks A2 `f3537e8e` and A3 `276de2cf`).
+- **Check.** Before a plan or viewset names an `AnyOf`, confirm no key in it ends in `.view`. To let a wider key read too, declare the narrower key as the read key and widen the rows in `get_queryset` by the wider key's scope (`apps/hr_leave/leave_balances/viewset.py`); for reads several roles share, list their non-view keys (`/leave-types`).
+
+### L137. A new `# noqa` grows the lint baseline: fix the cause
+
+- **Mistake.** The year-close job caught `Exception` with `# noqa: BLE001`. Repo-hygiene's "Lint baselines only shrink" job (`.github/scripts/check_baselines_shrink.py`) rejected the grown backend baseline (hr-leave PR A, Task A4, fixed in `e2b8926d`).
+- **Check.** Never add a `noqa`, `eslint-disable` or baseline entry to pass a rule (stop rule 2). Satisfy the rule instead: here, `logger.exception(...)` plus `mark_failed(...)` makes the broad catch a handled, logged failure.
+
+### L138. A serializer field's queryset on a tenant-scoped manager is built per request
+
+- **Mistake.** `LeavePolicySerializer` declared `PrimaryKeyRelatedField(queryset=LeaveType.objects.alive())`. `.alive()` runs the scoped manager's `get_queryset` at import, with no tenant bound, so the field held `.none()` and every policy create was a 400 (hr-leave PR A final fix, CI on `9edbf24e`). A bare `LeaveType.objects` works only because DRF calls `.all()` on a Manager per request.
+- **Check.** Never call `.alive()`, `.filter()` or any QuerySet method on a tenant-scoped manager in a class body. To narrow a related field, subclass it and override `get_queryset()` (`leave_policies/serializers.py` `_AliveLeaveTypeField`).
+
+### L139. `is_feature_enabled` in a sweep runs under `tenant_atomic`
+
+- **Mistake.** The hr-leave sweeps checked `module.hr` with `is_feature_enabled` before binding the tenant. `tenant_feature_overrides` has RLS, so the override was invisible and every school looked off; the sweeps did nothing (hr-leave PR A final fix, `test_tasks.py` on `9edbf24e`). The request path hides this: the middleware binds the tenant first.
+- **Check.** Outside a request, call `is_feature_enabled` inside `tenant_atomic(tenant_id)`, as `website_cms/custom_domains/services.py` does. A test grants the flag through an override, so an unbound read fails it.
+
+### L140. A savepoint test raises a database error, not a Python one
+
+- **Mistake.** `FailureIsolationTests` patched `_close_balance` to raise `RuntimeError`. A Python exception never aborts the Postgres transaction, so the test still passed with the per-balance savepoint removed (hr-leave PR A, change-reviewer on `2e8aaf65`).
+- **Check.** To prove a savepoint isolates a failure, make the failure a real database error (`cursor.execute("SELECT 1/0")`, or an `IntegrityError`), run it both before and after the unit that must survive, and state the result the test gets without the savepoint.
+
+### L141. A permission check reads validated data, never raw `request.data`
+
+- **Mistake.** `PATCH /hr-settings` refused `hr_staff` a leave year change when `"leave_year" in request.data`. A form body (`leave_year.basis=fiscal`) has no such key, but DRF's nested serializer still parses it, so the check was skipped (hr-leave PR A review, fixed in `d0240f5d`). Security-relevant.
+- **Check.** Decide a field-level permission after `is_valid()`, on `validated_data`, and only when the value actually changes. Pin `parser_classes = [JSONParser]` on a route that has no use for form bodies. Test it with a form-encoded body.
+
+### L142. A file field checks who uploaded it unless the purpose is private to the record kind
+
+- **Mistake.** Staff leave attachments shared `attendance.leave-attachment` with student leave. The student submit path calls `assert_file_usable(uploaded_by=None)` for any non-portal caller, so a staff document of that purpose could be attached to a student request and read through it (hr-leave PR B final review, finding 1). `uploaded_by=None` accepts anyone's upload: it fails open.
+- **Check.** Pass `uploaded_by` on every attach unless every file of the purpose is one the caller may read anyway. Give each record kind whose readers differ its own upload purpose, and filter the download on that purpose. Test that a file of the other purpose is a 422 on the field.
+
+### L143. A beat sweep's notice dedupes on (event, source) before sending
+
+- **Mistake.** The escalation sweep sent `hr.leave-escalation` every time it ran on a due day,
+  so a redelivered or re-run beat repeated the notice (hr-leave PR C, task C1, fixed in
+  `a3fa964a`). Celery beat delivers at least once; a sweep is not run exactly once a day.
+- **Check.** Before a sweep sends, it skips any (event key, source record) already notified:
+  the step and the wait for an escalation, the request for a coverage notice. Test it by
+  running the sweep twice for the same day and expecting the second to send 0.
+
+### L144. Notice recipients pass the same scope check as the reader
+
+- **Mistake.** The escalation and coverage sweeps sent to every `hr_staff` or `school_admin`
+  role holder in the school, so HR scoped to campus A was told about campus-B staff leave it
+  could not open (hr-leave PR C final review, items 1 and 2).
+- **Check.** Pick notice recipients by the permission key that reads the record, filtered by
+  the same scope check the reader passes (`holders_of_permission` plus
+  `scope_reaches_campus`, as `leave_requests.services.hr_recipients`), never by role slug.
+  Test that a campus-A-scoped holder is not told about a campus-B record and an `all` holder is.
+
+### L145. An aggregate a scoped reader sees covers only rows that reader can read
+
+- **Mistake.** The AI-HRL-01 lateness rule put the department's peer mean and standard
+  deviation in each anomaly's evidence, so a campus-scoped `hr.report.view` holder read
+  statistics computed over colleagues on campuses it cannot open (hr-leave PR D, task D2).
+- **Check.** An aggregate or evidence field returned to a scoped reader is computed only over
+  rows that reader can read, or reveals no peer statistic at all. Test the response of a
+  campus-scoped reader for the absence of every peer figure.
+
+### L146. A feature-gated endpoint checks its flag before any data read
+
+- **Mistake.** `POST /hr-reports/{kind}:summarize` built the report rows before the AI
+  gateway checked `ai.hr-report-summaries`, so a school with the feature off still paid for
+  a full report read (hr-leave PR D, task D1, fixed in `d4dc0ee7`).
+- **Check.** Read the flag (and `ai.gateway` for an AI feature, through
+  `features.detector_enabled`) first, in the same transaction, and skip every query when it
+  is off. Test it by asserting the row builder is not called with the flag off.
+
+### L147. A "fails when" line names a mutation its test actually catches
+
+- **Mistake.** The task-D1 report listed "fails when" lines that did not hold: the named
+  change would still have passed the test, given that test's own setup (hr-leave PR D, D1
+  review).
+- **Check.** For each line, re-read the test's setup and assertions and confirm the named
+  mutation changes an asserted value. If it would not, change the test or drop the line;
+  never write one from the test's name alone.
+
+### L148. An AI ranking uses only the outcome its narrative describes
+
+- **Mistake.** The leave-register summary ranked people by every requested day, rejected and
+  cancelled included, so the model was told someone who asked and was refused "took" the most
+  leave (hr-leave PR D, task D1, fixed in `d4dc0ee7`).
+- **Check.** The column a summary ranks or cuts by counts only the outcome the narrative
+  names (approved leave for "leave taken"). Test with a long rejected request and a short
+  approved one, and expect the approved one first.
+
+### L159. A form that PATCHes sends every field it shows, blanks included
+
+- **Mistake.** Admissions PR E's application form left a blank email and gender out of the body (`...(email ? { guardian_email: email } : {})`). The draft is saved with a partial PATCH, so clearing a field kept the old value. The campaign select also stayed editable after the draft existed, though only the create sends `campaign_id` (automated review, PR #226).
+- **Check.** For each optional field a PATCH form renders, write a test that restores a value, clears it, saves, and asserts the body carries `""`. Lock or hide every control whose field the PATCH serializer does not accept.
+
+### L162. Optional text is `NOT NULL DEFAULT ''`, and a unique index on it excludes `''`
 
 - **Mistake.** `apps/library/models.py` declared nine optional text columns with `null=True`. A blank barcode saved as `""` then clashed with the next blank one, because the unique index skipped only NULL. Turning blanks into NULL hid that until ruff's `DJ001` refused the commit (library PR A).
 - **Check.** Declare optional text as `blank=True, default=""`, with no `null=True` and no `noqa`. A column added to an existing table also needs `db_default=""` and a row in `apps/api/tests/test_column_db_defaults.py`. A unique constraint on it carries `condition=~Q(<column>="")`, and an exact-match search skips an empty term. Test that two blank rows are accepted, two equal values are refused, and `""` on PATCH clears a stored value.
 
-### L128. A new signed-URL field is added to the audit redaction list
+### L163. A new signed-URL field is added to the audit redaction list
 
 - **Mistake.** `BookTitleSerializer.cover_url` is a signed link, and `TenantScopedViewSetMixin` records `serializer.data` in the audit row, so every edit of a title with a cover stored a working link to the file (library PR A review). Security-relevant.
 - **Check.** A serializer field that returns a signed URL is added to `_REDACTED_FIELDS` in `core/audit/services.py` in the same commit, with a test that the audit row's `before` and `after` hold `[redacted]` for it.
 
-### L129. A function taking `**fields` makes its record argument positional-only
+### L164. A function taking `**fields` makes its record argument positional-only
 
 - **Mistake.** `update_title(title, **fields)` in `apps/library/titles/services.py` received the serializer's `title` field as well, so renaming a book raised `TypeError` and would have returned 500. The test helper `patch(self, title, **body)` had the same clash, so its own error came first (library PR A, caught by CI).
 - **Check.** When a service or test helper takes a record plus `**fields`, write `def update_x(x, /, **fields)`. Each update service has a test that edits every kind of field through the API, including one that shares the record's name.
 
-### L153. A colon action on another package's resource goes in that resource's `urls.py`
+### L165. A colon action on another package's resource goes in that resource's `urls.py`
 
 - **Mistake.** `book-copies/<uuid:pk>:issue` was declared in `apps/library/circulation/urls.py`, which `apps/library/urls.py` includes after `copies/urls.py`. The `book-copies` router's detail pattern `[^/.]+` accepts a colon, so it matched first and every issue request would have returned 405. The path still appeared in `openapi.yaml` (library PR B review).
 - **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash.

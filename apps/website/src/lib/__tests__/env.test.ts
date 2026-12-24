@@ -11,6 +11,10 @@ describe("env", () => {
     expect(env.API_PUBLIC_ORIGIN).toBe("https://api.schoolhub.test");
   });
 
+  it("reads the Turnstile site key at runtime, empty meaning fake mode", () => {
+    expect(env.TURNSTILE_SITE_KEY).toBe("");
+  });
+
   it("defaults the ISR revalidation window", () => {
     expect(env.CONTENT_REVALIDATE_SECONDS).toBe(300);
   });
