@@ -223,10 +223,14 @@ describe("inventory insights", () => {
     await screen.findByRole("table", { name: MAINTENANCE });
 
     await user.click(panel(REORDER).getByRole("button", { name: "Next" }));
-    expect(lastArg(insights.fetchReorderInsights)).toMatchObject({ page: 2, campusId: "" });
+    await waitFor(() => {
+      expect(lastArg(insights.fetchReorderInsights)).toMatchObject({ page: 2, campusId: "" });
+    });
     expect(lastArg(insights.fetchMaintenanceInsights)).toMatchObject({ page: 1 });
     await user.click(panel(MAINTENANCE).getByRole("button", { name: "Next" }));
-    expect(lastArg(insights.fetchMaintenanceInsights)).toMatchObject({ page: 2 });
+    await waitFor(() => {
+      expect(lastArg(insights.fetchMaintenanceInsights)).toMatchObject({ page: 2 });
+    });
 
     await pick(user, "Campus", "Main Campus");
     const firstPage = { page: 1, pageSize: 10, campusId: CAMPUS_ID };

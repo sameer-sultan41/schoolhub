@@ -3,7 +3,7 @@ import type { PermissionKey } from "@schoolhub/types";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { CAMPUSES, stubAssetReads } from "@/features/inventory/assets/__tests__/assets-support";
+import { stubAssetReads } from "@/features/inventory/assets/__tests__/assets-support";
 import { Services, type InventoryReportRun } from "@/services";
 import { ASSET_REGISTER_ROW } from "@/services/modules/inventory/inventory-reports/__tests__/inventory-reports-fixtures";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
@@ -23,7 +23,6 @@ export const LOOKUPS: PermissionKey[] = [
   "school.settings.view",
 ];
 
-export { CAMPUSES };
 export const CATEGORY_ID = "9e8d7c6b-5a49-4382-8716-0f1e2d3c4b5a";
 export const JOB_ID = "10b10b10-0000-4000-8000-000000000001";
 

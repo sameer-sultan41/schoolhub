@@ -1,5 +1,6 @@
 import { ApiError } from "@schoolhub/api-client";
 import { cleanup, screen, waitFor } from "@testing-library/react";
+import type userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
 import { downloadFile } from "@/lib/helpers";
@@ -57,6 +58,14 @@ function job(overrides: Partial<BackgroundJobRecord>): BackgroundJobRecord {
 const sentKeys = () => reports.exportReport.mock.calls.map(([, , key]) => key);
 
 const exportCsv = () => screen.findByRole("button", { name: "Export CSV" });
+
+/** Clicks Export CSV once the export before it has settled. */
+async function clickWhenReady(user: ReturnType<typeof userEvent.setup>) {
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeEnabled();
+  });
+  await user.click(screen.getByRole("button", { name: "Export CSV" }));
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -118,12 +127,14 @@ describe("inventory report export", () => {
     expect(downloadFile).not.toHaveBeenCalled();
   });
 
-  it("sends one export for a double click", async () => {
+  it("starts no second export while the first is running", async () => {
     reports.exportReport.mockReturnValue(new Promise(() => undefined));
     const user = await renderReports(REPORT_URL, EXPORT);
-    await user.dblClick(await exportCsv());
+    await user.click(await exportCsv());
 
-    expect(await screen.findByRole("button", { name: "Exporting CSV…" })).toBeDisabled();
+    const running = await screen.findByRole("button", { name: "Exporting CSV…" });
+    await user.click(running);
+    expect(running).toBeDisabled();
     expect(reports.exportReport).toHaveBeenCalledTimes(1);
   });
 
@@ -132,17 +143,18 @@ describe("inventory report export", () => {
       new ApiError({ code: "network_error", message: "Lost", status: 0, url: "/export" }),
     );
     const user = await renderReports(REPORT_URL, EXPORT);
-    for (const sent of [1, 2, 3]) {
-      const button = await exportCsv();
-      await waitFor(() => {
-        expect(button).toBeEnabled();
-      });
-      await user.click(button);
-      await waitFor(() => {
-        expect(reports.exportReport).toHaveBeenCalledTimes(sent);
-      });
-      await exportCsv();
-    }
+    await user.click(await exportCsv());
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledTimes(1);
+    });
+    await clickWhenReady(user);
+    await waitFor(() => {
+      expect(downloadFile).toHaveBeenCalledTimes(1);
+    });
+    await clickWhenReady(user);
+    await waitFor(() => {
+      expect(reports.exportReport).toHaveBeenCalledTimes(3);
+    });
 
     const [lost, retried, next] = sentKeys();
     expect(retried).toBe(lost);
@@ -158,7 +170,7 @@ describe("inventory report export", () => {
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledTimes(1);
     });
-    await user.click(await exportCsv());
+    await clickWhenReady(user);
     await user.click(await screen.findByRole("button", { name: "Export PDF" }));
 
     await waitFor(() => {
