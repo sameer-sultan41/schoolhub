@@ -12,7 +12,7 @@ import { pick } from "@/test-fixtures/list-screen";
 import { renderWithClient, stubObjectUrls } from "@/test-utils";
 
 import { AssetFormDialog } from "../asset-form-dialog";
-import { MANAGER, refusal, stubAssetReads, submitTwice } from "./assets-support";
+import { CAMPUSES, MANAGER, refusal, stubAssetReads, submitTwice } from "./assets-support";
 
 jest.mock("next/navigation", () => {
   const testUtils = jest.requireActual<{ createNavigationMock: () => unknown }>("@/test-utils");
@@ -103,6 +103,30 @@ describe("a new asset", () => {
     expect(textbox("Name")).toHaveValue("Projector");
     expect(textbox("Asset tag")).toHaveValue("TAG-1");
     expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("holds the save while no campus can be picked", async () => {
+    renderDialog(
+      undefined,
+      MANAGER.filter((key) => key !== "school.campus.view"),
+    );
+
+    expect(await screen.findByText("You do not have access to campuses.")).toBeInTheDocument();
+    expect(save()).toBeDisabled();
+  });
+
+  it("holds the save until a failed campus list is loaded again", async () => {
+    stubAssetReads(MANAGER);
+    jest.mocked(Services.dashboard.fetchCampuses).mockRejectedValue(new Error("offline"));
+    renderWithClient(dialog());
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(save()).toBeDisabled();
+
+    jest.mocked(Services.dashboard.fetchCampuses).mockResolvedValue(CAMPUSES);
+    await userEvent.setup().click(retry);
+    await waitFor(() => {
+      expect(save()).toBeEnabled();
+    });
   });
 
   it("sends one request for a double submit", async () => {

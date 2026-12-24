@@ -8,8 +8,11 @@ import { toast } from "sonner";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { useFreshForm } from "@/features/inventory/shared/use-fresh-form";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
+import { useCampuses } from "@/hooks/use-reference-data";
+import { hasPermission } from "@/lib/permissions";
 import { Services, type AssetRecord } from "@/services";
 import { ASSET_ERROR_FIELDS } from "@/services/modules/inventory/assets/assets-constant";
 import {
@@ -44,6 +47,11 @@ export function AssetFormDialog({ open, onOpenChange, record }: AssetFormDialogP
   const invalidateInventory = useInvalidateModule(INVENTORY_QUERY_MODULE);
   const [isUploading, setIsUploading] = useState(false);
   const isNew = record === undefined;
+  const { data: user } = useCurrentUser();
+  const campuses = useCampuses({
+    isActive: true,
+    enabled: hasPermission(user, "school.campus.view"),
+  });
 
   const schema = useMemo(
     () =>
@@ -64,6 +72,8 @@ export function AssetFormDialog({ open, onOpenChange, record }: AssetFormDialogP
   });
   useFreshForm({ form, record, toValues: recordToAssetFormValues });
   const { isDirty, defaultValues } = form.formState;
+  // A new asset needs a campus, so there is nothing to save until one can be picked.
+  const isCampusMissing = isNew && campuses.data === undefined;
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
@@ -97,7 +107,7 @@ export function AssetFormDialog({ open, onOpenChange, record }: AssetFormDialogP
       formError={formError}
       isPending={isPending}
       submittingLabel={tCommon("saving")}
-      submitDisabled={isUploading || (!isNew && !isDirty)}
+      submitDisabled={isUploading || isCampusMissing || (!isNew && !isDirty)}
     >
       <AssetFormFields form={form} record={record} onUploadingChange={setIsUploading} />
     </FormDialogLayout>

@@ -79,6 +79,11 @@ export function MaintenanceFormDialog({ onOpenChange, record, asset }: Maintenan
   });
   useFreshForm({ form, record, toValues: recordToMaintenanceFormValues });
   const { isDirty, defaultValues } = form.formState;
+  // The asset picker is a sentence for them, so the form could never be sent.
+  const cannotPickAsset =
+    fixedAssetLabel === undefined &&
+    user !== undefined &&
+    !hasPermission(user, "inventory.asset.view");
 
   /** Whether each field that is not always there has its input; the rest always do. */
   const isShown: Partial<Record<(typeof MAINTENANCE_ERROR_FIELDS)[number], boolean>> = {
@@ -122,7 +127,7 @@ export function MaintenanceFormDialog({ onOpenChange, record, asset }: Maintenan
       formError={formError}
       isPending={isPending}
       submittingLabel={tCommon("saving")}
-      submitDisabled={!isNew && !isDirty}
+      submitDisabled={cannotPickAsset || (!isNew && !isDirty)}
     >
       <MaintenanceFormFields form={form} record={record} fixedAssetLabel={fixedAssetLabel} />
     </FormDialogLayout>

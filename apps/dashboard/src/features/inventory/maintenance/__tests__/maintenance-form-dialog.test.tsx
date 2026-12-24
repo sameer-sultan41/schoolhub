@@ -18,7 +18,12 @@ import { pick } from "@/test-fixtures/list-screen";
 import { renderWithClient } from "@/test-utils";
 
 import { MaintenanceFormDialog } from "../maintenance-form-dialog";
-import { inProgressRecord, KEEPER, stubMaintenanceReads } from "./maintenance-support";
+import {
+  inProgressRecord,
+  KEEPER,
+  KEEPER_WITH_FINANCE,
+  stubMaintenanceReads,
+} from "./maintenance-support";
 
 jest.mock("next/navigation", () => {
   const testUtils = jest.requireActual<{ createNavigationMock: () => unknown }>("@/test-utils");
@@ -121,7 +126,7 @@ describe("scheduling maintenance", () => {
     expect(await screen.findByText("The assets could not be loaded.")).toBeInTheDocument();
   });
 
-  it("explains the pickers a viewer cannot use", async () => {
+  it("explains the pickers a viewer cannot use, and holds the save", async () => {
     renderDialog(undefined, ["inventory.maintenance.create"]);
 
     expect(
@@ -129,6 +134,20 @@ describe("scheduling maintenance", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("You do not have access to suppliers.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Choose an asset" })).not.toBeInTheDocument();
+    expect(save()).toBeDisabled();
+  });
+
+  it("saves for a given asset without access to the register", async () => {
+    stubMaintenanceReads(["inventory.maintenance.create"]);
+    renderWithClient(
+      <MaintenanceFormDialog
+        asset={{ id: ASSET_ID, label: "AST-2026-00001 Dell Latitude" }}
+        onOpenChange={onOpenChange}
+      />,
+    );
+
+    expect(await screen.findByText("You do not have access to suppliers.")).toBeInTheDocument();
+    expect(save()).toBeEnabled();
   });
 });
 
@@ -162,9 +181,13 @@ describe("editing maintenance", () => {
   });
 
   it("locks what finance was sent while the expense is live", async () => {
-    renderDialog(maintenanceRecord({ expense_id: "expense", expense_status: "submitted" }));
+    renderDialog(
+      maintenanceRecord({ expense_id: "expense", expense_status: "submitted" }),
+      KEEPER_WITH_FINANCE,
+    );
 
     expect(await supplier()).toBeDisabled();
+    expect(await screen.findByRole("combobox", { name: "Expense category" })).toBeDisabled();
     expect(screen.getByText(/The cost is with finance/)).toBeInTheDocument();
     expect(cost()).toBeDisabled();
     expect(screen.getByRole("textbox", { name: "Tax" })).toBeDisabled();
