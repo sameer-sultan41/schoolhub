@@ -143,11 +143,16 @@ export function AssetFilters({
       {filters.campus === "" ? (
         <FilterSelect
           label={t("assets.filters.room")}
-          allLabel={t("assets.filters.roomNeedsCampus")}
-          value=""
-          onChange={() => undefined}
-          options={[]}
-          disabled
+          allLabel={t(
+            filters.room === "" ? "assets.filters.roomNeedsCampus" : "assets.filters.roomAll",
+          )}
+          value={filters.room}
+          onChange={(room) => {
+            onChange({ room });
+          }}
+          // A link can hold a room without its campus: it stays visible, and can be cleared.
+          options={withStoredOption([], filters.room, unavailable)}
+          disabled={filters.room === ""}
         />
       ) : (
         <LookupGate

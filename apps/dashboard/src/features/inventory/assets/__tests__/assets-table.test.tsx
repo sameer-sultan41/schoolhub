@@ -134,6 +134,17 @@ describe("asset register filters", () => {
     expect(urlParam("room")).toBeNull();
   });
 
+  it("shows a room filter that came without its campus, and lets it be cleared", async () => {
+    setUrl(`/inventory/assets?room=${ROOM_ID}`);
+    const user = renderScreen();
+    const room = await screen.findByRole("combobox", { name: "Held by room" });
+    expect(room).toHaveTextContent("Unavailable");
+
+    await pick(user, "Held by room", "All rooms");
+    expect(urlParam("room")).toBeNull();
+    expect(room).toBeDisabled();
+  });
+
   it("explains a filter the viewer cannot use in place of the picker", async () => {
     renderScreen(VIEWER);
 
