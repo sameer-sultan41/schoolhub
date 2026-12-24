@@ -1,0 +1,78 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
+
+import { PickerPopover } from "@/features/communication/messages/picker-popover";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { SEARCH_DEBOUNCE_MS } from "@/lib/constants";
+import { resolveErrorMessage } from "@/lib/error-message";
+import { queryKeys } from "@/lib/query-client";
+import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
+
+export interface StockItemPickerProps<TItem extends { id: string; name: string }> {
+  triggerLabel: string;
+  searchLabel: string;
+  loadError: string;
+  /** The query-key resource and everything but the search the read depends on. */
+  resource: string;
+  params?: Record<string, unknown>;
+  fetchItems: (search: string) => Promise<TItem[]>;
+  hintOf: (item: TItem) => string;
+  /** The items already chosen, which are not offered again. */
+  excludeIds?: readonly string[];
+  onPick: (item: TItem) => void;
+  /** False to stay open for several picks. */
+  closeOnPick: boolean;
+  /** What is chosen, above the button. */
+  children?: ReactNode;
+}
+
+/** Stock items by name, searched as the viewer types. The caller says which list they come from. */
+export function StockItemPicker<TItem extends { id: string; name: string }>({
+  triggerLabel,
+  searchLabel,
+  loadError,
+  resource,
+  params = {},
+  fetchItems,
+  hintOf,
+  excludeIds = [],
+  onPick,
+  closeOnPick,
+  children,
+}: StockItemPickerProps<TItem>) {
+  const tErrors = useTranslations("errors");
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState("");
+  const search = useDebouncedValue(input.trim(), SEARCH_DEBOUNCE_MS);
+
+  const query = useQuery({
+    queryKey: queryKeys.list(INVENTORY_QUERY_MODULE, resource, { ...params, search }),
+    queryFn: () => fetchItems(search),
+    enabled: open,
+  });
+  const offered = (query.data ?? []).filter((item) => !excludeIds.includes(item.id));
+
+  return (
+    <PickerPopover
+      triggerLabel={triggerLabel}
+      open={open}
+      onOpenChange={setOpen}
+      searchLabel={searchLabel}
+      search={input}
+      onSearchChange={setInput}
+      options={offered.map((item) => ({ id: item.id, label: item.name, hint: hintOf(item) }))}
+      isLoading={query.isPending}
+      error={query.isError ? resolveErrorMessage(query.error, tErrors, loadError) : null}
+      onPick={(id) => {
+        const item = offered.find((candidate) => candidate.id === id);
+        if (item) onPick(item);
+      }}
+      closeOnPick={closeOnPick}
+    >
+      {children}
+    </PickerPopover>
+  );
+}

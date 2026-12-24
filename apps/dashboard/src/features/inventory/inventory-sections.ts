@@ -25,6 +25,24 @@ export const INVENTORY_SECTIONS = [
     permission: "inventory.stock-item.view",
   },
   {
+    href: Paths.INVENTORY_STOCK_REQUESTS,
+    labelKey: "stockRequests.title",
+    menuTitle: "Requests",
+    permission: ["inventory.stock-request.fulfil", "inventory.stock-request.approve"],
+  },
+  {
+    href: Paths.INVENTORY_STOCK_ADJUSTMENTS,
+    labelKey: "stockAdjustments.title",
+    menuTitle: "Adjustments",
+    permission: "inventory.stock-adjustment.view",
+  },
+  {
+    href: Paths.INVENTORY_STOCK_AUDITS,
+    labelKey: "stockAudits.title",
+    menuTitle: "Stock counts",
+    permission: "inventory.stock-audit.view",
+  },
+  {
     href: Paths.INVENTORY_SUPPLIERS,
     labelKey: "nav.suppliers",
     menuTitle: "Suppliers",
@@ -47,5 +65,11 @@ export const INVENTORY_SECTIONS = [
     labelKey: "nav.myItems",
     menuTitle: "My items",
     permission: "inventory.custody.view",
+  },
+  {
+    href: Paths.INVENTORY_MY_STOCK_REQUESTS,
+    labelKey: "stockRequests.mine.title",
+    menuTitle: "My requests",
+    permission: "inventory.stock-request.view",
   },
 ] as const satisfies readonly ModuleSection[];

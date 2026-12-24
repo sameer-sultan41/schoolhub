@@ -32,14 +32,28 @@ const STORE_KEEPER: PermissionKey[] = [
   "inventory.supplier.view",
   "inventory.asset-category.view",
   "inventory.setting.view",
+  "inventory.stock-request.view",
+  "inventory.stock-request.fulfil",
+  "inventory.stock-adjustment.view",
+  "inventory.stock-audit.view",
 ];
 /** The owner approves stock changes and does not see the asset register. */
-const SCHOOL_OWNER: PermissionKey[] = ["inventory.custody.view", "inventory.stock-item.view"];
-const LIBRARIAN: PermissionKey[] = ["inventory.custody.view", "inventory.supplier.view"];
+const SCHOOL_OWNER: PermissionKey[] = [
+  "inventory.custody.view",
+  "inventory.stock-item.view",
+  "inventory.stock-request.view",
+  "inventory.stock-adjustment.view",
+];
+const LIBRARIAN: PermissionKey[] = [
+  "inventory.custody.view",
+  "inventory.supplier.view",
+  "inventory.stock-request.view",
+];
 const IT_ADMIN: PermissionKey[] = [
   "inventory.custody.view",
   "inventory.asset.view",
   "inventory.asset-category.view",
+  "inventory.stock-request.view",
 ];
 const TEACHER: PermissionKey[] = [
   "inventory.custody.view",
@@ -47,6 +61,8 @@ const TEACHER: PermissionKey[] = [
   "inventory.stock-request.view",
   "inventory.stock-request.create",
 ];
+/** Decides requests and issues none. */
+const REQUEST_APPROVER: PermissionKey[] = ["inventory.stock-request.approve"];
 /** An inventory key that opens no section. */
 const NO_SECTION: PermissionKey[] = ["inventory.stock-request.create"];
 
@@ -80,16 +96,21 @@ describe("inventory sections hide what the user cannot open", () => {
         "Assets",
         "Maintenance",
         "Stock",
+        "Requests",
+        "Adjustments",
+        "Stock counts",
         "Suppliers",
         "Asset categories",
         "Settings",
         "My items",
+        "My requests",
       ],
     ],
-    ["a school owner", SCHOOL_OWNER, ["Stock", "My items"]],
-    ["a librarian", LIBRARIAN, ["Suppliers", "My items"]],
-    ["an IT admin", IT_ADMIN, ["Assets", "Asset categories", "My items"]],
-    ["a teacher", TEACHER, ["My items"]],
+    ["a school owner", SCHOOL_OWNER, ["Stock", "Adjustments", "My items", "My requests"]],
+    ["a librarian", LIBRARIAN, ["Suppliers", "My items", "My requests"]],
+    ["an IT admin", IT_ADMIN, ["Assets", "Asset categories", "My items", "My requests"]],
+    ["a teacher", TEACHER, ["My items", "My requests"]],
+    ["an approver of requests", REQUEST_APPROVER, ["Requests"]],
   ])("shows %s the same sections in the tabs and the sidebar", async (_role, keys, titles) => {
     renderShell(keys);
 

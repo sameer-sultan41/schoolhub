@@ -6988,6 +6988,297 @@
         "cost": "Cost"
       }
     },
+    "stockRequests": {
+      "title": "Requests",
+      "summary": "What staff have asked for from the stores, and what has been issued.",
+      "status": {
+        "submitted": "Waiting for approval",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "partially_issued": "Partly issued",
+        "issued": "Issued",
+        "canceled": "Canceled"
+      },
+      "columns": {
+        "requester": "Requested by",
+        "items": "Items",
+        "campus": "Campus",
+        "neededBy": "Needed by",
+        "requestedAt": "Requested on",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "filters": {
+        "status": "Status",
+        "allStatuses": "All statuses"
+      },
+      "actions": {
+        "view": "View the request from {name}",
+        "approve": "Approve the request from {name}",
+        "reject": "Reject the request from {name}",
+        "issue": "Issue items to {name}",
+        "viewMine": "View the request of {date}",
+        "cancelMine": "Cancel the request of {date}"
+      },
+      "list": {
+        "caption": "Stock requests",
+        "loadError": "The requests could not be loaded.",
+        "emptyTitle": "No requests yet",
+        "emptyDescription": "Requests appear here once staff ask for items.",
+        "noMatches": "No matching requests",
+        "noMatchesDescription": "Try clearing the filters."
+      },
+      "mine": {
+        "title": "My requests",
+        "summary": "What you have asked for from the stores.",
+        "create": "New request",
+        "loadError": "Your requests could not be loaded.",
+        "emptyTitle": "You have not asked for anything yet",
+        "emptyDescription": "Ask for items with New request and follow them here."
+      },
+      "lines": {
+        "title": "Requested items",
+        "item": "Item",
+        "requested": "Requested",
+        "issued": "Issued"
+      },
+      "detail": {
+        "title": "Request from {name}",
+        "decisionNote": "Note on the decision"
+      },
+      "form": {
+        "title": "New request",
+        "items": "Items",
+        "addItem": "Add an item",
+        "searchItems": "Search items",
+        "itemsLoadError": "The items could not be loaded.",
+        "campusFirst": "Choose a campus to see its items.",
+        "lineQuantity": "{name} ({unit})",
+        "removeItem": "Remove {name}",
+        "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",
+        "itemsRequired": "Add at least one item.",
+        "itemsLimit": "A request can have at most {max} items.",
+        "purpose": "What it is for",
+        "optional": "Leave blank if there is no fixed date.",
+        "submit": "Send request",
+        "done": "Request sent."
+      },
+      "approve": {
+        "title": "Approve the request from {name}?",
+        "description": "The store can then issue the items.",
+        "confirm": "Approve",
+        "done": "Request approved."
+      },
+      "cancel": {
+        "title": "Cancel this request?",
+        "description": "The store will not issue it. You can send a new request later.",
+        "confirm": "Cancel request",
+        "done": "Request canceled."
+      },
+      "reject": {
+        "title": "Reject the request from {name}?",
+        "intro": "The person who asked sees your note.",
+        "note": "Reason",
+        "submit": "Reject",
+        "done": "Request rejected."
+      },
+      "issue": {
+        "title": "Issue items to {name}",
+        "intro": "Enter what you are handing over now. Leave an item blank to issue it later.",
+        "owed": "Still owed: {quantity}",
+        "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",
+        "overOwed": "This is more than is still owed.",
+        "nothingToIssue": "Enter a quantity for at least one item.",
+        "submit": "Issue",
+        "submitting": "Issuing",
+        "done": "All items issued.",
+        "donePart": "Items issued. The rest is still owed."
+      }
+    },
+    "stockAdjustments": {
+      "title": "Adjustments",
+      "summary": "Changes to stock that need another person's approval.",
+      "status": {
+        "pending": "Waiting for approval",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "kind": {
+        "adjustment": "Adjustment",
+        "write_off": "Write-off"
+      },
+      "change": {
+        "increase": "Increase the stock",
+        "decrease": "Decrease the stock",
+        "write_off": "Write off"
+      },
+      "columns": {
+        "item": "Item",
+        "kind": "Type",
+        "change": "Change",
+        "reason": "Reason",
+        "status": "Status",
+        "requestedAt": "Requested on",
+        "decidedAt": "Decided on",
+        "actions": "Actions"
+      },
+      "filters": {
+        "search": "Search adjustments",
+        "searchPlaceholder": "Item or reason",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "kind": "Type",
+        "allKinds": "All types",
+        "clearAudit": "From one stock count"
+      },
+      "actions": {
+        "create": "Adjust or write off",
+        "review": "Review the adjustment to {name}",
+        "view": "View the adjustment to {name}"
+      },
+      "list": {
+        "loadError": "The adjustments could not be loaded.",
+        "emptyTitle": "No adjustments yet",
+        "emptyDescription": "Adjustments, write-offs and stock count differences appear here.",
+        "noMatches": "No matching adjustments",
+        "noMatchesDescription": "Try a different search or clear the filters."
+      },
+      "form": {
+        "title": "Adjust or write off stock",
+        "titleFor": "Adjust or write off {name}",
+        "intro": "The stock changes only after another person approves.",
+        "item": "Item",
+        "itemRequired": "Choose an item.",
+        "chooseItem": "Choose an item",
+        "searchItems": "Search stock items",
+        "itemsLoadError": "The stock items could not be loaded.",
+        "itemsNoAccess": "You do not have access to stock items.",
+        "change": "What to do",
+        "chooseChange": "Choose what to do",
+        "quantity": "Quantity",
+        "quantityIn": "Quantity ({unit})",
+        "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",
+        "balance": "In stock now: {current}.",
+        "balanceAfter": "In stock now: {current}. After approval: {after}.",
+        "submit": "Send for approval",
+        "done": "Sent for approval."
+      },
+      "review": {
+        "title": "Adjustment to {name}",
+        "current": "In stock now",
+        "after": "After this adjustment",
+        "afterAll": "After all pending adjustments",
+        "note": "Note on the decision",
+        "short": "There is not enough stock for this adjustment, so it cannot be approved now.",
+        "others": "Other pending adjustments to this item",
+        "noOthers": "There are no others.",
+        "othersTruncated": "More adjustments are waiting than are listed here.",
+        "othersLoadError": "The other pending adjustments could not be loaded.",
+        "own": "You asked for this adjustment, so another person has to decide it.",
+        "approve": "Approve",
+        "reject": "Reject",
+        "approved": "Adjustment approved."
+      },
+      "reject": {
+        "title": "Reject the adjustment to {name}?",
+        "intro": "The stock stays as it is.",
+        "note": "Reason",
+        "submit": "Reject",
+        "done": "Adjustment rejected."
+      }
+    },
+    "stockAudits": {
+      "title": "Stock counts",
+      "summary": "Count what is on the shelves and compare it with the records.",
+      "status": {
+        "counting": "Counting",
+        "closed": "Closed",
+        "canceled": "Canceled"
+      },
+      "everyCategory": "Every category",
+      "progress": "{counted} of {total} counted",
+      "columns": {
+        "campus": "Campus",
+        "category": "Category",
+        "status": "Status",
+        "progress": "Progress",
+        "differences": "Differences",
+        "startedAt": "Started",
+        "closedAt": "Closed"
+      },
+      "filters": {
+        "status": "Status",
+        "allStatuses": "All statuses"
+      },
+      "actions": {
+        "start": "Start a count",
+        "open": "{campus}, count started {date}",
+        "backToList": "All stock counts",
+        "adjustments": "See its adjustments",
+        "cancel": "Cancel count",
+        "close": "Close count"
+      },
+      "list": {
+        "loadError": "The stock counts could not be loaded.",
+        "emptyTitle": "No stock counts yet",
+        "emptyDescription": "Counts appear here once someone starts one.",
+        "noMatches": "No matching stock counts",
+        "noMatchesDescription": "Try clearing the filters."
+      },
+      "start": {
+        "title": "Start a stock count",
+        "intro": "The count sheet lists every item in stock at the campus, or only those of one category.",
+        "categoriesTruncated": "Only the first {count} categories are listed.",
+        "submit": "Start counting",
+        "done": "Stock count started."
+      },
+      "page": {
+        "title": "{campus}, {date}",
+        "loadError": "The stock count could not be loaded.",
+        "notFound": "Stock count not found",
+        "notFoundDescription": "It may be at a campus you cannot see."
+      },
+      "sheet": {
+        "title": "Items to count",
+        "search": "Search the count sheet",
+        "searchPlaceholder": "Item or code",
+        "clearSearch": "Clear search",
+        "onlyUncounted": "Only uncounted",
+        "truncated": "Only the first {count} items are listed.",
+        "noMatches": "No items match.",
+        "notCounted": "Not counted",
+        "cleared": "Count cleared, not saved yet",
+        "unsaved": "Not saved yet",
+        "expected": "Expected {quantity}",
+        "difference": "Difference",
+        "quantityInvalid": "Enter 0 or more, with up to 2 decimals.",
+        "unsavedCount": "{count, plural, =0 {All counts are saved} one {# count not saved} other {# counts not saved}}",
+        "save": "Save counts",
+        "saved": "Counts saved.",
+        "invalid": "Correct these counts, then save again: {names}.",
+        "refused": "These counts were refused: {names}. Counts not saved are still on the sheet."
+      },
+      "close": {
+        "title": "Close this count?",
+        "description": "Each difference becomes an adjustment that another person has to approve. The count cannot be changed afterwards.",
+        "uncounted": "{count, plural, one {# item has not been counted and stays as it is.} other {# items have not been counted and stay as they are.}}",
+        "confirm": "Close count",
+        "done": "Stock count closed.",
+        "saveFirst": "Save your counts before you close the count."
+      },
+      "cancel": {
+        "title": "Cancel this count?",
+        "description": "The counts entered are not used and the stock stays as it is.",
+        "confirm": "Cancel count",
+        "done": "Stock count canceled."
+      },
+      "leave": {
+        "title": "Leave without saving?",
+        "description": "The counts you have not saved will be lost.",
+        "confirm": "Leave"
+      }
+    },
     "stock": {
       "title": "Stock",
       "summary": "Supplies your school keeps, how much of each there is and where it went.",
