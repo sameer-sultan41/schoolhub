@@ -67,6 +67,8 @@ import {
   InventorySettingsPage,
   MaintenancePage,
   MyItemsPage,
+  StockItemPage,
+  StockPage,
   SuppliersPage,
   PublicSitePage,
   QuestionBanksPage,
@@ -152,6 +154,8 @@ export interface E2EFixtures {
   inventorySettingsPage: InventorySettingsPage;
   maintenancePage: MaintenancePage;
   myItemsPage: MyItemsPage;
+  stockPage: StockPage;
+  stockItemPage: StockItemPage;
   curriculumPage: CurriculumPage;
   allocationsPage: AllocationsPage;
   weekGridPage: WeekGridPage;
@@ -381,6 +385,14 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   myItemsPage: async ({ page }, use) => {
     await use(new MyItemsPage(page));
+  },
+
+  stockPage: async ({ page }, use) => {
+    await use(new StockPage(page));
+  },
+
+  stockItemPage: async ({ page }, use) => {
+    await use(new StockItemPage(page));
   },
 
   curriculumPage: async ({ page }, use) => {
