@@ -339,6 +339,37 @@ def cancel_substitution(
     return substitution
 
 
+def cancel_cover_proposals_for_leave(*, leave_request_id: uuid.UUID, actor_id: uuid.UUID) -> int:
+    """Withdraw the open proposals raised for a staff leave that no longer stands.
+
+    Attendance calls this when an approved staff request is cancelled or revoked. Only
+    `proposed` cover from today on: confirmed cover is an approver's decision and stays
+    theirs to cancel, and past cover is history. A proposal decided meanwhile is left as
+    it now is. Returns how many were cancelled.
+    """
+    proposals = list(
+        TeacherSubstitution.objects.alive()
+        .filter(
+            leave_request_id=leave_request_id,
+            status=SubstitutionStatus.PROPOSED,
+            date__gte=timezone.localdate(),
+        )
+        .select_related("substitute_staff", "timetable_slot__section", "timetable_slot__period")
+        .order_by("date", "pk")
+    )
+    cancelled = 0
+    for proposal in proposals:
+        try:
+            with transaction.atomic():
+                cancel_substitution(
+                    substitution=proposal, actor_id=actor_id, own_proposal_only=True
+                )
+        except Conflict:
+            continue
+        cancelled += 1
+    return cancelled
+
+
 def _notify_cancelled(*, substitution: TeacherSubstitution) -> None:
     from core.notifications.services import Recipient, notify
 

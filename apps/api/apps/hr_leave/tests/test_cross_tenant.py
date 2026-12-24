@@ -12,9 +12,16 @@ import datetime
 import uuid
 from decimal import Decimal
 
+from django.utils import timezone
 from rest_framework import status
 
-from apps.attendance.models import LeaveBalance
+from apps.attendance.models import (
+    LeaveApproval,
+    LeaveBalance,
+    LeaveRequest,
+    LeaveStatus,
+    RequesterType,
+)
 from apps.hr_leave.tests.base import HrAPITestCase
 from apps.hr_leave.tests.factories import (
     CampusFactory,
@@ -36,6 +43,7 @@ SETTINGS = "/api/v1/hr-settings"
 LEAVE_TYPES = "/api/v1/leave-types"
 LEAVE_POLICIES = "/api/v1/leave-policies"
 LEAVE_BALANCES = "/api/v1/leave-balances"
+STAFF_LEAVE_REQUESTS = "/api/v1/staff-leave-requests"
 
 
 class HrCrossTenantTestCase(HrAPITestCase):
@@ -277,3 +285,99 @@ class LeaveBalanceCrossTenantTests(HrCrossTenantTestCase):
                 ),
                 [Decimal("0.0")],
             )
+
+
+class StaffLeaveRequestCrossTenantTests(HrCrossTenantTestCase):
+    """Every `/staff-leave-requests` route, called by a user holding every hr key at `all`."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        start = timezone.localdate() + datetime.timedelta(days=30)
+        with tenant_context(self.other.id):
+            campus = CampusFactory(tenant=self.other)
+            self.other_staff = StaffFactory(tenant=self.other, campus=campus)
+            self.other_request = LeaveRequest.objects.create(
+                tenant=self.other,
+                requester_type=RequesterType.STAFF,
+                staff=self.other_staff,
+                leave_type=self.other_type,
+                start_date=start,
+                end_date=start,
+                days_count=Decimal("1.0"),
+                reason="Theirs.",
+                submitted_by=uuid.uuid4(),
+                current_approval_level=1,
+            )
+            LeaveApproval.objects.create(
+                tenant=self.other,
+                leave_request=self.other_request,
+                level=1,
+                required_permission="hr.leave-request.approve",
+                step_kind="any",
+            )
+
+    def other_status(self) -> str:
+        with tenant_context(self.other.id):
+            return LeaveRequest.objects.get(pk=self.other_request.pk).status
+
+    def test_staff_leave_requests_cross_tenant_404(self) -> None:
+        url = f"{STAFF_LEAVE_REQUESTS}/{self.other_request.pk}"
+        calls = (
+            ("get", url, None),
+            ("get", f"{url}/approvals", None),
+            ("get", f"{url}/attachment:download", None),
+            ("post", f"{url}:approve", {}),
+            ("post", f"{url}:reject", {"note": "No."}),
+            ("post", f"{url}:cancel", {}),
+            ("post", f"{url}:reassign", {"assignee_user_id": str(self.user.pk), "reason": "x"}),
+            ("post", f"{url}:decide-as-admin", {"approve": True, "note": "x"}),
+            ("post", f"{url}:revoke", {"reason": "x"}),
+        )
+        for method, path, body in calls:
+            with self.subTest(path=path):
+                response = getattr(self.client, method)(path, body, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.other_status(), LeaveStatus.PENDING)
+
+    def test_bulk_approve_reports_another_schools_request_not_found(self) -> None:
+        response = self.client.post(
+            f"{STAFF_LEAVE_REQUESTS}:bulk-approve",
+            {"ids": [str(self.other_request.pk)]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(response.json()["data"]["results"][0]["outcome"], "not_found")
+        self.assertEqual(self.other_status(), LeaveStatus.PENDING)
+
+    def test_the_list_holds_only_this_schools_requests(self) -> None:
+        for params in ({}, {"awaiting_me": "true"}):
+            with self.subTest(params=params):
+                response = self.client.get(STAFF_LEAVE_REQUESTS, params)
+
+                self.assertEqual(response.json()["data"], [])
+
+    def test_another_schools_staff_or_type_cannot_be_named(self) -> None:
+        with tenant_context(self.tenant.id):
+            mine = LeaveTypeFactory(tenant=self.tenant)
+        start = (timezone.localdate() + datetime.timedelta(days=30)).isoformat()
+        body = {"start_date": start, "end_date": start, "reason": "Stolen."}
+        attempts = {
+            "staff_id": {
+                **body,
+                "staff_id": str(self.other_staff.pk),
+                "leave_type_id": str(mine.pk),
+            },
+            "leave_type_id": {
+                **body,
+                "staff_id": str(self.staff.pk),
+                "leave_type_id": str(self.other_type.pk),
+            },
+        }
+        for field, payload in attempts.items():
+            with self.subTest(field=field):
+                response = self.client.post(STAFF_LEAVE_REQUESTS, payload, format="json")
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn(field, self.field_errors(response))

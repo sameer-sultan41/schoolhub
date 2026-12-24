@@ -11,4 +11,5 @@ urlpatterns = [
     path("", include("apps.hr_leave.leave_types.urls")),
     path("", include("apps.hr_leave.leave_policies.urls")),
     path("", include("apps.hr_leave.leave_balances.urls")),
+    path("", include("apps.hr_leave.leave_requests.urls")),
 ]
