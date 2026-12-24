@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { DecisionDialog, type DecisionDialogCopy } from "@/features/attendance/decision-dialog";
+import { DecisionDialog, type DecisionDialogCopy } from "@/components/decision-dialog";
 import { renderWithClient } from "@/test-utils";
 
 jest.mock("sonner", () => ({

@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
-import { DecisionDialog } from "@/features/attendance/decision-dialog";
+import { DecisionDialog } from "@/components/decision-dialog";
 import { useLeaveDates } from "@/features/attendance/leave/use-leave-dates";
 import { Services, type StaffLeaveDecision, type StaffLeaveRequestRecord } from "@/services";
 import { LEAVE_BALANCES_QUERY_MODULE } from "@/services/modules/leave-balances/leave-balances-constant";

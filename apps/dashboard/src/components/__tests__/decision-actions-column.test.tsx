@@ -2,10 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 
-import {
-  decisionActionsColumn,
-  type DecisionAction,
-} from "@/features/attendance/decision-actions-column";
+import { decisionActionsColumn, type DecisionAction } from "@/components/decision-actions-column";
 
 interface Thing {
   id: string;
