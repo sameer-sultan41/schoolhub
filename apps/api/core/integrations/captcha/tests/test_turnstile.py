@@ -10,6 +10,7 @@ import json
 import uuid
 from unittest import mock
 
+from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 
 from core.integrations.captcha.base import CaptchaFailed, CaptchaResult
@@ -108,7 +109,7 @@ class TurnstileVerifierTests(SimpleTestCase):
 
 class RequireCaptchaTests(SimpleTestCase):
     def _require(self, result: CaptchaResult | None, **overrides: object) -> None:
-        verifier = mock.Mock(provider="turnstile")
+        verifier = mock.Mock(provider="turnstile", single_use_tokens=False)
         if result is not None:
             verifier.verify.return_value = result
         kwargs: dict[str, object] = {
@@ -160,6 +161,31 @@ class RequireCaptchaTests(SimpleTestCase):
         self.assertEqual(error.default_code, "captcha_failed")
 
 
+@override_settings(CAPTCHA_PROVIDER="turnstile")
+class TokenClaimTests(SimpleTestCase):
+    def test_a_token_is_refused_under_a_second_key_before_siteverify(self) -> None:
+        cache.clear()
+        # Siteverify accepts everything here, as it can for requests sent close together.
+        accept = CaptchaResult(True, (), "school.test", "admissions-apply")
+        with mock.patch.object(TurnstileVerifier, "verify", return_value=accept) as verify:
+
+            def require(key: uuid.UUID) -> None:
+                require_captcha(
+                    token="claimed-once",
+                    remote_ip=None,
+                    expected_hosts={"school.test"},
+                    expected_action="admissions-apply",
+                    idempotency_key=key,
+                )
+
+            require(KEY)
+            require(KEY)  # a retry of the same request
+            with self.assertRaises(CaptchaFailed):
+                require(uuid.uuid4())
+
+        self.assertEqual(verify.call_count, 2)
+
+
 @override_settings(CAPTCHA_PROVIDER="fake")
 class FakeCaptchaVerifierTests(SimpleTestCase):
     def _require(self, token: str, **overrides: object) -> None:
@@ -193,6 +219,15 @@ class FakeCaptchaVerifierTests(SimpleTestCase):
 
         self.assertEqual(token, "pass:admissions-apply@school.test")
         self._require(token)
+
+    def test_a_single_use_token_redeems_for_one_idempotency_key(self) -> None:
+        token = fake_captcha_token("admissions-apply", "school.test", single_use=str(uuid.uuid4()))
+
+        self._require(token)
+        self._require(token)
+
+        with self.assertRaises(CaptchaFailed):
+            self._require(token, idempotency_key=uuid.uuid4())
 
     def test_the_fake_runs_the_same_scope_checks_as_a_real_provider(self) -> None:
         for token in (

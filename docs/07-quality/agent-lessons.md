@@ -918,6 +918,12 @@
 
 - **Mistake.** Admissions PR E's application form left a blank email and gender out of the body (`...(email ? { guardian_email: email } : {})`). The draft is saved with a partial PATCH, so clearing a field kept the old value. The campaign select also stayed editable after the draft existed, though only the create sends `campaign_id` (automated review, PR #226).
 - **Check.** For each optional field a PATCH form renders, write a test that restores a value, clears it, saves, and asserts the body carries `""`. Lock or hide every control whose field the PATCH serializer does not accept.
+
+### L160. A provider's idempotency key covers everything that makes the request different
+
+- **Mistake.** Siteverify's `idempotency_key` was derived from the client's `Idempotency-Key` alone, so one solved CAPTCHA passed for any number of bodies sent before the first stored its replay record (admissions, PRs #221 and #226).
+- **Check.** When a single-use credential is verified under a retry key, derive that key from the client key and the request fingerprint (and the target resource when the body is empty). Claim it in your own store when the provider's reuse detection is eventually consistent, and test with a provider stub that accepts both.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
