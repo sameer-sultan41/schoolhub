@@ -46,6 +46,8 @@ export * from "./dashboard/fees/ledger.page";
 export * from "./dashboard/hr/approvals.page";
 export * from "./dashboard/hr/config.page";
 export * from "./dashboard/hr/reports.page";
+export * from "./dashboard/inventory/asset.page";
+export * from "./dashboard/inventory/assets.page";
 export * from "./dashboard/inventory/categories.page";
 export * from "./dashboard/inventory/settings.page";
 export * from "./dashboard/inventory/suppliers.page";

@@ -62,6 +62,8 @@ import {
   EnquiriesPage,
   LeadsPage,
   AssetCategoriesPage,
+  AssetPage,
+  AssetsPage,
   InventorySettingsPage,
   SuppliersPage,
   PublicSitePage,
@@ -141,6 +143,8 @@ export interface E2EFixtures {
   promotionsPage: PromotionsPage;
   enquiriesPage: EnquiriesPage;
   leadsPage: LeadsPage;
+  assetsPage: AssetsPage;
+  assetPage: AssetPage;
   suppliersPage: SuppliersPage;
   assetCategoriesPage: AssetCategoriesPage;
   inventorySettingsPage: InventorySettingsPage;
@@ -345,6 +349,14 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   leadsPage: async ({ page }, use) => {
     await use(new LeadsPage(page));
+  },
+
+  assetsPage: async ({ page }, use) => {
+    await use(new AssetsPage(page));
+  },
+
+  assetPage: async ({ page }, use) => {
+    await use(new AssetPage(page));
   },
 
   suppliersPage: async ({ page }, use) => {

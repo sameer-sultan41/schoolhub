@@ -59,4 +59,5 @@ export * from "./domains/website";
 export * from "./domains/website-content";
 export * from "./domains/website-site";
 export * from "./domains/public-admissions";
+export * from "./domains/inventory-assets";
 export * from "./domains/inventory-setup";
