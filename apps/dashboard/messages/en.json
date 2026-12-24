@@ -7812,10 +7812,6 @@
         "confirm": "Remove"
       }
     },
-    "copy": {
-      "done": "Copied.",
-      "failed": "Couldn't copy. Select the text and copy it instead."
-    },
     "domains": {
       "title": "Custom domains",
       "summary": "Serve the website at the school's own address, such as www.yourschool.edu.pk. Its subdomain keeps working.",
@@ -8089,6 +8085,10 @@
       "tooLarge": "{name} is larger than {max} MB.",
       "uploadFailed": "The file could not be uploaded.",
       "limitReached": "You can attach at most {max} files."
+    },
+    "copy": {
+      "done": "Copied.",
+      "failed": "Couldn't copy. Select the text and copy it instead."
     }
   },
   "errors": {

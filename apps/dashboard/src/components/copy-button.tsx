@@ -18,7 +18,7 @@ export interface CopyButtonProps {
 /** An icon button that puts `value` on the clipboard, with a tick and a toast; a browser that
  * refuses the clipboard gets a toast saying to copy by hand. */
 export function CopyButton({ value, label }: CopyButtonProps) {
-  const t = useTranslations("website.copy");
+  const t = useTranslations("common.copy");
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
