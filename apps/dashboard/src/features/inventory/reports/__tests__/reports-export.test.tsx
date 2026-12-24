@@ -1,5 +1,5 @@
 import { ApiError } from "@schoolhub/api-client";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
@@ -136,6 +136,19 @@ describe("inventory report export", () => {
     await user.click(running);
     expect(running).toBeDisabled();
     expect(reports.exportReport).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends one export for two clicks that land before the button is disabled", async () => {
+    await renderReports(REPORT_URL, EXPORT);
+    const button = await exportCsv();
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    await waitFor(() => {
+      expect(downloadFile).toHaveBeenCalledTimes(1);
+    });
+    expect(reports.exportReport).toHaveBeenCalledTimes(1);
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("retries a lost answer with the same key, and starts the next export with a new one", async () => {
