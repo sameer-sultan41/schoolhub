@@ -487,6 +487,8 @@ class StockMovement(AppendOnlyTenantModel):
         null=True,
         blank=True,
         related_name="+",
+        # Deleting a draft line would lock this append-only table to check a constraint.
+        db_constraint=False,
         help_text="The order line a purchase was received on.",
     )
     reference = models.CharField(max_length=150, blank=True, default="")
@@ -1160,7 +1162,10 @@ class PurchaseReceiptItem(AppendOnlyTenantModel):
         PurchaseReceipt, on_delete=models.PROTECT, related_name="lines", db_constraint=False
     )
     purchase_order_item = models.ForeignKey(
-        PurchaseOrderItem, on_delete=models.PROTECT, related_name="receipt_lines"
+        PurchaseOrderItem,
+        on_delete=models.PROTECT,
+        related_name="receipt_lines",
+        db_constraint=False,
     )
     quantity = models.DecimalField(max_digits=12, decimal_places=2)
 

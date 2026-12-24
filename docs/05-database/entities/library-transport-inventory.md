@@ -381,7 +381,7 @@ Immutable quantity ledger — every stock change is one row; corrections are cou
 | average_cost_after | numeric(12,2) | YES | — | Moving average after it; with `balance_after`, gives the value on a past date |
 | transfer_id | uuid | YES | — | Joins the two rows of a transfer |
 | request_key | varchar(80) | NO | `''` | The request's `Idempotency-Key`; makes a repeated request post once. Blank when no request made the posting |
-| purchase_order_item_id | uuid | YES | — | FK → `purchase_order_items.id`; CHECK: only on a `purchase_in` |
+| purchase_order_item_id | uuid | YES | — | → `purchase_order_items.id`, no database constraint (ADR-0048); CHECK: only on a `purchase_in` |
 | issued_to_staff_id | uuid | YES | — | FK → `staff.id`; who received an `issue_out` or brought a `return_in` back |
 | reference | varchar(150) | NO | `''` | Free-text: requisition no., audit session |
 | reason | text | NO | `''` | Required for `adjustment`/`write_off`; opening stock is an `adjustment` with "Opening balance" |
@@ -470,7 +470,7 @@ Quantity received on one order line. Append-only, like its receipt. The API acce
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
 | purchase_receipt_id | uuid | NO | — | → `purchase_receipts.id`, no database constraint (append-only, ADR-0048) |
-| purchase_order_item_id | uuid | NO | — | FK → `purchase_order_items.id` |
+| purchase_order_item_id | uuid | NO | — | → `purchase_order_items.id`, no database constraint (ADR-0048) |
 | quantity | numeric(12,2) | NO | — | CHECK > 0 |
 
 Indexes: UNIQUE `(tenant_id, purchase_receipt_id, purchase_order_item_id)`.

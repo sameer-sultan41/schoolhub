@@ -90,7 +90,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='stockmovement',
             name='purchase_order_item',
-            field=models.ForeignKey(blank=True, help_text='The order line a purchase was received on.', null=True, on_delete=django.db.models.deletion.PROTECT, related_name='+', to='inventory_assets.purchaseorderitem'),
+            field=models.ForeignKey(blank=True, db_constraint=False, help_text='The order line a purchase was received on.', null=True, on_delete=django.db.models.deletion.PROTECT, related_name='+', to='inventory_assets.purchaseorderitem'),
         ),
         migrations.AddConstraint(
             model_name='stockmovement',

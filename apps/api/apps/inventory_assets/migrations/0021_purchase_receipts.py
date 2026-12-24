@@ -36,7 +36,7 @@ class Migration(migrations.Migration):
                 ('created_at', models.DateTimeField(auto_now_add=True, db_index=True)),
                 ('created_by', models.UUIDField(blank=True, editable=False, null=True)),
                 ('quantity', models.DecimalField(decimal_places=2, max_digits=12)),
-                ('purchase_order_item', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='receipt_lines', to='inventory_assets.purchaseorderitem')),
+                ('purchase_order_item', models.ForeignKey(db_constraint=False, on_delete=django.db.models.deletion.PROTECT, related_name='receipt_lines', to='inventory_assets.purchaseorderitem')),
                 ('purchase_receipt', models.ForeignKey(db_constraint=False, on_delete=django.db.models.deletion.PROTECT, related_name='lines', to='inventory_assets.purchasereceipt')),
                 ('tenant', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='+', to='tenancy.tenant')),
             ],
