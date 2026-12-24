@@ -244,7 +244,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **Code:** `documents/` (endpoints, services, `rules.py` for eligibility) and `merge/resolve.py` (values from the record). Dues come from `fees_finance.services.student_dues`.
 - **Which enrolment:** class, section, roll number and session come from the active enrolment, else the latest one. A staff letter or a document about nobody uses the current session.
 - **Parents** come from live guardian links to live guardians; the primary guardian is used when two share a relationship.
-- **Leaving date** is the enrolment's end date, else the effective date of the latest completed outgoing transfer. It is blank while the student is enrolled.
+- **Leaving date** is the enrolment's end date (for a graduate, the last day of the session), else the effective date of the latest completed outgoing transfer. It is blank while the student is enrolled.
 - **`document.date` is never stored** in `merge_data`: a preview prints today at the school.
 - **An edit reads the record again** but does not repeat the eligibility checks or ask for the template to be still active. Eligibility is checked when the draft is made and must be checked again at submit and issue.
 - **Each write locks the document** and reads its status, values and preparers under that lock, so two people editing at once both stay in `preparer_ids`.
