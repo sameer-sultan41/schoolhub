@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 from apps.school_organization.services import SECTION_SCOPE
 from apps.student_management import exit_hooks
 from apps.student_management.filters import StudentFilterSet, StudentTransferFilterSet
+from apps.student_management.guardians import services as guardian_services
 from apps.student_management.models import (
     EmergencyContact,
     Guardian,
@@ -97,12 +98,11 @@ from apps.student_management.tasks import (
     generate_id_cards_task,
     import_students_task,
 )
-from core.api.exceptions import DomainRuleViolation
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantModelViewSet, TenantScopedViewSetMixin
 from core.files.serializers import AttachmentDownloadSerializer
 from core.idempotency.services import replay_or_execute
-from core.imports.tabular import count_rows
+from core.imports.tabular import count_rows, read_import_file
 from core.jobs.services import create_job, enqueue_job
 from core.rbac.permissions import holds_key_for, route_permission, scope_queryset
 from core.tenancy.quotas import QUOTA_EXCEEDED_RESPONSE, assert_room
@@ -470,11 +470,35 @@ class GuardianViewSet(
     # invite key without `students.guardian.view` can still invite.
     scope_read_exempt_actions = frozenset({"invite"})
     # A guardian has no campus of its own; scope through the students they are
-    # linked to. distinct() because that traversal is one-to-many.
-    scope_campus_field = "student_links__student__campus_id"
+    # linked to (`GUARDIAN_SCOPE`). distinct() because that traversal is one-to-many.
+    scope_own_field = guardian_services.GUARDIAN_SCOPE["own_field"]
+    scope_campus_field = guardian_services.GUARDIAN_SCOPE["campus_field"]
+    scope_campus_allows_null = guardian_services.GUARDIAN_SCOPE["campus_allows_null"]
 
     def get_queryset(self):
         return with_portal_status(super().get_queryset().select_related("photo_file").distinct())
+
+    def perform_create(self, serializer) -> None:
+        """The serializer validates; `create_guardian` writes (one path, with D11's handoff)."""
+        from core.audit.services import record_audit
+
+        data = serializer.validated_data
+        serializer.instance = guardian_services.create_guardian(
+            first_name=data["first_name"],
+            last_name=data["last_name"],
+            phone=data["phone"],
+            email=data.get("email"),
+            alt_phone=data.get("alt_phone"),
+            occupation=data.get("occupation"),
+            employer=data.get("employer"),
+            national_id=data.get("national_id"),
+            photo_file=data.get("photo_file"),
+            address=data.get("address"),
+            custom_fields=data.get("custom_fields"),
+            actor_id=self.request.user.pk,
+            tenant_id=self.request.tenant.pk,
+        )
+        record_audit(self.request, "create", serializer.instance, after=serializer.data)
 
     @extend_schema(
         summary="Invite this guardian to the portal at their email on file, or resend",
@@ -956,12 +980,6 @@ class StudentTransferViewSet(
         )
 
 
-# A CSV/.xlsx import file, read once into a job payload rather than served
-# back out — see StudentImportRequestSerializer's docstring. 5 MB comfortably
-# covers a multi-thousand-row spreadsheet.
-_MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024
-
-
 class StudentImportViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
     """`POST /student-imports` -> `202` + job (module doc §16, §8's migration
 
@@ -989,11 +1007,7 @@ class StudentImportViewSet(TenantScopedViewSetMixin, viewsets.GenericViewSet):
         payload.is_valid(raise_exception=True)
         upload = payload.validated_data["file"]
 
-        content = upload.read()
-        if len(content) > _MAX_IMPORT_FILE_BYTES:
-            raise DomainRuleViolation(
-                {"file": f"Import file exceeds the {_MAX_IMPORT_FILE_BYTES}-byte limit."}
-            )
+        content = read_import_file(upload)
 
         rows = count_rows(filename=upload.name, data=content)
         if rows:

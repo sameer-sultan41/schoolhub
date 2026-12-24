@@ -15,6 +15,7 @@ nothing renders would be worse than the omission.
 
 import logging
 
+from apps.attendance.models import RequesterType
 from core.notifications.catalog import registry as catalog
 from core.notifications.models import (
     NotificationCategory,
@@ -134,6 +135,9 @@ def notify_leave_submitted(*, request) -> None:
     from core.notifications.services import Recipient, notify
     from core.rbac.permissions import holders_of_permission
 
+    if request.requester_type == RequesterType.STAFF:
+        return  # hr_leave sends its own `hr.leave-submitted` (hr-leave decision 14).
+
     step = request.approvals.alive().filter(level=request.current_approval_level).first()
     if step is None:
         return
@@ -179,6 +183,9 @@ def notify_leave_decision(*, request) -> None:
     already records who asked.
     """
     from core.notifications.services import Recipient, notify
+
+    if request.requester_type == RequesterType.STAFF:
+        return  # hr_leave sends its own `hr.leave-decided` (hr-leave decision 14).
 
     notify(
         LEAVE_DECISION,

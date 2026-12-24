@@ -307,6 +307,12 @@ E2E_SCHOOL_ADMIN_PERMISSIONS = [
     # admin identity is the one that records a day and checks a teacher out.
     "attendance.staff-attendance.view",
     "attendance.staff-attendance.mark",
+    # HR configuration (apps/hr_leave/permissions.py): `school_admin` is a CONFIGURER there.
+    "hr.leave-type.create",
+    "hr.leave-type.update",
+    "hr.leave-type.delete",
+    "hr.leave-policy.create",
+    "hr.leave-policy.update",
     # The curriculum editor's Subject select and the allocation grid's Teacher select are
     # plain `GET /subjects` / `GET /staff` calls, each behind its own module's view key —
     # same reason the school_organization *.view keys above are here rather than assumed.
@@ -371,6 +377,10 @@ E2E_PRINCIPAL_PERMISSIONS = [
     # as this identity (communication-publishing.spec.ts).
     "communication.notice.view",
     "communication.notice.publish",
+    # Admissions §4's decision approver. The drafter may not approve its own decision
+    # (`DrafterCannotApprove`), so the live admissions journey approves as this identity.
+    "admissions.decision.view",
+    "admissions.decision.approve",
 ]
 # A `class_teacher` identity, and it exists for one reason: **§4 grants
 # `attendance.student-attendance.mark` to `teacher`/`class_teacher` and to nobody
@@ -780,12 +790,9 @@ class Command(BaseCommand):
                 tenant, slots=slots, absent_staff=teacher, substitute_staff=substitute
             )
 
-            # Attendance. The leave catalogue is seeded rather than created by a
-            # test because **no endpoint can create one**: attendance.md §4 keys
-            # no leave-type permission and the writes belong to hr-leave's
-            # `hr.leave-type.*` (Tier 6). See apps/attendance/views.py's
-            # LeaveTypeViewSet docstring for the full reasoning. Until that lands,
-            # this is where a tenant's leave types come from.
+            # Attendance. The leave catalogue is seeded rather than created by a test: the
+            # writes are `hr_leave`'s (`hr.leave-type.*`, behind `module.hr`), and the live
+            # lane runs with attendance only.
             self._ensure_attendance_enabled(tenant)
             self._ensure_leave_types(tenant)
 
@@ -815,6 +822,7 @@ class Command(BaseCommand):
             self._ensure_examinations_enabled(tenant)
             self._ensure_teacher_login_staff(tenant, campus, user=teacher_user)
             self._ensure_website_enabled(tenant)
+            self._ensure_admissions_enabled(tenant)
 
         # The grading scale is the examinations module's to write (ADR-0013: `core`
         # imports no app), so it is seeded by that module's own command, by name.
@@ -845,6 +853,9 @@ class Command(BaseCommand):
             self._ensure_examinations_enabled(other_tenant)
             # And for the website: its public site is the cross-tenant probe's target.
             self._ensure_website_enabled(other_tenant)
+            # And for admissions: a token of this school sent with the other's slug must be
+            # refused by the token lookup, not by the module gate.
+            self._ensure_admissions_enabled(other_tenant)
 
         # The parent portal's per-card records for the comms child (attendance, an
         # outstanding invoice, a published result, a notice). They live in the portal app's
@@ -1095,6 +1106,11 @@ class Command(BaseCommand):
         not tell a live site from a disabled module. Called for both tenants.
         """
         self._ensure_feature_enabled(tenant, "module.website")
+
+    def _ensure_admissions_enabled(self, tenant: Tenant) -> None:
+        """`module.admissions` defaults off (apps/admissions/features.py); without it every
+        public admissions route 404s. Called for both tenants (`admissions-public.spec.ts`)."""
+        self._ensure_feature_enabled(tenant, "module.admissions")
 
     def _ensure_fees_enabled(self, tenant: Tenant) -> None:
         """`module.fees_finance` and `fees.online-payments` both default off.

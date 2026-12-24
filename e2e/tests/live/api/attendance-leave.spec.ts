@@ -28,11 +28,9 @@ import { E2E_CLASS_TEACHER_EMAIL, E2E_GUARDIAN_EMAIL } from "@/lib/seed-constant
  * it sensitive to `academic-sessions.spec.ts`, which briefly activates another session. If it
  * ever flakes, serialise the two specs or check the current session first, never retry it.
  *
- * **Leave types come from the seed, not from a POST.** No endpoint can create one:
- * attendance.md §4 keys no leave-type permission and the writes belong to hr-leave's
- * `hr.leave-type.*` (Tier 6) — see apps/attendance/views.py's LeaveTypeViewSet docstring.
- * That is a real gap, recorded in the module doc's §20, and this spec reads the catalogue
- * rather than pretending otherwise.
+ * **Leave types come from the seed, not from a POST.** `POST /leave-types` is `hr_leave`'s
+ * (`hr.leave-type.create`, behind `module.hr`), and the live lane runs with attendance only,
+ * so this spec reads the catalogue the seed makes rather than writing one.
  *
  * Endpoints covered: `GET /leave-types`, `GET/POST /leave-requests`,
  * `POST /leave-requests/{id}:approve` · `:reject` · `:cancel`.
@@ -225,16 +223,17 @@ test.describe("student leave (live API)", () => {
     expect((error as ApiError).status).toBe(422);
   });
 
-  test("leave types cannot be created through this module", async ({ liveApiClient }) => {
-    /* Writing them is hr.leave-type.* (hr-leave.md §4), a namespace this module
-     * must not register on another's behalf. Pinned so the day hr-leave ships its
-     * own endpoint, this spec fails and is updated deliberately. */
+  test("a staff-usable leave type cannot be created while HR is off", async ({ liveApiClient }) => {
+    /* `/leave-types` writes are hr.leave-type.* behind a per-applies_to module gate: a type
+     * staff can use needs module.hr, which this lane leaves off, so the school owner is
+     * refused with module_disabled rather than a 405. */
     const error = await liveApiClient.post("/leave-types", { name: "Invented", code: "INV" }).then(
       () => null,
       (caught: unknown) => caught,
     );
 
     expect(error).toBeInstanceOf(ApiError);
-    expect((error as ApiError).status).toBe(405);
+    expect((error as ApiError).status).toBe(403);
+    expect((error as ApiError).code).toBe("module_disabled");
   });
 });

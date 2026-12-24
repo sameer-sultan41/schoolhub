@@ -26,7 +26,7 @@ subject configuration are school-wide: an exam is set for Grade 8, not for Grade
 8 at the north campus, and `exam_schedules` is where a sitting acquires a room
 and therefore a campus. Left at the mixin's `campus_id` default, every
 campus-scoped caller would get a `FieldError` on a column that does not exist —
-the bug `LeaveTypeViewSet` documents.
+the bug `apps/hr_leave/leave_types/viewset.py` documents.
 
 **Grade bands are a nested collection, not a top-level one.** §16 declares
 `/grading-scales/{id}/grade-bands`, and the nesting is load-bearing: a band is
