@@ -1,3 +1,4 @@
+import type { ApiSchemas } from "@schoolhub/api-client";
 import { GENDER_VALUES } from "@schoolhub/types";
 import { FILTER_ALL } from "@/lib/constants";
 import type { StaffDirectoryQuery, UpdateStaffInput } from "./staff-type";
@@ -47,6 +48,10 @@ export const STAFF_SORTABLE_IDS = Object.keys(SORT_FIELD);
 
 /** The directory's default status filter, and what the Active Users switch turns on. */
 export const STAFF_DEFAULT_STATUS = "active";
+
+/** What a staff picker asks `/staff` for. Typed against the generated enum so a rename fails
+ * the build. */
+export const ACTIVE_EMPLOYMENT_STATUS: ApiSchemas["EmploymentStatusEnum"] = "active";
 
 export type StatusVariant = "success" | "warning" | "destructive" | "secondary" | "info" | "rose";
 

@@ -3,6 +3,7 @@ import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
 import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
 import {
+  ACTIVE_EMPLOYMENT_STATUS,
   MAX_PAGE_SIZE,
   STAFF_ACCOUNT_SEARCH_PAGE_SIZE,
   STAFF_OPTIONS_MAX_PAGES,
@@ -81,7 +82,7 @@ export async function fetchTeachingStaffOptions(): Promise<StaffDirectoryRecord[
   return collectNumberedPages<StaffDirectoryRecord>(apiClient, endpoints.dashboard.staff, {
     query: toStaffQueryParams({
       staffType: "teaching",
-      employmentStatus: "active",
+      employmentStatus: ACTIVE_EMPLOYMENT_STATUS,
       pageSize: MAX_PAGE_SIZE,
     }),
     maxPages: STAFF_OPTIONS_MAX_PAGES,
@@ -97,7 +98,10 @@ export async function fetchInterviewerOptions(): Promise<InterviewerOption[]> {
     apiClient,
     endpoints.dashboard.staff,
     {
-      query: toStaffQueryParams({ employmentStatus: "active", pageSize: MAX_PAGE_SIZE }),
+      query: toStaffQueryParams({
+        employmentStatus: ACTIVE_EMPLOYMENT_STATUS,
+        pageSize: MAX_PAGE_SIZE,
+      }),
       maxPages: STAFF_OPTIONS_MAX_PAGES,
     },
   );
@@ -113,7 +117,7 @@ export async function searchStaffAccounts(search: string): Promise<StaffAccountO
   const { items } = await fetchPage<StaffAccountRecord>(apiClient, endpoints.dashboard.staff, {
     query: toStaffQueryParams({
       search,
-      employmentStatus: "active",
+      employmentStatus: ACTIVE_EMPLOYMENT_STATUS,
       pageSize: STAFF_ACCOUNT_SEARCH_PAGE_SIZE,
     }),
   });
