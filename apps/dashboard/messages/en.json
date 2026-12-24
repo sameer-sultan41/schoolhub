@@ -7060,10 +7060,12 @@
         "noMethod": "Not set",
         "noCategory": "No category",
         "defaultCategory": "The school's default category",
+        "unknownCategory": "No category chosen",
         "categoryHidden": "Set, but not visible to you",
         "financeOff": "Fees and finance is off for your school. The cost is kept here and can be sent later.",
         "noAccess": {
           "own": "You do not have access to finance's expense categories. The category already on this record is used.",
+          "unknown": "You do not have access to finance's expense categories. The default one from the inventory settings is used, if there is one.",
           "default": "You do not have access to finance's expense categories. The default one from the inventory settings is used.",
           "none": "You do not have access to finance's expense categories, and the inventory settings have no default one. Ask someone with access to set it before you send a cost to finance."
         }

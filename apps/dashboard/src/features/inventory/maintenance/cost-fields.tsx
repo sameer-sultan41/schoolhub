@@ -11,7 +11,14 @@ import { enumLabel } from "@/lib/enum-label";
 import { EXPENSE_PAYMENT_METHODS } from "@/services/modules/expenses/expenses-constant";
 import { NO_MAINTENANCE_REFERENCE_OPTION } from "@/services/modules/inventory/asset-maintenance/asset-maintenance-constant";
 import type { CostFormValues } from "@/services/modules/inventory/asset-maintenance/asset-maintenance.schema";
-import { useCostCategory } from "./use-cost-category";
+import { useCostCategory, type DefaultCategory } from "./use-cost-category";
+
+/** What picking no category means. */
+const NO_CATEGORY_LABEL_KEY = {
+  default: "defaultCategory",
+  none: "noCategory",
+  unknown: "unknownCategory",
+} as const satisfies Record<DefaultCategory, string>;
 
 export interface CostFieldsProps<TValues extends CostFormValues> {
   form: UseFormReturn<TValues>;
@@ -31,9 +38,9 @@ export function CostFields<TValues extends CostFormValues>({
 }: CostFieldsProps<TValues>) {
   const t = useTranslations("inventory.maintenance.cost");
   const tFees = useTranslations("fees");
-  const { hasNoDefault } = useCostCategory();
-  const noCategory = t(hasNoDefault ? "noCategory" : "defaultCategory");
-  const fallback = savedCategoryId ? "own" : hasNoDefault ? "none" : "default";
+  const { defaultCategory } = useCostCategory();
+  const noCategory = t(NO_CATEGORY_LABEL_KEY[defaultCategory]);
+  const fallback = savedCategoryId ? "own" : defaultCategory;
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

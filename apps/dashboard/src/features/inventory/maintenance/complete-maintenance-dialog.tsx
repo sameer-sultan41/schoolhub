@@ -53,9 +53,9 @@ export function CompleteMaintenanceDialog({
   const tCommon = useTranslations("common");
   const invalidate = useInvalidateMaintenance();
   const today = useSchoolToday();
-  const { canPick, hasNoDefault } = useCostCategory();
+  const { canPick, defaultCategory } = useCostCategory();
   // Without a list to pick from, the server alone says whether a category is missing.
-  const needsCategory = canPick && hasNoDefault;
+  const needsCategory = canPick && defaultCategory === "none";
 
   const schema = useMemo(
     () =>

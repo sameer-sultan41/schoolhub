@@ -156,6 +156,25 @@ describe("the cost category", () => {
     },
   );
 
+  it("promises no default to a keeper who cannot read the settings", async () => {
+    await renderDialog({
+      permissions: KEEPER.filter((key) => key !== "inventory.setting.view"),
+      defaultCategoryId: EXPENSE_CATEGORY_ID,
+    });
+
+    expect(await screen.findByText(/is used, if there is one/)).toBeInTheDocument();
+  });
+
+  it("promises no default in the picker while the settings fail to load", async () => {
+    stubMaintenanceReads(KEEPER_WITH_FINANCE);
+    jest.mocked(Services.inventorySettings.fetchSettings).mockRejectedValue(new Error("offline"));
+    renderWithClient(
+      <CompleteMaintenanceDialog record={inProgressRecord()} onOpenChange={onOpenChange} />,
+    );
+
+    expect(await category()).toHaveTextContent("No category chosen");
+  });
+
   it("shows a refused category in the form when there is no picker", async () => {
     const { user } = await renderDialog({ permissions: KEEPER });
     maintenance.completeMaintenance.mockRejectedValue(
