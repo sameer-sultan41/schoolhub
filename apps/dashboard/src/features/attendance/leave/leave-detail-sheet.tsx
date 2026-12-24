@@ -14,7 +14,7 @@ import { LeaveChain } from "@/features/attendance/leave/leave-chain";
 import { useLeaveDates } from "@/features/attendance/leave/use-leave-dates";
 import { RequestStatusBadge } from "@/features/attendance/request-status-badge";
 import { EMPTY_VALUE } from "@/lib/constants";
-import type { LeaveRequestRecord } from "@/services";
+import { Services, type LeaveRequestRecord } from "@/services";
 import { LEAVE_DEFAULT_DAY_PART } from "@/services/modules/leave-requests/leave-requests-constant";
 import { formatLeaveDays } from "@/services/modules/leave-requests/leave-requests-helper";
 
@@ -87,7 +87,7 @@ export function LeaveDetailSheet({ request, onOpenChange }: LeaveDetailSheetProp
             </section>
             <LeaveChain approvals={request.approvals} requestStatus={request.status} />
             <LeaveAttachment
-              requestId={request.id}
+              fetchUrl={() => Services.leaveRequests.fetchLeaveAttachmentUrl(request.id)}
               hasAttachment={Boolean(request.attachment_file_id)}
             />
           </ResponsiveSheetBody>

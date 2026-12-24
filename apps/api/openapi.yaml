@@ -10144,6 +10144,10 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: mine
+        schema:
+          type: boolean
       - name: ordering
         required: false
         in: query
@@ -19918,6 +19922,10 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: mine
+        schema:
+          type: boolean
       - name: ordering
         required: false
         in: query

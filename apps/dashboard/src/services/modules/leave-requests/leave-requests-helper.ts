@@ -148,7 +148,10 @@ export function leaveDecisionOutcome(
  * decides only the step it was made at, and a cancellation touches none, so the later levels
  * stay `pending` for good; the server never marks them `skipped`.
  */
-export function isStepNotReached(step: LeaveApprovalRecord, requestStatus: LeaveStatus): boolean {
+export function isStepNotReached(
+  step: Pick<LeaveApprovalRecord, "decision">,
+  requestStatus: LeaveStatus,
+): boolean {
   return step.decision === "pending" && requestStatus !== LEAVE_STATUS_PENDING;
 }
 

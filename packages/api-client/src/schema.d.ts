@@ -29121,6 +29121,7 @@ export interface operations {
         parameters: {
             query?: {
                 leave_type?: string;
+                mine?: boolean;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description A page number within the paginated result set. */
@@ -36271,6 +36272,7 @@ export interface operations {
                 date__gte?: string;
                 date__lte?: string;
                 leave_type?: string;
+                mine?: boolean;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description A page number within the paginated result set. */

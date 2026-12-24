@@ -68,9 +68,11 @@ describe("Services", () => {
       "galleryAlbums",
       "gradingScales",
       "guardians",
+      "hrSettings",
       "interviews",
       "jobs",
       "leads",
+      "leaveBalances",
       "leaveRequests",
       "ledgerAccounts",
       "ledgerEntries",
@@ -102,6 +104,7 @@ describe("Services", () => {
       "settlementImports",
       "staff",
       "staffAttendance",
+      "staffLeaveRequests",
       "studentAttendance",
       "studentTransfers",
       "students",
@@ -156,6 +159,13 @@ describe("Services", () => {
     expect(typeof Services.settlementImports.uploadSettlementImport).toBe("function");
     expect(typeof Services.leaveRequests.createLeave).toBe("function");
     expect(typeof Services.leaveRequests.cancelLeave).toBe("function");
+
+    expect(typeof Services.hrSettings.fetchHrSettings).toBe("function");
+    expect(typeof Services.leaveBalances.fetchLeaveBalances).toBe("function");
+    expect(typeof Services.staffLeaveRequests.fetchStaffLeavePage).toBe("function");
+    expect(typeof Services.staffLeaveRequests.createStaffLeave).toBe("function");
+    expect(typeof Services.staffLeaveRequests.cancelStaffLeave).toBe("function");
+    expect(typeof Services.staffLeaveRequests.fetchStaffLeaveAttachmentUrl).toBe("function");
 
     expect(typeof Services.dashboard.fetchDashboardOverview).toBe("function");
 

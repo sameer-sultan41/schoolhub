@@ -2896,3 +2896,9 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **`core/ai/context.py` has no direct tests.** `downsample`, `input_digest` and `report_context` are covered only through `fees` and `hr_leave` summaries. Revisit when a third AI feature uses them, or when any of the three changes.
 - **Coverage head-count and calendar can disagree across campuses (M5).** The department head-count spans every campus, but the working days come from the subject's campus calendar, so a holiday on another campus counts its staff as present. Revisit when a department spans campuses with different calendars at a real school.
 - **Lateness peers include exited staff (M6).** The AI-HRL-01 peer group reads every late mark in the window, so a colleague who has since left still shapes the department norm. Revisit when a school with high staff turnover turns AI-HRL-01 on, or with any change to the peer query.
+
+### PR E (dashboard, My leave)
+
+- **`Services.hrSettings` has no screen yet.** The read is in place for the configuration screens (PR F).
+- **`useFormDialogSubmit` hides a `non_field` refusal when a field error also matched.** `applyServerFieldErrors` sets the form message only when no field matched, so a 422 carrying both shows the field error alone. Showing both is a change to the shared hook and every form dialog's tests, not to My leave.
+- **`TimelineStep` nearly copies attendance's `LeaveChainStep`.** `features/hr/my-leave/request-timeline-sheet.tsx`'s step and `features/attendance/leave/leave-chain.tsx`'s differ in the line under the level (the step's kind and assignee versus the required key), their message namespace, and the staff step's "waiting" line also requiring `decision === "pending"` (a skipped step). Extract one shared step with a `subtitle` prop when PR F's approvals sheet needs a third.

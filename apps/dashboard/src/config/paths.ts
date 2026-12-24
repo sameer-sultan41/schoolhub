@@ -69,6 +69,8 @@ export const Paths = {
   ATTENDANCE_STAFF: "/attendance/staff",
   ATTENDANCE_REPORTS: "/attendance/reports",
   ATTENDANCE_SETTINGS: "/attendance/settings",
+  HR: "/hr",
+  HR_MY_LEAVE: "/hr/my-leave",
   COMMUNICATION: "/communication",
   COMMUNICATION_MESSAGES: "/communication/messages",
   COMMUNICATION_ANNOUNCEMENTS: "/communication/announcements",

@@ -211,6 +211,34 @@ class ReadScopeTests(BalanceTestCase):
 
         self.assertNotIn(str(outsider.pk), self.ids(self.client.get(URL)))
 
+    def test_mine_narrows_campus_hr_to_their_own_balances(self) -> None:
+        """My leave: HR reads everyone in scope without `mine`, only their own row with it."""
+        with tenant_context(self.tenant.id):
+            self.staff.user_id = self.user.pk
+            self.staff.save(update_fields=["user_id", "updated_at"])
+        grant(self.user, VIEW, UPDATE, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+
+        # The class's names are the teacher's view: here the HR caller is `self.staff`, so
+        # `other_balance` is the caller's own row and `own_balance` the teacher's.
+        hr_own, teachers = self.other_balance, self.own_balance
+
+        everyone = self.ids(self.client.get(URL))
+        mine = self.ids(self.client.get(URL, {"mine": "true"}))
+        others = self.ids(self.client.get(URL, {"mine": "false"}))
+
+        self.assertEqual(everyone, {str(hr_own.pk), str(teachers.pk)})
+        self.assertEqual(mine, {str(hr_own.pk)})
+        self.assertEqual(others, {str(teachers.pk)})
+
+    def test_mine_never_widens_a_teachers_set(self) -> None:
+        grant_default_role(self.teacher, "teacher", scope=RecordScope.ALL)
+        authenticate(self.client, self.teacher)
+
+        self.assertEqual(
+            self.ids(self.client.get(URL, {"mine": "true"})), {str(self.own_balance.pk)}
+        )
+        self.assertEqual(self.ids(self.client.get(URL, {"mine": "false"})), set())
+
     def test_the_list_filters_by_staff_type_and_year(self) -> None:
         self.allow(VIEW, UPDATE)
         with tenant_context(self.tenant.id):
