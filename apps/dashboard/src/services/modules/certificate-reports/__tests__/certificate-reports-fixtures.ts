@@ -71,5 +71,7 @@ export function reportJob(status: JobStatus): BackgroundJobRecord {
     progress: status === "succeeded" ? 100 : 40,
     result: status === "succeeded" ? { result_file_id: "file-1", rows: 2400, format: "csv" } : null,
     error: status === "failed" ? "Traceback: storage down" : null,
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: status === "queued" ? null : "2026-12-20T09:00:01Z",
   };
 }
