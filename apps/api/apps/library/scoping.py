@@ -45,3 +45,8 @@ def may_reach_campus(user: RbacUser, permission: str | AnyOf, campus_id: UUID | 
         return True
     campuses = {ref for ref in scopes.get(RecordScope.CAMPUS, []) if ref is not None}
     return bool(campuses) and (campus_id is None or campus_id in campuses)
+
+
+def reaches_whole_school(user: RbacUser, *keys: str) -> bool:
+    """Whether `user` holds every one of `keys` for all campuses."""
+    return all(RecordScope.ALL in scopes_for(user, key) for key in keys)

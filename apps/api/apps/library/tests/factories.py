@@ -30,6 +30,8 @@ from apps.library.models import (
     LibraryFineType,
     LibraryMember,
     MemberType,
+    StockAudit,
+    StockAuditScan,
 )
 from apps.library.titles.services import recount_title
 from apps.school_organization.tests.factories import CampusFactory
@@ -49,6 +51,8 @@ __all__ = [
     "FileFactory",
     "LibraryFineFactory",
     "LibraryMemberFactory",
+    "StockAuditFactory",
+    "StockAuditScanFactory",
     "TenantFactory",
     "UserFactory",
     "authenticate",
@@ -56,12 +60,14 @@ __all__ = [
     "disable_feature",
     "enable_feature",
     "grant",
+    "make_audit",
     "make_campus",
     "make_category",
     "make_copy",
     "make_fee_head",
     "make_loan",
     "make_member",
+    "make_scan",
     "make_staff",
     "make_student",
     "make_title",
@@ -115,6 +121,20 @@ class LibraryFineFactory(factory.django.DjangoModelFactory):
 
     fine_type = LibraryFineType.DAMAGE
     amount = Decimal("50.00")
+
+
+class StockAuditFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = StockAudit
+
+    started_at = datetime.datetime(2026, 4, 1, 9, tzinfo=datetime.UTC)
+
+
+class StockAuditScanFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = StockAuditScan
+
+    scanned_at = datetime.datetime(2026, 4, 1, 10, tzinfo=datetime.UTC)
 
 
 def make_campus(tenant, **fields):
@@ -209,3 +229,15 @@ def make_fine(loan: BookIssue, **fields) -> LibraryFine:
             library_member=loan.library_member,
             **fields,
         )
+
+
+def make_audit(tenant, **fields) -> StockAudit:
+    """An open audit of the whole school, unless `campus` or `book_category` narrows it."""
+    started_by = UserFactory(tenant=tenant)
+    with tenant_context(tenant.id):
+        return StockAuditFactory(tenant=tenant, started_by=started_by, **fields)
+
+
+def make_scan(audit: StockAudit, copy: BookCopy) -> StockAuditScan:
+    with tenant_context(audit.tenant_id):
+        return StockAuditScanFactory(tenant=audit.tenant, stock_audit=audit, book_copy=copy)

@@ -17,6 +17,8 @@ from apps.library.models import (
     LibraryFineStatus,
     LibraryMember,
     LoanStatus,
+    StockAudit,
+    StockAuditScan,
 )
 from apps.library.tests.base import LibraryAPITestCase
 from apps.library.tests.factories import (
@@ -24,6 +26,7 @@ from apps.library.tests.factories import (
     TenantFactory,
     configure_library,
     enable_feature,
+    make_audit,
     make_campus,
     make_category,
     make_copy,
@@ -390,3 +393,63 @@ class CrossTenantFineTests(LibraryAPITestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.field_errors(response), {"book_issue_id"})
+
+
+class CrossTenantStockAuditTests(LibraryAPITestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        self.other = TenantFactory()
+        enable_feature(self.other, "module.library")
+        self.foreign_copy = make_copy(make_title(self.other), accession_no="FOREIGN-1")
+        self.foreign_audit = make_audit(self.other)
+
+    def test_every_route_of_another_schools_audit_is_not_found(self) -> None:
+        url = f"/api/v1/stock-audits/{self.foreign_audit.pk}"
+
+        self.assertEqual(self.client.get("/api/v1/stock-audits").json()["data"], [])
+        for path in (url, f"{url}/differences"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 404)
+        for action, body in (
+            ("scan", {"code": "FOREIGN-1"}),
+            ("close", {"mark_lost_ids": [str(self.foreign_copy.pk)]}),
+        ):
+            with self.subTest(action=action):
+                response = self.client.post(f"{url}:{action}", body, format="json")
+                self.assertEqual(response.status_code, 404)
+
+        with tenant_context(self.other.id):
+            self.assertEqual(StockAudit.objects.get().status, "open")
+            self.assertEqual(StockAuditScan.objects.count(), 0)
+            self.assertEqual(BookCopy.objects.get().status, CopyStatus.AVAILABLE)
+
+    def test_an_audit_cannot_cover_another_schools_campus_or_category(self) -> None:
+        for field, foreign in (
+            ("campus_id", make_campus(self.other)),
+            ("book_category_id", make_category(self.other)),
+        ):
+            with self.subTest(field=field):
+                response = self.client.post(
+                    "/api/v1/stock-audits", {field: str(foreign.pk)}, format="json"
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(self.field_errors(response), {field})
+
+    def test_another_schools_copy_is_neither_expected_nor_scanned_nor_marked(self) -> None:
+        url = f"/api/v1/stock-audits/{make_audit(self.tenant).pk}"
+
+        response = self.client.get(f"{url}/differences")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["data"], [])
+        response = self.client.post(f"{url}:scan", {"code": "FOREIGN-1"}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.field_errors(response), {"code"})
+        response = self.client.post(
+            f"{url}:close", {"mark_lost_ids": [str(self.foreign_copy.pk)]}, format="json"
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertNotIn("FOREIGN-1", response.content.decode())
+
+        with tenant_context(self.other.id):
+            self.assertEqual(BookCopy.objects.get().status, CopyStatus.AVAILABLE)

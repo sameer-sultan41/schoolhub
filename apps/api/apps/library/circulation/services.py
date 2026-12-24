@@ -1,8 +1,8 @@
 """Business rules for `book_issues`: issue, return, renew and lost.
 
-Every path locks in one order: person, member, copy, loan, fine, title. A catalogue import locks
-the school's `tenants` row before its category, title and copies. This module alone sets or clears
-a copy's `issued` status.
+Every path locks in one order: person, member, stock audit, copy, loan, fine, title. A catalogue
+import locks the school's `tenants` row before its category, title and copies. This module alone
+sets or clears a copy's `issued` status.
 """
 
 from __future__ import annotations

@@ -443,6 +443,8 @@ SPECTACULAR_SETTINGS = {
         "LibraryFineTypeEnum": "apps.library.models.LibraryFineType",
         "ChargeableFineTypeEnum": "apps.library.models.CHARGEABLE_FINE_TYPES",
         "LibraryFineStatusEnum": "apps.library.models.ShownFineStatus",
+        "StockAuditStatusEnum": "apps.library.models.StockAuditStatus",
+        "BookCopyStatusEnum": "apps.library.models.CopyStatus",
         "BookCopyConditionEnum": "apps.library.models.CopyCondition",
         "ReturnConditionEnum": "apps.library.models.ReturnCondition",
         # Every module's report export; pinned because the catalogue's `format` has no PDF.

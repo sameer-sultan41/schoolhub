@@ -41,7 +41,12 @@ from apps.library.models import (
     LoanStatus,
     MemberStatus,
     MemberType,
+    StockAudit,
+    StockAuditScan,
+    StockAuditStatus,
 )
+from apps.library.stock_audits import services as stock_audit_services
+from apps.library.stock_audits.services import close_audit, scan_copy
 from apps.library.tests.factories import (
     TenantFactory,
     UserFactory,
@@ -49,6 +54,8 @@ from apps.library.tests.factories import (
     configure_library,
     enable_feature,
     grant,
+    make_audit,
+    make_campus,
     make_category,
     make_copy,
     make_fee_head,
@@ -534,3 +541,149 @@ class NightlyJobRaceTests(RaceMixin, TransactionTestCase):
         self.assertEqual(changed, 2)  # the loan and its fine
         self.assertEqual(self.stored(loan).status, LoanStatus.RETURNED)
         self.assertEqual(self.only_fine().amount, Decimal("50.00"))
+
+
+class StockAuditRaceTests(RaceMixin, TransactionTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.tenant = TenantFactory()
+        self.user = UserFactory(tenant=self.tenant)
+        with tenant_atomic(self.tenant.id):
+            enable_feature(self.tenant, "module.library")
+            self.copy = make_copy(make_title(self.tenant), accession_no="ACC-000009")
+            self.member = make_member(self.tenant)
+            self.audit = make_audit(self.tenant)
+
+    def issue(self) -> BookIssue:
+        return issue_copy(
+            copy_id=self.copy.pk,
+            member_id=self.member.pk,
+            due_on=None,
+            override_reason="",
+            actor_id=self.user.pk,
+        )
+
+    def scan(self) -> tuple[StockAuditScan, bool]:
+        return scan_copy(
+            audit_id=self.audit.pk,
+            code=self.copy.accession_no,
+            reachable=BookCopy.objects.alive(),
+            actor_id=self.user.pk,
+        )
+
+    def close_marking_lost(self) -> StockAudit:
+        return close_audit(
+            audit_id=self.audit.pk,
+            mark_lost_ids=[self.copy.pk],
+            mark_withdrawn_ids=[],
+            actor_id=self.user.pk,
+        )
+
+    def assert_stored(self, *, audit: str, copy: str, scans: int, loans: int) -> None:
+        with tenant_atomic(self.tenant.id):
+            self.assertEqual(StockAudit.objects.get().status, audit)
+            self.assertEqual(BookCopy.objects.get().status, copy)
+            self.assertEqual(StockAuditScan.objects.count(), scans)
+            self.assertEqual(BookIssue.objects.count(), loans)
+
+    def assert_no_longer_missing(self, outcome: object) -> None:
+        self.assertIsInstance(outcome, DomainRuleViolation)
+        self.assertEqual(set(outcome.detail), {"mark_lost_ids"})
+        self.assertIn("ACC-000009", str(outcome.detail["mark_lost_ids"]))
+
+    def test_close_waits_for_an_issue_and_names_the_copy(self) -> None:
+        self.assert_no_longer_missing(self.race(self.issue, self.close_marking_lost))
+        self.assert_stored(audit=StockAuditStatus.OPEN, copy=CopyStatus.ISSUED, scans=0, loans=1)
+
+    def test_issue_waits_for_a_close_and_is_refused(self) -> None:
+        outcome = self.race(self.close_marking_lost, self.issue)
+
+        self.assertIsInstance(outcome, DomainRuleViolation)
+        self.assertEqual(set(outcome.detail), {"non_field"})
+        self.assert_stored(audit=StockAuditStatus.CLOSED, copy=CopyStatus.LOST, scans=0, loans=0)
+
+    def test_simultaneous_scans_of_one_copy_count_once(self) -> None:
+        _, created = self.race(self.scan, self.scan)
+
+        self.assertFalse(created)
+        self.assert_stored(audit=StockAuditStatus.OPEN, copy=CopyStatus.AVAILABLE, scans=1, loans=0)
+
+    def test_scan_waits_for_a_close_and_is_refused(self) -> None:
+        self.assertIsInstance(self.race(self.close_marking_lost, self.scan), Conflict)
+        self.assert_stored(audit=StockAuditStatus.CLOSED, copy=CopyStatus.LOST, scans=0, loans=0)
+
+    def test_close_waits_for_a_scan_and_names_the_copy(self) -> None:
+        self.assert_no_longer_missing(self.race(self.scan, self.close_marking_lost))
+        self.assert_stored(audit=StockAuditStatus.OPEN, copy=CopyStatus.AVAILABLE, scans=1, loans=0)
+
+    def test_simultaneous_starts_open_one_audit(self) -> None:
+        # Another campus's audit, so `setUp`'s whole-school one is not the conflict.
+        clients = [APIClient(), APIClient()]
+        with tenant_atomic(self.tenant.id):
+            grant(self.user, "library.stock-audit.view", "library.stock-audit.create")
+            for client in clients:
+                authenticate(client, self.user)
+            body = {"campus_id": str(make_campus(self.tenant).pk)}
+        answers = []
+
+        def start(client: APIClient) -> Callable[[], None]:
+            return lambda: answers.append(
+                client.post("/api/v1/stock-audits", body, format="json").status_code
+            )
+
+        self.race(start(clients[0]), start(clients[1]))
+
+        self.assertEqual(answers, [201, 409])
+        with tenant_atomic(self.tenant.id):
+            self.assertEqual(StockAudit.objects.filter(campus_id=body["campus_id"]).count(), 1)
+
+    def test_audits_sharing_titles_close_together_without_deadlock(self) -> None:
+        """The second close starts once the first has marked one copy of the two it will mark."""
+        with tenant_atomic(self.tenant.id):
+            titles = [make_title(self.tenant), make_title(self.tenant)]
+            closes = []
+            # The two audits mark the titles' copies in opposite orders.
+            for ordered in (titles, titles[::-1]):
+                campus = make_campus(self.tenant)
+                copies = [make_copy(title, campus=campus) for title in ordered]
+                closes.append((make_audit(self.tenant, campus=campus).pk, copies))
+
+        def close(index: int) -> StockAudit:
+            audit_id, copies = closes[index]
+            return close_audit(
+                audit_id=audit_id,
+                mark_lost_ids=[copy.pk for copy in copies],
+                mark_withdrawn_ids=[],
+                actor_id=self.user.pk,
+            )
+
+        def contender() -> StockAudit:
+            try:
+                with tenant_atomic(self.tenant.id):
+                    return close(1)
+            finally:
+                connections.close_all()  # this thread's own connection
+
+        pool = ThreadPoolExecutor(max_workers=1)
+        self.addCleanup(pool.shutdown)
+        contending: list[Future] = []
+
+        def mark_then_let_the_other_start(**fields) -> BookCopy:
+            copy = set_copy_status(**fields)
+            if not contending:
+                contending.append(pool.submit(contender))
+                self.wait_until_blocked(contending[0])
+            return copy
+
+        with (
+            mock.patch.object(
+                stock_audit_services, "set_copy_status", mark_then_let_the_other_start
+            ),
+            tenant_atomic(self.tenant.id),
+        ):
+            close(0)
+        contending[0].result(timeout=LOCK_WAIT_SECONDS)
+
+        with tenant_atomic(self.tenant.id):
+            for title in BookTitle.objects.filter(pk__in=[title.pk for title in titles]):
+                self.assertEqual((title.total_copies, title.available_copies), (0, 0))

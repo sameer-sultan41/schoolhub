@@ -10985,6 +10985,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock-audits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `/stock-audits`: checks of what is on the shelves against the catalogue. */
+        get: operations["stock_audits_list"];
+        put?: never;
+        /** @description `/stock-audits`: checks of what is on the shelves against the catalogue. */
+        post: operations["stock_audits_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-audits/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `/stock-audits`: checks of what is on the shelves against the catalogue. */
+        get: operations["stock_audits_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-audits/{id}/differences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description One list of differences, with the size of all three. A closed audit's stay as closed. */
+        get: operations["stock_audits_differences_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-audits/{id}:close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Close the audit, and mark chosen missing copies lost or withdrawn. */
+        post: operations["stock_audits_:close_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-audits/{id}:scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Record a copy found on the shelf. Scanning it again answers 200 and counts once. */
+        post: operations["stock_audits_:scan_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/student-attendance": {
         parameters: {
             query?: never;
@@ -13996,6 +14082,10 @@ export interface components {
         CloneCurriculumResult: {
             created: number;
             skipped: number;
+        };
+        CloseStockAudit: {
+            mark_lost_ids?: string[];
+            mark_withdrawn_ids?: string[];
         };
         /**
          * @description `reports.collection_report`: confirmed money by day, method or cashier.
@@ -18365,6 +18455,33 @@ export interface components {
                 };
             };
         };
+        PaginatedStockAuditCopyList: {
+            data?: components["schemas"]["StockAuditCopy"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+                counts?: {
+                    missing: number;
+                    unexpected: number;
+                    on_loan: number;
+                };
+            };
+        };
+        PaginatedStockAuditList: {
+            data?: components["schemas"]["StockAudit"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedStudentAttendanceList: {
             data?: components["schemas"]["StudentAttendance"][];
             meta?: {
@@ -21801,6 +21918,10 @@ export interface components {
             /** @default true */
             is_active: boolean;
         };
+        ScanCopy: {
+            /** @description A barcode or an accession number, in any case. */
+            code: string;
+        };
         /** @description `POST /interviews`. */
         ScheduleInterview: {
             /** Format: uuid */
@@ -22659,6 +22780,78 @@ export interface components {
          * @enum {string}
          */
         StageEnum: "new" | "contacted" | "engaged" | "application_started" | "converted" | "lost";
+        StockAudit: {
+            /** Format: uuid */
+            readonly id: string;
+            /**
+             * Format: uuid
+             * @description Left out, the audit covers the whole school.
+             */
+            campus_id?: string | null;
+            readonly campus_name: string | null;
+            /**
+             * Format: uuid
+             * @description Includes its subcategories. Left out, the audit covers every category.
+             */
+            book_category_id?: string | null;
+            readonly book_category_name: string | null;
+            readonly status: components["schemas"]["StockAuditStatusEnum"];
+            /** Format: date-time */
+            readonly started_at: string;
+            /** Format: uuid */
+            readonly started_by_id: string;
+            /** Format: date-time */
+            readonly closed_at: string | null;
+            /** Format: uuid */
+            readonly closed_by_id: string | null;
+            /** @description Null while open. With access to some campuses only, null for a whole-school audit, and otherwise counted over the copies the caller may read. */
+            readonly summary: components["schemas"]["StockAuditSummary"] | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description A copy in one of an audit's lists of differences, as it is now. */
+        StockAuditCopy: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly accession_no: string;
+            readonly barcode: string;
+            /** Format: uuid */
+            readonly book_title_id: string;
+            readonly book_title: string;
+            readonly book_category_name: string | null;
+            /** Format: uuid */
+            readonly campus_id: string | null;
+            readonly campus_name: string | null;
+            readonly shelf_location: string;
+            readonly status: components["schemas"]["BookCopyStatusEnum"];
+        };
+        StockAuditScan: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly book_copy_id: string;
+            readonly accession_no: string;
+            readonly book_title: string;
+            /** Format: date-time */
+            readonly scanned_at: string;
+        };
+        /**
+         * @description * `open` - In progress
+         *     * `closed` - Closed
+         * @enum {string}
+         */
+        StockAuditStatusEnum: "open" | "closed";
+        StockAuditSummary: {
+            expected: number;
+            scanned: number;
+            missing: number;
+            unexpected: number;
+            on_loan: number;
+            marked_lost: number;
+            marked_withdrawn: number;
+        };
         Student: {
             /** Format: uuid */
             readonly id: string;
@@ -39680,6 +39873,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffQualification"];
+                };
+            };
+        };
+    };
+    stock_audits_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                category_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `open` - In progress
+                 *     * `closed` - Closed
+                 */
+                status?: "closed" | "open";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStockAuditList"];
+                };
+            };
+        };
+    };
+    stock_audits_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StockAudit"];
+                "application/x-www-form-urlencoded": components["schemas"]["StockAudit"];
+                "multipart/form-data": components["schemas"]["StockAudit"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAudit"];
+                };
+            };
+        };
+    };
+    stock_audits_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this stock audit. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAudit"];
+                };
+            };
+        };
+    };
+    stock_audits_differences_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `missing` - Missing
+                 *     * `unexpected` - Unexpected
+                 *     * `on_loan` - On loan
+                 */
+                kind?: "missing" | "unexpected" | "on_loan";
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStockAuditCopyList"];
+                };
+            };
+        };
+    };
+    "stock_audits_:close_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CloseStockAudit"];
+                "application/x-www-form-urlencoded": components["schemas"]["CloseStockAudit"];
+                "multipart/form-data": components["schemas"]["CloseStockAudit"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAudit"];
+                };
+            };
+        };
+    };
+    "stock_audits_:scan_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScanCopy"];
+                "application/x-www-form-urlencoded": components["schemas"]["ScanCopy"];
+                "multipart/form-data": components["schemas"]["ScanCopy"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAuditScan"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAuditScan"];
                 };
             };
         };

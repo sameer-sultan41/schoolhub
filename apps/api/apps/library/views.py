@@ -30,6 +30,10 @@ FINE_CREATE = "library.fine.create"
 FINE_UPDATE = "library.fine.update"
 FINE_WAIVE = "library.fine.waive"
 
+STOCK_AUDIT_VIEW = "library.stock-audit.view"
+STOCK_AUDIT_CREATE = "library.stock-audit.create"
+STOCK_AUDIT_UPDATE = "library.stock-audit.update"
+
 # Reads students and guardians share; the viewset narrows the rows or the fields.
 PORTAL_PERMISSIONS = [IsAuthenticated, RequiresModuleFeature, HasPermissionKey]
 STAFF_PERMISSIONS = [*PORTAL_PERMISSIONS, DenyRestrictedPrincipals]

@@ -22739,6 +22739,240 @@ paths:
               schema:
                 $ref: '#/components/schemas/StaffQualification'
           description: ''
+  /api/v1/stock-audits:
+    get:
+      operationId: stock_audits_list
+      description: '`/stock-audits`: checks of what is on the shelves against the
+        catalogue.'
+      parameters:
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: category_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - closed
+          - open
+        description: |-
+          * `open` - In progress
+          * `closed` - Closed
+      tags:
+      - stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockAuditList'
+          description: ''
+    post:
+      operationId: stock_audits_create
+      description: '`/stock-audits`: checks of what is on the shelves against the
+        catalogue.'
+      tags:
+      - stock-audits
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAudit'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockAudit'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockAudit'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAudit'
+          description: ''
+  /api/v1/stock-audits/{id}:
+    get:
+      operationId: stock_audits_retrieve
+      description: '`/stock-audits`: checks of what is on the shelves against the
+        catalogue.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this stock audit.
+        required: true
+      tags:
+      - stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAudit'
+          description: ''
+  /api/v1/stock-audits/{id}/differences:
+    get:
+      operationId: stock_audits_differences_list
+      description: One list of differences, with the size of all three. A closed audit's
+        stay as closed.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: kind
+        schema:
+          enum:
+          - missing
+          - unexpected
+          - on_loan
+          type: string
+          default: missing
+          minLength: 1
+        description: |-
+          * `missing` - Missing
+          * `unexpected` - Unexpected
+          * `on_loan` - On loan
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - stock-audits
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockAuditCopyList'
+          description: ''
+  /api/v1/stock-audits/{id}:close:
+    post:
+      operationId: stock_audits_:close_create
+      description: Close the audit, and mark chosen missing copies lost or withdrawn.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-audits
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseStockAudit'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CloseStockAudit'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CloseStockAudit'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAudit'
+          description: ''
+  /api/v1/stock-audits/{id}:scan:
+    post:
+      operationId: stock_audits_:scan_create
+      description: Record a copy found on the shelf. Scanning it again answers 200
+        and counts once.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - stock-audits
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScanCopy'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ScanCopy'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ScanCopy'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAuditScan'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockAuditScan'
+          description: ''
   /api/v1/student-attendance:
     get:
       operationId: student_attendance_list
@@ -29321,6 +29555,21 @@ components:
       required:
       - created
       - skipped
+    CloseStockAudit:
+      type: object
+      properties:
+        mark_lost_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+        mark_withdrawn_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
     CollectionReportRow:
       type: object
       description: |-
@@ -38666,6 +38915,61 @@ components:
                   nullable: true
                 page_size:
                   type: integer
+    PaginatedStockAuditCopyList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockAuditCopy'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+            counts:
+              type: object
+              properties:
+                missing:
+                  type: integer
+                unexpected:
+                  type: integer
+                on_loan:
+                  type: integer
+              required:
+              - missing
+              - unexpected
+              - on_loan
+    PaginatedStockAuditList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockAudit'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedStudentAttendanceList:
       type: object
       properties:
@@ -45968,6 +46272,15 @@ components:
           default: true
       required:
       - provider
+    ScanCopy:
+      type: object
+      properties:
+        code:
+          type: string
+          description: A barcode or an accession number, in any case.
+          maxLength: 100
+      required:
+      - code
     ScheduleInterview:
       type: object
       description: '`POST /interviews`.'
@@ -47770,6 +48083,194 @@ components:
         * `application_started` - Application started
         * `converted` - Converted
         * `lost` - Lost
+    StockAudit:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        campus_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Left out, the audit covers the whole school.
+        campus_name:
+          type: string
+          readOnly: true
+          nullable: true
+        book_category_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Includes its subcategories. Left out, the audit covers every
+            category.
+        book_category_name:
+          type: string
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StockAuditStatusEnum'
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+        started_by_id:
+          type: string
+          format: uuid
+          readOnly: true
+        closed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        closed_by_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        summary:
+          allOf:
+          - $ref: '#/components/schemas/StockAuditSummary'
+          nullable: true
+          readOnly: true
+          description: Null while open. With access to some campuses only, null for
+            a whole-school audit, and otherwise counted over the copies the caller
+            may read.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - book_category_name
+      - campus_name
+      - closed_at
+      - closed_by_id
+      - created_at
+      - id
+      - started_at
+      - started_by_id
+      - status
+      - summary
+      - updated_at
+    StockAuditCopy:
+      type: object
+      description: A copy in one of an audit's lists of differences, as it is now.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        accession_no:
+          type: string
+          readOnly: true
+        barcode:
+          type: string
+          readOnly: true
+        book_title_id:
+          type: string
+          format: uuid
+          readOnly: true
+        book_title:
+          type: string
+          readOnly: true
+        book_category_name:
+          type: string
+          readOnly: true
+          nullable: true
+        campus_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        campus_name:
+          type: string
+          readOnly: true
+          nullable: true
+        shelf_location:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/BookCopyStatusEnum'
+          readOnly: true
+      required:
+      - accession_no
+      - barcode
+      - book_category_name
+      - book_title
+      - book_title_id
+      - campus_id
+      - campus_name
+      - id
+      - shelf_location
+      - status
+    StockAuditScan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        book_copy_id:
+          type: string
+          format: uuid
+          readOnly: true
+        accession_no:
+          type: string
+          readOnly: true
+        book_title:
+          type: string
+          readOnly: true
+        scanned_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - accession_no
+      - book_copy_id
+      - book_title
+      - id
+      - scanned_at
+    StockAuditStatusEnum:
+      enum:
+      - open
+      - closed
+      type: string
+      description: |-
+        * `open` - In progress
+        * `closed` - Closed
+    StockAuditSummary:
+      type: object
+      properties:
+        expected:
+          type: integer
+        scanned:
+          type: integer
+        missing:
+          type: integer
+        unexpected:
+          type: integer
+        on_loan:
+          type: integer
+        marked_lost:
+          type: integer
+        marked_withdrawn:
+          type: integer
+      required:
+      - expected
+      - marked_lost
+      - marked_withdrawn
+      - missing
+      - on_loan
+      - scanned
+      - unexpected
     Student:
       type: object
       properties:
