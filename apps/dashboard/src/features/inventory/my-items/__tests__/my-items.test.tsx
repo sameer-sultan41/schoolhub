@@ -1,5 +1,5 @@
 import type { PermissionKey } from "@schoolhub/types";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
@@ -11,7 +11,7 @@ import {
   myAssetRecord,
 } from "@/services/modules/inventory/my-assets/__tests__/my-assets-fixtures";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
-import { buildUser, renderWithClient, renderWithProviders } from "@/test-utils";
+import { buildUser, refetchAll, renderWithClient, renderWithProviders } from "@/test-utils";
 
 import { MyItems } from "../my-items";
 import { MyItemsToolbar } from "../my-items-toolbar";
@@ -122,7 +122,7 @@ describe("my items", () => {
     const { queryClient } = renderWithClient(<MyItems />);
     await screen.findByText("Dell Latitude");
     myAssets.fetchMyAssetPage.mockRejectedValue(new Error("offline"));
-    await act(() => queryClient.invalidateQueries());
+    await refetchAll(queryClient);
 
     expect(myAssets.fetchMyAssetPage).toHaveBeenCalledTimes(2);
     expect(screen.getByText("Dell Latitude")).toBeInTheDocument();

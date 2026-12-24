@@ -137,6 +137,23 @@ describe("asset page actions", () => {
     expect(shownActions()).toEqual([]);
   });
 
+  it("offers a retry when who holds the asset fails to load, and then the return", async () => {
+    stubAssetReads(MANAGER);
+    assets.fetchAsset.mockResolvedValue(held);
+    custody.fetchAssignmentPage.mockRejectedValue(new Error("offline"));
+    renderWithProviders(<AssetPage assetId={ASSET_ID} />);
+    const retry = await screen.findByRole("button", {
+      name: "Return could not be loaded. Try again",
+    });
+    expect(screen.queryByRole("button", { name: "Return" })).not.toBeInTheDocument();
+
+    custody.fetchAssignmentPage.mockResolvedValue(onePage([assignmentRecord()]));
+    await userEvent.setup().click(retry);
+
+    expect(await screen.findByRole("button", { name: "Return" })).toBeInTheDocument();
+    expect(retry).not.toBeInTheDocument();
+  });
+
   it("disposes with a reason, and shows why the server refuses", async () => {
     const issue = "This asset is assigned. Return it first.";
     const user = renderPage(assetRecord());

@@ -130,6 +130,15 @@ export function renderWithClient(ui: ReactElement, options?: Omit<RenderOptions,
   return { ...render(ui, { ...options, wrapper: Wrapper }), queryClient };
 }
 
+/** Refetches every query on screen and lets the answers reach React: TanStack Query hands them over
+ * on a `setTimeout(0)`, after `invalidateQueries` resolves. */
+export async function refetchAll(queryClient: QueryClient) {
+  await act(async () => {
+    await queryClient.invalidateQueries();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
 /** `renderWithClient` for a hook: the same providers, and the `QueryClient` handed back. */
 export function renderHookWithClient<Result, Props>(
   callback: (props: Props) => Result,

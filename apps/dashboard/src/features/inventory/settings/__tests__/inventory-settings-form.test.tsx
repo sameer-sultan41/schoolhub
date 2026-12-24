@@ -1,6 +1,6 @@
 import { ApiError } from "@schoolhub/api-client";
 import type { PermissionKey } from "@schoolhub/types";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
@@ -12,7 +12,7 @@ import {
   PRINCIPAL_ROLE,
   REMOVED_ROLE_ID,
 } from "@/services/modules/inventory/inventory-settings/__tests__/inventory-settings-fixtures";
-import { buildUser, renderWithClient, renderWithProviders, setUrl } from "@/test-utils";
+import { buildUser, refetchAll, renderWithClient, renderWithProviders, setUrl } from "@/test-utils";
 
 import { InventorySettingsForm } from "../inventory-settings-form";
 
@@ -227,7 +227,7 @@ describe("settings another user changes while the form is open", () => {
     });
     const refetchWith = async (changes: Partial<InventorySettings>) => {
       stored = { ...stored, ...changes };
-      await act(() => queryClient.invalidateQueries());
+      await refetchAll(queryClient);
     };
     return { user: userEvent.setup(), refetchWith };
   }
