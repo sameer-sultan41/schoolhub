@@ -73,6 +73,11 @@ def request_lines() -> Prefetch:
     return Prefetch("items", queryset=StockRequestItem.objects.select_related("stock_item"))
 
 
+def own_requests(user: AbstractBaseUser) -> Q:
+    """The requests of the caller's own live staff record."""
+    return Q(requested_by_staff__user_id=user.pk, requested_by_staff__deleted_at__isnull=True)
+
+
 def request_campuses(user: AbstractBaseUser, *, permission: str) -> QuerySet[Campus]:
     """Where the caller can request: their own staff campus, plus those the key reaches.
 

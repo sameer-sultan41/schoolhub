@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from django.db.models import Q
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.request import Request
@@ -96,7 +95,7 @@ class StockRequestViewSet(
             .select_related("requested_by_staff", "campus")
             .prefetch_related(services.request_lines())
         )
-        own = Q(requested_by_staff__user_id=user.pk, requested_by_staff__deleted_at__isnull=True)
+        own = services.own_requests(user)
         if self.action == "cancel":
             return rows.filter(own)
         if self.action in ("approve", "reject", "issue"):

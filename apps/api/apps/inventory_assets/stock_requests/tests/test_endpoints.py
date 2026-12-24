@@ -203,6 +203,28 @@ class StockRequestVisibilityTests(StockRequestTestCase):
 
         self.assert_sees(self.mine, self.other_here, self.other_there, self.mine_there)
 
+    def test_mine_narrows_a_school_admin_to_their_own_requests(self) -> None:
+        grant_default_role(self.user, "school_admin")
+        everyone = sorted(self.ids())
+        self.assertIn(str(self.other_here.pk), everyone)
+
+        own = sorted(str(row.pk) for row in (self.mine, self.mine_there))
+        self.assertEqual(sorted(self.ids(mine="true")), own)
+        self.assertEqual(sorted(self.ids(mine="false")), everyone)
+
+    def test_mine_is_empty_without_a_live_staff_record(self) -> None:
+        self.allow(*KEYS)
+        self.assertEqual(len(self.ids(mine="true")), 2)
+        with tenant_context(self.tenant.id):
+            type(self.staff).objects.filter(pk=self.staff.pk).update(deleted_at=timezone.now())
+        self.assertEqual(self.ids(mine="true"), [])
+
+        stranger = UserFactory(tenant=self.tenant)
+        self.allow(*KEYS, user=stranger)
+        authenticate(self.client, stranger)
+        self.assertEqual(len(self.ids()), 4)
+        self.assertEqual(self.ids(mine="true"), [])
+
     def test_a_deleted_staff_record_no_longer_shows_its_requests(self) -> None:
         self.allow(VIEW)
         self.assertEqual(len(self.ids()), 2)
