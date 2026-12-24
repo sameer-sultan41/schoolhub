@@ -1,12 +1,13 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
 
 import {
   asUser,
+  expectHeldOpen,
   refusal,
   renderScreen,
 } from "@/features/certificates/templates/__tests__/certificates-test-support";
-import { ApiError, type IssuedCertificate } from "@/services";
+import { ApiError, type CertificateWithJob, type IssuedCertificate } from "@/services";
 import { JOB_ID } from "@/services/modules/certificate-documents/__tests__/certificate-documents-fixtures";
 import {
   CERTIFICATE_ID,
@@ -17,8 +18,11 @@ import {
   SERIAL,
   VERIFICATION_URL,
 } from "@/services/modules/certificate-registry/__tests__/certificate-registry-fixtures";
+import { deferred } from "@/services/modules/promotions/__tests__/promotions-fixtures";
 import { numberedPage } from "@/test-fixtures/list-screen";
+import { setMatchesMobile } from "@/test-utils";
 
+import { DuplicateDialog } from "../duplicate-dialog";
 import { RegistryScreen } from "../registry-screen";
 import {
   fetchCertificate,
@@ -65,6 +69,7 @@ async function openSheet(overrides: Partial<IssuedCertificate> = {}) {
 }
 
 beforeEach(() => {
+  setMatchesMobile(false);
   stubRegistry();
 });
 
@@ -139,12 +144,72 @@ describe("a certificate's sheet", () => {
 });
 
 describe("issuing a duplicate", () => {
-  async function openDuplicate() {
-    const { user, sheet } = await openSheet();
+  async function openDuplicate(overrides: Partial<IssuedCertificate> = {}) {
+    const { user, sheet } = await openSheet(overrides);
     await user.click(await sheet.findByRole("button", { name: "Issue duplicate" }));
     const dialog = within(await screen.findByRole("alertdialog"));
-    return { user, dialog };
+    return { user, sheet, dialog };
   }
+
+  it("says that the original stays valid", async () => {
+    const { dialog } = await openDuplicate({ expires_at: "2099-01-31T18:59:59Z" });
+
+    expect(dialog.getByText(/The original stays valid/)).toBeInTheDocument();
+  });
+
+  it("says that the duplicate of an expired original is expired too", async () => {
+    const { dialog } = await openDuplicate({ expires_at: "2020-01-31T18:59:59Z" });
+
+    expect(dialog.getByText(/its duplicate is expired too/)).toBeInTheDocument();
+    expect(dialog.queryByText(/stays valid/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["dialog", false],
+    ["drawer", true],
+  ])("can't be closed before the answer, which it then shows: %s", async (_label, isMobile) => {
+    setMatchesMobile(isMobile);
+    const answer = deferred<CertificateWithJob>();
+    issueDuplicate.mockReturnValue(answer.promise);
+    fetchCertificate.mockResolvedValue(DUPLICATE);
+    const onClose = jest.fn();
+    const user = await renderScreen(
+      <DuplicateDialog certificate={issuedCertificate()} onClose={onClose} />,
+    );
+    await user.click(screen.getByRole("button", { name: "Issue duplicate" }));
+
+    await expectHeldOpen(user);
+    expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => {
+      answer.resolve({ certificate: DUPLICATE, jobId: JOB_ID });
+      await answer.promise;
+    });
+    expect(await screen.findByText(DUPLICATE_SERIAL)).toBeInTheDocument();
+  });
+
+  it("sends a new key once it is opened again", async () => {
+    issueDuplicate.mockRejectedValue(new Error("offline"));
+    const { user, sheet, dialog } = await openDuplicate();
+    await user.click(dialog.getByRole("button", { name: "Issue duplicate" }));
+    await dialog.findByText("Something went wrong. Please try again.");
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+
+    await user.click(await sheet.findByRole("button", { name: "Issue duplicate" }));
+    const reopened = within(await screen.findByRole("alertdialog"));
+    await user.click(reopened.getByRole("button", { name: "Issue duplicate" }));
+
+    await waitFor(() => {
+      expect(issueDuplicate).toHaveBeenCalledTimes(2);
+    });
+    const [first, second] = issueDuplicate.mock.calls.map((call) => call[1]);
+    expect(first).toBeTruthy();
+    expect(second).toBeTruthy();
+    expect(second).not.toBe(first);
+  });
 
   it("shows the new number", async () => {
     issueDuplicate.mockResolvedValue({ certificate: DUPLICATE, jobId: JOB_ID });
@@ -207,9 +272,54 @@ describe("revoking", () => {
     await user.click(dialog.getByRole("button", { name: "Revoke" }));
 
     await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith("Certificate revoked.");
+      expect(toast.success).toHaveBeenCalledWith(`Certificate ${SERIAL} revoked.`);
     });
-    expect(revokeCertificate).toHaveBeenCalledWith(CERTIFICATE_ID, "Wrong name");
+    expect(revokeCertificate).toHaveBeenCalledWith(
+      CERTIFICATE_ID,
+      "Wrong name",
+      expect.any(String),
+    );
+  });
+
+  it("can't be closed before the answer", async () => {
+    const answer = deferred<IssuedCertificate>();
+    revokeCertificate.mockReturnValue(answer.promise);
+    const { user, dialog } = await openRevoke();
+    await user.type(dialog.getByRole("textbox", { name: "Reason" }), "Wrong name");
+    await user.click(dialog.getByRole("button", { name: "Revoke" }));
+
+    await expectHeldOpen(user);
+
+    await act(async () => {
+      answer.resolve(issuedCertificate({ status: "revoked" }));
+      await answer.promise;
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: /^Revoke CHR/ })).not.toBeInTheDocument();
+    });
+  });
+
+  it("sends the same key when tried again, and a new one for another reason", async () => {
+    revokeCertificate.mockRejectedValue(new Error("offline"));
+    const { user, dialog } = await openRevoke();
+    const revoke = async (times: number) => {
+      // While a request is out, the button's name also says so.
+      await user.click(await dialog.findByRole("button", { name: "Revoke" }));
+      await waitFor(() => {
+        expect(revokeCertificate).toHaveBeenCalledTimes(times);
+      });
+      await dialog.findByText("Something went wrong. Please try again.");
+    };
+    await user.type(dialog.getByRole("textbox", { name: "Reason" }), "Wrong name");
+    await revoke(1);
+    await revoke(2);
+    await user.type(dialog.getByRole("textbox", { name: "Reason" }), " and date");
+    await revoke(3);
+
+    const [first, second, third] = revokeCertificate.mock.calls.map((call) => call[2]);
+    expect(first).toBeTruthy();
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
   });
 
   it("says that a duplicate's original stays valid", async () => {

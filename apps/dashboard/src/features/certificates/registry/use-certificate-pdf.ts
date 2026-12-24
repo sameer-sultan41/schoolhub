@@ -8,7 +8,9 @@ import { queryKeys } from "@/lib/query-client";
 import { ApiError, type IssuedCertificate } from "@/services";
 import { CERTIFICATE_JOBS_MODULE } from "@/services/modules/certificate-documents/certificate-documents-constant";
 import {
+  isImageUnavailable,
   isRenderedBy,
+  isRenderJobOverdue,
   isRenderOverdue,
 } from "@/services/modules/certificate-registry/certificate-registry-helper";
 import { CERTIFICATES_QUERY_MODULE } from "@/services/modules/certificates/certificates-constant";
@@ -18,6 +20,8 @@ export type CertificatePdfState = "ready" | "preparing" | "failed";
 
 export interface CertificatePdf {
   state: CertificatePdfState;
+  /** True when it wasn't made because an image of its template can't be read. */
+  isImageUnavailable: boolean;
   /** True while the job is followed; otherwise only `checkAgain` brings news. */
   isPolling: boolean;
   checkAgain: () => void;
@@ -33,8 +37,8 @@ export function useCertificatePdf(certificate: IssuedCertificate): CertificatePd
     : (jobs[certificate.id] ?? jobs[certificate.document_id] ?? null);
   const { job, isPolling, error, resume } = useJobPolling(CERTIFICATE_JOBS_MODULE, jobId);
   const hasEnded = job?.status === "succeeded" || job?.status === "failed";
-  // Only whoever started a job can read it.
-  const isUnknown = jobId === null || (error instanceof ApiError && error.status === 404);
+  // Only whoever started a job can read it, so a refused poll says nothing about the PDF.
+  const isUnknown = jobId === null || (error instanceof ApiError && !error.isTransient);
 
   useEffect(() => {
     if (!hasEnded) return;
@@ -48,11 +52,13 @@ export function useCertificatePdf(certificate: IssuedCertificate): CertificatePd
   function state(): CertificatePdfState {
     if (certificate.has_pdf) return "ready";
     if (job && hasEnded) return isRenderedBy(job, certificate.id) ? "ready" : "failed";
-    return isUnknown && isRenderOverdue(certificate) ? "failed" : "preparing";
+    const isOverdue = job ? isRenderJobOverdue(job) : isUnknown && isRenderOverdue(certificate);
+    return isOverdue ? "failed" : "preparing";
   }
 
   return {
     state: state(),
+    isImageUnavailable: job !== undefined && isImageUnavailable(job, certificate.id),
     isPolling,
     checkAgain: () => {
       resume();

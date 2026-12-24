@@ -47,6 +47,7 @@ export interface ResponsiveAlertDialogProps {
   description: string;
   confirmLabel: string;
   onConfirm: () => void;
+  /** Disables both buttons and refuses to close, so the answer always has a dialog to land in. */
   isPending: boolean;
   /** Holds back the confirm alone, while something it depends on loads; Cancel stays usable. */
   isConfirmDisabled?: boolean;
@@ -78,6 +79,11 @@ export function ResponsiveAlertDialog({
   const isDesktop = useIsDesktopShell();
   const tCommon = useTranslations("common");
 
+  function handleOpenChange(next: boolean) {
+    if (!next && isPending) return;
+    onOpenChange(next);
+  }
+
   const errorAlert = error ? (
     <Alert variant="destructive">
       <AlertDescription>{error}</AlertDescription>
@@ -86,7 +92,7 @@ export function ResponsiveAlertDialog({
 
   if (isDesktop) {
     return (
-      <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialog open={open} onOpenChange={handleOpenChange}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -113,8 +119,8 @@ export function ResponsiveAlertDialog({
   }
 
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} dismissible={false}>
-      <DrawerContent role="alertdialog" closeLabel={tCommon("close")}>
+    <Drawer open={open} onOpenChange={handleOpenChange} dismissible={false}>
+      <DrawerContent role="alertdialog" closeLabel={tCommon("close")} close={!isPending}>
         <DrawerHeader>
           <DrawerTitle>{title}</DrawerTitle>
           <DrawerDescription>{description}</DrawerDescription>

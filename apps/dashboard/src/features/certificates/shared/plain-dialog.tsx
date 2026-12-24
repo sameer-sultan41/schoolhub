@@ -21,21 +21,34 @@ export interface PlainDialogProps {
   children: ReactNode;
   /** A button after Close. */
   action?: ReactNode;
+  /** Refuses to close while the action waits for its answer. */
+  isPending?: boolean;
 }
 
 /** A dialog without a form: a loading state, a result, a confirmation that ends in one. Mounted
  * only while open. */
-export function PlainDialog({ title, onClose, closeLabel, children, action }: PlainDialogProps) {
+export function PlainDialog({
+  title,
+  onClose,
+  closeLabel,
+  children,
+  action,
+  isPending = false,
+}: PlainDialogProps) {
   const tCommon = useTranslations("common");
 
   return (
     <ResponsiveDialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && !isPending) onClose();
       }}
     >
-      <ResponsiveDialogContent className="max-w-lg" closeLabel={tCommon("close")}>
+      <ResponsiveDialogContent
+        className="max-w-lg"
+        closeLabel={tCommon("close")}
+        showCloseButton={!isPending}
+      >
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
         </ResponsiveDialogHeader>
@@ -43,7 +56,7 @@ export function PlainDialog({ title, onClose, closeLabel, children, action }: Pl
           {children}
         </ResponsiveDialogBody>
         <ResponsiveDialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" disabled={isPending} onClick={onClose}>
             {closeLabel ?? tCommon("close")}
           </Button>
           {action}

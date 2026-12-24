@@ -3000,3 +3000,10 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Two saves of one draft at the same moment.** The editor notices a colleague's change only when it
   reads the draft again, so a save made before that still replaces it. Send the `updated_at` the form
   was filled from with the `PATCH`, and refuse it when the stored one is later.
+- **An expiry date when issuing several certificates.** `:bulk-issue` takes `ids` only, so each
+  certificate it issues never expires. The dialog says so and points to issuing one document by
+  itself. Add an optional `expires_at` to the endpoint, refused per document where the template is
+  `one_per_session`, then offer the date in the dialog.
+- **An "Expired" filter in the certificate registry.** The API stores `issued` and `revoked` only, so
+  the status filter offers those two and an expired certificate is listed under "Issued" with an
+  "Expired" badge. Add a filter on `expires_at` to `/issued-certificates`, then the option.

@@ -114,6 +114,31 @@ describe("FormDialogLayout", () => {
     expect(screen.getByText("Saving").closest("button")).toBeDisabled();
   });
 
+  it.each([
+    ["dialog", false],
+    ["drawer", true],
+  ])("can't be closed while pending when it is held open: %s", async (_label, isMobile) => {
+    setMatchesMobile(isMobile);
+    const onOpenChange = jest.fn();
+    renderWithProviders(<Harness isPending holdOpenWhilePending onOpenChange={onOpenChange} />);
+
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    await userEvent.setup().keyboard("{Escape}");
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("closes as usual when it is held open but nothing is pending", async () => {
+    const onOpenChange = jest.fn();
+    renderWithProviders(<Harness holdOpenWhilePending onOpenChange={onOpenChange} />);
+
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+    await userEvent.setup().keyboard("{Escape}");
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
   it("scrolls the body within a height bound on desktop", () => {
     const { baseElement } = renderWithProviders(<Harness />);
 

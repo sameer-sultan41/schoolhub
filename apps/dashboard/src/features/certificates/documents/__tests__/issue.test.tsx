@@ -70,14 +70,19 @@ beforeEach(() => {
 
 describe("issuing one document", () => {
   const onClose = jest.fn();
-  const openIssue = (overrides: Partial<CertificateDocumentRow> = {}) =>
-    renderScreen(
+  async function openIssue(overrides: Partial<CertificateDocumentRow> = {}) {
+    const user = await renderScreen(
       <DocumentActionDialog
         action="issue"
         document={{ ...APPROVED, ...overrides }}
         onClose={onClose}
       />,
     );
+    await waitFor(() => {
+      expect(button("Issue")).toBeEnabled();
+    });
+    return user;
+  }
   async function typeExpiry(user: Awaited<ReturnType<typeof openIssue>>, day: string) {
     const field = await screen.findByLabelText(EXPIRY);
     await waitFor(() => {
@@ -251,6 +256,17 @@ describe("issuing the ticked documents", () => {
       <BulkIssueDialog documents={[APPROVED, SECOND]} onSettled={onSettled} onClose={onClose} />,
     );
   const issued = (id: string) => bulkOutcome({ id, outcome: "issued" });
+
+  it("names each document before anything is issued", async () => {
+    await openBulkIssue();
+
+    const list = within(screen.getByRole("list", { name: "Documents to issue" }));
+    expect(list.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "Good character for Ayesha Khan",
+      "Good character for Zain Ali",
+    ]);
+    expect(bulkIssueDocuments).not.toHaveBeenCalled();
+  });
 
   it("issues them all and remembers the job that makes their PDFs", async () => {
     bulkIssueDocuments.mockResolvedValue({
