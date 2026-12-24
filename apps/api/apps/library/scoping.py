@@ -1,11 +1,37 @@
-"""Campus reach for writes, which have no row yet for the list scoping to filter."""
+"""Record scope outside a viewset: campus reach for writes, and the copies a job may read."""
 
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
+from django.db.models import QuerySet
+
 from core.rbac.models import RecordScope
-from core.rbac.permissions import AnyOf, RbacUser, scopes_for
+from core.rbac.permissions import AnyOf, RbacUser, ScopeKwargs, scope_queryset, scopes_for
+
+#: `BookCopyViewSet`'s record-scope settings, for reads that have no viewset.
+COPY_SCOPE: ScopeKwargs = {
+    "own_field": None,
+    "campus_field": "campus_id",
+    "campus_allows_null": True,
+}
+
+#: `BookTitleViewSet`'s: one catalogue for the whole school.
+TITLE_SCOPE: ScopeKwargs = {
+    "own_field": None,
+    "campus_field": None,
+    "campus_allows_null": False,
+}
+
+
+def readable_under(
+    queryset: QuerySet[Any], user: RbacUser, *keys: str | AnyOf, scope: ScopeKwargs
+) -> QuerySet[Any]:
+    """The rows every one of `keys` lets `user` reach, as a viewset narrows an action's rows."""
+    for key in keys:
+        queryset = scope_queryset(queryset, user, permission=key, **scope)
+    return queryset
 
 
 def may_reach_campus(user: RbacUser, permission: str | AnyOf, campus_id: UUID | None) -> bool:

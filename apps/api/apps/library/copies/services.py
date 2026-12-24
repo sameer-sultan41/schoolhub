@@ -45,6 +45,8 @@ def _create_numbered_copy(**fields) -> BookCopy:
 
 
 def update_copy(copy: BookCopy, *, status: str | None = None, **fields) -> BookCopy:
+    # Only a merge moves a copy: an edit read before one would write the old title back.
+    fields.pop("book_title", None)
     # Status first: it locks the title, which `create_copy` also locks before writing a number.
     if status is not None and status != copy.status:
         set_copy_status(copy=copy, status=status, actor_id=fields["updated_by"])
@@ -59,7 +61,10 @@ def update_copy(copy: BookCopy, *, status: str | None = None, **fields) -> BookC
 @transaction.atomic
 def set_copy_status(*, copy: BookCopy, status: str, actor_id: UUID) -> BookCopy:
     """Change a copy's status by hand. `issued` is circulation's: refused both ways here."""
-    current = BookCopy.objects.select_for_update().values_list("status", flat=True).get(pk=copy.pk)
+    # The title too: a merge may have moved the copy since the caller read it.
+    current, title_id = (
+        BookCopy.objects.select_for_update().values_list("status", "book_title_id").get(pk=copy.pk)
+    )
     if status == CopyStatus.ISSUED:
         raise DomainRuleViolation({"status": ISSUED_BY_LOAN})
     if current == CopyStatus.ISSUED:
@@ -67,5 +72,5 @@ def set_copy_status(*, copy: BookCopy, status: str, actor_id: UUID) -> BookCopy:
     copy.status = status
     copy.updated_by = actor_id
     copy.save(update_fields=["status", "updated_by", "updated_at"])
-    recount_title(title_id=copy.book_title_id)
+    recount_title(title_id=title_id)
     return copy

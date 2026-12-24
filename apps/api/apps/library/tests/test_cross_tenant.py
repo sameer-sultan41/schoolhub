@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import datetime
 
+from django.core.files.uploadedfile import SimpleUploadedFile
+
+from apps.library.exports.jobs import CATALOGUE_EXPORT_JOB
 from apps.library.models import (
     BookCategory,
     BookCopy,
@@ -34,6 +37,8 @@ from apps.library.tests.factories import (
     stored_library,
 )
 from apps.library.uploads import BOOK_COVER
+from core.jobs.models import JobStatus
+from core.jobs.tests.factories import BackgroundJobFactory
 from core.tenancy.context import tenant_context
 
 SETTINGS = "/api/v1/library-settings"
@@ -144,6 +149,81 @@ class CrossTenantCatalogueTests(LibraryAPITestCase):
                 response = self.client.post(path, {**body, field: str(foreign.pk)}, format="json")
                 self.assertEqual(response.status_code, 400)
                 self.assertEqual(self.field_errors(response), {field})
+
+    def test_merge_reaches_neither_side_of_another_schools_title(self) -> None:
+        own = make_title(self.tenant)
+        for target, source in ((own, self.title), (self.title, own)):
+            with self.subTest(target=target.title):
+                response = self.client.post(
+                    f"/api/v1/book-titles/{target.pk}:merge",
+                    {"source_id": str(source.pk)},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 404)
+
+        with tenant_context(self.other.id):
+            self.assertEqual(BookCopy.objects.get().book_title_id, self.title.pk)
+            self.assertIsNone(BookTitle.objects.get().deleted_at)
+
+    def test_labels_refuse_another_schools_copy(self) -> None:
+        own = make_copy(make_title(self.tenant))
+
+        response = self.client.post(
+            "/api/v1/book-copies:labels",
+            {"copy_ids": [str(own.pk), str(self.copy.pk)]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.field_errors(response), {"copy_ids"})
+
+    def test_export_holds_only_the_callers_school(self) -> None:
+        make_copy(make_title(self.tenant, title="Own"), accession_no="OWN-1")
+        storage = self.capture_storage()
+
+        self.finished_job(lambda: self.client.post("/api/v1/book-titles:export", {}, format="json"))
+
+        text = storage.put.call_args.kwargs["data"].decode()
+        self.assertIn("OWN-1", text)
+        self.assertNotIn("Foreign", text)
+        self.assertNotIn("FOREIGN", text)
+
+    def test_import_matches_nothing_of_another_school(self) -> None:
+        campus = make_campus(self.other, code="FAR")
+        lines = (
+            "title,authors,accession_no,category,campus_code",
+            "Foreign,A. Author,FOREIGN-1,,",
+            "Refused,A. Author,,Foreign,",
+            f"Refused,A. Author,,,{campus.code}",
+        )
+        upload = SimpleUploadedFile("books.csv", "\n".join(lines).encode())
+
+        job = self.finished_job(
+            lambda: self.client.post(
+                "/api/v1/book-titles:import", {"file": upload}, format="multipart"
+            )
+        )
+
+        self.assertEqual((job.result["succeeded"], job.result["skipped"]), (1, 0))
+        self.assertEqual(
+            [error["field"] for error in job.result["errors"]], ["category", "campus_code"]
+        )
+        with tenant_context(self.other.id):
+            self.assertEqual(BookCopy.objects.count(), 1)
+
+    def test_another_schools_export_is_not_found(self) -> None:
+        with tenant_context(self.other.id):
+            job = BackgroundJobFactory(
+                tenant=self.other,
+                job_type=CATALOGUE_EXPORT_JOB,
+                status=JobStatus.SUCCEEDED,
+                created_by=self.user.pk,
+                result={"result_file_id": str(FileFactory(tenant=self.other).pk)},
+            )
+
+        response = self.client.post(f"/api/v1/library-exports/{job.pk}:download")
+
+        self.assertEqual(response.status_code, 404)
 
     def test_numbering_and_uniqueness_are_per_school(self) -> None:
         own_title = make_title(self.tenant)

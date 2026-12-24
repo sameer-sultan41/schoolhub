@@ -59,13 +59,23 @@ from apps.library.tests.factories import (
     make_student,
     make_title,
 )
-from apps.library.titles.services import assert_title_has_no_copies, create_title
+from apps.library.titles.services import (
+    assert_title_has_no_copies,
+    create_title,
+    merge_titles,
+)
+from apps.library.titles.services.import_titles import (
+    RowOutcome,
+    import_title_row,
+    load_import_context,
+)
 from apps.staff_management.models import EmploymentStatus, Staff
 from apps.staff_management.staff.services.exit import exit_staff
 from apps.student_management.models import Student, StudentStatus
 from apps.student_management.services import withdraw_student
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.audit.models import AuditLog
+from core.imports.tabular import ROW_NUMBER_KEY
 from core.tenancy.context import tenant_atomic
 from core.tenancy.tests.concurrency import LOCK_WAIT_SECONDS, RaceMixin
 
@@ -211,6 +221,50 @@ class CatalogueConcurrencyTests(RaceMixin, TransactionTestCase):
         outcome = self.race(self.add_copy, lambda: assert_title_has_no_copies(self.title))
 
         self.assertIsInstance(outcome, Conflict)
+
+    def test_overlapping_imports_of_one_row_add_it_once(self) -> None:
+        row = {ROW_NUMBER_KEY: "2", "title": "Physics", "authors": "R. Khan", "copies": "2"}
+        with tenant_atomic(self.tenant.id):
+            grant(self.user, "library.book.import")
+        context = load_import_context([row], tenant_id=self.tenant.pk, actor_id=self.user.pk)
+
+        def import_row() -> RowOutcome:
+            return import_title_row(row=row, context=context)
+
+        outcome = self.race(import_row, import_row)
+
+        self.assertIsInstance(outcome, RowOutcome)
+        self.assertIsNone(outcome.error)
+        self.assertEqual((outcome.skipped["row"], outcome.skipped["field"]), ("2", "title"))
+        with tenant_atomic(self.tenant.id):
+            title = BookTitle.objects.get(title="Physics")
+            self.assertEqual(BookCopy.objects.filter(book_title=title).count(), 2)
+
+    def merge_away(self, target: BookTitle) -> Callable[[], object]:
+        return lambda: merge_titles(
+            target_id=target.pk, source_id=self.title.pk, actor_id=self.user.pk
+        )
+
+    def test_merge_waits_for_a_copy_being_added_and_leaves_the_title(self) -> None:
+        with tenant_atomic(self.tenant.id):
+            target = make_title(self.tenant)
+
+        outcome = self.race(self.add_copy, self.merge_away(target))
+
+        self.assertIsInstance(outcome, Conflict)
+        with tenant_atomic(self.tenant.id):
+            source = BookTitle.objects.get(pk=self.title.pk)
+            holders = set(BookCopy.objects.values_list("book_title_id", flat=True))
+        self.assertIsNone(source.deleted_at)
+        self.assertEqual((source.total_copies, holders), (1, {self.title.pk}))
+
+    def test_copy_added_during_a_merge_is_refused(self) -> None:
+        with tenant_atomic(self.tenant.id):
+            target = make_title(self.tenant)
+
+        self.assert_field_refused(
+            self.race(self.merge_away(target), self.add_copy), "book_title_id"
+        )
 
     def test_two_moves_cannot_form_a_cycle(self) -> None:
         with tenant_atomic(self.tenant.id):

@@ -216,6 +216,7 @@ refspecs
 regclass
 regenerable
 regionalized
+reimport
 relforcerowsecurity
 relkind
 relname
@@ -433,3 +434,4 @@ siteverify
 hcaptcha
 tftests
 tstzrange
+extrasaction

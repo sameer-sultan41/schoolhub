@@ -13,6 +13,8 @@ CATALOGUE_VIEW = "library.book.view"
 CATALOGUE_CREATE = "library.book.create"
 CATALOGUE_UPDATE = "library.book.update"
 CATALOGUE_DELETE = "library.book.delete"
+CATALOGUE_IMPORT = "library.book.import"
+CATALOGUE_EXPORT = "library.book.export"
 
 MEMBER_VIEW = "library.member.view"
 MEMBER_CREATE = "library.member.create"

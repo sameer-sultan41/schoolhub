@@ -3535,6 +3535,30 @@ paths:
               schema:
                 $ref: '#/components/schemas/BookIssue'
           description: ''
+  /api/v1/book-copies:labels:
+    post:
+      operationId: book_copies:labels_create
+      description: '`202` + job; its PDF is read at `/library-exports/{job_id}:download`.'
+      summary: Print labels for the chosen copies as one PDF
+      tags:
+      - book-copies:labels
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyLabels'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CopyLabels'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CopyLabels'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
   /api/v1/book-issues:
     get:
       operationId: book_issues_list
@@ -4103,6 +4127,76 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/book-titles/{id}:merge:
+    post:
+      operationId: book_titles_:merge_create
+      description: Move another title's copies here and delete that title. This title's
+        fields stay.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - book-titles
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeTitle'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MergeTitle'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MergeTitle'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookTitle'
+          description: ''
+  /api/v1/book-titles:export:
+    post:
+      operationId: book_titles:export_create
+      description: '`POST /book-titles:export` -> `202` + job.'
+      summary: Export titles and copies as CSV or XLSX
+      tags:
+      - book-titles:export
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookTitleExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/book-titles:import:
+    post:
+      operationId: book_titles:import_create
+      description: '`POST /book-titles:import` -> `202` + job.'
+      summary: Bulk-import titles and copies from a CSV or .xlsx file
+      tags:
+      - book-titles:import
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BookTitleImportRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
   /api/v1/broadcasts:emergency:
     post:
       operationId: broadcasts:emergency_create
@@ -12634,6 +12728,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedLibraryCatalogueList'
           description: ''
+  /api/v1/library-exports/{id}:download:
+    post:
+      operationId: library_exports_:download_create
+      description: 'Only the requester''s own jobs: a file holds what their campuses
+        let them read.'
+      summary: A signed link to your finished catalogue export or label sheet
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - library-exports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '409':
+          description: 'conflict: the job has not succeeded.'
   /api/v1/library-fines:
     get:
       operationId: library_fines_list
@@ -28537,6 +28657,32 @@ components:
       - title
       - total_copies
       - updated_at
+    BookTitleExport:
+      type: object
+      description: The title list's own filters, and the file format.
+      properties:
+        search:
+          type: string
+          maxLength: 255
+        category_id:
+          type: string
+          format: uuid
+        language:
+          type: string
+        available:
+          type: boolean
+        format:
+          allOf:
+          - $ref: '#/components/schemas/CatalogueExportFormatEnum'
+          default: csv
+    BookTitleImportRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          format: uri
+      required:
+      - file
     BroadcastPreview:
       type: object
       description: What a send would do right now.
@@ -29019,6 +29165,14 @@ components:
           type: string
       required:
       - download_url
+    CatalogueExportFormatEnum:
+      enum:
+      - csv
+      - xlsx
+      type: string
+      description: |-
+        * `csv` - csv
+        * `xlsx` - xlsx
     ChainStep:
       type: object
       properties:
@@ -29396,6 +29550,18 @@ components:
       - lead_id
       - status
       - submitted_via
+    CopyLabels:
+      type: object
+      properties:
+        copy_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          minItems: 1
+      required:
+      - copy_ids
     CorrectionDecision:
       type: object
       description: |-
@@ -35753,6 +35919,15 @@ components:
           format: uuid
       required:
       - drop_id
+    MergeTitle:
+      type: object
+      properties:
+        source_id:
+          type: string
+          format: uuid
+          description: 'The duplicate: its copies move to this title and it is deleted.'
+      required:
+      - source_id
     Message:
       type: object
       description: One message in a thread, as its participants read it.

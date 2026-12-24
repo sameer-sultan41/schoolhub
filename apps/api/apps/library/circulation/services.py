@@ -1,7 +1,8 @@
 """Business rules for `book_issues`: issue, return, renew and lost.
 
-Every path locks in one order: person, member, copy, loan, fine, title. This module alone sets or
-clears a copy's `issued` status.
+Every path locks in one order: person, member, copy, loan, fine, title. A catalogue import locks
+the school's `tenants` row before its category, title and copies. This module alone sets or clears
+a copy's `issued` status.
 """
 
 from __future__ import annotations
@@ -40,14 +41,14 @@ from apps.student_management.services import assert_student_active, lock_student
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.audit.services import record_system_audit
 from core.tenancy.context import require_current_tenant_id
-from core.tenancy.models import Tenant
+from core.tenancy.dates import local_date_for
 
 COPY_ON_LOAN = "This copy is already on loan. Reload and try again."
 
 
 def school_today() -> datetime.date:
     """Today in the school's own time zone."""
-    return Tenant.objects.get(pk=require_current_tenant_id()).local_date()
+    return local_date_for(require_current_tenant_id())
 
 
 def loan_status_on(loan: BookIssue, today: datetime.date) -> str:

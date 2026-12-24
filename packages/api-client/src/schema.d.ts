@@ -2146,6 +2146,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/book-copies:labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Print labels for the chosen copies as one PDF
+         * @description `202` + job; its PDF is read at `/library-exports/{job_id}:download`.
+         */
+        post: operations["book_copies:labels_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/book-issues": {
         parameters: {
             query?: never;
@@ -2511,6 +2531,63 @@ export interface paths {
          *     ``scope_read_exempt_actions`` lists any action with no read requirement.
          */
         patch: operations["book_titles_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/book-titles/{id}:merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Move another title's copies here and delete that title. This title's fields stay. */
+        post: operations["book_titles_:merge_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/book-titles:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export titles and copies as CSV or XLSX
+         * @description `POST /book-titles:export` -> `202` + job.
+         */
+        post: operations["book_titles:export_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/book-titles:import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk-import titles and copies from a CSV or .xlsx file
+         * @description `POST /book-titles:import` -> `202` + job.
+         */
+        post: operations["book_titles:import_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/broadcasts:emergency": {
@@ -6205,6 +6282,26 @@ export interface paths {
         get: operations["library_catalogue_list"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/library-exports/{id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A signed link to your finished catalogue export or label sheet
+         * @description Only the requester's own jobs: a file holds what their campuses let them read.
+         */
+        post: operations["library_exports_:download_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13592,6 +13689,20 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        /** @description The title list's own filters, and the file format. */
+        BookTitleExport: {
+            search?: string;
+            /** Format: uuid */
+            category_id?: string;
+            language?: string;
+            available?: boolean;
+            /** @default csv */
+            format: components["schemas"]["CatalogueExportFormatEnum"];
+        };
+        BookTitleImportRequest: {
+            /** Format: uri */
+            file: string;
+        };
         /** @description What a send would do right now. */
         BroadcastPreview: {
             recipient_count: number;
@@ -13814,6 +13925,12 @@ export interface components {
         CardDownload: {
             download_url: string;
         };
+        /**
+         * @description * `csv` - csv
+         *     * `xlsx` - xlsx
+         * @enum {string}
+         */
+        CatalogueExportFormatEnum: "csv" | "xlsx";
         ChainStep: {
             kind: components["schemas"]["LeaveApprovalStepKindEnum"];
             /** Format: uuid */
@@ -13988,6 +14105,9 @@ export interface components {
             readonly submitted_via: components["schemas"]["SubmittedViaEnum"];
             /** Format: date-time */
             readonly created_at: string;
+        };
+        CopyLabels: {
+            copy_ids: string[];
         };
         /**
          * @description Body for `:approve` / `:reject` — an optional note, nothing else.
@@ -16954,6 +17074,13 @@ export interface components {
         MergeEnquiry: {
             /** Format: uuid */
             drop_id: string;
+        };
+        MergeTitle: {
+            /**
+             * Format: uuid
+             * @description The duplicate: its copies move to this title and it is deleted.
+             */
+            source_id: string;
         };
         /** @description One message in a thread, as its participants read it. */
         Message: {
@@ -25890,6 +26017,30 @@ export interface operations {
             };
         };
     };
+    "book_copies:labels_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyLabels"];
+                "application/x-www-form-urlencoded": components["schemas"]["CopyLabels"];
+                "multipart/form-data": components["schemas"]["CopyLabels"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     book_issues_list: {
         parameters: {
             query?: {
@@ -26146,6 +26297,77 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BookTitle"];
                 };
+            };
+        };
+    };
+    "book_titles_:merge_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergeTitle"];
+                "application/x-www-form-urlencoded": components["schemas"]["MergeTitle"];
+                "multipart/form-data": components["schemas"]["MergeTitle"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookTitle"];
+                };
+            };
+        };
+    };
+    "book_titles:export_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BookTitleExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "book_titles:import_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["BookTitleImportRequest"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -32037,6 +32259,34 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PaginatedLibraryCatalogueList"];
                 };
+            };
+        };
+    };
+    "library_exports_:download_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

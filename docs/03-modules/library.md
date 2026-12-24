@@ -35,8 +35,8 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | Permission key | Description | Default roles |
 | -------------- | ----------- | ------------- |
 | `library.book.view` | Search catalog & availability; students and guardians through `/library-catalogue` only | all tenant roles |
-| `library.book.create/update/delete` | Manage titles, copies, categories | `librarian` |
-| `library.book.import/export` | Bulk catalog import/export (CSV) | `librarian`, `it_admin` |
+| `library.book.create/update/delete` | Manage titles, copies, categories; `update` also merges two titles | `librarian` |
+| `library.book.import/export` | Bulk catalogue import (CSV, XLSX) and export (CSV, XLSX); `export` also prints copy labels and downloads the finished files | `librarian`, `it_admin` |
 | `library.member.view/create/update` | Manage library members | `librarian` |
 | `library.book.issue` / `library.book.return` / `library.book.renew` | Circulation desk actions | `librarian` |
 | `library.issue.view` | See loans: a student sees their own, a guardian their children's, and staff without `library.member.view` only their own | all tenant roles |
@@ -81,10 +81,12 @@ The module is gated by the `module.library` feature flag, off by default.
 - `PATCH` changes only the keys it is sent, and is audited with the policy before and after.
 - A stored value that is malformed or out of range is read as that key's default.
 
+9. **Bulk catalogue work** — import from a CSV or XLSX file, export to either, print QR labels for up to 200 copies as one PDF, and merge a duplicate title into the one to keep (§11).
+
 ## 6. Sub-features
 
-- **Catalog:** ISBN lookup autofill (via `AI-LIB-03`/external ISBN API), cover images via `files`, duplicate-ISBN merge tool, bulk CSV import with per-row error report.
-- **Copies:** accession-number sequences per tenant, printable barcode/spine labels (PDF), campus-level location.
+- **Catalog:** ISBN lookup autofill (via `AI-LIB-03`/external ISBN API), cover images via `files`, merge tool for duplicate titles, bulk import with per-row error report.
+- **Copies:** accession-number sequences per tenant, printable QR labels (PDF), campus-level location.
 - **Circulation desk:** member lookup by card/ID scan; block issue when member is at quota, suspended, or has unpaid fines at or above the school's limit (§5.8); due-date override with reason (audited).
 - **Fines:** grace days, one overdue rate charged to students only, automatic stop at cap; replacement-cost charge for `lost`.
 - **Member self-service:** loan history, due dates, renew-online where allowed (recommendation).
@@ -126,7 +128,7 @@ Actors: `librarian` (issue/return/assess), nightly Celery job (overdue detection
 
 ## 9. Inputs
 
-- Title/copy forms; bulk catalog CSV imports; cover-image uploads.
+- Title/copy forms; bulk catalogue imports (CSV, XLSX); cover-image uploads.
 - Barcode/member-card scans at the circulation desk.
 - Library policy configuration: quotas, loan days, fine rates, grace days, caps, blocking threshold.
 - Audit scan sessions; waiver requests with reasons.
@@ -134,7 +136,7 @@ Actors: `librarian` (issue/return/assess), nightly Celery job (overdue detection
 ## 10. Outputs
 
 - Records: `book_titles`, `book_copies`, `book_issues`, `library_fines` (+ posted `fines` in finance).
-- Documents: barcode/spine labels (PDF), issue slips (optional), audit discrepancy reports, catalog exports (CSV/XLSX).
+- Documents: copy labels with a QR code (PDF), issue slips (optional), audit discrepancy reports, catalog exports (CSV/XLSX).
 - Events: `library.book.issued`, `library.book.overdue` and `library.fine.posted` (webhook-eligible) are planned but not built, because the repository has no event bus. Notifications (§12) and audit rows cover today's consumers ([deferred-work.md](../deferred-work.md)).
 - Availability data consumed by portal search.
 
@@ -149,6 +151,17 @@ Actors: `librarian` (issue/return/assess), nightly Celery job (overdue detection
 - Deleting a title that has any copy, or a category that has titles or child categories, returns 409. A copy cannot be deleted; its status becomes `withdrawn`.
 - `issued` is never set or cleared by editing a copy; only a loan and its return do that. `total_copies` counts copies that are not `lost` or `withdrawn`; `available_copies` counts copies that are `available`.
 - A copy with no campus is shared by every campus. A campus-scoped user sees and edits copies of their own campuses and shared copies, and cannot put a copy in another campus. A copy cannot be added to or moved to a deleted campus; a copy already there can still be edited.
+- **Import.** The file needs the columns `title` and `authors`; without them the job fails. The optional columns are `subtitle`, `isbn`, `publisher`, `edition`, `publication_year`, `language`, `description`, `category`, `copies`, `accession_no`, `barcode`, `campus_code`, `shelf_location`, `purchase_date`, `purchase_price` and `condition`. Other columns are ignored. Values are checked as in the forms above. A file is at most 5 MB and can ask for at most 10,000 copies; over either limit nothing is imported. An export with more copies than that must be split before it is imported again.
+  - Each row is saved on its own, title and copies together or neither, and a refused row does not stop the others. The job's result has `total`, `succeeded`, `skipped` and `failed`, with the row, field and reason of each refused row in `errors` and of each skipped row in `skipped_rows`.
+  - A title already in the catalogue is found by its ISBN or, when the row has none, by title, authors and edition without regard to case. It is never edited.
+  - A row with an `accession_no` adds that one copy to the title, creating the title if needed. If any copy, a deleted one included, has that number, the row is skipped.
+  - A row without one adds `copies` copies (1 when blank, 100 at most) with generated numbers, but only when the title is new; otherwise it is skipped. Importing the same file twice therefore adds nothing the second time, even while the first import is still running: rows of one school are saved one at a time.
+  - `barcode` and `accession_no` are allowed only on a row that adds one copy.
+  - `category` is matched by name. An unknown name, or one that several categories share, is an error; the import never creates a category. A blank `campus_code` makes shared copies. A campus-scoped user can import into their own campuses and shared copies only.
+- **Export.** It takes the title list's filters and gives one row per copy, under the import's column names plus `status`; a title without copies has one row. A campus-scoped user gets the copies of their own campuses and shared copies, and a title whose copies are all elsewhere has one row with blank copy columns. Cells that a spreadsheet would run as a formula are written as text, with a leading apostrophe that the import removes again.
+- **Labels.** One request prints 1 to 200 copies. The QR code holds the barcode, or the accession number when there is no barcode. If any copy is unknown or outside the user's campuses, the whole request is a 400 that does not say which copy or why.
+- **Generated files.** An export or label file can be downloaded only by the user who asked for it, through `/library-exports/{job_id}:download`; `/files` neither lists nor signs it.
+- **Merge.** Every copy of the source title, withdrawn and lost ones included, moves to the target, and the source is deleted. Loans and fines stay with their copy. The target's own fields do not change. Merging a title into itself is a 422; a title or copy that changed at the same moment is a 409, and nothing is merged. Titles belong to the whole school, so a campus-scoped user who may edit titles can merge them, which moves other campuses' copies to the kept title but not to another campus.
 - A copy can be in at most one open `book_issues` row (partial unique on open status).
 - Issuing is refused with 422 when the member is not `active`, the person has left the school, the member already has `max_books` open loans (overdue ones count), or the copy is not `available`. Two requests for one copy give one loan and one refusal. It is also refused when `blocking_threshold` is set and the member's unpaid fines total that much or more. Unpaid means `pending`, or `posted` and neither paid nor waived in finance. When such a fine is on an invoice, the message gives the invoice number and balance, because the fine stays unpaid until the whole invoice is paid.
 - `due_on` defaults to the issue date plus the member's `max_loan_days`. Any other date needs an `override_reason` and is audited as `due_date_overridden`; a date before today is refused.
@@ -199,6 +212,8 @@ Channels and delivery behavior follow [`notifications.md`](../02-architecture/no
 
 ## 13. Reports
 
+The catalogue export (§11) is built. The reports below are not.
+
 - **Circulation report:** issues/returns/renewals by period, class, member type; filters: date range, category, campus; export CSV/XLSX.
 - **Overdue & fines report:** outstanding items, aging, fine realization vs. waived (visibility: `librarian`, `accountant`, `school_admin`).
 - **Utilization report:** most/least issued titles, idle stock, issues per student per term.
@@ -242,7 +257,11 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `POST /api/v1/library-fines` (`damage` or `lost` only) · `PATCH /api/v1/library-fines/{id}` (`amount` only)
 - `POST /api/v1/library-fines/{id}:waive` (`reason`) · `POST /api/v1/library-fines/{id}:post` (creates the finance `fines` row; idempotent via `Idempotency-Key`)
 - `GET/PATCH /api/v1/library-settings` — the library policy (§5.8)
-- `POST /api/v1/book-titles:import` — 202 + job resource (bulk CSV, api-architecture §2.7)
+- `POST /api/v1/book-titles:import` — multipart `file`; 202 + job resource (api-architecture §2.7). Needs `library.book.import`
+- `POST /api/v1/book-titles:export` — `{search?, category_id?, language?, available?, format?}`, `format` being `csv` (default) or `xlsx`; 202 + job
+- `POST /api/v1/book-copies:labels` — `{copy_ids}`; 202 + job for one PDF. Needs `library.book.export` and `library.book.view`
+- `POST /api/v1/library-exports/{job_id}:download` — a signed link to the file of the caller's own finished export or label job. 404 for anyone else's job, 409 before it has succeeded
+- `POST /api/v1/book-titles/{id}:merge` — `{source_id}`; returns the kept title. Needs `library.book.update`
 
 ## 17. Integration Requirements
 
