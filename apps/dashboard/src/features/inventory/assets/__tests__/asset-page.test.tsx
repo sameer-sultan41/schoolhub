@@ -1,5 +1,5 @@
 import { ApiError } from "@schoolhub/api-client";
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PermissionKey } from "@schoolhub/types";
 
@@ -14,7 +14,7 @@ import {
 } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
 import { pick } from "@/test-fixtures/list-screen";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
-import { renderWithProviders, stubImageLoading } from "@/test-utils";
+import { renderWithProviders, setUrl, stubImageLoading } from "@/test-utils";
 
 import { AssetPage } from "../asset-page";
 import { MANAGER, refusal, schoolToday, stubAssetReads, VIEWER } from "./assets-support";
@@ -61,6 +61,7 @@ const held = assetRecord({ status: "assigned", holder_name: "Ayesha Khan" });
 
 beforeEach(() => {
   jest.clearAllMocks();
+  setUrl(`/inventory/assets/${ASSET_ID}`);
 });
 
 describe("asset page actions", () => {
@@ -112,6 +113,15 @@ describe("asset page actions", () => {
   });
 
   it("dispose is offered only to its key and not for an assigned asset", async () => {
+    renderPage(assetRecord());
+    expect(await screen.findByRole("button", { name: "Dispose" })).toBeInTheDocument();
+    cleanup();
+
+    renderPage(assetRecord(), [...VIEWER, "inventory.asset.assign"]);
+    expect(await screen.findByRole("button", { name: "Assign" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dispose" })).not.toBeInTheDocument();
+    cleanup();
+
     renderPage(held, MANAGER, true);
     expect(await screen.findByRole("button", { name: "Return" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Dispose" })).not.toBeInTheDocument();
