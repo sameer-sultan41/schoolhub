@@ -6,6 +6,7 @@ import {
   manualFields,
   mergeFieldLabel,
   submissionResult,
+  approvalResult,
   toBulkGenerateBody,
   toBulkGenerateResult,
   toDocumentCreateBody,
@@ -191,6 +192,16 @@ describe("submissionResult", () => {
     ],
   ])("is %s", (expected, document) => {
     expect(submissionResult(document)).toBe(expected);
+  });
+});
+
+describe("approvalResult", () => {
+  it.each([
+    ["pending_approval", "nextStep"],
+    ["approved", "approved"],
+    ["issued", "issued"],
+  ] as const)("reads %s as %s", (status, expected) => {
+    expect(approvalResult({ status })).toBe(expected);
   });
 });
 

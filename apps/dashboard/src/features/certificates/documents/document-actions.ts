@@ -4,12 +4,13 @@ import { hasPermission } from "@/lib/permissions";
 import type { CertificateDocumentRow, CertificateDocumentStatus } from "@/services";
 
 export const DOCUMENT_GENERATE: PermissionKey = "certificates.document.generate";
+export const DOCUMENT_REASSIGN: PermissionKey = "certificates.document.reassign";
 /** Reads the template's merge fields, which the prepare and edit forms are made of. */
 export const TEMPLATE_VIEW: PermissionKey = "certificates.template.view";
 
 /** What can be done to one document, from its row and from its sheet. Another action needs a rule
  * here, a label under `certificates.documents.actions` and a case in `DocumentActionDialog`. */
-export type DocumentAction = "edit" | "submit" | "cancel";
+export type DocumentAction = "edit" | "submit" | "reassign" | "cancel";
 
 interface DocumentActionRule {
   /** Every key the viewer must hold. */
@@ -20,6 +21,7 @@ interface DocumentActionRule {
 const RULES: Record<DocumentAction, DocumentActionRule> = {
   edit: { keys: [DOCUMENT_GENERATE, TEMPLATE_VIEW], statuses: ["draft"] },
   submit: { keys: [DOCUMENT_GENERATE], statuses: ["draft"] },
+  reassign: { keys: [DOCUMENT_REASSIGN], statuses: ["pending_approval"] },
   cancel: { keys: [DOCUMENT_GENERATE], statuses: ["draft", "pending_approval", "approved"] },
 };
 const ACTIONS = Object.keys(RULES) as DocumentAction[];

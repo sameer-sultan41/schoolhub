@@ -4,7 +4,11 @@ import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { DecisionDialog, type DecisionDialogCopy } from "@/components/decision-dialog";
+import {
+  DecisionDialog,
+  type DecisionDialogCopy,
+  type DecisionDialogProps,
+} from "@/components/decision-dialog";
 import { renderWithClient } from "@/test-utils";
 
 jest.mock("sonner", () => ({
@@ -49,7 +53,15 @@ function refusal(status: number, code: string, message: string, field?: string) 
   });
 }
 
-function renderDialog(decide: jest.Mock, alsoRefresh?: readonly string[]) {
+type ExtraProps = Partial<
+  Pick<DecisionDialogProps<unknown>, "onDecided" | "refreshOnRefusal" | "describeError">
+>;
+
+function renderDialog(
+  decide: jest.Mock,
+  alsoRefresh?: readonly string[],
+  extraProps: ExtraProps = {},
+) {
   const onOpenChange = jest.fn();
   const user = userEvent.setup();
   const { queryClient } = renderWithClient(
@@ -65,6 +77,7 @@ function renderDialog(decide: jest.Mock, alsoRefresh?: readonly string[]) {
       queueModule={QUEUE}
       alsoRefresh={alsoRefresh}
       successMessage={(result: { marked: number }) => `Marked ${String(result.marked)} days.`}
+      {...extraProps}
     />,
   );
   const invalidate = jest.spyOn(queryClient, "invalidateQueries");
@@ -167,6 +180,47 @@ describe("DecisionDialog", () => {
     expect(invalidated(invalidate)).toEqual([QUEUE]);
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("reloads the queue after any refusal when asked to, and leaves the screen behind it", async () => {
+    const onDecided = jest.fn();
+    const decide = jest
+      .fn()
+      .mockRejectedValue(refusal(422, "domain_rule_violation", "Already decided.", "status"));
+    const { user, invalidate } = renderDialog(decide, [RECORDS], {
+      refreshOnRefusal: true,
+      onDecided,
+    });
+
+    await user.click(submit());
+
+    expect(await screen.findByText("Already decided.")).toBeInTheDocument();
+    expect(invalidated(invalidate)).toEqual([QUEUE]);
+    expect(onDecided).not.toHaveBeenCalled();
+  });
+
+  it("shows the caller's own words for a refusal it describes", async () => {
+    const decide = jest.fn().mockRejectedValue(refusal(404, "not_found", "Not found."));
+    const { user } = renderDialog(decide, [], { describeError: () => "It isn't yours any more." });
+
+    await user.click(submit());
+
+    expect(await screen.findByText("It isn't yours any more.")).toBeInTheDocument();
+    expect(screen.queryByText("Not found.")).not.toBeInTheDocument();
+  });
+
+  it("tells the caller once the decision is made", async () => {
+    const onDecided = jest.fn();
+    const { user, onOpenChange } = renderDialog(jest.fn().mockResolvedValue({ marked: 1 }), [], {
+      onDecided,
+    });
+
+    await user.click(submit());
+
+    await waitFor(() => {
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+    expect(onDecided).toHaveBeenCalledTimes(1);
   });
 
   it("falls back to the generic message for a failure that is not an API error", async () => {

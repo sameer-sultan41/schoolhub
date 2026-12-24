@@ -7,7 +7,8 @@
 export type CertificateTemplateAction = "activate" | "new-version" | "preview";
 
 /** The colon-actions on one prepared document that `Services.certificateDocuments` calls. */
-export type CertificateDocumentAction = "preview" | "cancel" | "submit-for-approval";
+export type CertificateDocumentAction =
+  "preview" | "cancel" | "submit-for-approval" | "approve" | "reject" | "reassign";
 
 export const certificatesEndpoints = {
   /** `/generated-documents`: a document prepared from a template, before it is issued. */
@@ -18,6 +19,14 @@ export const certificatesEndpoints = {
       `/generated-documents/${id}:${action}`,
     bulkSubmit: "/generated-documents:bulk-submit",
     bulkGenerate: "/generated-documents:bulk-generate",
+    bulkApprove: "/generated-documents:bulk-approve",
+    eligibleApprovers: (id: string) => `/generated-documents/${id}/eligible-approvers`,
+  },
+  /** `/certificate-approvals`: the documents whose current step the caller can decide. */
+  certificateApprovals: {
+    list: "/certificate-approvals",
+    detail: (id: string) => `/certificate-approvals/${id}`,
+    preview: (id: string) => `/certificate-approvals/${id}:preview`,
   },
   /** `/document-templates`: DELETE on the detail path deactivates, it never removes the row. */
   certificateTemplates: {

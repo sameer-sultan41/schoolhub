@@ -2,17 +2,12 @@
 
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { Button, EmptyState, Tabs, TabsContent } from "@schoolhub/ui";
+import { EmptyState, Tabs, TabsContent } from "@schoolhub/ui";
 import { FileText, Send } from "lucide-react";
 
-import { FilterSelect } from "@/components/filter-select";
 import { PagedGridCard } from "@/components/paged-grid-card";
 import { ResponsiveTabsList } from "@/components/responsive-tabs-list";
-import { SearchInput } from "@/components/search-input";
-import {
-  useCategoryLabel,
-  useSubjectLabel,
-} from "@/features/certificates/templates/template-labels";
+import { SelectionBar } from "@/features/certificates/shared/selection-bar";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { usePagedList } from "@/hooks/use-paged-list";
 import { FILTER_ALL } from "@/lib/constants";
@@ -22,8 +17,6 @@ import {
   type CertificateDocumentRow,
 } from "@/services";
 import {
-  CERTIFICATE_BULK_MAX,
-  CERTIFICATE_DOCUMENT_SOURCES,
   CERTIFICATE_DOCUMENT_STATUSES,
   CERTIFICATE_DOCUMENTS_ACTIONS_COLUMN_ID,
   CERTIFICATE_DOCUMENTS_DEFAULT_SORTING,
@@ -32,24 +25,16 @@ import {
   CERTIFICATE_DOCUMENTS_SORTABLE_IDS,
   CERTIFICATE_DOCUMENTS_URL_FILTERS,
 } from "@/services/modules/certificate-documents/certificate-documents-constant";
-import {
-  CERTIFICATE_CATEGORIES,
-  CERTIFICATE_SUBJECT_TYPES,
-  CERTIFICATES_QUERY_MODULE,
-} from "@/services/modules/certificates/certificates-constant";
+import { CERTIFICATES_QUERY_MODULE } from "@/services/modules/certificates/certificates-constant";
 import { allowedDocumentActions, type OnDocumentAction } from "./document-actions";
 import { useDocumentColumns } from "./document-columns";
+import { DocumentFilters, toDocumentFilterQuery } from "./document-filters";
 import { useDocumentStatusLabel } from "./document-status-badge";
 
-type DocumentFilters = keyof typeof CERTIFICATE_DOCUMENTS_URL_FILTERS;
+type FilterKeys = keyof typeof CERTIFICATE_DOCUMENTS_URL_FILTERS;
 
-function toFilterQuery({ status, category, subject, source }: Record<DocumentFilters, string>) {
-  return {
-    status,
-    category,
-    subjectType: subject,
-    requestedInPortal: source === "" ? undefined : source === "portal",
-  };
+function toFilterQuery({ status, ...filters }: Record<FilterKeys, string>) {
+  return { status, ...toDocumentFilterQuery(filters) };
 }
 
 export interface DocumentsTableProps {
@@ -65,13 +50,11 @@ export interface DocumentsTableProps {
 /** Every prepared document the viewer may see, by status, with drafts to tick and submit. */
 export function DocumentsTable({ onOpen, onAction, onSubmitSelected }: DocumentsTableProps) {
   const t = useTranslations("certificates.documents");
-  const categoryLabel = useCategoryLabel();
-  const subjectLabel = useSubjectLabel();
   const statusLabel = useDocumentStatusLabel();
   const { data: currentUser } = useCurrentUser();
   const columns = useDocumentColumns({ user: currentUser, onOpen, onAction });
 
-  const list = usePagedList<CertificateDocumentRow, DocumentFilters, CertificateDocumentPageQuery>({
+  const list = usePagedList<CertificateDocumentRow, FilterKeys, CertificateDocumentPageQuery>({
     queryModule: CERTIFICATES_QUERY_MODULE,
     resource: CERTIFICATE_DOCUMENTS_RESOURCE,
     columns,
@@ -122,65 +105,23 @@ export function DocumentsTable({ onOpen, onAction, onSubmitSelected }: Documents
           loadErrorMessage={t("list.loadError")}
           bulkActions={
             list.selectedRows.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm text-muted-foreground" role="status">
-                  {t("list.selected", {
-                    count: list.selectedRows.length,
-                    max: CERTIFICATE_BULK_MAX,
-                  })}
-                </span>
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    onSubmitSelected(list.selectedRows, list.selectRows);
-                  }}
-                >
-                  <Send aria-hidden="true" />
-                  {t("bulkSubmit.open")}
-                </Button>
-              </div>
+              <SelectionBar
+                count={list.selectedRows.length}
+                icon={<Send aria-hidden="true" />}
+                actionLabel={t("bulkSubmit.open")}
+                onAction={() => {
+                  onSubmitSelected(list.selectedRows, list.selectRows);
+                }}
+              />
             )
           }
           filters={
-            <>
-              <SearchInput
-                value={list.searchInput}
-                onChange={list.setSearchInput}
-                ariaLabel={t("list.search")}
-                placeholder={t("list.searchPlaceholder")}
-                clearLabel={t("list.clearSearch")}
-              />
-              <FilterSelect
-                label={t("fields.category")}
-                allLabel={t("list.allCategories")}
-                value={list.filters.category}
-                onChange={(category) => {
-                  list.setFilters({ category });
-                }}
-                options={CERTIFICATE_CATEGORIES.map((id) => ({ id, name: categoryLabel(id) }))}
-              />
-              <FilterSelect
-                label={t("fields.subject")}
-                allLabel={t("list.allSubjects")}
-                value={list.filters.subject}
-                onChange={(subject) => {
-                  list.setFilters({ subject });
-                }}
-                options={CERTIFICATE_SUBJECT_TYPES.map((id) => ({ id, name: subjectLabel(id) }))}
-              />
-              <FilterSelect
-                label={t("fields.source")}
-                allLabel={t("list.allSources")}
-                value={list.filters.source}
-                onChange={(source) => {
-                  list.setFilters({ source });
-                }}
-                options={CERTIFICATE_DOCUMENT_SOURCES.map((id) => ({
-                  id,
-                  name: id === "portal" ? t("requestedInPortal") : t("preparedByOffice"),
-                }))}
-              />
-            </>
+            <DocumentFilters
+              searchInput={list.searchInput}
+              onSearch={list.setSearchInput}
+              filters={list.filters}
+              onFilter={list.setFilters}
+            />
           }
           emptyState={
             <EmptyState

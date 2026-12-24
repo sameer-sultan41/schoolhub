@@ -22,6 +22,7 @@ export type {
 } from "./modules/certificates";
 
 export type {
+  CertificateApprovalRow,
   CertificateApprovalStep,
   CertificateBulkOutcome,
   CertificateBulkTarget,
@@ -29,4 +30,5 @@ export type {
   CertificateDocumentPageQuery,
   CertificateDocumentRow,
   CertificateDocumentStatus,
+  CertificateEligibleApprover,
 } from "./modules/certificate-documents";

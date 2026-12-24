@@ -5,7 +5,6 @@ import { useLocale, useTranslations } from "next-intl";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { AuthenticatedUser } from "@schoolhub/types";
 import {
-  Button,
   createSelectColumn,
   DataGridColumnHeader,
   DataGridTableRowSelect,
@@ -13,10 +12,6 @@ import {
 } from "@schoolhub/ui";
 
 import { useDocumentName } from "@/features/certificates/shared/use-document-name";
-import {
-  useCategoryLabel,
-  useSubjectLabel,
-} from "@/features/certificates/templates/template-labels";
 import { formatDate } from "@/lib/helpers";
 import { hasPermission } from "@/lib/permissions";
 import type { CertificateDocumentRow } from "@/services";
@@ -26,6 +21,7 @@ import {
   DOCUMENT_GENERATE,
   type OnDocumentAction,
 } from "./document-actions";
+import { DocumentCell, PersonCell } from "./document-cells";
 import { DocumentRowActions } from "./document-row-actions";
 import { DocumentStateBadges } from "./document-status-badge";
 
@@ -46,8 +42,6 @@ export function useDocumentColumns({
   const t = useTranslations("certificates.documents");
   const locale = useLocale();
   const documentName = useDocumentName();
-  const categoryLabel = useCategoryLabel();
-  const subjectLabel = useSubjectLabel();
 
   return useMemo<ColumnDef<CertificateDocumentRow>[]>(() => {
     const selectColumn: ColumnDef<CertificateDocumentRow> = {
@@ -72,35 +66,14 @@ export function useDocumentColumns({
         enableSorting: false,
         enableHiding: false,
         header: () => t("fields.document"),
-        cell: ({ row }) => (
-          <div>
-            <Button
-              variant="ghost"
-              className="h-auto p-0 text-start font-medium whitespace-normal hover:underline"
-              aria-label={t("list.openRow", { document: documentName(row.original) })}
-              onClick={() => {
-                onOpen(row.original.id);
-              }}
-            >
-              {row.original.template_name}
-            </Button>
-            <p className="text-xs text-muted-foreground">{categoryLabel(row.original.category)}</p>
-          </div>
-        ),
+        cell: ({ row }) => <DocumentCell document={row.original} onOpen={onOpen} />,
         meta: { headerTitle: t("fields.document"), skeleton: <Skeleton className="h-8 w-40" /> },
       },
       {
         id: "person",
         enableSorting: false,
         header: () => t("fields.person"),
-        cell: ({ row }) => (
-          <div>
-            {row.original.subject_name && <p>{row.original.subject_name}</p>}
-            <p className="text-xs text-muted-foreground">
-              {subjectLabel(row.original.subject_type)}
-            </p>
-          </div>
-        ),
+        cell: ({ row }) => <PersonCell document={row.original} />,
         meta: { headerTitle: t("fields.person"), skeleton: <Skeleton className="h-8 w-28" /> },
       },
       {
@@ -143,5 +116,5 @@ export function useDocumentColumns({
         meta: { skeleton: <Skeleton className="size-8" /> },
       },
     ];
-  }, [t, locale, user, onOpen, onAction, documentName, categoryLabel, subjectLabel]);
+  }, [t, locale, user, onOpen, onAction, documentName]);
 }

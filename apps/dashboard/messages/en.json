@@ -6648,6 +6648,7 @@
     "nav": {
       "label": "Certificates sections",
       "documents": "Documents",
+      "approvals": "Approvals",
       "templates": "Templates",
       "settings": "Settings"
     },
@@ -6662,6 +6663,7 @@
         "prepareMany": "Prepare for a group",
         "edit": "Edit",
         "submit": "Submit for approval",
+        "reassign": "Reassign step",
         "cancel": "Cancel document"
       },
       "status": {
@@ -6756,6 +6758,23 @@
         "confirm": "Cancel document",
         "done": "Document cancelled."
       },
+      "reassign": {
+        "title": "Reassign this step",
+        "description": "{document}. Only the person you choose can then decide the current step.",
+        "assignee": "New approver",
+        "choose": "Choose a person",
+        "assigneeRequired": "Choose who will decide this step.",
+        "unnamed": "A person with no name on record",
+        "approversFailed": "The people who can decide this step couldn't be loaded.",
+        "reason": "Reason (optional)",
+        "reasonHint": "Shown with the step until it is decided.",
+        "preparer": "You prepared this document, so you can reassign it only when nobody else can decide this step.",
+        "nobody": "Nobody can be given this step. Someone else must be allowed to approve certificates first.",
+        "notWaiting": "This document is no longer waiting for approval.",
+        "submit": "Reassign",
+        "submitting": "Reassigning",
+        "done": "Step reassigned."
+      },
       "detail": {
         "title": "Document",
         "loadError": "The document couldn't be loaded.",
@@ -6817,6 +6836,56 @@
         "showMore": "Show more ({count} left)",
         "unnamedStudent": "A student whose name couldn't be loaded",
         "unnamedStaff": "A staff member whose name couldn't be loaded"
+      }
+    },
+    "approvals": {
+      "title": "Approvals",
+      "summary": "Certificates and letters waiting for your decision, the oldest first.",
+      "noLongerYours": "This document no longer waits for your decision. It may already have been decided.",
+      "noteTooLong": "Keep this to 500 characters or fewer.",
+      "list": {
+        "caption": "Documents waiting for your decision",
+        "emptyTitle": "Nothing is waiting for you",
+        "emptyDescription": "A document appears here when you can decide its current step.",
+        "step": "Step",
+        "stepOf": "{level} of {total}",
+        "decision": "Decision",
+        "selectAll": "Select every document on this page"
+      },
+      "approve": {
+        "row": "Approve {document}",
+        "title": "Approve this document?",
+        "description": "{document}. This approves the current step. Any later step still needs its own approval.",
+        "note": "Note (optional)",
+        "noteHint": "Shown with this step to anyone who can open the document.",
+        "submit": "Approve",
+        "submitting": "Approving",
+        "done": {
+          "nextStep": "Step approved. The document now waits for the next one.",
+          "approved": "Document approved.",
+          "issued": "Document approved and issued."
+        }
+      },
+      "reject": {
+        "row": "Reject {document}",
+        "title": "Reject this document?",
+        "description": "{document}. This is final: a rejected document can't be submitted again.",
+        "reason": "Reason",
+        "reasonHint": "Shown to anyone who can open the document.",
+        "reasonHintPortal": "The family that asked for it will see your reason.",
+        "reasonRequired": "Say why you are rejecting it.",
+        "submit": "Reject",
+        "submitting": "Rejecting",
+        "done": "Document rejected."
+      },
+      "bulk": {
+        "open": "Approve selected",
+        "title": "{count, plural, one {Approve # document?} other {Approve # documents?}}",
+        "description": "This approves the current step of each. One that can't be approved stays as it is, with the reason.",
+        "noteHint": "The same note is kept with each document.",
+        "approved": "{count, plural, one {# document approved.} other {# documents approved.}}",
+        "nextStep": "{count, plural, one {# step approved. Its document now waits for the next step.} other {# steps approved. Their documents now wait for the next step.}}",
+        "mixed": "{finished} approved, and {waiting} now waiting for the next step."
       }
     },
     "templates": {

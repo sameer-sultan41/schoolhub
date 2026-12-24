@@ -26,6 +26,7 @@ const mockFetchCurrentUser = Services.auth.fetchCurrentUser as jest.MockedFuncti
 >;
 
 const DOCUMENT_VIEW: PermissionKey = "certificates.document.view";
+const APPROVE: PermissionKey = "certificates.certificate.approve";
 const TEMPLATE_VIEW: PermissionKey = "certificates.template.view";
 const SETTINGS_VIEW: PermissionKey = "school.settings.view";
 
@@ -35,9 +36,10 @@ describe("certificates sections", () => {
     mockFetchCurrentUser.mockResolvedValue(buildUser([TEMPLATE_VIEW]));
   });
 
-  it("holds Documents, Templates and Settings, each on its view key", () => {
+  it("holds Documents, Approvals, Templates and Settings, each on its own key", () => {
     expect(CERTIFICATES_SECTIONS.map((section) => [section.href, section.permission])).toEqual([
       ["/certificates/documents", DOCUMENT_VIEW],
+      ["/certificates/approvals", APPROVE],
       ["/certificates/templates", TEMPLATE_VIEW],
       ["/certificates/settings", SETTINGS_VIEW],
     ]);
@@ -50,6 +52,25 @@ describe("certificates sections", () => {
     await waitFor(() => {
       expect(mockReplace).toHaveBeenCalledWith("/certificates/documents");
     });
+  });
+
+  it("gives someone who can only approve the Approvals section alone", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([APPROVE]));
+    renderWithProviders(
+      <>
+        <ModuleLanding sections={CERTIFICATES_SECTIONS} />
+        <ModuleSectionNav sections={CERTIFICATES_SECTIONS} namespace="certificates" />
+      </>,
+    );
+    const group = filterMenuByAccess(MENU_SIDEBAR, buildUser([APPROVE])).find(
+      (item) => item.title === "Certificates",
+    );
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith("/certificates/approvals");
+    });
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Approvals"]);
+    expect(group?.children?.map((child) => child.title)).toEqual(["Approvals"]);
   });
 
   it("lands on Templates for someone who can only see those", async () => {
@@ -74,7 +95,7 @@ describe("certificates sections", () => {
   it("gives the sidebar the same children", () => {
     const group = filterMenuByAccess(
       MENU_SIDEBAR,
-      buildUser([DOCUMENT_VIEW, TEMPLATE_VIEW, SETTINGS_VIEW]),
+      buildUser([DOCUMENT_VIEW, APPROVE, TEMPLATE_VIEW, SETTINGS_VIEW]),
     ).find((item) => item.title === "Certificates");
 
     expect(group?.children?.map((child) => child.title)).toEqual(

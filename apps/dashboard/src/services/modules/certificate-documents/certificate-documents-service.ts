@@ -1,11 +1,14 @@
 import { fetchPage, type ApiSchemas } from "@schoolhub/api-client";
 import type { Page } from "@schoolhub/types";
 
+import { toDecisionBody } from "@/lib/approval-queue";
 import { apiClient } from "@/lib/auth";
+import { postApprovalDecision } from "@/services/approval-queue";
 import { endpoints } from "@/services/endpoints";
 import type { JobAccepted } from "@/services/modules/jobs/jobs-service";
 import { toDocumentQueryParams } from "./certificate-documents-helper";
 import type {
+  CertificateApprovalRow,
   CertificateBulkGenerateInput,
   CertificateBulkOutcome,
   CertificateDocument,
@@ -13,11 +16,14 @@ import type {
   CertificateDocumentPageQuery,
   CertificateDocumentRow,
   CertificateDocumentUpdateInput,
+  CertificateEligibleApprover,
+  CertificateReassignInput,
 } from "./certificate-documents-type";
 
 /** The prepared documents' API calls, reached through `Services.certificateDocuments.*`. */
 
 const paths = endpoints.certificateDocuments;
+const queuePaths = endpoints.certificateApprovals;
 
 export async function fetchDocumentPage(
   query: CertificateDocumentPageQuery,
@@ -89,4 +95,70 @@ export async function bulkGenerateDocuments(
     idempotencyKey,
   });
   return { jobId: data.job_id };
+}
+
+/** A page of the documents whose current step the caller can decide, under the approve key alone. */
+export async function fetchWaitingDocumentPage(
+  query: CertificateDocumentPageQuery,
+): Promise<Page<CertificateApprovalRow>> {
+  return fetchPage<CertificateApprovalRow>(apiClient, queuePaths.list, {
+    query: toDocumentQueryParams(query),
+  });
+}
+
+/** One of them in full; `404` once its step is no longer the caller's to decide. */
+export async function fetchWaitingDocument(id: string): Promise<CertificateDocument> {
+  const { data } = await apiClient.get<CertificateDocument>(queuePaths.detail(id));
+  return data;
+}
+
+export async function previewWaitingDocument(id: string): Promise<Blob> {
+  return apiClient.downloadBlob(queuePaths.preview(id));
+}
+
+/** Approves the current step; the last one approves the document. */
+export async function approveDocument(id: string, note: string): Promise<CertificateDocument> {
+  const { data } = await postApprovalDecision<CertificateDocument>(
+    paths.action(id, "approve"),
+    "note",
+    note,
+  );
+  return data;
+}
+
+/** Rejects the document for good. */
+export async function rejectDocument(id: string, reason: string): Promise<CertificateDocument> {
+  const { data } = await postApprovalDecision<CertificateDocument>(
+    paths.action(id, "reject"),
+    "reason",
+    reason,
+  );
+  return data;
+}
+
+/** Approves the current step of up to `CERTIFICATE_BULK_MAX` documents, under one note. */
+export async function bulkApproveDocuments(
+  ids: readonly string[],
+  note: string,
+): Promise<CertificateBulkOutcome[]> {
+  const { data } = await apiClient.post<ApiSchemas["CertificateBulkApproveResult"]>(
+    paths.bulkApprove,
+    { ids, ...toDecisionBody("note", note) },
+  );
+  return data.results;
+}
+
+/** Whom the current step may be given to; nobody when the document isn't waiting. */
+export async function fetchEligibleApprovers(id: string): Promise<CertificateEligibleApprover[]> {
+  const { data } = await apiClient.get<CertificateEligibleApprover[]>(paths.eligibleApprovers(id));
+  return data;
+}
+
+/** Gives the current step to one person. */
+export async function reassignDocument(
+  id: string,
+  input: CertificateReassignInput,
+): Promise<CertificateDocument> {
+  const { data } = await apiClient.post<CertificateDocument>(paths.action(id, "reassign"), input);
+  return data;
 }

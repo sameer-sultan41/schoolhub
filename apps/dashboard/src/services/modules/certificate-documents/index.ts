@@ -1,11 +1,19 @@
 import {
+  approveDocument,
+  bulkApproveDocuments,
   bulkGenerateDocuments,
   bulkSubmitDocuments,
   cancelDocument,
   createDocument,
   fetchDocument,
   fetchDocumentPage,
+  fetchEligibleApprovers,
+  fetchWaitingDocument,
+  fetchWaitingDocumentPage,
   previewDocument,
+  previewWaitingDocument,
+  reassignDocument,
+  rejectDocument,
   submitDocument,
   updateDocument,
 } from "./certificate-documents-service";
@@ -20,8 +28,17 @@ export const CertificateDocumentsService = {
   submitDocument,
   bulkSubmitDocuments,
   bulkGenerateDocuments,
+  fetchWaitingDocumentPage,
+  fetchWaitingDocument,
+  previewWaitingDocument,
+  approveDocument,
+  rejectDocument,
+  bulkApproveDocuments,
+  fetchEligibleApprovers,
+  reassignDocument,
 };
 export type {
+  CertificateApprovalRow,
   CertificateApprovalStep,
   CertificateBulkOutcome,
   CertificateBulkTarget,
@@ -29,4 +46,5 @@ export type {
   CertificateDocumentPageQuery,
   CertificateDocumentRow,
   CertificateDocumentStatus,
+  CertificateEligibleApprover,
 } from "./certificate-documents-type";

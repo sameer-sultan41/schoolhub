@@ -1,5 +1,6 @@
 import type { CertificateTemplateRow } from "@/services";
 import type {
+  CertificateApprovalRow,
   CertificateApprovalStep,
   CertificateBulkOutcome,
   CertificateDocument,
@@ -77,6 +78,18 @@ export function certificateDocument(
     },
     preparer_ids: ["user-1"],
     approvals: [],
+    ...overrides,
+  };
+}
+
+/** The document as the approval queue lists it, at the first of its two steps. */
+export function certificateApprovalRow(
+  overrides: Partial<CertificateApprovalRow> = {},
+): CertificateApprovalRow {
+  return {
+    ...certificateDocumentRow({ status: "pending_approval" }),
+    current_level: 1,
+    level_count: 2,
     ...overrides,
   };
 }

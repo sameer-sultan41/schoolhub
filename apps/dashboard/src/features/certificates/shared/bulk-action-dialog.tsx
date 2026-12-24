@@ -21,6 +21,8 @@ export interface BulkActionDialogProps {
   description: string;
   submitLabel: string;
   action: (ids: string[]) => Promise<CertificateBulkOutcome[]>;
+  /** Why a document the server can't find was left out; it sends no reason of its own. */
+  notFoundReason?: string;
   /** What was done, in words; called only when something was. */
   describeDone: (done: readonly CertificateBulkOutcome[]) => string;
   /** The documents it was not done for, so the list can keep them ticked. */
@@ -40,6 +42,7 @@ export function BulkActionDialog({
   description,
   submitLabel,
   action,
+  notFoundReason,
   describeDone,
   onSettled,
   onClose,
@@ -83,7 +86,7 @@ export function BulkActionDialog({
             <FailureItem
               key={result.id}
               name={names.get(result.id) ?? result.id}
-              reason={result.message ?? t("notFound")}
+              reason={result.message ?? notFoundReason ?? t("notFound")}
             />
           ))}
         </FailureList>

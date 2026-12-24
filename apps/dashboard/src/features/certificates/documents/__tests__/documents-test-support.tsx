@@ -29,6 +29,8 @@ export const previewDocument = mocked(Services.certificateDocuments.previewDocum
 export const cancelDocument = mocked(Services.certificateDocuments.cancelDocument);
 export const submitDocument = mocked(Services.certificateDocuments.submitDocument);
 export const bulkSubmitDocuments = mocked(Services.certificateDocuments.bulkSubmitDocuments);
+export const fetchEligibleApprovers = mocked(Services.certificateDocuments.fetchEligibleApprovers);
+export const reassignDocument = mocked(Services.certificateDocuments.reassignDocument);
 export const bulkGenerateDocuments = mocked(Services.certificateDocuments.bulkGenerateDocuments);
 export const fetchActiveTemplates = mocked(Services.certificates.fetchActiveTemplates);
 export const fetchTemplate = mocked(Services.certificates.fetchTemplate);
@@ -42,6 +44,7 @@ export const DOCUMENT_VIEWER: PermissionKey[] = [
   "certificates.document.view",
   "certificates.template.view",
 ];
+export const CAN_REASSIGN: PermissionKey[] = [...DOCUMENT_VIEWER, "certificates.document.reassign"];
 /** The office staff who prepare documents. */
 export const PREPARER: PermissionKey[] = [...DOCUMENT_VIEWER, "certificates.document.generate"];
 

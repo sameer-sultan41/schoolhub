@@ -33,6 +33,33 @@ export type CertificateDocumentFormValues = z.infer<
   ReturnType<typeof createCertificateDocumentSchema>
 >;
 
+interface NoteMessages {
+  noteTooLong: string;
+  noteRequired: string;
+}
+
+/** `:approve`: a note, optional. */
+export function createCertificateApproveSchema({ noteTooLong }: NoteMessages) {
+  return z.object({ note: z.string().trim().max(LIMITS.decisionNote, noteTooLong) });
+}
+
+/** `:reject`: the reason, required. */
+export function createCertificateRejectSchema({ noteTooLong, noteRequired }: NoteMessages) {
+  return z.object({
+    reason: z.string().trim().min(1, noteRequired).max(LIMITS.decisionNote, noteTooLong),
+  });
+}
+
+export function createCertificateReassignSchema({ required }: CertificateDocumentFormMessages) {
+  return z.object({
+    assignee_user_id: z.string().min(1, required),
+    reason: z.string().trim().max(LIMITS.decisionNote),
+  });
+}
+export type CertificateReassignFormValues = z.infer<
+  ReturnType<typeof createCertificateReassignSchema>
+>;
+
 const BULK_TARGETS = [
   "section_id",
   "class_id",

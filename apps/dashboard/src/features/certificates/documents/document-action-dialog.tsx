@@ -4,6 +4,7 @@ import type { CertificateDocumentRow } from "@/services";
 import { CancelDialog } from "./cancel-dialog";
 import type { DocumentAction } from "./document-actions";
 import { EditDialog } from "./edit-dialog";
+import { ReassignDialog } from "./reassign-dialog";
 import { SubmitDialog } from "./submit-dialog";
 
 export interface DocumentActionDialogProps {
@@ -19,6 +20,8 @@ export function DocumentActionDialog({ action, document, onClose }: DocumentActi
       return <EditDialog documentId={document.id} onClose={onClose} />;
     case "submit":
       return <SubmitDialog document={document} onClose={onClose} />;
+    case "reassign":
+      return <ReassignDialog document={document} onClose={onClose} />;
     case "cancel":
       return <CancelDialog document={document} onClose={onClose} />;
   }

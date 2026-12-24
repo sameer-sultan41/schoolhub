@@ -1,7 +1,10 @@
 import { ApiError } from "@schoolhub/api-client";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 
-import { asUser } from "@/features/certificates/templates/__tests__/certificates-test-support";
+import {
+  asUser,
+  openScreen,
+} from "@/features/certificates/templates/__tests__/certificates-test-support";
 import {
   approvalStep,
   certificateDocument,
@@ -9,6 +12,7 @@ import {
 } from "@/services/modules/certificate-documents/__tests__/certificate-documents-fixtures";
 import { stubObjectUrls } from "@/test-utils";
 
+import { DocumentsScreen } from "../documents-screen";
 import {
   DOCUMENT_VIEWER,
   fetchDocument,
@@ -173,6 +177,28 @@ describe("a document's sheet", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByText("Imran Khan")).toBeInTheDocument();
+  });
+
+  it("puts the document away once the server no longer has it for the viewer", async () => {
+    fetchDocument.mockResolvedValue(certificateDocument());
+    const { user, refetchAll } = await openScreen(<DocumentsScreen />);
+    await user.click(
+      await screen.findByRole("button", { name: "Open Good character for Ayesha Khan" }),
+    );
+    expect(await screen.findByText("Imran Khan")).toBeInTheDocument();
+
+    fetchDocument.mockRejectedValue(
+      new ApiError({ code: "not_found", message: "Not found.", status: 404, url: "/x" }),
+    );
+    await refetchAll();
+
+    const sheet = within(screen.getByRole("dialog"));
+    expect(
+      await sheet.findByText("This document is gone, or you can no longer see it."),
+    ).toBeInTheDocument();
+    expect(sheet.queryByText("Imran Khan")).not.toBeInTheDocument();
+    expect(sheet.queryByRole("button", { name: "Preview" })).not.toBeInTheDocument();
+    expect(sheet.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
   it("closes", async () => {

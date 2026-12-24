@@ -158,6 +158,16 @@ export function submissionResult({
   return approvals.some((step) => step.decision === "skipped") ? "sentSkipping" : "sent";
 }
 
+/** What an approval did: the document waits for its next step, is approved, or is issued too. */
+export type CertificateApprovalResult = "nextStep" | "approved" | "issued";
+
+export function approvalResult({
+  status,
+}: Pick<CertificateDocument, "status">): CertificateApprovalResult {
+  if (status === "pending_approval") return "nextStep";
+  return status === "issued" ? "issued" : "approved";
+}
+
 /** Whether a bulk action did what it was asked for this document. */
 export function isBulkItemDone({ outcome }: Pick<CertificateBulkOutcome, "outcome">): boolean {
   return outcome === "approved" || outcome === "pending_approval" || outcome === "issued";

@@ -2,7 +2,9 @@ import type * as ApiClientModule from "@schoolhub/api-client";
 import type { ApiClientConfig } from "@schoolhub/api-client";
 
 import {
+  approvalStep,
   bulkOutcome,
+  certificateApprovalRow,
   certificateDocument,
   certificateDocumentRow,
   DOCUMENT_ID,
@@ -126,5 +128,85 @@ describe("certificate-documents-service", () => {
     expect(mockPost).toHaveBeenCalledWith("/generated-documents:bulk-generate", input, {
       idempotencyKey: "key-1",
     });
+  });
+
+  it("reads a page of the approval queue from its own route", async () => {
+    const { fetchWaitingDocumentPage } = await import("../certificate-documents-service");
+    const pagination = { page: 1, page_size: 25, total_count: 1, total_pages: 1 };
+    mockGet.mockResolvedValue({ data: [certificateApprovalRow()], meta: { pagination } });
+
+    const page = await fetchWaitingDocumentPage({ page: 1, category: "bonafide" });
+
+    expect(page.items).toEqual([certificateApprovalRow()]);
+    expect(mockGet).toHaveBeenCalledWith(
+      "/certificate-approvals",
+      expect.objectContaining({ query: { page: 1, category: "bonafide" } }),
+    );
+  });
+
+  it("reads and previews a waiting document through the queue", async () => {
+    const { fetchWaitingDocument, previewWaitingDocument } =
+      await import("../certificate-documents-service");
+    const waiting = certificateDocument({
+      status: "pending_approval",
+      approvals: [approvalStep()],
+    });
+    const pdf = new Blob(["%PDF"]);
+    mockGet.mockResolvedValue({ data: waiting });
+    mockDownloadBlob.mockResolvedValue(pdf);
+
+    await expect(fetchWaitingDocument(DOCUMENT_ID)).resolves.toEqual(waiting);
+    await expect(previewWaitingDocument(DOCUMENT_ID)).resolves.toBe(pdf);
+
+    expect(mockGet).toHaveBeenCalledWith(`/certificate-approvals/${DOCUMENT_ID}`);
+    expect(mockDownloadBlob).toHaveBeenCalledWith(`/certificate-approvals/${DOCUMENT_ID}:preview`);
+  });
+
+  it.each([
+    ["  Checked  ", { note: "Checked" }],
+    ["", {}],
+  ])("approves with the note %j", async (note, body) => {
+    const { approveDocument } = await import("../certificate-documents-service");
+    const approved = certificateDocument({ status: "approved" });
+    mockPost.mockResolvedValue({ data: approved });
+
+    await expect(approveDocument(DOCUMENT_ID, note)).resolves.toEqual(approved);
+    expect(mockPost).toHaveBeenCalledWith(`${DETAIL}:approve`, body);
+  });
+
+  it("rejects with the reason", async () => {
+    const { rejectDocument } = await import("../certificate-documents-service");
+    mockPost.mockResolvedValue({ data: certificateDocument({ status: "rejected" }) });
+
+    await rejectDocument(DOCUMENT_ID, "Wrong date of birth");
+
+    expect(mockPost).toHaveBeenCalledWith(`${DETAIL}:reject`, { reason: "Wrong date of birth" });
+  });
+
+  it.each([
+    ["Checked", { ids: [DOCUMENT_ID], note: "Checked" }],
+    ["", { ids: [DOCUMENT_ID] }],
+  ])("approves several under the note %j", async (note, body) => {
+    const { bulkApproveDocuments } = await import("../certificate-documents-service");
+    mockPost.mockResolvedValue({ data: { results: [bulkOutcome()] } });
+
+    await expect(bulkApproveDocuments([DOCUMENT_ID], note)).resolves.toEqual([bulkOutcome()]);
+    expect(mockPost).toHaveBeenCalledWith("/generated-documents:bulk-approve", body);
+  });
+
+  it("reads who a step may be given to, and gives it", async () => {
+    const { fetchEligibleApprovers, reassignDocument } =
+      await import("../certificate-documents-service");
+    const input = { assignee_user_id: "user-2", reason: "On leave" };
+    mockGet.mockResolvedValue({ data: [{ id: "user-2", name: "Omar Farooq" }] });
+    mockPost.mockResolvedValue({ data: certificateDocument({ status: "pending_approval" }) });
+
+    await expect(fetchEligibleApprovers(DOCUMENT_ID)).resolves.toEqual([
+      { id: "user-2", name: "Omar Farooq" },
+    ]);
+    await reassignDocument(DOCUMENT_ID, input);
+
+    expect(mockGet).toHaveBeenCalledWith(`${DETAIL}/eligible-approvers`);
+    expect(mockPost).toHaveBeenCalledWith(`${DETAIL}:reassign`, input);
   });
 });

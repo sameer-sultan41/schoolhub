@@ -7,8 +7,14 @@ import type { ApiSchemas } from "@schoolhub/api-client";
 export type CertificateDocument = ApiSchemas["GeneratedDocument"];
 /** A list row: a document without its printed values and its approval steps. */
 export type CertificateDocumentRow = ApiSchemas["GeneratedDocumentList"];
+/** A document waiting for the caller's decision, and which of its steps that is. */
+export type CertificateApprovalRow = ApiSchemas["CertificateApprovalQueue"];
 export type CertificateDocumentStatus = ApiSchemas["GeneratedDocumentStatusEnum"];
 export type CertificateApprovalStep = ApiSchemas["CertificateApproval"];
+
+/** Someone a document's current step may be given to. */
+export type CertificateEligibleApprover = ApiSchemas["EligibleApprover"];
+export type CertificateReassignInput = ApiSchemas["DocumentReassign"];
 
 /** One document's result in a bulk action; `code` and `message` say why it was not done. */
 export type CertificateBulkOutcome = ApiSchemas["DocumentBulkOutcome"];
