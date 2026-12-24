@@ -12,13 +12,15 @@ export function OrderTotals({ totals }: { totals: Totals }) {
   const rows = ["subtotal", "tax", "total"] as const;
 
   return (
-    <dl aria-label={t("title")} className="ms-auto max-w-xs space-y-1 text-sm">
-      {rows.map((row) => (
-        <div key={row} className="flex items-baseline justify-between gap-4">
-          <dt className="text-muted-foreground">{t(row)}</dt>
-          <dd className="font-medium tabular-nums">{formatMoney(locale, totals[row])}</dd>
-        </div>
-      ))}
-    </dl>
+    <div role="group" aria-label={t("title")} className="ms-auto max-w-xs text-sm">
+      <dl className="space-y-1">
+        {rows.map((row) => (
+          <div key={row} className="flex items-baseline justify-between gap-4">
+            <dt className="text-muted-foreground">{t(row)}</dt>
+            <dd className="font-medium tabular-nums">{formatMoney(locale, totals[row])}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }

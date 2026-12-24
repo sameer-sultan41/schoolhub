@@ -1,0 +1,368 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { PermissionKey } from "@schoolhub/types";
+
+import { refusal, submitTwice } from "@/features/inventory/assets/__tests__/assets-support";
+import { Services, type PurchaseOrderRecord } from "@/services";
+import {
+  CAMPUS_ID,
+  OTHER_CAMPUS_ID,
+} from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
+import {
+  ASSET_CATEGORY_ID,
+  assetLine,
+  EXPENSE_CATEGORY_ID,
+  ORDER_ID,
+  orderRecord,
+  STOCK_ITEM_ID,
+  stockLine,
+} from "@/services/modules/inventory/purchase-orders/__tests__/purchase-orders-fixtures";
+import {
+  SUPPLIER_ID,
+  supplierRecord,
+} from "@/services/modules/inventory/suppliers/__tests__/suppliers-fixtures";
+import { pick } from "@/test-fixtures/list-screen";
+import { renderWithClient, setUrl } from "@/test-utils";
+
+import { OrderFormDialog } from "../order-form-dialog";
+import { financeOff, lineOf, PURCHASER, stubOrderReads } from "./purchase-orders-support";
+
+jest.mock("next/navigation", () => {
+  const testUtils = jest.requireActual<{ createNavigationMock: () => unknown }>("@/test-utils");
+  return testUtils.createNavigationMock();
+});
+
+jest.mock("sonner", () => ({
+  toast: { success: jest.fn(), error: jest.fn(), warning: jest.fn() },
+}));
+
+jest.mock("@/services", () =>
+  jest
+    .requireActual<{ inventoryServicesMock: () => unknown }>(
+      "@/features/inventory/__tests__/inventory-services-mock",
+    )
+    .inventoryServicesMock(),
+);
+
+const orders = jest.mocked(Services.purchaseOrders);
+
+type User = ReturnType<typeof userEvent.setup>;
+
+async function renderForm(
+  record?: PurchaseOrderRecord,
+  permissions: PermissionKey[] = PURCHASER,
+  stub?: () => void,
+) {
+  const onOpenChange = jest.fn();
+  const onSaved = jest.fn();
+  stubOrderReads(permissions);
+  stub?.();
+  const form = (live?: PurchaseOrderRecord) => (
+    <OrderFormDialog record={live} onOpenChange={onOpenChange} onSaved={onSaved} />
+  );
+  const { rerender } = renderWithClient(form(record));
+  await screen.findByRole("combobox", { name: "Supplier" });
+  await screen.findByRole("combobox", { name: "Campus" });
+  return {
+    user: userEvent.setup(),
+    onOpenChange,
+    onSaved,
+    refetch: (live: PurchaseOrderRecord) => {
+      rerender(form(live));
+    },
+  };
+}
+
+const button = (name: string) => screen.getByRole("button", { name });
+const save = () => button("Save");
+const notes = () => screen.getByRole("textbox", { name: "Notes" });
+const totals = () => within(screen.getByRole("group", { name: "Totals" }));
+
+async function pickInLine(
+  user: User,
+  line: ReturnType<typeof lineOf>,
+  field: string,
+  option: string,
+) {
+  await user.click(await line.findByRole("combobox", { name: field }));
+  await user.click(await screen.findByRole("option", { name: option }));
+}
+
+async function pickSupplierAndCampus(user: User) {
+  await pick(user, "Supplier", "Paper World");
+  await pick(user, "Campus", "Main Campus");
+}
+
+/** Adds ten reams at 450.50 as line 1. */
+async function addPaper(user: User) {
+  await user.click(button("Add stock item"));
+  const line = lineOf(1, "stock item");
+  await pickInLine(user, line, "Stock item", "A4 paper (ream)");
+  await user.type(line.getByRole("textbox", { name: "Quantity" }), "10");
+  await user.type(line.getByRole("textbox", { name: "Unit price" }), "450.50");
+  return line;
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  setUrl("/inventory/purchase-orders");
+});
+
+describe("writing an order", () => {
+  it("line editor recomputes the displayed total and submits no total", async () => {
+    orders.createPurchaseOrder.mockResolvedValue(orderRecord());
+    const { user, onOpenChange, onSaved } = await renderForm();
+    await pickSupplierAndCampus(user);
+    const line = await addPaper(user);
+    await user.type(screen.getByRole("textbox", { name: "Tax" }), "95");
+
+    expect(line.getByText("Line total: 4,505.00")).toBeInTheDocument();
+    expect(totals().getByText("4,505.00")).toBeInTheDocument();
+    expect(totals().getByText("4,600.00")).toBeInTheDocument();
+
+    const quantity = line.getByRole("textbox", { name: "Quantity" });
+    await user.clear(quantity);
+    await user.type(quantity, "0.3");
+    expect(totals().getByText("135.15")).toBeInTheDocument();
+    expect(totals().getByText("230.15")).toBeInTheDocument();
+    await user.click(save());
+
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalledWith(orderRecord());
+    });
+    expect(orders.createPurchaseOrder.mock.calls).toEqual([
+      [
+        {
+          supplier_id: SUPPLIER_ID,
+          campus_id: CAMPUS_ID,
+          expense_category_id: null,
+          expected_date: null,
+          tax_amount: "95.00",
+          notes: "",
+          lines: [
+            {
+              item_type: "stock_item",
+              stock_item_id: STOCK_ITEM_ID,
+              quantity: "0.30",
+              unit_price: "450.50",
+            },
+          ],
+        },
+      ],
+    ]);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("asset lines accept whole numbers only", async () => {
+    orders.createPurchaseOrder.mockResolvedValue(orderRecord());
+    const { user } = await renderForm();
+    await pickSupplierAndCampus(user);
+    await user.click(button("Add asset"));
+    const line = lineOf(1, "asset");
+    await pickInLine(user, line, "Asset category", "Computers");
+    await user.type(line.getByRole("textbox", { name: "Description" }), "Dell Latitude");
+    await user.type(line.getByRole("textbox", { name: "Unit price" }), "150000");
+    const quantity = line.getByRole("textbox", { name: "Quantity" });
+    await user.type(quantity, "1.5");
+    await user.click(save());
+
+    expect(await line.findByText("Enter a whole number from 1 to 200.")).toBeInTheDocument();
+    expect(orders.createPurchaseOrder).not.toHaveBeenCalled();
+
+    await user.clear(quantity);
+    await user.type(quantity, "2");
+    await user.click(save());
+    await waitFor(() => {
+      expect(orders.createPurchaseOrder).toHaveBeenCalledWith(
+        expect.objectContaining({
+          lines: [
+            {
+              item_type: "asset",
+              asset_category_id: ASSET_CATEGORY_ID,
+              description: "Dell Latitude",
+              quantity: "2.00",
+              unit_price: "150000.00",
+            },
+          ],
+        }),
+      );
+    });
+  });
+
+  it("offers the campus's stock items only once a campus is chosen, each on one line", async () => {
+    const { user } = await renderForm();
+    expect(button("Add stock item")).toBeDisabled();
+    expect(screen.getByText("Choose a campus to add its stock items.")).toBeInTheDocument();
+    await pickSupplierAndCampus(user);
+    await addPaper(user);
+    expect(orders.fetchOrderableStockItems).toHaveBeenCalledWith(CAMPUS_ID);
+
+    await user.click(button("Add stock item"));
+    await user.click(await lineOf(2, "stock item").findByRole("combobox", { name: "Stock item" }));
+    expect(await screen.findByRole("option", { name: "Chalk (box)" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "A4 paper (ream)" })).not.toBeInTheDocument();
+  });
+
+  it("asks before a new campus clears the stock lines, and keeps the asset lines", async () => {
+    const { user } = await renderForm(orderRecord());
+    await pick(user, "Campus", "City Campus");
+    const question = within(await screen.findByRole("alertdialog"));
+    await user.click(question.getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole("combobox", { name: "Campus" })).toHaveTextContent("Main Campus");
+    expect(lineOf(1, "stock item").getByText("A4 paper (ream)")).toBeInTheDocument();
+
+    await pick(user, "Campus", "City Campus");
+    await user.click(await screen.findByRole("button", { name: "Change and remove lines" }));
+    await waitFor(() => {
+      expect(screen.getByRole("combobox", { name: "Campus" })).toHaveTextContent("City Campus");
+    });
+    expect(screen.queryByRole("group", { name: /stock item/ })).not.toBeInTheDocument();
+    expect(lineOf(1, "asset").getByRole("textbox", { name: "Description" })).toHaveValue(
+      "Dell Latitude",
+    );
+
+    orders.updatePurchaseOrder.mockResolvedValue(orderRecord());
+    await user.click(save());
+    await waitFor(() => {
+      expect(orders.updatePurchaseOrder).toHaveBeenCalledWith(ORDER_ID, {
+        campus_id: OTHER_CAMPUS_ID,
+        lines: [expect.objectContaining({ item_type: "asset" })],
+      });
+    });
+  });
+
+  it("removes a line", async () => {
+    const { user } = await renderForm(orderRecord());
+    await user.click(button("Remove line 1"));
+
+    expect(screen.queryByRole("group", { name: "Line 1: stock item" })).not.toBeInTheDocument();
+    expect(lineOf(1, "asset").getByText("Line total: 450,000.00")).toBeInTheDocument();
+  });
+
+  it("shows a refused line under its input, and any other refusal above the form", async () => {
+    const { user } = await renderForm(orderRecord());
+    orders.updatePurchaseOrder
+      .mockRejectedValueOnce(refusal("lines.1.quantity", "Order fewer."))
+      .mockRejectedValueOnce(refusal("lines.0.line_total", "This line is too large."))
+      .mockRejectedValueOnce(refusal("status", "Only a draft can be edited."));
+    await user.type(notes(), "Soon");
+    await user.click(save());
+    expect(await lineOf(2, "asset").findByText("Order fewer.")).toBeInTheDocument();
+
+    await user.click(save());
+    expect(await lineOf(1, "stock item").findByText("This line is too large.")).toBeInTheDocument();
+
+    await user.click(save());
+    expect(await screen.findByText("Only a draft can be edited.")).toBeInTheDocument();
+    expect(notes()).toHaveValue("Soon");
+  });
+
+  it("sends one request for a double submit", async () => {
+    orders.updatePurchaseOrder.mockReturnValue(new Promise(() => undefined));
+    const { user } = await renderForm(orderRecord());
+    await user.type(notes(), "Soon");
+    submitTwice(notes());
+
+    await waitFor(() => {
+      expect(orders.updatePurchaseOrder).toHaveBeenCalled();
+    });
+    expect(orders.updatePurchaseOrder).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("editing a draft", () => {
+  it("holds Save until something changes, then sends that alone", async () => {
+    orders.updatePurchaseOrder.mockResolvedValue(orderRecord());
+    const { user } = await renderForm(orderRecord());
+    expect(save()).toBeDisabled();
+    await user.type(notes(), "Soon");
+    await user.click(save());
+
+    await waitFor(() => {
+      expect(orders.updatePurchaseOrder).toHaveBeenCalledWith(ORDER_ID, { notes: "Soon" });
+    });
+  });
+
+  it("takes a refetched order while untouched, and keeps what was typed after", async () => {
+    const { user, refetch } = await renderForm(orderRecord());
+    refetch(orderRecord({ notes: "Written elsewhere" }));
+    await waitFor(() => {
+      expect(notes()).toHaveValue("Written elsewhere");
+    });
+
+    await user.type(notes(), ", then here");
+    refetch(orderRecord({ notes: "Changed again" }));
+    expect(notes()).toHaveValue("Written elsewhere, then here");
+  });
+
+  it("keeps the names of a supplier, an item and a category no list offers any more", async () => {
+    await renderForm(orderRecord(), PURCHASER, () => {
+      jest.mocked(Services.suppliers.fetchAllSuppliers).mockResolvedValue({
+        items: [supplierRecord({ id: "other", name: "Closed Co", status: "inactive" })],
+        isTruncated: true,
+      });
+      orders.fetchOrderableStockItems.mockResolvedValue({ items: [], isTruncated: true });
+      jest
+        .mocked(Services.assetCategories.fetchAssetCategories)
+        .mockResolvedValue({ items: [], isTruncated: false });
+    });
+
+    expect(screen.getByRole("combobox", { name: "Supplier" })).toHaveTextContent("Paper World");
+    expect(await lineOf(1, "stock item").findByText("A4 paper")).toBeInTheDocument();
+    expect(await lineOf(2, "asset").findByText("Computers")).toBeInTheDocument();
+    expect(
+      screen.getByText("Only the first 0 stock items of the campus are listed."),
+    ).toBeInTheDocument();
+  });
+
+  it("explains a stock list the viewer may not read, and keeps the line", async () => {
+    await renderForm(
+      orderRecord({ lines: [stockLine(), assetLine()] }),
+      PURCHASER.filter((key) => key !== "inventory.stock-item.view"),
+    );
+
+    expect(
+      await lineOf(1, "stock item").findByText("You do not have access to stock items."),
+    ).toBeInTheDocument();
+    expect(button("Add stock item")).toBeDisabled();
+    expect(orders.fetchOrderableStockItems).not.toHaveBeenCalled();
+  });
+});
+
+describe("the expense category", () => {
+  const WITH_FINANCE: PermissionKey[] = [...PURCHASER, "fees.expense.view"];
+
+  it("is chosen from finance's list and may be left out", async () => {
+    orders.updatePurchaseOrder.mockResolvedValue(orderRecord());
+    const { user } = await renderForm(orderRecord(), WITH_FINANCE);
+    await screen.findByRole("combobox", { name: "Expense category" });
+    await pick(user, "Expense category", "5100 Supplies");
+    await user.click(save());
+
+    await waitFor(() => {
+      expect(orders.updatePurchaseOrder).toHaveBeenCalledWith(ORDER_ID, {
+        expense_category_id: EXPENSE_CATEGORY_ID,
+      });
+    });
+  });
+
+  it("says why it cannot be chosen", async () => {
+    await renderForm(orderRecord());
+    expect(
+      await screen.findByText(/You do not have access to finance's expense categories/),
+    ).toBeInTheDocument();
+  });
+
+  it("is not asked for while finance is off", async () => {
+    await renderForm(orderRecord(), WITH_FINANCE, () => {
+      jest
+        .mocked(Services.expenseCategories.fetchExpenseCategoryOptions)
+        .mockRejectedValue(financeOff());
+    });
+    expect(await screen.findByText(/Fees and finance is off for your school/)).toBeInTheDocument();
+  });
+});
