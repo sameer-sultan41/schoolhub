@@ -35,6 +35,8 @@ class CaptchaResult:
 
 class CaptchaVerifier(Protocol):
     provider: str
+    # Whether `registry.require_captcha` claims the token for one idempotency key.
+    single_use_tokens: bool
 
     def verify(
         self, *, token: str, remote_ip: str | None, idempotency_key: uuid.UUID

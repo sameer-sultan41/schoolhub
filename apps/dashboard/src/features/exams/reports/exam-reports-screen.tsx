@@ -17,6 +17,7 @@ import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type ExamReportQuery } from "@/services";
 import {
+  EXAM_REPORT_INLINE_ROW_LIMIT,
   EXAM_REPORT_RESOURCE,
   EXAM_REPORTS_QUERY_MODULE,
 } from "@/services/modules/exam-reports/exam-reports-constant";
@@ -149,6 +150,7 @@ function ExamReports({ canPickExam, canExport }: { canPickExam: boolean; canExpo
             module={EXAM_REPORTS_QUERY_MODULE}
             jobId={report.data.jobId}
             filename={examReportFilename(applied, QUEUED_REPORT_FORMAT)}
+            rowLimit={EXAM_REPORT_INLINE_ROW_LIMIT}
             onRestart={() => {
               void report.refetch();
             }}

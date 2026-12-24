@@ -28,6 +28,20 @@ export function cursorPage<T>(items: T[], next: string | null = null): Page<T> {
   return { items, pagination: { next_cursor: next, previous_cursor: null, page_size: 20 } };
 }
 
+/** One page of a page-numbered list read (`PageNumberPagination`): `page` of `totalPages`. */
+export function numberedPage<T>(items: T[], { page = 1, totalPages = 1 } = {}): Page<T> {
+  const pageSize = 25;
+  return {
+    items,
+    pagination: {
+      page,
+      page_size: pageSize,
+      total_count: (totalPages - 1) * pageSize + items.length,
+      total_pages: totalPages,
+    },
+  };
+}
+
 /** Queries within the table row that shows `name`. */
 export function rowOf(name: string) {
   const row = screen.getByText(name).closest("tr");

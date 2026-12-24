@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl";
 import { ImpersonationBanner } from "@/components/impersonation-banner";
 import { LoadErrorCard } from "@/components/load-error-card";
 import { useSignOut } from "@/hooks/use-sign-out";
+import { MODULE_DISABLED_CODE } from "@/lib/constants";
 import { ApiError } from "@/services";
 import { useUnreadCount } from "@/features/portal/notifications/use-unread-count";
 import { usePortalSummary } from "@/features/portal/use-portal-summary";
@@ -16,9 +17,6 @@ import { ChildSwitcher } from "./child-switcher";
 import { PortalNav } from "./portal-nav";
 import { NO_PORTAL_MODULES, SUMMARY_FREE_PATHS } from "./portal-nav-items";
 import { useSelectedChild } from "./use-selected-child";
-
-/** The API's 403 code when the school has the portal module off (`core/api/exceptions.py`). */
-const MODULE_DISABLED_CODE = "module_disabled";
 
 /** The portal's chrome: a header with the child switcher and sign-out, the nav, and the page.
  * Kept apart from the staff `Shell`: no sidebar, and every tab comes from `summary.modules`. */

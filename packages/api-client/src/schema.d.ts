@@ -5509,6 +5509,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leave-balances/{id}/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A leave balance's manual adjustments, newest first
+         * @description The `:adjust` audit rows of one balance, found under the same scope as `:adjust`.
+         */
+        get: operations["leave_balances_adjustments_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leave-balances/{id}:adjust": {
         parameters: {
             query?: never;
@@ -5619,6 +5639,26 @@ export interface paths {
         head?: never;
         /** @description Full CRUD for a tenant-owned resource. */
         patch: operations["leave_policies_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/leave-policies/approver-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The roles an approval chain's role step may name
+         * @description Every role the chain validator accepts, by name, paged like every list.
+         */
+        get: operations["leave_policies_approver_roles_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/leave-requests": {
@@ -12720,6 +12760,12 @@ export interface components {
             /** @default  */
             seat_override_reason: string;
         };
+        /** @description A role a chain's `role` step may name (`GET /leave-policies/approver-roles`). */
+        ApproverRole: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+        };
         /** @description The body of `POST /question-banks/{id}:assemble-paper` (§16). */
         AssemblePaper: {
             title: string;
@@ -15670,6 +15716,8 @@ export interface components {
             readonly staff_id: string;
             readonly staff_name: string;
             /** Format: uuid */
+            readonly staff_user_id: string | null;
+            /** Format: uuid */
             readonly leave_type_id: string;
             readonly leave_type_name: string;
             /** Format: uuid */
@@ -15709,6 +15757,27 @@ export interface components {
             /** Format: decimal */
             delta: string;
             reason: string;
+        };
+        /** @description One `:adjust` of a balance, read from its audit row (before and after the change). */
+        LeaveBalanceAdjustment: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: uuid */
+            readonly actor_id: string | null;
+            readonly actor_name: string | null;
+            /** Format: decimal */
+            readonly delta: string | null;
+            readonly reason: string | null;
+            /** Format: decimal */
+            readonly adjustment_days_before: string | null;
+            /** Format: decimal */
+            readonly adjustment_days_after: string | null;
+            /** Format: decimal */
+            readonly entitled_days_before: string | null;
+            /** Format: decimal */
+            readonly entitled_days_after: string | null;
         };
         LeaveBalanceReportRow: {
             /** Format: uuid */
@@ -16832,6 +16901,17 @@ export interface components {
                 };
             };
         };
+        PaginatedApproverRoleList: {
+            data?: components["schemas"]["ApproverRole"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedAttendanceCorrectionList: {
             data?: components["schemas"]["AttendanceCorrection"][];
             meta?: {
@@ -17212,6 +17292,17 @@ export interface components {
         };
         PaginatedLeadList: {
             data?: components["schemas"]["Lead"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedLeaveBalanceAdjustmentList: {
+            data?: components["schemas"]["LeaveBalanceAdjustment"][];
             meta?: {
                 pagination?: {
                     page?: number;
@@ -21553,7 +21644,7 @@ export interface components {
          * @enum {string}
          */
         StaffLeaveBulkOutcomeEnum: "approved" | "pending" | "refused" | "not_found" | "failed";
-        /** @description The body of `:approve` and `:reject`: an optional note. */
+        /** @description The body of `:approve`: an optional note. */
         StaffLeaveDecision: {
             note?: string | null;
         };
@@ -21561,6 +21652,10 @@ export interface components {
             /** Format: uuid */
             assignee_user_id: string;
             reason: string;
+        };
+        /** @description The body of `:reject`: a note saying why (required, never blank). */
+        StaffLeaveReject: {
+            note: string;
         };
         /**
          * @description `*_name` fields for `users(id)` columns: first and last name, never the email.
@@ -21579,6 +21674,8 @@ export interface components {
             readonly employee_number: string;
             /** Format: uuid */
             readonly campus_id: string;
+            /** Format: uuid */
+            readonly subject_user_id: string | null;
             /**
              * Format: uuid
              * @description users(id); a guardian may submit for a student.
@@ -21651,6 +21748,8 @@ export interface components {
             readonly employee_number: string;
             /** Format: uuid */
             readonly campus_id: string;
+            /** Format: uuid */
+            readonly subject_user_id: string | null;
             /**
              * Format: uuid
              * @description users(id); a guardian may submit for a student.
@@ -30342,6 +30441,7 @@ export interface operations {
         parameters: {
             query?: {
                 leave_type?: string;
+                mine?: boolean;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description A page number within the paginated result set. */
@@ -30387,6 +30487,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LeaveBalance"];
+                };
+            };
+        };
+    };
+    leave_balances_adjustments_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedLeaveBalanceAdjustmentList"];
                 };
             };
         };
@@ -30543,6 +30669,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LeavePolicy"];
+                };
+            };
+        };
+    };
+    leave_policies_approver_roles_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedApproverRoleList"];
                 };
             };
         };
@@ -37534,6 +37684,7 @@ export interface operations {
                 date__gte?: string;
                 date__lte?: string;
                 leave_type?: string;
+                mine?: boolean;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description A page number within the paginated result set. */
@@ -37774,11 +37925,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["StaffLeaveDecision"];
-                "application/x-www-form-urlencoded": components["schemas"]["StaffLeaveDecision"];
-                "multipart/form-data": components["schemas"]["StaffLeaveDecision"];
+                "application/json": components["schemas"]["StaffLeaveReject"];
+                "application/x-www-form-urlencoded": components["schemas"]["StaffLeaveReject"];
+                "multipart/form-data": components["schemas"]["StaffLeaveReject"];
             };
         };
         responses: {

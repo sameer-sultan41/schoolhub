@@ -27,7 +27,6 @@ import {
 
 import {
   ResponsiveSheet,
-  ResponsiveSheetBody,
   ResponsiveSheetContent,
   ResponsiveSheetFooter,
   ResponsiveSheetTitle,
@@ -39,6 +38,7 @@ import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
 import { formatDate, statusMeta } from "@/services/modules/staff/staff-helper";
 import type { StaffRow } from "@/services/modules/staff/staff-type";
+import { StaffDetailTabs } from "./staff-detail-tabs";
 import { StaffInviteButton } from "./staff-invite-button";
 
 /** Row-click detail view: row summary fields render at once, the rest after fetchStaffById. */
@@ -249,85 +249,96 @@ export function StaffDetailSheet({ row, onOpenChange, onEdit, onDelete }: StaffD
             {/* flex-1 pins the footer to the bottom; overflow-y-auto scrolls long content.
                 Tighter gap/padding below md: the same field density reads as generously
                 spaced on a desktop side panel but wastes a mobile drawer's scarcer height. */}
-            <ResponsiveSheetBody className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-3 md:gap-6 md:px-6 md:py-5">
-              <FieldSection title={t("detail.contact")}>
-                <FieldRow
-                  icon={Mail}
-                  label={t("fields.email")}
-                  value={detail?.email}
-                  loading={isPending}
-                />
-                <FieldRow
-                  icon={Phone}
-                  label={t("fields.phone")}
-                  value={detail?.phone}
-                  loading={isPending}
-                />
-              </FieldSection>
+            <StaffDetailTabs
+              staffId={row.id}
+              detailsLabel={t("tabs.profile")}
+              tabsLabel={t("tabs.label")}
+              details={
+                <>
+                  <FieldSection title={t("detail.contact")}>
+                    <FieldRow
+                      icon={Mail}
+                      label={t("fields.email")}
+                      value={detail?.email}
+                      loading={isPending}
+                    />
+                    <FieldRow
+                      icon={Phone}
+                      label={t("fields.phone")}
+                      value={detail?.phone}
+                      loading={isPending}
+                    />
+                  </FieldSection>
 
-              {detail && <StaffInviteButton staff={detail} name={row.name} />}
+                  {detail && <StaffInviteButton staff={detail} name={row.name} />}
 
-              <FieldSection title={t("detail.employment")}>
-                <FieldRow
-                  icon={Briefcase}
-                  label={t("fields.employeeNumber")}
-                  value={detail?.employee_number}
-                  loading={isPending}
-                />
-                <FieldRow
-                  icon={Calendar}
-                  label={t("fields.joiningDate")}
-                  value={detail?.joining_date ? formatDate(detail.joining_date, locale) : undefined}
-                  loading={isPending}
-                />
-                <FieldRow
-                  icon={Briefcase}
-                  label={t("fields.employmentType")}
-                  value={
-                    detail?.employment_type ? humanizeSnakeCase(detail.employment_type) : undefined
-                  }
-                  loading={isPending}
-                />
-                <FieldRow
-                  icon={Fingerprint}
-                  label={t("fields.nationalId")}
-                  value={detail?.national_id}
-                  loading={isPending}
-                />
-              </FieldSection>
+                  <FieldSection title={t("detail.employment")}>
+                    <FieldRow
+                      icon={Briefcase}
+                      label={t("fields.employeeNumber")}
+                      value={detail?.employee_number}
+                      loading={isPending}
+                    />
+                    <FieldRow
+                      icon={Calendar}
+                      label={t("fields.joiningDate")}
+                      value={
+                        detail?.joining_date ? formatDate(detail.joining_date, locale) : undefined
+                      }
+                      loading={isPending}
+                    />
+                    <FieldRow
+                      icon={Briefcase}
+                      label={t("fields.employmentType")}
+                      value={
+                        detail?.employment_type
+                          ? humanizeSnakeCase(detail.employment_type)
+                          : undefined
+                      }
+                      loading={isPending}
+                    />
+                    <FieldRow
+                      icon={Fingerprint}
+                      label={t("fields.nationalId")}
+                      value={detail?.national_id}
+                      loading={isPending}
+                    />
+                  </FieldSection>
 
-              <FieldSection title={t("detail.personal")}>
-                <FieldRow
-                  icon={UserRound}
-                  label={t("fields.gender")}
-                  value={detail?.gender ? humanizeSnakeCase(detail.gender) : undefined}
-                  loading={isPending}
-                />
-                <FieldRow
-                  icon={Calendar}
-                  label={t("fields.dateOfBirth")}
-                  value={
-                    detail?.date_of_birth ? formatDate(detail.date_of_birth, locale) : undefined
-                  }
-                  loading={isPending}
-                />
-              </FieldSection>
+                  <FieldSection title={t("detail.personal")}>
+                    <FieldRow
+                      icon={UserRound}
+                      label={t("fields.gender")}
+                      value={detail?.gender ? humanizeSnakeCase(detail.gender) : undefined}
+                      loading={isPending}
+                    />
+                    <FieldRow
+                      icon={Calendar}
+                      label={t("fields.dateOfBirth")}
+                      value={
+                        detail?.date_of_birth ? formatDate(detail.date_of_birth, locale) : undefined
+                      }
+                      loading={isPending}
+                    />
+                  </FieldSection>
 
-              {detail?.public_bio && (
-                <div className="flex flex-col gap-1.5 rounded-lg bg-muted/40 p-4">
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {t("detail.bio")}
+                  {detail?.public_bio && (
+                    <div className="flex flex-col gap-1.5 rounded-lg bg-muted/40 p-4">
+                      <span className="text-xs font-medium text-muted-foreground">
+                        {t("detail.bio")}
+                      </span>
+                      <p className="text-sm text-foreground">{detail.public_bio}</p>
+                    </div>
+                  )}
+
+                  {isError && <p className="text-sm text-destructive">{t("detail.loadError")}</p>}
+
+                  <span className="text-xs text-muted-foreground">
+                    {t("detail.lastUpdated", { when: formatLastUpdated(row.updatedAt) })}
                   </span>
-                  <p className="text-sm text-foreground">{detail.public_bio}</p>
-                </div>
-              )}
-
-              {isError && <p className="text-sm text-destructive">{t("detail.loadError")}</p>}
-
-              <span className="text-xs text-muted-foreground">
-                {t("detail.lastUpdated", { when: formatLastUpdated(row.updatedAt) })}
-              </span>
-            </ResponsiveSheetBody>
+                </>
+              }
+            />
 
             {/* Gated on row so the footer can't stay clickable during Radix's close animation. */}
             <DetailFooter row={row} onEdit={onEdit} onDelete={onDelete} />

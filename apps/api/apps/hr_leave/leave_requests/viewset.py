@@ -45,6 +45,7 @@ from apps.hr_leave.leave_requests.serializers import (
     StaffLeaveBulkOutcomeSerializer,
     StaffLeaveDecisionSerializer,
     StaffLeaveReassignSerializer,
+    StaffLeaveRejectSerializer,
     StaffLeaveRequestCreateSerializer,
     StaffLeaveRequestDetailSerializer,
     StaffLeaveRequestSerializer,
@@ -193,7 +194,7 @@ class StaffLeaveRequestViewSet(
 
     @extend_schema(
         summary="Reject a staff leave request at its current step",
-        request=StaffLeaveDecisionSerializer,
+        request=StaffLeaveRejectSerializer,
         responses={200: StaffLeaveRequestSerializer},
     )
     def reject(self, request: Request, pk) -> Response:
@@ -201,7 +202,8 @@ class StaffLeaveRequestViewSet(
 
     def _decide(self, request: Request, pk, *, approve: bool) -> Response:
         leave_request = get_object_or_404(self.get_queryset(), pk=pk)
-        body = StaffLeaveDecisionSerializer(data=request.data)
+        serializer = StaffLeaveDecisionSerializer if approve else StaffLeaveRejectSerializer
+        body = serializer(data=request.data)
         body.is_valid(raise_exception=True)
         before = self.get_serializer(leave_request).data
         decided = services.decide_staff_leave(
