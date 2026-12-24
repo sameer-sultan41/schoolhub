@@ -111,7 +111,8 @@ export function templateToFormValues(
   };
 }
 
-/** The form after a starter is picked: its content, over the rules the user has already set. */
+/** The form after a starter is picked: its content, over the rules the user has already set. A rule
+ * that the last category fixed on was not set by the user, so it goes with that category. */
 export function applyStarter(
   values: CertificateTemplateFormValues,
   starter: CertificateTemplateStarter,
@@ -125,7 +126,8 @@ export function applyStarter(
     body_html: starter.body_html,
     ...layoutToFormValues(starter),
     one_per_session:
-      values.one_per_session || starter.category === CERTIFICATE_ONE_PER_SESSION_CATEGORY,
+      starter.category === CERTIFICATE_ONE_PER_SESSION_CATEGORY ||
+      (values.category !== CERTIFICATE_ONE_PER_SESSION_CATEGORY && values.one_per_session),
   };
 }
 

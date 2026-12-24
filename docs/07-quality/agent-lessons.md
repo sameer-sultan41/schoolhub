@@ -983,6 +983,21 @@
 - **Mistake.** The template editor filled its form once. A refetch brought a colleague's edit into the cache but not into the form, so the next save erased it and nothing told the user (certificates PR F review).
 - **Check.** Keep the `updated_at` the form was filled from. When a later one arrives, refill a form with nothing unsaved, and otherwise show a notice and let the user choose. Set the stored value from the user's own save, and compare with "later than", because an older read can arrive after the save. Test a clean form, a changed one and an own save.
 
+### L172. A limit on each part does not limit the whole
+
+- **Mistake.** Each table cell could span 50 columns at most, but a row could hold any number of cells, so one saved template could take gigabytes at preview (certificates PR A review).
+- **Check.** For untrusted input, name the resource the consumer allocates (rows times columns, pages, depth) and limit that. Test many small parts as well as one large one.
+
+### L173. A test helper sets only what the real flow sets
+
+- **Mistake.** The `leave()` helper gave a graduate an `end_date`, which a promotion run never did, so the test passed while no real graduate could get a transfer certificate (certificates PR B review).
+- **Check.** For each field a helper writes on another module's row, find the service that writes it in production. If there is none, the test hides a gap: fix the service and assert the field in its own test.
+
+### L174. Check who acts, not only whom they act on
+
+- **Mistake.** Reassigning a step refused a preparer as the new approver but let a preparer choose the approver (certificates PR C review).
+- **Check.** For each separation-of-duties rule, list every action that changes the outcome (decide, reassign, cancel, edit the chain) and test the barred person as the actor and as the target.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

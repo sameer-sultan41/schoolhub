@@ -151,6 +151,7 @@ def _csv(rows: list[dict]) -> bytes:
 
 def _xlsx(rows: list[dict], *, title: str) -> bytes:
     import openpyxl
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
     from openpyxl.styles import Font
     from openpyxl.utils import get_column_letter
 
@@ -176,8 +177,14 @@ def _xlsx(rows: list[dict], *, title: str) -> bytes:
     for row in rows:
         # openpyxl writes a string beginning `=` as a *formula*, so this is
         # not merely defence against the reader's spreadsheet — it is what
-        # stops us writing one ourselves.
-        sheet.append([spreadsheet_safe(_cell(row.get(header))) for header in headers])
+        # stops us writing one ourselves. Control characters go first: openpyxl refuses
+        # them, and one could hide a formula from the check.
+        sheet.append(
+            [
+                spreadsheet_safe(ILLEGAL_CHARACTERS_RE.sub("", _cell(row.get(header))))
+                for header in headers
+            ]
+        )
 
     for index, header in enumerate(headers, start=1):
         widest = max((len(_cell(row.get(header))) for row in rows), default=0)
