@@ -263,7 +263,7 @@ describe("request decisions", () => {
     expect(requests.rejectRequest).toHaveBeenLastCalledWith(REQUEST_ID, "Over budget");
   });
 
-  it("leaves a dialog opened since on screen when a rejection is answered late", async () => {
+  it("holds the dialog open until the rejection is answered", async () => {
     const answer = deferred<StockRequestRecord>();
     const user = renderScreen(APPROVER, requestRecord(), () => {
       requests.rejectRequest.mockReturnValue(answer.promise);
@@ -272,17 +272,16 @@ describe("request decisions", () => {
     await user.type(await screen.findByRole("textbox", { name: "Reason" }), "Over budget");
     await open(user, "Reject");
     await waitFor(() => {
-      expect(requests.rejectRequest).toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     });
-    await open(user, "Cancel");
-    await open(user, APPROVE);
-    await screen.findByRole("alertdialog");
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
     answer.resolve(requestRecord({ status: "rejected" }));
 
     await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith("Request rejected.");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
-    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(toast.success).toHaveBeenCalledWith("Request rejected.");
   });
 
   it("gives a keeper no decision", async () => {

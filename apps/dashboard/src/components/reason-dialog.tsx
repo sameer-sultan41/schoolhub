@@ -96,6 +96,8 @@ export function ReasonDialog({
     form,
     mutationFn: (values: ReasonValues) => action(values.reason.trim(), idempotencyKey.current()),
     knownFields,
+    // Offline it fails at once: a waiting write would hold the dialog open with no way out.
+    networkMode: "always",
     onSuccess: () => {
       invalidate();
       onDone?.();
