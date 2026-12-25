@@ -34,6 +34,8 @@ export const ASSIGNMENTS_URL_FILTERS = {
 /** The oldest request first, and how many more each "Show more" reads. */
 export const REQUESTS_ORDERING = "created_at";
 export const REQUESTS_PAGE_SIZE = 25;
+/** The API's largest page. Deciding the oldest brings in the rest. */
+export const REQUESTS_MAX_SHOWN = 100;
 
 /** `BULK_ASSIGN_MAX`, also the students list's largest page. */
 export const BULK_ASSIGN_MAX = 100;
