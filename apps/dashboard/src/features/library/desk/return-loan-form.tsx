@@ -37,7 +37,7 @@ import { LIBRARY_QUERY_MODULE } from "@/services/shared/library";
 export interface ReturnLoanFormProps {
   loan: BookIssueRecord;
   onReturned: (loan: BookIssueRecord) => void;
-  /** Called once a return was sent, whatever came back: the loan may have ended. */
+  /** Called as a return is sent, before any answer: from then on the loan may have ended. */
   onSent: () => void;
   onCancel: () => void;
 }
@@ -64,13 +64,10 @@ export function ReturnLoanForm({ loan, onReturned, onSent, onCancel }: ReturnLoa
     form,
     mutationFn: async (values: ReturnFormValues) => {
       const condition = toReturnCondition(values.condition);
-      try {
-        return await send(JSON.stringify([loan.id, condition]), (key) =>
-          Services.bookIssues.returnLoan(loan.id, condition, key),
-        );
-      } finally {
-        onSent();
-      }
+      onSent();
+      return send(JSON.stringify([loan.id, condition]), (key) =>
+        Services.bookIssues.returnLoan(loan.id, condition, key),
+      );
     },
     knownFields: RETURN_ERROR_FIELDS,
     onSuccess: (returned) => {

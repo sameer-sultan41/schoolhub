@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef } from "react";
 import { useTranslations } from "next-intl";
 import { EmptyState, Skeleton } from "@schoolhub/ui";
 import { ScanBarcode } from "lucide-react";
@@ -19,7 +19,7 @@ export function DeskSection() {
   const tCommon = useTranslations("common");
   const { isError, refetch } = useCurrentUser();
   const { isLoaded, canIssueAtDesk, canReturnAtDesk } = useCirculationPermissions();
-  const [returnsSent, setReturnsSent] = useState(0);
+  const returnsSentRef = useRef(0);
 
   function content() {
     if (!isLoaded) {
@@ -51,12 +51,12 @@ export function DeskSection() {
     }
     return (
       <div className="grid items-start gap-5 lg:grid-cols-2">
-        {canIssueAtDesk && <IssueCard returnsSent={returnsSent} />}
+        {canIssueAtDesk && <IssueCard returnsSentRef={returnsSentRef} />}
         {canReturnAtDesk && (
           <ReturnCard
             focusOnLoad={!canIssueAtDesk}
             onSent={() => {
-              setReturnsSent((count) => count + 1);
+              returnsSentRef.current += 1;
             }}
           />
         )}

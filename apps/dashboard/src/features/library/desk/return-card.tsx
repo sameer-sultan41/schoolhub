@@ -20,7 +20,7 @@ import { ReturnScanForm } from "./return-scan-form";
 export interface ReturnCardProps {
   /** The box takes the focus as the page opens: only when there is no issue box to take it. */
   focusOnLoad: boolean;
-  /** Called once a return was sent, whatever came back. */
+  /** Called as a return is sent, before any answer. */
   onSent: () => void;
 }
 

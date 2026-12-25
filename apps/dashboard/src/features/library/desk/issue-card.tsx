@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader, CardHeading, CardTitle } from "@schoolhub/ui";
 
@@ -19,11 +19,11 @@ import { MemberScanForm } from "./member-scan-form";
 
 export interface IssueCardProps {
   /** How many returns were sent from the card beside this one. */
-  returnsSent: number;
+  returnsSentRef: RefObject<number>;
 }
 
 /** Issue: scan the member once, then each of their books. The member stays until "Next member". */
-export function IssueCard({ returnsSent }: IssueCardProps) {
+export function IssueCard({ returnsSentRef }: IssueCardProps) {
   const t = useTranslations("library");
   const locale = useLocale();
   const [member, setMember] = useState<LibraryMemberRecord | null>(null);
@@ -57,7 +57,7 @@ export function IssueCard({ returnsSent }: IssueCardProps) {
           ) : (
             <IssueCopyForm
               member={member}
-              returnsSent={returnsSent}
+              returnsSentRef={returnsSentRef}
               onIssued={setLastLoan}
               onNextMember={() => {
                 setMember(null);

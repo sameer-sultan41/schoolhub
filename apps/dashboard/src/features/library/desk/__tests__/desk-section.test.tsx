@@ -6,7 +6,7 @@ import {
   stubCirculationReads,
 } from "@/features/library/__tests__/library-test-support";
 import { renderSection } from "@/features/library/__tests__/library-section-render";
-import { Services, type BookIssueRecord } from "@/services";
+import { Services, type BookCopyRecord, type BookIssueRecord } from "@/services";
 import {
   conflictError,
   COPY_ID,
@@ -217,6 +217,55 @@ describe("lending desk: issue", () => {
     const [first, second] = issueCalls();
     expect(second?.slice(0, 2)).toEqual(first?.slice(0, 2));
     expect(second?.[2]).not.toBe(first?.[2]);
+  });
+
+  describe("while the copy's return is unanswered", () => {
+    /** An unanswered issue, then the return of its copy ready to send; it is never answered. */
+    async function readyReturn() {
+      mocked(loans.returnLoan).mockReturnValue(new Promise(() => undefined));
+      mocked(loans.issueCopy).mockRejectedValueOnce(networkError());
+      const user = await scanMember();
+      await user.type(issueCopyBox(), "ACC-000001{Enter}");
+      await half("Issue").findByText(/could not reach the server/);
+      await user.type(returnCopyBox(), "ACC-000001{Enter}");
+      await user.click(await half("Return").findByRole("radio", { name: "Good" }));
+      return user;
+    }
+
+    async function sendReturn(user: Awaited<ReturnType<typeof readyReturn>>) {
+      await user.click(half("Return").getByRole("button", { name: "Return book" }));
+      await waitFor(() => {
+        expect(loans.returnLoan).toHaveBeenCalledTimes(1);
+      });
+    }
+
+    it("issuing it again takes a new key", async () => {
+      const user = await readyReturn();
+      await sendReturn(user);
+
+      await user.click(half("Issue").getByRole("button", { name: "Issue" }));
+      await screen.findByText(/^Issued ACC-000001/);
+
+      expect(issueCalls()[1]?.[2]).not.toBe(issueCalls()[0]?.[2]);
+    });
+
+    it("an issue still looking the copy up takes a new key too", async () => {
+      const user = await readyReturn();
+      let answerLookup: (copy: BookCopyRecord) => void = () => undefined;
+      mocked(Services.bookCopies.findCopyByCode).mockReturnValueOnce(
+        new Promise((resolve) => {
+          answerLookup = resolve;
+        }),
+      );
+      await user.click(half("Issue").getByRole("button", { name: "Issue" }));
+      await sendReturn(user);
+      expect(loans.issueCopy).toHaveBeenCalledTimes(1);
+
+      answerLookup(copyRecord());
+      await screen.findByText(/^Issued ACC-000001/);
+
+      expect(issueCalls()[1]?.[2]).not.toBe(issueCalls()[0]?.[2]);
+    });
   });
 
   it("reads out the member it found, with their status", async () => {
