@@ -8,7 +8,13 @@ import {
   calendarDays,
   type LeaveRequestRecord,
 } from "./attendance-approvals-store";
-import { colonAction, leaveAttachmentDownload } from "./attendance-mock-utils";
+import {
+  colonAction,
+  fieldError,
+  leaveAttachmentDownload,
+  REQUIRED,
+  stepLevel,
+} from "./attendance-mock-utils";
 import { refusal } from "./attendance-register";
 
 export { leaveAttachmentUrl } from "./attendance-mock-utils";
@@ -55,8 +61,9 @@ function autoMarkedDays(request: LeaveRequestRecord): number {
  * service's rules in the service's order with its sentences (L5):
  * - a correction: already decided (409), the caller's own request, then a staff correction
  *   about the caller (both 422 on `reviewed_by`);
- * - a leave step: already decided (409), the caller submitted it (422 on `approver_id`), no
- *   pending step (409), the caller decided an earlier level (422), then level 2 needs a campus or
+ * - a leave step: no `level` in the body (400), already decided (409), a `level` the request
+ *   has moved past (409, ADR-0051), the caller submitted it (422 on `approver_id`), no pending
+ *   step (409), the caller decided an earlier level (422), then level 2 needs a campus or
  *   school-wide scope (422).
  *
  * Lists are cursor paged (`cursorPageOf`): a cursor the stub did not issue is a 404 "Invalid
@@ -154,9 +161,15 @@ export function attendanceApprovalsModule(store: AttendanceApprovalsStore): Mock
       if (!holds("attendance.leave-request.approve")) return forbidden();
       const leave = store.leaveRequest(id);
       if (!leave) return fail(404, "Not found.");
+      const body = (request.json() as { level?: unknown; note?: string } | null) ?? {};
+      const level = stepLevel(body.level);
+      if (level === null) return fieldError("level", REQUIRED);
 
       if (leave.status !== "pending") {
         return fail(409, APPROVAL_MESSAGES.leaveDecided(leave.status));
+      }
+      if (leave.current_approval_level !== level) {
+        return fail(409, APPROVAL_MESSAGES.moved(leave.current_approval_level));
       }
       if (leave.submitted_by === store.user.id) {
         return refusal("approver_id", APPROVAL_MESSAGES.ownLeave);
@@ -170,7 +183,6 @@ export function attendanceApprovalsModule(store: AttendanceApprovalsStore): Mock
         return refusal("approver_id", APPROVAL_MESSAGES.escalationScope);
       }
 
-      const body = (request.json() as { note?: string } | null) ?? {};
       const now = new Date().toISOString();
       step.decision = action === "approve" ? "approved" : "rejected";
       step.approver_id = store.user.id;
