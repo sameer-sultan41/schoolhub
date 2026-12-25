@@ -4,16 +4,21 @@ from __future__ import annotations
 
 import uuid
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
 from apps.transport.models import AssignmentStatus, Route
 from apps.transport.tasks import send_delay_notices
 from apps.transport.tests.assignment_base import DAY
 from apps.transport.tests.factories import UserFactory, authenticate, grant
-from apps.transport.tests.route_base import ROUTES, VIEW
+from apps.transport.tests.route_base import ROUTES, VIEW, locked_tables
 from apps.transport.tests.test_notifications import NoticeTestCase
 from core.audit.models import AuditLog
+from core.idempotency.models import IdempotencyRecord
 from core.notifications.models import Notification
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
+from core.tenancy.models import TenantSettings
 
 ALERT = "transport.trip-alert"
 REPORT = "transport.trip-alert.create"
@@ -73,6 +78,38 @@ class DelayTests(NoticeTestCase):
         self.assertEqual(self.told(ALERT), [self.parent.pk])
         self.send(self.report)
         self.assertEqual(self.told(ALERT), [self.parent.pk] * 2)
+
+    def test_two_requests_with_one_key_at_once_tell_families_once(self) -> None:
+        """The second one ran before the first had stored its answer."""
+        self.ride(self.child)
+        key = str(uuid.uuid4())
+
+        self.send(lambda: self.report(key=key))
+        with tenant_context(self.tenant.id):
+            IdempotencyRecord.objects.all().delete()
+        self.send(lambda: self.report(key=key))
+
+        self.assertEqual(self.told(ALERT), [self.parent.pk])
+
+    def test_a_delivery_waits_for_another_of_the_same_report(self) -> None:
+        self.ride(self.child)
+
+        with CaptureQueriesContext(connection) as captured:
+            self.send(self.report)
+
+        self.assertIn("routes", locked_tables(captured))
+
+    def test_a_delay_is_reported_on_a_day_off_too(self) -> None:
+        self.ride(self.child)
+        holiday = {"start_date": self.today.isoformat()}
+        with tenant_context(self.tenant.id):
+            TenantSettings.objects.update_or_create(
+                tenant=self.tenant, defaults={"academic": {"holidays": [holiday]}}
+            )
+
+        self.send(self.report)
+
+        self.assertEqual(self.told(ALERT), [self.parent.pk])
 
     def test_a_repeated_delivery_tells_nobody_twice(self) -> None:
         self.ride(self.child)
