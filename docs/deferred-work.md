@@ -1273,12 +1273,6 @@ either this file or `project-status.md`.
   (`_notify_decision`, `_notify_cancelled` and the assignment one), duplicated table markup between
   the queue and My timetable, `today` captured once in the substitutions table so it goes stale
   past midnight, and the propose fields' repeated placeholder ternaries. None changes behaviour.
-- **The week grid's columns are Monday to Friday, with no way to start a Saturday.** A weekend
-  column appears only once a cell already sits on it (`visibleWeekdays`,
-  `DEFAULT_VISIBLE_WEEKDAYS`), so a six-day school can never place its first Saturday period
-  from the grid, though the API accepts any weekday and a period's `weekdays` can name one.
-  Deriving the columns needs the tenant's working days, which the dashboard doesn't read yet
-  (the settings screen is not built); showing every day a period runs on is the interim.
 - **The grid shows no weekly-target indicator.** `weekly_periods` on the curriculum and on an
   allocation is not checked by the conflict engine, and the grid doesn't count placed periods
   against it either; a "Mathematics 4 of 5" strip is a client-side follow-up.
