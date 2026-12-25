@@ -8,6 +8,7 @@ import { Ban, Check, PackageCheck, PackageMinus, Pencil, Send, Truck, X } from "
 import { ReasonDialog } from "@/features/fees/shared/reason-dialog";
 import { PortalDownloadButton } from "@/features/portal/portal-download-button";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { saveBlob } from "@/lib/helpers";
 import { hasPermission } from "@/lib/permissions";
 import { Services, type PurchaseOrderRecord } from "@/services";
@@ -20,6 +21,7 @@ import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 import { isOrderStep, OrderStepDialog, type OrderStep } from "./order-step-dialog";
 import { OrderFormDialog } from "./order-form-dialog";
 import { ReceiveOrderDialog } from "./receive-order-dialog";
+import { useReceiveOutcome } from "./use-receive-outcome";
 
 /** The actions that ask for a note or a reason, and what each sends. */
 const REASON_ACTIONS = {
@@ -38,6 +40,8 @@ export function OrderActions({ order }: { order: PurchaseOrderRecord }) {
   const tCommon = useTranslations("common");
   const { data: user } = useCurrentUser();
   const [dialog, setDialog] = useState<OpenDialog>(null);
+  const receiveOutcome = useReceiveOutcome(order.id);
+  const invalidateInventory = useInvalidateModule(INVENTORY_QUERY_MODULE);
 
   const canUpdate = hasPermission(user, "inventory.purchase-order.update");
   const canReceive = hasPermission(user, "inventory.purchase-order.receive");
@@ -116,7 +120,9 @@ export function OrderActions({ order }: { order: PurchaseOrderRecord }) {
         </Button>
       )}
       {dialog === "edit" && <OrderFormDialog onOpenChange={onOpenChange} record={order} />}
-      {dialog === "receive" && <ReceiveOrderDialog order={order} onOpenChange={onOpenChange} />}
+      {dialog === "receive" && (
+        <ReceiveOrderDialog order={order} outcome={receiveOutcome} onOpenChange={onOpenChange} />
+      )}
       {isOrderStep(dialog) && (
         <OrderStepDialog key={dialog} step={dialog} order={order} onOpenChange={onOpenChange} />
       )}
@@ -131,6 +137,7 @@ export function OrderActions({ order }: { order: PurchaseOrderRecord }) {
           submitLabel={t(`${reasonAction}.submit`)}
           doneMessage={t(`${reasonAction}.done`, { number })}
           queryModule={INVENTORY_QUERY_MODULE}
+          onError={invalidateInventory}
           action={(reason) => REASON_ACTIONS[reasonAction](order.id, reason)}
           knownFields={REASON_FIELDS}
         />

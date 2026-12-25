@@ -7846,7 +7846,8 @@
         "notes": "Notes",
         "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",
         "assetQuantityInvalid": "Enter a whole number from 1 to {max}.",
-        "listedTwice": "This item is already on another line."
+        "listedTwice": "This item is already on another line.",
+        "outcomeUnknown": "The answer did not arrive, so the order may already be saved. Check the list of orders before you save again."
       },
       "lines": {
         "title": "Lines",
@@ -7911,7 +7912,8 @@
         "ownOrder": "You wrote or submitted this order, so somebody else has to decide on it.",
         "canceled": "This order was canceled.",
         "closedShort": "This order was closed before everything arrived.",
-        "reasonGiven": "Reason: {reason}"
+        "reasonGiven": "Reason: {reason}",
+        "notRefreshed": "The order could not be read again, so this page may be out of date."
       },
       "submit": {
         "title": "Submit {number} for approval?",
@@ -7970,7 +7972,16 @@
         "nothingReceived": "Enter a quantity on at least one line.",
         "tooManyAssets": "One receipt registers at most {max} assets. Receive the rest in another receipt.",
         "submit": "Receive",
-        "done": "Delivery recorded for {number}."
+        "done": "Delivery recorded for {number}.",
+        "outcome": {
+          "unanswered": "The delivery sent before has not been answered yet. Wait for it before you send another.",
+          "retry": "The answer did not arrive, so this delivery may already be recorded. You can send it again as it is: it is recorded only once.",
+          "checking": "Reading the order again before another delivery can be sent.",
+          "checkFailed": "The order could not be read again, so what is still owed may be out of date. No delivery can be sent until it is read.",
+          "recorded": "Goods were received on this order since you sent the delivery, so it was probably recorded. Close this form and check Deliveries. To record another delivery, open the form again.",
+          "unsure": "An earlier delivery was sent and its answer did not arrive. Check Deliveries before you send another.",
+          "checkAgain": "Check again"
+        }
       },
       "receipts": {
         "title": "Deliveries",
@@ -8031,14 +8042,16 @@
           "noteRequired": "Say why the bills exceed the value of the received goods.",
           "netInvalid": "Enter an amount above 0, with up to 2 decimals.",
           "locked": "Finance already has this invoice, so only the note can change.",
-          "ended": "Finance rejected or reversed this expense. Correct the invoice, save it, then send it to finance again."
+          "ended": "Finance rejected or reversed this expense. Correct the invoice, save it, then send it to finance again.",
+          "outcomeUnknown": "The answer did not arrive, so the invoice may already be recorded. Saving again looks for it first."
         },
         "sendDialog": {
           "title": "Send invoice {number} to finance?",
           "intro": "Finance gets a new expense of {total} to approve.",
           "submit": "Send to finance",
           "done": "Invoice {number} sent to finance."
-        }
+        },
+        "found": "Invoice {number} was already recorded. Check its details in the list."
       }
     }
   },

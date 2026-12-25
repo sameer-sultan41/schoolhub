@@ -60,6 +60,11 @@ export function financeOff() {
   });
 }
 
+/** A request that got no answer: the server may have done what it asked. */
+export function lostAnswer() {
+  return new ApiError({ code: "network_error", message: "", status: 0, url: "/purchase-orders" });
+}
+
 /** Signs in with `permissions` and answers every read the purchase order screens make. */
 export function stubOrderReads(permissions: PermissionKey[]) {
   const services = jest.mocked(Services);

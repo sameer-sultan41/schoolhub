@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocale, useTranslations } from "next-intl";
 import { useForm, useWatch } from "react-hook-form";
@@ -11,7 +11,6 @@ import { FormTextField } from "@/components/form-text-field";
 import { useDefaultDate } from "@/features/inventory/shared/use-default-date";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
-import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { useSchoolToday } from "@/hooks/use-school-today";
 import { formatDecimal } from "@/lib/format-decimal";
 import { Services, type PurchaseOrderRecord } from "@/services";
@@ -31,11 +30,14 @@ import {
   createReceiveFormSchema,
   type ReceiveFormValues,
 } from "@/services/modules/inventory/purchase-orders/purchase-orders.schema";
-import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
+import { canSendDelivery, receiveNote, ReceiveOutcomeNote } from "./receive-outcome-note";
+import type { ReceiveOutcome } from "./use-receive-outcome";
 
 export interface ReceiveOrderDialogProps {
   /** The live order: a delivery recorded elsewhere lowers what an untouched form offers. */
   order: PurchaseOrderRecord;
+  /** From `useReceiveOutcome`, held by the page: it outlives this dialog. */
+  outcome: ReceiveOutcome;
   onOpenChange: (open: boolean) => void;
 }
 
@@ -45,12 +47,11 @@ export interface ReceiveOrderDialogProps {
  * Mounting contract: the caller mounts this only while it is open, so every open is one intent
  * with its own idempotency key.
  */
-export function ReceiveOrderDialog({ order, onOpenChange }: ReceiveOrderDialogProps) {
+export function ReceiveOrderDialog({ order, outcome, onOpenChange }: ReceiveOrderDialogProps) {
   const t = useTranslations("inventory");
   const tCommon = useTranslations("common");
   const locale = useLocale();
   const today = useSchoolToday();
-  const invalidateInventory = useInvalidateModule(INVENTORY_QUERY_MODULE);
 
   const schema = useMemo(
     () =>
@@ -88,15 +89,27 @@ export function ReceiveOrderDialog({ order, onOpenChange }: ReceiveOrderDialogPr
   useDefaultDate(form, "received_on", today);
   const idempotencyKey = useIdempotencyKey(form);
   const rows = useWatch({ control: form.control, name: "lines" });
+  const [isRetry, setIsRetry] = useState(false);
+  useEffect(() => {
+    const subscription = form.watch(() => {
+      setIsRetry(false);
+    });
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [form]);
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: async (values: ReceiveFormValues) => {
+      const key = idempotencyKey.current();
+      setIsRetry(true);
+      outcome.markSent(key);
       try {
         return await Services.purchaseOrders.receivePurchaseOrder(
           order.id,
           buildReceiveInput(values),
-          idempotencyKey.current(),
+          key,
         );
       } catch (error) {
         throw withReceiveLineErrors(error, values);
@@ -105,20 +118,31 @@ export function ReceiveOrderDialog({ order, onOpenChange }: ReceiveOrderDialogPr
     knownFields: () => receiveErrorFields(getValues()),
     onSuccess: () => {
       idempotencyKey.clear();
-      invalidateInventory();
+      outcome.markRecorded();
       toast.success(t("purchaseOrders.receive.done", { number: order.po_no }));
       onOpenChange(false);
     },
-    // The delivery may have been recorded although the answer was lost.
-    onError: invalidateInventory,
+    onError: outcome.markFailed,
     fallbackMessage: tCommon("submitFailed"),
   });
 
   function handleOpenChange(open: boolean) {
     // The next open is a new intent with a new key, so it must start from what is owed now.
-    if (!open && wasTried) invalidateInventory();
+    if (!open && wasTried) void outcome.readOrder();
     onOpenChange(open);
   }
+
+  const lineOf = (row: ReceiveFormValues["lines"][number]) =>
+    order.lines.find((line) => line.id === row.line_id);
+  const hasMoved = rows.some((row) => {
+    const line = lineOf(row);
+    return line !== undefined && remainingQuantity(line) !== row.remaining;
+  });
+  const note = receiveNote(outcome, {
+    isRetry: isRetry && outcome.canRetry,
+    isPending,
+    hasMoved,
+  });
 
   return (
     <FormDialogLayout
@@ -132,7 +156,16 @@ export function ReceiveOrderDialog({ order, onOpenChange }: ReceiveOrderDialogPr
       isPending={isPending}
       submittingLabel={tCommon("saving")}
       submitLabel={t("purchaseOrders.receive.submit")}
+      submitDisabled={!canSendDelivery(note)}
     >
+      {note && (
+        <ReceiveOutcomeNote
+          note={note}
+          onCheck={() => {
+            void outcome.readOrder();
+          }}
+        />
+      )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormTextField
           form={form}
@@ -149,7 +182,7 @@ export function ReceiveOrderDialog({ order, onOpenChange }: ReceiveOrderDialogPr
       </div>
       <h3 className="text-sm font-medium">{t("purchaseOrders.receive.lines")}</h3>
       {rows.map((row, index) => {
-        const line = order.lines.find((item) => item.id === row.line_id);
+        const line = lineOf(row);
         // The live figure, so a retry after a lost answer shows whether the delivery was recorded.
         const quantity = formatDecimal(locale, line ? remainingQuantity(line) : row.remaining);
         return (

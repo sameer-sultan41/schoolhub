@@ -1,0 +1,72 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+
+import { isOutcomeUnknown } from "@/features/inventory/shared/is-outcome-unknown";
+import { useInvalidateModule } from "@/hooks/use-invalidate-module";
+import { queryKeys } from "@/lib/query-client";
+import { ApiError, Services } from "@/services";
+import { PURCHASE_ORDERS_RESOURCE } from "@/services/modules/inventory/purchase-orders/purchase-orders-constant";
+import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
+
+/**
+ * What is known of the deliveries sent from one order's page. It lives above the receive dialog, so
+ * that closing the dialog does not forget a delivery whose answer was lost: until the order was
+ * read again, no other delivery may be sent, or the same goods could be recorded twice.
+ */
+export function useReceiveOutcome(orderId: string) {
+  const queryClient = useQueryClient();
+  const invalidateInventory = useInvalidateModule(INVENTORY_QUERY_MODULE);
+  const [attempt, setAttempt] = useState<"settled" | "pending" | "unknown">("settled");
+  const [orderRead, setOrderRead] = useState<"current" | "reading" | "failed">("current");
+  /** Whether the last attempt is one of those that may have been recorded. */
+  const [canRetry, setCanRetry] = useState(false);
+  const sentKey = useRef("");
+  /** The latest read of the order; an earlier one that ends later says nothing. */
+  const lastRead = useRef(0);
+  /** The idempotency keys of the attempts that may have been recorded. */
+  const unknownKeys = useRef(new Set<string>());
+
+  /** Refreshes the inventory, and says whether the order itself could be read. */
+  const readOrder = async () => {
+    lastRead.current += 1;
+    const read = lastRead.current;
+    setOrderRead("reading");
+    invalidateInventory();
+    try {
+      await queryClient.fetchQuery({
+        queryKey: queryKeys.detail(INVENTORY_QUERY_MODULE, PURCHASE_ORDERS_RESOURCE, orderId),
+        queryFn: () => Services.purchaseOrders.fetchPurchaseOrder(orderId),
+      });
+      if (read === lastRead.current) setOrderRead("current");
+    } catch {
+      if (read === lastRead.current) setOrderRead("failed");
+    }
+  };
+
+  const markSent = (key: string) => {
+    sentKey.current = key;
+    setAttempt("pending");
+  };
+  const markRecorded = () => {
+    unknownKeys.current.clear();
+    setAttempt("settled");
+    void readOrder();
+  };
+  const markFailed = (error: unknown) => {
+    if (isOutcomeUnknown(error)) {
+      unknownKeys.current.add(sentKey.current);
+    } else if (error instanceof ApiError && error.isValidation) {
+      // A key that was recorded is answered with its receipt, so a refusal means it was not.
+      unknownKeys.current.delete(sentKey.current);
+    }
+    setCanRetry(unknownKeys.current.has(sentKey.current));
+    setAttempt(unknownKeys.current.size > 0 ? "unknown" : "settled");
+    void readOrder();
+  };
+
+  return { attempt, canRetry, orderRead, readOrder, markSent, markRecorded, markFailed };
+}
+
+export type ReceiveOutcome = ReturnType<typeof useReceiveOutcome>;

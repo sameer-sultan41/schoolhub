@@ -20,6 +20,7 @@ import {
 import { renderWithClient, setUrl } from "@/test-utils";
 
 import { ReceiveOrderDialog } from "../receive-order-dialog";
+import { useReceiveOutcome } from "../use-receive-outcome";
 import { PURCHASER, stubOrderReads } from "./purchase-orders-support";
 
 jest.mock("next/navigation", () => {
@@ -48,11 +49,23 @@ const PARTLY = orderRecord({
   lines: [stockLine({ received_quantity: "8.00" }), assetLine()],
 });
 
+/** The dialog as the order page mounts it, over the page's own `useReceiveOutcome`. */
+function LiveDialog({
+  order,
+  onOpenChange,
+}: {
+  order: PurchaseOrderRecord;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const outcome = useReceiveOutcome(order.id);
+  return <ReceiveOrderDialog order={order} outcome={outcome} onOpenChange={onOpenChange} />;
+}
+
 async function renderReceive(order: PurchaseOrderRecord = PARTLY) {
   const onOpenChange = jest.fn();
   stubOrderReads(PURCHASER);
   const dialog = (live: PurchaseOrderRecord) => (
-    <ReceiveOrderDialog order={live} onOpenChange={onOpenChange} />
+    <LiveDialog order={live} onOpenChange={onOpenChange} />
   );
   const { rerender, queryClient } = renderWithClient(dialog(order));
   const invalidate = jest.spyOn(queryClient, "invalidateQueries");
@@ -174,6 +187,9 @@ describe("receiving goods", () => {
       expect(receive()).toBeEnabled();
     });
     await user.type(field("Delivery note number"), "DN-78");
+    await waitFor(() => {
+      expect(receive()).toBeEnabled();
+    });
     await user.click(receive());
     await waitFor(() => {
       expect(keys()).toHaveLength(3);

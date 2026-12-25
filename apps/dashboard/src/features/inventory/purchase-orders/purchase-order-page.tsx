@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { Button, EmptyState, Skeleton } from "@schoolhub/ui";
+import { Alert, AlertDescription, Button, EmptyState, Skeleton } from "@schoolhub/ui";
 import { ArrowLeft, PackageX } from "lucide-react";
 
 import { Toolbar, ToolbarActions, ToolbarHeading } from "@/app/(app)/shell/toolbar";
@@ -97,6 +97,22 @@ export function PurchaseOrderPage({ orderId }: { orderId: string }) {
         </ToolbarActions>
       </Toolbar>
       <div className="space-y-4">
+        {query.isError && (
+          <Alert variant="warning" appearance="light">
+            <AlertDescription className="flex flex-wrap items-center gap-3">
+              <p>{t("page.notRefreshed")}</p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  void query.refetch();
+                }}
+              >
+                {tCommon("retry")}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
         <OrderNotices order={order} />
         <OrderFacts order={order} />
         {isOrderPlaced(order.status) && (
