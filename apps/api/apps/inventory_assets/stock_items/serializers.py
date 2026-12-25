@@ -53,4 +53,6 @@ class StockItemSerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = ("id", "current_quantity", "unit_cost", "created_at", "updated_at")
-        extra_kwargs = {"unit": {"help_text": "Fixed once a stored quantity is in it."}}
+        extra_kwargs = {
+            "unit": {"help_text": "Fixed after a movement and while an open record uses it."},
+        }
