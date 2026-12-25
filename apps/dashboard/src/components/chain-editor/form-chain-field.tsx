@@ -3,26 +3,26 @@
 import type { FieldValues, Path, UseFormReturn } from "react-hook-form";
 import { FormField, FormItem, FormLabel, FormMessage } from "@schoolhub/ui";
 
-import type { ChainStepFormValue } from "@/services";
-import { ChainEditor } from "./chain-editor";
-import { useApproverRoles } from "./use-approver-roles";
+import type { ChainStepFormValue } from "@/lib/approval-chain";
+import { ChainEditor, type ChainEditorProps } from "./chain-editor";
 
-export interface FormChainFieldProps<TFieldValues extends FieldValues> {
+export interface FormChainFieldProps<TFieldValues extends FieldValues> extends Omit<
+  ChainEditorProps,
+  "value" | "onChange"
+> {
   form: UseFormReturn<TFieldValues>;
   /** A `ChainStepFormValue[]` field. */
   name: Path<TFieldValues>;
   label: string;
-  disabled?: boolean;
 }
 
-/** The chain editor bound to a form field, with the approver roles it picks from. */
+/** The chain editor bound to a form field. The caller supplies its own module's roles. */
 export function FormChainField<TFieldValues extends FieldValues>({
   form,
   name,
   label,
-  disabled,
+  ...editor
 }: FormChainFieldProps<TFieldValues>) {
-  const roles = useApproverRoles();
   return (
     <FormField
       control={form.control}
@@ -31,11 +31,9 @@ export function FormChainField<TFieldValues extends FieldValues>({
         <FormItem>
           <FormLabel>{label}</FormLabel>
           <ChainEditor
+            {...editor}
             value={field.value as ChainStepFormValue[]}
             onChange={field.onChange}
-            roles={roles.data ?? []}
-            rolesUnavailable={roles.isError}
-            disabled={disabled}
           />
           <FormMessage />
         </FormItem>

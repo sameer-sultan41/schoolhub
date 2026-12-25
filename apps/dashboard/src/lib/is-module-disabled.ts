@@ -1,5 +1,6 @@
+import { ApiError } from "@schoolhub/api-client";
+
 import { MODULE_DISABLED_CODE } from "@/lib/constants";
-import { ApiError } from "@/services";
 
 /** Whether a request was refused because the school has the feature off (a 403
  * `module_disabled`): the AI panels hide rather than show it as an error. */

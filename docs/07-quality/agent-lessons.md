@@ -148,6 +148,7 @@
 - **Mistake.** A docstring still said examinations and attendance do not exist after they shipped, and a comment said a row "can be fixed later" when it could not.
   The timetable setup screens shipped delete copy ("a period in use cannot be removed") for a refusal the server never made: a soft delete never meets `on_delete=PROTECT` (#119, caught in change review).
 - **Recurred in platform-admin PR A (Task 2).** `core/api/throttling.py`'s docstring said "per-account lockout is handled separately in the auth service"; no such code existed. Then the first lockout's docs (`base.py`, `mfa.py`, auth-and-rbac §1, SEC-06) cited NIST SP 800-63B §5.2.2 while the count reset at each lock, so failures were uncapped; the docs were true only after the final wave capped them at 100.
+- **Mistake (again, certificates PR F).** A comment said the sidebar shows Settings to every holder of `school.settings.view`; the sidebar group also needs a `certificates.*` key.
 - **Check.** After a change, grep the nearby comments, docstrings and docs for the claim it makes false, and fix them in the same commit. A doc that cites a standard or names a mechanism ("handled in X", "§5.2.2") names the code that does it; grep for that code before writing the claim.
 
 ### L13. Check the machine before heavy work
@@ -285,6 +286,7 @@
 ### L34. A picker offers only what the server will accept from this caller
 
 - **Mistake.** PR #146's broadcast Audience step listed every campus and validated only classes and sections, so a campus-restricted sender met the server's `422` only at Confirm.
+- **Mistake (again, certificates PR F).** The signature upload offered WebP, but `certificates_documents/uploads.py` accepts only PNG and JPEG, so a WebP file was refused after it was picked. A file input's `accept` list is copied from the purpose's `mime_types`, never guessed.
 - **Check.** When the server narrows a field by the caller's scope, read that scope from its endpoint, intersect it with the loaded options (a stale id may name a deleted record), require the field in that step's validation, and give the "reaches nothing" case its own message and a disabled Next.
 
 ### L35. A resolved `invalidateQueries` is not a rendered refetch
@@ -582,6 +584,7 @@
 ### L72. A form sends a value it coerced on load only when the user changed it
 
 - **Mistake.** The school profile mapped a stored locale with no picker option (`ar`, `en-GB`) to `en` and sent `locale` on every save, so a rename silently rewrote the tenant's locale (PR #183 final review).
+- **Mistake (again, certificates PR F).** `buildSettingsUpdate` compared the form with the live query data. After a refetch, a field nobody touched looked changed, and the save wrote the old value over a colleague's. Compare with the values the form was filled from, and let a refetch fill the untouched fields (`reset(values, { keepDirtyValues: true })`).
 - **Check.** When a `…ToFormValues` helper substitutes a default for a value the form can't show, the body builder compares against that same mapping and leaves the field out when it is unchanged, as `buildSchoolProfileBody` does for `locale` and `logo_file_id`. Test it with a stored value the form can't represent.
 
 ### L73. Compare a replayed response by its body, not its envelope
@@ -993,6 +996,31 @@
 
 - **Mistake.** A cross-tenant test expected no `AuditLog` row for the other school, but `AuditLog` keeps a plain manager because platform rows have no tenant. The query also returned the caller's own row, and the test failed in CI (certificates PR E).
 - **Check.** An isolation test on `AuditLog` asserts the `tenant_id` of the rows it finds. Before you rely on a tenant-scoped manager, open the model and read its base class and manager.
+
+### L173. A failed refetch keeps the screen that is already loaded
+
+- **Mistake.** `new-template.tsx` showed its error card on `userQuery.isError` alone. TanStack Query sets `isError` when a background refetch fails and keeps `data`, so one failed refetch replaced the editor and lost the typed wording (certificates PR F review).
+- **Check.** An error state that replaces content is gated on `isError && !data`, for every query on the screen. Test it: load, type, make the reads fail, refetch, and assert that the text is still there.
+
+### L174. An edit form follows the record it was filled from
+
+- **Mistake.** The template editor filled its form once. A refetch brought a colleague's edit into the cache but not into the form, so the next save erased it and nothing told the user (certificates PR F review).
+- **Check.** Keep the `updated_at` the form was filled from. When a later one arrives, refill a form with nothing unsaved, and otherwise show a notice and let the user choose. Set the stored value from the user's own save, and compare with "later than", because an older read can arrive after the save. Test a clean form, a changed one and an own save.
+
+### L175. A limit on each part does not limit the whole
+
+- **Mistake.** Each table cell could span 50 columns at most, but a row could hold any number of cells, so one saved template could take gigabytes at preview (certificates PR A review).
+- **Check.** For untrusted input, name the resource the consumer allocates (rows times columns, pages, depth) and limit that. Test many small parts as well as one large one.
+
+### L176. A test helper sets only what the real flow sets
+
+- **Mistake.** The `leave()` helper gave a graduate an `end_date`, which a promotion run never did, so the test passed while no real graduate could get a transfer certificate (certificates PR B review).
+- **Check.** For each field a helper writes on another module's row, find the service that writes it in production. If there is none, the test hides a gap: fix the service and assert the field in its own test.
+
+### L177. Check who acts, not only whom they act on
+
+- **Mistake.** Reassigning a step refused a preparer as the new approver but let a preparer choose the approver (certificates PR C review).
+- **Check.** For each separation-of-duties rule, list every action that changes the outcome (decide, reassign, cancel, edit the chain) and test the barred person as the actor and as the target.
 
 ### L180. A skip-if-exists check with no unique index behind it needs a lock taken before the check
 

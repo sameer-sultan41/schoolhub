@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, Skeleton } from "@schoolhub/u
 
 import { LoadErrorCard } from "@/components/load-error-card";
 import { HrAiLabel } from "@/features/hr/shared/hr-ai-label";
-import { isModuleDisabled } from "@/features/hr/shared/is-module-disabled";
+import { isModuleDisabled } from "@/lib/is-module-disabled";
 import { formatDate } from "@/lib/helpers";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type HrAnomaly } from "@/services";

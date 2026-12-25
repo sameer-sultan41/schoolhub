@@ -3028,3 +3028,14 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   `bulk` worker up to the whole 30-minute limit of a render job for a single certificate, and
   `:render` can ask for it again. Give jobs with one certificate a lower limit, or cap the pages of
   a certificate.
+- **The dashboard cannot read a feature flag.** "Draft with AI" shows until the first
+  `module_disabled` refusal, even at a school that has it switched off. Add the school's resolved
+  features to an endpoint the dashboard already reads, such as `/auth/me`, and hide the control from
+  the start.
+- **No warning before leaving with unsaved changes.** No dashboard screen warns, so a link or a
+  reload drops what was typed in the template editor. Add one shared guard for every long form.
+  The same text is dropped without a word when a colleague activates, deactivates or removes the
+  draft while it is being edited; say why, and let the user copy what they typed.
+- **Two saves of one draft at the same moment.** The editor notices a colleague's change only when it
+  reads the draft again, so a save made before that still replaces it. Send the `updated_at` the form
+  was filled from with the `PATCH`, and refuse it when the stored one is later.
