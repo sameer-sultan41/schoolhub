@@ -1016,6 +1016,11 @@
 - **Mistake.** An invoice above the received goods needed a note, but the note stayed on the invoice, which the accountant who approves the expense cannot open (inventory PR E, caught in review).
 - **Check.** For each required reason, name who decides next, and test that the record they open holds the reason.
 
+### L178. Every query field a component may need is read on every render
+
+- **Mistake.** After a 409 the issue form read `query.fetchStatus` behind a `refused === version &&`. TanStack Query re-renders only for the fields a render has read, so a read that started before the next render went unnoticed, and the form called old figures up to date (inventory PR H, caught by CI).
+- **Check.** Destructure the query fields at the top of the component or helper, before any condition. Test the state between the refusal and the new read with a paused read.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.
