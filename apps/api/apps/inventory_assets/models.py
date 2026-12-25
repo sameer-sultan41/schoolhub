@@ -123,7 +123,10 @@ class Asset(TenantOwnedModel):
     )
     serial_no = models.CharField(max_length=100, blank=True, default="")
     campus = models.ForeignKey(
-        "school_organization.Campus", on_delete=models.PROTECT, related_name="+"
+        # Named, not "+": the campus delete guard never sees a hidden relation.
+        "school_organization.Campus",
+        on_delete=models.PROTECT,
+        related_name="assets",
     )
     supplier = models.ForeignKey(
         Supplier, on_delete=models.PROTECT, null=True, blank=True, related_name="assets"

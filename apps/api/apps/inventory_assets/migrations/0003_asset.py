@@ -37,7 +37,7 @@ class Migration(migrations.Migration):
                 ('disposed_by', models.UUIDField(blank=True, help_text='users(id).', null=True)),
                 ('disposal_reason', models.TextField(blank=True, default='')),
                 ('asset_category', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='assets', to='inventory_assets.assetcategory')),
-                ('campus', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='+', to='school_organization.campus')),
+                ('campus', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='assets', to='school_organization.campus')),
                 ('photo_file', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to='files.file')),
                 ('supplier', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='assets', to='inventory_assets.supplier')),
                 ('tenant', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='+', to='tenancy.tenant')),

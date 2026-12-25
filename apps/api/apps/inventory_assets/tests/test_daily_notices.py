@@ -17,6 +17,7 @@ from apps.inventory_assets.models import (
     AssetMaintenance,
     AssetStatus,
     MaintenanceStatus,
+    MaintenanceType,
 )
 from apps.inventory_assets.tasks import inventory_daily_notices
 from apps.inventory_assets.tests.factories import (
@@ -281,6 +282,26 @@ class MaintenanceDueNoticeTests(DailyNoticesTestCase):
         self.serviced(due_in=-10)
         inventory_daily_notices()
         self.assertEqual(len(self.notices(MAINTENANCE)), 1)
+
+    def test_a_later_repair_does_not_cancel_a_due_service(self) -> None:
+        due = self.serviced(maintenance_type=MaintenanceType.SERVICE, performed_on=self.day(-30))
+        finished_repair(self.tenant, asset=due.asset, performed_on=self.day(-5))
+
+        inventory_daily_notices()
+
+        (notice,) = self.notices(MAINTENANCE)
+        self.assertIn(due.asset.asset_tag, notice.body)
+
+    def test_an_asset_due_for_two_types_is_counted_once(self) -> None:
+        due = self.serviced(maintenance_type=MaintenanceType.SERVICE)
+        self.serviced(row=due.asset, maintenance_type=MaintenanceType.INSPECTION)
+
+        inventory_daily_notices()
+        inventory_daily_notices()
+
+        (notice,) = self.notices(MAINTENANCE)
+        self.assertEqual(notice.body.count(due.asset.asset_tag), 1)
+        self.assertIn(f"1 ({due.asset.asset_tag})", notice.body)
 
     def test_an_asset_with_open_maintenance_is_left_out_until_it_closes(self) -> None:
         due = self.serviced()
