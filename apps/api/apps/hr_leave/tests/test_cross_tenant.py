@@ -336,11 +336,15 @@ class StaffLeaveRequestCrossTenantTests(HrCrossTenantTestCase):
             ("get", url, None),
             ("get", f"{url}/approvals", None),
             ("get", f"{url}/attachment:download", None),
-            ("post", f"{url}:approve", {}),
-            ("post", f"{url}:reject", {"note": "No."}),
+            ("post", f"{url}:approve", {"level": 1}),
+            ("post", f"{url}:reject", {"level": 1, "note": "No."}),
             ("post", f"{url}:cancel", {}),
-            ("post", f"{url}:reassign", {"assignee_user_id": str(self.user.pk), "reason": "x"}),
-            ("post", f"{url}:decide-as-admin", {"approve": True, "note": "x"}),
+            (
+                "post",
+                f"{url}:reassign",
+                {"level": 1, "assignee_user_id": str(self.user.pk), "reason": "x"},
+            ),
+            ("post", f"{url}:decide-as-admin", {"level": 1, "approve": True, "note": "x"}),
             ("post", f"{url}:revoke", {"reason": "x"}),
         )
         for method, path, body in calls:
@@ -353,7 +357,7 @@ class StaffLeaveRequestCrossTenantTests(HrCrossTenantTestCase):
     def test_bulk_approve_reports_another_schools_request_not_found(self) -> None:
         response = self.client.post(
             f"{STAFF_LEAVE_REQUESTS}:bulk-approve",
-            {"ids": [str(self.other_request.pk)]},
+            {"items": [{"id": str(self.other_request.pk), "level": 1}]},
             format="json",
         )
 

@@ -102,7 +102,7 @@ function stubReports(mockApi: MockApi, options: Partial<HrReportsOptions> = {}) 
     anomalies,
     summary: {
       summary: SUMMARY,
-      facts: { rows: "1" },
+      facts: { period_start: "2026-12-01", request_count: "1" },
       model: "e2e-model",
       prompt_version: "hr-report-summary@1",
       ai_request_id: uuid(),
