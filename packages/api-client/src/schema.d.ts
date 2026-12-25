@@ -10262,8 +10262,9 @@ export interface paths {
         put?: never;
         /**
          * Approve the current step of up to 50 staff leave requests
-         * @description Each id is decided on its own, in `staff_id` order, and reports its own outcome:
-         *     an id outside the visible set is `not_found`, a refusal is `refused` with its code.
+         * @description Each item is decided on its own, in `staff_id` order, and reports its own outcome:
+         *     an id outside the visible set is `not_found`, a refusal (a stale level too) is
+         *     `refused` with its code. A repeated id keeps its first level.
          */
         post: operations["staff_leave_requests:bulk_approve_create"];
         delete?: never;
@@ -15821,13 +15822,16 @@ export interface components {
          */
         LeaveBalanceReportRowKindEnum: "leave-balance";
         /**
-         * @description Body for `:approve` / `:reject` — an optional note, nothing else.
+         * @description Body for `:approve` / `:reject` — the step level the user saw, and an optional note.
          *
          *     The decision is the route rather than a field, for the reason
          *     `CorrectionDecisionSerializer` gives: one endpoint taking `{"approve": bool}`
-         *     could not be permission-gated differently for the two outcomes.
+         *     could not be permission-gated differently for the two outcomes. `level` is the
+         *     request's `current_approval_level` as shown; a request that has moved on is a 409
+         *     (ADR-0051).
          */
         LeaveDecision: {
+            level: number;
             note?: string | null;
         };
         LeaveDetail: {
@@ -21572,8 +21576,9 @@ export interface components {
          * @enum {string}
          */
         StaffJoinedEventKindEnum: "joined";
-        /** @description The body of `:decide-as-admin`: the decision, and a note saying why (required). */
+        /** @description The body of `:decide-as-admin`: the step level, the decision, and a note saying why. */
         StaffLeaveAdminDecision: {
+            level: number;
             approve: boolean;
             note: string;
         };
@@ -21622,8 +21627,14 @@ export interface components {
          */
         StaffLeaveApprovedEventKindEnum: "leave_approved";
         StaffLeaveBulkApprove: {
-            ids: string[];
+            items: components["schemas"]["StaffLeaveBulkApproveItem"][];
             note?: string | null;
+        };
+        /** @description One request to approve, with the step level the user saw. */
+        StaffLeaveBulkApproveItem: {
+            /** Format: uuid */
+            id: string;
+            level: number;
         };
         StaffLeaveBulkApproveResult: {
             results: components["schemas"]["StaffLeaveBulkOutcome"][];
@@ -21644,17 +21655,20 @@ export interface components {
          * @enum {string}
          */
         StaffLeaveBulkOutcomeEnum: "approved" | "pending" | "refused" | "not_found" | "failed";
-        /** @description The body of `:approve`: an optional note. */
+        /** @description The body of `:approve`: the step level the user saw, and an optional note. */
         StaffLeaveDecision: {
+            level: number;
             note?: string | null;
         };
         StaffLeaveReassign: {
+            level: number;
             /** Format: uuid */
             assignee_user_id: string;
             reason: string;
         };
-        /** @description The body of `:reject`: a note saying why (required, never blank). */
+        /** @description The body of `:reject`: the step level, and a note saying why (required, never blank). */
         StaffLeaveReject: {
+            level: number;
             note: string;
         };
         /**
@@ -30825,7 +30839,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["LeaveDecision"];
                 "application/x-www-form-urlencoded": components["schemas"]["LeaveDecision"];
@@ -30873,7 +30887,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["LeaveDecision"];
                 "application/x-www-form-urlencoded": components["schemas"]["LeaveDecision"];
@@ -37823,7 +37837,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["StaffLeaveDecision"];
                 "application/x-www-form-urlencoded": components["schemas"]["StaffLeaveDecision"];

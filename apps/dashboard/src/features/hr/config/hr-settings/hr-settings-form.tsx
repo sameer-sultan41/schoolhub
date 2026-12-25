@@ -15,6 +15,7 @@ import { FormTextField } from "@/components/form-text-field";
 import { LoadErrorCard } from "@/components/load-error-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
+import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { resolveErrorMessage } from "@/lib/error-message";
 import { hasAnyPermission, hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
@@ -37,6 +38,7 @@ import {
   createHrSettingsSchema,
   type HrSettingsFormValues,
 } from "@/services/modules/hr-settings/hr-settings.schema";
+import { LEAVE_POLICIES_QUERY_MODULE } from "@/services/modules/leave-policies/leave-policies-constant";
 import { FormChainField } from "@/features/hr/config/chain-editor/form-chain-field";
 
 const settingsQueryKey = () =>
@@ -116,6 +118,7 @@ function SettingsFormBody({
   const t = useTranslations("hr.settings");
   const tCommon = useTranslations("common");
   const queryClient = useQueryClient();
+  const invalidatePolicies = useInvalidateModule(LEAVE_POLICIES_QUERY_MODULE);
 
   const schema = useMemo(
     () =>
@@ -136,10 +139,12 @@ function SettingsFormBody({
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: (values: HrSettingsFormValues) =>
-      Services.hrSettings.updateHrSettings(buildHrSettingsUpdate(values, settings)),
+      Services.hrSettings.updateHrSettings(buildHrSettingsUpdate(values)),
     knownFields: HR_SETTINGS_ERROR_FIELDS,
     onSuccess: (saved) => {
       queryClient.setQueryData(settingsQueryKey(), saved);
+      // Policies on the school default carry its chain as `effective_approval_chain`.
+      invalidatePolicies();
       form.reset(hrSettingsToFormValues(saved));
       toast.success(t("saved"));
     },

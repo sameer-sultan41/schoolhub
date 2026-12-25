@@ -25,7 +25,8 @@ import {
  * correction and is offered nothing on their own; a request decided elsewhere first shows the
  * server's 409 sentence; a teacher sees only their own corrections; a class teacher approves a
  * short leave, moves an escalated one to level 2, is refused a level 2 their scope cannot take,
- * and a rejected request's level 2 reads "Not reached"; an attachment downloads. The stub
+ * is refused a step that moved on while the dialog was open, and a rejected request's level 2
+ * reads "Not reached"; an attachment downloads. The stub
  * (`attendanceApprovalsModule`) runs `decide_correction`'s and `decide_leave_step`'s rules in the
  * service's order with its sentences (L5); whether the server agrees, and which rows a scope
  * reaches, is the Django suite's job (`tests/test_approvals_api.py`).
@@ -261,7 +262,7 @@ test.describe("leave, as a class teacher", () => {
     const approval = page.waitForRequest((r) => isApiCall(r, "POST", LEAVE_DECIDE_PATH));
     await attendanceLeavePage.submit("Approve").click();
 
-    expect((await approval).postDataJSON()).toEqual({});
+    expect((await approval).postDataJSON()).toEqual({ level: 1 });
     await expect(page.getByText("Leave approved. 3 days marked as on leave.")).toBeVisible();
     await expect(attendanceLeavePage.row("Amna Raza")).toHaveCount(0);
 
@@ -296,6 +297,42 @@ test.describe("leave, as a class teacher", () => {
     expect(store.leaveRequest(zainab.id)?.approvals[1]?.decision).toBe("pending");
   });
 
+  test("a leave step decided elsewhere first is refused with the step it moved to", async ({
+    page,
+    mockApi,
+    attendanceLeavePage,
+    signedIn: _signedIn,
+  }) => {
+    const sara = escalated("Sara Ali");
+    const store = stubApprovals(mockApi, {
+      user: classTeacher,
+      leaveRequests: [sara],
+      leaveTypes: [sick],
+    });
+    await attendanceLeavePage.goto();
+    await attendanceLeavePage.decide("Sara Ali", "Approve").click();
+
+    // Another teacher approves level 1 while this dialog still shows it (ADR-0051).
+    const decided = store.leaveRequest(sara.id);
+    const firstStep = decided?.approvals[0];
+    if (!decided || !firstStep) throw new Error("expected Sara's level 1");
+    firstStep.decision = "approved";
+    firstStep.approver_id = OTHER_TEACHER_ID;
+    firstStep.approver_name = "Imran Siddiqui";
+    decided.current_approval_level = 2;
+
+    const request = page.waitForRequest((r) => isApiCall(r, "POST", LEAVE_DECIDE_PATH));
+    await attendanceLeavePage.submit("Approve").click();
+
+    expect((await request).postDataJSON()).toEqual({ level: 1 });
+    await expect(attendanceLeavePage.dialog("Approve")).toContainText(APPROVAL_MESSAGES.moved(2));
+    expect(store.leaveRequest(sara.id)?.approvals[1]?.decision).toBe("pending");
+
+    // The queue behind the dialog reloaded: the row now reads level 2.
+    await attendanceLeavePage.cancel("Approve").click();
+    await expect(attendanceLeavePage.row("Sara Ali")).toContainText("2 of 2");
+  });
+
   test("a rejected escalated request shows level 2 as not reached", async ({
     page,
     mockApi,
@@ -315,7 +352,10 @@ test.describe("leave, as a class teacher", () => {
     const rejection = page.waitForRequest((r) => isApiCall(r, "POST", LEAVE_DECIDE_PATH));
     await attendanceLeavePage.submit("Reject").click();
 
-    expect((await rejection).postDataJSON()).toEqual({ note: "Exams that week; please reapply." });
+    expect((await rejection).postDataJSON()).toEqual({
+      level: 1,
+      note: "Exams that week; please reapply.",
+    });
     await expect(page.getByText("Leave request rejected.")).toBeVisible();
     await expect(attendanceLeavePage.row("Sara Ali")).toHaveCount(0);
     expect(store.leaveRequest(sara.id)?.status).toBe("rejected");
