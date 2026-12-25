@@ -235,7 +235,7 @@ Add to `attendance/services.py`: `staff_on_leave_between(*, staff_ids: Collectio
 - Endpoints: `POST /students/{id}:assign-transport`, `GET /student-transport-assignments`, `POST …/{id}:end`, `DELETE …/{id}`. The list takes `riding_on=<date>`, which the dashboard uses by default; `status=active` alone would hide riders with a future end date.
 - Assigning requires an ACTIVE `StudentEnrollment` in that session, read under the student lock.
 
-Lock order everywhere: student row, route rows by id, vehicle, assignment row.
+Lock order everywhere: student row, route rows by id, vehicle, assignment row. Every write that touches a route takes `lock_route(route_id, assert_reach)` first, with a query-capture test for each new write.
 
 - [ ] RED:
   - `test_last_seat_race_admits_one` (two connections, `TransactionTestCase`).

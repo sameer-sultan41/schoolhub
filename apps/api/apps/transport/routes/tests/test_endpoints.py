@@ -170,9 +170,11 @@ class RouteScopeTests(RouteTestCase):
             with self.subTest(path=response.request["PATH_INFO"]):
                 self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
-    def test_a_deactivated_driver_loses_sight_of_the_route(self) -> None:
+    def test_deactivated_crew_lose_sight_of_the_route(self) -> None:
         grant(self.driver_user, "transport.route.view")
-        self.route(driver=self.driver(user=self.driver_user, status=DriverStatus.INACTIVE))
+        inactive = self.driver(user=self.driver_user, status=DriverStatus.INACTIVE)
+        self.route(driver=inactive)
+        self.route(attendant=inactive)
         authenticate(self.client, self.driver_user)
 
         self.assertEqual(self.listed(), [])
