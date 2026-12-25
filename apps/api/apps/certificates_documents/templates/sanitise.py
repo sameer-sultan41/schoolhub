@@ -13,13 +13,14 @@ MAX_TABLE_COLUMNS = 50
 # Formatted text in a list in a table cell is about 10 deep. The PDF renderer is recursive.
 MAX_NESTING_DEPTH = 30
 
+# No `col` or `colgroup`: the PDF renderer sizes a table from them too, past any limit on its cells.
 _TAGS = {
     *("p", "br", "hr", "div", "span", "strong", "b", "em", "i", "u", "s", "small", "sub", "sup"),
     *("h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "dl", "dt", "dd", "blockquote"),
-    *("table", "caption", "colgroup", "col", "thead", "tbody", "tfoot", "tr", "th", "td"),
+    *("table", "caption", "thead", "tbody", "tfoot", "tr", "th", "td"),
 }
 # The allowed tags that have no end tag, so they hold nothing.
-VOID_TAGS = frozenset({"br", "hr", "col"})
+VOID_TAGS = frozenset({"br", "hr"})
 _SPANS = {"colspan", "rowspan"}
 _CELLS = {"td", "th"}
 _ROW_GROUPS = {"thead", "tbody", "tfoot"}

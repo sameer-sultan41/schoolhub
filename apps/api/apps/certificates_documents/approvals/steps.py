@@ -25,12 +25,17 @@ from core.rbac.models import User
 SKIPPED_NOTE = "Skipped: no one could decide this step."
 
 
+def was_closed(step: CertificateApproval) -> bool:
+    """Whether a rejection or a cancellation ended ``step`` before anybody could decide it."""
+    return step.decision == ApprovalStepDecision.SKIPPED and step.note != SKIPPED_NOTE
+
+
 def skipped_levels(document: GeneratedDocument) -> list[int]:
     """Levels passed over because nobody could decide them, not those closed with the document."""
     return [
         step.level
         for step in document.approvals.all()
-        if step.decision == ApprovalStepDecision.SKIPPED and step.note == SKIPPED_NOTE
+        if step.decision == ApprovalStepDecision.SKIPPED and not was_closed(step)
     ]
 
 
