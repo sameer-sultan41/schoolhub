@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
+from contextlib import AbstractContextManager
 from typing import Any
 
 from django.db.models import QuerySet, Value
 from django.db.models.functions import Upper
 from django.shortcuts import get_object_or_404
 
+from apps.inventory_assets.constraints import refuse_duplicate
 from apps.inventory_assets.models import Asset, AssetCategory, AssetStatus
 from apps.inventory_assets.numbering import allocate_from_pattern
 from apps.inventory_assets.services import resolve_supplier
@@ -24,12 +26,20 @@ from core.tenancy.models import Tenant
 
 MAX_EXTRA_TAGS = 1000
 
+TAG_EXISTS = "An asset with this tag already exists."
+# The caller typed no tag, so it is not theirs to correct.
+ALLOCATED_TAG_TAKEN = "The next tag was just taken by another asset. Try again."
+UNKNOWN_CAMPUS = "Choose a campus you can manage."
 
-def allocate_asset_tags(*, tenant_id: uuid.UUID, count: int) -> list[str]:
+
+def allocate_asset_tags(
+    *, tenant_id: uuid.UUID, count: int, reserved: Collection[str] = ()
+) -> list[str]:
     """``count`` unused tags of the school's pattern; the caller holds the transaction.
 
-    A tag entered by hand or by import is skipped. The batch grows with the collisions, so a
-    long run of taken tags costs few queries but may leave a gap in the numbers.
+    A tag entered by hand or by import is skipped, and so is one in ``reserved``, given in upper
+    case. The batch grows with the collisions, so a long run of taken tags costs few queries but
+    may leave a gap in the numbers.
     """
     pattern = inventory_settings().asset_tag_pattern
     on_date = Tenant.objects.get(pk=tenant_id).local_date()
@@ -47,9 +57,37 @@ def allocate_asset_tags(*, tenant_id: uuid.UUID, count: int) -> list[str]:
             .values_list("asset_tag", flat=True)
         )
         taken = {tag.upper() for tag in used}
+        taken |= {tag.upper() for tag in candidates if tag.upper() in reserved}
         tags.extend(tag for tag in candidates if tag.upper() not in taken)
         batch = count - len(tags) + min(2 * len(taken), MAX_EXTRA_TAGS)
     return tags[:count]
+
+
+def refuse_duplicate_tag(message: str = TAG_EXISTS) -> AbstractContextManager[None]:
+    return refuse_duplicate("assets_tag_unique", field="asset_tag", message=message)
+
+
+def prepare_new_asset(
+    fields: dict[str, Any],
+    *,
+    tenant_id: uuid.UUID,
+    user: RbacUser,
+    permission: str,
+    reserved_tags: Collection[str] = (),
+) -> str:
+    """Check what a new asset names and give it a tag, not a reserved one, if it has none.
+
+    Returns the refusal for `refuse_duplicate_tag`, which the caller wraps around its insert.
+    """
+    assert_references_usable(
+        fields, tenant_id=tenant_id, user=user, permission=permission, asset=None
+    )
+    if fields.get("asset_tag"):
+        return TAG_EXISTS
+    (fields["asset_tag"],) = allocate_asset_tags(
+        tenant_id=tenant_id, count=1, reserved=reserved_tags
+    )
+    return ALLOCATED_TAG_TAKEN
 
 
 def lock_assets(assets: QuerySet[Asset]) -> QuerySet[Asset]:
@@ -60,6 +98,11 @@ def lock_assets(assets: QuerySet[Asset]) -> QuerySet[Asset]:
 def lock_asset(assets: QuerySet[Asset], asset_id: uuid.UUID) -> Asset:
     """The locked asset; 404 once it is no longer in ``assets``, the caller's scope."""
     return get_object_or_404(lock_assets(assets), pk=asset_id)
+
+
+def asset_state(asset: Asset) -> dict[str, str]:
+    """What custody and maintenance change on an asset, with its tag: for the audit log."""
+    return {"asset_tag": asset.asset_tag, "condition": asset.condition, "status": asset.status}
 
 
 def assert_references_usable(
@@ -111,6 +154,6 @@ def _assert_campus_usable(campus_id: uuid.UUID, *, user: RbacUser, permission: s
     campuses = Campus.objects.alive().filter(pk=campus_id)
     campus = scope_queryset(campuses, user, permission=permission, campus_field="id").first()
     if campus is None:
-        raise DomainRuleViolation({"campus_id": "Choose a campus you can manage."})
+        raise DomainRuleViolation({"campus_id": UNKNOWN_CAMPUS})
     if not campus.is_active:
         raise DomainRuleViolation({"campus_id": f"Campus '{campus.name}' is inactive."})

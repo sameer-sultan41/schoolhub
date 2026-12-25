@@ -1167,6 +1167,11 @@
 - **Mistake.** Inventory's asset actions checked the caller's campus scope, waited for the row lock, then read the row by its bare id. An asset moved to another campus during the wait was still changed by a user who could no longer reach it (inventory PR B, caught in review, fixed in `d7752c48`).
 - **Check.** Take the lock through the caller's scoped queryset, never through `Model.objects` with an id, and answer 404 when the row is gone. When a parent row is locked first, read the child again through the scoped queryset. Test it with a second connection whose campus move commits while the request waits.
 
+### L204. An out-of-scope id and an unknown one fail at the same step
+
+- **Mistake.** The asset import gave a campus out of the user's scope the message of an unknown one, but refused it in a later step. With a second error in the row, the unknown code was still listed and the out-of-scope one was not, so a user could learn which campus codes exist (inventory PR C, caught in review).
+- **Check.** Apply the scope where the id or code is looked up, so an out-of-scope one is not found there. Test the two side by side with a second error in the same row, and expect equal error lists.
+
 ### L212. A foreign key to a record with a delete guard has a named reverse relation
 
 - **Mistake.** `Asset.campus` used `related_name="+"`. The campus delete guard (`_live_dependents` in `school_organization/services.py`) loops over `_meta.related_objects`, which leaves hidden relations out, and `PROTECT` never fires on a soft delete. A campus full of assets could be deleted (inventory PR B, caught in review).

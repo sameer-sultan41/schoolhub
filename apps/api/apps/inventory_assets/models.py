@@ -131,6 +131,8 @@ class Asset(TenantOwnedModel):
     purchase_date = models.DateField(null=True, blank=True)
     purchase_cost = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     warranty_expiry = models.DateField(null=True, blank=True)
+    # The date the last notice was sent for; a changed date is due a new notice.
+    warranty_notified_for = models.DateField(null=True, blank=True)
     photo_file = models.ForeignKey(
         "files.File", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
@@ -212,6 +214,7 @@ class AssetAssignment(TenantOwnedModel):
     )
     assigned_on = models.DateField()
     due_back_on = models.DateField(null=True, blank=True)
+    overdue_notified_for = models.DateField(null=True, blank=True)
     returned_on = models.DateField(null=True, blank=True)
     condition_on_return = models.CharField(
         max_length=10, choices=ReturnCondition.choices, blank=True, default=""
@@ -270,3 +273,97 @@ class AssetAssignment(TenantOwnedModel):
         if self.staff is not None:
             return self.staff.full_name
         return self.room.name if self.room is not None else ""
+
+
+class MaintenanceType(models.TextChoices):
+    REPAIR = "repair", "Repair"
+    SERVICE = "service", "Service"
+    INSPECTION = "inspection", "Inspection"
+    CALIBRATION = "calibration", "Calibration"
+
+
+class MaintenanceStatus(models.TextChoices):
+    SCHEDULED = "scheduled", "Scheduled"
+    IN_PROGRESS = "in_progress", "In progress"
+    COMPLETED = "completed", "Completed"
+    CANCELED = "canceled", "Canceled"
+
+
+# While one of these is on an asset, the asset cannot leave the register.
+OPEN_MAINTENANCE_STATUSES = (MaintenanceStatus.SCHEDULED, MaintenanceStatus.IN_PROGRESS)
+
+# The school no longer has the asset: no maintenance, notices or missing details.
+GONE_ASSET_STATUSES = (AssetStatus.DISPOSED, AssetStatus.LOST)
+
+
+class AssetMaintenance(TenantOwnedModel):
+    """One repair, service, inspection or calibration of an asset, and what it cost."""
+
+    asset = models.ForeignKey(Asset, on_delete=models.PROTECT, related_name="maintenance")
+    maintenance_type = models.CharField(max_length=15, choices=MaintenanceType.choices)
+    description = models.TextField(blank=True, default="")
+    scheduled_on = models.DateField(null=True, blank=True)
+    performed_on = models.DateField(null=True, blank=True)
+    next_due_on = models.DateField(null=True, blank=True)
+    due_notified_for = models.DateField(null=True, blank=True)
+    status = models.CharField(
+        max_length=15, choices=MaintenanceStatus.choices, default=MaintenanceStatus.SCHEDULED
+    )
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    completed_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
+    reported_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
+    fault_description = models.TextField(blank=True, default="")
+    supplier = models.ForeignKey(
+        Supplier,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="asset_maintenance",
+    )
+    # Net of tax, as `expenses.amount` is.
+    cost = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    tax_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    payment_method = models.CharField(
+        max_length=20, blank=True, default="", help_text="One of finance's payment methods."
+    )
+    expense_category = models.ForeignKey(
+        "fees_finance.ExpenseCategory",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    # The latest expense recorded for the cost; finance may have rejected it since.
+    expense = models.ForeignKey(
+        "fees_finance.Expense", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "asset_maintenance"
+        ordering = ["-created_at", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(models.Q(cost__isnull=True) | models.Q(cost__gte=0))
+                & (models.Q(tax_amount__isnull=True) | models.Q(tax_amount__gte=0)),
+                name="asset_maintenance_amounts_not_negative",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(status=MaintenanceStatus.COMPLETED)
+                | models.Q(performed_on__isnull=False, finished_at__isnull=False),
+                name="asset_maintenance_completed_has_dates",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(next_due_on__isnull=True)
+                | models.Q(performed_on__isnull=True)
+                | models.Q(next_due_on__gt=models.F("performed_on")),
+                name="asset_maintenance_due_after_performed",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "asset", "status"], name="maintenance_asset_status_idx"),
+            models.Index(fields=["tenant", "next_due_on"], name="maintenance_next_due_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.asset_id} {self.maintenance_type} {self.status}"

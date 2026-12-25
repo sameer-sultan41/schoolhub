@@ -7,7 +7,13 @@ from __future__ import annotations
 
 import uuid
 
-from apps.inventory_assets.models import Asset, AssetStatus, DisposalOutcome
+from apps.inventory_assets.models import (
+    OPEN_MAINTENANCE_STATUSES,
+    Asset,
+    AssetMaintenance,
+    AssetStatus,
+    DisposalOutcome,
+)
 from core.api.exceptions import DomainRuleViolation
 from core.tenancy.models import Tenant
 
@@ -17,7 +23,7 @@ _ALLOWED_FROM = {
 }
 _REFUSALS = {
     AssetStatus.ASSIGNED: "This asset is assigned. Return it first.",
-    AssetStatus.UNDER_MAINTENANCE: "This asset has an open repair. Finish it first.",
+    AssetStatus.UNDER_MAINTENANCE: "This asset has an open repair. Finish or cancel it first.",
     AssetStatus.DISPOSED: "This asset is already disposed.",
     AssetStatus.LOST: "This asset is already recorded as lost.",
 }
@@ -35,6 +41,12 @@ def dispose_asset(*, asset: Asset, reason: str, outcome: str, actor_id: uuid.UUI
     """Record ``asset`` as disposed, which is final, or as lost."""
     if asset.status not in _ALLOWED_FROM[DisposalOutcome(outcome)]:
         raise DomainRuleViolation({"status": _REFUSALS[AssetStatus(asset.status)]})
+    # A scheduled repair leaves the asset in store, so its status does not show it.
+    open_repairs = AssetMaintenance.objects.alive().filter(
+        asset=asset, status__in=OPEN_MAINTENANCE_STATUSES
+    )
+    if open_repairs.exists():
+        raise DomainRuleViolation({"status": _REFUSALS[AssetStatus.UNDER_MAINTENANCE]})
     asset.status = AssetStatus(outcome)
     asset.disposed_on = Tenant.objects.get(pk=asset.tenant_id).local_date()
     asset.disposed_by = actor_id

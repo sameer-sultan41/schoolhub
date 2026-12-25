@@ -37,6 +37,8 @@ DEFAULT_STOCK_REQUESTS_NEED_APPROVAL = False
 MAX_APPROVAL_TIERS = 10
 MAX_TIER_ROLES = 20
 
+UNKNOWN_EXPENSE_CATEGORY = "Unknown expense category."
+
 
 @dataclass(frozen=True)
 class ApprovalTier:
@@ -212,6 +214,11 @@ def _role_errors(tiers: tuple[ApprovalTier, ...], *, tenant_id: uuid.UUID) -> di
     return errors
 
 
+def is_usable_expense_category(category_id: uuid.UUID) -> bool:
+    """Whether it is an active category of this school; the scoped manager hides others."""
+    return ExpenseCategory.objects.alive().filter(pk=category_id, is_active=True).exists()
+
+
 def _change_errors(
     config: InventorySettings, *, changes: dict, tenant_id: uuid.UUID
 ) -> dict[str, str]:
@@ -234,12 +241,9 @@ def _change_errors(
     if TIERS_KEY in changes or LIMIT_KEY in changes:
         errors |= _limit_errors(config, changes=changes)
 
-    # The scoped manager: another school's category does not resolve.
     category_id = changes.get(EXPENSE_CATEGORY_KEY)
-    if category_id is not None and not (
-        ExpenseCategory.objects.alive().filter(pk=category_id, is_active=True).exists()
-    ):
-        errors[EXPENSE_CATEGORY_KEY] = "Unknown expense category."
+    if category_id is not None and not is_usable_expense_category(category_id):
+        errors[EXPENSE_CATEGORY_KEY] = UNKNOWN_EXPENSE_CATEGORY
     return errors
 
 

@@ -1,7 +1,7 @@
 # Module: Inventory & Asset Management
 
 > **Agent Context** — Load this block first.
-> **Summary:** Tracks everything the school owns and consumes: fixed **assets** (tagged equipment with assignment and maintenance history), consumable **stock** (quantities via an auditable movement ledger), **suppliers**, and **purchase orders** with approval and receiving. Assets can be assigned to staff or rooms; supplier invoices and maintenance costs go to finance as submitted expenses. **Built so far: settings, suppliers, asset categories, and the asset register with custody and disposal (§20); everything else here is planned.** Business value: no untracked school property, no stock-outs, and procurement with a paper trail.
+> **Summary:** Tracks everything the school owns and consumes: fixed **assets** (tagged equipment with assignment and maintenance history), consumable **stock** (quantities via an auditable movement ledger), **suppliers**, and **purchase orders** with approval and receiving. Assets can be assigned to staff or rooms; supplier invoices and maintenance costs go to finance as submitted expenses. **Built so far: settings, suppliers, asset categories, and the asset register with custody, disposal, maintenance, and each staff member's own items with fault reports, asset import, labels and the daily notices (§20); everything else here is planned.** Business value: no untracked school property, no stock-outs, and procurement with a paper trail.
 > **Co-load with:** `../02-architecture/auth-and-rbac.md` · `../05-database/entities/library-transport-inventory.md` · `fees-finance.md`
 > **Owns entities:** suppliers, asset_categories, assets, asset_assignments, asset_maintenance, stock_items, stock_movements, purchase_orders, purchase_order_items (planned additions: stock_adjustments, stock_requests, stock_request_items, stock_audits, stock_audit_items, purchase_receipts, purchase_receipt_items, purchase_invoices)
 > **Depends on modules:** fees-finance, staff-management, school-organization, communication
@@ -29,7 +29,7 @@ This module gives the school a single register of physical property and consumab
 
 ## 4. Permissions
 
-Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/auth-and-rbac.md). Module-specific action verbs declared here: `assign`, `receive`, `adjust`, `dispose`.
+Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/auth-and-rbac.md). Module-specific action verbs declared here: `assign`, `receive`, `adjust`, `dispose`, `report-fault`.
 
 | Permission key | Description | Default roles |
 | -------------- | ----------- | ------------- |
@@ -60,9 +60,10 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 `inventory.asset.view`, `inventory.stock-item.view` and `inventory.purchase-order.view` also go to
 every role that approves or disposes, so an approver can open what they decide on.
 
-**Registered today:** `inventory.setting.*`, `inventory.supplier.*`, `inventory.asset-category.*`
-and `inventory.asset.view/create/update/assign/dispose`. Each other key is registered in the pull request that
-adds its first endpoint.
+**Registered today:** `inventory.setting.*`, `inventory.supplier.*`, `inventory.asset-category.*`,
+`inventory.asset.view/create/update/assign/dispose/import`, `inventory.maintenance.*` and
+`inventory.custody.*`. Each other key is registered in the pull request that adds its first
+endpoint. The custody keys reach only the caller's own items, whatever scope the role is given.
 
 ## 5. Main Features
 
@@ -78,7 +79,7 @@ adds its first endpoint.
 ## 6. Sub-features
 
 - **Assets:** auto asset-tag sequences; QR/barcode label printing (PDF); photo/document attachments via `files`; warranty-expiry alerts; depreciation rate per category (financial depreciation computation is a fees-finance concern — recommendation, phase 2).
-- **Assignments:** bulk assign (e.g. 30 tablets to a lab room); overdue-return chase list; fault report by holder flips asset to `under_maintenance` request.
+- **Assignments:** bulk assign (e.g. 30 tablets to a lab room); overdue-return chase list; a fault report by the holder opens a repair and puts the asset `under_maintenance` at once.
 - **Stock:** minimum/reorder level alerts; consumption trends per item; expiry dates for perishables (recommendation).
 - **POs:** request-to-PO conversion from staff consumable requests (deferred); supplier price history; PO PDF for the vendor; three-way check (ordered vs. received vs. billed).
 - **Receiving:** partial receipts advance PO status `ordered → partially_received → received`; asset lines create `assets` rows with status `in_store` on receipt, listed under "needs details" until the serial number is entered (R9).
@@ -133,6 +134,7 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 
 - `asset_tag` (ignoring case) and `po_no` unique per tenant; `stock_items.sku` unique per campus where set (R3). Supplier names are unique per tenant, and asset category names unique under one parent; both ignore case and deleted rows.
 - An asset has at most one **active** assignment; assignment must target exactly one of staff/room; disposed/lost assets cannot be assigned.
+- A fault report needs a description (up to 1,000 characters) and an asset the caller holds. It is refused while the asset has an open fault report or work in progress.
 - A campus that holds assets, disposed and lost ones included, cannot be deleted; it is deactivated instead.
 - Stock issue cannot drive balance negative (hard block); adjustments/write-offs require reason + approval; every movement row is immutable once posted (corrections are counter-movements).
 - PO approval tiers by amount are tenant-configured; receiving quantity per line ≤ ordered quantity; each supplier invoice has at most one live finance expense ([ADR-0046](../decisions/0046-module-expenses.md)).
@@ -145,13 +147,23 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 | ----- | ---------- | -------- | ------------ |
 | Stock at/below reorder level | `store_keeper`, `school_admin` | in-app, email | `inventory.stock-reorder-alert` |
 | PO pending approval / approved / rejected | Approver / `store_keeper` | in-app, email | `inventory.po-approval-request`, `inventory.po-decision` |
-| Asset assigned / return due / returned | Holder, `store_keeper` | in-app, push | `inventory.asset-assignment` |
-| Maintenance due / completed | `store_keeper` | in-app | `inventory.asset-maintenance-due` |
-| Warranty expiring (T-30) | `store_keeper`, `it_admin` | in-app, email | `inventory.asset-warranty-expiry` |
+| Asset assigned | Holder | in-app, push | `inventory.asset-assignment` |
+| Return overdue | Holder with an account; holders of `inventory.asset.assign` whose scope reaches the asset's campus | in-app, push | `inventory.asset-overdue-return` |
+| Fault reported | Holders of `inventory.maintenance.update` whose scope reaches the asset's campus, except the reporter | in-app, push | `inventory.asset-fault` |
+| Maintenance due | Holders of `inventory.maintenance.update` whose scope reaches the asset's campus | in-app | `inventory.asset-maintenance-due` |
+| Warranty expiring (T-30) | Holders of `inventory.asset.view` whose scope reaches the asset's campus | in-app, email | `inventory.asset-warranty-expiry` |
 
 **Built:** the notice to a staff member that assets were assigned to them. A bulk assignment sends
-one notice with a count; rooms and staff without an account get none. Push is recorded as skipped
-until it has an adapter.
+one notice with a count; rooms and staff without an account get none. Also built: the fault notice,
+which carries the asset tag, not the reporter or the description. Push is recorded as skipped until
+it has an adapter.
+
+The warranty, overdue return and maintenance due notices are built too. A daily task sends them at
+5:50, by the school's own date, as one digest per campus or per holder: a count and up to ten tags,
+never a staff name. Each date is told once, and a changed date is told again. A campus with nobody
+to tell is tried again the next day. A keeper who also holds an overdue asset gets both notices:
+one for the campus and one for their own items. There is no notice for returned assets or completed
+maintenance, because the keeper does both.
 
 Channels and delivery behavior follow [`notifications.md`](../02-architecture/notifications.md).
 
@@ -192,7 +204,7 @@ Owned tables (tenant-scoped, RLS; column specs in [`entities/library-transport-i
 - `stock_requests` / `stock_request_items` — staff requests for consumables.
 - `stock_audits` / `stock_audit_items` — physical count sessions and counted quantities.
 
-Only `suppliers`, `asset_categories`, `assets` and `asset_assignments` exist today; the others arrive with their pull requests (§20).
+Only `suppliers`, `asset_categories`, `assets`, `asset_assignments` and `asset_maintenance` exist today; the others arrive with their pull requests (§20).
 
 Related but not owned: `expenses`, `expense_categories`, `budgets` ([`entities/finance.md`](../05-database/entities/finance.md)); `rooms` ([`entities/academics.md`](../05-database/entities/academics.md)); `staff` ([`entities/people.md`](../05-database/entities/people.md)).
 
@@ -210,15 +222,21 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `POST /api/v1/assets/{id}:assign` · `POST /api/v1/assets:bulk-assign` — one staff member or one room; up to 100 assets, all or none
 - `GET /api/v1/asset-assignments` — filters: `asset_id`, `staff_id`, `room_id`, `assignee_type`, `status`, `overdue`, `search`
 - `POST /api/v1/asset-assignments/{id}:return` — date and condition
+- `POST /api/v1/assets:import` — 202 with a job; multipart `file` (CSV or XLSX), up to 1,000 rows and 5 MB
+- `POST /api/v1/assets:print-labels` — `asset_ids`, 1 to 500; 202 with a job whose result is `{result_file_id, count, skipped}`
+- `GET /api/v1/assets/label-jobs/{job_id}/file` — a short-lived link to the finished sheet, for the user who printed it; 404 for anyone else
 - `POST /api/v1/assets/{id}:dispose` (outcome `disposed` or `lost`, with a reason) · `POST /api/v1/assets/{id}:recover` (with a reason)
+- `GET/POST/PATCH /api/v1/asset-maintenance` — filters: `asset_id`, `status`, `maintenance_type`, `campus_id`, `supplier_id`, `next_due_before`, `search`
+- `POST /api/v1/asset-maintenance/{id}:start` · `:complete` · `:cancel` — `:complete` takes no `Idempotency-Key`: it is accepted only from `in_progress`, so a repeat is refused and records no second expense
+- `POST /api/v1/asset-maintenance/{id}:post-expense` — records the cost of completed work that has no live expense; safe to repeat
+- `GET /api/v1/my-assets` — what the caller holds now, with the state of an open repair; ordering: `assigned_on`, `due_back_on`
+- `POST /api/v1/my-assets/{asset_id}:report-fault` — `description`; 201 with the item, 404 for an asset the caller does not hold
 
 **Planned:**
 
-- `GET/POST/PATCH /api/v1/asset-maintenance` · `POST /api/v1/asset-maintenance/{id}:complete` (`Idempotency-Key` for expense posting)
 - `GET/POST/PATCH /api/v1/stock-items` — filters: `below_reorder=true`, `asset_category_id`, `campus_id`
 - `GET/POST /api/v1/stock-movements` — immutable; filters: `stock_item_id`, `movement_type`, date range
 - `GET/POST/PATCH /api/v1/purchase-orders` · `POST /api/v1/purchase-orders/{id}:submit` · `POST /api/v1/purchase-orders/{id}:approve` · `POST /api/v1/purchase-orders/{id}:receive` · lines are nested in the purchase order body (R12)
-- `POST /api/v1/assets:import` — 202 + job resource (bulk CSV per api-architecture §2.7)
 
 ## 17. Integration Requirements
 
@@ -262,8 +280,14 @@ The app is `apps/api/apps/inventory_assets`, with one package per resource
 | Assets (`assets/`) | Register of tagged items. A blank tag takes the next number of the school's pattern and skips tags already in use, so numbers can have gaps. Campus is required, must be active and within the caller's scope when chosen, and changes only while the asset is `in_store`; an asset at a campus that became inactive stays editable and can move out. Status and disposal fields are read-only; descriptive fields stay editable in every status, disposed and lost included. A supplier that became inactive stays on its assets but cannot be newly chosen. `needs_details=true` lists assets with no serial number that are neither disposed nor lost. `asset_summaries` names assets for other modules. No delete |
 | Asset photo (`uploads.py`) | Purpose `inventory.asset-photo` (JPEG, PNG or WebP, up to 10 MB). It is module-gated: only `GET /assets/{id}/photo` serves it, with `inventory.asset.view` |
 | Custody (`asset_assignments/`) | An `in_store` asset goes to one staff member who has not left, or to one active room on the asset's campus. Assignment and return dates are not in the future, by the school's local date. An assignment starts no earlier than the asset's latest return; the same day is allowed. A bulk assignment is all or none: a refusal over an asset's status, campus or latest return names its tag, and an asset that does not exist or is out of the caller's scope gets one message that names none. A return copies the condition to the asset and puts it back `in_store`, unless it is `under_maintenance`; the asset gets its own audit entry with the condition and status before and after. Assigning writes only the assignment's audit entry, because it can change the asset only from `in_store` to `assigned`. The asset list and detail show the holder. A staff exit that commits first refuses the assignment; the reverse is not prevented until the exit checks custody (planned) |
-| Disposal (`assets/disposal.py`) | An `in_store` asset becomes `disposed` or `lost`, and a lost one can be disposed. Both record the date, the user and the reason. An assigned asset, or one `under_maintenance`, is refused. `disposed` is final. `:recover` puts a lost asset back `in_store` and clears those details; the audit entry keeps both reasons |
-| Finance link | `record_module_expense` and `GET /expenses/{id}/receipt` in fees-finance. No inventory code calls them yet |
+| Disposal (`assets/disposal.py`) | An `in_store` asset becomes `disposed` or `lost`, and a lost one can be disposed. Both record the date, the user and the reason. An assigned asset, one `under_maintenance`, or one with a `scheduled` or `in_progress` maintenance record is refused. `disposed` is final. `:recover` puts a lost asset back `in_store` and clears those details; the audit entry keeps both reasons |
+| Maintenance (`asset_maintenance/`) | A record goes `scheduled` → `in_progress` → `completed`, or is canceled before it is completed. `:start` puts the asset `under_maintenance`. When the work is completed or canceled the asset goes back to its holder (`assigned`) or `in_store`, unless another record keeps it out of service: one in progress, or a `scheduled` fault report. Canceling a `scheduled` fault report frees the asset too; canceling any other `scheduled` record leaves the asset as it is. A `scheduled` record does not stop an assignment. A disposed or lost asset takes no new record and none can be started on it. The asset of a record cannot be changed, and a canceled record cannot be edited. The completion date is the school's today unless given, never in the future, and the next due date is after it. The asset gets its own audit entry when its status changes |
+| My items (`my_assets/`) | `GET /my-assets` lists the assets assigned to the caller's own staff record, whatever the role's scope; an asset held by a room is not listed, and a user without a staff record gets an empty list. It shows no cost, supplier or repair notes. `:report-fault` opens a `scheduled` repair with the reporter and the description, and puts the asset `under_maintenance` at once; the keeper then uses the usual maintenance actions. An open fault report or work in progress refuses a second report; another `scheduled` record does not. Keepers who can act at the asset's campus are notified |
+| Maintenance cost (`asset_maintenance/expenses.py`) | Completing work with a cost records one submitted expense, in the supplier's name and on the campus the asset has when the expense is posted, which may be later than the completion. The cost is net of tax. The category is the record's, else the default in the settings; with neither, the completion is refused and nothing is saved. With fees and finance off, the work completes without an expense and `:post-expense` records it later. While the expense is live, the cost, tax, category, payment method, supplier and completion date cannot change. After finance rejects or reverses it, correct them and call `:post-expense` for a new one. Responses show finance's decision as `expense_status` |
+| Finance link | Maintenance calls `record_module_expense` in fees-finance and reads `live_module_expense` to know whether what it sent can still change. No inventory code calls `GET /expenses/{id}/receipt` yet |
+| Import (`assets/import_assets.py`) | Needs `name`, `category` and `campus_code`; also reads `asset_tag`, `serial_no`, `condition`, `purchase_date`, `purchase_cost` and `warranty_expiry`. Other columns, a status or a holder included, are ignored: every asset starts `in_store`. A category is a name, or `Parent / Child` when the name alone is ambiguous. Each row is saved on its own, so good rows stay when others fail; the job lists `{row, field, issue}`. A cell with a NUL character is refused on its own column, and the message does not repeat it. The first row with a tag wins, ignoring case. A blank tag is never given a tag that the file lists, not even one whose row was refused. A campus out of the user's scope gets the same message as an unknown one. Each created asset gets the same `create` audit entry as one made by hand; a refused row gets none |
+| Labels (`assets/labels.py`) | A PDF with a QR code, the tag and the name for each asset. The QR code holds the tag only. An id that is unknown or out of the user's scope is skipped and counted, not named. The file's purpose `inventory.asset-labels` is module-gated, so the general files endpoints do not serve it |
+| Daily notices (`daily_notices.py`) | Finds what is due, sends the digests of §12 and stamps each row with the date it told, in one transaction per notice. A notice that fails is logged, the school's others are still sent, and the sweep counts the school as failed. Maintenance due reads an asset's latest completed record of each type, so a repair without a next date does not cancel a service that has one. It is not sent while the asset has an open record of any type. An asset due for two types is counted once in the digest. Schools with the module off are skipped, and a school that fails does not stop the others |
 
 `numbering.py` allocates asset tags; purchase orders will use it too.
 
@@ -306,7 +330,7 @@ which holds for `/suppliers` today, and the filter in R9, they describe planned 
 | -- | ------- | ----- |
 | A | App, settings, suppliers, asset categories, finance service | In progress |
 | B | Asset register, custody, disposal | In progress |
-| C | Maintenance, my items, fault reports, import, labels | Planned |
+| C | Maintenance, my items, fault reports, import, labels, daily notices | Built, not merged |
 | D | Stock items, movements, adjustments, requests, audits | Planned |
 | E | Purchase orders, receipts, invoices | Planned |
 | F | Reports and insights | Planned |

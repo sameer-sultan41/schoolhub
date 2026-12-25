@@ -8,11 +8,17 @@ school's settings must be neither read nor written, and its rows must be refused
 
 from __future__ import annotations
 
-from apps.inventory_assets.models import AssetStatus
+from unittest.mock import patch
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+
+from apps.inventory_assets.models import Asset, AssetStatus
 from apps.inventory_assets.tests.base import (
     ASSET_ASSIGNMENTS_URL,
     ASSET_CATEGORIES_URL,
+    ASSET_MAINTENANCE_URL,
     ASSETS_URL,
+    MY_ASSETS_URL,
     SETTINGS_URL,
     SUPPLIERS_URL,
     AssetTestCase,
@@ -26,11 +32,17 @@ from apps.inventory_assets.tests.factories import (
     assignment,
     campus,
     configure_inventory,
+    enable_feature,
     expense_category,
+    finished_repair,
+    maintenance,
+    repair_in_progress,
     room,
     staff_member,
     supplier,
 )
+from core.files.tests.factories import FileFactory
+from core.jobs.models import BackgroundJob
 from core.rbac.models import Role
 from core.tenancy.context import tenant_context
 
@@ -236,4 +248,137 @@ class CustodyCrossTenantTests(AssetTestCase):
             response = self.client.post(
                 f"{ASSETS_URL}:bulk-assign", body | {"asset_ids": ids}, format="json"
             )
+            self.assertEqual(response.status_code, expected, response.content)
+
+
+class MaintenanceCrossTenantTests(AssetTestCase):
+    """Another school's maintenance is not listed, read, changed or named."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        enable_feature(self.tenant, "module.fees_finance")
+        self.other = TenantFactory()
+
+    def test_list_read_and_edit_do_not_reach_the_other_school(self) -> None:
+        mine, theirs = maintenance(self.tenant), maintenance(self.other)
+
+        listed = self.client.get(ASSET_MAINTENANCE_URL).json()["data"]
+        self.assertEqual([row["id"] for row in listed], [str(mine.pk)])
+        for row, expected in ((theirs, 404), (mine, 200)):
+            url = f"{ASSET_MAINTENANCE_URL}/{row.pk}"
+            edited = self.client.patch(url, {"description": "Changed"}, format="json")
+            self.assertEqual(self.client.get(url).status_code, expected)
+            self.assertEqual(edited.status_code, expected, edited.content)
+        with tenant_context(self.other.id):
+            theirs.refresh_from_db()
+        self.assertEqual(theirs.description, "")
+
+    def test_each_maintenance_action_answers_404(self) -> None:
+        cases = (
+            ("start", maintenance, {}),
+            ("complete", repair_in_progress, {}),
+            ("cancel", maintenance, {}),
+            ("post-expense", finished_repair, {"cost": "10.00"}),
+        )
+        for action, make, fields in cases:
+            for school, expected in ((self.other, 404), (self.tenant, 200)):
+                with self.subTest(action, expected=expected):
+                    row = make(school, expense_category=expense_category(school), **fields)
+                    before = row.status
+                    url = f"{ASSET_MAINTENANCE_URL}/{row.pk}:{action}"
+                    response = self.client.post(url, {}, format="json")
+                    self.assertEqual(response.status_code, expected, response.content)
+                    if expected == 404:
+                        with tenant_context(school.id):
+                            row.refresh_from_db()
+                        self.assertEqual((row.status, row.expense_id), (before, None))
+
+    def test_the_other_schools_records_cannot_be_named(self) -> None:
+        for field, make in (
+            ("asset_id", asset),
+            ("supplier_id", supplier),
+            ("expense_category_id", expense_category),
+        ):
+            for school, accepted in ((self.other, False), (self.tenant, True)):
+                with self.subTest(field, accepted=accepted):
+                    body = {"asset_id": str(asset(self.tenant).pk), "maintenance_type": "repair"}
+                    body[field] = str(make(school).pk)
+                    response = self.client.post(ASSET_MAINTENANCE_URL, body, format="json")
+                    if accepted:
+                        self.assertEqual(response.status_code, 201, response.content)
+                    else:
+                        self.assert_refused(response, field)
+
+
+class MyAssetsCrossTenantTests(AssetTestCase):
+    """Items held in another school under the same account id stay there."""
+
+    def test_the_other_schools_items_are_not_listed_or_reported(self) -> None:
+        self.allow_everything()
+        other = TenantFactory()
+        mine, theirs = (
+            assignment(school, staff=staff_member(school, user_id=self.user.pk)).asset
+            for school in (self.tenant, other)
+        )
+
+        listed = self.client.get(MY_ASSETS_URL).json()["data"]
+        self.assertEqual([row["asset_id"] for row in listed], [str(mine.pk)])
+        for row, expected in ((theirs, 404), (mine, 201)):
+            url = f"{MY_ASSETS_URL}/{row.pk}:report-fault"
+            response = self.client.post(url, {"description": "Dead screen"}, format="json")
+            self.assertEqual(response.status_code, expected, response.content)
+        with tenant_context(other.id):
+            theirs.refresh_from_db()
+            self.assertEqual(theirs.status, "assigned")
+            self.assertFalse(theirs.maintenance.exists())
+
+
+class AssetJobsCrossTenantTests(AssetTestCase):
+    """The import and the labels neither name, print nor hand out another school's records."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        self.other = TenantFactory()
+
+    def test_an_import_cannot_name_the_other_schools_records(self) -> None:
+        asset_category(self.tenant, name="Ours")
+        asset_category(self.other, name="Theirs")
+        campus(self.other, code="FAR")
+        rows = [f"Good,Ours,{self.campus.code}", f"Bad,Theirs,{self.campus.code}", "Bad,Ours,FAR"]
+        content = "\n".join(["name,category,campus_code", *rows]).encode()
+
+        job = self.run_job(f"{ASSETS_URL}:import", {"file": SimpleUploadedFile("a.csv", content)})
+
+        refused = [(error["row"], error["field"]) for error in job.result["errors"]]
+        self.assertEqual(refused, [("3", "category"), ("4", "campus_code")])
+        for school, names in ((self.tenant, ["Good"]), (self.other, [])):
+            with tenant_context(school.id):
+                self.assertEqual(list(Asset.objects.values_list("name", flat=True)), names)
+
+    def test_label_job_ignores_other_tenants_ids(self) -> None:
+        mine, theirs = asset(self.tenant), asset(self.other)
+        body = {"asset_ids": [str(mine.pk), str(theirs.pk)]}
+
+        with patch("core.documents.render_pdf", return_value=b"%PDF-stub") as render:
+            job = self.run_job(f"{ASSETS_URL}:print-labels", body, format="json")
+
+        self.assertEqual((job.result["count"], job.result["skipped"]), (1, 1))
+        self.assertIn(mine.asset_tag, render.call_args.args[0])
+        self.assertNotIn(theirs.asset_tag, render.call_args.args[0])
+
+    def test_the_other_schools_label_file_answers_404(self) -> None:
+        # The same user id on both jobs, so only the school tells them apart.
+        for school, expected in ((self.other, 404), (self.tenant, 200)):
+            with self.subTest(expected), tenant_context(school.id):
+                file = FileFactory(tenant=school, purpose="inventory.asset-labels")
+                job = BackgroundJob.objects.create(
+                    tenant=school,
+                    job_type="assets.print-labels",
+                    status="succeeded",
+                    created_by=self.user.pk,
+                    result={"result_file_id": str(file.pk)},
+                )
+            response = self.client.get(f"{ASSETS_URL}/label-jobs/{job.pk}/file")
             self.assertEqual(response.status_code, expected, response.content)

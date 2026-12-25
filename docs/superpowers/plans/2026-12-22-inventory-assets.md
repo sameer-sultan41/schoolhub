@@ -285,7 +285,7 @@ Needs library's `apps/staff_management/exit_hooks.py` on `main`. If it is not th
 **Produces:** `POST /assets:import` and `POST /assets:print-labels` (202 + job; QR code, tag, name; max 500 per job); `inventory_daily_notices` task.
 
 - [ ] Failing tests: `test_import_reports_bad_rows_and_keeps_good_ones`; `test_import_refuses_duplicate_tags_within_the_file`; `test_import_rejects_an_unknown_category_or_campus`; `test_labels_pdf_has_one_label_per_asset`; `test_label_job_ignores_other_tenants_ids`; `test_warranty_notice_is_sent_once_at_30_days`; `test_daily_task_skips_tenants_with_the_module_off`; `test_overdue_return_notice_goes_to_holder_and_keepers`
-- [ ] Implement on the existing patterns: `staff/services/import_staff.py`, `student_management/tasks.py:generate_id_cards_task`, HR's `notifications.py` with its `once` check
+- [ ] Implement on the existing patterns: `staff/services/import_staff.py`, `student_management/tasks.py:generate_id_cards_task`, HR's `notifications.py`. Amended during execution: each daily notice is one digest per campus, and the date it was sent for is stamped on the row, so many assets sharing a warranty date send one email and a changed date notifies again
 - [ ] Docs, `change-reviewer`, fix pass, rebase, regenerate, open PR C, read CI
 
 ## PR D: `feat/inventory-stock`

@@ -3142,10 +3142,14 @@ def expense_problems(
     return problems
 
 
-def _live_module_expense(
+def live_module_expense(
     *, tenant_id: uuid.UUID, source_module: str, source_reference: uuid.UUID
 ) -> Expense | None:
-    """The expense `expenses_source_unique` allows one of per source."""
+    """The expense that stands for a source record; None once finance rejected or reversed it.
+
+    `expenses_source_unique` allows one per source. The calling module reads it too, to know
+    whether what it sent can still change.
+    """
     return (
         Expense.objects.alive()
         .filter(tenant_id=tenant_id, source_module=source_module, source_reference=source_reference)
@@ -3197,7 +3201,7 @@ def record_module_expense(
     payment_method = payment_method or None
 
     def existing_match() -> Expense | None:
-        existing = _live_module_expense(
+        existing = live_module_expense(
             tenant_id=tenant_id, source_module=source_module, source_reference=source_reference
         )
         if existing is None:

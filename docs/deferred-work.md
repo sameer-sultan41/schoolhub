@@ -3133,4 +3133,6 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Moving HR's callers to the shared scope helper.** `scope_reaches_campus` in
   `core/rbac/permissions.py` follows the rule in HR leave's `leave_requests/eligibility.py`. HR's
   own copy moves over once both are on `main`.
+- **Suppliers in the asset import.** The file has no supplier column; the supplier is chosen on the
+  asset afterwards.
 - **Removing the "Store - Admin" demo menu.** It goes when the inventory screens replace it.

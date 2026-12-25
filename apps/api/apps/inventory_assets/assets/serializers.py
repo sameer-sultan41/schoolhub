@@ -9,6 +9,8 @@ from rest_framework import serializers
 
 from apps.inventory_assets.models import Asset, AssetAssignment, DisposalOutcome
 
+MAX_LABELS = 500
+
 
 def _holding(asset: Asset) -> AssetAssignment | None:
     """The active assignment the viewset prefetched; a row it did not load has no holder."""
@@ -91,6 +93,26 @@ class AssetSerializer(serializers.ModelSerializer):
     def get_holder_name(self, asset: Asset) -> str | None:
         holding = _holding(asset)
         return holding.holder_name if holding else None
+
+
+class AssetImportSerializer(serializers.Serializer):
+    """`POST /assets:import` (multipart): the file is read once, by the job, and not stored."""
+
+    file = serializers.FileField(help_text="CSV (UTF-8) or .xlsx, at most 1,000 rows.")
+
+
+class AssetLabelsSerializer(serializers.Serializer):
+    asset_ids = serializers.ListField(
+        child=serializers.UUIDField(),
+        min_length=1,
+        help_text=f"At most {MAX_LABELS} different assets; a repeated id prints one label.",
+    )
+
+    def validate_asset_ids(self, value: list[uuid.UUID]) -> list[uuid.UUID]:
+        asset_ids = list(dict.fromkeys(value))
+        if len(asset_ids) > MAX_LABELS:
+            raise serializers.ValidationError(f"Print at most {MAX_LABELS} labels at a time.")
+        return asset_ids
 
 
 class AssetDisposeSerializer(serializers.Serializer):
