@@ -45,6 +45,7 @@ from apps.inventory_assets.stock_movements.services import (
     lock_items,
     record_posting,
 )
+from apps.inventory_assets.versions import assert_version
 from core.api.exceptions import DomainRuleViolation
 from core.idempotency.services import IdempotencyKeyReused
 from core.money import quantize_money
@@ -105,6 +106,7 @@ def receive_order(
     orders: QuerySet[PurchaseOrder],
     order_id: uuid.UUID,
     *,
+    seen: datetime.datetime,
     received_on: datetime.date,
     delivery_note_no: str,
     lines: Sequence[ReceivedLine],
@@ -131,6 +133,7 @@ def receive_order(
         _assert_same_receipt(earlier, receipt, lines)
         return Receiving(earlier, None, [])
 
+    assert_version(seen, order)
     assert_status(order, *RECEIVABLE_STATUSES, refusal=NOT_RECEIVABLE)
     assert_not_future(received_on, tenant_id=order.tenant_id, field="received_on")
     if order.order_date is not None and received_on < order.order_date:

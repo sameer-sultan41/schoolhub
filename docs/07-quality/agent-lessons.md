@@ -251,6 +251,12 @@
 - **Check.** When a module stores file ids on a record whose readers are narrower than "all
   staff", register its purpose with `module_gated=True` (`core/files/purposes.py`) and serve the
   download from the record's own route, resolved through the same rule that hides the record.
+- **Mistake (again, inventory PR A).** The new `GET /expenses/{id}/receipt` signed whatever
+  `receipt_file` held, and that older field accepted any file id in the school. A finance user
+  could attach a leave medical note to an expense and get the link `/files` refuses them.
+- **Check.** Before a route signs a file, find every way its foreign key is written. If a client
+  can choose the id, refuse it in the serializer unless `openly_servable_file` or a purpose check
+  passes, and apply the same check in the route for rows saved earlier.
 
 ### L30. A race fix needs a test that fails against the racy version
 
@@ -974,6 +980,21 @@
 
 - **Mistake.** The inventory settings form started from the cached settings, which another screen had read, and ignored the refetch that followed. The approval tiers go out as one list, so ticking one role would have put back tiers a colleague had just changed. The module doc promised the opposite, because "send only what changed" holds between fields and not inside a list (inventory PR G, caught in review). Its action dialogs also refreshed on success only, so a refusal left the page offering the same action.
 - **Check.** Pass the live record to every edit form, and test two refetches: one into an untouched form, one into an edited form. For each field sent as a whole list, say what happens when the server's copy changes during the edit. Give each action dialog an `onError` that reads the record again, and test what the page offers after a refusal.
+
+### L175. A foreign key to a record with a delete guard has a named reverse relation
+
+- **Mistake.** `Asset.campus` used `related_name="+"`. The campus delete guard (`_live_dependents` in `school_organization/services.py`) loops over `_meta.related_objects`, which leaves hidden relations out, and `PROTECT` never fires on a soft delete. A campus full of assets could be deleted (inventory PR B, caught in review).
+- **Check.** For each foreign key to a model whose viewset uses `BlockingDestroyMixin` (campus, department, class, section, subject, house, class subject), give it a real `related_name`, and test that deleting the parent answers 422 and names the dependents.
+
+### L176. A field that gives stored numbers their meaning is fixed while any table stores one
+
+- **Mistake.** A stock item's unit was fixed only once the item had a movement. Requests, adjustments and audit counts store a bare quantity too, so changing `box` to `pcs` turned an open request for 10 boxes into 10 pieces (inventory PR D, review of PR #247).
+- **Check.** When a field is the unit, currency or scale of numbers in other tables, list every table with a foreign key to its row and decide for each whether an open row blocks the change. Every writer of such a number locks the row before it inserts, including a step that moves the number from one table to another (closing an audit). Test one refusal per table, and one race per writer.
+
+### L177. The reason for an exception goes to the person who decides on it
+
+- **Mistake.** An invoice above the received goods needed a note, but the note stayed on the invoice, which the accountant who approves the expense cannot open (inventory PR E, caught in review).
+- **Check.** For each required reason, name who decides next, and test that the record they open holds the reason.
 
 ## 4. Adding a lesson
 

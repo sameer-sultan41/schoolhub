@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import logging
 import uuid
 from collections.abc import Iterable, Mapping
@@ -37,6 +38,7 @@ from apps.inventory_assets.settings.services import (
     tier_state,
 )
 from apps.inventory_assets.stock_movements.services import lock_items
+from apps.inventory_assets.versions import assert_version
 from core.api.exceptions import DomainRuleViolation
 from core.notifications.services import Recipient, notify
 from core.rbac.permissions import holders_reaching_campus
@@ -70,10 +72,15 @@ NOT_IN_TIER = "Your role may not approve an order of this total on this campus."
 
 @transaction.atomic
 def submit_order(
-    orders: QuerySet[PurchaseOrder], order_id: uuid.UUID, *, user: AbstractBaseUser
+    orders: QuerySet[PurchaseOrder],
+    order_id: uuid.UUID,
+    *,
+    seen: datetime.datetime,
+    user: AbstractBaseUser,
 ) -> OrderUpdate:
     """Send a draft for approval, or approve it at once when its total is within the limit."""
     order = lock_order(orders, order_id)
+    assert_version(seen, order)
     assert_status(order, PurchaseOrderStatus.DRAFT, refusal=SUBMIT_NOT_DRAFT)
     lines = list(order.lines.all())
     if not lines:
@@ -123,9 +130,14 @@ def submit_order(
 
 @transaction.atomic
 def approve_order(
-    orders: QuerySet[PurchaseOrder], order_id: uuid.UUID, *, user: AbstractBaseUser
+    orders: QuerySet[PurchaseOrder],
+    order_id: uuid.UUID,
+    *,
+    seen: datetime.datetime,
+    user: AbstractBaseUser,
 ) -> OrderUpdate:
     order = lock_order(orders, order_id)
+    assert_version(seen, order)
     assert_status(order, PurchaseOrderStatus.PENDING_APPROVAL, refusal=NOT_PENDING)
     if order.approval_tier is not None and tier_from(order.approval_tier) is None:
         raise DomainRuleViolation({"approval_tier": ORDER_TIER_MALFORMED})
@@ -145,7 +157,12 @@ def approve_order(
 
 @transaction.atomic
 def reject_order(
-    orders: QuerySet[PurchaseOrder], order_id: uuid.UUID, *, note: str, user: AbstractBaseUser
+    orders: QuerySet[PurchaseOrder],
+    order_id: uuid.UUID,
+    *,
+    seen: datetime.datetime,
+    note: str,
+    user: AbstractBaseUser,
 ) -> OrderUpdate:
     """Return the order to draft with the note.
 
@@ -153,6 +170,7 @@ def reject_order(
     is also the way out when the tier's role was deleted.
     """
     order = lock_order(orders, order_id)
+    assert_version(seen, order)
     assert_status(order, PurchaseOrderStatus.PENDING_APPROVAL, refusal=NOT_PENDING)
     _assert_not_own(order, user)
     told = _parties(order)

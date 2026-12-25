@@ -48,13 +48,19 @@ class IssueRaceTests(InventoryConcurrencyTestCase):
     def issue(self, *lines: Line, key: str) -> list[StockMovement]:
         """On this connection, in the caller's open transaction."""
         row = lock_request_to_issue(StockRequest.objects.all(), self.row.pk)
-        return issue_request(row, lines=lines, actor_id=uuid.uuid4(), request_key=key)
+        return issue_request(
+            row, lines=lines, seen=row.updated_at, actor_id=uuid.uuid4(), request_key=key
+        )
 
     def pens_line(self, quantity: int) -> Line:
         return Line(self.pens.pk, Decimal(quantity))
 
     def issue_during(self, change, quantity: int, *, key: str):
-        body = {"items": [{"item_id": str(self.pens.pk), "quantity": str(quantity)}]}
+        # The version from before ``change``, which is what the waiting user saw.
+        body = {
+            "updated_at": self.row.updated_at.isoformat(),
+            "items": [{"item_id": str(self.pens.pk), "quantity": str(quantity)}],
+        }
         return self.post_during(change, f"{self.url}:issue", body, HTTP_IDEMPOTENCY_KEY=key)
 
     def assert_pens_issued(self, quantity: int) -> None:
@@ -93,13 +99,13 @@ class IssueRaceTests(InventoryConcurrencyTestCase):
             posted = StockMovement.objects.filter(request_key="shared")
             self.assertEqual([movement.movement_type for movement in posted], ["return_in"])
 
-    def test_two_keys_at_once_cannot_exceed_the_request(self) -> None:
+    def test_two_keys_at_once_that_fit_together_issue_once(self) -> None:
         response = self.issue_during(
-            lambda: self.issue(self.pens_line(3), key="first"), 3, key="second"
+            lambda: self.issue(self.pens_line(2), key="first"), 2, key="second"
         )
 
-        self.assert_says(response, "items.0.quantity", "Only 1.00 pcs left to issue.")
-        self.assert_pens_issued(3)
+        self.assertEqual(response.status_code, 409, response.content)
+        self.assert_pens_issued(2)
 
     def test_a_cancel_that_waited_for_an_issue_is_refused(self) -> None:
         response = self.post_during(

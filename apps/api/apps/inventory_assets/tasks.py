@@ -9,6 +9,7 @@ import logging
 import uuid
 
 from celery import shared_task
+from django.utils.text import slugify
 
 from apps.inventory_assets.assets.import_assets import REQUIRED_COLUMNS, import_rows
 from apps.inventory_assets.assets.labels import printable_assets, render_labels_pdf
@@ -121,20 +122,18 @@ def export_report_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> N
         return
     try:
         kind, fmt = job.payload["kind"], job.payload["format"]
+        filters = InventoryReportFilters.from_payload(job.payload["filters"])
         with tenant_atomic(tenant):
+            user = User.objects.get(pk=job.payload["requested_by"])
             rows = reports.build_report_rows(
-                kind=kind,
-                filters=InventoryReportFilters.from_payload(job.payload["filters"]),
-                user=User.objects.get(pk=job.payload["requested_by"]),
-                permission=permission,
+                kind=kind, filters=filters, user=user, permission=permission
             )
-        data, mime_type, extension = tabular.render(
-            rows, fmt=fmt, title=f"Inventory {kind.replace('-', ' ')}"
-        )
+            title = reports.export_title(kind, filters=filters, user=user, permission=permission)
+        data, mime_type, extension = tabular.render(rows, fmt=fmt, title=title)
         file = create_ready_file(
             tenant_id=tenant,
             purpose=REPORT_EXPORT.key,
-            original_name=f"inventory-{kind}.{extension}",
+            original_name=f"{slugify(title, allow_unicode=True)}.{extension}",
             mime_type=mime_type,
             data=data,
             actor_id=uuid.UUID(actor_id),

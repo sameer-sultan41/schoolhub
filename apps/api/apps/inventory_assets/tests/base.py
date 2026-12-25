@@ -31,6 +31,7 @@ from apps.inventory_assets.tests.factories import (
     enable_feature,
     grant,
 )
+from apps.school_organization.models import Campus
 from core.audit.models import AuditLog
 from core.jobs.models import BackgroundJob
 from core.jobs.tests.base import run_on_commit
@@ -38,6 +39,7 @@ from core.rbac.registry import registry
 from core.tenancy.context import tenant_context
 from core.tenancy.models import TenantSettings
 
+CAMPUSES_URL = "/api/v1/campuses"
 SETTINGS_URL = "/api/v1/inventory/settings"
 APPROVER_ROLES_URL = "/api/v1/inventory/approver-roles"
 SUPPLIERS_URL = "/api/v1/suppliers"
@@ -55,6 +57,8 @@ STOCK_AUDITS_URL = "/api/v1/stock-audits"
 STOCK_CATALOG_URL = "/api/v1/stock-catalog"
 PURCHASE_ORDERS_URL = "/api/v1/purchase-orders"
 PURCHASE_INVOICES_URL = "/api/v1/purchase-invoices"
+
+VERSIONED_ORDER_ACTIONS = ("submit", "approve", "reject", "receive")
 
 
 class InventoryAPITestCase(APITestCase):
@@ -151,6 +155,15 @@ class StockTestCase(InventoryAPITestCase):
         self.assertEqual(response.status_code, 422, response.content)
         self.assertEqual(response.json()["error"]["code"], "idempotency_key_reused")
 
+    def assert_campus_kept(self, place: Campus, *, by: str) -> None:
+        """Deleting ``place`` is refused, and rows of kind ``by`` are the only reason."""
+        self.allow("school.campus.view", "school.campus.delete")
+        response = self.client.delete(f"{CAMPUSES_URL}/{place.pk}")
+        self.assertEqual(response.status_code, 422, response.content)
+        self.assertIn(f"({by})", response.content.decode())
+        with tenant_context(self.tenant.id):
+            self.assertIsNone(Campus.objects.get(pk=place.pk).deleted_at)
+
     def send(self, url: str, body: dict, *, key: str | None = None):
         """A POST with ``key`` as its Idempotency-Key, or a new one."""
         return self.client.post(
@@ -209,8 +222,15 @@ class StockTestCase(InventoryAPITestCase):
         """`PATCH /purchase-orders/{id}`."""
         return self.client.patch(f"{PURCHASE_ORDERS_URL}/{row.pk}", body, format="json")
 
+    def order_version(self, row: PurchaseOrder) -> str:
+        """The `updated_at` a user who opens ``row`` now would send with an action."""
+        with tenant_context(row.tenant_id):
+            return PurchaseOrder.objects.get(pk=row.pk).updated_at.isoformat()
+
     def change_order(self, row: PurchaseOrder, action: str, **body):
-        """`POST /purchase-orders/{id}:{action}`."""
+        """`POST /purchase-orders/{id}:{action}`, with the order's version now unless given."""
+        if action in VERSIONED_ORDER_ACTIONS:
+            body = {"updated_at": self.order_version(row)} | body
         return self.client.post(f"{PURCHASE_ORDERS_URL}/{row.pk}:{action}", body, format="json")
 
     def request_adjustment(self, item: StockItem, quantity_delta, **body):
@@ -276,10 +296,16 @@ class StockTestCase(InventoryAPITestCase):
         url = f"{STOCK_REQUESTS_URL}/{row.pk}:{action}"
         return self.client.post(url, body, format="json")
 
-    def issue(self, row: StockRequest, lines, *, key: str | None = None):
-        """`POST /stock-requests/{id}:issue`."""
+    def issue(self, row: StockRequest, lines, *, key: str | None = None, seen: str | None = None):
+        """`POST /stock-requests/{id}:issue` by a user who saw ``seen``, or the row of now."""
         url = f"{STOCK_REQUESTS_URL}/{row.pk}:issue"
-        return self.send(url, {"items": self.line_bodies(lines)}, key=key)
+        body = {"updated_at": seen or self.version(row), "items": self.line_bodies(lines)}
+        return self.send(url, body, key=key)
+
+    def version(self, row: StockRequest) -> str:
+        """The stored `updated_at`, also of another school's row."""
+        with tenant_context(row.tenant_id):
+            return StockRequest.objects.get(pk=row.pk).updated_at.isoformat()
 
     def line_bodies(self, lines) -> list[dict]:
         return [{"item_id": str(item.pk), "quantity": str(quantity)} for item, quantity in lines]

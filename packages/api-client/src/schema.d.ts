@@ -20765,7 +20765,7 @@ export interface components {
             expense_category_id?: string | null;
             /** Format: uuid */
             file_id?: string | null;
-            /** @description Required when the order's invoices exceed the value of the received goods. */
+            /** @description Required when the order's invoices exceed the value of the received goods, and to be sent again, the same or not, when the amount is raised then. Finance reads it. */
             variance_note?: string;
             /** Format: uuid */
             readonly expense_id?: string | null;
@@ -21106,7 +21106,7 @@ export interface components {
             sku?: string;
             /** Format: uuid */
             asset_category_id?: string | null;
-            /** @description Fixed once the item has a movement. */
+            /** @description Fixed once a stored quantity is in it. */
             unit?: string;
             /**
              * Format: uuid
@@ -22345,7 +22345,7 @@ export interface components {
             expense_category_id?: string | null;
             /** Format: uuid */
             file_id?: string | null;
-            /** @description Required when the order's invoices exceed the value of the received goods. */
+            /** @description Required when the order's invoices exceed the value of the received goods, and to be sent again, the same or not, when the amount is raised then. Finance reads it. */
             variance_note?: string;
             /** Format: uuid */
             readonly expense_id: string | null;
@@ -22498,8 +22498,15 @@ export interface components {
             readonly line_count: number;
             /** Format: date-time */
             readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
         };
         PurchaseOrderReject: {
+            /**
+             * Format: date-time
+             * @description The order's `updated_at` as the user saw it; 409 when it changed since.
+             */
+            updated_at: string;
             decision_note: string;
         };
         /**
@@ -22514,6 +22521,13 @@ export interface components {
          * @enum {string}
          */
         PurchaseOrderStatusEnum: "draft" | "pending_approval" | "approved" | "ordered" | "partially_received" | "received" | "closed_short" | "canceled";
+        PurchaseOrderVersion: {
+            /**
+             * Format: date-time
+             * @description The order's `updated_at` as the user saw it; 409 when it changed since.
+             */
+            updated_at: string;
+        };
         PurchaseReceipt: {
             /** Format: uuid */
             readonly id: string;
@@ -22546,6 +22560,11 @@ export interface components {
             readonly quantity: string;
         };
         PurchaseReceive: {
+            /**
+             * Format: date-time
+             * @description The order's `updated_at` as the user saw it; 409 when it changed since.
+             */
+            updated_at: string;
             /**
              * Format: date
              * @description From the day the order was placed to the school's today.
@@ -24200,7 +24219,7 @@ export interface components {
             sku?: string;
             /** Format: uuid */
             asset_category_id?: string | null;
-            /** @description Fixed once the item has a movement. */
+            /** @description Fixed once a stored quantity is in it. */
             unit: string;
             /**
              * Format: uuid
@@ -24327,6 +24346,8 @@ export interface components {
             readonly items: components["schemas"]["StockRequestItem"][];
             /** Format: date-time */
             readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
         };
         StockRequestCreate: {
             /** Format: uuid */
@@ -24337,6 +24358,11 @@ export interface components {
             items: components["schemas"]["StockRequestLine"][];
         };
         StockRequestIssue: {
+            /**
+             * Format: date-time
+             * @description The `updated_at` of the request as the user saw it.
+             */
+            updated_at: string;
             items: components["schemas"]["StockRequestLine"][];
         };
         StockRequestItem: {
@@ -33615,7 +33641,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of ordered_value, received_value, outstanding_value, received_not_billed as decimal strings. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
+            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of ordered_value, received_value, outstanding_value, received_not_billed as decimal strings. The totals count only orders sent to the supplier. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -39297,7 +39323,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderVersion"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderVersion"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderVersion"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -39306,6 +39338,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PurchaseOrder"];
                 };
+            };
+            /** @description The order changed since the version sent. Nothing is written. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not pending approval, an approval tier that cannot be used, or a caller who created or submitted the order or whose role may not approve it. */
             422: {
@@ -39440,6 +39479,13 @@ export interface operations {
                     "application/json": components["schemas"]["PurchaseReceipt"];
                 };
             };
+            /** @description The order changed since the version sent. Nothing is written. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Not placed or no longer open, a date before the order or in the future, a line that is not on the order, is listed twice or exceeds what is left, a stock item that is no longer active, more than 500 assets, or a key used for something else. Nothing is received. */
             422: {
                 headers: {
@@ -39474,6 +39520,13 @@ export interface operations {
                     "application/json": components["schemas"]["PurchaseOrder"];
                 };
             };
+            /** @description The order changed since the version sent. Nothing is written. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Not pending approval, or a caller who created or submitted the order. */
             422: {
                 headers: {
@@ -39492,7 +39545,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderVersion"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderVersion"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderVersion"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -39501,6 +39560,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PurchaseOrder"];
                 };
+            };
+            /** @description The order changed since the version sent. Nothing is written. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not a draft, no lines, a supplier, campus, category or line that can no longer be used, approval tiers that cannot be used, or nobody else who can approve it. */
             422: {
@@ -43497,6 +43563,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StockRequest"];
                 };
+            };
+            /** @description The request changed since the user opened it. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not ready to issue, more than remains or is in stock, or a key already used for another issue. */
             422: {
