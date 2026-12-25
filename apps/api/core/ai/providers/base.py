@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
+
+#: How much work the model puts into one answer, its thinking included.
+Effort = Literal["low", "medium", "high"]
 
 
 @dataclass(frozen=True)
@@ -51,7 +54,10 @@ class Provider(Protocol):
         user: str,
         max_output_tokens: int,
         deadline: float,
+        effort: Effort | None = None,
     ) -> ProviderResult:
-        """One completion. ``deadline`` is a ``time.monotonic()`` value the whole call,
-        retries included, must finish by. Raises ``ProviderUnavailable``."""
+        """One completion. ``max_output_tokens`` covers the model's thinking as well as its
+        answer. ``deadline`` is a ``time.monotonic()`` value the whole call, retries included,
+        must finish by. ``effort`` None leaves the model's own default. Raises
+        ``ProviderUnavailable``."""
         ...

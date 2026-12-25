@@ -2,7 +2,6 @@ import uuid
 
 from django.db import connection
 
-from core.ai.features import GATEWAY_FLAG
 from core.tenancy.context import TENANT_GUC, tenant_atomic
 from core.tenancy.features import is_feature_enabled, registry
 
@@ -53,18 +52,6 @@ COVERAGE_RISK_FEATURE = registry.register(
     "statistical, advisory).",
     default_enabled=False,
 ).key
-
-
-def detector_enabled(key: str, *, tenant_id: uuid.UUID) -> bool:
-    """Whether an hr AI feature flag is on: its own flag and the AI kill switch.
-
-    The one place this rule lives. The detectors make no model call, but a school that turns
-    AI off expects every AI feature off (ai-governance.md §1.7).
-    """
-    return is_feature_enabled(GATEWAY_FLAG, tenant_id=tenant_id) and is_feature_enabled(
-        key, tenant_id=tenant_id
-    )
-
 
 # AI-HRL-03 (`ai.py`): a model-written summary of one §13 report, gated by `ai.gateway` too.
 SUMMARY_FEATURE = registry.register(

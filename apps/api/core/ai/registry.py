@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from core.ai.grounding import GroundingContext, ValidationResult
+from core.ai.providers.base import Effort
 
 Tier = Literal["fast", "standard"]
 
@@ -24,6 +25,8 @@ class AIFeature:
     ``flag_key`` is the feature's own flag (default off: the per-tenant opt-in).
     ``tier`` picks the pinned model from settings. ``prompt_version`` is logged on
     every call (ai-governance.md §6), so bump it whenever ``system_prompt`` changes.
+    ``max_output_tokens`` has to hold the model's thinking as well as its answer, and ``effort``
+    sets how much it thinks; None is the model's own default (ai-governance.md §5).
     """
 
     key: str
@@ -33,6 +36,7 @@ class AIFeature:
     system_prompt: str
     max_output_tokens: int
     validate_output: Callable[[str, GroundingContext], ValidationResult]
+    effort: Effort | None = None
 
 
 class AIFeatureRegistry:

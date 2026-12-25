@@ -174,6 +174,7 @@ MODULE_APPS = [
     "apps.communication",
     "apps.parent_portal",
     "apps.website_cms",
+    "apps.library",
     "apps.certificates_documents",
     "apps.platform_admin",
     "apps.admissions",
@@ -440,9 +441,24 @@ SPECTACULAR_SETTINGS = {
         # same hard/soft split, so one shared name rather than one owner's. Named
         # so a later `severity` choice elsewhere can't take the bare `SeverityEnum`.
         "ConflictSeverityEnum": [("hard", "hard"), ("soft", "soft")],
+        "LibraryMemberStatusEnum": "apps.library.models.MemberStatus",
+        "BookIssueStatusEnum": "apps.library.models.LoanStatus",
+        "LibraryFineTypeEnum": "apps.library.models.LibraryFineType",
+        "ChargeableFineTypeEnum": "apps.library.models.CHARGEABLE_FINE_TYPES",
+        "LibraryFineStatusEnum": "apps.library.models.ShownFineStatus",
+        "StockAuditStatusEnum": "apps.library.models.StockAuditStatus",
+        "BookCopyStatusEnum": "apps.library.models.CopyStatus",
+        "BookCopyConditionEnum": "apps.library.models.CopyCondition",
+        "ReturnConditionEnum": "apps.library.models.ReturnCondition",
+        # `view` is too generic a field name to own `ViewEnum`.
+        "LibraryUtilizationViewEnum": "apps.library.reports.services.utilization.UtilizationView",
+        # Every module's report export; pinned because the catalogue's `format` has no PDF.
+        "FormatEnum": [("csv", "csv"), ("xlsx", "xlsx"), ("pdf", "pdf")],
+        "CatalogueExportFormatEnum": "apps.library.titles.serializers.EXPORT_FORMATS",
         "AttendanceCorrectionStatusEnum": "apps.attendance.models.CorrectionStatus",
         "AttendanceSourceEnum": "apps.attendance.models.AttendanceSource",
-        "AttendanceCorrectionSubjectTypeEnum": "apps.attendance.models.CorrectionSubjectType",
+        # Student or staff: attendance corrections and library members share the choice set.
+        "PersonTypeEnum": "apps.attendance.models.CorrectionSubjectType",
         # The new StudentHistoryEvent polymorphic response (GET
         # /students/{id}/history) reuses StudentEnrollmentSerializer's/
         # StudentTransferSerializer's own status choice sets in a second
@@ -666,6 +682,8 @@ CELERY_TASK_ROUTES = {
     "apps.fees_finance.tasks.export_finance_report_task": {"queue": "bulk"},
     "apps.fees_finance.tasks.expire_pending_online_payments": {"queue": "bulk"},
     "apps.fees_finance.tasks.reconcile_gateway_payments": {"queue": "bulk"},
+    # The nightly overdue run, catalogue import and export, and label sheets.
+    "apps.library.tasks.*": {"queue": "bulk"},
     # The custom-domain sweeps look DNS up for every claim; nobody waits on them.
     "website_cms.reverify_custom_domains": {"queue": "bulk"},
     "website_cms.recheck_active_custom_domains": {"queue": "bulk"},
@@ -822,6 +840,12 @@ CELERY_BEAT_SCHEDULE = {
     "send-fee-reminders": {
         "task": "apps.fees_finance.tasks.send_fee_reminders",
         "schedule": crontab(hour="7", minute="0"),
+    },
+    # After the other nightly jobs. At 07:20 UTC, schools from UTC-7 to UTC+14 share one calendar
+    # date. Further west it is late evening on the day before, and the job uses that date there.
+    "run-library-overdue": {
+        "task": "apps.library.tasks.run_library_overdue",
+        "schedule": crontab(hour="7", minute="20"),
     },
     # Before the reminder sweep, deliberately: an expired voucher still sitting
     # `issued` would be matched by a late settlement file and post a payment for

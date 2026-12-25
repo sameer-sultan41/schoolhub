@@ -6,7 +6,9 @@ import uuid
 from datetime import date
 
 from django.db import transaction
+from rest_framework.exceptions import NotFound
 
+from apps.staff_management import exit_hooks
 from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES, EmploymentStatus, Staff
 from apps.staff_management.staff.services.access import end_staff_access
 from apps.staff_management.visibility import sync_staff_photos
@@ -47,10 +49,10 @@ def is_referenced_as_house_master(*, staff: Staff) -> bool:
 
 
 def clearance_blockers(staff: Staff) -> list[str]:
-    """Exit clearance checks (§7 exit workflow). Assets/advances/allocation
+    """What must be settled before this exit (§7 exit workflow), in full sentences.
 
-    clearance always return "clear" because those modules don't exist yet —
-    exactly as student_management's withdrawal clearance does.
+    Ends with what other modules registered in `exit_hooks`: the library's unreturned books.
+    Assets, advances and teaching allocations have no check yet.
     """
     blockers = []
     if is_sole_class_teacher(staff=staff):
@@ -72,7 +74,23 @@ def clearance_blockers(staff: Staff) -> list[str]:
         blockers.append(
             "This staff member is set as a house master. Reassign that house before exiting them."
         )
-    return blockers
+    return [*blockers, *exit_hooks.registered_blockers(staff)]
+
+
+def _lock_loaded_staff(staff: Staff) -> None:
+    """Lock `staff`'s row and reload it, so later checks read the current row; 404 if deleted."""
+    try:
+        staff.refresh_from_db(from_queryset=Staff.objects.alive().select_for_update())
+    except Staff.DoesNotExist as missing:
+        raise NotFound("This staff record no longer exists.") from missing
+
+
+def lock_staff_for_delete(staff: Staff) -> None:
+    """Lock the staff row and refuse with a 409 while another module still has a claim on them."""
+    _lock_loaded_staff(staff)
+    blockers = exit_hooks.registered_blockers(staff)
+    if blockers:
+        raise Conflict(f"Cannot delete this staff member. {' '.join(blockers)}")
 
 
 @transaction.atomic
@@ -84,6 +102,7 @@ def exit_staff(
     actor_id: uuid.UUID,
     exit_type: str = EmploymentStatus.RESIGNED,
 ) -> Staff:
+    _lock_loaded_staff(staff)
     if staff.employment_status in EXITED_EMPLOYMENT_STATUSES:
         raise Conflict(f"This staff member has already exited ({staff.employment_status}).")
     if exit_date < staff.joining_date:
@@ -99,6 +118,8 @@ def exit_staff(
     staff.save(
         update_fields=["employment_status", "exit_date", "exit_reason", "updated_by", "updated_at"]
     )
+    # Before `end_staff_access`, which can unlink the account the handlers know the person by.
+    exit_hooks.run_exit_handlers(user_id=staff.user_id, actor_id=actor_id)
     end_staff_access(staff, actor_id=actor_id, reason="exit")
     sync_staff_photos({staff.photo_file_id})
     return staff

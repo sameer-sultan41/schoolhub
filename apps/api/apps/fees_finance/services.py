@@ -18,7 +18,7 @@ import logging
 import re
 import secrets
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Literal
@@ -35,6 +35,7 @@ from apps.fees_finance.ai import SummaryFacts
 from apps.fees_finance.ledger import LedgerLine, post_transaction, reverse_transaction
 from apps.fees_finance.models import (
     SCHOLARSHIP_TRANSITIONS,
+    SOURCE_MODULE_MAX_LENGTH,
     Budget,
     BudgetStatus,
     Discount,
@@ -43,6 +44,7 @@ from apps.fees_finance.models import (
     ExpenseCategory,
     ExpenseStatus,
     FeeHead,
+    FeeHeadCategory,
     FeeInvoice,
     FeeInvoiceLine,
     FeeSchedule,
@@ -51,6 +53,7 @@ from apps.fees_finance.models import (
     FeeVoucher,
     Fine,
     FineStatus,
+    FineType,
     GatewayIssueKind,
     GatewayIssueResolution,
     GatewayReconciliationIssue,
@@ -86,8 +89,9 @@ from core.integrations.payments.base import (
     GatewayUnavailable,
 )
 from core.integrations.payments.registry import adapter_for
-from core.money import ZERO, quantize_money
-from core.tenancy.context import tenant_atomic
+from core.money import MONEY_MAX, ZERO, quantize_money
+from core.tenancy.context import require_current_tenant_id, tenant_atomic
+from core.tenancy.features import is_feature_enabled
 from core.tenancy.urls import tenant_app_url
 
 if TYPE_CHECKING:
@@ -95,6 +99,15 @@ if TYPE_CHECKING:
     from core.tenancy.models import Tenant
 
 logger = logging.getLogger(__name__)
+
+FEATURE = "module.fees_finance"
+
+#: The values `with_fine_state` returns. An alias: the words are `FineStatus`'s own, and
+#: modules that may not import finance models read them from here.
+FineState = FineStatus
+
+#: The types `raise_fine` accepts, for the same reason.
+FineKind = FineType
 
 #: The chart of accounts a tenant cannot operate without — §6's "system accounts
 #: seeded at provisioning". Deliberately minimal: these are the accounts this
@@ -412,6 +425,24 @@ def assert_fee_head_is_unused(*, fee_head: FeeHead) -> None:
         )
 
 
+@dataclass(frozen=True)
+class FeeHeadOption:
+    id: uuid.UUID
+    code: str
+    name: str
+
+
+def fine_fee_heads() -> list[FeeHeadOption]:
+    """The current tenant's active fine-category heads, for modules whose users cannot list heads.
+
+    Empty while the finance module is off: nothing could be posted to them.
+    """
+    if not is_feature_enabled(FEATURE, tenant_id=require_current_tenant_id()):
+        return []
+    heads = FeeHead.objects.alive().filter(category=FeeHeadCategory.FINE, is_active=True)
+    return [FeeHeadOption(id=head.pk, code=head.code, name=head.name) for head in heads]
+
+
 @transaction.atomic
 def post_manual_journal(
     *,
@@ -495,6 +526,8 @@ def _collect_generation_inputs(*, structure: FeeStructure, session_id):
     turns a 2000-student run into a timeout, and it is the shape
     `ENGINEERING_STANDARDS` §3 names. Asserted by
     `test_generating_a_whole_session_is_a_bounded_number_of_queries`.
+
+    Locks the pending fines it returns: call inside `transaction.atomic`.
     """
     from apps.student_management.models import EnrollmentStatus, StudentEnrollment
 
@@ -532,7 +565,14 @@ def _collect_generation_inputs(*, structure: FeeStructure, session_id):
         scholarships_by_student.setdefault(scholarship.student_id, []).append(scholarship)
 
     fines_by_student: dict = {}
-    for fine in Fine.objects.alive().filter(student_id__in=student_ids, status=FineStatus.PENDING):
+    # Locked until the run marks them invoiced, so a waiver or edit cannot land in between.
+    pending_fines = (
+        Fine.objects.alive()
+        .filter(student_id__in=student_ids, status=FineStatus.PENDING)
+        .select_for_update(of=("self",))
+        .order_by("pk")
+    )
+    for fine in pending_fines:
         fines_by_student.setdefault(fine.student_id, []).append(fine)
 
     return {
@@ -743,6 +783,191 @@ def cancel_invoice(*, invoice: FeeInvoice, reason: str, actor_id: uuid.UUID | No
     locked.canceled_reason = reason
     locked.updated_by = actor_id
     locked.save(update_fields=["status", "canceled_reason", "updated_by", "updated_at"])
+    return locked
+
+
+def fine_amount_problem(amount: Decimal) -> str | None:
+    """Why this amount cannot be a fine, or None. Shared by the API and `raise_fine`."""
+    if amount <= ZERO:
+        return "A fine must be for a positive amount."
+    if amount > MONEY_MAX:
+        return f"An amount above {MONEY_MAX} does not fit a money column."
+    return None
+
+
+def fine_head_problem(fee_head: FeeHead) -> str | None:
+    """Why this head cannot carry a fine, or None. Shared by the API and `raise_fine`.
+
+    Not a CHECK constraint: `category` is on `fee_heads`, and a constraint on `fines`
+    cannot read it. The category keeps penalties apart from tuition on a school's income
+    statement (§15).
+    """
+    if fee_head.category != FeeHeadCategory.FINE:
+        return (
+            f"A fine must use a fee head in the 'fine' category. "
+            f"{fee_head.code} {fee_head.name} is '{fee_head.category}'."
+        )
+    return None
+
+
+@transaction.atomic
+def raise_fine(
+    *,
+    student_id: uuid.UUID,
+    fee_head_id: uuid.UUID,
+    fine_type: str,
+    amount: Decimal,
+    reason: str,
+    source_module: str,
+    source_reference: uuid.UUID,
+    actor_id: uuid.UUID | None,
+) -> Fine:
+    """Post another module's charge as a pending fine, once per source.
+
+    A repeat call returns the existing fine whatever its status, so a waived one stays
+    waived; it is a `Conflict` when the student, head or amount differs. A refused charge
+    is a `DomainRuleViolation`.
+    """
+    from apps.student_management.models import Student
+
+    if fine_type not in FineType.values:
+        raise DomainRuleViolation({"fine_type": f"'{fine_type}' is not a type of fine."})
+    if not source_module.strip():
+        raise DomainRuleViolation({"source_module": "Name the module this charge comes from."})
+    if len(source_module) > SOURCE_MODULE_MAX_LENGTH:
+        raise DomainRuleViolation(
+            {"source_module": f"Use at most {SOURCE_MODULE_MAX_LENGTH} characters."}
+        )
+    amount = quantize_money(amount)
+
+    def already_raised() -> Fine | None:
+        fine = (
+            Fine.objects.alive()
+            .filter(source_module=source_module, source_reference=source_reference)
+            .first()
+        )
+        if fine is not None and (fine.student_id, fine.fee_head_id, fine.amount) != (
+            student_id,
+            fee_head_id,
+            amount,
+        ):
+            raise Conflict(
+                "A fine was already raised for this charge with a different student, "
+                "fee head or amount."
+            )
+        return fine
+
+    # Before the checks below: a head switched off later must not fail a repeat call.
+    existing = already_raised()
+    if existing is not None:
+        return existing
+
+    if problem := fine_amount_problem(amount):
+        raise DomainRuleViolation({"amount": problem})
+    fee_head = FeeHead.objects.alive().filter(pk=fee_head_id, is_active=True).first()
+    if fee_head is None:
+        raise DomainRuleViolation({"fee_head_id": "This fee head does not exist or is inactive."})
+    if problem := fine_head_problem(fee_head):
+        raise DomainRuleViolation({"fee_head_id": problem})
+    if not Student.objects.alive().filter(pk=student_id).exists():
+        raise DomainRuleViolation({"student_id": "This student does not exist."})
+
+    try:
+        with transaction.atomic():
+            return Fine.objects.create(
+                tenant_id=require_current_tenant_id(),
+                student_id=student_id,
+                fee_head=fee_head,
+                fine_type=fine_type,
+                amount=amount,
+                reason=reason,
+                source_module=source_module,
+                source_reference=source_reference,
+                created_by=actor_id,
+                updated_by=actor_id,
+            )
+    except IntegrityError:
+        # A simultaneous call won `fines_source_unique`; its row is the answer.
+        existing = already_raised()
+        if existing is None:
+            raise
+        return existing
+
+
+def with_fine_state(queryset: models.QuerySet, *, fine_ref: str) -> models.QuerySet:
+    """Annotate `finance_state`, a `FineState`, for the fine whose id is in column `fine_ref`.
+
+    `paid` is computed here, never stored: it means the invoice carrying the fine is settled,
+    so a cancellation or a refund changes it back. Null when `fine_ref` is null or names no
+    fine of this tenant.
+    """
+    # A canceled invoice is never `paid`, so a fine billed again reads its current invoice.
+    settled_line = FeeInvoiceLine.objects.alive().filter(
+        source_type=InvoiceLineSource.FINE,
+        source_id=models.OuterRef("pk"),
+        fee_invoice__status=InvoiceStatus.PAID,
+        fee_invoice__deleted_at__isnull=True,
+    )
+    state = models.Case(
+        models.When(
+            status__in=[FineStatus.PENDING, FineStatus.WAIVED],
+            then=models.F("status"),
+        ),
+        models.When(models.Exists(settled_line), then=models.Value(FineState.PAID)),
+        default=models.Value(FineState.INVOICED),
+        output_field=models.CharField(),
+    )
+    fine_state = (
+        Fine.objects.alive()
+        .filter(pk=models.OuterRef(fine_ref))
+        .annotate(state=state)
+        .values("state")[:1]
+    )
+    return queryset.annotate(finance_state=models.Subquery(fine_state))
+
+
+@dataclass(frozen=True)
+class FineInvoice:
+    invoice_no: str
+    balance_due: Decimal
+
+
+def open_fine_invoices(fine_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, FineInvoice]:
+    """The unsettled invoice carrying each fine, by fine id, in one query.
+
+    A fine on an invoice is paid only once that whole invoice is, so this is the balance that
+    clears it. Fines not invoiced yet, and those on a paid or canceled invoice, are left out.
+    """
+    lines = (
+        FeeInvoiceLine.objects.alive()
+        .filter(
+            source_type=InvoiceLineSource.FINE,
+            source_id__in=fine_ids,
+            fee_invoice__deleted_at__isnull=True,
+        )
+        .exclude(fee_invoice__status__in=[InvoiceStatus.PAID, InvoiceStatus.CANCELED])
+        .values_list("source_id", "fee_invoice__invoice_no", "fee_invoice__balance_due")
+    )
+    return {fine_id: FineInvoice(number, balance) for fine_id, number, balance in lines}
+
+
+def lock_fine_for_edit(*, fine: Fine) -> Fine:
+    """Re-read the fine under a row lock; only a pending, hand-raised one may be edited.
+
+    An invoiced or waived charge is a record, and a module's charge must keep matching what
+    that module holds. The caller saves the locked row. Call inside `transaction.atomic`.
+    """
+    locked = Fine.objects.select_for_update().get(pk=fine.pk)
+    if locked.status != FineStatus.PENDING:
+        raise Conflict(
+            f"This fine is {locked.get_status_display().lower()}. "
+            "Only a pending fine can be edited."
+        )
+    if locked.source_module is not None:
+        raise Conflict(
+            f"This fine was raised by the {locked.source_module} module and cannot be edited. "
+            "Waive it instead."
+        )
     return locked
 
 

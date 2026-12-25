@@ -16,10 +16,11 @@ from rest_framework.views import APIView
 
 from apps.hr_leave.analytics import anomalies
 from apps.hr_leave.analytics.serializers import HrAnomaliesQuerySerializer, HrAnomaliesSerializer
-from apps.hr_leave.features import ANOMALIES_FEATURE, detector_enabled
+from apps.hr_leave.features import ANOMALIES_FEATURE
 from apps.hr_leave.views import FEATURE, STAFF_PERMISSIONS
 from apps.staff_management.models import Staff
 from apps.staff_management.services import STAFF_SCOPE
+from core.ai.features import ai_feature_enabled
 from core.api.exceptions import ModuleDisabled
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.rbac.permissions import scope_queryset
@@ -51,7 +52,7 @@ class HrAnomaliesView(TenantScopedViewSetMixin, APIView):
         responses={200: HrAnomaliesSerializer},
     )
     def get(self, request: Request) -> Response:
-        if not detector_enabled(ANOMALIES_FEATURE, tenant_id=request.tenant.pk):
+        if not ai_feature_enabled(ANOMALIES_FEATURE, tenant_id=request.tenant.pk):
             raise ModuleDisabled(DETECTOR_OFF)
         query = HrAnomaliesQuerySerializer(data=request.query_params, context={"request": request})
         query.is_valid(raise_exception=True)
