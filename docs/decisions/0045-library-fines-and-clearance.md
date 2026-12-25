@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-22
-- **Enforced by:** `apps/api/apps/library/fines/tests/test_services.py` (`FinanceStateTests`: decisions 1 and 6), `apps/api/apps/fees_finance/tests/test_module_fines.py` (decision 2), `apps/api/apps/library/tests/test_leaving.py` (decisions 3 and 4), and the constraints `library_fines_loan_type_unique` and `library_fines_posted_fine_unique`. The import rule in decision 2 is [ADR-0013](0013-cross-app-dependencies.md)'s.
+- **Enforced by:** `apps/api/apps/library/fines/tests/test_services.py` (`FinanceStateTests`: decisions 1 and 6), `apps/api/apps/library/fines/tests/test_endpoints.py` (`WaiveTests`: decision 7), `apps/api/apps/fees_finance/tests/test_module_fines.py` (decision 2), `apps/api/apps/library/tests/test_leaving.py` (decisions 3 and 4), and the constraints `library_fines_loan_type_unique` and `library_fines_posted_fine_unique`. The import rule in decision 2 is [ADR-0013](0013-cross-app-dependencies.md)'s.
 
 ## Context
 
@@ -45,6 +45,9 @@ Four facts about the existing code limit the choices:
 6. **A fine on an invoice counts as unpaid until the whole invoice is paid.** The message that
    refuses a loan shows the invoice balance, so the desk can say what is owed. The unpaid-fines
    limit that stops borrowing is off by default.
+7. **An overdue fine can be waived only after its book is returned or marked lost.** A loan has one
+   overdue fine, so a waiver covers the whole loan. Until the loan ends, waiving is refused with
+   409, as editing and posting are.
 
 ## Alternatives considered
 
@@ -56,6 +59,7 @@ Four facts about the existing code limit the choices:
 | 4 | Block transfer and graduation too | Transfer has no waiver, and one unreturned book would stop a whole class's promotion. |
 | 5 | Bill a fine on its own when it is posted | Finance has no such invoice. Building it in the library would put invoicing in two modules. |
 | 6 | Count a fine as paid once payments cover its amount | Payments are not allocated to lines, so any rule for which line was paid would be a guess. |
+| 7 | Allow a waiver while the book is out | The nightly job would never charge that loan again, however long the book is kept. |
 
 ## Consequences
 
@@ -63,6 +67,8 @@ Four facts about the existing code limit the choices:
 - A family that has paid most of an invoice can still be refused a loan if the school turned the
   limit on.
 - A graduate or transferred student can leave with a book. The loan stays open.
+- An overdue fine on a book that is still out counts towards the borrowing limit and a student's
+  clearance, and cannot be waived to clear either. The withdrawal's own waiver still works.
 - A fine posted shortly before a student leaves may never be collected.
 - The rule that the person who set the amount cannot waive it applies while the fine is pending in
   the library. After posting, finance's own waiver rules apply, and they do not check who set the
