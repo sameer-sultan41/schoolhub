@@ -38,7 +38,7 @@ from apps.academics.tests.factories import (
 )
 from apps.school_organization.models import Class, SessionStatus
 from apps.school_organization.tests.factories import grant_default_role
-from apps.student_management.models import EnrollmentStatus, StudentEnrollment
+from apps.student_management.models import EnrollmentStatus, Student, StudentEnrollment
 from apps.student_management.tests.factories import (
     EmergencyContactFactory,
     GuardianFactory,
@@ -756,6 +756,29 @@ class ExecutionTests(PromotionTestCase):
             )
             row = StudentPromotion.objects.alive().get(batch_id=batch_id)
         self.assertFalse(onward.exists())
+        self.assertEqual(row.status, PromotionStatus.APPROVED)
+
+    def test_a_deleted_student_is_reported_failed_not_graduated(self) -> None:
+        batch_id = self._approved_batch(
+            decision=PromotionDecision.GRADUATED,
+            to_class_id=None,
+            override_reason="Completed the programme early.",
+        )
+        with tenant_context(self.tenant.id):
+            Student.objects.filter(pk=self.student.pk).update(deleted_at=timezone.now())
+
+        job = self._execute(batch_id)
+
+        self.assertEqual(job.status, JobStatus.SUCCEEDED)
+        self.assertEqual(job.result["graduated"], [])
+        self.assertEqual(len(job.result["failed"]), 1)
+        self.assertEqual(
+            job.result["failed"][0]["error"], "This student's record no longer exists."
+        )
+        with tenant_context(self.tenant.id):
+            source = StudentEnrollment.objects.alive().get(pk=self.enrollment.pk)
+            row = StudentPromotion.objects.alive().get(batch_id=batch_id)
+        self.assertEqual(source.status, EnrollmentStatus.ACTIVE)
         self.assertEqual(row.status, PromotionStatus.APPROVED)
 
     def test_execution_without_a_target_section_reports_a_per_student_failure(self) -> None:

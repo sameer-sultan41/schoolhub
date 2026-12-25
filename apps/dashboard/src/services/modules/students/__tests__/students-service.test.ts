@@ -146,11 +146,15 @@ describe("students-service", () => {
     const { withdrawStudent } = await import("../students-service");
     mockPost.mockResolvedValue({ data: { id: "s1", status: "withdrawn" } });
 
-    await withdrawStudent("s1", { reason: "Relocated", effectiveDate: "2026-02-01" }, "key-abc");
+    await withdrawStudent(
+      "s1",
+      { reason: "Relocated", effectiveDate: "2026-02-01", waiveClearance: true },
+      "key-abc",
+    );
 
     expect(mockPost).toHaveBeenCalledWith(
       "/students/s1:withdraw",
-      { reason: "Relocated", effective_date: "2026-02-01", waive_clearance: false },
+      { reason: "Relocated", effective_date: "2026-02-01", waive_clearance: true },
       expect.objectContaining({ idempotencyKey: "key-abc" }),
     );
   });

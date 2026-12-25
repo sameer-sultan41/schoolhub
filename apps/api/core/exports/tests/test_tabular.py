@@ -69,6 +69,18 @@ class ExportFormatTests(SimpleTestCase):
         self.assertLessEqual(len(sheet.title), 31)
         self.assertNotIn(":", sheet.title)
 
+    def test_xlsx_drops_characters_a_workbook_cannot_hold(self) -> None:
+        import openpyxl
+
+        rows = [{"note\x0b": "Left\x0b early\x1f", "formula": "\x00=1+1", "lines": "a\tb\nc"}]
+
+        data, _, _ = tabular.render(rows, fmt="xlsx", title="Reg\x0bister")
+
+        sheet = openpyxl.load_workbook(io.BytesIO(data)).active
+        self.assertEqual(sheet.title, "Register")
+        self.assertEqual([cell.value for cell in sheet[1]], ["note", "formula", "lines"])
+        self.assertEqual([cell.value for cell in sheet[2]], ["Left early", "'=1+1", "a\tb\nc"])
+
     def test_pdf_renders_and_escapes_its_values(self) -> None:
         data, mime_type, extension = tabular.render(ROWS, fmt="pdf", title="Summary")
 
@@ -134,18 +146,6 @@ class SpreadsheetInjectionTests(SimpleTestCase):
         values = [row[0].value for row in sheet.iter_rows(min_row=2)]
         self.assertTrue(all(value.startswith("'") for value in values), values)
 
-    def test_xlsx_drops_the_control_characters_a_workbook_cannot_hold(self) -> None:
-        """Text pasted from Word can carry `\\x0b`, and openpyxl raises on it."""
-        import openpyxl
-
-        rows = [{"remarks": "Wrong\x0b name\nSee file"}, {"remarks": "\x0b=1+1"}]
-
-        data, _, _ = tabular.render(rows, fmt="xlsx", title="Register")
-
-        sheet = openpyxl.load_workbook(io.BytesIO(data)).active
-        values = [row[0].value for row in sheet.iter_rows(min_row=2)]
-        self.assertEqual(values, ["Wrong name\nSee file", "'=1+1"])
-
     def test_an_ordinary_remark_is_left_alone(self) -> None:
         """The control: the guard must not be prefixing everything."""
         data, _, _ = tabular.render(
@@ -173,6 +173,13 @@ class SpreadsheetSafeTests(SimpleTestCase):
     def test_ordinary_text_is_left_alone(self) -> None:
         for text in ("  plain", "Amina Khan", "O'Brien", "", "   "):
             self.assertEqual(tabular.spreadsheet_safe(text), text, repr(text))
+
+    def test_undo_returns_the_original_text(self) -> None:
+        for text in ("=1+1", "-5", " @x", "\t=1", "plain", "O'Brien", "'tis", "'", ""):
+            with self.subTest(text=text):
+                self.assertEqual(
+                    tabular.undo_spreadsheet_safe(tabular.spreadsheet_safe(text)), text
+                )
 
     def test_the_row_helper_stringifies_and_neutralises_every_value(self) -> None:
         row = tabular.spreadsheet_safe_row(["=1+1", 7, datetime.date(2026, 4, 1), " @x", "ok"])

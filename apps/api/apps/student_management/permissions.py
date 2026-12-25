@@ -92,7 +92,8 @@ registry.register(
 registry.register(
     "students.student.withdraw",
     "Initiate a student withdrawal.",
-    ("school_admin",),
+    # `principal` too: waiving clearance needs this key and `students.withdrawal.approve`.
+    ("school_admin", "principal"),
 )
 
 registry.register(

@@ -48,8 +48,10 @@ export interface ResponsiveAlertDialogProps {
   confirmLabel: string;
   onConfirm: () => void;
   isPending: boolean;
-  /** Holds back the confirm alone, while something it depends on loads; Cancel stays usable. */
+  /** Holds the confirm back while the cancel stays open, e.g. until what it confirms is read. */
   isConfirmDisabled?: boolean;
+  /** Moves the focus once the dialog is gone, for one opened with no Radix trigger. */
+  onCloseFocus?: () => void;
   /** A server error to show inline, without closing the dialog — e.g. a 422
    * segregation-of-duties rejection on a transfer decision. */
   error?: string;
@@ -71,12 +73,20 @@ export function ResponsiveAlertDialog({
   onConfirm,
   isPending,
   isConfirmDisabled = false,
+  onCloseFocus,
   error,
   variant,
   children,
 }: ResponsiveAlertDialogProps) {
   const isDesktop = useIsDesktopShell();
   const tCommon = useTranslations("common");
+
+  const onCloseAutoFocus = onCloseFocus
+    ? (event: Event) => {
+        event.preventDefault();
+        onCloseFocus();
+      }
+    : undefined;
 
   const errorAlert = error ? (
     <Alert variant="destructive">
@@ -87,7 +97,7 @@ export function ResponsiveAlertDialog({
   if (isDesktop) {
     return (
       <AlertDialog open={open} onOpenChange={onOpenChange}>
-        <AlertDialogContent>
+        <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
           <AlertDialogHeader>
             <AlertDialogTitle>{title}</AlertDialogTitle>
             <AlertDialogDescription>{description}</AlertDialogDescription>
@@ -114,7 +124,11 @@ export function ResponsiveAlertDialog({
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange} dismissible={false}>
-      <DrawerContent role="alertdialog" closeLabel={tCommon("close")}>
+      <DrawerContent
+        role="alertdialog"
+        closeLabel={tCommon("close")}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DrawerHeader>
           <DrawerTitle>{title}</DrawerTitle>
           <DrawerDescription>{description}</DrawerDescription>

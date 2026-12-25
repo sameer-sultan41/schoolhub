@@ -25,7 +25,7 @@ import {
   voucherProviderFilter,
   voucherStatusFilter,
 } from "@/services/modules/vouchers/vouchers-helper";
-import { filterToPick, pickToFilter } from "@/features/fees/shared/filter-values";
+import { filterToPick, pickToFilter } from "@/lib/filter-values";
 import { ReasonDialog } from "@/components/reason-dialog";
 import { useCollectionList } from "@/hooks/use-collection-list";
 import {

@@ -42,6 +42,10 @@ describe("Services", () => {
       "attendanceReports",
       "attendanceSettings",
       "auth",
+      "bookCategories",
+      "bookCopies",
+      "bookIssues",
+      "bookTitles",
       "broadcasts",
       "budgets",
       "certificateDocuments",
@@ -81,6 +85,11 @@ describe("Services", () => {
       "leaveTypes",
       "ledgerAccounts",
       "ledgerEntries",
+      "libraryCatalogue",
+      "libraryFines",
+      "libraryMembers",
+      "libraryReports",
+      "librarySettings",
       "marks",
       "messageThreads",
       "navigationMenus",
@@ -111,6 +120,7 @@ describe("Services", () => {
       "staffAttendance",
       "staffHistory",
       "staffLeaveRequests",
+      "stockAudits",
       "studentAttendance",
       "studentTransfers",
       "students",
@@ -125,6 +135,13 @@ describe("Services", () => {
     ]);
 
     expect(typeof Services.auth.login).toBe("function");
+    expect(typeof Services.bookCategories.deleteCategory).toBe("function");
+    expect(typeof Services.bookCopies.fetchCopyPage).toBe("function");
+    expect(typeof Services.bookTitles.fetchTitlePage).toBe("function");
+    expect(typeof Services.librarySettings.updateSettings).toBe("function");
+    expect(typeof Services.libraryMembers.findMemberByNumber).toBe("function");
+    expect(typeof Services.bookIssues.issueCopy).toBe("function");
+    expect(typeof Services.libraryFines.postFine).toBe("function");
     expect(typeof Services.auth.logout).toBe("function");
     expect(typeof Services.auth.fetchCurrentUser).toBe("function");
     expect(typeof Services.auth.restoreSession).toBe("function");

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@schoolhub/ui";
 
 import { FILTER_ALL as ALL } from "@/lib/constants";
@@ -16,6 +17,9 @@ export interface FilterSelectProps {
   onChange: (value: string) => void;
   options: readonly { id: string; name: string }[];
   disabled?: boolean;
+  /** Moves the focus once the list closes, instead of back to the select, whose type-ahead would
+   * take what a scanner types next. Escape still returns it to the select. */
+  onCloseFocus?: () => void;
 }
 
 /** A list filter `Select` over `{ id, name }` options, with an "All" choice for no filter
@@ -27,7 +31,10 @@ export function FilterSelect({
   onChange,
   options,
   disabled,
+  onCloseFocus,
 }: FilterSelectProps) {
+  const isEscapedRef = useRef(false);
+
   return (
     <Select
       value={value || (allLabel === undefined ? "" : ALL)}
@@ -39,7 +46,18 @@ export function FilterSelect({
       <SelectTrigger className="w-full sm:w-40" aria-label={label}>
         <SelectValue placeholder={label} />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent
+        onEscapeKeyDown={() => {
+          isEscapedRef.current = true;
+        }}
+        onCloseAutoFocus={(event) => {
+          const isEscaped = isEscapedRef.current;
+          isEscapedRef.current = false;
+          if (!onCloseFocus || isEscaped) return;
+          event.preventDefault();
+          onCloseFocus();
+        }}
+      >
         {allLabel !== undefined && <SelectItem value={ALL}>{allLabel}</SelectItem>}
         {options.map((option) => (
           <SelectItem key={option.id} value={option.id}>
