@@ -1,8 +1,8 @@
 # Entities: Finance & Payroll
 
 > **Agent Context**
-> **Implementation note:** 18 of these 22 tables are built — `ledger_accounts`, `ledger_entries`, `fee_heads`, `fee_structures`, `fee_schedules` (PR A) and `fee_invoices`, `fee_invoice_lines`, `discounts`, `scholarships`, `fines` (PR B). PR C adds `payments`, `receipts`, `refunds`, `fee_vouchers` and `voucher_collection_imports`, plus **`voucher_settlement_rows`, which is not in this document's table list** — §11's "a settlement row posts at most once" needs somewhere to record that it did, and the match key is a unique index there. PR D adds `expense_categories`, `expenses` and `budgets`. Online payments ([ADR-0034](../../decisions/0034-online-fee-payments.md)) add **`payment_gateway_accounts` and `gateway_reconciliation_issues`, also not in the module's original list**, and `payments.provider_txn_id`. Payroll's four (`salary_structures`, `salary_components`, `payroll_runs`, `payslips`) are the only ones left, deferred with hr-leave. See `../../03-modules/fees-finance.md` §20 for the register.
-> **Summary:** Column-level specs for the 22 tables owned by the fees-finance module: fee configuration, invoicing, collections (incl. bank/wallet vouchers), refunds, general ledger, expenses, budgets, and payroll. Every table is tenant-owned and implicitly carries `id UUID PK`, `tenant_id FK`, `created_at`/`updated_at`, `created_by`/`updated_by`, `deleted_at` (soft delete) — exceptions are stated per table. All monetary columns are `numeric(12,2)` in the tenant's configured currency (no per-row currency column).
+> **Implementation note:** 19 of these 23 tables are built — `ledger_accounts`, `ledger_entries`, `fee_heads`, `fee_structures`, `fee_schedules` (PR A) and `fee_invoices`, `fee_invoice_lines`, `discounts`, `scholarships`, `fines` (PR B). PR C adds `payments`, `receipts`, `refunds`, `fee_vouchers` and `voucher_collection_imports`, plus **`voucher_settlement_rows`, which is not in this document's table list** — §11's "a settlement row posts at most once" needs somewhere to record that it did, and the match key is a unique index there. PR D adds `expense_categories`, `expenses` and `budgets`. Online payments ([ADR-0034](../../decisions/0034-online-fee-payments.md)) add **`payment_gateway_accounts` and `gateway_reconciliation_issues`, also not in the module's original list**, and `payments.provider_txn_id`. Charges raised by other modules ([ADR-0052](../../decisions/0052-student-charges.md)) add `student_charges` and the period columns on `fee_invoices`. Payroll's four (`salary_structures`, `salary_components`, `payroll_runs`, `payslips`) are the only ones left, deferred with hr-leave. See `../../03-modules/fees-finance.md` §20 for the register.
+> **Summary:** Column-level specs for the 23 tables owned by the fees-finance module: fee configuration, invoicing, collections (incl. bank/wallet vouchers), refunds, general ledger, expenses, budgets, and payroll. Every table is tenant-owned and implicitly carries `id UUID PK`, `tenant_id FK`, `created_at`/`updated_at`, `created_by`/`updated_by`, `deleted_at` (soft delete) — exceptions are stated per table. All monetary columns are `numeric(12,2)` in the tenant's configured currency (no per-row currency column).
 > **Co-load with:** `../../03-modules/fees-finance.md` · `people.md` (students, staff) · `academics.md` (sessions, terms, classes, campuses) · `tenancy.md` (users, files)
 
 ### fee_heads
@@ -66,6 +66,8 @@ Student invoice header with lifecycle status and denormalized totals.
 | academic_session_id | uuid | no | — | FK → `academic_sessions.id` |
 | fee_structure_id | uuid | yes | null | FK → `fee_structures.id`; null for ad-hoc invoices |
 | period_label | varchar(40) | yes | null | e.g. "2026-09", "Term 1"; part of duplicate guard |
+| period_start | date | yes | null | First day billed, set by generation; null on an invoice entered by hand |
+| period_end | date | yes | null | Last day billed; CHECK: both set with end ≥ start, or both null |
 | issue_date | date | no | — | |
 | due_date | date | no | — | |
 | status | varchar(20) | no | `'draft'` | Enum: `draft`, `issued`, `partially_paid`, `paid`, `overdue`, `canceled` |
@@ -92,11 +94,11 @@ Individual charges on an invoice with their origin.
 | description | varchar(255) | no | — | |
 | amount | numeric(12,2) | no | — | Gross line amount (≥ 0) |
 | discount_amount | numeric(12,2) | no | `0` | Applied portion of discounts/scholarships |
-| source_type | varchar(20) | no | `'schedule'` | Enum: `schedule`, `fine`, `adjustment` |
-| source_id | uuid | yes | null | FK to `fee_schedules.id` or `fines.id` per source_type |
+| source_type | varchar(20) | no | `'schedule'` | Enum: `schedule`, `fine`, `charge`, `adjustment` |
+| source_id | uuid | yes | null | FK to `fee_schedules.id`, `fines.id` or `student_charges.id` per source_type |
 
 Indexes: `(tenant_id, fee_invoice_id)`; `(tenant_id, source_type, source_id)`.
-Relationships: many→one `fee_invoices`, `fee_heads`; polymorphic origin → `fee_schedules` / `fines`.
+Relationships: many→one `fee_invoices`, `fee_heads`; polymorphic origin → `fee_schedules` / `fines` / `student_charges`.
 
 ### discounts
 
@@ -158,6 +160,31 @@ Fines raised manually or by other modules; invoiced as lines on the next invoice
 
 Indexes: `(tenant_id, student_id, status)`; `(tenant_id, source_module, source_reference)`.
 Relationships: many→one `students`, `fee_heads`, `users`; one→one optional `fee_invoice_lines` (via source).
+
+### student_charges
+
+One month's charge another module raises for one student, billed on the student's next invoice ([ADR-0052](../../decisions/0052-student-charges.md)).
+
+| Column | Type | Null | Default | Notes |
+| ------ | ---- | ---- | ------- | ----- |
+| student_id | uuid | no | — | FK → `students.id` |
+| academic_session_id | uuid | no | — | FK → `academic_sessions.id` |
+| fee_head_id | uuid | no | — | FK → `fee_heads.id`; decides the income account |
+| description | varchar(255) | no | — | The invoice line's text |
+| unit_amount | numeric(12,2) | no | — | Full-month price when raised (> 0) |
+| amount | numeric(12,2) | no | — | What is billed (> 0; 0 when `covered`) |
+| period_start | date | no | — | First day of the month charged |
+| period_end | date | no | — | Last day charged, in the same month (≥ `period_start`) |
+| source_module | varchar(30) | no | — | Module that raised it, e.g. `transport` |
+| source_reference | uuid | no | — | Id of the originating record in that module |
+| status | varchar(15) | no | `'pending'` | Enum: `pending`, `invoiced`, `canceled`, `waived`, `covered` (owed, but the month's other charges pay for it) |
+| waived_by | uuid | yes | null | FK → `users.id`; required when `waived` |
+| waived_reason | text | yes | null | Required and not empty when `waived` |
+| fixed_discount_given | boolean | no | `false` | Its invoice line took a fixed discount on its own fee head; cleared when the invoice is canceled |
+
+Indexes: unique partial `(tenant_id, source_module, source_reference, period_start)` where not deleted and status ≠ `canceled`; `(tenant_id, student_id, status)`.
+An invoiced charge is never edited. Cancelling its invoice returns it to `pending`.
+Relationships: many→one `students`, `academic_sessions`, `fee_heads`; referenced by `fee_invoice_lines` through `source_type = 'charge'`.
 
 ### payments
 
@@ -479,6 +506,7 @@ erDiagram
     fee_heads ||--o{ fee_schedules : priced_in
     fee_invoices ||--o{ fee_invoice_lines : has
     students ||--o{ fee_invoices : billed
+    students ||--o{ student_charges : charged
     fee_invoices ||--o{ payments : settled_by
     payments ||--|| receipts : issues
     payments ||--o{ refunds : reversed_by

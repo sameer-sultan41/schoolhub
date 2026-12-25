@@ -2183,9 +2183,11 @@ first_name, id) > (<previous chunk's last row>) ORDER BY last_name, first_name, 
   student's or staff member's record in one file). Students Phase 4 adds the first dashboard
   buttons that generate the two student ones but changes nothing in `core/files`; these
   purposes need the same per-purpose permission check (`students.student.export`,
-  `students.id-card.generate`, `staff.staff.export`). The fees and attendance
-  `report-export` purposes are not gated either. `admissions.report-export` is, with its own
-  download at `/reports/admissions-exports/{job_id}:download`.
+  `students.id-card.generate`, `staff.staff.export`). The fees, attendance and
+  HR report exports (`fees.report-export`, `attendance.report-export`, `hr.report-export`) are
+  not gated either. `admissions.report-export` and `transport.report-export` are, each with its
+  own requester-only download (`/reports/admissions-exports/{job_id}:download`,
+  `/transport-reports/exports/{job_id}:download`).
 
 - **The students Phase 2 branch's final pre-PR review (`change-reviewer`, round 8) found
   eleven gaps** — two Medium-severity bugs (`guardian-picker-dialog.tsx`'s retry-safety
@@ -2933,14 +2935,19 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`), none of 
 - **GPS and RFID tracking.** `vehicles.gps_device_id` reserves the slot. Revisit when a school names a device.
 - **Waitlist for a full route.** Capacity is a hard block. Revisit when a school asks to queue riders.
 - **Dated driver substitutions and the duty roster.** Allocation will change the standing driver only.
-- **Automatic credit when a ride stops after invoicing.** Invoice lines cannot be negative, so the reconciliation report will show the amount instead.
+- **Automatic credit when a ride stops after invoicing.** Invoice lines cannot be negative, so the reconciliation report shows the amount instead.
 - **Assignment `suspended` status, bulk assign by area, sibling grouping, printable route sheet and km-based service schedules.**
 - **Ending a ride automatically on an inter-campus transfer.** Changing a route's campus does not check its riders either; both leave a rider whose campus the route no longer serves.
 - **Telling approvers about a new ride request.** They find it in the queue on `/transport/assignments`. Families hear only of an approval, not of a request or a rejection.
 - **Who already rides, in the bulk assign list.** `/students` cannot say, so such a student can be ticked and is refused in the results. Needs a filter on `/students`.
 - **More than 100 requests in the approval queue.** It shows the oldest 100; deciding those brings in the rest.
 - **Webhooks for the §10 events.** There is no event bus yet; notices carry them.
-- **A stale transport fee head in `/transport-settings`.** The head is checked when it is chosen. If finance deactivates or deletes it later, the settings still return its id. PR D must treat a stale head as unset when billing and refuse deleting a head that transport uses.
+- **Assigning a ride waits for an invoice run.** Assign, bulk assign and approve wait until a run in progress commits. So does an edit to a student the run bills, in a school that bills transport, and so does a second invoice run. A run longer than the database's 60-second `statement_timeout` would fail whichever is waiting: the user has to try again, or start the second run again. Revisit when a real run takes that long.
+- **A deleted ride can leave its month under-billed.** After a route change, the first ride's charge may hold part of what the second one owes. If the first invoice is cancelled and that ride is then deleted, only the second ride's invoiced charge is left, and it is not edited. Workaround: cancel the invoice that holds it and run it again. With `full_month` pricing the whole month can be missed, because a later ride owes nothing while the first one stands, so it gets no covered charge. September is invoiced, ride A is caught up on October's invoice, the student changes to ride B, a second structure is run for September, October's invoice is cancelled, A is deleted and October is run again: 0 is billed for September where B's full 3000.00 is owed. Workaround: `POST /students/{id}:invoice-charges` with `through` in that month.
+- **Moving `billing_starts_on` back does not catch up every ride.** The next run bills the earlier months only for rides newer than those months' invoices. Workaround: `POST /students/{id}:invoice-charges` with `through` in each month bills the rest.
+- **A deleted student's unbilled ride cannot be billed.** The reconciliation report shows a student who was withdrawn and then deleted as `needs_bill_now`, but `POST /students/{id}:invoice-charges` answers 404, because it finds only students who are not deleted. Bill a leaver before deleting the record.
+- **Student charges have no dashboard screen.** The list, Waive and Bill now are API-only until PR G (task G2).
+- **`:invoice-charges` leaves pending fines out.** It bills charges only, so a leaver's fine is still never billed (see the library entry on invoicing a single fine).
 - **`/transport-settings` checks the key, not its scope.** A manager whose role covers one campus can change the school-wide settings, as `/hr-settings` allows today. Revisit both together.
 - **A vehicle document's file name.** `/vehicles` returns the file ids only, so the form shows "Document on file" and not the name. Needs a field on the serializer.
 - **Sorting `/drivers` by name.** The API has no such ordering, so the list opens in the server's order and the name column does not sort.
@@ -2948,6 +2955,9 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`), none of 
 - **"Today" in the dashboard is the UTC date.** Expiry badges, due filters, the riders list and the late-approval message use `todayIsoDate()`, while transport's API uses the school's local date (L158), so the two can differ by a day for some hours. Put the school's timezone on `TenantSummary` (`/auth/me`) and work the date out in one shared helper. Attendance, teacher allocations, fees and timetable still compare against the UTC date on the server: move each to `Tenant.local_date()` before its screens switch, or they would send a date the server reads as the future.
 - **The website gallery's move buttons lose the keyboard focus.** `gallery-item-tile.tsx` sets `disabled` on the button that made the move, so the browser drops focus. Use `aria-disabled` with a guard, as `transport/routes/route-stop-row.tsx` does.
 - **A disabled Edit on a record shared by every campus.** `/auth/me` does not expose a role's campuses, so a campus-scoped manager learns of the rule from the 403.
+
+- **A maintenance cost cannot be sent to finance again.** If finance rejects the expense, or was off when the work was completed, an accountant enters the expense by hand, because completed work is final. Revisit when a school asks to correct a completed job.
+- **No bill attached to a maintenance cost.** The expense reaches finance without a receipt file. Add an upload to the completion form when approvers ask to see the workshop's bill.
 
 ## Inventory & assets
 

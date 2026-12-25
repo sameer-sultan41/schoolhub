@@ -215,13 +215,13 @@ Session-bound assignment of a student to a route and stop(s); drives transport b
 | end_date | date | YES | — | Last day ridden, CHECK ≥ start_date; NULL = until the session ends |
 | status | varchar(10) | NO | `'active'` | Enum: `pending`, `active`, `rejected`, `ended`. Who rides on a day comes from the dates |
 | replaces_id | uuid | YES | — | FK → `student_transport_assignments.id`; the ride a request takes over from once approved |
-| activated_at | timestamptz | YES | — | When approved, or created if no approval applied |
+| activated_at | timestamptz | YES | — | When approved, or created if no approval applied. Billing catches up an earlier month only if its invoice is older than this |
 | decided_by | uuid | YES | — | `users.id` of who approved or rejected |
 | decided_at | timestamptz | YES | — | |
 | decision_note | varchar(300) | NO | `''` | Staff only |
 
 Indexes: two partial UNIQUE on `(tenant_id, student_id, academic_session_id)` where `deleted_at` is null, one for `status` `active` and one for `pending`; `(tenant_id, route_id, status)`; `(tenant_id, student_id)`.
-Relationships: N:1 `students`, `routes`, `route_stops` (×2), `academic_sessions`.
+Relationships: N:1 `students`, `routes`, `route_stops` (×2), `academic_sessions`; 1:N `student_charges` through `source_module = 'transport'` and `source_reference`, one live charge per month. A ride with an invoiced charge cannot be deleted.
 
 ### vehicle_maintenance
 
@@ -229,16 +229,23 @@ Scheduled and reactive maintenance events per vehicle, with cost posting to fina
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
-| vehicle_id | uuid | NO | — | FK → `vehicles.id` |
+| vehicle_id | uuid | NO | — | FK → `vehicles.id`; never changes |
 | maintenance_type | varchar(15) | NO | — | Enum: `service`, `repair`, `inspection`, `tires`, `other` |
-| description | text | YES | — | |
+| description | text | NO | `''` | |
 | scheduled_on | date | YES | — | |
-| performed_on | date | YES | — | |
+| performed_on | date | YES | — | Set on completion; required once `completed` |
+| down_from | date | YES | — | First day off the road; set by `:start` |
+| down_until | date | YES | — | Last day off the road; ≥ `down_from` |
 | odometer_km | integer | YES | — | Feeds cost-per-km reporting |
-| cost | numeric(12,2) | YES | — | |
+| cost | numeric(12,2) | YES | — | Net of tax; ≥ 0 |
+| tax_amount | numeric(12,2) | YES | — | ≥ 0 |
 | supplier_id | uuid | YES | — | FK → `suppliers.id` (workshop) |
-| expense_id | uuid | YES | — | FK → `expenses.id` ([`finance.md`](finance.md)); set on completion, idempotent |
-| next_due_on | date | YES | — | Computed for recurring services |
+| expense_category_id | uuid | YES | — | FK → `expense_categories.id` ([`finance.md`](finance.md)) |
+| payment_method | varchar(20) | NO | `''` | Finance's payment methods |
+| expense_id | uuid | YES | — | FK → `expenses.id` ([`finance.md`](finance.md)), UNIQUE; null when there was no cost or finance was off |
+| repeat_months | smallint | YES | — | Months to the next service |
+| next_due_on | date | YES | — | Set on completion from `repeat_months` |
+| due_notified_for | date | YES | — | The due date the manager was already reminded of |
 | status | varchar(15) | NO | `'scheduled'` | Enum: `scheduled`, `in_progress`, `completed`, `canceled` |
 
 Indexes: `(tenant_id, vehicle_id, status)`; `(tenant_id, next_due_on)`.

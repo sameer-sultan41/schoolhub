@@ -139,6 +139,23 @@ class RouteScopeTests(RouteTestCase):
 
         self.assertEqual(self.listed(), [str(own.pk)])
 
+    def test_a_report_reader_sees_every_route_within_that_keys_scope(self) -> None:
+        with tenant_context(self.tenant.id):
+            elsewhere = CampusFactory(tenant=self.tenant)
+        mine = self.route(campus=self.campus)
+        self.route(campus=elsewhere)
+        grant(self.user, "transport.route.view")
+        self.assertEqual(self.listed(), [])
+
+        grant(
+            self.user,
+            "transport.report.view",
+            scope=RecordScope.CAMPUS,
+            scope_ref=self.campus.pk,
+        )
+
+        self.assertEqual(self.listed(), [str(mine.pk)])
+
     def test_campus_scoped_manager_sees_campus_and_shared_routes(self) -> None:
         with tenant_context(self.tenant.id):
             elsewhere = CampusFactory(tenant=self.tenant)

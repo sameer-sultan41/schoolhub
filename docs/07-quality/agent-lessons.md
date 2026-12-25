@@ -250,7 +250,7 @@
   signed a private thread's attachments, unaudited (fixed in `12e0641d`).
 - **Check.** When a module stores file ids on a record whose readers are narrower than "all
   staff", register its purpose with `module_gated=True` (`core/files/purposes.py`) and serve the
-  download from the record's own route, resolved through the same rule that hides the record.
+  download from the record's own route, resolved through the same rule that hides the record. A generated report is such a file too: `transport.report-export` was copied from an ungated purpose (transport PR E, caught in review).
 
 ### L30. A race fix needs a test that fails against the racy version
 
@@ -984,7 +984,22 @@
 - **Mistake.** With approval on, asking to move a student to another route ended their current ride at once. A late or rejected request left the child with no transport (transport PR C, caught in review). The same PR approved requests without checking again that the route, campus and enrollment still allowed them.
 - **Check.** For each request that replaces something, test the state between the request and the decision, then the rejection. Test that approving re-checks every rule the request was admitted on, and that rejecting still works when one now fails.
 
-### L173. A form select ignores an empty change, and a double-click test holds its reply
+### L172. A money rule is tested through cancel, regenerate and mid-year rollout
+
+- **Mistake.** Transport billing was tested forwards only. Cancelling and regenerating the first invoice after a route change billed 3000.00 where 5000.00 was owed, a charge released by a cancelled invoice was never billed again, and switching the module on in December would have charged every month since April (transport PR D, caught in review).
+- **Check.** For each rule that prices a period, write the sequence test: bill, change, bill, cancel the first, bill again, and assert the period's total. Add one test that turns the feature on after months were already invoiced. When a second case of the same rule fails, stop fixing cases: put the rule in one pure function, state its invariants, and check them over every short sequence of events (`transport/tests/test_settle_month.py`). Never infer a past fact from amounts ("an invoiced charge exists, so the discount was given"); store it.
+
+### L173. A final record that later entries are checked against needs a correction path
+
+- **Mistake.** Completed maintenance could not change, and each new odometer reading had to fit the older ones. One mistyped reading would have refused every true one after it (transport PR E, caught in review).
+- **Check.** When a rule compares new rows with stored ones, enter a wrong row first and ask how the user recovers. Give the one field an audited correction under the same lock and rule.
+
+### L174. A daily notice about today's running reads the school calendar
+
+- **Mistake.** The uncovered-route sweep told managers about routes on weekends and holidays, and its tests would have changed result by weekday (transport PR E, caught in review).
+- **Check.** A scheduled notice about today's work skips closed days with one `working_day_map` call, by campus. Its tests set the working week, plus a holiday case and a campus-holiday case.
+
+### L175. A form select ignores an empty change, and a double-click test holds its reply
 
 - **Mistake.** The ride form set the current session at the moment the session list arrived. Radix's hidden native select did not hold that option yet, so it reported `""`, and the default was wiped. Separately, three "sent once" tests used a reply that resolved at once, so the first request had finished before the second click (PR G, first CI run).
 - **Check.** `FormSelectField` drops `""`, which no option can hold; give a raw `Select` inside a form the same guard. In a double-click test, keep the request pending until both clicks have landed (`heldReply`).

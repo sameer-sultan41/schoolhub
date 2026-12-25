@@ -463,10 +463,17 @@ SPECTACULAR_SETTINGS = {
         # generation rather than deferring gracefully.
         "VehicleOwnershipEnum": "apps.transport.models.VehicleOwnership",
         "VehicleStatusEnum": "apps.transport.models.VehicleStatus",
+        "VehicleMaintenanceStatusEnum": "apps.transport.models.MaintenanceStatus",
+        "VehicleMaintenanceTypeEnum": "apps.transport.models.MaintenanceType",
         # A driver's, a route's and a supplier's status have the same choices, and one choice set
         # can carry only one name.
         "ActiveStatusEnum": "apps.transport.models.RouteStatus",
         "RouteShiftEnum": "apps.transport.models.RouteShift",
+        "TripShiftEnum": "apps.transport.models.TripShift",
+        "RouteDelayReasonEnum": "apps.transport.routes.delays.DelayReason",
+        "TransportReconciliationStateEnum": (
+            "apps.transport.reports.reconciliation.ReconciliationState"
+        ),
         "RouteUncoveredReasonEnum": "apps.transport.routes.allocation.UncoveredReason",
         "RouteStopWarningEnum": "apps.transport.route_stops.services.StopWarning",
         "TransportAssignmentStatusEnum": "apps.transport.models.AssignmentStatus",
@@ -516,6 +523,7 @@ SPECTACULAR_SETTINGS = {
         "ScholarshipStatusEnum": "apps.fees_finance.models.ScholarshipStatus",
         "FineTypeEnum": "apps.fees_finance.models.FineType",
         "FineStatusEnum": "apps.fees_finance.models.FineStatus",
+        "StudentChargeStatusEnum": "apps.fees_finance.models.StudentChargeStatus",
         "PaymentMethodEnum": "apps.fees_finance.models.PaymentMethod",
         "PaymentStatusEnum": "apps.fees_finance.models.PaymentStatus",
         "RefundStatusEnum": "apps.fees_finance.models.RefundStatus",
@@ -680,6 +688,7 @@ CELERY_TASK_ROUTES = {
     # lane for the reason attendance's absence alert does.
     "apps.fees_finance.tasks.notify_payment_received": {"queue": "transactional"},
     "apps.fees_finance.tasks.notify_refund_status": {"queue": "transactional"},
+    "apps.fees_finance.tasks.notify_invoice_issued": {"queue": "transactional"},
     # The three result announcements are the opposite: a student waiting on a
     # result, and an approver blocking every downstream step.
     "apps.examinations.tasks.notify_results_pending_approval": {"queue": "transactional"},
@@ -732,6 +741,10 @@ CELERY_TASK_ROUTES = {
     "apps.admissions.tasks.notify_decision_outcome": {"queue": "transactional"},
     "apps.admissions.tasks.send_tracking_link": {"queue": "transactional"},
     "apps.transport.tasks.send_ride_confirmations": {"queue": "transactional"},
+    # Families are at the stop, waiting for this bus.
+    "apps.transport.tasks.send_delay_notices": {"queue": "transactional"},
+    "apps.transport.tasks.transport_daily_notices": {"queue": "bulk"},
+    "apps.transport.tasks.export_transport_report_task": {"queue": "bulk"},
 }
 # An unrouted task goes to a queue the workers consume. Celery's own default, "celery",
 # is consumed by nothing here, so an unrouted task would wait on it forever.
@@ -782,6 +795,11 @@ CELERY_BEAT_SCHEDULE = {
         # marking service never trusts on its own (it recomputes from the date),
         # so a late or skipped tick degrades what a client shows, never the rule.
         "schedule": crontab(hour="4", minute="10"),
+    },
+    # 00:30 UTC is 05:30 in Pakistan: an uncovered route is told before its morning run.
+    "transport-daily-notices": {
+        "task": "apps.transport.tasks.transport_daily_notices",
+        "schedule": crontab(hour="0", minute="30"),
     },
     # Daily, UTC (beat has no per-school clock). The entitlement is computed from the policy,
     # the joining date and the adjustment, so a repeated tick changes nothing. A missed tick on

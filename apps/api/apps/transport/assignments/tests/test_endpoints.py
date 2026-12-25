@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
@@ -38,6 +40,7 @@ from apps.transport.tests.route_base import VIEW as ROUTE_VIEW
 from core.audit.models import AuditLog
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
+from core.tenancy.locks import AdvisoryLockNamespace
 
 STUDENTS, ROUTES_TABLE, VEHICLES_TABLE = "students", "routes", "vehicles"
 RIDES_TABLE = "student_transport_assignments"
@@ -512,6 +515,27 @@ class LockOrderTests(AssignmentTestCase):
         self.assertEqual(
             self.locks(lambda: self.client.delete(f"{RIDES}/{ride.pk}"), 204), expected
         )
+
+    def test_starting_a_ride_takes_the_charges_lock_before_any_row(self) -> None:
+        asked = self.ride(status=AssignmentStatus.PENDING)
+        one, two = self.student(), self.student()
+        sends = {
+            "assign": (lambda: self.assign(one), 201),
+            "bulk": (lambda: self.bulk(two), 200),
+            "approve": (lambda: self.act(asked, "approve"), 200),
+        }
+
+        for name, (send, status_code) in sends.items():
+            with self.subTest(name):
+                self.locks(send, status_code)
+                locks = [
+                    query["sql"]
+                    for query in self.captured.captured_queries
+                    if re.search(r"pg_advisory_xact_lock|FOR (NO KEY )?UPDATE", query["sql"])
+                ]
+                self.assertIn(
+                    f"pg_advisory_xact_lock({AdvisoryLockNamespace.STUDENT_CHARGES:d},", locks[0]
+                )
 
 
 class CrossTenantTests(AssignmentTestCase):

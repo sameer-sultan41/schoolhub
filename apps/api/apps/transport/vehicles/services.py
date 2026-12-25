@@ -10,6 +10,7 @@ from django.db.models.functions import Replace, Upper
 from django.http import Http404
 
 from apps.transport.assignments.riders import route_rider_counts
+from apps.transport.maintenance.services import cancel_for_retirement
 from apps.transport.models import Route, Vehicle, VehicleStatus
 from apps.transport.scope import CampusCheck
 from apps.transport.uploads import VEHICLE_DOCUMENT
@@ -116,8 +117,12 @@ def update_vehicle(
 
 @transaction.atomic
 def retire_vehicle(*, vehicle: Vehicle, actor_id: uuid.UUID, assert_reach: CampusCheck) -> Vehicle:
-    """Take the vehicle out of the fleet for good; its history stays."""
+    """Take the vehicle out of the fleet for good; its history stays.
+
+    Refused while work on it is in progress; work not yet started is canceled.
+    """
     locked = _lock(vehicle, assert_reach)
+    cancel_for_retirement(vehicle=locked, actor_id=actor_id)
     locked.status = VehicleStatus.RETIRED
     locked.updated_by = actor_id
     locked.save(update_fields=["status", "updated_by", "updated_at"])
