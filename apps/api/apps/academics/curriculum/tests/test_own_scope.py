@@ -12,7 +12,8 @@ from apps.school_organization.tests.factories import (
     authenticate,
     grant,
 )
-from apps.student_management.models import StudentEnrollment
+from apps.student_management.models import EnrollmentStatus, StudentEnrollment
+from apps.student_management.tests.factories import StudentGuardianFactory
 from apps.student_management.tests.portal_helpers import (
     enrolled_student,
     linked_guardian,
@@ -35,6 +36,19 @@ class FamilyCurriculumTests(AcademicsAPITestCase):
             self.on_campus = self.mapping(enrollment, campus=self.campus)
             self.mapping(enrollment, campus=CampusFactory(tenant=self.tenant))
             # `self.curriculum`, from the base class, is another class's row.
+
+            # A child who left, and one whose link no longer grants portal access.
+            left = enrolled_student(self.tenant, self.campus)
+            StudentEnrollment.objects.filter(student=left).update(status=EnrollmentStatus.WITHDRAWN)
+            unlinked = enrolled_student(self.tenant, self.campus)
+            for student, access in ((left, True), (unlinked, False)):
+                StudentGuardianFactory(
+                    tenant=self.tenant,
+                    student=student,
+                    guardian=self.guardian,
+                    has_portal_access=access,
+                )
+                self.mapping(StudentEnrollment.objects.get(student=student), campus=None)
 
     def mapping(self, enrollment: StudentEnrollment, *, campus):
         return ClassSubjectFactory(
