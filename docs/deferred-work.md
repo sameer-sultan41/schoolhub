@@ -2964,9 +2964,18 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **An Idempotency-Key on `POST /stock-requests` and `POST /stock-adjustments`.** Neither takes one,
   so a retry after a lost answer can create a second one. Both wait for a person before stock moves,
   and the lists are read again after a failure, so the first one shows.
-- **An issue that arrives very late.** After a lost answer the next issue starts from what the server
-  says is owed. If the first request reaches the server only after that read, both are stored, never
-  more than was asked for. Keeping the key per request across dialogs would close this.
+- **A stock move that arrives very late.** After a lost answer the user may close the dialog, and the
+  next one starts from a new read of the balance, or of what a request is owed. If the first request
+  reaches the server only after that read, both are stored: never more than was asked for on a
+  request, but possibly twice for an issue, a return or a transfer. Keeping the key across dialogs
+  would close this.
+- **An `Idempotency-Key` on `POST /stock-items`.** After a lost answer, saving again can add the item
+  and its opening stock a second time; only a SKU stops it. The form warns and the list is read again.
+- **Dialogs that still close from `onSuccess`.** `useFormDialogSubmit` and `useConfirmAction` take a
+  `close` that a late answer cannot reach. The inventory dialogs and the fees `ReasonDialog` use it.
+  The others across the dashboard still close from `onSuccess`, so a late answer can close a dialog
+  opened since. `SectionToolbar` guards its own; toolbars that hold their own open state (curriculum,
+  campaigns, enquiries) do not.
 - **A version check on stock counts.** `PATCH /stock-audits/{id}/items` replaces a count whatever it
   was. The dashboard reads the sheet just before it saves and asks when a count has changed, so only
   two saves within the same moment can still replace each other. The API would need the count that

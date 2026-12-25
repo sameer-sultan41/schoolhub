@@ -552,18 +552,17 @@ shows the API's refusal.
   campuses come from `GET /stock-catalog/campuses`. One campus is chosen already; with none, the form
   says whom to ask. "My requests" always sends `mine=true`, as the list returns more to a fulfiller
   or an approver.
-- **Issuing** reads what is still owed each time the dialog opens. One Idempotency-Key covers one
-  attempt, and the dialog cannot be closed while that attempt is under way. When no answer comes
-  back, the quantities are locked and "Try again" sends the same request with the same key, so the
-  stock moves once. Other quantities need the dialog closed and opened again.
+- **Issuing a request** reads what is still owed each time the dialog opens. It is sent and retried
+  as every stock move is (see "A stock move under way").
 - **An adjustment** takes a positive amount and a direction. The requester sees it without Approve
   and Reject. The review reads the balance again and adds up the other pending adjustments to the
   same item. If that read fails it shows no balance. The stock item page opens the same form.
 - **The count sheet** hides the expected quantity until a count is stored. Counts are saved in
   batches of 200, and those not stored stay on the sheet. Closing waits until every count is saved,
   reads the count again and says how many items were not counted.
-- **Two people on one count.** A save reads the sheet first. A count that someone else stored since
-  the user typed theirs is not replaced: the user keeps their own or takes the other. If someone
+- **Two people on one count.** A save reads the sheet first. A count stored since the user typed
+  theirs is not replaced: the user keeps their own or takes the stored one. The screen says only that
+  a different count is stored, as it may be the user's own after a lost save. If someone
   else ends the count, the unsaved counts stay in view as a list.
 - **Unsaved counts** are also kept in `sessionStorage`, per count and user, and put back with a note
   when the sheet opens again, as the browser's Back button cannot be held. They go once saved, when
@@ -586,12 +585,17 @@ shows the API's refusal.
 - **The balance and the average cost** are read-only everywhere. Opening stock is entered only on a new
   item and posts as its first movement. The campus never changes, and a used unit is refused by the
   API, which the form shows under the unit.
-- **Issue and transfer** are offered while there is stock, and refuse more than the balance shown. A
-  refusal by the API re-reads the balance. A retry after a lost answer sends the same
-  `Idempotency-Key`, so the stock moves once; a changed form sends a new one.
-- **A lost answer** (network error or 5xx) keeps the dialog on the balance it was first checked
-  against, so the retry is not refused by the form. Editing or closing the dialog re-reads the balance
-  and the ledger. If that read fails, the page says that its balance may be out of date.
+- **Issue and transfer** are offered while there is stock, and refuse more than the balance shown.
+  They and the return read the balance as they open, and send nothing until that read is in. A refusal
+  by the API re-reads it.
+- **A stock move under way** (issue, return, transfer, or the issue of a request) cannot be edited or
+  closed. One `Idempotency-Key` covers one attempt. After a lost answer (network error or 5xx) the
+  form stays locked as it was sent, says that the stock may already have moved, and offers "Try
+  again", which sends the same request with the same key: the stock moves once. The user can also
+  close it. That re-reads the balance and the ledger, and the next open waits for its own read. If the
+  read fails, the page and the dialog say so.
+- **A new item whose answer was lost** may already exist. The form says so and the list is read again,
+  as adding an item has no `Idempotency-Key`.
 - **A transfer** goes to an active item with the same SKU and unit on another active campus. The dialog
   offers only those the user can see, and says why when there is none or the item has no SKU.
 - **The stock ledger** needs `inventory.stock-movement.view`; without it the item page leaves it out.
