@@ -253,7 +253,7 @@ Needs library's `apps/staff_management/exit_hooks.py` on `main`. If it is not th
 
 **Files:** create `inventory_assets/clearance.py`; modify `inventory_assets/apps.py`. In `staff_management`, only library's copied files.
 
-**Produces:** `open_custody_for_staff(*, staff_id) -> list[AssetSummary]`, registered through `register_clearance_check` in `AppConfig.ready()`.
+**Produces:** `staff_clearance(staff) -> list[str]`, registered through `register_clearance_check` in `AppConfig.ready()`.
 
 - [ ] Failing tests: `test_staff_holding_an_asset_cannot_exit` (message has the count and tags); `test_exit_succeeds_after_return`; `test_exit_is_unaffected_when_module_is_off`; `test_exit_and_assign_cannot_both_succeed` (`TransactionTestCase`, two connections)
 - [ ] Implement
