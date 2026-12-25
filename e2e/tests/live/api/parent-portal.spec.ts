@@ -113,6 +113,7 @@ test.describe("parent portal (live API)", () => {
       examinations: true,
       communication: true,
       timetable: true,
+      library: true,
     });
 
     // Fees: the one seeded invoice, and the same set `/fee-invoices?outstanding=true` gives

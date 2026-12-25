@@ -8,7 +8,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
     dependencies = [
         ("school_organization", "0003_show_on_website"),
-        ("tenancy", "0012_tenantsettings_transport"),
+        ("tenancy", "0015_tenantsettings_transport"),
         ("transport", "0002_rls"),
     ]
 

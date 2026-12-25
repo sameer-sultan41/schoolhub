@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from uuid import UUID
 
 from rest_framework.exceptions import ValidationError
 
 from apps.library.duplicates import duplicates_as_field_errors
-from apps.library.models import BookCategory, BookTitle
+from apps.library.models import BookCategory, BookTitle, StockAudit, StockAuditStatus
 from core.api.exceptions import Conflict
 
 
@@ -21,6 +22,20 @@ def _lock_tree() -> dict[UUID, UUID | None]:
     """Lock every category and map each to its parent. In id order, so two callers queue."""
     tree = BookCategory.objects.alive().select_for_update().order_by("pk")
     return dict(tree.values_list("pk", "parent_id"))
+
+
+def subtree_ids(category_id: UUID) -> set[UUID]:
+    """The category and everything nested under it."""
+    children: dict[UUID | None, list[UUID]] = defaultdict(list)
+    for pk, parent_id in BookCategory.objects.alive().values_list("pk", "parent_id"):
+        children[parent_id].append(pk)
+    found = {category_id}
+    pending = [category_id]
+    while pending:
+        nested = children.pop(pending.pop(), [])
+        found.update(nested)
+        pending.extend(nested)
+    return found
 
 
 def create_category(**fields) -> BookCategory:
@@ -58,9 +73,13 @@ def _assert_no_cycle(
 
 
 def assert_category_unused(category: BookCategory) -> None:
-    """Refuse deleting a category that titles or subcategories still name."""
+    """Refuse deleting a category that titles, subcategories or an open stock audit name."""
     lock_category(category, field="non_field")
     if BookCategory.objects.alive().filter(parent=category).exists():
         raise Conflict("This category has subcategories. Move or delete them first.")
     if BookTitle.objects.alive().filter(book_category=category).exists():
         raise Conflict("Titles still use this category. Move them to another one first.")
+    # Starting an audit locks the category too, so none can open while this one is deleted.
+    audits = StockAudit.objects.alive().filter(book_category=category)
+    if audits.filter(status=StockAuditStatus.OPEN).exists():
+        raise Conflict("An open stock audit covers this category. Close the audit first.")

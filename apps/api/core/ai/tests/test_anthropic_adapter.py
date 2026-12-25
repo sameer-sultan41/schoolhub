@@ -151,6 +151,24 @@ class DeadlineTests(SimpleTestCase):
             (12, 3, 0, 4),
         )
 
+    def test_effort_is_sent_only_when_the_feature_states_one(self) -> None:
+        self.client.messages.create.side_effect = status_error(400)
+        for effort, sent in (("low", {"effort": "low"}), (None, anthropic.omit)):
+            with (
+                self.subTest(effort=effort),
+                self.assertLogs("core.ai.providers.anthropic", level="ERROR"),
+                self.assertRaises(ProviderUnavailable),
+            ):
+                self.provider.complete(
+                    model="claude-haiku-5-5",
+                    system="system",
+                    user="user",
+                    max_output_tokens=100,
+                    deadline=self.clock.now + DEADLINE_SECONDS,
+                    effort=effort,
+                )
+            self.assertEqual(self.client.messages.create.call_args.kwargs["output_config"], sent)
+
     def test_the_client_never_retries_on_its_own(self) -> None:
         provider = AnthropicProvider(api_key="test-key")
         self.assertEqual(provider.client().max_retries, 0)

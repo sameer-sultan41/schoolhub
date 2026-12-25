@@ -800,13 +800,15 @@ class Scholarship(TenantOwnedModel):
         return queryset.filter(student__in=visible)
 
 
+SOURCE_MODULE_MAX_LENGTH = 30
+
+
 class Fine(TenantOwnedModel):
     """A charge raised outside the fee structure, folded onto the next invoice.
 
     `source_module` / `source_reference` are the inbound edge §18 declares from
-    library, transport and this module's own overdue sweep. Nothing produces
-    them yet except the late-fee sweep — the other modules are Tier 7 — and the
-    columns ship now precisely so those modules drop in without a migration.
+    library and transport. Only `services.raise_fine` writes them, once per source;
+    the API shows them and never accepts them. Both are null on a hand-raised fine.
 
     `status` is what keeps a fine from being billed twice: generation picks up
     `pending` rows and moves them to `invoiced` in the same transaction as the
@@ -824,7 +826,7 @@ class Fine(TenantOwnedModel):
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     reason = models.TextField()
     source_module = models.CharField(
-        max_length=30,
+        max_length=SOURCE_MODULE_MAX_LENGTH,
         null=True,
         blank=True,
         help_text="Originating module slug, e.g. `library`. Null for a hand-raised fine.",
