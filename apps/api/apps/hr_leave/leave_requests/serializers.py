@@ -169,26 +169,35 @@ class StaffLeaveRequestCreateSerializer(serializers.Serializer):
     attachment_file_id = _AliveRowField(File, required=False, allow_null=True)
 
 
-class StaffLeaveDecisionSerializer(serializers.Serializer):
-    """The body of `:approve`: an optional note."""
+def _level_field() -> serializers.IntegerField:
+    # The step the user saw (`current_approval_level`); a request that has moved on is a 409.
+    return serializers.IntegerField(min_value=1)
 
+
+class StaffLeaveDecisionSerializer(serializers.Serializer):
+    """The body of `:approve`: the step level the user saw, and an optional note."""
+
+    level = _level_field()
     note = serializers.CharField(max_length=REASON_MAX_LENGTH, required=False, allow_null=True)
 
 
 class StaffLeaveRejectSerializer(serializers.Serializer):
-    """The body of `:reject`: a note saying why (required, never blank)."""
+    """The body of `:reject`: the step level, and a note saying why (required, never blank)."""
 
+    level = _level_field()
     note = serializers.CharField(max_length=REASON_MAX_LENGTH)
 
 
 class StaffLeaveAdminDecisionSerializer(serializers.Serializer):
-    """The body of `:decide-as-admin`: the decision, and a note saying why (required)."""
+    """The body of `:decide-as-admin`: the step level, the decision, and a note saying why."""
 
+    level = _level_field()
     approve = serializers.BooleanField()
     note = serializers.CharField(max_length=REASON_MAX_LENGTH)
 
 
 class StaffLeaveReassignSerializer(serializers.Serializer):
+    level = _level_field()
     assignee_user_id = serializers.UUIDField()
     reason = serializers.CharField(max_length=REASON_MAX_LENGTH)
 
@@ -197,9 +206,17 @@ class StaffLeaveRevokeSerializer(serializers.Serializer):
     reason = serializers.CharField(max_length=REASON_MAX_LENGTH)
 
 
+class StaffLeaveBulkApproveItemSerializer(serializers.Serializer):
+    """One request to approve, with the step level the user saw."""
+
+    id = serializers.UUIDField()
+    level = _level_field()
+
+
 class StaffLeaveBulkApproveSerializer(serializers.Serializer):
-    ids = serializers.ListField(
-        child=serializers.UUIDField(), min_length=1, max_length=BULK_APPROVE_MAX
+    # A `ListField`, so the schema keeps `minItems`/`maxItems`.
+    items = serializers.ListField(
+        child=StaffLeaveBulkApproveItemSerializer(), min_length=1, max_length=BULK_APPROVE_MAX
     )
     note = serializers.CharField(max_length=REASON_MAX_LENGTH, required=False, allow_null=True)
 

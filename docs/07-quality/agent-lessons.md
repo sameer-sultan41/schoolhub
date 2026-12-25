@@ -28,6 +28,9 @@
 13. A service that must never run twice has `deployment_maximum_percent` ≤ 100 in code, with a test (L95).
 14. No `AnyOf` you add or plan lists a `.view` key; a wider reader is widened in `get_queryset` (L136).
 15. Every attach checks who uploaded the file, or its purpose is private to the record kind (L142).
+16. Every notice recipient passes the reader's scope check, and every sweep notice dedupes on (event, source) (L143, L144).
+17. Every aggregate a scoped reader gets covers only rows it may read, and a flag-gated endpoint checks its flag before any data read (L145, L146).
+18. Every "fails when" line names a mutation the test catches, re-read against the test's own setup (L147).
 16. Every `useQuery` whose request carries a filter names that filter in its key (L149).
 17. A "my X" screen sends `mine=true` when its endpoint returns more than the caller's own rows (L150).
 18. A list endpoint that fills a form's options takes every key that can save that form (L152).
@@ -918,12 +921,27 @@
 - **Mistake.** Admissions PR E's application form left a blank email and gender out of the body (`...(email ? { guardian_email: email } : {})`). The draft is saved with a partial PATCH, so clearing a field kept the old value. The campaign select also stayed editable after the draft existed, though only the create sends `campaign_id` (automated review, PR #226).
 - **Check.** For each optional field a PATCH form renders, write a test that restores a value, clears it, saves, and asserts the body carries `""`. Lock or hide every control whose field the PATCH serializer does not accept.
 
-### L160. An audit entry's `before` is read under the lock that protects the write
+### L160. A provider's idempotency key covers everything that makes the request different
+
+- **Mistake.** Siteverify's `idempotency_key` was derived from the client's `Idempotency-Key` alone, so one solved CAPTCHA passed for any number of bodies sent before the first stored its replay record (admissions, PRs #221 and #226).
+- **Check.** When a single-use credential is verified under a retry key, derive that key from the client key and the request fingerprint (and the target resource when the body is empty). Claim it in your own store when the provider's reuse detection is eventually consistent, and test with a provider stub that accepts both.
+
+### L161. An action on a record that moves through steps sends the step the user saw
+
+- **Mistake.** HR PR F's approve, reject, reassign and decide-as-admin calls sent no step level. The request stays `pending` between steps, so an approver whose queue still showed step 1 decided step 2, including the final approval, and the "already decided" 409 never fired (review of PR #224).
+- **Check.** For each action on a record with a step, version or status pointer, send the value the user saw and refuse a mismatch with 409 under the row lock (ADR-0051). Test it with a different user who could act on the next step, not with the same user repeating, whom an earlier rule may already refuse.
+
+### L162. A form over a list of references shows a stored id whose record is gone
+
+- **Mistake.** HR PR F's leave-policy applicability field drew a checkbox only for departments, campuses and designations that still exist. A deleted one stayed in the form value with nothing to untick, the server refused it, and no edit to that policy could be saved (review of PR #224).
+- **Check.** For each multi-select over references, render a selected id that has no option as a visible, removable entry, including when the option list is empty. Never drop it silently: removing the last value of an applicability list widens it to everyone. On the server, accept ids the record already stores; refuse only newly added unknown ones.
+
+### L163. An audit entry's `before` is read under the lock that protects the write
 
 - **Mistake.** Certificates PR A built `before` from the row the view fetched, then the service locked and re-read it. An edit committed in between was missing from the log, which then showed a change that never happened.
 - **Check.** When a service locks and re-reads a row, it also returns the state it read, and the view audits that. Test it by handing the view a stale copy (patch `get_object`) and asserting the stored values are in `before`.
 
-### L161. A read key does not cover every asset inside the response
+### L164. A read key does not cover every asset inside the response
 
 - **Mistake.** `:preview` on certificate templates needed only the view key and embedded the real signature image, which any reader could copy out of the PDF (certificates PR A).
 - **Check.** For each rendered or composed response, list the files and personal data inside it and name the key that protects each. Where the route's key is weaker, leave the item out or print a placeholder, make that an explicit argument without a default, and test a caller on each side.
