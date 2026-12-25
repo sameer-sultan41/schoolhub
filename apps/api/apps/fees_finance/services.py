@@ -32,7 +32,7 @@ from rest_framework.exceptions import APIException
 
 from apps.fees_finance import ai, charge_sources, invoicing, numbering, reports
 from apps.fees_finance.ai import SummaryFacts
-from apps.fees_finance.charge_sources import ChargeRun
+from apps.fees_finance.charge_sources import ChargeRun, ChargeSource
 from apps.fees_finance.ledger import LedgerLine, post_transaction, reverse_transaction
 from apps.fees_finance.models import (
     SCHOLARSHIP_TRANSITIONS,
@@ -57,6 +57,7 @@ from apps.fees_finance.models import (
     GatewayIssueKind,
     GatewayIssueResolution,
     GatewayReconciliationIssue,
+    GrantValueType,
     ImportStatus,
     InvoiceLineSource,
     InvoiceStatus,
@@ -591,18 +592,27 @@ def _collect_generation_inputs(
     }
 
 
-def _confirmed_charges(run: ChargeRun) -> dict[uuid.UUID, list[StudentCharge]]:
-    """The pending charges the registered sources let this run bill, by student.
+def _lock_billed_students(student_ids: Collection[uuid.UUID]) -> None:
+    """By id, before a source locks its own rows or anything is written.
 
-    Locked, so a waiver waits for the run. The caller holds the `STUDENT_CHARGES` lock.
+    A change to a student locks the student first too, so neither can hold what the other
+    waits for.
+    """
+    students = Student.objects.select_for_update(no_key=True).filter(pk__in=student_ids)
+    list(students.order_by("pk").values_list("pk", flat=True))
+
+
+def _confirmed_charges(
+    run: ChargeRun, sources: Sequence[ChargeSource]
+) -> dict[uuid.UUID, list[StudentCharge]]:
+    """The pending charges `sources` let this run bill, by student.
+
+    Locked, so a waiver waits for the run. The caller holds the `STUDENT_CHARGES` lock and the
+    students' rows.
     """
     if not run.student_ids:
         return {}
-    # By id, before a source locks its own rows or anything is written: a change to a student
-    # locks the student first too, so neither can hold what the other waits for.
-    students = Student.objects.select_for_update(no_key=True).filter(pk__in=run.student_ids)
-    list(students.order_by("pk").values_list("pk", flat=True))
-    charge_ids = charge_sources.confirmed_charge_ids(run)
+    charge_ids = charge_sources.confirmed_charge_ids(run, sources)
     if not charge_ids:
         return {}
     charges = (
@@ -620,6 +630,38 @@ def _confirmed_charges(run: ChargeRun) -> dict[uuid.UUID, list[StudentCharge]]:
     for charge in sorted(charges, key=lambda charge: charge.period_start):
         by_student.setdefault(charge.student_id, []).append(charge)
     return by_student
+
+
+def _charged_months(
+    charges: dict[uuid.UUID, list[StudentCharge]], discounts: dict[uuid.UUID, list[Discount]]
+) -> dict[uuid.UUID, set[tuple[uuid.UUID, datetime.date]]]:
+    """The (fee head, month) pairs already invoiced as a charge, by student.
+
+    Read only for students with a fixed discount on one head, the grant it matters to. At most
+    one query.
+    """
+    students = {
+        student_id
+        for student_id in charges
+        for discount in discounts.get(student_id, [])
+        if discount.discount_type == GrantValueType.FIXED and discount.fee_head_id is not None
+    }
+    charged: dict[uuid.UUID, set[tuple[uuid.UUID, datetime.date]]] = {}
+    if not students:
+        return charged
+    months = {charge.period_start for student in students for charge in charges[student]}
+    rows = (
+        StudentCharge.objects.alive()
+        .filter(
+            student_id__in=students,
+            period_start__in=months,
+            status=StudentChargeStatus.INVOICED,
+        )
+        .values_list("student_id", "fee_head_id", "period_start")
+    )
+    for student_id, fee_head_id, month in rows:
+        charged.setdefault(student_id, set()).add((fee_head_id, month))
+    return charged
 
 
 def _mark_charges_invoiced(
@@ -758,6 +800,16 @@ def generate_invoices(
         .values_list("student_id", flat=True)
     )
     covered = _covered_enrollments(structure=structure, session_id=session.pk)
+    sources = charge_sources.applicable_sources(tenant_id)
+    if sources:
+        _lock_billed_students(
+            [item.student_id for item in covered if item.student_id not in already]
+        )
+        # The locks may have waited for a student to leave, so the enrollments are read again.
+        current = {
+            item.pk for item in _covered_enrollments(structure=structure, session_id=session.pk)
+        }
+        covered = [enrollment for enrollment in covered if enrollment.pk in current]
     to_bill = [enrollment for enrollment in covered if enrollment.student_id not in already]
     student_ids = tuple(enrollment.student_id for enrollment in to_bill)
     charges = _confirmed_charges(
@@ -767,11 +819,13 @@ def generate_invoices(
             student_ids=student_ids,
             window=(window_start, window_end),
             actor_id=actor_id,
-        )
+        ),
+        sources,
     )
     inputs = _collect_generation_inputs(
         structure=structure, session_id=session.pk, student_ids=student_ids
     )
+    charged_months = _charged_months(charges, inputs["discounts"])
 
     issued: list[dict] = []
     invoiced_fine_ids: list[uuid.UUID] = []
@@ -790,6 +844,7 @@ def generate_invoices(
             enrolled_from=enrollment.enrollment_date,
             head_names=inputs["head_names"],
             charges=charges.get(enrollment.student_id, []),
+            charged_months=charged_months.get(enrollment.student_id, ()),
         )
         if not draft.lines:
             # Nothing owed for this period — a per-term-only structure billed in
@@ -1123,6 +1178,10 @@ def invoice_student_charges(
         )
 
     lock_student_charges(tenant_id=tenant_id)
+    sources = charge_sources.applicable_sources(tenant_id)
+    if not sources:
+        return None
+    _lock_billed_students([student_id])
     charges = _confirmed_charges(
         ChargeRun(
             tenant_id=tenant_id,
@@ -1130,7 +1189,8 @@ def invoice_student_charges(
             student_ids=(student_id,),
             window=(window_start, window_end),
             actor_id=actor_id,
-        )
+        ),
+        sources,
     )
     if not charges:
         return None
@@ -1144,6 +1204,7 @@ def invoice_student_charges(
         period_start=window_start,
         period_end=window_end,
         charges=charges[student_id],
+        charged_months=_charged_months(charges, discounts).get(student_id, ()),
     )
     today = Tenant.objects.get(pk=tenant_id).local_date()
     invoice_no = numbering.allocate_invoice_no(tenant_id=tenant_id, issue_date=today)

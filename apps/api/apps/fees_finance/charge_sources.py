@@ -3,15 +3,17 @@
 A module registers from its `AppConfig.ready()`. A source runs inside the run's transaction, under
 the school's `STUDENT_CHARGES` lock and with the students' rows locked, raises charges through
 `services.raise_student_charges` and returns the ids the run may bill. A pending charge no source
-returns stays unbilled.
+returns stays unbilled. A source that does not apply to the school is not called, and when none
+applies the run locks no student.
 """
 
 from __future__ import annotations
 
 import datetime
 import uuid
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
+from typing import NamedTuple
 
 
 @dataclass(frozen=True)
@@ -27,13 +29,30 @@ class ChargeRun:
 
 ChargeSource = Callable[[ChargeRun], Collection[uuid.UUID]]
 
-_charge_sources: list[ChargeSource] = []
+
+class _Registered(NamedTuple):
+    fn: ChargeSource
+    applies: Callable[[uuid.UUID], bool]
 
 
-def register_charge_source(fn: ChargeSource) -> None:
-    if fn not in _charge_sources:
-        _charge_sources.append(fn)
+_charge_sources: list[_Registered] = []
 
 
-def confirmed_charge_ids(run: ChargeRun) -> set[uuid.UUID]:
-    return {charge_id for source in _charge_sources for charge_id in source(run)}
+def _always(tenant_id: uuid.UUID) -> bool:
+    return True
+
+
+def register_charge_source(
+    fn: ChargeSource, *, applies: Callable[[uuid.UUID], bool] = _always
+) -> None:
+    """``applies`` says cheaply whether the school (its tenant id) can have charges at all."""
+    if all(source.fn != fn for source in _charge_sources):
+        _charge_sources.append(_Registered(fn, applies))
+
+
+def applicable_sources(tenant_id: uuid.UUID) -> list[ChargeSource]:
+    return [source.fn for source in _charge_sources if source.applies(tenant_id)]
+
+
+def confirmed_charge_ids(run: ChargeRun, sources: Sequence[ChargeSource]) -> set[uuid.UUID]:
+    return {charge_id for source in sources for charge_id in source(run)}

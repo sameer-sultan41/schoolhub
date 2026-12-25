@@ -22,7 +22,8 @@ student in the same month. Whatever adds the charge must bill each month once in
    [invoice item](https://docs.stripe.com/api/invoiceitems) that Stripe adds to a customer's next
    invoice.
 2. **Modules register a source.** A module calls `charge_sources.register_charge_source` from its
-   `AppConfig.ready()`. Finance imports no module.
+   `AppConfig.ready()`. Finance imports no module. The module may pass `applies`, a cheap check of
+   whether the school can have such charges. Where no source applies, a run locks no student.
 3. **Charges are raised inside the invoice run.** `generate_invoices` calls each source with the
    students it is about to bill and the period. The source raises charges through
    `raise_student_charge` and returns the ids the run may bill. A pending charge that no source
@@ -34,13 +35,19 @@ student in the same month. Whatever adds the charge must bill each month once in
    charges to `pending`.
 6. **Runs take turns.** Every run, and every bill-now request, holds one advisory lock per school
    (`STUDENT_CHARGES`) before it reads charges. It then locks the row of every student it bills,
-   by id, before it calls a source or writes.
+   by id, before it calls a source or writes. It then reads the enrollments again, so a student
+   who left while it waited is not invoiced; `:invoice-charges` bills what they owe.
 7. **Grants apply.** Charge lines are added before grants, so a discount on every head or on the
    charge's own head reduces them. On an invoice that holds only charges, a fixed grant on every
-   head is skipped, because the month's fee invoice already spends it.
+   head is skipped, because the month's fee invoice already spends it. A fixed discount on the
+   charge's own head is given once a month: it skips a line whose month already has an invoiced
+   charge for that head.
 8. **Invoices store the period they bill.** `fee_invoices.period_start` and `period_end` are set by
    every run. `invoiced_months` reads them, so a source can catch up a month that was invoiced
-   before its charge existed, and never bills a month the school did not invoice.
+   before its charge existed, and never bills a month the school did not invoice. The source also
+   sets the first month it bills, so switching a module on mid-session charges nothing for the
+   months before. A month's charges add up to what its records owe: the last uncharged record of
+   the month takes all that is left.
 9. **Finance can waive a charge or bill one student now.** `:waive` needs a reason and a pending
    charge. `POST /students/{id}:invoice-charges` issues an invoice with no fee structure, for a
    student who has left or whose charge starts after the session's last run.
@@ -70,7 +77,8 @@ student in the same month. Whatever adds the charge must bill each month once in
   when it creates the record, before any row lock.
 - A change that already holds a student's row must not ask for the charges lock: a run holds it
   while it waits for that row. The student's row is enough to make the two take turns.
-- An edit to a student waits while a run that bills them is in progress.
+- An edit to a student waits while a run that bills them is in progress, in a school where a
+  source applies.
 - Invoices issued before this change get their period from their label. A label that matches no
   current term stays without a period, and that month is not caught up.
 - Lines cannot be negative, so a ride that ends after its month was invoiced gives no automatic
