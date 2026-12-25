@@ -35,6 +35,11 @@ def _has_left(staff: Staff) -> bool:
     return staff.deleted_at is not None or staff.employment_status in EXITED_EMPLOYMENT_STATUSES
 
 
+def still_drives(driver: Driver) -> bool:
+    """An active record of someone who has not left. Leave and licence dates are not looked at."""
+    return driver.status == DriverStatus.ACTIVE and not _has_left(driver.staff)
+
+
 def _assert_rules(driver: Driver, *, today: datetime.date, activating: bool) -> None:
     """``activating``: this write makes the record active, or changes an active one's licence."""
     if driver.transport_role == TransportRole.DRIVER:

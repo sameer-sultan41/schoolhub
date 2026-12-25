@@ -25,10 +25,12 @@ export interface EndRideDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   ride: AssignmentRecord;
+  /** The last day of the ride's session, when known. */
+  sessionEnd: string | undefined;
 }
 
 /** Sets a ride's last day, or brings an ended one's forward. Mounted only while open. */
-export function EndRideDialog({ open, onOpenChange, ride }: EndRideDialogProps) {
+export function EndRideDialog({ open, onOpenChange, ride, sessionEnd }: EndRideDialogProps) {
   const t = useTranslations("transport");
   const tCommon = useTranslations("common");
   const locale = useLocale();
@@ -38,7 +40,7 @@ export function EndRideDialog({ open, onOpenChange, ride }: EndRideDialogProps) 
   const schema = useMemo(() => createEndRideSchema({ dateInvalid: t("form.dateInvalid") }), [t]);
   const form = useForm<EndRideFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { end_date: defaultLastDay(ride, todayIsoDate()) },
+    defaultValues: { end_date: defaultLastDay(ride, todayIsoDate(), sessionEnd) },
   });
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
@@ -52,6 +54,8 @@ export function EndRideDialog({ open, onOpenChange, ride }: EndRideDialogProps) 
     },
     fallbackMessage: tCommon("submitFailed"),
     describeError: transportRefusal,
+    // Someone else may have ended or deleted it: the list is out of date.
+    onError: invalidate,
   });
 
   return (

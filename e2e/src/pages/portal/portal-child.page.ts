@@ -2,9 +2,9 @@ import type { Locator } from "@playwright/test";
 import { BasePage } from "../base.page";
 
 /**
- * One child's portal pages: attendance, fees and results (with the current admit cards). Each is `/portal/{studentId}/…` and is
+ * One child's portal pages: attendance, fees, results (with the current admit cards) and transport. Each is `/portal/{studentId}/…` and is
  * reached through the shell's tab for the selected child (`PortalPage.tab`), so `path` is only
- * the portal root. See `apps/dashboard/src/features/portal/{attendance,fees,results}/`.
+ * the portal root. See `apps/dashboard/src/features/portal/{attendance,fees,results,transport}/`.
  */
 export class PortalChildPage extends BasePage {
   readonly path = "/portal";
@@ -76,6 +76,13 @@ export class PortalChildPage extends BasePage {
   /** What the admit-card section says with no current card. */
   get noAdmitCards(): Locator {
     return this.page.getByText("No admit cards", { exact: true });
+  }
+
+  // ---- transport: each ride and request ----------------------------------------------------
+
+  /** A ride's or a request's card, named by its route. */
+  ride(route: string): Locator {
+    return this.page.getByRole("listitem", { name: route, exact: true });
   }
 
   /** One result's card, found by the exam's name. */

@@ -6984,10 +6984,12 @@
       "feeRoute": "Monthly fee: {amount}, the route's fee.",
       "feeNone": "Monthly fee: no fee set.",
       "needsApproval": "This needs approval. The student rides once someone else approves it.",
+      "approvalUnknown": "If your school approves rides, the student rides once someone else approves it.",
       "changeWaits": "The current ride continues until the request is approved.",
       "changeNow": "The current ride ends the day before the new one starts.",
       "changeUnknown": "If your school approves rides, the current ride continues until the request is approved.",
       "changeRequest": "This replaces the earlier request, which is rejected.",
+      "changeAnyRequest": "Any request still waiting for approval is rejected.",
       "studentRequired": "Choose a student.",
       "tooMany": "Choose at most {max, number} students.",
       "assign": "Assign",
@@ -7036,6 +7038,7 @@
       "selectAll": "Select all",
       "selected": "{count, plural, =0 {Nobody selected} one {# student selected} other {# students selected}}",
       "chooseClass": "Choose a class to see its students.",
+      "chooseSession": "Choose a session to see its students.",
       "loading": "Loading the students",
       "loadError": "The students couldn't be loaded.",
       "empty": "No active students are enrolled here.",
@@ -7049,6 +7052,7 @@
       "resultsList": "Result for each student",
       "summary": "{assigned, number} of {total, number} assigned",
       "resultsWait": "These are requests: each student rides once someone else approves it.",
+      "resultsMayWait": "If your school approves rides, these are requests: each student rides once someone else approves it.",
       "unknownStudent": "Unknown student"
     },
     "bulkOutcome": {
@@ -8105,7 +8109,8 @@
       "messages": "Messages",
       "notices": "Notices",
       "notifications": "Notifications",
-      "settings": "Settings"
+      "settings": "Settings",
+      "transport": "Transport"
     },
     "home": {
       "title": "Your children",
@@ -8127,6 +8132,9 @@
       "result": {
         "title": "Latest result",
         "percentage": "{value}%"
+      },
+      "transport": {
+        "title": "Transport"
       }
     },
     "attendance": {
@@ -8352,6 +8360,30 @@
           "attachmentRequired": "This leave type needs a supporting document."
         }
       }
+    },
+    "transport": {
+      "title": "Transport",
+      "rides": "Rides and requests",
+      "emptyTitle": "No school transport",
+      "emptyDescription": "This child doesn't ride a school route. Ask the school office to arrange one.",
+      "offTitle": "Transport isn't available",
+      "offDescription": "The school hasn't turned transport on for your account.",
+      "pickup": "Pickup",
+      "drop": "Drop",
+      "stopAt": "{stop}, {time}",
+      "timeNotSet": "{stop}, time not set",
+      "vehicle": "Vehicle",
+      "driver": "Driver",
+      "notConfirmed": "Not confirmed. Ask the school office.",
+      "fee": "Monthly fee",
+      "feeNotSet": "Not set. Ask the school office.",
+      "feeFree": "No charge",
+      "firstDay": "First day",
+      "firstDayAsked": "First day asked for",
+      "lastDay": "Last day",
+      "sessionEnd": "End of the academic session",
+      "requestNote": "The school hasn't approved this request yet. The ride can't start before it does.",
+      "changeNote": "The school hasn't approved this change yet. The current ride continues until it does."
     }
   },
   "onboarding": {

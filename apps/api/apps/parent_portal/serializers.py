@@ -5,6 +5,8 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from apps.attendance.models import AttendanceStatus
+from apps.transport.models import RouteShift
+from apps.transport.services import FamilyRideState
 
 
 class PortalStudentSerializer(serializers.Serializer):
@@ -38,12 +40,47 @@ class LatestResultCardSerializer(serializers.Serializer):
     published_at = serializers.DateTimeField()
 
 
+class PortalRideSerializer(serializers.Serializer):
+    """One ride or request. No phone number, decision note or requester reaches a family."""
+
+    id = serializers.UUIDField()
+    state = serializers.ChoiceField(choices=FamilyRideState.choices)
+    replaces_current = serializers.BooleanField(
+        help_text="A request that takes over from a ride listed with it."
+    )
+    route_name = serializers.CharField()
+    route_shift = serializers.ChoiceField(choices=RouteShift.choices)
+    pickup_stop_name = serializers.CharField()
+    pickup_time = serializers.TimeField(allow_null=True)
+    drop_stop_name = serializers.CharField()
+    drop_time = serializers.TimeField(allow_null=True)
+    vehicle_registration_no = serializers.CharField(
+        allow_null=True, help_text="Null: no vehicle in service, or the ride is only a request."
+    )
+    driver_name = serializers.CharField(
+        allow_null=True, help_text="Null: no active driver, or the ride is only a request."
+    )
+    monthly_fee = serializers.DecimalField(
+        max_digits=12, decimal_places=2, allow_null=True, help_text="Null: no fee is set."
+    )
+    start_date = serializers.DateField(help_text="For a request, the first day asked for.")
+    end_date = serializers.DateField(
+        allow_null=True, help_text="The last day. Null: until the session ends."
+    )
+
+
+class TransportCardSerializer(serializers.Serializer):
+    # Empty when the child has no ride and no request.
+    rides = PortalRideSerializer(many=True)
+
+
 class PortalChildSerializer(serializers.Serializer):
     student = PortalStudentSerializer()
     # Each card is null when its module is off or the caller lacks its key.
     attendance = AttendanceCardSerializer(allow_null=True)
     fees = FeesCardSerializer(allow_null=True)
     latest_result = LatestResultCardSerializer(allow_null=True)
+    transport = TransportCardSerializer(allow_null=True)
 
 
 class PortalModulesSerializer(serializers.Serializer):
@@ -52,6 +89,7 @@ class PortalModulesSerializer(serializers.Serializer):
     examinations = serializers.BooleanField()
     communication = serializers.BooleanField()
     timetable = serializers.BooleanField()
+    transport = serializers.BooleanField()
 
 
 class PortalDashboardSerializer(serializers.Serializer):

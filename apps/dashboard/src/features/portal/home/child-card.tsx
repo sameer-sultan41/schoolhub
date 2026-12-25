@@ -8,6 +8,7 @@ import { Paths } from "@/config/paths";
 import { formatDate } from "@/lib/helpers";
 import type { PortalChild } from "@/services";
 import { ATTENDANCE_STATUS_LABEL_KEY } from "@/features/portal/attendance/attendance-status";
+import { RideStateBadge } from "@/features/transport/shared/transport-status-badge";
 import { formatDecimal } from "@/lib/format-decimal";
 import { enumLabel } from "@/lib/enum-label";
 
@@ -17,7 +18,9 @@ export function ChildCard({ child, linked = true }: { child: PortalChild; linked
   const t = useTranslations("portal.home");
   const tAttendance = useTranslations("portal.attendance");
   const locale = useLocale();
-  const { student, attendance, fees, latest_result: result } = child;
+  const { student, attendance, fees, latest_result: result, transport } = child;
+  // The rides come before the requests, so this is the one to know about.
+  const ride = transport?.rides[0];
   const name = `${student.first_name} ${student.last_name}`;
   const classLine = [student.class_name, student.section_name].filter(Boolean).join(" · ");
 
@@ -41,7 +44,7 @@ export function ChildCard({ child, linked = true }: { child: PortalChild; linked
             {[classLine, student.admission_number].filter(Boolean).join(" · ")}
           </p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {attendance ? (
             <Link
               href={Paths.PORTAL_ATTENDANCE(student.id)}
@@ -92,6 +95,17 @@ export function ChildCard({ child, linked = true }: { child: PortalChild; linked
                 {t("result.percentage", { value: formatDecimal(locale, result.percentage, 1) })}
                 {result.grade ? ` · ${result.grade}` : ""}
               </p>
+            </Link>
+          ) : null}
+          {ride ? (
+            <Link
+              href={Paths.PORTAL_TRANSPORT(student.id)}
+              className="space-y-1 rounded-lg border border-border p-3"
+            >
+              <p className="text-xs text-muted-foreground">{t("transport.title")}</p>
+              <p className="font-medium break-words">{ride.route_name}</p>
+              <p className="text-xs break-words text-muted-foreground">{ride.pickup_stop_name}</p>
+              {ride.state === "active" ? null : <RideStateBadge state={ride.state} />}
             </Link>
           ) : null}
         </div>

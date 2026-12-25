@@ -391,11 +391,34 @@ The first state that applies is shown:
 - **Assign student** picks the student, session, route, stops and first day.
   - Each route shows its seats left. A full one can still be picked, because the count is its busiest day; the server's refusal shows under the route.
   - The monthly fee is the pickup stop's, else the route's, else "no fee set".
-- **Change route** sends `replace: true`. The form says whether the current ride ends the day before, or continues until the request is approved. Without `transport.settings.view` it says that depends on the school.
+- **Change route** sends `replace: true`. The form says whether the current ride ends the day before, or continues until the request is approved, and that a request still waiting is rejected. Changing a request that replaces a ride says what happens to both.
+  - Without `transport.settings.view` this form, Assign and Bulk assign say that it depends on whether the school approves rides.
 - **End** warns that days already invoiced are not credited automatically. **Delete** says it is only for a ride entered by mistake.
-- A ride of a closed or archived session has no buttons.
-- **Bulk assign** lists the active students of a class or section, at most 100 at a time. It then shows a result for each student, with the reason in the viewer's language.
+  - Both stay on a ride of a closed or archived session, which the server still ends and deletes. Only "Change route" is hidden there.
+  - The last day offered is today, or the session's last day once that has passed. From then on an open ride is marked "Ended".
+- **Bulk assign** lists the active students of a class or section, at most 100 at a time. With no current session it asks for one first. It then shows a result for each student, with the reason in the viewer's language.
 - **Requests to approve** sits above the list for a holder of `transport.assignment.approve`, oldest first. It shows while approval is on, and after it is switched off until no request is left.
   - The viewer's own request has no Approve or Reject button.
   - When the first day asked for has passed, the confirm says that the ride starts today.
-  - School admins and owners hold no route key, so the page never asks the API for routes on their behalf.
+  - A school admin holds no route key, so the page never asks the API for routes on their behalf. A school owner holds every key, and gets the queue and the ride controls together.
+- **Added to the plan while building:** the "Seats taken" column on the routes list; `moreActions` on the shared `SectionToolbar`, for a second button beside "Assign student"; label, description and error props on the shared `StudentPicker`, for screen readers; and the queue staying until its last request is decided, after approval is switched off.
+
+### Built (PR H: family portal)
+
+A guardian or student reads the child's transport at `/portal/{studentId}/transport`, from the parent portal's summary (`transport/services.py`, `family_rides`). The access rule is `narrow_assignments`, as for `/student-transport-assignments`.
+
+Each ride shows the route, stops and times, vehicle registration, driver's name, monthly fee, and first and last day. It carries no phone number, `decision_note` or `created_by`.
+
+| Case | What the family sees |
+| ---- | -------------------- |
+| Under way | "Riding" |
+| A last day before the session ends | "Ending", with the date, through that day |
+| Approved, first day still to come | "Starts later", with the date |
+| Pending request | "Waiting for approval", the first day asked for, and that the ride cannot start before the school approves. No vehicle or driver is named yet |
+| Pending replacement | The current ride stays first. The request follows it and says that the current ride continues until it is approved |
+| Rejected, or over | Nothing. With no other ride, "No school transport" |
+| No vehicle or driver on the route | "Not confirmed. Ask the school office." The same when the vehicle is in maintenance or retired, or the driver's record is inactive or they have left. A driver on leave is still named, because leave is private |
+| No fee on the stop or the route | "Not set. Ask the school office." A fee of zero is "No charge" |
+| A stop with no time | "time not set" |
+| A morning or afternoon route | Only the pickup or only the drop |
+| Module off, or no key | No tab and no tile. A kept link says that transport is not available |

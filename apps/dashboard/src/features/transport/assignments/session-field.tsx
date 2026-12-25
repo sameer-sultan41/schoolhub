@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
 import type { UseFormReturn } from "react-hook-form";
-import { Alert } from "@schoolhub/ui";
+import { Alert, Button } from "@schoolhub/ui";
 
 import { FormSelectField } from "@/components/form-select-field";
 import { useAcademicSession } from "@/components/academic-session/use-academic-session";
@@ -18,7 +18,8 @@ export interface SessionFieldProps {
 /** The session a ride is for: the current one unless another open one is picked. */
 export function SessionField({ form, onPick }: SessionFieldProps) {
   const t = useTranslations("transport");
-  const { sessions, session, isLocked, isError } = useAcademicSession("");
+  const tCommon = useTranslations("common");
+  const { sessions, session, isLocked, isError, refetch } = useAcademicSession("");
   const currentId = session && !isLocked ? session.id : "";
 
   // The sessions can arrive after the form has opened.
@@ -32,7 +33,18 @@ export function SessionField({ form, onPick }: SessionFieldProps) {
     <>
       {isError && (
         <Alert variant="destructive" appearance="light">
-          {t("ride.sessionsLoadError")}
+          <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
+            <p>{t("ride.sessionsLoadError")}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void refetch();
+              }}
+            >
+              {tCommon("retry")}
+            </Button>
+          </div>
         </Alert>
       )}
       <FormSelectField

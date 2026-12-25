@@ -17273,6 +17273,14 @@ export interface components {
             /** @description Seconds the link stays valid. */
             expires_in: number;
         };
+        /**
+         * @description * `active` - Riding
+         *     * `ending` - Riding until a set last day
+         *     * `upcoming` - Starts later
+         *     * `pending` - Waiting for the school's approval
+         * @enum {string}
+         */
+        FamilyRideStateEnum: "active" | "ending" | "upcoming" | "pending";
         FeatureFlag: {
             /** Format: uuid */
             readonly id: string;
@@ -23224,6 +23232,7 @@ export interface components {
             attendance: components["schemas"]["AttendanceCard"] | null;
             fees: components["schemas"]["FeesCard"] | null;
             latest_result: components["schemas"]["LatestResultCard"] | null;
+            transport: components["schemas"]["TransportCard"] | null;
         };
         PortalDashboard: {
             /** Format: date */
@@ -23242,6 +23251,7 @@ export interface components {
             examinations: boolean;
             communication: boolean;
             timetable: boolean;
+            transport: boolean;
         };
         /**
          * @description A notice as a student or guardian sees it: explicit fields only.
@@ -23264,6 +23274,41 @@ export interface components {
             readonly requires_acknowledgment: boolean;
             /** Format: date-time */
             readonly acknowledged_at: string | null;
+        };
+        /** @description One ride or request. No phone number, decision note or requester reaches a family. */
+        PortalRide: {
+            /** Format: uuid */
+            id: string;
+            state: components["schemas"]["FamilyRideStateEnum"];
+            /** @description A request that takes over from a ride listed with it. */
+            replaces_current: boolean;
+            route_name: string;
+            route_shift: components["schemas"]["RouteShiftEnum"];
+            pickup_stop_name: string;
+            /** Format: time */
+            pickup_time: string | null;
+            drop_stop_name: string;
+            /** Format: time */
+            drop_time: string | null;
+            /** @description Null: no vehicle in service, or the ride is only a request. */
+            vehicle_registration_no: string | null;
+            /** @description Null: no active driver, or the ride is only a request. */
+            driver_name: string | null;
+            /**
+             * Format: decimal
+             * @description Null: no fee is set.
+             */
+            monthly_fee: string | null;
+            /**
+             * Format: date
+             * @description For a request, the first day asked for.
+             */
+            start_date: string;
+            /**
+             * Format: date
+             * @description The last day. Null: until the session ends.
+             */
+            end_date: string | null;
         };
         /**
          * @description * `none` - No account
@@ -26597,6 +26642,9 @@ export interface components {
          * @enum {string}
          */
         TransportBulkOutcomeEnum: "assigned" | "refused" | "not_found";
+        TransportCard: {
+            rides: components["schemas"]["PortalRide"][];
+        };
         TransportExpenseCategory: {
             /** Format: uuid */
             readonly id: string;
