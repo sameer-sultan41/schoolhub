@@ -43993,7 +43993,7 @@ components:
           nullable: true
         unit:
           type: string
-          description: Fixed once a stored quantity is in it.
+          description: Fixed after a movement and while an open record uses it.
           maxLength: 20
         campus_id:
           type: string
@@ -50660,7 +50660,7 @@ components:
           nullable: true
         unit:
           type: string
-          description: Fixed once a stored quantity is in it.
+          description: Fixed after a movement and while an open record uses it.
           maxLength: 20
         campus_id:
           type: string
