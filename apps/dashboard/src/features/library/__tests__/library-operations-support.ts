@@ -39,6 +39,8 @@ export function finishedJob(overrides: Partial<BackgroundJobRecord> = {}): Backg
     progress: 100,
     result: { result_file_id: "file-1" },
     error: null,
+    created_at: "2026-12-01T08:00:00Z",
+    started_at: "2026-12-01T08:00:01Z",
     ...overrides,
   };
 }
