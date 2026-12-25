@@ -54,10 +54,14 @@ export interface IssueRequestDialogProps {
 export function IssueRequestDialog({ request, onOpenChange }: IssueRequestDialogProps) {
   const t = useTranslations("inventory.stockRequests");
   const tCommon = useTranslations("common");
+  // Its own cache entry on each open: the last one's answer may still be on its way.
+  const [openId] = useState(() => crypto.randomUUID());
   const live = useQuery({
-    queryKey: queryKeys.detail(INVENTORY_QUERY_MODULE, STOCK_REQUESTS_RESOURCE, request.id),
+    queryKey: queryKeys.list(INVENTORY_QUERY_MODULE, STOCK_REQUESTS_RESOURCE, {
+      requestId: request.id,
+      openId,
+    }),
     queryFn: () => Services.stockRequests.fetchRequest(request.id),
-    // Not kept once closed, so the next open waits for its own read.
     gcTime: 0,
   });
   if (live.data && issueFormValues(live.data).items.length > 0) {

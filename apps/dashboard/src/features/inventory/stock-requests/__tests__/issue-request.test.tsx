@@ -240,8 +240,8 @@ describe("issuing", () => {
       requests.issueRequest.mockRejectedValue(new Error("connection lost"));
     });
     await open(user, ISSUE);
-    await open(user, "Issue");
-    await screen.findByText(/^No answer came back/);
+    await screen.findByRole("textbox", { name: "Marker" });
+    // Slow from here on, so the re-read after the failure is still out when it is opened again.
     let answer: (record: StockRequestRecord) => void = () => undefined;
     requests.fetchRequest.mockImplementation(
       () =>
@@ -249,6 +249,8 @@ describe("issuing", () => {
           answer = resolve;
         }),
     );
+    await open(user, "Issue");
+    await screen.findByText(/^No answer came back/);
     await open(user, "Cancel");
     // The list still shows the old row, so Issue is offered; the server did store the first one.
     await open(user, ISSUE);
