@@ -1,8 +1,8 @@
 """Home-page figures: each module declares its own next to its reports.
 
-A tile is one or two numbers that a report of the same module shows in full. It is guarded as that
-report is (`core.reports.access`), and its value is scoped by the same key, so it never tells a
-person more than the report would.
+A tile is one or two numbers that open a report of the same module. It needs every key that
+report needs and `reports.dashboard.view` (`core.reports.access`), and its value is scoped by the
+report's view key.
 """
 
 from __future__ import annotations

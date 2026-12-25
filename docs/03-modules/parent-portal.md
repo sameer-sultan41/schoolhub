@@ -136,9 +136,11 @@ Channels and delivery behavior follow [`notifications.md`](../02-architecture/no
 
 ## 13. Reports
 
-- **Parent engagement** (staff-facing, `engagement.parent-engagement` in the [report catalog](reporting-analytics.md)): one row per class with the guardians who may use the portal, those who have signed in, those who signed in within the last 30 days, the notices sent to them, the notices read and the read rate. Filters: campus, class, date range; export CSV/XLSX/PDF. Built in `apps/parent_portal/engagement.py`.
-  - A guardian counts once in each class they have a child in, however many children are there. A guardian who may use the portal but was never invited counts too.
+- **Parent engagement** (staff-facing, `engagement.parent-engagement` in the [report catalog](reporting-analytics.md)): one row per class with the guardians who can sign in to the portal, those who have signed in, those who signed in within the last 30 days, the notices sent to them, the notices read and the read rate. Filters: campus, class, date range; export CSV/XLSX/PDF. Built in `apps/parent_portal/engagement.py`.
+  - A guardian counts once in each class they have a child in, however many children are there. Only guardians who can sign in now are in the figures, notices included: a link with portal access, and an account that is active and not deleted. So a guardian who was never invited is left out, an invited one counts from when they accept, and a deactivated one stops counting.
   - The date range applies to the notices only. Only the last sign-in is stored, so the sign-in figures are as of today, and they count from the release that began to record sign-ins (`users.last_login`). A token refresh and a platform admin acting as a guardian are not sign-ins.
+  - A notice counts as read once the guardian acknowledges it or opens it from the notifications list. The portal's Notices page does not mark a notice read, so one opened there without an acknowledgement is not counted.
+  - An account that is both staff and guardian counts its staff sign-ins too.
   - Message response times are not in it.
 - **Guardian-facing summaries:** per-child attendance summary, fee statement (period-filtered), result history — export PDF.
 - Role visibility per RBAC: staff reports require `reports.parent-engagement.view` (defined in reporting-analytics).

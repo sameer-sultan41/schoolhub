@@ -37,8 +37,11 @@ registry.register(
         title="Parent engagement",
         description=(
             "How many guardians in each class use the parent portal, and how many of the notices "
-            "sent to them in the period they have read. Sign-ins are as of today, whatever the "
-            "period, and count only from when SchoolHub began to record them."
+            "sent to them in the period they have read. A notice counts as read once it is "
+            "acknowledged or opened from the notifications list, not when it is only opened on "
+            "the Notices page. Only guardians who can sign in now are counted, so an invited one "
+            "counts from when they accept. Sign-ins are as of today, whatever the period, and "
+            "count only from when SchoolHub began to record them."
         ),
         features=(FEATURE, "module.students", COMMUNICATION_FEATURE),
         # Registered by `apps/reporting_analytics`: the portal has no staff keys of its own.

@@ -163,6 +163,20 @@ class PeriodProgressTests(ProgressMixin, PeriodModeTestCase):
 
         self.assertEqual(self.progress(), (1, 3))
 
+    def test_only_lessons_in_force_that_day_count(self) -> None:
+        day = datetime.timedelta(days=1)
+        # Replaced from this date, starting tomorrow, and on another weekday.
+        self.publish(self.p4, self.slot_teacher, effective_to=MARKING_DATE)
+        self.publish(self.p4, self.slot_teacher, effective_from=MARKING_DATE + day)
+        self.publish(self.p1, self.slot_teacher, on_date=MARKING_DATE + day)
+        self.publish(self.recess, self.slot_teacher)
+        self.assertEqual(self.progress(), (0, 3))
+
+        self.publish(
+            self.p4, self.slot_teacher, effective_from=MARKING_DATE, effective_to=MARKING_DATE + day
+        )
+        self.assertEqual(self.progress(), (0, 4))
+
     def test_a_daily_mark_completes_no_lesson(self) -> None:
         for student in self.students:
             self.row(student)

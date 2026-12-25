@@ -9,7 +9,7 @@ from django.test import TestCase
 from apps.fees_finance.tests.factories import disable_feature, enable_feature
 from apps.reporting_analytics.dashboards.layout import ROLE_TILES, in_role_order
 from apps.reporting_analytics.permissions import ALL_STAFF
-from apps.reporting_analytics.tests.base import ReportingTestCase
+from apps.reporting_analytics.tests.base import RUN, ReportingTestCase
 from apps.school_organization.tests.factories import (
     TenantFactory,
     UserFactory,
@@ -17,7 +17,15 @@ from apps.school_organization.tests.factories import (
     grant,
     grant_default_role,
 )
-from core.reports.tests.support import SOURCE_FEATURE, VIEW_KEY, fake_tile, only_tiles
+from core.reports.tests.support import (
+    ALSO_KEY,
+    SOURCE_FEATURE,
+    VIEW_KEY,
+    fake_report,
+    fake_tile,
+    only_reports,
+    only_tiles,
+)
 from core.reports.tiles import tiles
 from core.reports.types import Column
 
@@ -48,8 +56,8 @@ class HomeTileTests(ReportingTestCase):
         self.assertEqual(response.status_code, 403, response.content)
         self.assertEqual(response.json()["error"]["code"], code)
 
-    def test_tile_shown_with_dashboard_and_source_key(self) -> None:
-        self.sign_in(DASHBOARD, VIEW_KEY)
+    def test_tile_shown_with_the_dashboard_key_and_the_reports_own(self) -> None:
+        self.sign_in(DASHBOARD, RUN, VIEW_KEY)
 
         self.assertEqual(self.listed(), [TILE])
         response = self.value()
@@ -65,19 +73,36 @@ class HomeTileTests(ReportingTestCase):
         )
 
     def test_tile_hidden_without_source_key(self) -> None:
-        self.sign_in(DASHBOARD, "library.book.view")
+        self.sign_in(DASHBOARD, RUN, "library.book.view")
 
         self.assertEqual(self.listed(), [])
         self.assert_forbidden(self.value(), "permission_denied")
 
-    def test_source_key_alone_opens_neither_route(self) -> None:
-        self.sign_in(VIEW_KEY, "reports.report.run")
+    def test_tile_hidden_from_someone_who_may_not_run_its_report(self) -> None:
+        self.sign_in(DASHBOARD, VIEW_KEY)
+
+        self.assertEqual(self.listed(), [])
+        self.assert_forbidden(self.value(), "permission_denied")
+
+    def test_tile_needs_every_other_key_its_report_needs(self) -> None:
+        self.enterContext(only_reports(fake_report(also_keys=(ALSO_KEY,))))
+        self.enterContext(only_tiles(fake_tile(report_key="library.fake")))
+        self.sign_in(DASHBOARD, RUN, VIEW_KEY)
+        self.assertEqual(self.listed(), [])
+        self.assert_forbidden(self.value(), "permission_denied")
+
+        self.sign_in(DASHBOARD, RUN, VIEW_KEY, ALSO_KEY)
+        self.assertEqual(self.listed(), [TILE])
+        self.assertEqual(self.value().status_code, 200)
+
+    def test_the_reports_keys_alone_open_neither_route(self) -> None:
+        self.sign_in(RUN, VIEW_KEY)
 
         self.assert_forbidden(self.client.get(HOME), "permission_denied")
         self.assert_forbidden(self.value(), "permission_denied")
 
     def test_tile_hidden_when_module_off(self) -> None:
-        self.sign_in(DASHBOARD, VIEW_KEY)
+        self.sign_in(DASHBOARD, RUN, VIEW_KEY)
 
         disable_feature(self.tenant, SOURCE_FEATURE)
         self.assertEqual(self.listed(), [])
@@ -88,13 +113,13 @@ class HomeTileTests(ReportingTestCase):
         self.assert_forbidden(self.client.get(HOME), "module_disabled")
 
     def test_student_or_guardian_is_refused(self) -> None:
-        self.sign_in(DASHBOARD, VIEW_KEY, restricted=True)
+        self.sign_in(DASHBOARD, RUN, VIEW_KEY, restricted=True)
 
         self.assertEqual(self.client.get(HOME).status_code, 403)
         self.assertEqual(self.value().status_code, 403)
 
     def test_unknown_tile_is_404(self) -> None:
-        self.sign_in(DASHBOARD, VIEW_KEY)
+        self.sign_in(DASHBOARD, RUN, VIEW_KEY)
 
         self.assertEqual(self.value("library.nothing").status_code, 404)
 
@@ -102,7 +127,7 @@ class HomeTileTests(ReportingTestCase):
         figures = (Column("total", "money"), Column("absence_rate", "percent"))
         found = {"total": Decimal("1200.50"), "absence_rate": None}
         self.enterContext(only_tiles(fake_tile(figures=figures, value=lambda context: found)))
-        self.sign_in(DASHBOARD, VIEW_KEY)
+        self.sign_in(DASHBOARD, RUN, VIEW_KEY)
 
         self.assertEqual(
             self.value().json()["data"]["figures"],

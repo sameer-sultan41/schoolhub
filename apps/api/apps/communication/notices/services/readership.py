@@ -31,8 +31,10 @@ def notice_counts_by_user(
 ) -> dict[uuid.UUID, NoticeCounts]:
     """The notices published from ``start_date`` to ``end_date``, days in ``tz``, in one query.
 
-    An account that got none is absent. Read from the row each recipient gets at publish.
+    An account that got none is absent. Read from the row each recipient gets at publish, where
+    an acknowledgement counts as reading: `acknowledge_notice` leaves `read_at` empty.
     """
+    is_read = Q(read_at__isnull=False) | Q(acknowledged_at__isnull=False)
     rows = (
         Notification.objects.alive()
         .filter(
@@ -43,6 +45,6 @@ def notice_counts_by_user(
         )
         .order_by()
         .values("user_id")
-        .annotate(sent=Count("pk"), read=Count("pk", filter=Q(read_at__isnull=False)))
+        .annotate(sent=Count("pk"), read=Count("pk", filter=is_read))
     )
     return {row["user_id"]: NoticeCounts(row["sent"], row["read"]) for row in rows}

@@ -176,7 +176,7 @@ class FeesTileTests(ReportFilterTestCase):
 
     def principal(self, campus):
         user = UserFactory(tenant=self.tenant)
-        keys = ("reports.dashboard.view", services.REPORT_VIEW_KEY)
+        keys = ("reports.dashboard.view", "reports.report.run", services.REPORT_VIEW_KEY)
         grant(user, *keys, scope=RecordScope.CAMPUS, scope_ref=campus.pk)
         return user
 

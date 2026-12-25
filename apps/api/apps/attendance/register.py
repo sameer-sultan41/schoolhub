@@ -37,7 +37,7 @@ from apps.school_organization.services import LOCKED_SESSION_STATES, SECTION_SCO
 from apps.staff_management.models import EmploymentStatus, Staff
 from apps.staff_management.services import STAFF_SCOPE
 from apps.student_management.models import EnrollmentStatus, StudentEnrollment
-from apps.timetable.slots.services import teacher_slots_for
+from apps.timetable.slots.services import lesson_keys, teacher_slots_for
 from core.rbac.models import RecordScope
 from core.rbac.permissions import AnyOf, scope_queryset, scopes_for
 from core.tenancy.features import is_feature_enabled
@@ -364,9 +364,7 @@ def register_progress(*, user, permission: str | AnyOf, on_date: datetime.date) 
     )
     registers: set[tuple[uuid.UUID, uuid.UUID | None]]
     if by_period:
-        registers = set(
-            services.effective_lessons(session=session, section_ids=list(to_mark), on_date=on_date)
-        )
+        registers = {*lesson_keys(session=session, section_ids=list(to_mark), on_date=on_date)}
     else:
         registers = {(section_id, None) for section_id in to_mark}
 

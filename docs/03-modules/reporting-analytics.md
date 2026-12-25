@@ -326,7 +326,7 @@ The download checks the person's keys, not whether their record scope became nar
 
 ### Built: home-page figures
 
-A tile is one or two figures that a report shows in full. Each module registers its tiles in its `report_catalog.py`, next to that report (`core/reports/tiles.py`); the routes are in `apps/reporting_analytics/dashboards/`.
+A tile is one or two figures, and opens the report behind them. Each module registers its tiles in its `report_catalog.py`, next to that report (`core/reports/tiles.py`); the routes are in `apps/reporting_analytics/dashboards/`.
 
 | Tile | Figures | Opens |
 | ---- | ------- | ----- |
@@ -338,8 +338,8 @@ A tile is one or two figures that a report shows in full. Each module registers 
 | `library.overdue` | Books past their due date | `library.overdue` |
 | `certificates.pending` | Documents waiting for approval | `certificates.pending-ageing` |
 
-- **Access.** The report's own check, with `reports.dashboard.view` in place of `reports.report.run`: staff only, every module on, and the source view key. A tile the value route would refuse is not in the list.
-- **Values.** Scoped by the source view key, so a principal of one campus sees that campus. "Today" and "this month" are the school's own. The figures equal the report's for the same person, except `admissions.open-applications`: the funnel counts a period's applications by stage, not the open ones, so that figure equals the open statuses of `admissions.application-register`. An accepted application is open until the student is enrolled or the offer lapses.
+- **Access.** The report's own check plus `reports.dashboard.view`: staff only, every module on, `reports.report.run`, the source view key and any other key the report needs. A tile the value route would refuse is not in the list.
+- **Values.** Scoped by the source view key, so a principal of one campus sees that campus. "Today" and "this month" are the school's own. The figures equal the report's for the same person, with two exceptions. `unmarked_registers` in `attendance.today` is in no report. `admissions.open-applications` is not in the funnel, which counts a period's applications by stage; it equals the open statuses of `admissions.application-register`, but only for a person whose `admissions.application.view` scope is as wide as their report scope, because the register is narrowed by that key too. An accepted application is open until the student is enrolled or the offer lapses.
 - **Order.** `ROLE_TILES` in `dashboards/layout.py` is the one table of roles. A person with several roles gets one list without repeats. A role that is not in it, such as one the school made, gets every tile it may see.
 - **One request per figure,** so a slow or failing one leaves the others.
 

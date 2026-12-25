@@ -19,8 +19,8 @@ if TYPE_CHECKING:
     from core.rbac.models import User
     from core.tenancy.models import Tenant
 
-#: Their account, if they have one, and when it last signed in.
-type _Guardian = tuple[uuid.UUID | None, datetime.datetime | None]
+#: Their account, and when it last signed in.
+type _Guardian = tuple[uuid.UUID, datetime.datetime | None]
 
 RECENT_SIGN_IN = datetime.timedelta(days=30)
 _NO_NOTICES = NoticeCounts(sent=0, read=0)
@@ -61,7 +61,7 @@ def parent_engagement(
     )
     links = portal_guardian_links(students).order_by()
     notices = notice_counts_by_user(
-        links.filter(guardian__user_id__isnull=False).values("guardian__user_id"),
+        links.values("guardian__user_id"),
         start_date=start_date,
         end_date=end_date,
         tz=tenant.zone,
@@ -77,7 +77,7 @@ def parent_engagement(
     rows = []
     for pk, name in classes:
         sign_ins = [last_login for _, last_login in guardians[pk] if last_login is not None]
-        counts = [notices.get(account, _NO_NOTICES) for account, _ in guardians[pk] if account]
+        counts = [notices.get(account, _NO_NOTICES) for account, _ in guardians[pk]]
         sent = sum(count.sent for count in counts)
         read = sum(count.read for count in counts)
         rows.append(

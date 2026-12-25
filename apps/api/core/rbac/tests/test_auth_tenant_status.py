@@ -7,10 +7,13 @@ where every screen errors. Both entry points apply `core.tenancy.access`'s rule.
 
 from __future__ import annotations
 
+from unittest import mock
+
 from django.core.cache import cache
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
+from rest_framework_simplejwt.settings import api_settings
 
 from apps.school_organization.tests.factories import TEST_PASSWORD, TenantFactory, UserFactory
 from core.rbac.views import REFRESH_COOKIE_NAME
@@ -92,6 +95,12 @@ class LastLoginTests(APITestCase):
 
         self.assertEqual(self.sign_in().status_code, status.HTTP_200_OK)
         self.assertIsNotNone(self.user.last_login)
+
+    def test_the_simplejwt_setting_turns_it_off(self) -> None:
+        with mock.patch.object(api_settings, "UPDATE_LAST_LOGIN", False):
+            self.assertEqual(self.sign_in().status_code, status.HTTP_200_OK)
+
+        self.assertIsNone(self.user.last_login)
 
     def test_refresh_does_not_update_last_login(self) -> None:
         self.sign_in()

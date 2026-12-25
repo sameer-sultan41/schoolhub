@@ -10,6 +10,7 @@ from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.rbac import mfa
@@ -135,9 +136,11 @@ def issue_token_pair(user: User, *, amr: Sequence[str]) -> RefreshToken:
     token into each access token it derives, on refresh and rotation too, so the claim lasts
     the whole session. The platform console requires ``"otp"`` (``IsPlatformPrincipal``).
 
-    Records the sign-in. A refresh and an impersonation session do not come through here.
+    Records the sign-in, which also ends an unused password-reset link. A refresh and an
+    impersonation session do not come through here.
     """
-    update_last_login(User, user)
+    if api_settings.UPDATE_LAST_LOGIN:
+        update_last_login(User, user)
     refresh = LoginSerializer.get_token(user)
     refresh["amr"] = list(amr)
     return refresh

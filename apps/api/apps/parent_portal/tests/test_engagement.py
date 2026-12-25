@@ -10,6 +10,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.communication.models import AudienceType
+from apps.communication.notices.services.acknowledge import acknowledge_notice
 from apps.communication.notices.services.publish import publish_notice
 from apps.communication.notices.services.submit import submit_notice
 from apps.communication.tests.factories import NoticeFactory
@@ -32,9 +33,12 @@ from apps.student_management.tests.factories import (
     enable_feature,
 )
 from core.notifications.models import Notification
+from core.rbac.invitations.services import create_invited_user
 from core.rbac.models import RecordScope, User
 from core.reports.registry import registry
 from core.tenancy.context import tenant_context
+from core.tenancy.models import Tenant
+from core.tenancy.tests.clock import KARACHI
 
 VIEW = "reports.parent-engagement.view"
 RUN_URL = "/api/v1/reports/engagement.parent-engagement:run"
@@ -94,7 +98,7 @@ class EngagementTests(ParentPortalTestCase):
         at = timezone.now() - datetime.timedelta(days=days_ago)
         User.objects.filter(pk=user.pk).update(last_login=at)
 
-    def publish_to(self, *users: User):
+    def publish_to(self, *users: User, **fields):
         """Submit and publish a notice through the module's own services."""
         author, approver = UserFactory(tenant=self.tenant), UserFactory(tenant=self.tenant)
         with tenant_context(self.tenant.id):
@@ -103,6 +107,7 @@ class EngagementTests(ParentPortalTestCase):
                 created_by=author.pk,
                 audience_type=AudienceType.CUSTOM,
                 audience_filter={"user_ids": [str(user.pk) for user in users]},
+                **fields,
             )
             submit_notice(notice, actor_id=author.pk)
             return publish_notice(notice, actor_id=approver.pk)
@@ -122,15 +127,30 @@ class EngagementTests(ParentPortalTestCase):
 
         self.assertEqual(self.column("guardians_with_access"), {"Grade 8": 1, "Grade 9": 0})
 
-    def test_a_guardian_who_was_never_invited_counts_as_having_access(self) -> None:
+    def test_a_guardian_counts_from_accepting_the_invitation(self) -> None:
         with tenant_context(self.tenant.id):
+            guardian = GuardianFactory(tenant=self.tenant)
             StudentGuardianFactory(
                 tenant=self.tenant,
                 student=self.upper_student,
-                guardian=GuardianFactory(tenant=self.tenant),
+                guardian=guardian,
                 has_portal_access=True,
             )
+        self.assertEqual(self.column("guardians_with_access")["Grade 9"], 0)
 
+        with tenant_context(self.tenant.id):
+            account = create_invited_user(
+                tenant_id=self.tenant.id,
+                email="invited@example.test",
+                first_name="Sana",
+                last_name="Khan",
+            )
+            guardian.user_id = account.pk
+            guardian.save(update_fields=["user_id"])
+        self.assertEqual(self.column("guardians_with_access")["Grade 9"], 0)
+
+        # What accepting does.
+        User.objects.filter(pk=account.pk).update(is_active=True)
         row = self.rows()["Grade 9"]
         self.assertEqual((row["guardians_with_access"], row["signed_in_since_recorded"]), (1, 0))
 
@@ -173,6 +193,61 @@ class EngagementTests(ParentPortalTestCase):
             [rows["Grade 9"][name] for name in ("notices_sent", "notices_read", "read_rate")],
             [0, 0, None],
         )
+
+    def test_an_acknowledged_notice_counts_as_read(self) -> None:
+        notice = self.publish_to(self.guardian_user, requires_acknowledgment=True)
+        self.publish_to(self.guardian_user, requires_acknowledgment=True)
+        with tenant_context(self.tenant.id):
+            acknowledge_notice(notice, actor_id=self.guardian_user.pk)
+            self.assertIsNone(self.received(notice, self.guardian_user).get().read_at)
+
+        row = self.rows()["Grade 8"]
+        self.assertEqual((row["notices_sent"], row["notices_read"]), (2, 1))
+
+    def test_a_guardian_whose_account_is_closed_is_in_no_count(self) -> None:
+        inactive, deleted = (self.make_guardian(self.students[2]) for _ in range(2))
+        for user in (self.guardian_user, inactive, deleted):
+            self.signed_in(user, days_ago=1)
+        self.publish_to(self.guardian_user, inactive, deleted)
+        User.objects.filter(pk=inactive.pk).update(is_active=False)
+        User.objects.filter(pk=deleted.pk).update(deleted_at=timezone.now())
+
+        row = self.rows()["Grade 8"]
+
+        counted = (
+            "guardians_with_access",
+            "signed_in_since_recorded",
+            "signed_in_last_30_days",
+            "notices_sent",
+        )
+        self.assertEqual([row[name] for name in counted], [1, 1, 1, 1])
+
+    def test_the_period_is_in_the_schools_days(self) -> None:
+        Tenant.objects.filter(pk=self.tenant.pk).update(timezone=str(KARACHI))
+        self.tenant.refresh_from_db()
+        first_day = datetime.date(2026, 10, 5)
+        # 01:00 in Karachi is still the day before in UTC.
+        inside = datetime.datetime(2026, 10, 5, 1, tzinfo=KARACHI)
+        outside = datetime.datetime(2026, 10, 4, 23, 30, tzinfo=KARACHI)
+        now = timezone.now()
+        for created_at, read_at in ((inside, now), (outside, None)):
+            notice = self.publish_to(self.guardian_user)
+            with tenant_context(self.tenant.id):
+                self.received(notice, self.guardian_user).update(
+                    created_at=created_at, read_at=read_at
+                )
+
+        with tenant_context(self.tenant.id):
+            rows = parent_engagement(
+                user=self.reader,
+                permission=VIEW,
+                tenant=self.tenant,
+                start_date=first_day,
+                end_date=first_day,
+            )
+
+        # The one inside is the one that was read.
+        self.assertEqual((rows[0]["notices_sent"], rows[0]["notices_read"]), (1, 1))
 
     def test_campus_scope_limits_classes(self) -> None:
         there = self.new_reader(scope=RecordScope.CAMPUS, scope_ref=self.there.pk)

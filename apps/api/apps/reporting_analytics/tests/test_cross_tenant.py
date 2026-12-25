@@ -67,7 +67,7 @@ class CrossTenantReportTests(ReportingTestCase):
         self.register(
             filters=(FilterSpec("campus", "reference", options="campus"),), build=_campus_rows
         )
-        self.enterContext(only_tiles(fake_tile(value=_campus_count)))
+        self.enterContext(only_tiles(fake_tile(report_key="library.fake", value=_campus_count)))
 
     def test_filter_options_and_rows_hold_only_own_school(self) -> None:
         offered = self.client.get(f"{BASE}/library.fake/filter-options?filter=campus")

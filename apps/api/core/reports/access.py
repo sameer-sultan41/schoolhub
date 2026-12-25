@@ -94,11 +94,11 @@ def runnable(user: User, tenant_id: uuid.UUID) -> list[ReportDefinition]:
 
 
 def _tile_keys(tile: TileDefinition) -> frozenset[str]:
-    return frozenset({DASHBOARD_KEY, tile.view_key})
+    return required_keys(registry.get(tile.report_key), "view") | {DASHBOARD_KEY}
 
 
 def assert_can_see_tile(*, user: User, tenant_id: uuid.UUID, tile: TileDefinition) -> None:
-    """Refuse a home-page figure as `assert_can_run` refuses a report."""
+    """Refuse a home-page figure unless ``user`` may also run the report it opens."""
     _assert_allowed(user, tenant_id, features=tile.features, keys=_tile_keys(tile))
 
 

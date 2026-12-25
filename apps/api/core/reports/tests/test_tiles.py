@@ -37,8 +37,7 @@ class TileRegistryTests(SimpleTestCase):
             with self.subTest(tile.key):
                 report = registry.get(tile.report_key)
                 self.assertEqual(tile.features, report.features)
-                # The tile checks no other key, so its report may not need one.
-                self.assertEqual((tile.view_key, ()), (report.view_key, report.also_keys))
+                self.assertEqual(tile.view_key, report.view_key)
                 if report.period == "none":
                     self.assertIsNone(tile.report_period)
 
