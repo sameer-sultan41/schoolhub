@@ -103,7 +103,8 @@ class AskFilterTests(AskTestCase):
             "language": "Urdu",
             "available": True,
         }
-        fake_provider.script(ok_result(answer(**filters)))
+        # "Stories" holds the most titles, so it is listed first.
+        fake_provider.script(ok_result(answer(**{**filters, "category_id": "c1"})))
 
         response = self.ask("Urdu stories about space I can borrow today")
 
@@ -121,13 +122,15 @@ class AskFilterTests(AskTestCase):
         self.assertEqual((row.feature_key, row.outcome), (ai.FEATURE_KEY, AIOutcome.OK))
 
     def test_unknown_category_id_is_dropped(self) -> None:
-        title = make_title(self.tenant, title="Space")
+        category = make_category(self.tenant, name="Stories")
+        title = make_title(self.tenant, title="Space", book_category=category)
+        for unknown in ("c0", "c2", "Stories", str(category.pk), str(uuid.uuid4())):
+            with self.subTest(category_id=unknown):
+                data = self.answered(answer(search="Space", category_id=unknown))
 
-        data = self.answered(answer(search="Space", category_id=str(uuid.uuid4())))
-
-        self.assertFalse(data["used_fallback"])
-        self.assertIsNone(data["interpreted_filters"]["category_id"])
-        self.assertEqual([row["id"] for row in data["results"]], [str(title.pk)])
+                self.assertFalse(data["used_fallback"])
+                self.assertIsNone(data["interpreted_filters"]["category_id"])
+                self.assertEqual([row["id"] for row in data["results"]], [str(title.pk)])
 
     def test_a_filter_the_catalogue_cannot_hold_is_dropped_and_the_rest_kept(self) -> None:
         make_title(self.tenant, language="Urdu")
@@ -324,12 +327,12 @@ class AskPromptTests(AskTestCase):
         self.answered(answer(search="Space"), "space")
 
         prompt = self.prompt()
-        self.assertIn(f'- {category.pk} "Stories"', prompt)
+        self.assertIn('- c1 "Stories"', prompt)
         self.assertIn('- "Urdu"', prompt)
         people = (student.first_name, student.last_name, student.admission_number, self.user.email)
         records = ("Imran", "Moonlit", "Frost", "ACC-77", "BAR-88", "MEM-99", "2026-04-17")
-        ids = (title.pk, copy.pk, student.pk, member.pk, loan.pk, self.user.pk, self.tenant.pk)
-        for secret in (*people, *records, *map(str, ids)):
+        rows = (category, title, copy, student, member, loan, self.user, self.tenant)
+        for secret in (*people, *records, *(str(row.pk) for row in rows)):
             with self.subTest(secret=secret):
                 self.assertNotIn(secret, prompt)
 

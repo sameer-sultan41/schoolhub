@@ -126,7 +126,7 @@ class CrossTenantCatalogueTests(LibraryAPITestCase):
         self.addCleanup(fake_provider.reset)
         guessed = {
             "search": "Foreign",
-            "category_id": str(self.category.pk),
+            "category_id": "c1",
             "language": "Turkish",
             "available": None,
             "confidence": 1,
