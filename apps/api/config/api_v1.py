@@ -15,6 +15,8 @@ urlpatterns = [
     path("", include("apps.school_organization.urls")),
     # Before students: that router's `students/{pk}` also matches `students/{id}:invoice-charges`.
     path("", include("apps.fees_finance.urls")),
+    # Before students: that router's `students/{pk}` also matches `students/{id}:assign-transport`.
+    path("", include("apps.transport.urls")),
     path("", include("apps.student_management.urls")),
     path("", include("apps.staff_management.urls")),
     path("", include("apps.academics.urls")),
@@ -26,7 +28,6 @@ urlpatterns = [
     path("", include("apps.parent_portal.urls")),
     path("", include("apps.website_cms.urls")),
     path("", include("apps.admissions.urls")),
-    path("", include("apps.transport.urls")),
     path("", include("apps.library.urls")),
     path("", include("apps.inventory_assets.urls")),
     # platform_admin's tenant-facing routes: onboarding, the school's subscription, the

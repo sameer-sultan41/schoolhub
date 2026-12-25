@@ -18,7 +18,7 @@ student in the same month. Whatever adds the charge must bill each month once in
 
 1. **Finance owns the table.** `student_charges` holds one month's charge for one student: fee
    head, full-month price, amount, month, source record and status (`pending`, `invoiced`,
-   `canceled`, `waived`). It follows the pending
+   `canceled`, `waived`, `covered`). It follows the pending
    [invoice item](https://docs.stripe.com/api/invoiceitems) that Stripe adds to a customer's next
    invoice.
 2. **Modules register a source.** A module calls `charge_sources.register_charge_source` from its
@@ -40,17 +40,31 @@ student in the same month. Whatever adds the charge must bill each month once in
 7. **Grants apply.** Charge lines are added before grants, so a discount on every head or on the
    charge's own head reduces them. On an invoice that holds only charges, a fixed grant on every
    head is skipped, because the month's fee invoice already spends it. A fixed discount on the
-   charge's own head is given once a month: it skips a line whose month already has an invoiced
-   charge for that head.
+   charge's own head is given at most once a month and once an invoice. `fixed_discount_given` on
+   the charge records that its line took it, and cancelling the invoice clears it. A later line
+   for the same month and head then skips the discount or gets it, by that fact alone.
 8. **Invoices store the period they bill.** `fee_invoices.period_start` and `period_end` are set by
    every run. `invoiced_months` reads them, so a source can catch up a month that was invoiced
    before its charge existed, and never bills a month the school did not invoice. The source also
    sets the first month it bills, so switching a module on mid-session charges nothing for the
-   months before. A month's charges add up to what its records owe: the last uncharged record of
-   the month takes all that is left.
+   months before.
 9. **Finance can waive a charge or bill one student now.** `:waive` needs a reason and a pending
    charge. `POST /students/{id}:invoice-charges` issues an invoice with no fee structure, for a
    student who has left or whose charge starts after the session's last run.
+10. **A record whose share is already paid for is stored as `covered`.** When a student changes
+    route, the first ride's full-month charge can already pay for the second ride's days. The
+    source then keeps a charge of zero, at that day's price, which is never billed or waived.
+    Without it, a later run cannot tell that ride from one that had no price.
+
+A source that splits a month between records keeps these rules. Transport's are in one pure
+function, `transport/billing.py: settle_month`, and `test_settle_month.py` checks them over every
+short sequence of runs, route changes, cancellations and waivers:
+
+- The month's live charges never exceed what its records add up to, unless they already did.
+- A later month's run never bills a record that was passed over for having no price.
+- Cancelling every invoice of the month and running it again charges exactly what is owed, or what
+  was waived if that is more.
+- Running again with nothing changed charges nothing.
 
 ## Alternatives considered
 
@@ -62,6 +76,9 @@ student in the same month. Whatever adds the charge must bill each month once in
   individual students, and cannot price part of a month from a ride's dates.
 - **Raise the fee as a fine** — why not: grants do not apply to fines, and a fine posts to penalty
   income.
+- **Work out what was covered from the amounts** (the month's charges less what their records owe)
+  — why not: a ride that had no price then and has one now gives the same amounts as a covered one,
+  so the family would be charged for it. It also reads today's price, not the one in force.
 - **Read the months already billed from `period_label`** — why not: the label holds a term's name,
   which a school can change.
 

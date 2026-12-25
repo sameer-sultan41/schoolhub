@@ -653,10 +653,10 @@ def _confirmed_charges(
     return by_student
 
 
-def _charged_months(
+def _discounted_months(
     charges: dict[uuid.UUID, list[StudentCharge]], discounts: dict[uuid.UUID, list[Discount]]
 ) -> dict[uuid.UUID, set[tuple[uuid.UUID, datetime.date]]]:
-    """The (fee head, month) pairs already invoiced as a charge, by student.
+    """The (fee head, month) pairs whose own fixed discount was already given, by student.
 
     Read only for students with a fixed discount on one head, the grant it matters to. At most
     one query.
@@ -677,6 +677,7 @@ def _charged_months(
             student_id__in=students,
             period_start__in=months,
             status=StudentChargeStatus.INVOICED,
+            fixed_discount_given=True,
         )
         .values_list("student_id", "fee_head_id", "period_start")
     )
@@ -685,10 +686,25 @@ def _charged_months(
     return charged
 
 
+def _discounted_charge_ids(draft: invoicing.DraftInvoice) -> list[uuid.UUID]:
+    return [
+        line.source_id
+        for line in draft.lines
+        if line.source_type == InvoiceLineSource.CHARGE
+        and line.source_id is not None
+        and line.fixed_discount_given
+    ]
+
+
 def _mark_charges_invoiced(
-    *, charges: dict[uuid.UUID, list[StudentCharge]], actor_id: uuid.UUID | None
+    *,
+    charges: dict[uuid.UUID, list[StudentCharge]],
+    discounted_ids: Collection[uuid.UUID],
+    actor_id: uuid.UUID | None,
 ) -> None:
     """Runs in the transaction that wrote the lines, as fines do."""
+    if discounted_ids:
+        StudentCharge.objects.filter(pk__in=discounted_ids).update(fixed_discount_given=True)
     charge_ids = [charge.pk for billed in charges.values() for charge in billed]
     if charge_ids:
         StudentCharge.objects.filter(pk__in=charge_ids).update(
@@ -846,10 +862,11 @@ def generate_invoices(
     inputs = _collect_generation_inputs(
         structure=structure, session_id=session.pk, student_ids=student_ids
     )
-    charged_months = _charged_months(charges, inputs["discounts"])
+    discounted_months = _discounted_months(charges, inputs["discounts"])
 
     issued: list[dict] = []
     invoiced_fine_ids: list[uuid.UUID] = []
+    discounted_ids: list[uuid.UUID] = []
 
     for enrollment in to_bill:
         student_fines = inputs["fines"].get(enrollment.student_id, [])
@@ -865,7 +882,7 @@ def generate_invoices(
             enrolled_from=enrollment.enrollment_date,
             head_names=inputs["head_names"],
             charges=charges.get(enrollment.student_id, []),
-            charged_months=charged_months.get(enrollment.student_id, ()),
+            discounted_months=discounted_months.get(enrollment.student_id, ()),
         )
         if not draft.lines:
             # Nothing owed for this period — a per-term-only structure billed in
@@ -889,6 +906,7 @@ def generate_invoices(
             actor_id=actor_id,
         )
         invoiced_fine_ids.extend(fine.pk for fine in student_fines)
+        discounted_ids.extend(_discounted_charge_ids(draft))
         issued.append(
             {
                 "invoice_id": str(invoice.pk),
@@ -906,7 +924,7 @@ def generate_invoices(
             status=FineStatus.INVOICED, updated_by=actor_id, updated_at=timezone.now()
         )
 
-    _mark_charges_invoiced(charges=charges, actor_id=actor_id)
+    _mark_charges_invoiced(charges=charges, discounted_ids=discounted_ids, actor_id=actor_id)
 
     return {"issued": len(issued), "skipped": len(covered) - len(to_bill), "rows": issued}
 
@@ -928,9 +946,13 @@ class ChargeDraft:
     period_end: datetime.date
     source_module: str
     source_reference: uuid.UUID
+    # Owed, but the month's other charges pay for it: kept at zero and never billed.
+    covered: bool = False
 
 
 CHARGE_WRITE_BATCH = 500
+# The charges a source may still change.
+OPEN_CHARGE_STATUSES = (StudentChargeStatus.PENDING, StudentChargeStatus.COVERED)
 
 
 def lock_student_charges(*, tenant_id: uuid.UUID) -> None:
@@ -944,7 +966,11 @@ def lock_student_charges(*, tenant_id: uuid.UUID) -> None:
 
 def _assert_drafts_are_valid(drafts: Sequence[ChargeDraft]) -> None:
     for draft in drafts:
+        if draft.covered and draft.amount != ZERO:
+            raise DomainRuleViolation({"amount": "A covered charge bills nothing."})
         for field, value in (("unit_amount", draft.unit_amount), ("amount", draft.amount)):
+            if field == "amount" and draft.covered:
+                continue
             if not ZERO < value <= MONEY_MAX:
                 raise DomainRuleViolation({field: f"Must be above zero and at most {MONEY_MAX}."})
         if draft.period_start.day != 1:
@@ -967,10 +993,10 @@ def raise_student_charges(
 ) -> list[StudentCharge]:
     """The live charge for each draft's source record and month, created or repriced, in order.
 
-    A pending charge takes the new values. An invoiced or waived one is returned unedited, so
-    read `status` before counting it. Call it from a charge source: the run holds the lock
-    that keeps two callers from raising one month twice. The number of queries does not grow
-    with the drafts, up to the write batch size.
+    A pending or covered charge takes the new values. An invoiced or waived one is returned
+    unedited, so read `status` before counting it. Call it from a charge source: the run holds
+    the lock that keeps two callers from raising one month twice. The number of queries does
+    not grow with the drafts, up to the write batch size.
     """
     if not drafts:
         return []
@@ -992,9 +1018,9 @@ def raise_student_charges(
         )
         .exclude(status=StudentChargeStatus.CANCELED)
     )
-    # Only pending rows are locked: cancelling an invoice locks its invoiced ones in any order.
+    # Only open rows are locked: cancelling an invoice locks its invoiced ones in any order.
     editable = set(
-        live.filter(status=StudentChargeStatus.PENDING)
+        live.filter(status__in=OPEN_CHARGE_STATUSES)
         .select_for_update()
         .order_by("pk")
         .values_list("pk", flat=True)
@@ -1006,6 +1032,7 @@ def raise_student_charges(
     new: list[StudentCharge] = []
     repriced: list[StudentCharge] = []
     for draft in drafts:
+        status = StudentChargeStatus.COVERED if draft.covered else StudentChargeStatus.PENDING
         charge = found.get(_source_month(draft))
         if charge is None:
             charge = StudentCharge(
@@ -1020,6 +1047,7 @@ def raise_student_charges(
                 period_end=draft.period_end,
                 source_module=draft.source_module,
                 source_reference=draft.source_reference,
+                status=status,
                 created_by=actor_id,
                 updated_by=actor_id,
             )
@@ -1030,6 +1058,7 @@ def raise_student_charges(
             charge.unit_amount = draft.unit_amount
             charge.amount = draft.amount
             charge.period_end = draft.period_end
+            charge.status = status
             charge.updated_by = actor_id
             charge.updated_at = now
             repriced.append(charge)
@@ -1043,6 +1072,7 @@ def raise_student_charges(
             "unit_amount",
             "amount",
             "period_end",
+            "status",
             "updated_by",
             "updated_at",
         ],
@@ -1083,9 +1113,14 @@ def raise_student_charge(
     return charge
 
 
-def _lock_pending_charge(charge: StudentCharge) -> StudentCharge:
+COVERED_CHARGE = "Another charge for this month already pays for this one: nothing to waive."
+
+
+def _lock_charge(charge: StudentCharge, *, statuses: Collection[str]) -> StudentCharge:
     locked = StudentCharge.objects.select_for_update().get(pk=charge.pk)
-    if locked.status != StudentChargeStatus.PENDING:
+    if locked.status not in statuses:
+        if locked.status == StudentChargeStatus.COVERED:
+            raise DomainRuleViolation({"status": COVERED_CHARGE})
         raise DomainRuleViolation(
             {
                 "status": (
@@ -1100,7 +1135,7 @@ def _lock_pending_charge(charge: StudentCharge) -> StudentCharge:
 @transaction.atomic
 def cancel_pending_charge(*, charge: StudentCharge, actor_id: uuid.UUID | None) -> None:
     """Withdraw a charge that is no longer owed. Its source may raise the month again."""
-    locked = _lock_pending_charge(charge)
+    locked = _lock_charge(charge, statuses=OPEN_CHARGE_STATUSES)
     locked.status = StudentChargeStatus.CANCELED
     locked.updated_by = actor_id
     locked.save(update_fields=["status", "updated_by", "updated_at"])
@@ -1110,7 +1145,7 @@ def cancel_pending_charges(
     *, charge_ids: Collection[uuid.UUID], actor_id: uuid.UUID | None
 ) -> None:
     """`cancel_pending_charge` for a whole run. One waived or invoiced meanwhile is left alone."""
-    StudentCharge.objects.filter(pk__in=charge_ids, status=StudentChargeStatus.PENDING).update(
+    StudentCharge.objects.filter(pk__in=charge_ids, status__in=OPEN_CHARGE_STATUSES).update(
         status=StudentChargeStatus.CANCELED, updated_by=actor_id, updated_at=timezone.now()
     )
 
@@ -1122,7 +1157,7 @@ def waive_student_charge(
     """Forgive a pending charge for good: its source cannot raise that month again."""
     if not reason.strip():
         raise DomainRuleViolation({"reason": "Waiving a charge requires a reason."})
-    locked = _lock_pending_charge(charge)
+    locked = _lock_charge(charge, statuses=(StudentChargeStatus.PENDING,))
     locked.status = StudentChargeStatus.WAIVED
     locked.waived_by = actor_id
     locked.waived_reason = reason
@@ -1225,7 +1260,7 @@ def invoice_student_charges(
         period_start=window_start,
         period_end=window_end,
         charges=charges[student_id],
-        charged_months=_charged_months(charges, discounts).get(student_id, ()),
+        discounted_months=_discounted_months(charges, discounts).get(student_id, ()),
     )
     today = Tenant.objects.get(pk=tenant_id).local_date()
     invoice_no = numbering.allocate_invoice_no(tenant_id=tenant_id, issue_date=today)
@@ -1246,7 +1281,9 @@ def invoice_student_charges(
         due_date=max(window_end, today),
         actor_id=actor_id,
     )
-    _mark_charges_invoiced(charges=charges, actor_id=actor_id)
+    _mark_charges_invoiced(
+        charges=charges, discounted_ids=_discounted_charge_ids(draft), actor_id=actor_id
+    )
     return invoice
 
 
@@ -1298,7 +1335,12 @@ def cancel_invoice(*, invoice: FeeInvoice, reason: str, actor_id: uuid.UUID | No
         .filter(fee_invoice=locked, source_type=InvoiceLineSource.CHARGE)
         .values("source_id"),
         status=StudentChargeStatus.INVOICED,
-    ).update(status=StudentChargeStatus.PENDING, updated_by=actor_id, updated_at=timezone.now())
+    ).update(
+        status=StudentChargeStatus.PENDING,
+        fixed_discount_given=False,
+        updated_by=actor_id,
+        updated_at=timezone.now(),
+    )
 
     locked.status = InvoiceStatus.CANCELED
     locked.canceled_reason = reason

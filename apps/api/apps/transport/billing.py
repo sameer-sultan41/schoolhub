@@ -8,8 +8,12 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
+from apps.fees_finance.models import StudentChargeStatus
 from apps.transport.settings.services import PartMonth
 from core.money import ZERO, quantize_money
+
+# Charges a run cannot change.
+SETTLED = (StudentChargeStatus.INVOICED, StudentChargeStatus.WAIVED)
 
 
 @dataclass(frozen=True)
@@ -22,7 +26,59 @@ class Ride:
     rate: Decimal
 
 
-def _days_ridden(ride: Ride, window: tuple[date, date]) -> int:
+@dataclass(frozen=True)
+class HeldCharge:
+    """The live charge a ride already has for the month. ``rate`` is its full-month price."""
+
+    status: str
+    amount: Decimal
+    rate: Decimal
+
+
+@dataclass(frozen=True)
+class MonthRide:
+    """One ride as a run finds it. ``price`` is today's; None when nothing is priced."""
+
+    assignment_id: UUID
+    start: date
+    end: date | None
+    price: Decimal | None
+    charge: HeldCharge | None = None
+    # An invoice of the month is newer than the ride, and this run bills a later month.
+    invoiced_since: bool = False
+
+    @property
+    def is_settled(self) -> bool:
+        return self.charge is not None and self.charge.status in SETTLED
+
+    @property
+    def is_covered(self) -> bool:
+        return self.charge is not None and self.charge.status == StudentChargeStatus.COVERED
+
+
+@dataclass(frozen=True)
+class NewCharge:
+    """What a ride is charged now. An ``amount`` of zero: other charges cover what it owes."""
+
+    amount: Decimal
+    rate: Decimal
+
+
+@dataclass(frozen=True)
+class MonthReview:
+    """One student's month: what it comes to, and what a run would charge for it now."""
+
+    owed: Decimal
+    charges: dict[UUID, NewCharge]
+    # A ride had no price when the month was invoiced, or has none now.
+    unpriced: bool
+
+    @property
+    def unbilled(self) -> Decimal:
+        return sum((new.amount for new in self.charges.values()), ZERO)
+
+
+def _days_ridden(ride: Ride | MonthRide, window: tuple[date, date]) -> int:
     first, last = window
     end = last if ride.end is None else min(ride.end, last)
     return max((end - max(ride.start, first)).days + 1, 0)
@@ -53,18 +109,100 @@ def month_amounts(
     return amounts
 
 
-def new_charges(
-    *, owed: Mapping[UUID, Decimal], unsettled: Sequence[UUID], charged: Decimal
-) -> dict[UUID, Decimal]:
-    """What to charge each ``unsettled`` ride, given what the month has already ``charged``.
+def _rates(rides: Sequence[MonthRide], charged: Decimal) -> dict[UUID, Decimal]:
+    """The full-month price of each ride the month counts; see `settle_month`."""
+    rates: dict[UUID, Decimal] = {}
+    for ride in rides:
+        if ride.charge is not None and (ride.is_settled or (ride.is_covered and charged > ZERO)):
+            rates[ride.assignment_id] = ride.charge.rate
+        elif ride.price is not None and not (ride.charge is None and ride.invoiced_since):
+            rates[ride.assignment_id] = ride.price
+    return rates
 
-    The month never passes what its rides owe. The last ride takes all that is left: a ride
-    charged earlier may hold less than it owes, because another ride's charge covered it then.
+
+def _settled(rides: Sequence[MonthRide], charged_to_removed: Decimal) -> Decimal:
+    settled = [ride.charge.amount for ride in rides if ride.charge and ride.is_settled]
+    return sum(settled, charged_to_removed)
+
+
+def _owed(
+    rides: Sequence[MonthRide],
+    rates: Mapping[UUID, Decimal],
+    *,
+    window: tuple[date, date],
+    part_month: PartMonth,
+) -> dict[UUID, Decimal]:
+    counted = [
+        Ride(ride.assignment_id, ride.start, ride.end, rates[ride.assignment_id])
+        for ride in rides
+        if ride.assignment_id in rates
+    ]
+    return month_amounts(counted, window=window, part_month=part_month)
+
+
+def settle_month(
+    rides: Sequence[MonthRide],
+    *,
+    window: tuple[date, date],
+    part_month: PartMonth,
+    charged_to_removed: Decimal = ZERO,
+) -> dict[UUID, NewCharge]:
+    """Decide one student's month: the charge of every ride that owes something and is not settled.
+
+    An open charge of a ride that is not in the result is no longer owed.
+    ``charged_to_removed`` is the settled charges of rides since removed.
+
+    The month owes what its rides add up to, less what is settled. Left out is a ride with no
+    charge that a newer invoice saw: it had no price then. A ride that had one was charged, or
+    recorded as covered. A settled charge counts at its own price, and so does a covered one
+    while anything in the month is settled. The last ride takes all that is left, because a
+    settled charge may hold less than its ride now owes.
+
+    Always true (ADR-0052):
+    - the month's live charges never exceed what its rides add up to, unless they already did;
+    - a later month's run never bills a ride that was passed over for having no price;
+    - cancelling every invoice of the month and running it again charges exactly what is owed,
+      or what was waived if that is more;
+    - running again with nothing changed charges nothing.
     """
+    charged = _settled(rides, charged_to_removed)
+    rates = _rates(rides, charged)
+    owed = _owed(rides, rates, window=window, part_month=part_month)
+
     remaining = max(sum(owed.values(), ZERO) - charged, ZERO)
-    charges: dict[UUID, Decimal] = {}
-    for ride_id in unsettled:
-        last = ride_id == unsettled[-1]
-        charges[ride_id] = quantize_money(remaining if last else min(owed[ride_id], remaining))
-        remaining -= charges[ride_id]
+    unsettled = [
+        ride for ride in rides if not ride.is_settled and owed.get(ride.assignment_id, ZERO) > ZERO
+    ]
+    # Covered rides come last, so the line names the ride that is new.
+    unsettled.sort(key=lambda ride: ride.is_covered)
+    charges: dict[UUID, NewCharge] = {}
+    for ride in unsettled:
+        ride_id = ride.assignment_id
+        amount = remaining if ride is unsettled[-1] else min(owed[ride_id], remaining)
+        charges[ride_id] = NewCharge(amount=quantize_money(amount), rate=rates[ride_id])
+        remaining -= amount
     return charges
+
+
+def review_month(
+    rides: Sequence[MonthRide],
+    *,
+    window: tuple[date, date],
+    part_month: PartMonth,
+    charged_to_removed: Decimal = ZERO,
+) -> MonthReview:
+    """`settle_month`'s decision with what it was based on."""
+    rates = _rates(rides, _settled(rides, charged_to_removed))
+    ridden = [ride for ride in rides if _days_ridden(ride, window) > 0]
+    # A ride priced at zero is free, not unpriced.
+    unpriced = any(ride.assignment_id not in rates and ride.price != ZERO for ride in ridden)
+    if part_month == PartMonth.FULL_MONTH:
+        # One priced ride pays for the whole month.
+        unpriced = unpriced and not any(ride.assignment_id in rates for ride in ridden)
+    return MonthReview(
+        owed=sum(_owed(rides, rates, window=window, part_month=part_month).values(), ZERO),
+        charges=settle_month(
+            rides, window=window, part_month=part_month, charged_to_removed=charged_to_removed
+        ),
+        unpriced=unpriced,
+    )

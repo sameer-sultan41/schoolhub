@@ -38,7 +38,8 @@ def rider_recipients(*, student_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, l
         .values_list("student_id", "guardian__user_id")
     )
     found: dict[uuid.UUID, list[Recipient]] = {student_id: [] for student_id in student_ids}
-    for student_id, user_id in sorted(own.union(guardians)):
+    # `union` brings the model's default ordering back, by columns that are not selected.
+    for student_id, user_id in sorted(own.union(guardians).order_by()):
         found[student_id].append(Recipient(user_id=user_id))
     return found
 

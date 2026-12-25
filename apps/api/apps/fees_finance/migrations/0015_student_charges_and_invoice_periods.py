@@ -26,14 +26,15 @@ class Migration(migrations.Migration):
                 ('deleted_at', models.DateTimeField(blank=True, db_index=True, null=True)),
                 ('description', models.CharField(help_text="The invoice line's text.", max_length=255)),
                 ('unit_amount', models.DecimalField(decimal_places=2, help_text='The full-month price when it was raised.', max_digits=12)),
-                ('amount', models.DecimalField(decimal_places=2, help_text='What is billed.', max_digits=12)),
+                ('amount', models.DecimalField(decimal_places=2, help_text='What is billed. Zero when covered.', max_digits=12)),
                 ('period_start', models.DateField(help_text='First day of the month charged.')),
                 ('period_end', models.DateField(help_text='Last day charged, in the same month.')),
                 ('source_module', models.CharField(help_text='Module that raised this, e.g. `transport`.', max_length=30)),
                 ('source_reference', models.UUIDField(help_text='Id of the originating record in that module.')),
-                ('status', models.CharField(choices=[('pending', 'Pending'), ('invoiced', 'Invoiced'), ('canceled', 'Canceled'), ('waived', 'Waived')], default='pending', max_length=15)),
+                ('status', models.CharField(choices=[('pending', 'Pending'), ('invoiced', 'Invoiced'), ('canceled', 'Canceled'), ('waived', 'Waived'), ('covered', 'Covered by another charge')], default='pending', max_length=15)),
                 ('waived_by', models.UUIDField(blank=True, null=True)),
                 ('waived_reason', models.TextField(blank=True, null=True)),
+                ('fixed_discount_given', models.BooleanField(default=False)),
             ],
             options={
                 'db_table': 'student_charges',
@@ -90,7 +91,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name='studentcharge',
-            constraint=models.CheckConstraint(condition=models.Q(('amount__gt', 0), ('unit_amount__gt', 0)), name='student_charges_amounts_positive'),
+            constraint=models.CheckConstraint(condition=models.Q(('unit_amount__gt', 0), models.Q(models.Q(('amount__gt', 0), models.Q(('status', 'covered'), _negated=True)), models.Q(('amount', 0), ('status__in', ['covered', 'canceled'])), _connector='OR')), name='student_charges_amounts_positive'),
         ),
         migrations.AddConstraint(
             model_name='studentcharge',

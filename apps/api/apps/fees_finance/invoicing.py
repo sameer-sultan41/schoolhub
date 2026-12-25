@@ -50,7 +50,9 @@ class DraftLine:
     source_type: str
     source_id: uuid.UUID | None = None
     discount_amount: Decimal = ZERO
-    # An earlier invoice already gave this month the head's own fixed discounts.
+    # The month already got the head's own fixed discount on an earlier invoice.
+    fixed_discount_spent: bool = False
+    # This line takes it.
     fixed_discount_given: bool = False
 
 
@@ -268,7 +270,7 @@ def apply_grants(
             ):
                 continue
             own_head = discount.fee_head_id is not None
-            if budget is not None and own_head and line.fixed_discount_given:
+            if budget is not None and own_head and line.fixed_discount_spent:
                 continue
             remaining = line.amount - line.discount_amount
             if remaining <= ZERO:
@@ -281,6 +283,7 @@ def apply_grants(
             total += granted
             if budget is not None:
                 budget = quantize_money(budget - granted)
+                line.fixed_discount_given = line.fixed_discount_given or own_head
 
     return quantize_money(total)
 
@@ -314,7 +317,7 @@ def build_draft(
     enrolled_from: datetime.date | None = None,
     head_names: dict[uuid.UUID, str] | None = None,
     charges: Sequence[StudentCharge] = (),
-    charged_months: Collection[tuple[uuid.UUID, datetime.date]] = (),
+    discounted_months: Collection[tuple[uuid.UUID, datetime.date]] = (),
 ) -> DraftInvoice:
     """Compute one student's invoice for one period. No queries.
 
@@ -323,8 +326,8 @@ def build_draft(
     sibling discount would be a policy nobody wrote down.
 
     Charges raised by other modules are already priced for their month, so they are not
-    prorated, but grants reduce them like any other fee. `charged_months` holds the (fee head,
-    month) pairs an earlier invoice charged: a head's own fixed discount is not given again there.
+    prorated, but grants reduce them like any other fee. `discounted_months` holds the
+    (fee head, month) pairs whose own fixed discount an earlier invoice already gave.
     """
     names = head_names or {}
     draft = DraftInvoice()
@@ -375,7 +378,7 @@ def build_draft(
             amount=charge.amount,
             source_type=InvoiceLineSource.CHARGE,
             source_id=charge.pk,
-            fixed_discount_given=(charge.fee_head_id, charge.period_start) in charged_months,
+            fixed_discount_spent=(charge.fee_head_id, charge.period_start) in discounted_months,
         )
         for charge in charges
     )

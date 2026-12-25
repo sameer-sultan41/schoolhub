@@ -956,7 +956,7 @@
 ### L167. A colon action on another package's resource goes in that resource's `urls.py`
 
 - **Mistake.** `book-copies/<uuid:pk>:issue` was declared in `apps/library/circulation/urls.py`, which `apps/library/urls.py` includes after `copies/urls.py`. The `book-copies` router's detail pattern `[^/.]+` accepts a colon, so it matched first and every issue request would have returned 405. The path still appeared in `openapi.yaml` (library PR B review).
-- **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash.
+- **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash. An app that student-management may not import (ADR-0013) goes before it in `config/api_v1.py`, with a comment. `RouteReachabilityTests` fails for any hidden route.
 
 ### L168. A row lock on a parent uses `no_key=True` unless its key changes
 
@@ -981,7 +981,7 @@
 ### L172. A money rule is tested through cancel, regenerate and mid-year rollout
 
 - **Mistake.** Transport billing was tested forwards only. Cancelling and regenerating the first invoice after a route change billed 3000.00 where 5000.00 was owed, a charge released by a cancelled invoice was never billed again, and switching the module on in December would have charged every month since April (transport PR D, caught in review).
-- **Check.** For each rule that prices a period, write the sequence test: bill, change, bill, cancel the first, bill again, and assert the period's total. Add one test that turns the feature on after months were already invoiced.
+- **Check.** For each rule that prices a period, write the sequence test: bill, change, bill, cancel the first, bill again, and assert the period's total. Add one test that turns the feature on after months were already invoiced. When a second case of the same rule fails, stop fixing cases: put the rule in one pure function, state its invariants, and check them over every short sequence of events (`transport/tests/test_settle_month.py`). Never infer a past fact from amounts ("an invoiced charge exists, so the discount was given"); store it.
 
 ## 4. Adding a lesson
 

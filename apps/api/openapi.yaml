@@ -52636,7 +52636,7 @@ components:
           format: decimal
           pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
           readOnly: true
-          description: What is billed.
+          description: What is billed. Zero when covered.
         period_start:
           type: string
           format: date
@@ -52702,12 +52702,14 @@ components:
       - invoiced
       - canceled
       - waived
+      - covered
       type: string
       description: |-
         * `pending` - Pending
         * `invoiced` - Invoiced
         * `canceled` - Canceled
         * `waived` - Waived
+        * `covered` - Covered by another charge
     StudentDocument:
       type: object
       properties:
