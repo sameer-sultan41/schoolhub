@@ -1,3 +1,4 @@
+import type { PermissionKey } from "@schoolhub/types";
 import { screen, waitFor } from "@testing-library/react";
 
 import {
@@ -107,6 +108,51 @@ describe("the issuance report's filters", () => {
     expect(screen.queryByRole("button", { name: "Issued by" })).not.toBeInTheDocument();
     expect(fetchClasses).not.toHaveBeenCalled();
     expect(fetchSections).not.toHaveBeenCalled();
+  });
+
+  it.each<{ missing: string; keys: PermissionKey[]; chips: { chip: string; params: string[] }[] }>([
+    {
+      missing: "any list",
+      keys: [],
+      chips: [
+        { chip: "Class filter applied", params: ["class", "section"] },
+        { chip: "Issuer filter applied", params: ["issued_by"] },
+      ],
+    },
+    {
+      missing: "the sections",
+      keys: ["school.class.view"],
+      chips: [{ chip: "Section filter applied", params: ["section"] }],
+    },
+  ])(
+    "that a link sets can be seen and taken off without the key for $missing",
+    async ({ keys, chips }) => {
+      asUser([EXPORT, ...keys]);
+      setUrl(
+        reportUrl(
+          "issuance",
+          `${DATES}&class=${REPORT_CLASS_ID}&section=${REPORT_SECTION_ID}&issued_by=${ISSUER_USER_ID}`,
+        ),
+      );
+      const user = await openReport("issuance");
+
+      for (const { chip, params } of chips) {
+        expect(await screen.findByText(chip)).toBeInTheDocument();
+        await user.click(button(`Remove ${chip}`));
+        expect(screen.queryByText(chip)).not.toBeInTheDocument();
+        for (const param of params) expect(urlParam(param)).toBeNull();
+      }
+    },
+  );
+
+  it("have no chip beside a control that already shows them", async () => {
+    setUrl(reportUrl("issuance", `${DATES}&class=${REPORT_CLASS_ID}`));
+    await openReport("issuance");
+
+    await waitFor(() => {
+      expect(screen.getByRole("combobox", { name: "Class" })).toHaveTextContent("Class 5");
+    });
+    expect(screen.queryByText("Class filter applied")).not.toBeInTheDocument();
   });
 
   it("are not offered on another range report", async () => {

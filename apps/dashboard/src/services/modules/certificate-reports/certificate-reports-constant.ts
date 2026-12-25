@@ -1,5 +1,6 @@
 import { isIsoDate, isUuid } from "@/lib/helpers";
 import { CERTIFICATE_CATEGORIES } from "@/services/modules/certificates/certificates-constant";
+import { PDF_ROW_LIMIT } from "@/services/shared/report-export";
 import type {
   CertificateReportFormValues,
   CertificateReportKind,
@@ -13,8 +14,9 @@ export const CERTIFICATE_REPORT_RESOURCE = "report";
 
 /** Mirrors `builders.MAX_REPORT_RANGE_DAYS` (inclusive); the server checks the range again. */
 export const CERTIFICATE_REPORT_MAX_RANGE_DAYS = 366;
-/** Mirrors `builders.SYNCHRONOUS_ROW_LIMIT`: a larger report is built as a file. */
-export const CERTIFICATE_REPORT_INLINE_ROW_LIMIT = 2000;
+/** Mirrors `builders.SYNCHRONOUS_ROW_LIMIT`, which is the PDF limit: a larger report is built as
+ * a file, and never as a PDF. */
+export const CERTIFICATE_REPORT_INLINE_ROW_LIMIT = PDF_ROW_LIMIT;
 /** A range report opens on this many days, today included. */
 export const CERTIFICATE_REPORT_DEFAULT_RANGE_DAYS = 30;
 

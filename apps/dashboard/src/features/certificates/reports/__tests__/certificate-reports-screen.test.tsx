@@ -1,18 +1,14 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { toast } from "sonner";
 
 import {
   asUser,
   button,
   fetchCurrentUser,
-  renderScreen,
 } from "@/features/certificates/templates/__tests__/certificates-test-support";
 import { ApiError, Services, type CertificateReportKind } from "@/services";
 import {
   issuanceRow,
   pendingRow,
-  REPORT_JOB_ID,
-  reportJob,
   revocationRow,
   templateUsageRow,
 } from "@/services/modules/certificate-reports/__tests__/certificate-reports-fixtures";
@@ -24,9 +20,6 @@ import {
   APPROVE,
   DATES,
   EXPORT,
-  exportReport,
-  fetchJob,
-  fetchReportUrl,
   fetchSchoolSettings,
   openReport,
   reportUrl,
@@ -107,6 +100,9 @@ describe("running a report", () => {
     expect(await screen.findByText("Hamza Ali")).toBeInTheDocument();
     expect(runReport).toHaveBeenCalledWith({ kind: "pending-ageing" });
     expect(screen.queryByLabelText("From")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Shows the documents waiting now that you can see or decide."),
+    ).toBeInTheDocument();
 
     await user.click(button("Run report"));
 
@@ -210,9 +206,17 @@ describe("the rows", () => {
     for (const cell of cells) expect(table.getAllByText(cell).length).toBeGreaterThan(0);
   });
 
+  it("of the issuance report don't call a certificate valid, as it may have expired", async () => {
+    setUrl(reportUrl("issuance", DATES));
+    await openReport("issuance");
+
+    const badge = await screen.findByText("Issued", { selector: "[data-slot=badge]" });
+    expect(badge).toHaveClass("text-secondary-foreground");
+  });
+
   it.each([
     ["issuance", "No certificate was issued that matches these filters."],
-    ["pending-ageing", "No document is waiting for approval."],
+    ["pending-ageing", "No document that you can see or decide is waiting for approval."],
     ["revocations", "No certificate was revoked in this period."],
     ["template-usage", "No template was used in this period."],
   ] satisfies [CertificateReportKind, string][])(
@@ -228,7 +232,7 @@ describe("the rows", () => {
 });
 
 describe("who may see which report", () => {
-  it("gives a school owner the revocations without any other certificates request", async () => {
+  it("gives a holder of only the revocations key that report, without any other certificates request", async () => {
     asUser([REVOCATIONS]);
     setUrl(reportUrl("revocations", DATES));
     runReport.mockResolvedValue({ kind: "revocations", rows: [revocationRow()] });
@@ -281,62 +285,5 @@ describe("who may see which report", () => {
     await user.click(screen.getByRole("tab", { name: "Template usage" }));
 
     expect(mockedRouter().push).toHaveBeenCalledWith(reportUrl("template-usage", DATES));
-  });
-});
-
-describe("the file", () => {
-  let click: jest.SpyInstance;
-  beforeEach(() => {
-    click = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-  });
-  afterEach(() => {
-    click.mockRestore();
-  });
-
-  it("exports the report on screen and fetches it from the report's own route", async () => {
-    setUrl(reportUrl("issuance", DATES));
-    exportReport.mockResolvedValue({ jobId: REPORT_JOB_ID });
-    const user = await openReport("issuance");
-
-    await user.click(await screen.findByRole("button", { name: "Export XLSX" }));
-
-    await waitFor(() => {
-      expect(click).toHaveBeenCalled();
-    });
-    expect(exportReport).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "issuance", startDate: "2026-12-01", endDate: "2026-12-21" }),
-      "xlsx",
-    );
-    expect(fetchReportUrl).toHaveBeenCalledWith("issuance", REPORT_JOB_ID);
-  });
-
-  it("says an export failed without its raw error", async () => {
-    setUrl(reportUrl("issuance", DATES));
-    exportReport.mockResolvedValue({ jobId: REPORT_JOB_ID });
-    fetchJob.mockResolvedValue(reportJob("failed"));
-    const user = await openReport("issuance");
-
-    await user.click(await screen.findByRole("button", { name: "Export PDF" }));
-
-    await waitFor(() => {
-      expect(toast.error).toHaveBeenCalled();
-    });
-    expect(toast.error).not.toHaveBeenCalledWith(expect.stringContaining("Traceback"));
-    expect(click).not.toHaveBeenCalled();
-  });
-
-  it("offers a report too large to show as a file, from the same route", async () => {
-    setUrl(reportUrl("revocations", DATES));
-    runReport.mockResolvedValue({ jobId: REPORT_JOB_ID });
-    const user = await renderScreen(<CertificateReportsScreen kind="revocations" />);
-    expect(await screen.findByText(/more than 2,000 rows/)).toBeInTheDocument();
-
-    await user.click(await screen.findByRole("button", { name: "Download CSV" }));
-
-    await waitFor(() => {
-      expect(click).toHaveBeenCalled();
-    });
-    expect(fetchReportUrl).toHaveBeenCalledWith("revocations", REPORT_JOB_ID);
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 });

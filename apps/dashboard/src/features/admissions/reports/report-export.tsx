@@ -13,6 +13,7 @@ export function AdmissionReportExport({ query }: { query: AdmissionReportQuery }
   return (
     <ReportExportButtons
       module={ADMISSION_REPORTS_QUERY_MODULE}
+      report={query}
       start={(format) => Services.admissionReports.exportReport(query, format)}
       filenameFor={(format) => admissionReportFilename(query, format)}
       fetchDownloadUrl={({ jobId }) => Services.admissionReports.fetchExportDownloadUrl(jobId)}

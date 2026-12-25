@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { FilterSelect } from "@/components/filter-select";
 import { StaffAccountPicker, type PickedStaffAccount } from "@/components/staff-account-picker";
+import { RemovableChip } from "@/features/communication/messages/removable-chip";
 import { useCategoryLabel } from "@/features/certificates/templates/template-labels";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useClasses, useSections } from "@/hooks/use-reference-data";
@@ -18,15 +19,21 @@ export interface IssuanceFiltersProps {
 }
 
 /** What narrows the issuance report. Each list is read, and its filter shown, only for a holder of
- * that list's own view key. */
+ * that list's own view key. A filter a link sets without its control shows as a chip. */
 export function IssuanceFilters({ values, onChange }: IssuanceFiltersProps) {
   const t = useTranslations("certificates.reports.form");
   const categoryLabel = useCategoryLabel();
   const { data: user } = useCurrentUser();
   const canReadClasses = hasPermission(user, "school.class.view");
   const canReadSections = canReadClasses && hasPermission(user, "school.section.view");
+  const canReadStaff = hasPermission(user, "staff.staff.view");
   const classes = useClasses({ enabled: canReadClasses });
   const sections = useSections(canReadSections ? values.class : "");
+  const withoutControl = [
+    { key: "class", isShown: canReadClasses, cleared: { class: "", section: "" } },
+    { key: "section", isShown: canReadSections, cleared: { section: "" } },
+    { key: "issued_by", isShown: canReadStaff, cleared: { issued_by: "" } },
+  ] as const;
 
   return (
     <>
@@ -62,13 +69,26 @@ export function IssuanceFilters({ values, onChange }: IssuanceFiltersProps) {
           }}
         />
       )}
-      {hasPermission(user, "staff.staff.view") && (
+      {canReadStaff && (
         <IssuerPicker
           userId={values.issued_by}
           onChange={(issuedBy) => {
             onChange({ issued_by: issuedBy });
           }}
         />
+      )}
+      {withoutControl.map(
+        ({ key, isShown, cleared }) =>
+          !isShown &&
+          values[key] !== "" && (
+            <RemovableChip
+              key={key}
+              label={t(`applied.${key}`)}
+              onRemove={() => {
+                onChange(cleared);
+              }}
+            />
+          ),
       )}
     </>
   );

@@ -7261,7 +7261,7 @@
       "stale": "The filters have changed. Run the report again to update the results.",
       "empty": {
         "issuance": "No certificate was issued that matches these filters.",
-        "pending-ageing": "No document is waiting for approval.",
+        "pending-ageing": "No document that you can see or decide is waiting for approval.",
         "revocations": "No certificate was revoked in this period.",
         "template-usage": "No template was used in this period."
       },
@@ -7282,10 +7282,15 @@
         "run": "Run report",
         "running": "Running the report",
         "rangeHint": "Choose up to {days} days.",
-        "noRangeHint": "Shows every document that is waiting now.",
+        "noRangeHint": "Shows the documents waiting now that you can see or decide.",
         "problems": {
           "rangeOrder": "The start date must be on or before the end date.",
           "rangeTooLong": "Choose a period of {days} days or fewer."
+        },
+        "applied": {
+          "class": "Class filter applied",
+          "section": "Section filter applied",
+          "issued_by": "Issuer filter applied"
         }
       },
       "columns": {
@@ -8168,11 +8173,12 @@
       "exporting": "Exporting {format}…",
       "checkStatus": "Check {format} export",
       "permissionTitle": "You don't have permission to export reports.",
-      "success": "Report exported.",
+      "success": "Exported {filename}.",
       "startFailed": "The export could not be started.",
-      "downloadFailed": "The export file could not be downloaded.",
-      "timedOut": "The export is taking longer than expected. Try again in a moment.",
-      "failed": "The export failed."
+      "downloadFailed": "{filename} could not be downloaded.",
+      "timedOut": "The export of {filename} is taking longer than expected. Check it again in a moment.",
+      "failed": "The export of {filename} failed.",
+      "pdfTooLarge": "A PDF holds at most {rowLimit, number} rows. Export CSV or XLSX."
     },
     "formats": {
       "csv": "CSV",

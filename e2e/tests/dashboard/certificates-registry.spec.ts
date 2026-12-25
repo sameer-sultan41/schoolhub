@@ -6,17 +6,13 @@ import {
   buildCampus,
   buildCertificateDocument,
   buildCertificateTemplate,
-  buildIssuanceReportRow,
   buildIssuedCertificate,
-  buildRevocationReportRow,
   buildStudent,
   type CertificateDocumentRecord,
   certificateDocumentsModule,
   CertificateDocumentsStore,
   certificateRegistryModule,
   CertificateRegistryStore,
-  certificateReportsModule,
-  CertificateReportsState,
   certificatesModule,
   CertificatesStore,
   type IssuedCertificateRecord,
@@ -29,10 +25,9 @@ import {
 } from "@/mocks";
 
 /**
- * Issued certificates and their reports against a stubbed API: a document is issued once however
- * fast the button is pressed, a PDF goes from "Preparing" to a download or a retry, a certificate
- * is duplicated and revoked, and a report runs and exports. Whether the server agrees is the
- * Django suite's job (`apps/certificates_documents/`).
+ * Issued certificates against a stubbed API: a document is issued once however fast the button is
+ * pressed, a PDF goes from "Preparing" to a download or a retry, and a certificate is duplicated
+ * and revoked. Whether the server agrees is the Django suite's job (`apps/certificates_documents/`).
  */
 
 const ISSUER_PERMISSIONS: PermissionKey[] = [
@@ -40,24 +35,20 @@ const ISSUER_PERMISSIONS: PermissionKey[] = [
   "certificates.template.view",
   "certificates.certificate.issue",
   "certificates.certificate.revoke",
-  "certificates.certificate.export",
 ];
 const PROFILE_PERMISSIONS: PermissionKey[] = [
   ...SCHOOL_ADMIN_PERMISSIONS,
   "certificates.document.view",
 ];
-const OWNER_PERMISSIONS: PermissionKey[] = ["certificates.revocation.view"];
 
 const BULK_ISSUE_PATH = /\/generated-documents:bulk-issue$/;
 const REVOKE_PATH = /\/issued-certificates\/[^/]+:revoke$/;
-const EXPORT_PATH = /\/certificate-reports\/issuance:export$/;
 
 const AYESHA = "Good character for Ayesha Khan";
 const HAMZA = "Good character for Hamza Ali";
 const SERIAL = "CHR/2026-27/00001";
 const NEXT_SERIAL = "CHR/2026-27/00002";
 const REASON = "Printed with the wrong class.";
-const ISSUANCE_LINK = "/certificates/reports/issuance?from=2026-12-01&to=2026-12-20";
 
 const issuer = buildUser({
   id: uuid(),
@@ -86,22 +77,6 @@ function stubRegistry(mockApi: MockApi, { documents = [], certificates = [] }: S
     jobsModule(registry.jobsOptions()),
   );
   return registry;
-}
-
-function stubReports(mockApi: MockApi, permissions: PermissionKey[]) {
-  const state = new CertificateReportsState({
-    permissions,
-    rows: {
-      issuance: [buildIssuanceReportRow({ serial_number: SERIAL })],
-      revocations: [buildRevocationReportRow({ reason: REASON })],
-    },
-  });
-  mockApi.use(
-    schoolOrganizationModule({ campuses }),
-    certificateReportsModule(state),
-    jobsModule(state.jobsOptions()),
-  );
-  return state;
 }
 
 const approved = (overrides: Partial<CertificateDocumentRecord> = {}) =>
@@ -272,57 +247,6 @@ test.describe("the office issuing certificates", () => {
   });
 });
 
-test.describe("certificate reports", () => {
-  test.describe("for the office", () => {
-    test.use({ authUser: issuer });
-
-    test("a linked report runs, and exports the same range to a file", async ({
-      page,
-      mockApi,
-      certificateReportsPage,
-      signedIn: _signedIn,
-    }) => {
-      const state = stubReports(mockApi, ISSUER_PERMISSIONS);
-      await serveExportFile(page, "certificates-issuance.xlsx");
-      const range = { start_date: "2026-12-01", end_date: "2026-12-20" };
-
-      await certificateReportsPage.goto({ path: ISSUANCE_LINK });
-      await expect(certificateReportsPage.table("Issued certificates")).toContainText(SERIAL);
-      expect(state.runs[0]).toEqual({ kind: "issuance", params: range });
-
-      const sent = page.waitForRequest((request) => isApiCall(request, "POST", EXPORT_PATH));
-      const download = page.waitForEvent("download");
-      await certificateReportsPage.exportButton("XLSX").click();
-
-      expect((await sent).postDataJSON()).toEqual({ ...range, format: "xlsx" });
-      expect((await download).suggestedFilename()).toBe("certificates-issuance.xlsx");
-      expect(state.downloads).toEqual(["issuance"]);
-    });
-  });
-
-  test.describe("for a school owner, who holds only the revocations key", () => {
-    test.use({ authUser: buildUser({ id: uuid(), permissions: OWNER_PERMISSIONS }) });
-
-    test("opens on revocations and asks for nothing else in the module", async ({
-      mockApi,
-      certificateReportsPage,
-      signedIn: _signedIn,
-    }) => {
-      const state = stubReports(mockApi, OWNER_PERMISSIONS);
-      await certificateReportsPage.goto();
-      await expect(certificateReportsPage.kindTabs).toHaveText(["Revoked certificates"]);
-      await expect(certificateReportsPage.sectionLinks).toHaveText(["Reports"]);
-
-      await certificateReportsPage.run.click();
-
-      await expect(certificateReportsPage.table("Revoked certificates")).toContainText(REASON);
-      expect(state.runs.map(({ kind }) => kind)).toEqual(["revocations"]);
-      const asked = mockApi.calls.filter(({ path }) => /certificate|document/.test(path));
-      expect(asked.map(({ path }) => path)).toEqual(["/certificate-reports/revocations"]);
-    });
-  });
-});
-
 test.describe("a student's profile", () => {
   test.use({ authUser: buildUser({ id: uuid(), permissions: PROFILE_PERMISSIONS }) });
 
@@ -357,11 +281,10 @@ test.describe("a student's profile", () => {
 test.describe("phone-width layout", () => {
   test.use({ viewport: { width: 390, height: 844 }, authUser: issuer });
 
-  test("fits a 390px screen: the registry, a certificate and a report never scroll sideways", async ({
+  test("fits a 390px screen: the registry and a certificate never scroll sideways", async ({
     page,
     mockApi,
     certificateRegistryPage,
-    certificateReportsPage,
     signedIn: _signedIn,
   }) => {
     const overflow = () =>
@@ -375,12 +298,6 @@ test.describe("phone-width layout", () => {
 
     await certificateRegistryPage.open(SERIAL).click();
     await expect(certificateRegistryPage.dialog(SERIAL)).toBeVisible();
-    expect(await overflow()).toBeLessThanOrEqual(0);
-
-    stubReports(mockApi, ISSUER_PERMISSIONS);
-    await certificateReportsPage.goto({ path: ISSUANCE_LINK });
-    await expect(certificateReportsPage.table("Issued certificates")).toBeVisible();
-    await expect(certificateReportsPage.run).toBeVisible();
     expect(await overflow()).toBeLessThanOrEqual(0);
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -20,15 +20,33 @@ export interface JobFileDownloadMessages {
   success: (result: Record<string, unknown> | null) => string;
 }
 
-export interface UseJobFileDownloadOptions<TArgs> {
+interface FileJobOptions {
   /** Namespaces the polling query key (see `useJobPolling`). */
   module: string;
-  start: (args: TArgs) => Promise<{ jobId: string }>;
   filename: string;
-  messages: JobFileDownloadMessages;
+  messages: Omit<JobFileDownloadMessages, "startFailed">;
   /** Fetches the finished file's link from the job's own route (the admissions exports), in
    * place of the generic `/files/{id}:download` link `result_file_id` names. */
   fetchDownloadUrl?: (job: FinishedFileJob) => Promise<string>;
+}
+
+export interface UseJobFileWatchOptions extends FileJobOptions {
+  jobId: string | null;
+  /** Called once the job needs no more watching: downloaded, failed, or its poll refused. */
+  onFinished?: () => void;
+}
+
+export interface JobFileWatch {
+  isBusy: boolean;
+  isStalled: boolean;
+  /** Watches a stalled job again. */
+  resume: () => void;
+  progress: number;
+}
+
+export interface UseJobFileDownloadOptions<TArgs> extends FileJobOptions {
+  start: (args: TArgs) => Promise<{ jobId: string }>;
+  messages: JobFileDownloadMessages;
 }
 
 /** A succeeded file job, as `fetchDownloadUrl` receives it. */
@@ -45,35 +63,19 @@ export interface JobFileDownload<TArgs> {
   progress: number;
 }
 
-/**
- * Triggers a `202 + job` endpoint whose result is a file, watches the job, and downloads
- * the file once it succeeds — the shared flow behind every export button (`/staff`,
- * `/students`) and students' ID-card PDF.
- */
-export function useJobFileDownload<TArgs = void>({
+/** Watches a job that already started, and downloads its file once it succeeds. */
+export function useJobFileWatch({
   module,
-  start,
+  jobId,
   filename,
   messages,
   fetchDownloadUrl,
-}: UseJobFileDownloadOptions<TArgs>): JobFileDownload<TArgs> {
+  onFinished,
+}: UseJobFileWatchOptions): JobFileWatch {
   const tErrors = useTranslations("errors");
-  const [jobId, setJobId] = useState<string | null>(null);
   // The job whose terminal outcome (download or failure toast) was already handled, so a
   // re-render — even one that changes `messages` — can never act on it twice.
   const handledJobIdRef = useRef<string | null>(null);
-
-  const trigger = useMutation({
-    // Not `mutationFn: start` — TanStack passes a second (context) argument, which would
-    // reach a `start` that happens to take an optional second parameter.
-    mutationFn: (args: TArgs) => start(args),
-    onSuccess: (accepted) => {
-      setJobId(accepted.jobId);
-    },
-    onError: (error: unknown) => {
-      toast.error(resolveErrorMessage(error, tErrors, messages.startFailed));
-    },
-  });
 
   const { job, isTimedOut, isError, error, resume } = useJobPolling(module, jobId, {
     onTimedOut: () => {
@@ -115,27 +117,72 @@ export function useJobFileDownload<TArgs = void>({
     onError: (error: unknown) => {
       toast.error(resolveErrorMessage(error, tErrors, messages.downloadFailed));
     },
+    onSettled: () => {
+      onFinished?.();
+    },
   });
 
+  const finish = useEffectEvent(() => {
+    onFinished?.();
+  });
   useEffect(() => {
     if (!job || handledJobIdRef.current === job.id) return;
-    if (job.status === "succeeded" && (job.result as ExportJobResult | null)?.result_file_id) {
+    if (job.status === "succeeded") {
       handledJobIdRef.current = job.id;
-      download({ jobId: job.id, result: job.result });
+      if ((job.result as ExportJobResult | null)?.result_file_id) {
+        download({ jobId: job.id, result: job.result });
+      } else finish();
     } else if (job.status === "failed") {
       handledJobIdRef.current = job.id;
       // `job.error` is raw exception text, never shown (L153).
       toast.error(messages.failed);
+      finish();
     }
   }, [job, download, messages.failed]);
+  useEffect(() => {
+    if (isPollRefused) finish();
+  }, [isPollRefused]);
+
+  return {
+    isBusy: isDownloadPending || (hasActiveJob && !isStalled),
+    isStalled,
+    resume,
+    progress: job?.progress ?? 0,
+  };
+}
+
+/**
+ * Triggers a `202 + job` endpoint whose result is a file, watches the job, and downloads
+ * the file once it succeeds — the shared flow behind the `/staff` and `/students` export
+ * buttons and students' ID-card PDF.
+ */
+export function useJobFileDownload<TArgs = void>({
+  start,
+  ...options
+}: UseJobFileDownloadOptions<TArgs>): JobFileDownload<TArgs> {
+  const tErrors = useTranslations("errors");
+  const [jobId, setJobId] = useState<string | null>(null);
+
+  const trigger = useMutation({
+    // Not `mutationFn: start` — TanStack passes a second (context) argument, which would
+    // reach a `start` that happens to take an optional second parameter.
+    mutationFn: (args: TArgs) => start(args),
+    onSuccess: (accepted) => {
+      setJobId(accepted.jobId);
+    },
+    onError: (error: unknown) => {
+      toast.error(resolveErrorMessage(error, tErrors, options.messages.startFailed));
+    },
+  });
+  const { isBusy, isStalled, resume, progress } = useJobFileWatch({ ...options, jobId });
 
   return {
     run: (args: TArgs) => {
       if (isStalled) resume();
       else trigger.mutate(args);
     },
-    isBusy: trigger.isPending || isDownloadPending || (hasActiveJob && !isStalled),
+    isBusy: trigger.isPending || isBusy,
     isStalled,
-    progress: job?.progress ?? 0,
+    progress,
   };
 }

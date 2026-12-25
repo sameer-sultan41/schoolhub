@@ -38,6 +38,7 @@ export function ReportTooLargeCard({ query, rowLimit, canExport }: ReportTooLarg
         <div className="flex justify-center px-6 pb-6">
           <ReportExportButtons
             module={FINANCE_REPORTS_QUERY_MODULE}
+            report={query}
             start={(format) => Services.financeReports.exportReport(query, format)}
             filenameFor={(format) => financeReportFilename(query, format)}
           />

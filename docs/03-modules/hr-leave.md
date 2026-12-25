@@ -367,7 +367,7 @@ Screens, each a tab under `/hr` shown by its own key (`features/hr/hr-sections.t
 
 ### Built (PR G: dashboard, reports, LOP, staff history and AI panels)
 
-Services: `hr-reports` (`/hr-reports/{kind}`, its `:export` and `:summarize`, `/lop-summary`, `/hr-anomalies`) and `staff-history` (`/staff/{id}/history`) in `src/services/modules/`. Every screen shows for `hr.report.view` (`features/hr/hr-sections.ts`).
+Services: `hr-reports` (`/hr-reports/{kind}`, its `:export` and `:summarize`, `/lop-summary`, `/hr-anomalies`) and `staff-history` (`/staff/{id}/history`) in `src/services/modules/`. Every screen shows for `hr.report.view` (`features/hr/hr-sections.ts`). "Export PDF" is off for a report of more than 2000 rows, because such a PDF always fails.
 
 - **`/hr/reports/{kind}`** (`features/hr/reports/`; `/hr/reports` redirects to the leave register). One tab per kind: leave register, leave balances, absence calendar, attendance exceptions, loss of pay and staff history. The staff history tab shows only to a holder of both `hr.staff-history.view` and `staff.staff.view`, the keys its report needs. A tab change keeps the shared filters. The form shows only the filters the kind takes (range, campus, department, designation, leave type, staff, calendar view) and checks the range in the serializer's order before it runs. The filters live in the URL (ADR-0024), so a link runs the report. Up to the inline ceiling the rows show in the shared `ReportGrid`. A larger report is a job, polled with the shared report job panel, which then offers the CSV.
 - **Export** (`hr.report.export`): CSV, XLSX or PDF, always a job, polled and downloaded through the shared `ReportExportButtons`.
