@@ -18,7 +18,9 @@ import csv
 import datetime
 import io
 import zipfile
+import zlib
 from collections.abc import Sequence
+from xml.etree import ElementTree
 
 from django.core.files.uploadedfile import UploadedFile
 
@@ -94,30 +96,54 @@ def _parse_csv(data: bytes) -> tuple[list[str] | None, list[dict[str, str]]]:
     return list(reader.fieldnames), rows
 
 
-def _parse_xlsx(data: bytes) -> tuple[list[str] | None, list[dict[str, str]]]:
-    import openpyxl
-    from openpyxl.utils.exceptions import InvalidFileException
+#: What openpyxl 3.1 and the zip and XML readers under it raise on a damaged or foreign file.
+_UNREADABLE_WORKBOOK_ERRORS = (
+    zipfile.BadZipFile,
+    zlib.error,
+    EOFError,  # a part cut short
+    RuntimeError,  # an encrypted part, or an unknown compression method
+    OSError,  # no workbook inside, as in a renamed .docx
+    ElementTree.ParseError,
+    # A missing part, or one with values openpyxl does not expect.
+    LookupError,
+    AttributeError,
+    TypeError,
+    ValueError,
+)
 
+
+def _parse_xlsx(data: bytes) -> tuple[list[str] | None, list[dict[str, str]]]:
+    # Only openpyxl's own work is inside the `try`, so a mistake in ours is not blamed on the file.
     try:
-        workbook = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-    except (zipfile.BadZipFile, InvalidFileException, KeyError) as exc:
+        sheet_rows = _read_sheet_rows(data)
+    except _UNREADABLE_WORKBOOK_ERRORS as exc:
         raise ImportFileError("The file is not a readable .xlsx workbook.") from exc
+    if not sheet_rows:
+        return None, []
+    header = [str(cell).strip() if cell is not None else "" for cell in sheet_rows[0][1]]
+    return header, [
+        _xlsx_row(header, values, sheet_row=sheet_row) for sheet_row, values in sheet_rows[1:]
+    ]
+
+
+def _read_sheet_rows(data: bytes) -> list[tuple[int, tuple[object, ...]]]:
+    """The active sheet's first row, then its rows that are not blank, each with its number."""
+    import openpyxl
+    from openpyxl.chartsheet import Chartsheet
+
+    workbook = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     try:
         sheet = workbook.active
+        if sheet is None or isinstance(sheet, Chartsheet):
+            raise ValueError("The active sheet holds no cells.")
         # Read-only mode trusts the file's stored size record, which some exporters
         # omit or get wrong (rows silently truncated, or only the header read).
         sheet.reset_dimensions()
-        rows_iter = sheet.iter_rows(values_only=True)
-        first = next(rows_iter, None)
-        if first is None:
-            return None, []
-        header = [str(cell).strip() if cell is not None else "" for cell in first]
-        rows: list[dict[str, str]] = []
-        for sheet_row, values in enumerate(rows_iter, start=2):  # header is row 1
-            if all(value is None for value in values):
-                continue
-            rows.append(_xlsx_row(header, values, sheet_row=sheet_row))
-        return header, rows
+        return [
+            (sheet_row, values)
+            for sheet_row, values in enumerate(sheet.iter_rows(values_only=True), start=1)
+            if sheet_row == 1 or any(value is not None for value in values)
+        ]
     finally:
         workbook.close()
 

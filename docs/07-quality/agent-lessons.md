@@ -997,3 +997,8 @@
 3. Add it to the §2 checklist if it applies to every hand-back.
 4. If it overlaps an existing lesson, extend that one instead.
 5. If a lint rule, CI job or test now catches it, delete the lesson and link the check from [`tooling.md`](tooling.md) instead.
+
+### L174. A parser of uploaded files refuses every damaged file, on opening and on reading
+
+- **Mistake.** `core/imports/tabular.py` caught three exceptions when it opened a workbook and none while it read the rows. A `.docx` renamed to `.xlsx`, broken XML or an active chart sheet raised something else, so the asset, student and staff uploads answered 500. The CSV reader had the same fault, and the first fix looked at the CSV alone (inventory PR I, caught in QA and in review).
+- **Check.** Read the installed library's source for what opening and reading can raise, and turn all of it into the module's own error. Test each format with a file of another kind under the right extension, a part cut short, and a fault that shows only once rows are read. Build these files in the test.
