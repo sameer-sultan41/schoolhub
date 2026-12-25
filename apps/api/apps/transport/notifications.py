@@ -287,12 +287,6 @@ def _notify_vehicle_down(*, tenant_id: uuid.UUID, job_id: uuid.UUID, actor_id: u
             notify_maintenance(job, recipients=recipients, state=state)
 
 
-def already_told(event_key: str, source_type: str, source_id: uuid.UUID, **filters: object) -> bool:
-    return Notification.objects.filter(
-        event_key=event_key, source_type=source_type, source_id=source_id, **filters
-    ).exists()
-
-
 def notify_uncovered(
     route: Route, *, recipients: list[Recipient], on: datetime.date, reasons: Sequence[str]
 ) -> None:
@@ -322,7 +316,10 @@ def notify_delay(
 ) -> None:
     """Tell everyone riding on ``on`` once; a report already sent is skipped, so a retry is safe."""
     with tenant_atomic(tenant_id):
-        if already_told(TRIP_ALERT, DELAY_SOURCE, report_id):
+        sent = Notification.objects.filter(
+            event_key=TRIP_ALERT, source_type=DELAY_SOURCE, source_id=report_id
+        )
+        if sent.exists():
             return
         route = Route.objects.get(pk=route_id)
         riders = riding_on(StudentTransportAssignment.objects.filter(route=route), on=on)

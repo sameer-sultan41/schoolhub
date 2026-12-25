@@ -324,6 +324,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - **Papers.** Insurance and fitness of vehicles not retired, and licences of active drivers who have not left, are told at 30 and 7 days. A missed night catches up: the 30-day reminder is sent until 7 days are left. A new date starts again.
   - **Maintenance** is due from `next_due_on` of the latest completed job of each vehicle and type, and told once (`due_notified_for`). A later job without a next date therefore ends the reminders. Retired vehicles are skipped.
   - **Uncovered routes** are told once a day, with the same reasons as `uncovered_reasons`, and only when somebody rides the route that day.
+    - A route is skipped on a day its campus is closed: a weekly day off, a school holiday or a holiday of that campus (`school_organization/calendar.py`). A route with no campus is skipped only when the whole school is closed, because it may still serve the campuses that are open.
   - A notice nobody can receive is not marked as sent, so it goes out once someone holds the key.
 - **Starting work** that takes a vehicle off the road tells the other holders of `transport.maintenance.view`.
 - **`:report-delay`** takes `shift` (`morning` or `afternoon`), `minutes` (5 to 180) and a `reason` from a fixed list, because families read it. A worker tells the families of that day's riders, each person once. It answers with the number of students riding, and is audited.

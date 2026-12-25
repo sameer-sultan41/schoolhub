@@ -16,6 +16,7 @@ from functools import cache, partial
 from django.db import transaction
 from django.db.models import Q, QuerySet
 
+from apps.school_organization.calendar import working_day_map
 from apps.staff_management.models import EXITED_EMPLOYMENT_STATUSES
 from apps.transport.assignments.riders import riding_on
 from apps.transport.features import TRANSPORT_FEATURE
@@ -34,7 +35,6 @@ from apps.transport.models import (
 from apps.transport.notifications import (
     ROUTE_SOURCE,
     ROUTE_UNCOVERED,
-    already_told,
     notify_expiry,
     notify_maintenance,
     notify_uncovered,
@@ -48,6 +48,7 @@ from apps.transport.scope import (
     ROUTE_VIEW,
     VEHICLE_VIEW,
 )
+from core.notifications.models import Notification
 from core.notifications.services import Recipient
 from core.tenancy.dates import local_date_for, zone_for
 from core.tenancy.features import is_feature_enabled
@@ -234,25 +235,34 @@ def _maintenance(today: datetime.date) -> int:
 def _remind_uncovered(
     route: Route, *, on: datetime.date, reasons: list[str], recipients: list[Recipient]
 ) -> bool:
-    day_start = datetime.datetime.combine(on, datetime.time.min, tzinfo=zone_for(route.tenant_id))
-    if not recipients or already_told(
-        ROUTE_UNCOVERED, ROUTE_SOURCE, route.pk, created_at__gte=day_start
-    ):
+    if not recipients:
         return False
     notify_uncovered(route, recipients=recipients, on=on, reasons=reasons)
     return True
 
 
-def _uncovered_routes(today: datetime.date) -> int:
+def _running(routes: list[Route], on: datetime.date) -> list[Route]:
+    """Those whose campus is open. One with no campus stops only when the whole school does."""
+    calendar = working_day_map((on, route.campus_id) for route in routes)
+    return [route for route in routes if calendar[on, route.campus_id][0]]
+
+
+def _uncovered_routes(tenant_id: uuid.UUID, today: datetime.date) -> int:
     """Only routes someone rides today: a route still being set up needs no cover."""
     told = _told_on(ROUTE_VIEW, ROUTE_UPDATE)
     ridden = riding_on(StudentTransportAssignment.objects.all(), on=today).values("route_id")
+    day_start = datetime.datetime.combine(today, datetime.time.min, tzinfo=zone_for(tenant_id))
+    told_today = Notification.objects.filter(
+        event_key=ROUTE_UNCOVERED, source_type=ROUTE_SOURCE, created_at__gte=day_start
+    )
     routes = list(
         Route.objects.alive()
         .filter(status=RouteStatus.ACTIVE, pk__in=ridden)
+        .exclude(pk__in=told_today.values("source_id"))
         .select_related("vehicle", "driver__staff")
         .order_by("name", "pk")
     )
+    routes = _running(routes, today)
     uncovered = uncovered_reasons(routes, on=today)
     return sum(
         _attempt(
@@ -276,5 +286,8 @@ def send_daily_notices(tenant_id: uuid.UUID, *, today: datetime.date | None = No
         return 0
     today = today or local_date_for(tenant_id)
     return (
-        _uncovered_routes(today) + _vehicle_papers(today) + _licences(today) + _maintenance(today)
+        _uncovered_routes(tenant_id, today)
+        + _vehicle_papers(today)
+        + _licences(today)
+        + _maintenance(today)
     )
