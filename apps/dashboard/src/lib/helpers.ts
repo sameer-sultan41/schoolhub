@@ -237,7 +237,7 @@ export function copyMappedFields<T extends object>(
 /** Whether `value` is a whole number (digits only, no sign or decimals) from `min` to `max`. */
 export function isWholeNumberInRange(value: string, min: number, max: number): boolean {
   const trimmed = value.trim();
-  if (!Regex.WHOLE_NUMBER.test(trimmed)) return false;
+  if (!Regex.NON_NEGATIVE_INTEGER.test(trimmed)) return false;
   const number = Number(trimmed);
   return number >= min && number <= max;
 }

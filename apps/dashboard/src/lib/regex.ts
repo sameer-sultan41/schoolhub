@@ -18,8 +18,6 @@ export const Regex = {
   UUID: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
   /** A whole number from 1 up, with no sign, decimals or leading zeros — e.g. a page number. */
   POSITIVE_INTEGER: /^[1-9]\d*$/,
-  /** Digits only: a whole number from 0, with no sign or decimals. */
-  WHOLE_NUMBER: /^\d+$/,
   /** A calendar date as the API and a date input write it, `YYYY-MM-DD`. */
   ISO_DATE: /^\d{4}-\d{2}-\d{2}$/,
   /** A website page's address: lowercase segments of letters, digits and single hyphens, joined

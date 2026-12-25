@@ -9,11 +9,11 @@ import { toast } from "sonner";
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormSelectField } from "@/components/form-select-field";
 import { FormTextField } from "@/components/form-text-field";
-import { conflictMessage } from "@/features/library/shared/conflict-message";
 import { DescriptionField } from "@/features/library/shared/description-field";
 import { useBookCategories } from "@/features/library/shared/use-book-categories";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
+import { conflictMessage } from "@/lib/conflict-message";
 import { FILTER_ALL } from "@/lib/constants";
 import { Services, type BookCategoryRecord } from "@/services";
 import {

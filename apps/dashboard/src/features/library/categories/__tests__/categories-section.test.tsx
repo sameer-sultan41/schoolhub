@@ -20,6 +20,7 @@ import {
   urduCategory,
 } from "@/services/modules/library/__tests__/library-fixtures";
 import { lastArg, mocked, numberedPage, pick, urlParam } from "@/test-fixtures/list-screen";
+import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { renderWithProviders, setUrl } from "@/test-utils";
 
 import { CategoriesSection } from "../categories-section";
@@ -43,7 +44,12 @@ jest.mock("@/services", () => {
 const categories = Services.bookCategories;
 
 function renderSection() {
-  renderWithProviders(<CategoriesSection />);
+  renderWithProviders(
+    <>
+      <UserLoaded />
+      <CategoriesSection />
+    </>,
+  );
   return userEvent.setup();
 }
 
@@ -160,6 +166,7 @@ describe("book categories", () => {
     asUser("library.book.view");
     renderSection();
 
+    await screen.findByText(USER_LOADED);
     await screen.findByText("Urdu novels");
     expect(screen.queryByRole("button", { name: "Add category" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit Fiction" })).not.toBeInTheDocument();

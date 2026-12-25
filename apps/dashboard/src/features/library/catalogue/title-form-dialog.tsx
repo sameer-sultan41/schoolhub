@@ -7,9 +7,9 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
-import { conflictMessage } from "@/features/library/shared/conflict-message";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
+import { conflictMessage } from "@/lib/conflict-message";
 import { Services, type BookTitleRecord } from "@/services";
 import { TITLE_ERROR_FIELDS } from "@/services/modules/library/titles/titles-constant";
 import {

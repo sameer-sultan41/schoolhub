@@ -6,8 +6,8 @@ import { toast } from "sonner";
 import { ResponsiveAlertDialog } from "@/components/responsive-alert-dialog";
 import { useConfirmAction } from "@/hooks/use-confirm-action";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
+import { conflictMessage } from "@/lib/conflict-message";
 import { LIBRARY_QUERY_MODULE } from "@/services/shared/library";
-import { conflictMessage } from "./conflict-message";
 
 export interface DeleteLibraryRecordDialogProps {
   onOpenChange: (open: boolean) => void;

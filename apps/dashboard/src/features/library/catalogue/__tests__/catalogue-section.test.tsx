@@ -20,6 +20,7 @@ import {
   titleRecord,
 } from "@/services/modules/library/__tests__/library-fixtures";
 import { lastArg, mocked, numberedPage, pick, rowOf, urlParam } from "@/test-fixtures/list-screen";
+import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { renderWithProviders, setUrl, stubObjectUrls } from "@/test-utils";
 
 import { CatalogueSection } from "../catalogue-section";
@@ -44,7 +45,12 @@ const titles = Services.bookTitles;
 const PRIDE = "Pride and Prejudice";
 
 function renderSection() {
-  renderWithProviders(<CatalogueSection />);
+  renderWithProviders(
+    <>
+      <UserLoaded />
+      <CatalogueSection />
+    </>,
+  );
   return userEvent.setup();
 }
 
@@ -165,6 +171,7 @@ describe("catalogue", () => {
       asUser("library.book.view");
       renderSection();
 
+      await screen.findByText(USER_LOADED);
       await screen.findByText(PRIDE);
       expect(screen.queryByRole("button", { name: "Add title" })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: `Edit ${PRIDE}` })).not.toBeInTheDocument();
@@ -184,6 +191,7 @@ describe("catalogue", () => {
       asUser("library.book.create", "library.book.update", "library.book.delete");
       renderSection();
 
+      await screen.findByText(USER_LOADED);
       await screen.findByText(PRIDE);
       expect(screen.queryByRole("button", { name: `Edit ${PRIDE}` })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: `Delete ${PRIDE}` })).not.toBeInTheDocument();
