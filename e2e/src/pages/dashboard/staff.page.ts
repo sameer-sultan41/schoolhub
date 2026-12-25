@@ -112,9 +112,9 @@ export class StaffPage extends BasePage {
 
   // ---- Detail sheet: invitation and roles ----
 
-  /** The sheet a row click opens, named after the person. */
+  /** The sheet a row click opens. */
   detailSheet(name: string): Locator {
-    return this.page.getByRole("dialog", { name, exact: true });
+    return this.page.getByRole("dialog", { name: `${name} — staff details` });
   }
 
   sendInvitation(name: string): Locator {
