@@ -8,7 +8,6 @@ import { Lightbulb } from "lucide-react";
 
 import { Toolbar, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { FilterSelect } from "@/components/filter-select";
-import { isModuleDisabled } from "@/features/hr/shared/is-module-disabled";
 import { withStoredOption } from "@/features/inventory/shared/stored-option";
 import { LookupGate } from "@/features/inventory/shared/lookup-gate";
 import { useCurrentUser } from "@/hooks/use-current-user";
@@ -30,6 +29,7 @@ import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 import { InsightPanel } from "./insight-panel";
 import { MaintenanceTable } from "./maintenance-table";
 import { ReorderTable } from "./reorder-table";
+import { useIsInsightOff } from "./use-is-insight-off";
 
 /**
  * `/inventory/insights`: what may need reordering, and which assets may be worth replacing. Both
@@ -64,8 +64,8 @@ export function InsightsHome() {
     placeholderData: keepPreviousData,
   });
 
-  const isReorderOff = isModuleDisabled(reorder.error);
-  const isMaintenanceOff = isModuleDisabled(maintenance.error);
+  const isReorderOff = useIsInsightOff(reorder);
+  const isMaintenanceOff = useIsInsightOff(maintenance);
 
   function panels() {
     if (isReorderOff && isMaintenanceOff) {

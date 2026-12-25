@@ -197,6 +197,30 @@ describe("inventory insights", () => {
     expect(await screen.findByRole("table", { name: REORDER })).toBeInTheDocument();
   });
 
+  it("keeps a hidden list hidden while another campus loads, and shows it once it is served", async () => {
+    insights.fetchReorderInsights.mockRejectedValueOnce(flagOff());
+    let serve: () => void = () => undefined;
+    insights.fetchReorderInsights.mockReturnValueOnce(
+      new Promise((resolve) => {
+        serve = () => {
+          resolve(numberedPage([reorderInsight()]));
+        };
+      }),
+    );
+    const user = await renderInsights();
+    await waitFor(() => {
+      expect(screen.queryByRole("region", { name: REORDER })).not.toBeInTheDocument();
+    });
+
+    await pick(user, "Campus", "Main Campus");
+    await waitFor(() => {
+      expect(lastArg(insights.fetchReorderInsights)).toMatchObject({ campusId: CAMPUS_ID });
+    });
+    expect(screen.queryByRole("region", { name: REORDER })).not.toBeInTheDocument();
+    serve();
+    expect(await screen.findByRole("table", { name: REORDER })).toBeInTheDocument();
+  });
+
   it("says insights are turned off when both flags are off", async () => {
     insights.fetchReorderInsights.mockRejectedValue(flagOff());
     insights.fetchMaintenanceInsights.mockRejectedValue(flagOff());
