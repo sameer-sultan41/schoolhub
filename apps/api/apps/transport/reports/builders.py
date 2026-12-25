@@ -277,7 +277,8 @@ def billing_reconciliation(
                 "invoiced_amount": balance.invoiced,
                 "waived_amount": balance.waived,
                 "unbilled_amount": balance.unbilled,
-                "over_billed_amount": balance.over_billed,
+                # Not yet known: the missing price could account for all of it.
+                "over_billed_amount": None if balance.no_price else balance.over_billed,
             }
         )
         if limit is not None and len(rows) >= limit:

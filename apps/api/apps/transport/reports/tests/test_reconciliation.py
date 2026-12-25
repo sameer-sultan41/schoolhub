@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import csv
 import datetime
+import io
 from decimal import Decimal
 from unittest import mock
 
@@ -20,6 +22,7 @@ from apps.transport.assignments.exit import end_on_exit
 from apps.transport.reports import builders
 from apps.transport.tests.factories import UserFactory, authenticate, grant
 from apps.transport.tests.test_charges import DEC, MONTHLY, NOV, RiderBillingTestCase
+from core.exports import tabular
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
 
@@ -63,7 +66,7 @@ class ReconciliationTests(RiderBillingTestCase):
         month: datetime.date = SEP,
         expected: Decimal = MONTHLY,
         invoiced: Decimal = Decimal("0.00"),
-        **amounts: Decimal,
+        **amounts: Decimal | None,
     ) -> None:
         (row,) = self.rows(month)
         self.assertEqual(row["state"], state)
@@ -76,7 +79,8 @@ class ReconciliationTests(RiderBillingTestCase):
             "over_billed_amount": Decimal("0.00"),
             **amounts,
         }
-        self.assertEqual({key: Decimal(row[key]) for key in figures}, figures)
+        shown = {key: None if row[key] is None else Decimal(row[key]) for key in figures}
+        self.assertEqual(shown, figures)
 
     def test_billed(self) -> None:
         self.ride()
@@ -252,12 +256,25 @@ class ReconciliationTests(RiderBillingTestCase):
         self.generate(self.structure)
         self.change_route(first, fee=None)
 
-        self.assert_state("no_fee_set", expected=HALF, invoiced=MONTHLY, over_billed_amount=HALF)
+        self.assert_state("no_fee_set", expected=HALF, invoiced=MONTHLY, over_billed_amount=None)
+
+        with tenant_context(self.tenant.id):
+            rows = builders.build_rows(
+                builders.BILLING_RECONCILIATION,
+                filters=builders.ReportFilters(start_date=SEP, end_date=SEP),
+                user=self.user,
+                permission=VIEW,
+            )
+        data, _, _ = tabular.render(rows, fmt="csv", title="Reconciliation")
+        (line,) = csv.DictReader(io.StringIO(data.decode()))
+        self.assertEqual((line["state"], line["over_billed_amount"]), ("no_fee_set", ""))
 
     def test_a_missing_price_is_shown_before_the_month_is_invoiced(self) -> None:
         self.change_route(self.ride(), fee=None)
 
-        self.assert_state("no_fee_set", expected=HALF, unbilled_amount=HALF)
+        self.assert_state(
+            "no_fee_set", expected=HALF, unbilled_amount=HALF, over_billed_amount=None
+        )
 
     def test_a_month_before_a_late_joiners_first_invoice_needs_bill_now(self) -> None:
         self.ride(start=datetime.date(2026, 10, 20))

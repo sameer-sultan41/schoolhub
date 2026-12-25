@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 from dataclasses import asdict, dataclass
+from typing import TYPE_CHECKING, TypedDict
 
 from django.db.models import OuterRef, Subquery
 
@@ -12,6 +13,9 @@ from apps.transport.assignments.riders import riding_on
 from apps.transport.models import Route, RouteStop, StudentTransportAssignment, TripShift
 from apps.transport.routes.services import assert_runs
 from core.documents import html, render_pdf
+
+if TYPE_CHECKING:  # a development dependency
+    from django_stubs_ext import WithAnnotations
 
 MANIFEST_COLUMNS = {
     "student_name": "Student",
@@ -43,7 +47,15 @@ class ManifestRow:
     emergency_phone: str | None
 
 
-def _rides(route: Route, on: datetime.date) -> list[StudentTransportAssignment]:
+class _RiderDetails(TypedDict):
+    class_name: str | None
+    section_name: str | None
+    emergency_phone: str | None
+
+
+def _rides(
+    route: Route, on: datetime.date
+) -> list[WithAnnotations[StudentTransportAssignment, _RiderDetails]]:
     enrollment = StudentEnrollment.objects.alive().filter(
         student_id=OuterRef("student_id"), academic_session_id=OuterRef("academic_session_id")
     )

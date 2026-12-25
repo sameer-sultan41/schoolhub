@@ -158,11 +158,15 @@ class BillingReconciliationRowSerializer(serializers.Serializer):
     month = serializers.DateField(read_only=True, help_text="First of the month.")
     routes = serializers.CharField(read_only=True, help_text="Comma-separated route names.")
     state = serializers.ChoiceField(choices=ReconciliationState.choices, read_only=True)
-    expected_amount = _money(help_text="What the month's rides come to, before discounts.")
+    expected_amount = _money(
+        help_text=(
+            "What the month's rides come to, before discounts. Leaves out rides with no price."
+        )
+    )
     invoiced_amount = _money(help_text="Transport charges on live invoices, before discounts.")
     waived_amount = _money()
     unbilled_amount = _money()
-    over_billed_amount = _money()
+    over_billed_amount = _money(allow_null=True, help_text="Null: a ride has no price yet.")
 
 
 REPORT_ROW_SERIALIZERS: dict[str, type[serializers.Serializer]] = {
