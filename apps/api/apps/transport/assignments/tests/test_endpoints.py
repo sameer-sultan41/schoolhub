@@ -8,7 +8,9 @@ from django.test.utils import CaptureQueriesContext
 from apps.school_organization.models import AcademicSession, SessionStatus
 from apps.school_organization.tests.factories import AcademicSessionFactory
 from apps.student_management.models import EnrollmentStatus, StudentEnrollment, StudentStatus
+from apps.student_management.tests.factories import StudentFactory
 from apps.student_management.tests.portal_helpers import linked_guardian, portal_account
+from apps.transport.assignments.exit import end_on_exit
 from apps.transport.assignments.riders import riding_on, route_rider_counts
 from apps.transport.models import AssignmentStatus, RouteStatus, StudentTransportAssignment
 from apps.transport.tests.assignment_base import (
@@ -345,6 +347,28 @@ class ReadTests(AssignmentTestCase):
             left = riding_on(StudentTransportAssignment.objects.all(), on=self.today)
             self.assertEqual([ride.pk for ride in left], [leaving.pk])
 
+    def test_the_list_costs_the_same_for_one_ride_as_for_many(self) -> None:
+        self.allow(*MANAGER_KEYS)
+        child = self.student()
+        self.ride(child, drop_stop=self.stop(self.line))
+        with tenant_context(self.tenant.id):
+            guardian = portal_account(linked_guardian(self.tenant, child))
+        grant(guardian, VIEW, is_restricted_principal=True)
+
+        def cost(user) -> int:
+            authenticate(self.client, user)
+            self.listed(RIDES)  # fills the permission caches
+            with CaptureQueriesContext(connection) as captured:
+                self.listed(RIDES)
+            return len(captured)
+
+        one = [cost(self.user), cost(guardian)]
+        for days in (40, 50, 60):
+            start = self.today - days * DAY
+            self.ride(child, start_date=start, end_date=start + DAY, status=AssignmentStatus.ENDED)
+
+        self.assertEqual([cost(self.user), cost(guardian)], one)
+
     def test_filters(self) -> None:
         self.allow(*MANAGER_KEYS)
         drop = self.stop(self.line)
@@ -409,6 +433,47 @@ class LockOrderTests(AssignmentTestCase):
         self.captured = captured
         return locked_tables(captured)
 
+    def assert_routes_locked_by_id(self, *routes) -> None:
+        locks = [
+            query["sql"].replace("-", "")
+            for query in self.captured.captured_queries
+            if 'FROM "routes"' in query["sql"] and "FOR UPDATE" in query["sql"]
+        ]
+        for pk, sql in zip(sorted(route.pk for route in routes), locks, strict=True):
+            self.assertIn(pk.hex, sql)
+
+    def test_approving_a_replacement_locks_both_routes_by_id(self) -> None:
+        for _ in range(2):  # new ids each time, so both orders are likely covered
+            old = self.ride(route=self.route())
+            ride = self.ride(
+                old.student, replaces=old, status=AssignmentStatus.PENDING, start_date=self.today
+            )
+
+            self.assertEqual(
+                self.locks(lambda ride=ride: self.act(ride, "approve")),
+                [STUDENTS, ROUTES_TABLE, ROUTES_TABLE, RIDES_TABLE],
+            )
+            self.assert_routes_locked_by_id(self.line, old.route)
+
+    def test_exit_locks_the_student_then_routes_then_rides(self) -> None:
+        student = self.student()
+        old = self.ride(student, self.route())
+        self.ride(student, replaces=old, status=AssignmentStatus.PENDING)
+
+        with tenant_context(self.tenant.id), CaptureQueriesContext(connection) as captured:
+            end_on_exit(student_id=student.pk, actor_id=self.user.pk)
+
+        self.assertEqual(locked_tables(captured), [STUDENTS, ROUTES_TABLE, RIDES_TABLE])
+
+    def test_the_student_lock_lets_other_rows_reference_the_student(self) -> None:
+        one, two = self.student(), self.student()
+
+        for send, code in ((lambda: self.assign(one), 201), (lambda: self.bulk(two), 200)):
+            self.locks(send, code)
+            for query in self.captured.captured_queries:
+                if 'FROM "students"' in query["sql"]:
+                    self.assertNotIn("FOR UPDATE", query["sql"])
+
     def test_assign(self) -> None:
         student = self.student()
 
@@ -426,20 +491,14 @@ class LockOrderTests(AssignmentTestCase):
             self.locks(lambda: self.assign(student, replace=True), 201),
             [STUDENTS, ROUTES_TABLE, ROUTES_TABLE, VEHICLES_TABLE, RIDES_TABLE],
         )
-        locks = [
-            query["sql"].replace("-", "")
-            for query in self.captured.captured_queries
-            if 'FROM "routes"' in query["sql"] and "FOR UPDATE" in query["sql"]
-        ]
-        for route, sql in zip(sorted([self.line.pk, other.pk]), locks, strict=True):
-            self.assertIn(route.hex, sql)
+        self.assert_routes_locked_by_id(self.line, other)
 
     def test_bulk_locks_every_student_first(self) -> None:
         one, two = self.student(), self.student()
 
         self.assertEqual(
             self.locks(lambda: self.bulk(one, two)),
-            [STUDENTS, ROUTES_TABLE, VEHICLES_TABLE, RIDES_TABLE, RIDES_TABLE],
+            [STUDENTS, ROUTES_TABLE, VEHICLES_TABLE, RIDES_TABLE],
         )
 
     def test_changing_a_ride(self) -> None:
@@ -487,6 +546,23 @@ class CrossTenantTests(AssignmentTestCase):
         ):
             self.assertEqual(response.status_code, 404)
         self.assertEqual(self.reload(ride).status, AssignmentStatus.ACTIVE)
+
+    def test_bulk_assign_does_not_find_another_schools_student(self) -> None:
+        other = TenantFactory()
+        with tenant_context(other.id):
+            foreign = StudentFactory(tenant=other, campus=CampusFactory(tenant=other))
+        self.allow(*MANAGER_KEYS)
+        mine = self.student()
+
+        response = self.bulk(mine, foreign)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        outcomes = {row["student_id"]: row["outcome"] for row in response.json()["data"]["results"]}
+        self.assertEqual(outcomes, {str(mine.pk): "assigned", str(foreign.pk): "not_found"})
+        for tenant in (self.tenant, other):
+            with tenant_context(tenant.id):
+                rides = StudentTransportAssignment.objects.filter(student_id=foreign.pk)
+                self.assertFalse(rides.exists())
 
 
 class StudentKeyTests(AssignmentTestCase):
