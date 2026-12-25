@@ -95,7 +95,9 @@ class BulkApproveTests(ApprovalAPITestCase):
         self.approver()
         document = self.pending(ANY, ANY)
 
-        rows = self.results(approver, document.pk, document.pk)
+        # The first level sent counts; the second would be refused.
+        items = [{"id": str(document.pk), "level": level} for level in (1, 2)]
+        rows = self.assert_ok(self.bulk_items(approver, items))["results"]
 
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["outcome"], DocumentStatus.PENDING_APPROVAL)
