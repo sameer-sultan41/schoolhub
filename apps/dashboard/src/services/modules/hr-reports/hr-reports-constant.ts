@@ -24,6 +24,41 @@ export const LOP_MAX_RANGE_DAYS = 62;
 /** Mirrors `builders.SYNCHRONOUS_ROW_LIMIT`: a larger report is built as a file. */
 export const HR_REPORT_INLINE_ROW_LIMIT = 2000;
 
+/** The AI summary facts the panel labels: the keys `summary_facts` in
+ * `apps/api/apps/hr_leave/ai.py` emits, minus the internal `rows_shown`. Any other key is not
+ * shown. Each has a `hr.summary.facts.<key>` message. */
+export const HR_SUMMARY_FACT_KEYS = [
+  "period_start",
+  "period_end",
+  "row_count",
+  "staff_count",
+  "balance_count",
+  "total_entitled_days",
+  "total_carried_forward_days",
+  "total_used_days",
+  "total_pending_days",
+  "total_available_days",
+  "overdrawn_count",
+  "request_count",
+  "requested_days",
+  "approved_count",
+  "approved_days",
+  "pending_count",
+  "rejected_count",
+  "cancelled_count",
+  "total_days_out",
+  "exception_count",
+  "late_count",
+  "early_departure_count",
+  "uninformed_absence_count",
+  "total_late_minutes",
+  "total_unpaid_days",
+] as const;
+export type HrSummaryFactKey = (typeof HR_SUMMARY_FACT_KEYS)[number];
+
+/** The facts that are ISO dates; every other fact is a number. */
+export const HR_SUMMARY_DATE_FACTS: readonly HrSummaryFactKey[] = ["period_start", "period_end"];
+
 /** Which inputs each kind takes, keyed so the compiler checks it against the generated union. */
 export const HR_REPORT_KIND_FIELDS: Record<HrReportKind, HrReportKindFields> = {
   "leave-register": {
