@@ -74,6 +74,7 @@ class TransportAccessTests(TransportAPITestCase):
             self.client.post(f"/api/v1/vehicle-maintenance/{row}:start", {}, format="json"),
             self.client.post(f"/api/v1/vehicle-maintenance/{row}:complete", {}, format="json"),
             self.client.post(f"/api/v1/vehicle-maintenance/{row}:cancel"),
+            self.client.post(f"/api/v1/vehicle-maintenance/{row}:correct-odometer"),
         )
 
         for response in (*(self.client.get(path) for path in READS), *writes):

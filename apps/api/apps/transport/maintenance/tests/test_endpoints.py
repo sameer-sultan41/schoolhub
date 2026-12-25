@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 import uuid
 from decimal import Decimal
+from functools import partial
 from unittest import mock
 
 from django.db import connection
@@ -34,7 +35,7 @@ from apps.transport.tests.factories import (
     enable_feature,
     grant,
 )
-from apps.transport.tests.route_base import ROUTES, VEHICLE_VIEW, RouteTestCase
+from apps.transport.tests.route_base import ROUTES, VEHICLE_VIEW, RouteTestCase, locked_tables
 from core.audit.models import AuditLog
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
@@ -88,6 +89,11 @@ class MaintenanceTestCase(RouteTestCase):
             headers={"Idempotency-Key": key or str(uuid.uuid4())},
         )
 
+    def correct(self, job: VehicleMaintenance, km: int):
+        return self.client.post(
+            f"{JOBS}/{job.pk}:correct-odometer", {"odometer_km": km}, format="json"
+        )
+
     def retire(self, vehicle: Vehicle):
         return self.client.post(f"/api/v1/vehicles/{vehicle.pk}:retire")
 
@@ -108,6 +114,7 @@ class MaintenanceJobTests(MaintenanceTestCase):
             (UPDATE, lambda: self.patch(self.job(), description="Brakes")),
             (UPDATE, lambda: self.start(self.job())),
             (UPDATE, lambda: self.complete(self.job())),
+            (UPDATE, lambda: self.correct(self.done(self.vehicle(), self.today, 9), 10)),
             (UPDATE, lambda: self.cancel(self.job())),
         )
 
@@ -461,6 +468,55 @@ class CompletionTests(MaintenanceTestCase):
             self.complete(self.job(vehicle=vehicle), odometer_km=6000, performed_on=between)
         )
 
+    def test_a_mistyped_reading_is_corrected_and_audited(self) -> None:
+        vehicle = self.vehicle()
+        self.done(vehicle, self.today - 10 * DAY, 5000)
+        wrong = self.done(vehicle, self.today - 5 * DAY, 60_000)
+        true = self.job(vehicle=vehicle)
+        self.assert_refused(self.complete(true, odometer_km=6500), "odometer_km")
+
+        body = self.assert_ok(self.correct(wrong, 6000))
+
+        self.assertEqual((body["odometer_km"], body["status"]), (6000, "completed"))
+        self.assert_ok(self.complete(true, odometer_km=6500))
+        with tenant_context(self.tenant.id):
+            entry = AuditLog.objects.get(action="correct_odometer", resource_id=wrong.pk)
+        self.assertEqual((entry.before["odometer_km"], entry.after["odometer_km"]), (60_000, 6000))
+
+    def test_a_correction_must_fit_the_days_around_it(self) -> None:
+        vehicle = self.vehicle()
+        self.done(vehicle, self.today - 10 * DAY, 5000)
+        job = self.done(vehicle, self.today - 5 * DAY, 6000)
+        # Nothing says which of two jobs on one day came first.
+        self.done(vehicle, self.today - 5 * DAY, 6050)
+        self.done(vehicle, self.today, 7000)
+
+        for km in (4999, 7001):
+            with self.subTest(km=km):
+                self.assert_refused(self.correct(job, km), "odometer_km")
+        self.assert_ok(self.correct(job, 6040))
+
+    def test_only_completed_work_is_corrected_and_its_expense_stays(self) -> None:
+        for job in (self.job(), self.job(status=MaintenanceStatus.CANCELED)):
+            with self.subTest(status=job.status):
+                self.assert_refused(self.correct(job, 5000), "status")
+        done = self.job()
+        before = self.assert_ok(self.complete(done, odometer_km=9, **self.costed()))
+
+        after = self.assert_ok(self.correct(done, 9000))
+
+        changed = {key for key in before if before[key] != after[key]}
+        self.assertEqual(changed, {"odometer_km", "updated_at"})
+        self.assertEqual(len(self.expenses()), 1)
+
+    def test_a_correction_locks_the_vehicle(self) -> None:
+        job = self.done(self.vehicle(), self.today, 5000)
+
+        with CaptureQueriesContext(connection) as captured:
+            self.assert_ok(self.correct(job, 5100))
+
+        self.assertEqual(locked_tables(captured)[:1], ["vehicles"])
+
     def test_days_off_the_road(self) -> None:
         job = self.job()
         first, last = self.today - 4 * DAY, self.today - 2 * DAY
@@ -534,7 +590,8 @@ class MaintenanceScopeTests(MaintenanceTestCase):
 
         self.assertCountEqual(self.listed(JOBS), [str(own.pk), str(shared.pk)])
         self.assertEqual(self.start(own).status_code, status.HTTP_200_OK)
-        for write in (self.start, self.complete, self.cancel):
+        correct = partial(self.correct, km=5)
+        for write in (self.start, self.complete, self.cancel, correct):
             self.assertEqual(write(shared).status_code, status.HTTP_403_FORBIDDEN)
             self.assertEqual(write(hidden).status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(self.create(shared.vehicle).status_code, status.HTTP_403_FORBIDDEN)
@@ -552,6 +609,7 @@ class MaintenanceScopeTests(MaintenanceTestCase):
             self.start(foreign),
             self.complete(foreign),
             self.cancel(foreign),
+            self.correct(foreign, 5),
         ):
             self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertEqual(self.listed(JOBS), [])
