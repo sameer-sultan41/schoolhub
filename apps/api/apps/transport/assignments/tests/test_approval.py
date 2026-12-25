@@ -104,6 +104,16 @@ class ApprovalTests(AssignmentTestCase):
         self.assertEqual(self.act(ride, "approve").status_code, 422)
         self.assertEqual(self.act(ride, "reject").status_code, 200)
 
+    def test_a_request_left_past_the_sessions_last_day_can_only_be_rejected(self) -> None:
+        ride = self.request_ride()
+        with tenant_context(self.tenant.id):
+            AcademicSession.objects.filter(pk=self.session.pk).update(end_date=self.today - DAY)
+        self.sign_in(VIEW, APPROVE)
+
+        self.assert_refused(self.act(ride, "approve"), 422, "start_date")
+        self.assertEqual(self.reload(ride).status, AssignmentStatus.PENDING)
+        self.assertEqual(self.act(ride, "reject").status_code, 200)
+
     def test_rejected_frees_the_seat(self) -> None:
         self.full_line(capacity=1)
         ride = self.request_ride()
