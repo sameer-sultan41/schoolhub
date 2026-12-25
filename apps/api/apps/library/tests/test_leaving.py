@@ -7,6 +7,7 @@ only through the exit-hook registries. These tests use the library's real regist
 from __future__ import annotations
 
 import datetime
+import re
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -317,7 +318,8 @@ class GraduationTests(PromotionTestCase):
                 batch_id=batch_id, tenant_id=self.tenant.id, actor_id=self.user.pk
             )
         self.assertEqual(report["graduated"], [{"student_id": str(student.pk)}], report)
-        return member, [q["sql"] for q in captured if "FOR UPDATE" in q["sql"]]
+        locks = [q["sql"] for q in captured if re.search(r"FOR (NO KEY )?UPDATE", q["sql"])]
+        return member, locks
 
     def test_graduation_suspends_member(self) -> None:
         member, _ = self.graduate()

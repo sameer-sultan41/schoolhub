@@ -44,7 +44,7 @@ def end_on_exit(*, student_id: uuid.UUID, actor_id: uuid.UUID) -> None:
     if not route_ids:
         return
     # Not `lock_route`: whoever withdraws a student needs no reach over the route.
-    list(Route.objects.select_for_update().filter(pk__in=route_ids).order_by("pk"))
+    list(Route.objects.select_for_update(no_key=True).filter(pk__in=route_ids).order_by("pk"))
     for ride in unfinished.select_for_update(of=("self",)).order_by("pk"):
         if ride.status == AssignmentStatus.PENDING:
             reject_request(ride, note=LEFT, actor_id=actor_id)
