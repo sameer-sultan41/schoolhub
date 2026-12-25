@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { isOutcomeUnknown } from "@/features/inventory/shared/is-outcome-unknown";
+import { isOutcomeUnknown } from "@/features/inventory/shared/outcome-unknown";
 import { Services, type PurchaseInvoiceInput, type PurchaseInvoiceRecord } from "@/services";
 
 export interface CreatedInvoice {

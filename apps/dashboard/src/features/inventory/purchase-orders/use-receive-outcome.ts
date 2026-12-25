@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { isOutcomeUnknown } from "@/features/inventory/shared/is-outcome-unknown";
+import { isOutcomeUnknown } from "@/features/inventory/shared/outcome-unknown";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { queryKeys } from "@/lib/query-client";
 import { ApiError, Services } from "@/services";

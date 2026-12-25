@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
-import { isOutcomeUnknown } from "@/features/inventory/shared/is-outcome-unknown";
+import { isOutcomeUnknown } from "@/features/inventory/shared/outcome-unknown";
 import { useFreshForm } from "@/features/inventory/shared/use-fresh-form";
 import { useExpenseCategories } from "@/features/inventory/shared/use-expense-categories";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
