@@ -15,6 +15,12 @@ const CHAIN_STATUS: Record<CertificateDocumentStatus, LeaveStatus> = {
   cancelled: "cancelled",
 };
 
+/** A step the document's end closed reads as not reached, without the date and the note, in
+ * English, that the server wrote on it. */
+function asShown(step: CertificateApprovalStep): CertificateApprovalStep {
+  return step.is_closed ? { ...step, decision: "pending", decided_at: null, note: "" } : step;
+}
+
 export interface DocumentChainProps {
   steps: readonly CertificateApprovalStep[];
   status: CertificateDocumentStatus;
@@ -26,7 +32,7 @@ export function DocumentChain({ steps, status }: DocumentChainProps) {
 
   return (
     <ApprovalSteps
-      steps={steps}
+      steps={steps.map(asShown)}
       requestStatus={CHAIN_STATUS[status]}
       labels={{
         title: t("title"),
