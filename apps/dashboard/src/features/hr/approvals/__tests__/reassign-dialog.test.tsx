@@ -3,8 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
 import { ApiError } from "@schoolhub/api-client";
-import { NEW_ASSIGNEE_USER_ID, queuedLeaveRecord, STAFF_LEAVE_ID } from "@/test-fixtures/hr-leave";
-import { renderWithProviders } from "@/test-utils";
+import { STAFF_LEAVE_QUERY_MODULE } from "@/services/modules/staff-leave-requests/staff-leave-requests-constant";
+import {
+  NEW_ASSIGNEE_USER_ID,
+  queuedLeaveRecord,
+  SECOND_STAFF_LEAVE_ID,
+  secondStepLeaveRecord,
+  STAFF_LEAVE_ID,
+} from "@/test-fixtures/hr-leave";
+import { renderWithClient, renderWithProviders } from "@/test-utils";
 
 import { ReassignDialog } from "../reassign-dialog";
 import { reassign, searchAccounts } from "./approvals-test-support";
@@ -65,6 +72,7 @@ describe("ReassignDialog", () => {
 
     await waitFor(() => {
       expect(reassign).toHaveBeenCalledWith(STAFF_LEAVE_ID, {
+        level: 1,
         assigneeUserId: NEW_ASSIGNEE_USER_ID,
         reason: "Manager has left",
       });
@@ -95,6 +103,41 @@ describe("ReassignDialog", () => {
     expect(screen.queryByRole("button", { name: /Omar Raza/ })).not.toBeInTheDocument();
   });
 
+  it("sends the row's step level, and reloads the queue on a 409", async () => {
+    const moved = "This request has moved to step 3; reload it.";
+    reassign.mockRejectedValue(
+      new ApiError({
+        code: "conflict",
+        message: moved,
+        status: 409,
+        url: `/staff-leave-requests/${SECOND_STAFF_LEAVE_ID}:reassign`,
+        details: [],
+      }),
+    );
+    const onOpenChange = jest.fn();
+    const { queryClient } = renderWithClient(
+      <ReassignDialog open onOpenChange={onOpenChange} request={secondStepLeaveRecord()} />,
+    );
+    const invalidate = jest.spyOn(queryClient, "invalidateQueries");
+    const user = userEvent.setup();
+    const dialog = screen.getByRole("dialog");
+
+    await user.click(within(dialog).getByRole("button", { name: "Choose a person" }));
+    await user.click(await screen.findByRole("button", { name: /Omar Raza/ }));
+    await user.type(within(dialog).getByRole("textbox", { name: "Reason" }), "Cover");
+    await user.click(within(dialog).getByRole("button", { name: "Reassign" }));
+
+    await waitFor(() => {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: [STAFF_LEAVE_QUERY_MODULE] });
+    });
+    expect(reassign).toHaveBeenCalledWith(SECOND_STAFF_LEAVE_ID, {
+      level: 2,
+      assigneeUserId: NEW_ASSIGNEE_USER_ID,
+      reason: "Cover",
+    });
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
   it("shows the server's refusal of an assignee under the picker", async () => {
     const refusal = "You cannot reassign your own leave request.";
     reassign.mockRejectedValue(
@@ -106,7 +149,13 @@ describe("ReassignDialog", () => {
         details: [{ field: "assignee_user_id", issue: refusal }],
       }),
     );
-    const { user, onOpenChange, dialog } = renderDialog();
+    const onOpenChange = jest.fn();
+    const { queryClient } = renderWithClient(
+      <ReassignDialog open onOpenChange={onOpenChange} request={request} />,
+    );
+    const invalidate = jest.spyOn(queryClient, "invalidateQueries");
+    const user = userEvent.setup();
+    const dialog = screen.getByRole("dialog");
 
     await user.click(within(dialog).getByRole("button", { name: "Choose a person" }));
     await user.click(await screen.findByRole("button", { name: /Omar Raza/ }));
@@ -115,5 +164,7 @@ describe("ReassignDialog", () => {
 
     expect(await within(dialog).findByText(refusal)).toBeInTheDocument();
     expect(onOpenChange).not.toHaveBeenCalled();
+    // A refusal of the assignee is not a stale step: the queue is not reloaded.
+    expect(invalidate).not.toHaveBeenCalled();
   });
 });

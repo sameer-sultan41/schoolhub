@@ -127,6 +127,32 @@ export function secondQueuedLeaveRecord(
   });
 }
 
+/** Bilal's request once its manager approved step 1: it waits at step 2 of 2. */
+export function secondStepLeaveRecord(
+  overrides: Partial<StaffLeaveRequestRecord> = {},
+): StaffLeaveRequestRecord {
+  return secondQueuedLeaveRecord({
+    current_approval_level: 2,
+    approvals: [
+      staffStep({
+        id: "77777777-aaaa-4bbb-8ccc-000000000103",
+        approver_id: MANAGER_USER_ID,
+        approver_name: "Imran Siddiqui",
+        decision: "approved",
+        decided_at: "2026-12-11T09:00:00Z",
+      }),
+      staffStep({
+        id: "77777777-aaaa-4bbb-8ccc-000000000104",
+        level: 2,
+        step_kind: "any",
+        assignee_user_id: null,
+        assignee_name: null,
+      }),
+    ],
+    ...overrides,
+  });
+}
+
 /** A bulk item's outcome. */
 export function bulkOutcome(
   overrides: Partial<StaffLeaveBulkOutcomeRecord> = {},

@@ -4,7 +4,7 @@ import { uuid } from "@/data/factories";
 import { fail, harnessError, ok, pagedList } from "../envelope";
 import { pageOf } from "../list";
 import type { MockModule } from "../router";
-import { colonAction, fieldError, NOT_BLANK, REQUIRED } from "./attendance-mock-utils";
+import { colonAction, fieldError, NOT_BLANK, REQUIRED, stepLevel } from "./attendance-mock-utils";
 import { refusal } from "./attendance-register";
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -26,6 +26,7 @@ export const STAFF_LEAVE_MESSAGES = {
   inactiveAssignee: "Choose an active staff member of this school.",
   noPendingStep: "This request has no pending approval step.",
   decided: (status: string) => `This request was already ${status}.`,
+  moved: (level: number) => `This request has moved to step ${level}; reload it.`,
 } as const;
 
 /** One staff member who can sign in, as the `/staff` search answers them. */
@@ -157,11 +158,20 @@ function text(body: Record<string, unknown>, field: string): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 }
 
+/** The refusal `assert_step_level` answers when the request moved past the level the user saw. */
+function staleLevel(row: StaffLeaveRequestRecord, level: number): string | null {
+  return row.current_approval_level === level
+    ? null
+    : STAFF_LEAVE_MESSAGES.moved(row.current_approval_level);
+}
+
 /**
  * `/staff-leave-requests` for the approvals queue: the list (`status`, `awaiting_me`, page-numbered),
  * a detail read without `coverage_risk` (flag off), `:approve`/`:reject` under the step rule,
  * `:bulk-approve` with an outcome per item in `staff_id` order, and HR's `:reassign` and
- * `:decide-as-admin`, each refusing in the service's order with its sentences (L5). `/staff`
+ * `:decide-as-admin`, each refusing in the service's order with its sentences (L5). Every decision
+ * names the step `level` the user saw (`items[].level` in bulk); a request that moved on is a 409,
+ * or a `refused` item. `/staff`
  * answers the reassignment picker's search. Whether the server agrees is the Django suite's job.
  */
 export function hrApprovalsModule(store: HrApprovalsStore): MockModule {
@@ -183,17 +193,28 @@ export function hrApprovalsModule(store: HrApprovalsStore): MockModule {
     });
 
     api.post("/staff-leave-requests:bulk-approve", (request) => {
-      const body = (request.json() as { ids?: string[]; note?: string } | null) ?? {};
-      if (!body.ids?.length) return fieldError("ids", REQUIRED);
+      const body =
+        (request.json() as { items?: { id?: string; level?: unknown }[]; note?: string } | null) ??
+        {};
+      if (!body.items?.length) return fieldError("items", REQUIRED);
+      if (body.items.some((item) => stepLevel(item.level) === null)) {
+        return fieldError("items", REQUIRED);
+      }
       const note = text(body, "note");
-      const rows = body.ids.map((id) => ({ id, row: store.request(id) }));
+      const rows = body.items.map((item) => ({
+        id: item.id ?? "",
+        level: stepLevel(item.level) ?? 0,
+        row: store.request(item.id ?? ""),
+      }));
       rows.sort((a, b) => (a.row?.staff_id ?? "").localeCompare(b.row?.staff_id ?? ""));
-      const results = rows.map(({ id, row }) => {
+      const results = rows.map(({ id, level, row }) => {
         if (!row) return { id, outcome: "not_found", code: "not_found", message: "Not found." };
         if (row.status !== "pending") {
           const message = STAFF_LEAVE_MESSAGES.decided(row.status);
           return { id, outcome: "refused", code: "conflict", message };
         }
+        const stale = staleLevel(row, level);
+        if (stale) return { id, outcome: "refused", code: "conflict", message: stale };
         const refused = store.refusalFor(row);
         if (refused)
           return { id, outcome: "refused", code: "domain_rule_violation", message: refused };
@@ -208,9 +229,13 @@ export function hrApprovalsModule(store: HrApprovalsStore): MockModule {
       const row = store.request(id);
       if (!row) return fail(404, "Not found.");
       const body = (request.json() as Record<string, unknown> | null) ?? {};
+      const level = stepLevel(body["level"]);
 
       if (action === "approve" || action === "reject") {
+        if (level === null) return fieldError("level", REQUIRED);
         if (row.status !== "pending") return fail(409, STAFF_LEAVE_MESSAGES.decided(row.status));
+        const stale = staleLevel(row, level);
+        if (stale) return fail(409, stale);
         const refused = store.refusalFor(row);
         if (refused) return refusal("approver_id", refused);
         store.decide(row, action === "approve", text(body, "note"));
@@ -223,8 +248,12 @@ export function hrApprovalsModule(store: HrApprovalsStore): MockModule {
         }
         const reasonField = action === "reassign" ? "reason" : "note";
         const reason = text(body, reasonField);
+        // Reports the first missing field only; the API returns every field error at once.
         if (!reason) return fieldError(reasonField, reasonField in body ? NOT_BLANK : REQUIRED);
+        if (level === null) return fieldError("level", REQUIRED);
         if (row.status !== "pending") return fail(409, STAFF_LEAVE_MESSAGES.decided(row.status));
+        const stale = staleLevel(row, level);
+        if (stale) return fail(409, stale);
         // The service checks the subject; this stub's requests are filed by their subject.
         if (action === "reassign" && row.submitted_by === store.user.id) {
           return refusal("assignee_user_id", STAFF_LEAVE_MESSAGES.ownReassign);
