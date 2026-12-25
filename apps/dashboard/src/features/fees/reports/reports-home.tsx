@@ -8,9 +8,11 @@ import { CalendarX, UserSearch } from "lucide-react";
 import { Toolbar, ToolbarHeading } from "@/app/(app)/shell/toolbar";
 import { LoadErrorCard } from "@/components/load-error-card";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { useSchoolTimeZone } from "@/hooks/use-school-time-zone";
 import { foldUnknownFieldErrors, NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
 import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
+import { todayInZone } from "@/lib/school-day";
 import { Services } from "@/services";
 import {
   FINANCE_REPORT_RESOURCE,
@@ -34,13 +36,37 @@ import { useReportReferences } from "./use-report-references";
  * `group_by=cashier` is §6's per-cashier register. Up to 1000 rows come back as a table; a
  * larger report is refused with `meta.row_limit`, which this shows as an offer to export rather
  * than an error. Export (CSV, XLSX, PDF) needs `fees.report.export` and is hidden without it.
- * The section is gated on `fees.report.view`.
+ * The section is gated on `fees.report.view`. Nothing runs until the school's date is known.
  */
 export function ReportsHome() {
   const t = useTranslations("fees");
+  const { timeZone, isLoading } = useSchoolTimeZone();
+
+  return (
+    <>
+      <Toolbar>
+        <ToolbarHeading title={t("reports.title")} description={t("reports.summary")} />
+      </Toolbar>
+      {isLoading ? <ReportLoading /> : <FinanceReport today={todayInZone(timeZone)} />}
+    </>
+  );
+}
+
+function ReportLoading() {
+  const t = useTranslations("fees");
+  return (
+    <div role="status" aria-busy="true">
+      <span className="sr-only">{t("reports.loading")}</span>
+      <Skeleton className="h-96 w-full" />
+    </div>
+  );
+}
+
+function FinanceReport({ today }: { today: string }) {
+  const t = useTranslations("fees");
   const tErrors = useTranslations("errors");
   const { data: user } = useCurrentUser();
-  const form = useReportForm();
+  const form = useReportForm(today);
   const references = useReportReferences();
   const { query } = form;
 
@@ -92,14 +118,7 @@ export function ReportsHome() {
         />
       );
     }
-    if (report.data === undefined) {
-      return (
-        <div role="status" aria-busy="true">
-          <span className="sr-only">{t("reports.loading")}</span>
-          <Skeleton className="h-96 w-full" />
-        </div>
-      );
-    }
+    if (report.data === undefined) return <ReportLoading />;
     return (
       <ReportTable
         report={report.data}
@@ -113,22 +132,17 @@ export function ReportsHome() {
   }
 
   return (
-    <>
-      <Toolbar>
-        <ToolbarHeading title={t("reports.title")} description={t("reports.summary")} />
-      </Toolbar>
-      <div className="space-y-4">
-        <ReportForm
-          values={form.values}
-          fields={form.fields}
-          campuses={references.campuses}
-          sessions={references.sessions}
-          classes={references.classes}
-          canPickStudent={references.canReadStudents}
-          onChange={form.setFilters}
-        />
-        {results()}
-      </div>
-    </>
+    <div className="space-y-4">
+      <ReportForm
+        values={form.values}
+        fields={form.fields}
+        campuses={references.campuses}
+        sessions={references.sessions}
+        classes={references.classes}
+        canPickStudent={references.canReadStudents}
+        onChange={form.setFilters}
+      />
+      {results()}
+    </div>
   );
 }

@@ -108,6 +108,24 @@ class SummaryEndpointTests(ReportSummaryTestCase):
         self.assertEqual(row.feature_key, ai.FEATURE_KEY)
         self.assertTrue(row.input_ref.startswith("sha256:"))
 
+    def test_ai_summary_total_equals_report_total_near_midnight(self) -> None:
+        """Both read the school's day: the second payment is on the 16th in Karachi, and
+        still on the 15th in UTC."""
+        invoice = self._invoice(due=datetime.date(2026, 9, 10))
+        for day, amount in ((15, "100.00"), (16, "250.00")):
+            self._pay_in_karachi(invoice, Decimal(amount), at=datetime.datetime(2026, 9, day, 2))
+        period = {"date_from": "2026-09-15", "date_to": "2026-09-15"}
+        fake_provider.script(ok_result("Collections totalled {{fact:total_collected}}."))
+
+        facts = self.summarize(**period).json()["data"]["facts"]
+        report = self.client.get(
+            "/api/v1/reports/finance-summary", {"kind": "collection", **period}
+        ).json()["data"]
+
+        self.assertEqual([(row["day"], row["total"]) for row in report], [("2026-09-15", "100.00")])
+        self.assertTrue(facts["total_collected"].endswith(" 100.00"), facts)
+        self.assertTrue(facts["row_1_total"].endswith(" 100.00"), facts)
+
     def test_placeholders_are_substituted_from_facts(self) -> None:
         self.paid_invoice("750.00")
         fake_provider.script(

@@ -29,6 +29,7 @@ import uuid
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from django.db.models import (
     Case,
@@ -250,10 +251,15 @@ def _as_dicts(rows) -> list[dict]:
 
 
 def _confirmed_in_period(
-    queryset: QuerySet[Payment], *, date_from: datetime.date, date_to: datetime.date
+    queryset: QuerySet[Payment],
+    *,
+    date_from: datetime.date,
+    date_to: datetime.date,
+    tz: ZoneInfo,
 ) -> QuerySet[Payment]:
-    return queryset.filter(
-        status=PaymentStatus.CONFIRMED, paid_at__date__gte=date_from, paid_at__date__lte=date_to
+    """Confirmed payments whose day in ``tz``, the school's zone, is in the period."""
+    return queryset.annotate(paid_on=TruncDate("paid_at", tzinfo=tz)).filter(
+        status=PaymentStatus.CONFIRMED, paid_on__gte=date_from, paid_on__lte=date_to
     )
 
 
@@ -262,10 +268,11 @@ def collection_report(
     *,
     date_from: datetime.date,
     date_to: datetime.date,
+    tz: ZoneInfo,
     group_by: str = "day",
     limit: int | None = None,
 ) -> list[dict]:
-    """§13.1 — what was collected, by day, method or cashier.
+    """§13.1 — what was collected, by day, method or cashier. Days are days in ``tz``.
 
     Only **confirmed** payments. A pending gateway payment in a collection
     report is money the school has not got, and an accountant reconciling
@@ -276,7 +283,7 @@ def collection_report(
     django-stubs types each one distinctly — reassigning would be a type error
     for a real reason, since the three shapes genuinely differ.
     """
-    base = _confirmed_in_period(queryset, date_from=date_from, date_to=date_to)
+    base = _confirmed_in_period(queryset, date_from=date_from, date_to=date_to, tz=tz)
 
     # The two annotations are written out per branch rather than spread from a
     # shared dict: a `**kwargs` spread hides the annotation names from
@@ -301,7 +308,7 @@ def collection_report(
         )
     return _as_dicts(
         _capped(
-            base.annotate(day=TruncDate("paid_at"))
+            base.annotate(day=TruncDate("paid_at", tzinfo=tz))
             .values("day")
             .annotate(total=Coalesce(Sum("amount"), _ZERO), count=Count("id"))
             .order_by("day"),
@@ -401,10 +408,14 @@ def aging_totals(
 
 
 def collection_totals(
-    queryset: QuerySet[Payment], *, date_from: datetime.date, date_to: datetime.date
+    queryset: QuerySet[Payment],
+    *,
+    date_from: datetime.date,
+    date_to: datetime.date,
+    tz: ZoneInfo,
 ) -> dict[str, Any]:
     """§13.1's grand total and payment count, with `collection_report`'s filter."""
-    return _confirmed_in_period(queryset, date_from=date_from, date_to=date_to).aggregate(
+    return _confirmed_in_period(queryset, date_from=date_from, date_to=date_to, tz=tz).aggregate(
         total=Coalesce(Sum("amount"), _ZERO), count=Count("id")
     )
 

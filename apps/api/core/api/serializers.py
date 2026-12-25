@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 from django.db import models
 from rest_framework import serializers
 
-from core.rbac.models import User
+from core.rbac.names import user_names
 
 if TYPE_CHECKING:
     import uuid
@@ -35,17 +35,11 @@ def _load_user_names(context: dict, user_ids: Iterable[uuid.UUID | None]) -> dic
     """Names for every id not loaded yet, in one query, kept in the root's context.
 
     An unknown id maps to None and is not asked for again. So does a nameless
-    user: `get_full_name` would fall back to their email, which a co-guardian or
-    a parent must not see.
+    user, whose email a co-guardian or a parent must not see (`user_names`).
     """
     names = context.setdefault(USER_NAMES_CONTEXT_KEY, {})
     missing = {user_id for user_id in user_ids if user_id is not None and user_id not in names}
-    if missing:
-        users = User.objects.filter(pk__in=missing).only("id", "first_name", "last_name")
-        names.update(
-            {user.pk: f"{user.first_name} {user.last_name}".strip() or None for user in users}
-        )
-        names.update({user_id: None for user_id in missing if user_id not in names})
+    names.update(user_names(missing))
     return names
 
 

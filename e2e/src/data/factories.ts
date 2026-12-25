@@ -491,6 +491,7 @@ export const FEES_LEDGER_JOURNAL_PERMISSIONS: PermissionKey[] = [
 export const FEES_REPORTS_ACCOUNTANT_PERMISSIONS: PermissionKey[] = [
   "fees.report.view",
   "fees.report.export",
+  "school.settings.view",
   "school.campus.view",
   "school.academic-session.view",
   "school.class.view",
@@ -500,6 +501,7 @@ export const FEES_REPORTS_ACCOUNTANT_PERMISSIONS: PermissionKey[] = [
 /** The seeded `principal` reads the reports (`REPORT_VIEWERS`) and cannot export them. */
 export const FEES_REPORTS_PRINCIPAL_PERMISSIONS: PermissionKey[] = [
   "fees.report.view",
+  "school.settings.view",
   "school.campus.view",
   "school.academic-session.view",
   "school.class.view",

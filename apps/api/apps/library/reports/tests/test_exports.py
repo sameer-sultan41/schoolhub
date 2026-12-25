@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import csv
-import datetime
 import io
 import uuid
 
@@ -27,10 +26,6 @@ from apps.library.tests.factories import (
     UserFactory,
     authenticate,
     grant,
-    make_campus,
-    make_category,
-    make_copy,
-    make_fine,
     make_title,
 )
 from core.api.pagination import PageNumberPagination
@@ -63,26 +58,7 @@ class ReportExportTestCase(ReportTestCase):
 class ReportExportRowTests(ReportExportTestCase):
     def setUp(self) -> None:
         super().setUp()
-        self.here, self.there = make_campus(self.tenant), make_campus(self.tenant)
-        self.category = make_category(self.tenant)
-        for campus, category in ((self.here, self.category), (self.there, None)):
-            title = make_title(self.tenant, book_category=category)
-            member = self.member_in(self.make_class(), campus=campus)
-            self.returned_loan(member, make_copy(title, campus=campus))
-            make_fine(self.overdue_loan(title, days_late=9, member=member, campus=campus))
-            self.closed_audit(campus=campus, book_category=category)
-
-    def add_rows(self, count: int) -> None:
-        """That many more rows in every report, all of `self.category`; at most 27."""
-        member = self.member_in(self.make_class())
-        for number in range(count):
-            # A month each, from January 2024, because circulation has a row per month.
-            issued_on = datetime.date(2024 + number // 12, number % 12 + 1, 10)
-            closed_at = datetime.datetime.combine(issued_on, datetime.time(9), tzinfo=datetime.UTC)
-            title = make_title(self.tenant, book_category=self.category)
-            self.returned_loan(member, make_copy(title), issued_on=issued_on, returned_on=issued_on)
-            self.overdue_loan(title, days_late=number + 1, member=member)
-            self.closed_audit(book_category=self.category, closed_at=closed_at)
+        self.add_rows_of_two_campuses()
 
     def test_file_holds_the_rows_the_report_shows(self) -> None:
         self.allow(*VIEW_KEYS, *EXPORT_KEYS)

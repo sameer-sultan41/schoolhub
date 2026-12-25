@@ -12161,6 +12161,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the reports you can run
+         * @description Every report whose modules are on and whose source keys the caller holds.
+         */
+        get: operations["reports_catalog_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one report's definition
+         * @description The report's filters, columns, formats and periods.
+         */
+        get: operations["reports_catalog_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{key}/filter-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the choices of a report's reference filter
+         * @description The first choices the caller reaches under the report's view key, by search.
+         */
+        get: operations["reports_catalog_filter_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{key}:run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a report
+         * @description The report's rows for the caller's own access, at most 1,000 of them.
+         */
+        post: operations["reports_catalog_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/admissions-application-register": {
         parameters: {
             query?: never;
@@ -27314,10 +27394,152 @@ export interface components {
             published: number;
             published_ids: string[];
         };
+        ReportChart: {
+            kind: components["schemas"]["ReportChartKindEnum"];
+            x: components["schemas"]["ReportColumnKeyEnum"];
+            series: components["schemas"]["ReportColumnKeyEnum"][];
+        };
+        /**
+         * @description * `bar` - bar
+         *     * `line` - line
+         * @enum {string}
+         */
+        ReportChartKindEnum: "bar" | "line";
+        ReportColumn: {
+            key: components["schemas"]["ReportColumnKeyEnum"];
+            kind: components["schemas"]["ReportColumnKindEnum"];
+        };
+        /** @enum {string} */
+        ReportColumnKeyEnum: "accession_no" | "account_type" | "actual" | "admission_number" | "ageing_bucket" | "amount" | "approved_by" | "authors" | "balance" | "book_category_name" | "book_title" | "bucket_0_30" | "bucket_31_60" | "bucket_61_90" | "bucket_90_plus" | "budgeted" | "campus_name" | "category_code" | "category_name" | "class_name" | "closed_on" | "code" | "copies_held" | "count" | "day" | "days_late" | "description" | "due_on" | "expected" | "expense_date" | "expense_no" | "first_name" | "grant_type" | "granted_at" | "invoice_count" | "issued_on" | "issues" | "last_name" | "loss_rate" | "lost" | "marked_lost" | "marked_withdrawn" | "member_name" | "member_no" | "member_type" | "method" | "missing" | "month" | "name" | "net" | "not_yet_due" | "pending_fines" | "period_end" | "period_start" | "received_by" | "renewals_of_issued_loans" | "returns" | "scanned" | "status" | "tax_amount" | "title" | "total" | "total_credit" | "total_debit" | "total_outstanding" | "utilisation_percent" | "value" | "value_type" | "variance" | "vendor_name";
+        /**
+         * @description * `text` - text
+         *     * `date` - date
+         *     * `datetime` - datetime
+         *     * `integer` - integer
+         *     * `decimal` - decimal
+         *     * `money` - money
+         *     * `percent` - percent
+         *     * `enum` - enum
+         *     * `user` - user
+         * @enum {string}
+         */
+        ReportColumnKindEnum: "text" | "date" | "datetime" | "integer" | "decimal" | "money" | "percent" | "enum" | "user";
+        ReportComparison: {
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string;
+            rows: {
+                [key: string]: unknown;
+            }[];
+            totals: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * @description * `previous_period` - previous_period
+         *     * `previous_year` - previous_year
+         * @enum {string}
+         */
+        ReportComparisonEnum: "previous_period" | "previous_year";
+        ReportConfig: {
+            /** @description Values by filter name; null is the same as not sent. */
+            filters?: {
+                [key: string]: string | null;
+            };
+            period?: components["schemas"]["ReportPeriod"] | null;
+            compare?: components["schemas"]["ReportComparisonEnum"] | null;
+        };
+        /** @description A report's filters, columns, formats and periods. */
+        ReportDefinition: {
+            key: components["schemas"]["ReportKeyEnum"];
+            title: string;
+            description: string;
+            period: components["schemas"]["ReportPeriodKindEnum"];
+            /** @description The longest date range, in days. */
+            max_days: number;
+            filters: components["schemas"]["ReportFilter"][];
+            columns: components["schemas"]["ReportColumn"][];
+            formats: components["schemas"]["FormatEnum"][];
+            chart: components["schemas"]["ReportChart"] | null;
+            /** @description Pairs the rows of two compared periods; null when it cannot compare. */
+            compare_on: components["schemas"]["ReportColumnKeyEnum"] | null;
+            /** @description The source module's keys that running it needs. */
+            readonly required_permissions: string[];
+            readonly can_export: boolean;
+        };
         /** @description A report with no filters. */
         ReportExport: {
             /** @default csv */
             format: components["schemas"]["FormatEnum"];
+        };
+        /** @description The choices of a ``reference`` filter come from `/reports/{key}/filter-options`. */
+        ReportFilter: {
+            name: string;
+            kind: components["schemas"]["ReportFilterKindEnum"];
+            required: boolean;
+            choices: string[];
+        };
+        /**
+         * @description * `reference` - reference
+         *     * `enum` - enum
+         *     * `date` - date
+         *     * `decimal` - decimal
+         * @enum {string}
+         */
+        ReportFilterKindEnum: "reference" | "enum" | "date" | "decimal";
+        /** @enum {string} */
+        ReportKeyEnum: "fees.budget-variance" | "fees.collection-by-cashier" | "fees.collection-by-day" | "fees.collection-by-method" | "fees.expense-register" | "fees.grant-register" | "fees.income-vs-expense" | "fees.outstanding-aging" | "fees.trial-balance" | "library.circulation" | "library.overdue" | "library.stock-audit" | "library.utilization";
+        ReportOption: {
+            id: string;
+            label: string;
+        };
+        /** @description ``custom`` takes ``start_date`` and ``end_date``, or ``date`` for an as-of report. */
+        ReportPeriod: {
+            name: components["schemas"]["ReportPeriodNameEnum"];
+            /** Format: date */
+            start_date?: string;
+            /** Format: date */
+            end_date?: string;
+            /** Format: date */
+            date?: string;
+        };
+        /**
+         * @description * `range` - range
+         *     * `as_of` - as_of
+         *     * `none` - none
+         * @enum {string}
+         */
+        ReportPeriodKindEnum: "range" | "as_of" | "none";
+        /**
+         * @description * `today` - today
+         *     * `yesterday` - yesterday
+         *     * `last_7_days` - last_7_days
+         *     * `last_30_days` - last_30_days
+         *     * `this_month` - this_month
+         *     * `last_month` - last_month
+         *     * `this_term` - this_term
+         *     * `last_term` - last_term
+         *     * `this_session` - this_session
+         *     * `custom` - custom
+         * @enum {string}
+         */
+        ReportPeriodNameEnum: "today" | "yesterday" | "last_7_days" | "last_30_days" | "this_month" | "last_month" | "this_term" | "last_term" | "this_session" | "custom";
+        /** @description Each row is keyed by column key. Totals are null when the run was ``truncated``. */
+        ReportRun: {
+            columns: components["schemas"]["ReportColumn"][];
+            rows: {
+                [key: string]: unknown;
+            }[];
+            totals: {
+                [key: string]: unknown;
+            } | null;
+            /** @description What was applied, with the resolved dates of the period. */
+            filters: {
+                [key: string]: unknown;
+            };
+            comparison: components["schemas"]["ReportComparison"] | null;
+            truncated: boolean;
         };
         /** @description ⚿ `POST /refunds` — §7.3 step one. */
         RequestRefund: {
@@ -47904,6 +48126,95 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    reports_catalog_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDefinition"][];
+                };
+            };
+        };
+    };
+    reports_catalog_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDefinition"];
+                };
+            };
+        };
+    };
+    reports_catalog_filter_options: {
+        parameters: {
+            query: {
+                filter: string;
+                search?: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOption"][];
+                };
+            };
+        };
+    };
+    reports_catalog_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportConfig"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRun"];
+                };
             };
         };
     };

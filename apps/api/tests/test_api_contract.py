@@ -69,6 +69,7 @@ CLIENT_KNOWN_SERVER_CODES = {
     "upload_limit_reached",
     "upload_missing",
     "finance_disabled",
+    "no_matching_term",
 }
 
 
@@ -195,6 +196,7 @@ class ErrorCodeContractTests(APITestCase):
             NoLiveSubscription,
         )
         from apps.platform_admin.usage.limits import LimitBelowUsage
+        from apps.reporting_analytics.catalog.periods import NoMatchingTerm
         from core.ai.exceptions import AIQuotaExceeded, AIUnavailable
         from core.api.exceptions import (
             Conflict,
@@ -273,6 +275,8 @@ class ErrorCodeContractTests(APITestCase):
             UploadMissing.default_code,
             # Another module's expense, for a school with finance switched off.
             FinanceDisabled.default_code,
+            # A report over a term or session the school's calendar does not have.
+            NoMatchingTerm.default_code,
         }
         self.assertEqual(
             emitted - CLIENT_KNOWN_SERVER_CODES,
