@@ -8,6 +8,18 @@ import { Paths } from "@/config/paths";
  */
 export const CERTIFICATES_SECTIONS = [
   {
+    href: Paths.CERTIFICATES_DOCUMENTS,
+    labelKey: "nav.documents",
+    menuTitle: "Documents",
+    permission: "certificates.document.view",
+  },
+  {
+    href: Paths.CERTIFICATES_APPROVALS,
+    labelKey: "nav.approvals",
+    menuTitle: "Approvals",
+    permission: "certificates.certificate.approve",
+  },
+  {
     href: Paths.CERTIFICATES_TEMPLATES,
     labelKey: "nav.templates",
     menuTitle: "Templates",

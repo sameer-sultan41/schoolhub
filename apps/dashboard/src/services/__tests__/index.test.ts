@@ -48,6 +48,7 @@ describe("Services", () => {
       "bookTitles",
       "broadcasts",
       "budgets",
+      "certificateDocuments",
       "certificates",
       "contactSubmissions",
       "curriculum",

@@ -64,6 +64,13 @@ export interface DecisionDialogProps<TResult> {
   alsoRefresh?: readonly string[];
   /** The success toast, from what the decision returned. */
   successMessage: (result: TResult) => string;
+  /** Called once the decision is made, before the dialog closes. */
+  onDecided?: () => void;
+  /** True reloads the queue after every refusal, for an API that answers "somebody else decided
+   * first" with a 422 or a 404 and not a 409. */
+  refreshOnRefusal?: boolean;
+  /** The caller's own wording for a refusal; `undefined` keeps the server's. */
+  describeError?: (error: unknown) => string | undefined;
 }
 
 /**
@@ -85,6 +92,9 @@ export function DecisionDialog<TResult>({
   queueModule,
   alsoRefresh = [],
   successMessage,
+  onDecided,
+  refreshOnRefusal = false,
+  describeError,
 }: DecisionDialogProps<TResult>) {
   const tCommon = useTranslations("common");
   const queryClient = useQueryClient();
@@ -123,8 +133,13 @@ export function DecisionDialog<TResult>({
     onSuccess: (result) => {
       refresh([queueModule, ...alsoRefresh]);
       toast.success(successMessage(result));
+      onDecided?.();
       onOpenChange(false);
     },
+    onError: () => {
+      if (refreshOnRefusal) refresh([queueModule]);
+    },
+    describeError,
     fallbackMessage: tCommon("submitFailed"),
   });
 

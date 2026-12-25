@@ -45,6 +45,7 @@ export * from "./dashboard/fees/fee-structures.page";
 export * from "./dashboard/fees/ledger.page";
 export * from "./dashboard/hr/approvals.page";
 export * from "./dashboard/hr/config.page";
+export * from "./dashboard/certificates/certificate-documents.page";
 export * from "./dashboard/certificates/certificates.page";
 export * from "./dashboard/hr/reports.page";
 export * from "./dashboard/library/library.page";

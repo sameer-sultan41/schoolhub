@@ -49,7 +49,7 @@ test("edits a draft from the list, previews it and puts it in use", async ({
   await certificateTemplatesPage.editRow("Good character", 2).click();
   await expect(certificateTemplatesPage.wording).toHaveValue(draft.body_html);
 
-  const wording = "<p>{{student.name}} was honest and polite.</p>";
+  const wording = "<p>{{student.full_name}} was honest and polite.</p>";
   await certificateTemplatesPage.wording.fill(wording);
   const saved = page.waitForRequest((request) => isApiCall(request, "PATCH", TEMPLATE_PATH));
   await certificateTemplatesPage.saveDraft.click();

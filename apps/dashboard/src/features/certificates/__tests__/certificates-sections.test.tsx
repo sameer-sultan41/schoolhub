@@ -25,6 +25,8 @@ const mockFetchCurrentUser = Services.auth.fetchCurrentUser as jest.MockedFuncti
   typeof Services.auth.fetchCurrentUser
 >;
 
+const DOCUMENT_VIEW: PermissionKey = "certificates.document.view";
+const APPROVE: PermissionKey = "certificates.certificate.approve";
 const TEMPLATE_VIEW: PermissionKey = "certificates.template.view";
 const SETTINGS_VIEW: PermissionKey = "school.settings.view";
 
@@ -34,14 +36,44 @@ describe("certificates sections", () => {
     mockFetchCurrentUser.mockResolvedValue(buildUser([TEMPLATE_VIEW]));
   });
 
-  it("holds Templates and Settings, each on its view key", () => {
+  it("holds Documents, Approvals, Templates and Settings, each on its own key", () => {
     expect(CERTIFICATES_SECTIONS.map((section) => [section.href, section.permission])).toEqual([
+      ["/certificates/documents", DOCUMENT_VIEW],
+      ["/certificates/approvals", APPROVE],
       ["/certificates/templates", TEMPLATE_VIEW],
       ["/certificates/settings", SETTINGS_VIEW],
     ]);
   });
 
-  it("lands on Templates", async () => {
+  it("lands on Documents for someone who can see them", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([DOCUMENT_VIEW, TEMPLATE_VIEW]));
+    renderWithProviders(<ModuleLanding sections={CERTIFICATES_SECTIONS} />);
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith("/certificates/documents");
+    });
+  });
+
+  it("gives someone who can only approve the Approvals section alone", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([APPROVE]));
+    renderWithProviders(
+      <>
+        <ModuleLanding sections={CERTIFICATES_SECTIONS} />
+        <ModuleSectionNav sections={CERTIFICATES_SECTIONS} namespace="certificates" />
+      </>,
+    );
+    const group = filterMenuByAccess(MENU_SIDEBAR, buildUser([APPROVE])).find(
+      (item) => item.title === "Certificates",
+    );
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith("/certificates/approvals");
+    });
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Approvals"]);
+    expect(group?.children?.map((child) => child.title)).toEqual(["Approvals"]);
+  });
+
+  it("lands on Templates for someone who can only see those", async () => {
     renderWithProviders(<ModuleLanding sections={CERTIFICATES_SECTIONS} />);
 
     await waitFor(() => {
@@ -50,18 +82,21 @@ describe("certificates sections", () => {
   });
 
   it("names the tabs", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([DOCUMENT_VIEW, TEMPLATE_VIEW]));
     renderWithProviders(
       <ModuleSectionNav sections={CERTIFICATES_SECTIONS} namespace="certificates" />,
     );
 
-    expect(await screen.findByRole("link", { name: "Templates" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Documents" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Templates" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Certificates sections" })).toBeInTheDocument();
   });
 
   it("gives the sidebar the same children", () => {
-    const group = filterMenuByAccess(MENU_SIDEBAR, buildUser([TEMPLATE_VIEW, SETTINGS_VIEW])).find(
-      (item) => item.title === "Certificates",
-    );
+    const group = filterMenuByAccess(
+      MENU_SIDEBAR,
+      buildUser([DOCUMENT_VIEW, APPROVE, TEMPLATE_VIEW, SETTINGS_VIEW]),
+    ).find((item) => item.title === "Certificates");
 
     expect(group?.children?.map((child) => child.title)).toEqual(
       sectionMenuItems(CERTIFICATES_SECTIONS).map((item) => item.title),
