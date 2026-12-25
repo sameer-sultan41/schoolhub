@@ -1,8 +1,9 @@
 """Tenant isolation for every inventory-assets endpoint.
 
 The caller holds every key in the module, so a denial can only come from tenant scoping.
-`/inventory/settings` names no record in its path, so there is no 404 to assert: the other
-school's settings must be neither read nor written, and its rows must be refused as references.
+`/inventory/settings` and `/inventory/approver-roles` name no record in their path, so there is no
+404 to assert: the other school's settings must be neither read nor written, its roles not listed,
+and its rows refused as references.
 `resolve_supplier` and the `*_summaries` functions are covered in `test_services.py`.
 """
 
@@ -24,6 +25,7 @@ from apps.inventory_assets.models import (
 from apps.inventory_assets.purchase_orders.services.receiving import UNKNOWN_LINE
 from apps.inventory_assets.settings.services import PO_APPROVE_KEY
 from apps.inventory_assets.tests.base import (
+    APPROVER_ROLES_URL,
     ASSET_ASSIGNMENTS_URL,
     ASSET_CATEGORIES_URL,
     ASSET_MAINTENANCE_URL,
@@ -110,6 +112,16 @@ class SettingsCrossTenantTests(InventoryAPITestCase):
 
         self.assertEqual(accepted.status_code, 200, accepted.content)
         self.assert_refused(refused, "po_approval_tiers.0.role_ids")
+
+    def test_the_other_schools_custom_role_is_not_listed(self) -> None:
+        for tenant, name in ((self.tenant, "My buyer"), (self.other, "Their buyer")):
+            role = Role.objects.create(tenant=tenant, slug="buyer", name=name)
+            role.permissions.add(Permission.objects.get(key=PO_APPROVE_KEY))
+
+        names = self.names(self.client.get(APPROVER_ROLES_URL, {"page_size": 100}))
+
+        self.assertIn("My buyer", names)
+        self.assertNotIn("Their buyer", names)
 
     def test_the_other_schools_expense_category_cannot_be_named(self) -> None:
         mine = expense_category(self.tenant)

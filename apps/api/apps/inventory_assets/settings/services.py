@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef, Q, QuerySet
 
 from apps.fees_finance.models import ExpenseCategory
 from apps.inventory_assets.numbering import pattern_error
@@ -202,22 +202,37 @@ def _limit_errors(config: InventorySettings, *, changes: dict) -> dict[str, str]
     return {LIMIT_KEY: "The auto-approve limit must be below every approval tier's limit."}
 
 
-def _usable_roles(role_ids: Iterable[uuid.UUID], *, tenant_id: uuid.UUID) -> dict[uuid.UUID, bool]:
-    """Those of ``role_ids`` that are live staff roles of this school or shared defaults.
-
-    Each with whether it grants the approve key. `roles` has no RLS, so the tenant filter here
-    is what keeps another school's role out.
-    """
-    grants = RolePermission.objects.filter(role=OuterRef("pk"), permission__key=PO_APPROVE_KEY)
-    return dict(
-        Role.objects.filter(
-            Q(tenant_id=tenant_id) | Q(tenant__isnull=True),
-            pk__in=set(role_ids),
-            deleted_at__isnull=True,
-            is_platform=False,
-            is_restricted_principal=False,
-        ).values_list("pk", Exists(grants))
+def _may_approve() -> Exists:
+    """Whether a role holds the key that approves orders."""
+    return Exists(
+        RolePermission.objects.filter(role=OuterRef("pk"), permission__key=PO_APPROVE_KEY)
     )
+
+
+def _staff_roles(tenant_id: uuid.UUID) -> QuerySet[Role]:
+    """Live staff roles of this school or shared defaults.
+
+    `roles` has no RLS, so the tenant filter here is what keeps another school's role out.
+    """
+    return Role.objects.filter(
+        Q(tenant_id=tenant_id) | Q(tenant__isnull=True),
+        deleted_at__isnull=True,
+        is_platform=False,
+        is_restricted_principal=False,
+    )
+
+
+def approver_roles(tenant_id: uuid.UUID) -> QuerySet[Role]:
+    """The roles an approval tier may name: exactly those `_role_errors` accepts."""
+    return _staff_roles(tenant_id).filter(_may_approve())
+
+
+def _usable_roles(role_ids: Iterable[uuid.UUID], *, tenant_id: uuid.UUID) -> dict[uuid.UUID, bool]:
+    """Those of ``role_ids`` this school can use, each with whether it may approve orders."""
+    roles = (
+        _staff_roles(tenant_id).filter(pk__in=set(role_ids)).annotate(can_approve=_may_approve())
+    )
+    return dict(roles.values_list("pk", "can_approve"))
 
 
 def _role_errors(tiers: tuple[ApprovalTier, ...], *, tenant_id: uuid.UUID) -> dict[str, str]:

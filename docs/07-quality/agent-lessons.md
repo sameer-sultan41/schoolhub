@@ -1182,6 +1182,11 @@
 - **Mistake.** `core/exports/tabular.py` turned every cell into text before the formula guard, so `Decimal("-2.00")` got the apostrophe meant for a typed `-2+3`. In the audit variance CSV a surplus opened as a number and a shortage as text, so a SUM left the shortages out. The implementer saw it and listed it only as a doubt. The first fix removed the apostrophe but still wrote every XLSX number as text, so a SUM there gave 0, while its test compared strings and passed (inventory PR F, both caught in review).
 - **Check.** For each guard on exported values, decide by the type of the value before it becomes a string. Test a negative `Decimal`, a negative `int` and a string starting with `-` in every format. In XLSX assert the cell's type (`data_type == "n"`) and its number format, not its text. A new report that can hold negative figures gets one test that reads a negative figure from the file.
 
+### L207. An edit form follows the live record, and a list it sends whole needs its own guard
+
+- **Mistake.** The inventory settings form started from the cached settings, which another screen had read, and ignored the refetch that followed. The approval tiers go out as one list, so ticking one role would have put back tiers a colleague had just changed. The module doc promised the opposite, because "send only what changed" holds between fields and not inside a list (inventory PR G, caught in review). Its action dialogs also refreshed on success only, so a refusal left the page offering the same action.
+- **Check.** Pass the live record to every edit form, and test two refetches: one into an untouched form, one into an edited form. For each field sent as a whole list, say what happens when the server's copy changes during the edit. Give each action dialog an `onError` that reads the record again, and test what the page offers after a refusal.
+
 ### L212. A foreign key to a record with a delete guard has a named reverse relation
 
 - **Mistake.** `Asset.campus` used `related_name="+"`. The campus delete guard (`_live_dependents` in `school_organization/services.py`) loops over `_meta.related_objects`, which leaves hidden relations out, and `PROTECT` never fires on a soft delete. A campus full of assets could be deleted (inventory PR B, caught in review).

@@ -54,6 +54,13 @@ import { ExamsService } from "./modules/exams";
 import { FilesService } from "./modules/files";
 import { GradingScalesService } from "./modules/grading-scales";
 import { GuardiansService } from "./modules/guardians";
+import { AssetAssignmentsService } from "./modules/inventory/asset-assignments";
+import { AssetCategoriesService } from "./modules/inventory/asset-categories";
+import { AssetMaintenanceService } from "./modules/inventory/asset-maintenance";
+import { AssetsService } from "./modules/inventory/assets";
+import { InventorySettingsService } from "./modules/inventory/inventory-settings";
+import { MyAssetsService } from "./modules/inventory/my-assets";
+import { SuppliersService } from "./modules/inventory/suppliers";
 import { JobsService } from "./modules/jobs";
 import { HrReportsService } from "./modules/hr-reports";
 import { HrSettingsService } from "./modules/hr-settings";
@@ -241,4 +248,11 @@ export const Services = {
   librarySettings: LibrarySettingsService,
   stockAudits: StockAuditsService,
   libraryReports: LibraryReportsService,
+  suppliers: SuppliersService,
+  assetCategories: AssetCategoriesService,
+  inventorySettings: InventorySettingsService,
+  assets: AssetsService,
+  assetAssignments: AssetAssignmentsService,
+  assetMaintenance: AssetMaintenanceService,
+  myAssets: MyAssetsService,
 } as const;

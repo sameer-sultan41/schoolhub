@@ -313,6 +313,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 **Built:**
 
 - `GET/PATCH /api/v1/inventory/settings`
+- `GET /api/v1/inventory/approver-roles` — with `inventory.setting.view`; `id` and `name` of the roles an approval tier accepts: live staff roles of the school or shared defaults that hold `inventory.purchase-order.approve`; ordering: `name`
 - `GET/POST/PATCH /api/v1/suppliers`
 - `GET/POST/PATCH /api/v1/asset-categories`
 - `GET/POST/PATCH /api/v1/assets` — filters: `status`, `asset_category_id`, `campus_id`, `supplier_id`, `holder_staff_id`, `room_id`, `needs_details`, `search`
@@ -407,7 +408,7 @@ The app is `apps/api/apps/inventory_assets`, with one package per resource
 
 | Part | What it does |
 | ---- | ------------ |
-| Settings (`settings/`) | `GET/PATCH /inventory/settings` reads and writes `tenant_settings.inventory`: asset tag and PO number patterns, auto-approve limit, approval tiers, whether stock requests need approval, default expense category. A malformed stored value falls back to its default. Malformed approval tiers are the exception, and stored settings that are not an object count as such: the response flags them and orders above the auto-approve limit cannot be submitted until valid tiers are saved. A role named in a tier must hold `inventory.purchase-order.approve` |
+| Settings (`settings/`) | `GET/PATCH /inventory/settings` reads and writes `tenant_settings.inventory`: asset tag and PO number patterns, auto-approve limit, approval tiers, whether stock requests need approval, default expense category. A malformed stored value falls back to its default. Malformed approval tiers are the exception, and stored settings that are not an object count as such: the response flags them and orders above the auto-approve limit cannot be submitted until valid tiers are saved. A role named in a tier must hold `inventory.purchase-order.approve`; `GET /inventory/approver-roles` lists those roles from the same query the check uses |
 | Suppliers (`suppliers/`) | Register with contact details, tags and an active/inactive status. No delete: a supplier is made inactive. `resolve_supplier` is how other modules accept a supplier id; a missing, foreign, deleted or inactive one gets the same 422. `supplier_summaries` names suppliers on existing rows, inactive ones included |
 | Asset categories (`asset_categories/`) | Tree with an optional yearly depreciation rate (0–100). A category cannot sit under itself or its own subcategories |
 | Assets (`assets/`) | Register of tagged items. A blank tag takes the next number of the school's pattern and skips tags already in use, so numbers can have gaps. Campus is required, must be active and within the caller's scope when chosen, and changes only while the asset is `in_store`; an asset at a campus that became inactive stays editable and can move out. Status and disposal fields are read-only; descriptive fields stay editable in every status, disposed and lost included. A supplier that became inactive stays on its assets but cannot be newly chosen. `needs_details=true` lists assets with no serial number that are neither disposed nor lost. `asset_summaries` names assets for other modules. No delete |
@@ -520,6 +521,76 @@ describe planned behaviour.
 - **Audit.** Recording and each real change of an invoice get an entry, and so does `:post-expense` when
   it recorded an expense.
 
+### Dashboard screens
+
+The screens are in `apps/dashboard/src/features/inventory`, and their API calls in
+`apps/dashboard/src/services/modules/inventory`. `inventory-sections.ts` is the one list behind the
+tabs, the landing page and the sidebar. Each section needs its view key; a user who can open none
+gets no sidebar entry. The sidebar does not read the module flag: with the module off, a screen
+shows the API's refusal.
+
+| Route | Screen |
+| ----- | ------ |
+| `/inventory/assets` | The register: server paged, sorted and searched, with status, category, campus, supplier, holder and "needs details" filters kept in the URL. Add, edit, assign, import, bulk assign and print labels |
+| `/inventory/assets/[id]` | One asset: its facts, purchase, custody history and repairs, and its actions |
+| `/inventory/maintenance` | The maintenance records: server paged, sorted and searched, with status, type, campus, supplier, asset and "next due before" filters kept in the URL. Schedule maintenance |
+| `/inventory/maintenance/[id]` | One record: the work, the reported fault, the cost and what finance did with it, and its actions |
+| `/inventory/suppliers` | Server-paged list with search, status and tag filters kept in the URL. Add, edit, deactivate and reactivate; no delete |
+| `/inventory/categories` | The category tree. Add, add under, rename, move and set the yearly rate. The parent picker leaves out the category and everything under it |
+| `/inventory/settings` | Number patterns, auto-approve limit, approval tiers, stock request approval, default expense category |
+| `/inventory/my-items` | What the signed-in staff member holds, and "Report a fault". The only section a teacher has |
+
+- **Asset actions** show only to their key and only from a status that allows them. Assign needs
+  `in_store`. Return needs an active assignment, so an asset under repair can still be returned.
+  Dispose needs `in_store` or `lost`, mark as lost needs `in_store`, recover needs `lost`. The API's
+  refusal shows in the dialog.
+- **The ticked assets** stay ticked across pages and sorts, with their count shown. A new search or
+  filter clears them, so an action never reaches an asset that is no longer in the list. Up to 100
+  are assigned at once, and up to 500 labels are printed.
+- **A bulk assignment that is refused** assigns none, names the asset by its tag and keeps the
+  selection. Assets on two campuses can go to a staff member but not to a room.
+- **Rooms** are listed with their code first, because two rooms of a campus can share a name.
+- **Custody dates** start at today in the school's time zone (`GET /school-settings`), and a later
+  date is refused. While that date is unknown the field starts blank and the API alone checks it.
+- **The asset form** follows a refetch while it is untouched. Once touched it keeps what was typed,
+  and saving sends only what the user changed. The campus is locked unless the asset is in store.
+- **Import** lists what goes in each column, then the created count and each refused row with its
+  line, field and issue. Rows already created stay, and the dialog says so.
+- **Maintenance actions** show only to `inventory.maintenance.update` and only from a status that
+  allows them: start from `scheduled`, complete from `in_progress`, cancel from either, post expense
+  from `completed` with a cost and no live expense. A canceled record cannot be edited. The asset's
+  page links to its records and offers "Schedule maintenance", unless the asset is lost or disposed.
+- **Completing** asks for the day it was done (today in the school's time zone, not later), the next
+  due date (after it) and the cost. A category is required when the cost is above zero and the
+  settings have no default. The screen checks that only when the user can read finance's categories;
+  otherwise it says which category is used, and the API's refusal shows in the dialog.
+- **The cost in finance** shows as text with what it means: waiting for finance, approved, paid,
+  rejected or reversed. While finance has it, the cost fields, the supplier and the day it was done
+  are read-only. After a rejection or reversal they can be changed and sent again.
+- **With fees and finance off** the work still completes. The screen says the cost was kept and can be
+  sent later with "Post expense".
+- **My items** shows the tag, the name, the two dates and "In repair" while a repair is open. A fault
+  can be reported on an item with no open repair. It shows no cost, supplier or keeper.
+- **A reported fault** shows its description but not who reported it: the API gives only an id.
+- **A list the user cannot read** (staff, rooms, suppliers) is replaced by a sentence. If the form
+  needs a choice from that list, Save stays off.
+- **After a refused action** the screen reads the record again, so it offers only what the record now
+  allows. The refusal stays in the open dialog.
+- **Edits send only what changed.** The settings form compares with the values it started from, so
+  it does not undo another user's change to a different setting. The approval tiers are saved as one
+  list. If the screen reads tiers that another user changed during an edit, it says so and holds
+  Save until the new tiers are loaded. The other edits are kept.
+- **Approval tiers.** The last tier has no limit input. Only roles from `GET
+  /inventory/approver-roles` are offered. A stored role no longer in that list shows as "Unavailable
+  role" and can be removed.
+- **Malformed tiers** show a warning. Saving another setting leaves them alone. Replacing them with no
+  tiers takes a separate checkbox, because then anyone who may approve orders can approve any total.
+- **Default expense category** needs `fees.expense.view` and the finance module. Without either, a
+  sentence replaces the picker and the stored value is kept.
+- **Whole lists.** The tree, the role list and the supplier and category lists load every page, up to
+  2,000 rows, and say so when they stop there. The asset and staff pickers show 10 matches and say
+  when there may be more.
+
 ### Planned rules
 
 - **Notices** go to holders of the relevant key whose scope reaches the campus.
@@ -534,7 +605,8 @@ describe planned behaviour.
 | D | Stock items, movements, adjustments, requests, audits | Built, not merged |
 | E | Purchase orders, receipts, invoices | Built, not merged |
 | F | Reports and insights | Built, not merged |
-| G–I | Dashboard screens | Planned |
+| G | Dashboard: asset register, maintenance, my items, suppliers, asset categories, settings | In progress |
+| H–I | Remaining dashboard screens | Planned |
 
 The staff exit check ships in the first inventory PR opened after library's clearance registry
 (`apps/staff_management/exit_hooks.py`) is on `main`.

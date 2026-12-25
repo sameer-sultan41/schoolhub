@@ -73,6 +73,13 @@ import {
   PromotionsPage,
   EnquiriesPage,
   LeadsPage,
+  AssetCategoriesPage,
+  AssetPage,
+  AssetsPage,
+  InventorySettingsPage,
+  MaintenancePage,
+  MyItemsPage,
+  SuppliersPage,
   PublicSitePage,
   QuestionBanksPage,
   WebsiteContentPage,
@@ -157,6 +164,13 @@ export interface E2EFixtures {
   libraryReportsPage: LibraryReportsPage;
   stockAuditsPage: StockAuditsPage;
   leadsPage: LeadsPage;
+  assetsPage: AssetsPage;
+  assetPage: AssetPage;
+  suppliersPage: SuppliersPage;
+  assetCategoriesPage: AssetCategoriesPage;
+  inventorySettingsPage: InventorySettingsPage;
+  maintenancePage: MaintenancePage;
+  myItemsPage: MyItemsPage;
   curriculumPage: CurriculumPage;
   allocationsPage: AllocationsPage;
   weekGridPage: WeekGridPage;
@@ -387,6 +401,34 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   leadsPage: async ({ page }, use) => {
     await use(new LeadsPage(page));
+  },
+
+  assetsPage: async ({ page }, use) => {
+    await use(new AssetsPage(page));
+  },
+
+  assetPage: async ({ page }, use) => {
+    await use(new AssetPage(page));
+  },
+
+  suppliersPage: async ({ page }, use) => {
+    await use(new SuppliersPage(page));
+  },
+
+  assetCategoriesPage: async ({ page }, use) => {
+    await use(new AssetCategoriesPage(page));
+  },
+
+  inventorySettingsPage: async ({ page }, use) => {
+    await use(new InventorySettingsPage(page));
+  },
+
+  maintenancePage: async ({ page }, use) => {
+    await use(new MaintenancePage(page));
+  },
+
+  myItemsPage: async ({ page }, use) => {
+    await use(new MyItemsPage(page));
   },
 
   curriculumPage: async ({ page }, use) => {

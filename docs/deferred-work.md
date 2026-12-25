@@ -3125,6 +3125,10 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   them. It needs library's clearance registry (`apps/staff_management/exit_hooks.py`) on `main`, and
   ships in the first inventory PR opened after that.
 - **More than one document per asset.** An asset holds one photo.
+- **Who reported a fault.** The maintenance API returns the reporter's id and no name, so the screen
+  shows the description alone.
+- **The supplier while completing maintenance.** `:complete` takes no supplier. The keeper sets it with
+  "Edit" first, because finance gets the expense in the supplier's name.
 - **Outgoing webhooks for inventory events.** `inventory.stock.low`, `inventory.po-decision` and
   `inventory.asset.assigned` will be sent as notifications only.
 - **The academic calendar in the reorder insight.** `AI-INV-01` uses movement history alone.
@@ -3183,3 +3187,25 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   the figures of every active item are worked out for each request. Measure it with a large catalog.
 - **Negative numbers in the platform export.** `apps/platform_admin/export/services.py` still puts an
   apostrophe before a negative number. `core/exports` leaves numbers as they are.
+- **Decimal columns stored as text in XLSX exports.** `core/exports` writes whole numbers and `Decimal`
+  values as numbers and everything else as text. Floating-point columns stay text, so a spreadsheet
+  SUM skips them: attendance's average late minutes and examinations' average uses.
+- **An unchecked key in the admissions export.** `apps/api/apps/admissions/reports/viewset.py` stores an
+  optional `Idempotency-Key` without a length check, and the column holds 64 characters. Inventory's
+  `optional_request_key` has the check.
+- **An asset's purchase order number and who disposed of it.** The API sends only their ids, so the
+  asset page says "Received on a purchase order" and shows a disposal's date and reason. PR I links
+  the order once it has a page.
+- **Shared pickers in feature folders.** The staff picker uses `PickerPopover` and `RemovableChip`
+  from `features/communication/messages`. Move them to `components/` with `RowIconButton`.
+- **`ReasonDialog` belongs in `components/`.** The asset actions and the fault report import it
+  from `features/fees/shared`. Move it with the shared pickers.
+- **Three checkbox lists.** `features/inventory/shared/checklist-field.tsx` does what the private
+  copies in `features/admissions/campaigns/campaign-target-fields.tsx` and
+  `features/communication/audience/audience-fields.tsx` do. Move one to `components/` and use it in all.
+- **A grid column title sorts and also opens the column menu.** `DataGridColumnHeader`
+  (`packages/ui`) gives its menu trigger a click handler of its own. In a browser the opening menu
+  swallows that click; where it does not (jsdom), "Sort ascending" then clears the sort. The trigger
+  should only open the menu, for every table at once.
+- **`RowIconButton` belongs in `components/`.** The inventory lists import it from
+  `features/admissions/row-icon-button.tsx`. Move it once no admissions branch is open.

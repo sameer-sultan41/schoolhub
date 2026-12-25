@@ -6675,6 +6675,616 @@
       }
     }
   },
+  "inventory": {
+    "nav": {
+      "label": "Inventory sections",
+      "assets": "Assets",
+      "maintenance": "Maintenance",
+      "suppliers": "Suppliers",
+      "categories": "Asset categories",
+      "settings": "Settings",
+      "myItems": "My items"
+    },
+    "status": {
+      "supplier": {
+        "active": "Active",
+        "inactive": "Inactive"
+      },
+      "asset": {
+        "in_store": "In store",
+        "assigned": "Assigned",
+        "under_maintenance": "Under maintenance",
+        "disposed": "Disposed",
+        "lost": "Lost"
+      },
+      "assignment": {
+        "active": "Held now",
+        "returned": "Returned"
+      },
+      "maintenance": {
+        "scheduled": "Scheduled",
+        "in_progress": "In progress",
+        "completed": "Completed",
+        "canceled": "Canceled"
+      }
+    },
+    "supplierTag": {
+      "stationery": "Stationery",
+      "furniture": "Furniture",
+      "electronics": "Electronics",
+      "books": "Books",
+      "vehicle_workshop": "Vehicle workshop",
+      "maintenance": "Maintenance",
+      "other": "Other"
+    },
+    "condition": {
+      "new": "New",
+      "good": "Good",
+      "fair": "Fair",
+      "poor": "Poor",
+      "broken": "Broken"
+    },
+    "maintenanceType": {
+      "repair": "Repair",
+      "service": "Service",
+      "inspection": "Inspection",
+      "calibration": "Calibration"
+    },
+    "form": {
+      "tooLong": "This is too long.",
+      "amountInvalid": "Enter an amount of 0 or more, with up to 2 decimals.",
+      "dateInvalid": "Enter a date.",
+      "future": "This date is in the future.",
+      "moreMatches": "There may be more matches. Type more to find them."
+    },
+    "assets": {
+      "title": "Assets",
+      "summary": "Everything your school owns, where it is and who has it.",
+      "saved": "Asset {tag} saved.",
+      "unavailable": "Unavailable",
+      "reason": "Reason",
+      "serialMissing": "Serial number missing",
+      "actions": {
+        "create": "New asset",
+        "editRow": "Edit {tag}",
+        "assignRow": "Assign {tag}",
+        "assign": "Assign",
+        "return": "Return",
+        "retryReturn": "Return could not be loaded. Try again",
+        "markLost": "Mark as lost",
+        "dispose": "Dispose",
+        "recover": "Recover",
+        "printLabel": "Print label",
+        "backToList": "Back to assets"
+      },
+      "filters": {
+        "search": "Search assets",
+        "searchPlaceholder": "Tag, name or serial number",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "category": "Category",
+        "categoryAll": "All categories",
+        "campus": "Campus",
+        "campusAll": "All campuses",
+        "supplier": "Supplier",
+        "supplierAll": "All suppliers",
+        "staff": "Held by staff member",
+        "chosenStaff": "Chosen staff member",
+        "room": "Held by room",
+        "roomAll": "All rooms",
+        "roomNeedsCampus": "Choose a campus to filter by room",
+        "needsDetails": "Needs details"
+      },
+      "lookups": {
+        "category": {
+          "noAccess": "You do not have access to asset categories.",
+          "loadError": "The asset categories could not be loaded."
+        },
+        "campus": {
+          "noAccess": "You do not have access to campuses.",
+          "loadError": "The campuses could not be loaded."
+        },
+        "supplier": {
+          "noAccess": "You do not have access to suppliers.",
+          "loadError": "The suppliers could not be loaded."
+        },
+        "staff": {
+          "noAccess": "You do not have access to the staff list."
+        },
+        "room": {
+          "noAccess": "You do not have access to rooms.",
+          "loadError": "The rooms could not be loaded."
+        }
+      },
+      "staffPicker": {
+        "search": "Search staff",
+        "loadError": "The staff list could not be loaded."
+      },
+      "columns": {
+        "tag": "Tag",
+        "name": "Name",
+        "status": "Status",
+        "holder": "Held by",
+        "category": "Category",
+        "campus": "Campus",
+        "condition": "Condition",
+        "purchaseDate": "Purchase date",
+        "warrantyExpiry": "Warranty expiry"
+      },
+      "list": {
+        "caption": "Assets",
+        "loadError": "The assets could not be loaded.",
+        "emptyTitle": "No assets yet",
+        "emptyDescription": "Assets appear here once someone adds or imports them.",
+        "noMatches": "No matching assets",
+        "noMatchesDescription": "Try a different search or clear the filters."
+      },
+      "selection": {
+        "selectAll": "Select every asset on this page",
+        "select": "Select",
+        "selectRow": "Select {tag}",
+        "count": "{count, plural, one {# asset selected} other {# assets selected}}",
+        "clear": "Clear selection",
+        "assign": "Assign ({count})",
+        "printLabels": "Print labels ({count})",
+        "assignLimit": "Up to {max} assets can be assigned at once.",
+        "labelsLimit": "Up to {max} labels can be printed at once."
+      },
+      "form": {
+        "createTitle": "New asset",
+        "editTitle": "Edit asset",
+        "name": "Name",
+        "tag": "Asset tag",
+        "tagHint": "Leave blank and the next tag is allocated.",
+        "category": "Category",
+        "serialNo": "Serial number",
+        "campus": "Campus",
+        "chooseCampus": "Choose a campus",
+        "campusLocked": "The campus can change only while the asset is in store.",
+        "condition": "Condition",
+        "supplier": "Supplier",
+        "categoriesTruncated": "Only the first {count} categories are listed.",
+        "suppliersTruncated": "Only the first {count} suppliers are listed.",
+        "none": "None",
+        "purchaseCost": "Purchase cost",
+        "purchaseDate": "Purchase date",
+        "warrantyExpiry": "Warranty expiry",
+        "removePhoto": "Remove photo"
+      },
+      "assign": {
+        "title": "Assign {tag}",
+        "bulkTitle": "{count, plural, one {Assign # asset} other {Assign # assets}}",
+        "bulkIntro": "All of them are assigned, or none if one cannot be.",
+        "assigneeType": "Assign to",
+        "to": {
+          "staff": "A staff member",
+          "room": "A room"
+        },
+        "staff": "Staff member",
+        "chooseStaff": "Choose a staff member",
+        "room": "Room",
+        "chooseRoom": "Choose a room",
+        "roomHint": "Rooms on the asset's campus.",
+        "severalCampuses": "The selected assets are on more than one campus, so no single room can take them all.",
+        "assignedOn": "Assigned on",
+        "dueBackOn": "Due back on",
+        "dueBackHint": "Optional.",
+        "staffRequired": "Choose a staff member.",
+        "roomRequired": "Choose a room.",
+        "dueBeforeAssigned": "This is before the assignment date.",
+        "submit": "Assign",
+        "done": "{count, plural, one {Asset assigned.} other {# assets assigned.}}"
+      },
+      "return": {
+        "title": "Return {tag}",
+        "intro": "Held by {holder}.",
+        "returnedOn": "Returned on",
+        "condition": "Condition on return",
+        "chooseCondition": "Choose a condition",
+        "submit": "Return",
+        "done": "{tag} returned."
+      },
+      "dispose": {
+        "title": "Dispose of {tag}?",
+        "intro": "The asset leaves the register for good. This cannot be undone.",
+        "submit": "Dispose",
+        "done": "{tag} disposed."
+      },
+      "markLost": {
+        "title": "Mark {tag} as lost?",
+        "intro": "You can recover it if it turns up.",
+        "submit": "Mark as lost",
+        "done": "{tag} marked as lost."
+      },
+      "recover": {
+        "title": "Recover {tag}?",
+        "intro": "The asset goes back in store.",
+        "submit": "Recover",
+        "done": "{tag} is back in store."
+      },
+      "import": {
+        "open": "Import",
+        "title": "Import assets",
+        "description": "Add assets from a CSV or Excel file of up to {max} rows. Each row becomes one asset in store.",
+        "partialNote": "The imported rows are saved. Correct the rows below and import only those.",
+        "columns": {
+          "name": "The asset's name.",
+          "category": "An asset category's name, or Parent / Child when two share it.",
+          "campus_code": "The campus's code.",
+          "asset_tag": "Blank allocates the next tag.",
+          "serial_no": "The serial number.",
+          "condition": "One of: new, good, fair, poor, broken. Blank means good.",
+          "purchase_date": "Year-month-day, like 2026-03-31.",
+          "purchase_cost": "An amount without a currency sign.",
+          "warranty_expiry": "Year-month-day, like 2027-03-31."
+        }
+      },
+      "labels": {
+        "printing": "Printing labels: {progress}%",
+        "checkStatus": "Check the label sheet",
+        "startFailed": "The labels could not be printed.",
+        "downloadFailed": "The label sheet could not be downloaded.",
+        "timedOut": "The label sheet is still being made. Check again shortly.",
+        "failed": "The label sheet failed.",
+        "done": "{count, plural, one {# label downloaded.} other {# labels downloaded.}}",
+        "doneSkipped": "{count, plural, one {# label downloaded.} other {# labels downloaded.}} Left out because they no longer exist: {skipped}."
+      },
+      "page": {
+        "loadError": "The asset could not be loaded.",
+        "notFound": "Asset not found",
+        "notFoundDescription": "It may be on a campus you do not have access to.",
+        "serialMissing": "Serial number missing. Edit the asset to add it."
+      },
+      "facts": {
+        "title": "Asset",
+        "photoAlt": "Photo of {name}"
+      },
+      "purchase": {
+        "title": "Purchase",
+        "fromOrder": "Received on a purchase order."
+      },
+      "gone": {
+        "lost": "Lost",
+        "disposed": "Disposed",
+        "date": "Date"
+      },
+      "custody": {
+        "title": "Custody history",
+        "loadError": "The custody history could not be loaded.",
+        "empty": "No one has held this asset yet.",
+        "holder": "Held by",
+        "status": "Status",
+        "assignedOn": "Assigned on",
+        "dueBackOn": "Due back on",
+        "returnedOn": "Returned on",
+        "condition": "Condition on return"
+      },
+      "repairs": {
+        "title": "Repairs and services",
+        "loadError": "The repairs could not be loaded.",
+        "empty": "No repairs or services recorded.",
+        "type": "Type",
+        "status": "Status",
+        "date": "Date",
+        "details": "Details",
+        "supplier": "Supplier",
+        "cost": "Cost"
+      }
+    },
+    "maintenance": {
+      "title": "Maintenance",
+      "summary": "Repairs, services and inspections of the school's assets",
+      "saved": "Maintenance of {tag} saved.",
+      "scheduledDone": "Maintenance of {tag} scheduled.",
+      "actions": {
+        "schedule": "Schedule maintenance",
+        "edit": "Edit",
+        "start": "Start",
+        "complete": "Complete",
+        "cancel": "Cancel maintenance",
+        "postExpense": "Post expense",
+        "backToList": "Back to maintenance"
+      },
+      "columns": {
+        "asset": "Asset",
+        "type": "Type",
+        "status": "Status",
+        "details": "Details",
+        "scheduledOn": "Scheduled for",
+        "performedOn": "Done on",
+        "nextDueOn": "Next due",
+        "supplier": "Supplier",
+        "cost": "Cost",
+        "expense": "Finance",
+        "createdAt": "Added on"
+      },
+      "filters": {
+        "search": "Search maintenance",
+        "searchPlaceholder": "Asset tag or name",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "type": "Type",
+        "allTypes": "All types",
+        "dueBefore": "Next due before",
+        "asset": "Choose an asset",
+        "chosenAsset": "Chosen asset"
+      },
+      "assetPicker": {
+        "search": "Search by tag or name",
+        "loadError": "The assets could not be loaded.",
+        "noAccess": "You do not have access to the asset register."
+      },
+      "list": {
+        "caption": "Maintenance",
+        "loadError": "The maintenance records could not be loaded.",
+        "emptyTitle": "No maintenance yet",
+        "emptyDescription": "Scheduled work and reported faults appear here.",
+        "noMatches": "No matching maintenance",
+        "noMatchesDescription": "Try a different search or clear the filters."
+      },
+      "form": {
+        "createTitle": "Schedule maintenance",
+        "editTitle": "Edit maintenance",
+        "asset": "Asset",
+        "chooseAsset": "Choose an asset",
+        "assetRequired": "Choose an asset.",
+        "type": "Type",
+        "scheduledOn": "Scheduled for",
+        "performedOn": "Done on",
+        "nextDueOn": "Next due",
+        "nextDueTooEarly": "This must be after the day the work was done.",
+        "description": "Description",
+        "withFinance": "The cost is with finance, so the cost fields, the supplier and the date it was done cannot be changed. They open again if the expense is rejected or reversed."
+      },
+      "cost": {
+        "title": "Cost",
+        "cost": "Cost",
+        "costHint": "Without tax.",
+        "tax": "Tax",
+        "category": "Expense category",
+        "method": "Payment method",
+        "noMethod": "Not set",
+        "noCategory": "No category",
+        "defaultCategory": "The school's default category",
+        "unknownCategory": "No category chosen",
+        "categoryHidden": "Set, but not visible to you",
+        "financeOff": "Fees and finance is off for your school. The cost is kept here and can be sent later.",
+        "noAccess": {
+          "own": "You do not have access to finance's expense categories. The category already on this record is used.",
+          "unknown": "You do not have access to finance's expense categories. The default one from the inventory settings is used, if there is one.",
+          "default": "You do not have access to finance's expense categories. The default one from the inventory settings is used.",
+          "none": "You do not have access to finance's expense categories, and the inventory settings have no default one. Ask someone with access to set it before you send a cost to finance."
+        }
+      },
+      "start": {
+        "title": "Start maintenance of {tag}?",
+        "intro": "The asset is out of service until the work is completed or canceled.",
+        "done": "Maintenance of {tag} started."
+      },
+      "complete": {
+        "title": "Complete maintenance of {tag}",
+        "intro": "The asset goes back to its holder or the store.",
+        "categoryRequired": "Choose a category: a cost needs one, and the school has no default.",
+        "done": "Maintenance of {tag} completed.",
+        "doneCostSent": "Maintenance of {tag} completed. The cost was sent to finance.",
+        "doneCostKept": "Maintenance of {tag} completed. The cost was kept, and can be sent to finance later with Post expense."
+      },
+      "cancel": {
+        "title": "Cancel maintenance of {tag}?",
+        "intro": "The record is kept as canceled and cannot be opened again.",
+        "done": "Maintenance of {tag} canceled."
+      },
+      "postExpense": {
+        "title": "Post the expense for {tag}?",
+        "intro": "The cost is sent to finance for approval, and cannot be changed while finance has it.",
+        "done": "The cost of {tag} was sent to finance.",
+        "financeOff": "Fees and finance is off for your school. The cost is kept here, and you can send it once finance is on."
+      },
+      "facts": {
+        "title": "Work",
+        "fault": "Reported fault"
+      },
+      "expense": {
+        "label": {
+          "draft": "Draft in finance",
+          "submitted": "Waiting for finance",
+          "approved": "Approved",
+          "paid": "Paid",
+          "rejected": "Rejected",
+          "reversed": "Reversed"
+        },
+        "meaning": {
+          "draft": "Finance has the cost as a draft.",
+          "submitted": "Finance has the cost and has not decided yet.",
+          "approved": "Finance approved the cost.",
+          "paid": "Finance approved the cost and paid it.",
+          "rejected": "Finance rejected the cost. Change it if needed, then send it again with Post expense.",
+          "reversed": "Finance took the expense back. Change the cost if needed, then send it again with Post expense."
+        },
+        "notSent": "This cost was kept but has not been sent to finance. Send it with Post expense once Fees and finance is on for your school.",
+        "sentOnComplete": "When the work is completed, this cost is sent to finance if your school uses Fees and finance."
+      },
+      "page": {
+        "notFound": "Maintenance record not found",
+        "notFoundDescription": "It may have been removed, or you do not have access to it.",
+        "loadError": "The maintenance record could not be loaded."
+      }
+    },
+    "myItems": {
+      "title": "My items",
+      "summary": "School assets assigned to you",
+      "inRepair": "In repair",
+      "assignedOn": "Assigned on",
+      "dueBackOn": "Due back on",
+      "noDueDate": "No date set",
+      "list": {
+        "title": "Items you hold",
+        "loadError": "Your items could not be loaded.",
+        "emptyTitle": "You hold no items",
+        "emptyDescription": "School assets assigned to you appear here."
+      },
+      "report": {
+        "action": "Report a fault",
+        "actionFor": "Report a fault on {tag}",
+        "title": "Report a fault on {tag}",
+        "intro": "{name} is marked as in repair until someone has dealt with it.",
+        "description": "What is wrong?",
+        "submit": "Send report",
+        "done": "Fault on {tag} reported."
+      }
+    },
+    "suppliers": {
+      "title": "Suppliers",
+      "summary": "The businesses your school buys from.",
+      "saved": "Supplier saved.",
+      "actions": {
+        "create": "New supplier",
+        "editRow": "Edit {name}",
+        "deactivateRow": "Deactivate {name}",
+        "reactivateRow": "Reactivate {name}"
+      },
+      "filters": {
+        "search": "Search suppliers",
+        "searchPlaceholder": "Name, contact, phone or email",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "tag": "Supplies",
+        "allTags": "All supplies"
+      },
+      "columns": {
+        "name": "Name",
+        "contact": "Contact",
+        "categories": "Supplies",
+        "address": "Address",
+        "taxNo": "Tax number",
+        "status": "Status"
+      },
+      "list": {
+        "caption": "Suppliers",
+        "loadError": "The suppliers could not be loaded.",
+        "emptyTitle": "No suppliers yet",
+        "emptyDescription": "Suppliers appear here once someone adds them.",
+        "noMatches": "No matching suppliers",
+        "noMatchesDescription": "Try a different search or clear the filters."
+      },
+      "form": {
+        "createTitle": "New supplier",
+        "editTitle": "Edit supplier",
+        "name": "Name",
+        "contactPerson": "Contact person",
+        "phone": "Phone",
+        "email": "Email",
+        "emailInvalid": "Enter a valid email address.",
+        "taxNo": "Tax number",
+        "address": "Address",
+        "categories": "What they supply"
+      },
+      "deactivate": {
+        "title": "Deactivate {name}?",
+        "description": "It can no longer be chosen for new records. Existing records keep it, and you can reactivate it later.",
+        "confirm": "Deactivate",
+        "done": "Supplier deactivated."
+      },
+      "reactivate": {
+        "title": "Reactivate {name}?",
+        "description": "It can be chosen for new records again.",
+        "confirm": "Reactivate",
+        "done": "Supplier reactivated."
+      }
+    },
+    "categories": {
+      "title": "Asset categories",
+      "summary": "How your school groups its assets, and how fast each group loses value.",
+      "loading": "Loading asset categories",
+      "loadError": "The asset categories could not be loaded.",
+      "saved": "Category saved.",
+      "truncated": "This tree is incomplete: only the first {count} categories are shown.",
+      "emptyTitle": "No asset categories yet",
+      "emptyDescription": "Categories appear here once someone adds them.",
+      "actions": {
+        "create": "New category",
+        "addUnder": "Add a category under {name}",
+        "editRow": "Edit {name}"
+      },
+      "tree": {
+        "rate": "Loses {rate}% a year",
+        "childrenOf": "Categories under {name}"
+      },
+      "form": {
+        "createTitle": "New category",
+        "editTitle": "Edit category",
+        "name": "Name",
+        "parent": "Parent category",
+        "noParent": "None (top level)",
+        "unlistedParent": "Current parent (not in the list)",
+        "rate": "Depreciation rate (% a year)",
+        "rateHint": "Leave blank for no depreciation.",
+        "rateInvalid": "Enter a number from 0 to 100, with up to 2 decimals."
+      }
+    },
+    "settings": {
+      "title": "Inventory settings",
+      "summary": "Numbering, purchase order approval and stock requests.",
+      "loading": "Loading inventory settings",
+      "loadError": "The inventory settings could not be loaded.",
+      "saved": "Inventory settings saved.",
+      "readOnly": "You can view these settings but not change them.",
+      "numbering": {
+        "title": "Numbering",
+        "hint": "{year} becomes the year and {seq} the running number. {padded} pads the number with zeros to 5 digits.",
+        "assetTag": "Asset tag pattern",
+        "poNo": "Purchase order number pattern",
+        "sequenceMissing": "Include {seq}, or every record gets the same number."
+      },
+      "approval": {
+        "title": "Purchase order approval",
+        "autoLimit": "Auto-approve limit",
+        "autoLimitHint": "Orders up to this total need no approval. At 0, every order needs it."
+      },
+      "tiers": {
+        "title": "Approval tiers",
+        "hint": "Who may approve an order, by its total. Up to {max} tiers, lowest limit first.",
+        "malformed": "The saved approval tiers cannot be used. Orders above the auto-approve limit are refused until you save valid tiers.",
+        "outdated": "The approval tiers were changed while you were editing. Load the new tiers to save; your other changes are kept.",
+        "loadSaved": "Load the new tiers",
+        "dropMalformed": "Use no tiers: anyone who may approve orders can approve any total.",
+        "empty": "No tiers: anyone who may approve orders can approve any total.",
+        "add": "Add tier",
+        "row": "Tier {index}",
+        "remove": "Remove tier {index}",
+        "upTo": "Orders up to",
+        "upToName": "Orders up to, tier {index}",
+        "noLimit": "Any higher total. The last tier has no limit.",
+        "roles": "Roles that may approve",
+        "rolesName": "Tier {index} roles",
+        "unavailableRole": "Unavailable role",
+        "noRoles": "No role in your school may approve purchase orders, so no tier can be saved.",
+        "rolesLoadError": "The roles could not be loaded.",
+        "rolesTruncated": "Only the first {count} roles are listed. A role marked unavailable may just be missing from the list.",
+        "notAscending": "This limit must be above the tier before it.",
+        "belowAutoApprove": "This limit must be above the auto-approve limit.",
+        "rolesRequired": "Choose at least one role.",
+        "roleRefused": "A role ticked here can no longer approve purchase orders. Untick any unavailable role and save again.",
+        "tooManyRoles": "Choose at most {max} roles."
+      },
+      "other": {
+        "title": "Requests and costs",
+        "stockRequests": "Stock requests need approval",
+        "stockRequestsHint": "When off, the store can issue a request as soon as it is made."
+      },
+      "expenseCategory": {
+        "label": "Default expense category",
+        "hint": "Used for an inventory cost that names no category of its own.",
+        "none": "None",
+        "unavailable": "Unavailable category",
+        "noAccess": "You do not have access to finance's expense categories, so this cannot be changed here. The saved choice is kept.",
+        "financeOff": "Fees and finance is off for your school, so this cannot be changed. The saved choice is kept.",
+        "loadError": "The expense categories could not be loaded."
+      }
+    }
+  },
   "library": {
     "nav": {
       "label": "Library sections",

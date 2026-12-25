@@ -26,6 +26,8 @@ export interface FormTextFieldProps<TFieldValues extends FieldValues> {
   autoComplete?: string;
   /** `auto` for text that may be Urdu or English, `ltr` for a code (an ISBN, a barcode). */
   dir?: "auto" | "ltr";
+  /** Another field whose check reads this one: checked again when this one changes. */
+  deps?: Path<TFieldValues>;
 }
 
 /** A labelled text input with its own `FormMessage`, so a server error mapped onto it shows
@@ -42,11 +44,13 @@ export function FormTextField<TFieldValues extends FieldValues>({
   inputMode,
   autoComplete,
   dir,
+  deps,
 }: FormTextFieldProps<TFieldValues>) {
   return (
     <FormField
       control={form.control}
       name={name}
+      rules={deps === undefined ? undefined : { deps }}
       render={({ field }) => (
         <FormItem>
           <FormLabel>{label}</FormLabel>
