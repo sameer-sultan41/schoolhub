@@ -1,6 +1,7 @@
 """Putting students on routes, and taking them off (transport.md §5.4, §11).
 
 Every write locks in one order: student rows by id, route rows by id, vehicle, assignment.
+One that starts a ride first takes the school's turn on student charges, as an invoice run does.
 The student's row serialises the changes to their rides, the route's the changes to its seats.
 """
 
@@ -17,6 +18,7 @@ from django.http import Http404
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
+from apps.fees_finance.services import lock_student_charges
 from apps.school_organization.models import AcademicSession
 from apps.school_organization.services import assert_session_writable
 from apps.student_management.models import (
@@ -28,6 +30,7 @@ from apps.student_management.models import (
 from apps.student_management.services import lock_student
 from apps.transport import notifications
 from apps.transport.assignments.riders import DAY, rides_from, route_rider_counts
+from apps.transport.charges import assert_not_invoiced, cancel_pending_ride_charges
 from apps.transport.models import (
     AssignmentStatus,
     Route,
@@ -40,6 +43,7 @@ from apps.transport.scope import CampusCheck
 from apps.transport.settings.services import transport_settings
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.audit.services import record_system_audit
+from core.tenancy.context import require_current_tenant_id
 from core.tenancy.dates import local_date_for
 
 if TYPE_CHECKING:
@@ -233,6 +237,7 @@ def set_end(ride: StudentTransportAssignment, *, on: datetime.date, actor_id: uu
 
 
 def remove_ride(ride: StudentTransportAssignment, *, actor_id: uuid.UUID) -> None:
+    cancel_pending_ride_charges(ride, actor_id=actor_id)
     ride.deleted_at = timezone.now()
     ride.updated_by = actor_id
     ride.save(update_fields=["deleted_at", "updated_by", "updated_at"])
@@ -341,6 +346,7 @@ def assign_transport(
 
     ``replace`` first ends the student's current ride the day before ``start_date``.
     """
+    lock_student_charges(tenant_id=require_current_tenant_id())
     student = lock_student(student_id)
     if student is None:
         raise Http404("No such student.")
@@ -380,6 +386,7 @@ def bulk_assign(
     the same for everyone, such as an inactive route, refuses the whole request. Every student
     is locked before the route, so two runs cannot deadlock.
     """
+    lock_student_charges(tenant_id=require_current_tenant_id())
     wanted = list(dict.fromkeys(student_ids))
     reachable = set(students.filter(pk__in=wanted).values_list("pk", flat=True))
     locked = list(
@@ -459,7 +466,9 @@ def delete_assignment(
     *, assignment: StudentTransportAssignment, actor_id: uuid.UUID, assert_reach: CampusCheck
 ) -> None:
     """Remove a ride entered by mistake, as if it had never been. `:end` is for a real one."""
-    remove_ride(_lock_ride(assignment, assert_reach), actor_id=actor_id)
+    ride = _lock_ride(assignment, assert_reach)
+    assert_not_invoiced(ride)
+    remove_ride(ride, actor_id=actor_id)
 
 
 @transaction.atomic
@@ -472,6 +481,8 @@ def decide_assignment(
     assert_reach: CampusCheck,
 ) -> StudentTransportAssignment:
     """Approve or reject a pending request, which already holds its seat."""
+    if approve:
+        lock_student_charges(tenant_id=require_current_tenant_id())
     ride = _lock_ride(assignment, assert_reach)
     if ride.status != AssignmentStatus.PENDING:
         raise Conflict(NOT_PENDING)

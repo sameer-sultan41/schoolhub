@@ -84,6 +84,12 @@ def transport_fee_heads() -> list[FeeHeadOption]:
     return fee_heads_in_category(FeeHeadCategory.TRANSPORT)
 
 
+def billing_fee_head_id(config: TransportSettings) -> uuid.UUID | None:
+    """The head riders are billed under: None once finance has switched it off or deleted it."""
+    billable = {head.id for head in transport_fee_heads()}
+    return config.fee_head_id if config.fee_head_id in billable else None
+
+
 def update_transport_settings(
     *,
     tenant_id: uuid.UUID,
