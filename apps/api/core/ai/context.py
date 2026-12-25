@@ -45,7 +45,7 @@ class SummaryContext:
     grounding: GroundingContext
 
 
-def neutralise(value: str, *, limit: int = MAX_LABEL_LENGTH) -> str:
+def neutralise(value: str, *, limit: int | None = MAX_LABEL_LENGTH) -> str:
     """Record text cannot close the fence or start a new line of instructions."""
     cleaned = " ".join(value.split()).replace("<", "‹").replace(">", "›").replace('"', "'")
     return cleaned.replace("{{", "{ {").replace("}}", "} }")[:limit]

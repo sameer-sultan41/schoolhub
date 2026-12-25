@@ -33,6 +33,8 @@ function job(result: Record<string, unknown>): BackgroundJobRecord {
   return {
     id: "job-1",
     job_type: "hr-leave.year-close",
+    created_at: "2026-12-20T09:00:00Z",
+    started_at: "2026-12-20T09:00:01Z",
     status: "succeeded",
     progress: 100,
     result,

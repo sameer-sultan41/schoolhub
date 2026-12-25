@@ -26,6 +26,7 @@ export const ALL_MODULES_ON: PortalModules = {
   communication: true,
   timetable: true,
   library: true,
+  certificates: true,
 };
 
 export function portalChild(

@@ -38,6 +38,10 @@ describe("Services", () => {
       "announcements",
       "applicationDocuments",
       "applications",
+      "assetAssignments",
+      "assetCategories",
+      "assetMaintenance",
+      "assets",
       "attendanceCorrections",
       "attendanceReports",
       "attendanceSettings",
@@ -48,6 +52,11 @@ describe("Services", () => {
       "bookTitles",
       "broadcasts",
       "budgets",
+      "certificateDocuments",
+      "certificateRegistry",
+      "certificateReports",
+      "certificateVerification",
+      "certificates",
       "contactSubmissions",
       "curriculum",
       "customDomains",
@@ -75,6 +84,10 @@ describe("Services", () => {
       "hrReports",
       "hrSettings",
       "interviews",
+      "inventoryInsights",
+      "inventoryReports",
+      "inventorySettings",
+      "inventoryStockAudits",
       "jobs",
       "leads",
       "leaveBalances",
@@ -90,6 +103,8 @@ describe("Services", () => {
       "librarySettings",
       "marks",
       "messageThreads",
+      "myAssets",
+      "myCertificates",
       "navigationMenus",
       "newsPosts",
       "notices",
@@ -102,6 +117,8 @@ describe("Services", () => {
       "periods",
       "platform",
       "promotions",
+      "purchaseInvoices",
+      "purchaseOrders",
       "questionBanks",
       "receipts",
       "refunds",
@@ -118,10 +135,15 @@ describe("Services", () => {
       "staffAttendance",
       "staffHistory",
       "staffLeaveRequests",
+      "stockAdjustments",
       "stockAudits",
+      "stockItems",
+      "stockMovements",
+      "stockRequests",
       "studentAttendance",
       "studentTransfers",
       "students",
+      "suppliers",
       "teacherAllocations",
       "teacherSubstitutions",
       "themes",
@@ -492,6 +514,8 @@ describe("Services", () => {
     expect(typeof Services.promotions.updateDecision).toBe("function");
     expect(typeof Services.promotions.transitionBatch).toBe("function");
     expect(typeof Services.promotions.executeBatch).toBe("function");
+
+    expect(typeof Services.certificateVerification.verifyCertificate).toBe("function");
 
     expect(typeof Services.websiteSettings.updateWebsiteSettings).toBe("function");
     expect(typeof Services.themes.fetchThemes).toBe("function");

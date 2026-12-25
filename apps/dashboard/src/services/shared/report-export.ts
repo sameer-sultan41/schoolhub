@@ -11,6 +11,9 @@ export type ReportFormat = ApiSchemas["FormatEnum"];
 /** The export formats, in the buttons' order (`core.exports.tabular.FORMATS`). */
 export const REPORT_EXPORT_FORMATS: readonly ReportFormat[] = ["csv", "xlsx", "pdf"];
 
+/** Mirrors `core.exports.tabular.PDF_ROW_LIMIT`: a PDF of more rows always fails. */
+export const PDF_ROW_LIMIT = 2000;
+
 /** The format a too-large inline run is built in: the API's default. */
 export const QUEUED_REPORT_FORMAT: ReportFormat = "csv";
 

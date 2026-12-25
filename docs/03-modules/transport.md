@@ -234,8 +234,8 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 - **`:allocate`** sets the vehicle, driver and attendant. A null clears a slot, and one left out stays as it is.
   - Only a slot that changes is checked: the vehicle must be active, the driver must have the `driver` role, and both people must be available today.
   - One vehicle or driver may serve several routes, for consecutive runs.
-  - Vehicle and crew ids resolve within what the caller may read.
-- **`uncovered_reasons`** on every route says why it cannot run today, such as `no_vehicle` or `driver_on_leave`. An inactive route has none.
+  - Vehicle and crew ids resolve within what the caller may read, checked again under the lock. The row a slot already holds may always be sent back.
+- **`uncovered_reasons`** on every route says why it cannot run today, such as `no_vehicle` or `driver_on_leave`. An inactive route has none. A reader who may not open the driver's record, such as the route's own crew, gets `driver_unavailable` for every reason about the driver.
 
 ### Built (PR C: assignments)
 
@@ -254,7 +254,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - **Approving checks again** that the route is active and serves the student's campus, and that the student is still enrolled (422). Rejecting is always possible.
   - An approver who may not change the old ride's route cannot approve the replacement (409).
 - **`:end`** sets the last day. An ended ride can only be cut shorter. **`DELETE`** removes a ride entered by mistake and tells nobody.
-- **In use.** A stop or route with a ride or request that is not over cannot be deleted (409).
+- **In use.** A stop or route with a ride or request that is not over cannot be deleted (409), and the route cannot be switched off either. The rides of a deleted route can still be ended earlier or removed.
 - **Who sees which ride** (`narrow_assignments`). Families see their own, by the portal-access rules of student-management, without `decision_note` or `created_by`. A driver or attendant sees their own routes' riders. Holders of `transport.route.update`, `transport.assignment.assign` or `transport.assignment.approve` see every ride within that key's scope.
 - **Leaving the school** (withdrawal, outgoing transfer, graduation or deletion) makes today the last day, even of a ride already ended for a later date. A ride that has not started is removed and a pending request is rejected. Transport never blocks a withdrawal, and an inter-campus transfer keeps the ride.
 - **Notices** go out after the change commits, so a failed one never undoes it. Guardians need portal access and `receives_communications`. Renaming a route or stop, or changing a fee, sends nothing.

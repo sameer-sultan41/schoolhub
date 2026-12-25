@@ -289,6 +289,25 @@ class SeatTests(AssignmentTestCase):
             with self.subTest(freed=url):
                 self.assertEqual(self.client.delete(url).status_code, 204)
 
+    def test_a_route_with_riders_cannot_be_switched_off(self) -> None:
+        url = f"{ROUTES}/{self.line.pk}"
+        off = {"status": RouteStatus.INACTIVE.value}
+        ride = self.ride(start_date=self.today + DAY)
+        self.ride(status=AssignmentStatus.ENDED, end_date=self.today - DAY)
+
+        refused = self.client.patch(url, off, format="json")
+        renamed = self.client.patch(url, {"name": "Renamed"}, format="json")
+
+        self.assertEqual(refused.status_code, 409, refused.content)
+        self.assertEqual(renamed.status_code, 200, renamed.content)
+        self.assertEqual(self.reload(self.line).status, RouteStatus.ACTIVE)
+        self.assertEqual(self.client.delete(f"{RIDES}/{ride.pk}").status_code, 204)
+        self.assertEqual(self.client.patch(url, off, format="json").status_code, 200)
+        # An edit that sends the state it already has is not a new switch-off.
+        self.ride(start_date=self.today + DAY)
+        again = self.client.patch(url, {**off, "name": "Closed"}, format="json")
+        self.assertEqual(again.status_code, 200, again.content)
+
 
 class EndTests(AssignmentTestCase):
     def setUp(self) -> None:
@@ -323,6 +342,17 @@ class EndTests(AssignmentTestCase):
 
         self.assertEqual(self.listed(RIDES), [])
         self.assertTrue(AuditLog.objects.filter(resource_id=ride.pk, action="delete").exists())
+
+    def test_a_past_ride_is_corrected_after_its_route_is_deleted(self) -> None:
+        last = self.today - DAY
+        cut, wrong = (self.ride(status=AssignmentStatus.ENDED, end_date=last) for _ in range(2))
+        self.assertEqual(self.client.delete(f"{ROUTES}/{self.line.pk}").status_code, 204)
+
+        self.assertEqual(self.end(cut, last - DAY).status_code, 200)
+        self.assertEqual(self.client.delete(f"{RIDES}/{wrong.pk}").status_code, 204)
+
+        self.assertEqual(self.reload(cut).end_date, last - DAY)
+        self.assertEqual(self.listed(RIDES), [str(cut.pk)])
 
 
 class ReadTests(AssignmentTestCase):

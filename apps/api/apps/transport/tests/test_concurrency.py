@@ -20,7 +20,7 @@ from apps.student_management.models import Student
 from apps.student_management.services import withdraw_student
 from apps.student_management.tests.factories import StudentEnrollmentFactory, StudentFactory
 from apps.transport.assignments.services import Refusal, RideRefused, assign_transport
-from apps.transport.models import StudentTransportAssignment
+from apps.transport.models import Driver, StudentTransportAssignment, Vehicle
 from apps.transport.route_stops.services import lock_route
 from apps.transport.routes.allocation import allocate_route
 from apps.transport.tests.factories import (
@@ -151,6 +151,8 @@ class SeatRaceTests(TransactionTestCase):
                 route=lock_route(self.route.pk, any_campus),
                 changes={"vehicle": self.vehicle},
                 actor_id=self.user.pk,
+                vehicles=Vehicle.objects.alive(),
+                drivers=Driver.objects.alive(),
                 today=self.today,
             ),
         )

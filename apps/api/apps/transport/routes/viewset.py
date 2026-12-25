@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
@@ -13,10 +14,19 @@ from apps.transport.assignments.riders import route_rider_counts
 from apps.transport.models import Route
 from apps.transport.route_stops.services import lock_route
 from apps.transport.routes import services
-from apps.transport.routes.allocation import allocate_route, uncovered_reasons
+from apps.transport.routes.allocation import (
+    allocate_route,
+    uncovered_reasons,
+    without_driver_reasons,
+)
 from apps.transport.routes.filters import RouteFilterSet
 from apps.transport.routes.serializers import AllocateRouteSerializer, RouteSerializer
-from apps.transport.scope import assert_row_in_reach, narrow_routes
+from apps.transport.scope import (
+    assert_row_in_reach,
+    narrow_routes,
+    reachable_drivers,
+    reachable_vehicles,
+)
 from apps.transport.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
@@ -55,11 +65,26 @@ class RouteViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         routes = narrow_routes(super().get_queryset(), self.request.user)
         return routes.select_related(*RELATED)
 
+    def _uncovered(self, routes: Sequence[Route], today: datetime.date) -> dict:
+        """Why each route cannot run, without a driver's leave or licence for a reader who may
+        not open that driver's record."""
+        drivers = {route.driver_id for route in routes} - {None}
+        readable = set(
+            reachable_drivers(self.request.user).filter(pk__in=drivers).values_list("pk", flat=True)
+        )
+        reasons = uncovered_reasons(routes, on=today)
+        return {
+            route.pk: reasons[route.pk]
+            if route.driver_id in readable
+            else without_driver_reasons(reasons[route.pk])
+            for route in routes
+        }
+
     def _bodies(self, routes: Sequence[Route]) -> Sequence[dict]:
         today = self.request.tenant.local_date()
         context = {
             **self.get_serializer_context(),
-            "uncovered": uncovered_reasons(routes, on=today),
+            "uncovered": self._uncovered(routes, today),
             "riders": route_rider_counts([route.pk for route in routes], from_date=today),
         }
         return RouteSerializer(routes, many=True, context=context).data
@@ -126,13 +151,17 @@ class RouteViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     )
     def allocate(self, request: Request, pk=None) -> Response:
         route = self._locked(self.get_object())
-        body = AllocateRouteSerializer(data=request.data, context=self.get_serializer_context())
+        body = AllocateRouteSerializer(
+            data=request.data, context={**self.get_serializer_context(), "route": route}
+        )
         body.is_valid(raise_exception=True)
         before = self._body(route)
         route = allocate_route(
             route=route,
             changes=body.validated_data,
             actor_id=request.user.pk,
+            vehicles=reachable_vehicles(request.user),
+            drivers=reachable_drivers(request.user),
             today=request.tenant.local_date(),
         )
         after = self._body(route)

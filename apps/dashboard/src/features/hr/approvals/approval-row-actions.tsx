@@ -10,7 +10,7 @@ import {
 } from "@schoolhub/ui";
 import { ShieldEllipsis } from "lucide-react";
 
-import { DecisionActions } from "@/features/attendance/decision-actions-column";
+import { DecisionActions } from "@/components/decision-actions-column";
 import type { StaffLeaveDecision, StaffLeaveRequestRecord } from "@/services";
 
 /** HR's override on a row: point the step at someone else, or decide it as administrator. */

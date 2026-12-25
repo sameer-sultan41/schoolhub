@@ -102,7 +102,7 @@ test.describe("parent portal (live API)", () => {
     expect(me.data.is_restricted_principal).toBe(true);
 
     const dashboard = (await guardian.get<Dashboard>("/parent-portal/dashboard")).data;
-    // Exactly the one linked child, every module on and every key held.
+    // Exactly the one linked child, every key held and every seeded module on.
     expect(dashboard.children).toHaveLength(1);
     const child = childOf(dashboard);
     expect(child.student.id).toBe(studentId);
@@ -114,6 +114,7 @@ test.describe("parent portal (live API)", () => {
       communication: true,
       timetable: true,
       library: true,
+      certificates: true,
     });
 
     // Fees: the one seeded invoice, and the same set `/fee-invoices?outstanding=true` gives

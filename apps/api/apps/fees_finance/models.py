@@ -1756,7 +1756,7 @@ class Expense(TenantOwnedModel):
         db_column="receipt_file_id",
     )
     source_module = models.CharField(
-        max_length=30,
+        max_length=SOURCE_MODULE_MAX_LENGTH,
         null=True,
         blank=True,
         help_text="Module that raised this, e.g. 'inventory_assets'; null when entered by hand.",

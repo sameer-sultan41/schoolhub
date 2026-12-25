@@ -11,10 +11,19 @@ from rest_framework import status
 
 from apps.attendance.models import LeaveRequest, LeaveStatus, RequesterType
 from apps.hr_leave.tests.factories import LeaveTypeFactory
+from apps.staff_management.models import Staff
 from apps.transport.models import DriverStatus, Route, RouteStatus, TransportRole, VehicleStatus
 from apps.transport.routes.allocation import allocate_route, uncovered_reasons
-from apps.transport.tests.factories import CampusFactory, TenantFactory, VehicleFactory, grant
-from apps.transport.tests.route_base import ALL_KEYS, ROUTES, RouteTestCase, locked_tables
+from apps.transport.scope import reachable_drivers, reachable_vehicles
+from apps.transport.tests.factories import (
+    CampusFactory,
+    TenantFactory,
+    UserFactory,
+    VehicleFactory,
+    authenticate,
+    grant,
+)
+from apps.transport.tests.route_base import ALL_KEYS, ROUTES, VIEW, RouteTestCase, locked_tables
 from core.api.exceptions import DomainRuleViolation
 from core.audit.models import AuditLog
 from core.rbac.models import RecordScope
@@ -143,10 +152,6 @@ class AllocateTests(AllocationTestCase):
 class AllocationLockTests(AllocationTestCase):
     """What changed between the caller's read and the lock decides (L52)."""
 
-    def setUp(self) -> None:
-        super().setUp()
-        self.allow(*ALL_KEYS)
-
     def allocate_stale(self, field: str, row, **changes) -> None:
         route = self.route()
         with tenant_context(self.tenant.id):
@@ -156,17 +161,37 @@ class AllocationLockTests(AllocationTestCase):
                     route=route,
                     changes={field: row},
                     actor_id=self.user.pk,
+                    vehicles=reachable_vehicles(self.user),
+                    drivers=reachable_drivers(self.user),
                     today=self.today,
                 )
         self.assertIn(f"{field}_id", refused.exception.detail)
 
     def test_a_row_changed_since_it_was_read_is_refused(self) -> None:
+        self.allow(*ALL_KEYS)
         self.allocate_stale("vehicle", self.vehicle(), status=VehicleStatus.RETIRED)
         self.allocate_stale("driver", self.driver(), status=DriverStatus.INACTIVE)
         self.allocate_stale("driver", self.driver(), transport_role=TransportRole.ATTENDANT)
         self.allocate_stale("attendant", self.attendant(), status=DriverStatus.INACTIVE)
 
+    def test_a_row_moved_out_of_reach_since_it_was_read_is_refused(self) -> None:
+        with tenant_context(self.tenant.id):
+            elsewhere = CampusFactory(tenant=self.tenant)
+        grant(self.user, *ALL_KEYS, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+        driver = self.driver()
+        # The same rows are accepted until they move.
+        kept = self.allocate(
+            self.route(campus=self.campus), vehicle=self.vehicle(campus=self.campus), driver=driver
+        )
+        self.assertEqual(kept.status_code, status.HTTP_200_OK, kept.json())
+
+        self.allocate_stale("vehicle", self.vehicle(campus=self.campus), campus=elsewhere)
+        with tenant_context(self.tenant.id):
+            Staff.objects.filter(pk=driver.staff_id).update(campus=elsewhere)
+        self.allocate_stale("driver", driver, license_type="LTV")
+
     def test_allocate_locks_the_route_then_the_vehicle_then_the_crew(self) -> None:
+        self.allow(*ALL_KEYS)
         route = self.route()
 
         with CaptureQueriesContext(connection) as captured:
@@ -194,6 +219,36 @@ class AllocationReachTests(AllocationTestCase):
         self.assertEqual(driver.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(self.field_errors(driver), {"driver_id"})
         self.assertEqual(shared.status_code, status.HTTP_200_OK, shared.json())
+
+    def test_an_unchanged_slot_may_be_sent_back_by_a_caller_who_cannot_read_it(self) -> None:
+        with tenant_context(self.tenant.id):
+            elsewhere = CampusFactory(tenant=self.tenant)
+        grant(self.user, *ALL_KEYS, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+        standing = self.driver(campus=elsewhere)
+        route = self.route(campus=self.campus, driver=standing)
+
+        kept = self.allocate(route, vehicle=self.vehicle(), driver=standing)
+        moved_slot = self.allocate(route, attendant=standing)
+
+        self.assertEqual(kept.status_code, status.HTTP_200_OK, kept.json())
+        self.assertEqual(moved_slot.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self.field_errors(moved_slot), {"attendant_id"})
+
+    def test_route_crew_do_not_see_why_the_driver_is_unavailable(self) -> None:
+        crew = UserFactory(tenant=self.tenant)
+        grant(crew, VIEW)
+        self.allow(*ALL_KEYS)
+        driver = self.driver(license_expiry=self.today - DAY)
+        self.on_leave(driver)
+        route = self.route(driver=driver, attendant=self.attendant(user=crew))
+        url = f"{ROUTES}/{route.pk}"
+
+        managed = self.client.get(url).json()["data"]["uncovered_reasons"]
+        authenticate(self.client, crew)
+        own = self.client.get(url).json()["data"]["uncovered_reasons"]
+
+        self.assertEqual(set(managed), {"no_vehicle", "driver_license_expired", "driver_on_leave"})
+        self.assertEqual(own, ["no_vehicle", "driver_unavailable"])
 
 
 class UncoveredReasonsTests(AllocationTestCase):

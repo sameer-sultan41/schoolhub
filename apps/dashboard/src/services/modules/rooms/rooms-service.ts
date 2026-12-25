@@ -1,4 +1,4 @@
-import { fetchPage, MAX_PAGE_SIZE } from "@schoolhub/api-client";
+import { collectNumberedPages, fetchPage, MAX_PAGE_SIZE } from "@schoolhub/api-client";
 import type { Page } from "@schoolhub/types";
 import { apiClient } from "@/lib/auth";
 import { endpoints } from "@/services/endpoints";
@@ -13,13 +13,11 @@ export async function fetchRoomPage(query: RoomPageQuery): Promise<Page<RoomReco
   });
 }
 
-/** A campus's rooms in service, by code: the grid cell's room picker. One `MAX_PAGE_SIZE`
- * page, which one campus's rooms fit in. */
+/** Every room in service on a campus, by code, for a room picker. */
 export async function fetchActiveRooms(campusId: string): Promise<RoomRecord[]> {
-  const { items } = await fetchPage<RoomRecord>(apiClient, endpoints.rooms.list, {
+  return collectNumberedPages<RoomRecord>(apiClient, endpoints.rooms.list, {
     query: { campus_id: campusId, is_active: true, ordering: "code", page_size: MAX_PAGE_SIZE },
   });
-  return items;
 }
 
 export async function createRoom(input: RoomInput): Promise<RoomRecord> {
