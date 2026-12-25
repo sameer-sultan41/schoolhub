@@ -452,6 +452,38 @@ class ChangedRideTests(RiderBillingTestCase):
 
         self.assertEqual(self.lines_on(OCT)[SEP], Decimal("4000.00"))
 
+    def test_a_ride_another_charge_paid_for_counts_at_the_next_change(self) -> None:
+        first = self.ride()
+        self.generate(self.structure, SEP)
+        self.end(first, datetime.date(2026, 9, 10))
+        second = self.ride(start=datetime.date(2026, 9, 11))
+        lab, _, _ = self.active_structure(name="Lab")
+        self.generate(lab, SEP)
+        self.end(second, datetime.date(2026, 9, 20))
+        self.ride(route=self.route(Decimal("6000.00")), start=datetime.date(2026, 9, 21))
+
+        self.generate(self.structure, OCT)
+
+        # September owes 1000.00 + 1000.00 + 2000.00, and 3000.00 of it is billed already.
+        self.assertEqual(self.lines_on(OCT), {SEP: Decimal("1000.00"), OCT: Decimal("6000.00")})
+
+    def test_a_ride_is_billed_when_the_charge_that_paid_for_it_is_released(self) -> None:
+        self.generate(self.structure, SEP)
+        first = self.ride(start=datetime.date(2026, 9, 16))
+        self.generate(self.structure, OCT)
+        self.end(first, datetime.date(2026, 9, 20))
+        self.ride(start=datetime.date(2026, 9, 21))
+        lab, _, _ = self.active_structure(name="Lab")
+        self.generate(lab, SEP)
+        self.cancel(self.invoice(period_label="2026-10"))
+
+        self.generate(self.structure, OCT)
+
+        september = self.charges(period_start=SEP, status=StudentChargeStatus.INVOICED)
+        self.assertEqual(
+            sorted(charge.amount for charge in september), [Decimal("500.00"), Decimal("1000.00")]
+        )
+
     def test_a_replacement_approved_after_two_invoices_bills_from_the_approval_day(self) -> None:
         ride = self.ride()
         request = self.request_ride(
@@ -613,7 +645,10 @@ class ReleasedChargeTests(RiderBillingTestCase):
         self.generate(self.structure)
 
         self.assertEqual(self.lines_on(SEP), {})
-        self.assertEqual([charge.status for charge in self.charges()], [StudentChargeStatus.WAIVED])
+        self.assertEqual(
+            {charge.status for charge in self.charges()},
+            {StudentChargeStatus.WAIVED, StudentChargeStatus.COVERED},
+        )
 
     def test_transport_off_or_no_head_leaves_invoices_unchanged(self) -> None:
         self.ride()
@@ -653,20 +688,55 @@ class FixedTransportGrantTests(RiderBillingTestCase):
 
     def setUp(self) -> None:
         super().setUp()
+        self.grant(self.student)
+        ride = self.ride()
+        self.generate(self.structure, SEP)
+        self.assertEqual(self.invoice().discount_total, Decimal("500.00"))
+        self.dearer_from_the_eleventh(ride)
+
+    def grant(self, student) -> None:
         with tenant_context(self.tenant.id):
             DiscountFactory(
                 tenant=self.tenant,
-                student=self.student,
+                student=student,
                 academic_session=self.session,
                 discount_type=GrantValueType.FIXED,
                 value=Decimal("500.00"),
                 fee_head=self.transport_head,
             )
-        ride = self.ride()
-        self.generate(self.structure, SEP)
-        self.assertEqual(self.invoice().discount_total, Decimal("500.00"))
+
+    def dearer_from_the_eleventh(self, ride: StudentTransportAssignment) -> None:
         self.end(ride, datetime.date(2026, 9, 10))
-        self.ride(route=self.route(Decimal("6000.00")), start=datetime.date(2026, 9, 11))
+        self.ride(
+            ride.student,
+            route=self.route(Decimal("6000.00")),
+            start=datetime.date(2026, 9, 11),
+        )
+
+    def test_a_regenerated_invoice_gives_it_back(self) -> None:
+        self.generate(self.structure, OCT)
+        self.cancel(self.invoice(period_label="2026-09"))
+
+        self.generate(self.structure, SEP)
+
+        invoice = self.invoice(period_label="2026-09")
+        self.assertEqual(
+            (invoice.subtotal, invoice.discount_total), (MONTHLY + TUITION, Decimal("500.00"))
+        )
+
+    def test_one_granted_after_the_first_invoice_is_given_on_the_next(self) -> None:
+        student = self.students[1]
+        ride = self.ride(student)
+        first = self.bill_now(SEP_END, student)
+        self.assertEqual(first.discount_total, Decimal("0.00"))
+        self.grant(student)
+        self.dearer_from_the_eleventh(ride)
+
+        second = self.bill_now(SEP_END, student)
+
+        self.assertEqual(
+            (second.subtotal, second.discount_total), (Decimal("2000.00"), Decimal("500.00"))
+        )
 
     def test_a_second_invoice_of_the_month_does_not_give_it_again(self) -> None:
         invoice = self.bill_now(SEP_END)
