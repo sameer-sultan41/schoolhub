@@ -6,7 +6,7 @@
 
 ## 1. Verdict
 
-**No, a pilot school could not start today.** The modules are built and mostly sound, but the product fails where they join. Staff invited by a school get no role, and no screen can give them one. Imported students cannot be marked or billed until each is completed by hand. Email has no production provider settings, so invitations would not arrive. Three access problems also come first: a parent's login can read the whole school through the API, most uploaded files are open to every staff role, and no screen can remove a parent's access to a child. There are eight blockers; two of the major findings (M2, M11) would join them depending on your answers in §11.
+**No, a pilot school could not start today.** The modules are built and mostly sound, but the product fails where they join. Staff invited by a school get no role, and no screen can give them one. Imported students cannot be marked or billed until each is completed by hand. Email has no production provider settings, so invitations would not arrive. Two access problems also come first: a parent's login can read the whole school through the API, and most uploaded files are open to every staff role. There are seven blockers; two of the major findings (M2, M11) would join them depending on your answers in §11.
 
 ### How to read this
 
@@ -32,7 +32,6 @@
 | B5 | Students | The import creates only the student (`A/student_management/services.py:1071`). Enrolment needs a guardian and an emergency contact (`A/student_management/services.py:533`) and is done one student at a time (`A/student_management/urls.py:65`). Existing admission numbers are not a column. | After importing 500 students, staff open each one to add a parent, a contact and a class. Until then the student is on no register and gets no invoice. | Add guardian, contact, class, section and admission number to the import, and enrol in the same job. | L |
 | B6 | Notifications | No production email settings. Only the backend and sender are read (`apps/api/config/settings/base.py:646`); host, port and credentials are not, although compose sets them (`infra/compose/docker-compose.yml:41`). The default prints mail to the log, and `prod.py` does not check it. | The owner's invitation never arrives, so nobody can sign in. Password resets and alerts fail too. | Choose a provider, read its settings, and refuse to start in production without them. | S |
 | B7 | Examinations, access control | Results need a second person: whoever processed them cannot approve (`A/examinations/services.py:1796`). Because of B2, the owner is the only account with rights. Promotions have the same rule (`A/academics/promotions/services.py:405`). | Marks can be entered, but results can never be approved or published. | Fixed by B2. The rule itself is right. Add a live test with two invited people. | With B2 |
-| B8 | Students, portal | No screen can remove a parent's access. The dialog leaves out `has_portal_access` (`D/features/students/guardian-link-flags-dialog.tsx:67`), and a link cannot be deleted (DW 1351). | Staff link the wrong parent. That parent keeps seeing the child's attendance, fees and results. | Add the access switch now, and an audited unlink later. | S |
 
 ### Major
 
@@ -179,23 +178,23 @@ It has 330 top-level entries. Splitting out 25 nested points that belong elsewhe
 
 | Group | Count |
 | --- | --- |
-| Blocks a pilot | 7 |
+| Blocks a pilot | 6 |
 | Needed soon after | 27 |
-| Can wait | 249 |
+| Can wait | 250 |
 | Already done, or never a deferral | 72 |
 
-**Blocks a pilot (7):** 628 roles, 1035 exam papers, 1351 parent access, 2187 files, 2319 import. Two depend on your answers: 1865 SMS, 2800 vouchers.
+**Blocks a pilot (6):** 628 roles, 1035 exam papers, 2187 files, 2319 import. Two depend on your answers: 1865 SMS, 2800 vouchers.
 
 **Needed soon after (27):** 19 graduate status, 265 two-factor, 274 account lockout, 464 opening balances, 639 login text, 642 teacher who is also a parent, 747 class teacher, 964 Windows CSV files, 1019 staff names in results, 1276 Saturday, 1285 remove a published lesson, 1625 fee check on withdrawal, 1819 sender names, 1911 password change, 1978 report cards, 2064 duplicate students, 2173 staff form loses typing, 2313 import template, 2326 ID cards, 2634 bulk sections, 2668 partly failed promotion, 2678 retry a promotion, 2772 fee heads, 2780 copy a fee structure, 2782 one-off invoice, 2795 bank file layouts, 2869 cashier names.
 
-**Can wait (249), by area.** Sorted by reading each entry; most were not re-checked in code.
+**Can wait (250), by area.** Sorted by reading each entry; most were not re-checked in code.
 
 | Area | Count | Entries |
 | --- | --- | --- |
 | HR and leave | 42 | 2886–2901, 2903–2905, 2911–2916, 2920–2926, 2930–2934, 2936, 2937, 2946, 2953, 3031 |
 | Academics | 40 | 2373–2405, 2412, 2446–2473, 2503–2627, 2641–2660, 2688–2735 |
 | Certificates | 31 | 2992–3027, 3035–3099 |
-| Students | 19 | 1366, 1374, 2079–2132, 2148, 2158, 2218, 2332–2343, 2361, 2366, 2439 |
+| Students | 20 | 1351, 1366, 1374, 2079–2132, 2148, 2158, 2218, 2332–2343, 2361, 2366, 2439 |
 | Shared dashboard, tooling, tests | 19 | 716, 935, 1142, 1184, 1233, 1992, 2007, 2054, 2421, 2428, 2716, 2743–2758, 2942, 2947, 2949, 3103, 3107 |
 | Fees | 13 | 121, 2349, 2776, 2778, 2784–2791, 2803–2813, 2873, 2878 |
 | Communication | 12 | 1779, 1849–1861, 1871–1896 |
@@ -259,7 +258,7 @@ Payroll has no owner: line 42 says it ships with HR and leave, which merged with
 | 2 File access | B4, staff documents in B3 | `C/files/views.py`, `C/files/purposes.py`; `uploads.py` in students, staff, exams, attendance; `A/student_management/{views,urls}.py`; `A/examinations/{views,urls}.py`; `A/staff_management/{permissions.py,staff_documents/,staff_qualifications/}` | M |
 | 3 Roles and scope | B2, B3, B7 | New role files in `C/rbac/`, `C/rbac/{urls,roles}.py`, `A/staff_management/staff/{serializers.py,services/invite.py}`, `D/features/staff/`, `D/services/modules/staff/` | L |
 | 4 Email | B6, M3 | `apps/api/config/settings/prod.py`, `C/notifications/tasks.py` | S |
-| 5 Parent access switch | B8, login text | `D/features/students/guardian-link-flags-dialog.tsx`, `D/services/modules/guardians/`, `D/features/auth/login-form.tsx` | S |
+| 5 Sign-in text | Login text (DW 639) | `D/features/auth/login-form.tsx`, `apps/dashboard/messages/` | S |
 | 6 Class teacher | M6 | `D/features/school/classes/` | S |
 | 7 New-school defaults | M7, M8 | `A/platform_admin/`, `D/features/platform/`, `D/features/onboarding/` | M |
 | 8 Staff header | M4, M5 | `D/app/(app)/shell/`, a new staff account page | M |
@@ -301,6 +300,7 @@ Payroll has no owner: line 42 says it ships with HR and leave, which merged with
 9. **Should unpaid fees block a withdrawal, or only warn** (M9)?
 10. **Should the public certificate check work** for a suspended school, or one with the module switched off?
 11. **Who owns payroll,** and does the pilot need it?
+12. **Should staff be able to switch off a parent's access to a child?** You decided on 2026-10-06 to leave the switch off the screen, so this is not a finding. Without it, a parent linked to the wrong child keeps seeing that child's attendance, fees and results until someone calls the API.
 
 ## 12. Not checked
 
