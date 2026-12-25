@@ -27,6 +27,7 @@ from apps.inventory_assets.tests.factories import (
     staff_member,
     supplier,
 )
+from apps.school_organization.models import Campus
 from core.files.models import FileStatus
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
@@ -317,6 +318,33 @@ class AssetTests(AssetTestCase):
         row = asset(self.tenant)
 
         self.assertEqual(self.client.delete(f"{ASSETS_URL}/{row.pk}").status_code, 405)
+
+
+class CampusDeletionTests(AssetTestCase):
+    """`DELETE /campuses/{id}` is a soft delete, so `PROTECT` alone never stops it."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow("school.campus.view", "school.campus.delete")
+
+    def delete_campus(self, row: Campus):
+        return self.client.delete(f"/api/v1/campuses/{row.pk}")
+
+    def test_a_campus_with_an_asset_is_not_deleted(self) -> None:
+        cases = {"in store": asset(self.tenant), "disposed": disposed_asset(self.tenant)}
+        for name, row in cases.items():
+            with self.subTest(name):
+                response = self.delete_campus(row.campus)
+
+                self.assertEqual(response.status_code, 422, response.content)
+                self.assertIn("(assets)", response.content.decode())
+                with tenant_context(self.tenant.id):
+                    self.assertIsNone(Campus.objects.get(pk=row.campus_id).deleted_at)
+
+    def test_a_campus_without_live_assets_is_deleted(self) -> None:
+        row = asset(self.tenant, deleted_at=timezone.now())
+
+        self.assertEqual(self.delete_campus(row.campus).status_code, 204)
 
 
 class AssetCampusScopeTests(AssetTestCase):

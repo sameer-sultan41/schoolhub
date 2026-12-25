@@ -251,6 +251,12 @@
 - **Check.** When a module stores file ids on a record whose readers are narrower than "all
   staff", register its purpose with `module_gated=True` (`core/files/purposes.py`) and serve the
   download from the record's own route, resolved through the same rule that hides the record.
+- **Mistake (again, inventory PR A).** The new `GET /expenses/{id}/receipt` signed whatever
+  `receipt_file` held, and that older field accepted any file id in the school. A finance user
+  could attach a leave medical note to an expense and get the link `/files` refuses them.
+- **Check.** Before a route signs a file, find every way its foreign key is written. If a client
+  can choose the id, refuse it in the serializer unless `openly_servable_file` or a purpose check
+  passes, and apply the same check in the route for rows saved earlier.
 
 ### L30. A race fix needs a test that fails against the racy version
 
@@ -959,6 +965,11 @@
 
 - **Mistake.** The asset import gave a campus out of the user's scope the message of an unknown one, but refused it in a later step. With a second error in the row, the unknown code was still listed and the out-of-scope one was not, so a user could learn which campus codes exist (inventory PR C, caught in review).
 - **Check.** Apply the scope where the id or code is looked up, so an out-of-scope one is not found there. Test the two side by side with a second error in the same row, and expect equal error lists.
+
+### L175. A foreign key to a record with a delete guard has a named reverse relation
+
+- **Mistake.** `Asset.campus` used `related_name="+"`. The campus delete guard (`_live_dependents` in `school_organization/services.py`) loops over `_meta.related_objects`, which leaves hidden relations out, and `PROTECT` never fires on a soft delete. A campus full of assets could be deleted (inventory PR B, caught in review).
+- **Check.** For each foreign key to a model whose viewset uses `BlockingDestroyMixin` (campus, department, class, section, subject, house, class subject), give it a real `related_name`, and test that deleting the parent answers 422 and names the dependents.
 
 ## 4. Adding a lesson
 
