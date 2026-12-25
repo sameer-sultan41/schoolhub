@@ -92,6 +92,7 @@ export const Paths = {
   PORTAL_CHILD: (studentId: string) => `/portal/${studentId}`,
   PORTAL_ATTENDANCE: (studentId: string) => `/portal/${studentId}/attendance`,
   PORTAL_LEAVE: (studentId: string) => `/portal/${studentId}/leave`,
+  PORTAL_CERTIFICATES: (studentId: string) => `/portal/${studentId}/certificates`,
   PORTAL_FEES: (studentId: string) => `/portal/${studentId}/fees`,
   PORTAL_INVOICE: (studentId: string, invoiceId: string) =>
     `/portal/${studentId}/fees/${invoiceId}`,
@@ -163,6 +164,9 @@ export const Paths = {
   /** The impersonation handoff (ADR-0037): the console's link opens it on the school's host with
    * a single-use code in the fragment. Public to the proxy, never redirected. */
   IMPERSONATE: "/impersonate",
+  /** The public certificate check, printed on certificates as `/verify?code=…` on the bare app
+   * host. The path and the parameter can never change (ADR-0050). */
+  VERIFY: "/verify",
 } as const;
 
 /** Where an impersonated tab lands once its session is over: ended, released or expired. */

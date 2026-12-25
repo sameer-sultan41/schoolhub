@@ -42,6 +42,19 @@ export type {
 } from "./modules/certificate-registry";
 
 export type {
+  MyCertificate,
+  MyCertificateOption,
+  MyCertificateRequestInput,
+  MyCertificateState,
+} from "./modules/my-certificates";
+
+export type {
+  CertificateVerificationOutcome,
+  PublicCertificate,
+  PublicCertificateStatus,
+} from "./modules/certificate-verification";
+
+export type {
   CertificateReportFormValues,
   CertificateReportKind,
   CertificateReportProblem,

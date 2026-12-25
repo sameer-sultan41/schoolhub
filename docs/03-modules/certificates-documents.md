@@ -28,7 +28,7 @@ Not every document this module renders is an official, approval-gated certificat
 | `principal` | Approves certificate issuance (approval gate); signs off on transfer certificates |
 | `class_teacher` | Initiates certificate requests for students in their section |
 | `hr_staff` | Generates staff letters (experience, appointment, NOC) |
-| `it_admin` | Configures template branding, verification page settings |
+| `it_admin` | Configures templates and their branding. The verification page has no settings: one platform page serves every school |
 | `student` / `guardian` | Requests certificates for self/child; downloads issued PDFs (recommendation) |
 
 ## 4. Permissions
@@ -141,7 +141,7 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 
 - Rendered PDF files (tenant-scoped object storage via `files`, api-architecture §2.8).
 - `generated_documents` and `issued_certificates` records; issuance register export (CSV/Excel).
-- Events emitted: `certificate.requested`, `certificate.issued`, `certificate.revoked` (webhooks, api-architecture §2.6).
+- Events emitted: `certificate.requested`, `certificate.issued`, `certificate.revoked` (webhooks, api-architecture §2.6). Not built: see [`deferred-work.md`](../deferred-work.md).
 - Public verification responses (minimal-PII JSON/HTML).
 
 ## 11. Validations
@@ -270,7 +270,6 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **A preview shows a stored signature only to a holder of `certificates.template.update`.** Anyone else with the view key gets a "Signature on file" box in its place.
 - **Audited:** create, edit, activate, supersede and deactivate.
 - **Sizes in a style are limited** (`templates/css_limits.py`): font size, line height, width, padding, borders, letter spacing and vertical shift. A save over a limit, or with a size that cannot be read, is refused with a 422 on `body_html` that names the property ([ADR-0049](../decisions/0049-school-written-templates-are-untrusted-html.md)).
-- **Not built yet:** the public check's page and the dashboard's screens for portal requests.
 
 #### Dashboard
 
@@ -309,6 +308,10 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **Reports** has a tab for each report the viewer holds the key of: issued certificates and template usage (`certificates.certificate.export`), waiting for approval (`certificates.certificate.approve`) and revoked certificates (`certificates.revocation.view`). A school owner holds only the last of these keys, so the Reports section asks for nothing else in the module. The owner also sees Settings (`school.settings.view`).
 - **A report's options are in the URL**, so a link that names its dates runs when it is opened. The dates start as the 30 days up to today at the school, and take up to 366 days. "Waiting for approval" takes no dates and runs at once. The issuance report also filters by category, class, section and issuer. The issuer list has staff with an active record and a sign-in, so somebody who has left can't be picked. A filter whose list the viewer can't read is not offered. If a link sets it, a chip says that it is applied and can remove it. "Waiting for approval" says that it lists only the documents the viewer may see or decide.
 - **A report of more than 2,000 rows** is built as a CSV in the background instead of shown. A reconnect does not build it again; "Run report" does, and so can opening it again after a certificate changed. "Export CSV", "Export XLSX" and "Export PDF" export the report that was run. "Export PDF" is off for a report this large, with the reason beside it. An export keeps running while the viewer opens another report or another page. The server names the file, and the message on screen says which report, dates and format it was. The dashboard stops checking after 2 minutes, or when it can't reach the server; a message then offers "Check again" and stays until it is used or closed. A reload of the browser tab drops the export. The file comes from the report's own download route, because the general file route refuses it.
+- **The portal has a Certificates page for each child** (`/portal/{studentId}/certificates`) for a student or guardian with `certificates.certificate.request`. The tab shows while `modules.certificates` of the portal summary is true. It lists the viewer's own requests and every certificate issued to that child, from `/my-certificates` only.
+- **A portal request asks only for what `:options` lists:** the certificate, the fields the school lets the family fill in, and the purpose. Required blanks are refused before anything is sent. A refusal, such as a request already open, shows in the server's words.
+- **A family sees** where each request stands, the issue date once it is issued, and the school's reason for a rejection or a cancellation. Cancel shows while the request is a draft. An issued certificate without its PDF is said to be being prepared, with advice to contact the school office if it stays missing. A revoked one offers no download.
+- **The request and cancel dialogs stay open while the server answers.** A refused request reloads the certificates on offer, so one the school has withdrawn leaves the list.
 - **Settings** hold the default approval chain and the dues rule for transfer certificates. The tab needs `school.settings.view`; saving needs `school.settings.update`, and without it the screen is read-only. "Their manager" is not offered, because the default chain also covers students. Only the settings the user changed are sent, and a refetch updates the others. If the chain was changed elsewhere while the user was changing it, a notice offers to load that change.
 
 ### Drafts
@@ -328,6 +331,8 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **Code:** `my_certificates/` (endpoints, services) and `notifications.py`. A request is an ordinary draft with `requested_in_portal` set. The requester is its `created_by` and first preparer, so they can never approve it.
 - **Whose student:** the caller's own student record, or a child they are linked to with portal access. Anyone else answers 404, however wide the scope of the caller's key.
 - **What a person sees:** their own requests in any status, and every issued certificate of the student. A staff draft and another guardian's open request answer 404. The response leaves out the printed values, the preparers and the approver.
+- **The purpose is shown to the requester only.** `purpose` is filled when the document was requested in the portal by the caller, and blank on everything else, because it is free text: another guardian's reason, or a note of the office. The office can edit the purpose of a request, and the requester then reads the edited text; the edit form says so. A template that prints the purpose still shows it on the PDF, which the whole family can download. The rejection and cancel reasons need no such rule: such a document is seen by its requester only.
+- **The issue date** is `issued_on`, a date in the school's time zone, because a guardian cannot read the school's settings.
 - **One open request** (draft, waiting for approval or approved) per student and certificate `code`, whatever the template's version or language. A partial unique constraint on the template row also stops two requests sent at once; two sent at once for different versions of one code can both be stored. A staff draft does not count. The refusal does not say who asked first.
 - **Blank fields:** a required field the requester can fill, or a required purpose, is refused with 422 when blank. A required field that only the office can supply is stored blank, and `missing_fields` on `/generated-documents` names it by its merge key. Every office edit and the submission demand it.
 - **The office is told by a task** queued once the request is saved, so a failed notice does not undo the request. The task tells nobody twice, and nobody at all if the document is no longer a draft. A request that nobody can be told of logs a warning.
@@ -428,7 +433,10 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 ### The public check
 
 - **Code:** `public/`. The decisions are in [ADR-0050](../decisions/0050-public-certificate-check.md).
-- **The QR link's page** (`/verify` on the app's own host) is not built yet; the endpoint is.
+- **The QR link's page** is `/verify` on the app's own host (`apps/dashboard/src/features/verify/`). It needs no school host, no session and no token, and never redirects, signed in or not. It checks the code in the link at once. A reader can also type the code or paste the whole link, and a typed code is never put in the address. Changing the field, or submitting it blank, clears the last result and the link's code, so one certificate's answer never stands beside another's code.
+- **It says one of six things in words**, with an icon and a colour that only repeat them: valid, expired, revoked, not found, too many checks, or not available. The last two say that they are no verdict on the certificate and offer "Try again"; the page never repeats a check by itself. Only the server's 404 is "not found": a network failure, a 5xx and any other answer are "not available". A screen reader hears the result as it arrives.
+- **It shows the endpoint's five facts and nothing else**, in English or Urdu, chosen on the page.
+- **The code stays out of referrers and search engines:** the app sends `Referrer-Policy: no-referrer` for the page, which is `noindex` and has no analytics. The check's request carries no cookie and no token. **Not yet true in production:** CloudFront replaces the referrer policy, and drops the cookie the language switch needs. Both are launch blockers in [`deferred-work.md`](../deferred-work.md).
 - **Status:** revoked comes before expired, and expired before valid.
 - **It answers for a suspended school and with the module off**, because the paper outlives both. A browser holding a Django session for a suspended school's user is still refused (ADR-0050, decision 7).
-- **Logs:** request lines in the API's logs have no query string (`core/api/logging.py` and the gunicorn format in `apps/api/Dockerfile`). Gunicorn's error log still writes the full URL when a worker times out.
+- **Logs:** request lines in the API's logs have no query string (`core/api/logging.py` and the gunicorn format in `apps/api/Dockerfile`). Gunicorn's error log still writes the full URL when a worker times out, and the WAF's request samples hold it too.

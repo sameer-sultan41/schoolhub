@@ -63,6 +63,7 @@ import {
   NoticesPage,
   OversightPage,
   PlatformConsolePage,
+  PortalCertificatesPage,
   PortalChildPage,
   PortalCommunicationPage,
   PortalLeavePage,
@@ -91,6 +92,7 @@ import {
   TimetablePeriodsPage,
   TimetableRoomsPage,
   TimetableSubstitutionsPage,
+  VerifyPage,
   WeekGridPage,
 } from "@/pages";
 
@@ -183,6 +185,7 @@ export interface E2EFixtures {
   certificateReportsPage: CertificateReportsPage;
   certificateTemplatesPage: CertificateTemplatesPage;
   certificateSettingsPage: CertificateSettingsPage;
+  verifyPage: VerifyPage;
   staffAttendancePage: StaffAttendancePage;
   attendanceReportsPage: AttendanceReportsPage;
   messagesPage: MessagesPage;
@@ -198,6 +201,7 @@ export interface E2EFixtures {
   portalCommunicationPage: PortalCommunicationPage;
   portalLeavePage: PortalLeavePage;
   portalLibraryPage: PortalLibraryPage;
+  portalCertificatesPage: PortalCertificatesPage;
   hrMyLeavePage: HrMyLeavePage;
   examsPage: ExamsPage;
   examPage: ExamPage;
@@ -495,6 +499,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
     await use(new CertificateSettingsPage(page));
   },
 
+  verifyPage: async ({ page }, use) => {
+    await use(new VerifyPage(page));
+  },
+
   staffAttendancePage: async ({ page }, use) => {
     await use(new StaffAttendancePage(page));
   },
@@ -548,6 +556,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   portalLibraryPage: async ({ page }, use) => {
     await use(new PortalLibraryPage(page));
+  },
+
+  portalCertificatesPage: async ({ page }, use) => {
+    await use(new PortalCertificatesPage(page));
   },
 
   hrMyLeavePage: async ({ page }, use) => {

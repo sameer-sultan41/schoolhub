@@ -30,18 +30,22 @@ interface TypedFieldProps<TValues extends CertificateTypedValues> {
   required: boolean;
   maxLength: number;
   hint?: string;
+  /** Said after the hint, and also while the field is still blank. */
+  notice?: string | undefined;
   /** The document still needs it: said under the field, in place of the hint, until it is filled. */
-  isMissing: boolean;
+  isMissing?: boolean;
 }
 
-function TypedField<TValues extends CertificateTypedValues>({
+/** One typed value; the portal request form uses it too. */
+export function TypedField<TValues extends CertificateTypedValues>({
   form,
   name,
   label,
   required,
   maxLength,
   hint,
-  isMissing,
+  notice,
+  isMissing = false,
 }: TypedFieldProps<TValues>) {
   const t = useTranslations("certificates.documents.form");
   return (
@@ -52,15 +56,16 @@ function TypedField<TValues extends CertificateTypedValues>({
         const raw: unknown = field.value;
         const value = typeof raw === "string" ? raw : "";
         const isStillBlank = isMissing && value.trim() === "";
+        const description = [isStillBlank ? t("stillBlank") : hint, notice]
+          .filter(Boolean)
+          .join(" ");
         return (
           <FormItem>
             <FormLabel required={required}>{label}</FormLabel>
             <FormControl required={required}>
               <Textarea rows={2} maxLength={maxLength} {...field} value={value} />
             </FormControl>
-            {(isStillBlank || hint) && (
-              <FormDescription>{isStillBlank ? t("stillBlank") : hint}</FormDescription>
-            )}
+            {description && <FormDescription>{description}</FormDescription>}
             <FormMessage />
           </FormItem>
         );
@@ -74,6 +79,8 @@ export interface TypedValueFieldsProps<TValues extends CertificateTypedValues> {
   mergeFields: CertificateTemplateRow["merge_fields"];
   /** Keys of the required fields the document still has blank. */
   missing?: readonly string[];
+  /** The family that asked in the portal reads the purpose, so the office is told. */
+  isPortalRequest?: boolean;
 }
 
 /** The values the office types: the template's manual fields, then the purpose. */
@@ -81,6 +88,7 @@ export function TypedValueFields<TValues extends CertificateTypedValues>({
   form,
   mergeFields,
   missing = [],
+  isPortalRequest = false,
 }: TypedValueFieldsProps<TValues>) {
   const t = useTranslations("certificates.documents.form");
   const printsPurpose = (mergeFields ?? []).some(
@@ -107,6 +115,7 @@ export function TypedValueFields<TValues extends CertificateTypedValues>({
         required={isPurposeRequired(mergeFields)}
         maxLength={LIMITS.purpose}
         hint={t(printsPurpose ? "purposePrinted" : "purposeKept")}
+        notice={isPortalRequest ? t("purposeSeenByFamily") : undefined}
         isMissing={missing.includes(CERTIFICATE_PURPOSE_FIELD)}
       />
     </>

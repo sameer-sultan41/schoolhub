@@ -189,6 +189,7 @@ describe("editing a draft", () => {
     updateDocument.mockResolvedValue(certificateDocument());
     const { user } = await openEdit();
     expect(screen.getByLabelText(/^Conduct/)).toHaveValue("Excellent");
+    expect(screen.queryByText(/The family that asked for it/)).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/^Remarks/), "Prefect");
     await user.click(button("Save"));
@@ -211,6 +212,9 @@ describe("editing a draft", () => {
 
     expect(screen.getByText(/Blank in the person's record: Father's name\./)).toBeInTheDocument();
     expect(screen.getAllByText(/^Still blank\./)).toHaveLength(2);
+    expect(screen.getByLabelText(/^Purpose/)).toHaveAccessibleDescription(
+      /The family that asked for it will see this\./,
+    );
 
     await user.type(screen.getByLabelText(/^Conduct/), "Good");
     expect(screen.getAllByText(/^Still blank\./)).toHaveLength(1);

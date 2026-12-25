@@ -13,6 +13,9 @@ export type CertificateDocumentAction =
 /** The colon-actions on one issued certificate. */
 export type IssuedCertificateAction = "download" | "render" | "issue-duplicate" | "revoke";
 
+/** The colon-actions a student or guardian has on their own certificate. */
+export type MyCertificateAction = "cancel" | "download";
+
 export const certificatesEndpoints = {
   /** `/generated-documents`: a document prepared from a template, before it is issued. */
   certificateDocuments: {
@@ -39,6 +42,14 @@ export const certificatesEndpoints = {
     issue: (documentId: string) => `/generated-documents/${documentId}:issue`,
     bulkIssue: "/generated-documents:bulk-issue",
   },
+  /** `/my-certificates`: what a student or guardian asked for, or was issued. */
+  myCertificates: {
+    list: "/my-certificates",
+    options: "/my-certificates:options",
+    action: (id: string, action: MyCertificateAction) => `/my-certificates/${id}:${action}`,
+  },
+  /** Anyone checks a certificate by its code, with no session (ADR-0050). */
+  certificateVerification: { verify: "/public/certificates:verify" },
   /** `/certificate-reports/{kind}`: run it, build it as a file, and fetch that file's link. */
   certificateReports: {
     run: (kind: string) => `/certificate-reports/${kind}`,

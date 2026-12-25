@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import uuid
 
 from django.db import connection
@@ -19,8 +20,13 @@ from apps.certificates_documents.my_certificates.tests.base import (
     PortalAPITestCase,
     fillable,
 )
-from apps.certificates_documents.tests.factories import disable_feature, grant
+from apps.certificates_documents.tests.factories import (
+    IssuedCertificateFactory,
+    disable_feature,
+    grant,
+)
 from core.rbac.models import RecordScope
+from core.tenancy.context import tenant_context
 
 REQUEST = "certificates.certificate.request"
 
@@ -87,6 +93,7 @@ class VisibilityTests(PortalAPITestCase):
                 "cancel_reason",
                 "can_download",
                 "is_revoked",
+                "issued_on",
                 "created_at",
                 "updated_at",
             },
@@ -101,6 +108,54 @@ class VisibilityTests(PortalAPITestCase):
         body = self.portal.get(f"{MY_CERTIFICATES}/{document.pk}").json()["data"]
 
         self.assertEqual(body["cancel_reason"], "Ask in person.")
+
+    def shown(self, document, *, client=None) -> dict:
+        """The row as the list gives it, which the detail must match."""
+        client = client or self.portal
+        rows = client.get(MY_CERTIFICATES).json()["data"]
+        row = next(row for row in rows if row["id"] == str(document.pk))
+        detail = client.get(f"{MY_CERTIFICATES}/{document.pk}").json()["data"]
+        self.assertEqual(detail, row)
+        return row
+
+    def test_only_the_requester_reads_the_purpose(self) -> None:
+        other_parent = self.guardian_of(self.student)
+        asked = self.document(
+            requested_in_portal=True,
+            created_by=other_parent.pk,
+            status=DocumentStatus.ISSUED,
+            purpose="Custody hearing",
+        )
+
+        self.assertEqual(self.shown(asked)["purpose"], "")
+        requester = self.bearer_client(other_parent)
+        self.assertEqual(self.shown(asked, client=requester)["purpose"], "Custody hearing")
+
+    def test_the_family_never_reads_the_purpose_of_a_staff_made_certificate(self) -> None:
+        for author in (self.user.pk, self.guardian_user.pk):
+            with self.subTest(author):
+                prepared = self.document(
+                    created_by=author, status=DocumentStatus.ISSUED, purpose="Fees unpaid"
+                )
+
+                self.assertEqual(self.shown(prepared)["purpose"], "")
+
+    def test_the_issue_date_is_the_schools_day(self) -> None:
+        self.tenant.timezone = "Asia/Karachi"
+        self.tenant.save(update_fields=["timezone"])
+        document = self.document(status=DocumentStatus.ISSUED)
+        with tenant_context(self.tenant.id):
+            IssuedCertificateFactory(
+                tenant=self.tenant,
+                generated_document=document,
+                student=self.student,
+                # 2 March in Karachi, still 1 March in UTC.
+                issued_at=datetime.datetime(2026, 3, 1, 20, 0, tzinfo=datetime.UTC),
+            )
+        waiting = self.document(requested_in_portal=True, created_by=self.guardian_user.pk)
+
+        self.assertEqual(self.shown(document)["issued_on"], "2026-03-02")
+        self.assertIsNone(self.shown(waiting)["issued_on"])
 
     def test_list_query_count_is_constant(self) -> None:
         self.document(status=DocumentStatus.ISSUED)

@@ -7511,6 +7511,7 @@
         "purpose": "Purpose",
         "purposePrinted": "Printed on the document.",
         "purposeKept": "Kept with the document. This template doesn't print it.",
+        "purposeSeenByFamily": "The family that asked for it will see this.",
         "stillBlank": "Still blank. The document needs this before it can be submitted."
       },
       "prepare": {
@@ -9139,6 +9140,7 @@
       "results": "Results",
       "timetable": "Timetable",
       "library": "Library",
+      "certificates": "Certificates",
       "messages": "Messages",
       "notices": "Notices",
       "notifications": "Notifications",
@@ -9448,6 +9450,56 @@
         "found": "{count, plural, =0 {No books found} one {# book found} other {# books found, page {page} of {pages}}}",
         "available": "{count, plural, one {# copy available} other {# copies available}}",
         "unavailable": "Not available now"
+      }
+    },
+    "certificates": {
+      "title": "Certificates",
+      "loadError": "We couldn't load the certificates. Please try again.",
+      "emptyTitle": "No certificates yet",
+      "emptyDescription": "Certificates you request and those the school issues appear here.",
+      "requestedOn": "Requested on {date}",
+      "issuedOn": "Issued on {date}",
+      "purposeLine": "Purpose: {purpose}",
+      "rejectedBecause": "The school rejected this request: {reason}",
+      "cancelledBecause": "The school cancelled this request: {reason}",
+      "revokedNote": "The school has revoked this certificate, so it can't be downloaded.",
+      "preparing": "The certificate is issued and its PDF is being prepared. Check again in a few minutes. If it is still missing, contact the school office.",
+      "download": "Download",
+      "downloadNamed": "Download the {name} ({date})",
+      "downloadFailed": "The certificate couldn't be downloaded. Please try again.",
+      "state": {
+        "draft": "With the school office",
+        "pending_approval": "Waiting for approval",
+        "approved": "Approved",
+        "issued": "Issued",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled",
+        "revoked": "Revoked"
+      },
+      "cancel": {
+        "open": "Cancel request",
+        "openNamed": "Cancel request for {name}",
+        "title": "Cancel this certificate request?",
+        "description": "The {name} request will be withdrawn. You can ask for it again later.",
+        "confirm": "Cancel request",
+        "done": "Certificate request cancelled.",
+        "failed": "We couldn't cancel the request. Please try again."
+      },
+      "request": {
+        "open": "Request certificate",
+        "title": "Request a certificate",
+        "description": "The school office prepares the certificate and tells you when it is ready.",
+        "certificate": "Certificate",
+        "certificatePlaceholder": "Choose a certificate",
+        "inLanguage": "{name} ({language})",
+        "noOptions": "The school offers no certificates to request here. Contact the school office.",
+        "optionsFailed": "We couldn't load the certificates you can request.",
+        "purpose": "Purpose",
+        "purposeHint": "What you need the certificate for.",
+        "submit": "Send request",
+        "submitting": "Sending the request",
+        "done": "Certificate request sent.",
+        "failed": "We couldn't send the request. Please try again."
       }
     }
   },
@@ -9971,6 +10023,53 @@
         "body": "The link works once, shortly after it is created. The session ends at {time}.",
         "open": "Open {school}'s dashboard"
       }
+    }
+  },
+  "verify": {
+    "metaTitle": "Check a certificate",
+    "title": "Check a certificate",
+    "intro": "Find out whether a certificate issued through {platform} is genuine and still valid.",
+    "form": {
+      "code": "Code or link printed on the certificate",
+      "hint": "Scan the QR code, or type the code at the end of the printed link. Capital and small letters are different.",
+      "required": "Enter the code printed on the certificate.",
+      "submit": "Check certificate",
+      "submitting": "Checking"
+    },
+    "checking": "Checking the certificate…",
+    "retry": "Try again",
+    "outcome": {
+      "valid": {
+        "title": "This certificate is valid",
+        "text": "Compare the details below with the paper. If any of them is different, do not accept the paper."
+      },
+      "expired": {
+        "title": "Not valid: this certificate has expired",
+        "text": "The school issued it, but the time it was valid for has ended."
+      },
+      "revoked": {
+        "title": "Not valid: this certificate has been revoked",
+        "text": "The school issued it and later cancelled it. Ask the school if you need to know more."
+      },
+      "not_found": {
+        "title": "Not found: no certificate has this code",
+        "text": "Compare the code with the paper, letter by letter, and check again. If it is the same, ask the school before you accept the paper."
+      },
+      "too_many": {
+        "title": "Not checked: too many checks from your connection",
+        "text": "This says nothing about the certificate. Wait a minute, then try again."
+      },
+      "unavailable": {
+        "title": "Not checked: the check is not available right now",
+        "text": "This says nothing about the certificate. Check your internet connection, then try again."
+      }
+    },
+    "facts": {
+      "type": "Certificate",
+      "holder": "Made out to",
+      "noHolder": "Not made out to a person",
+      "issuedOn": "Issued on",
+      "school": "Issued by"
     }
   }
 }

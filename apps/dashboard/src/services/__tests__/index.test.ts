@@ -51,6 +51,7 @@ describe("Services", () => {
       "certificateDocuments",
       "certificateRegistry",
       "certificateReports",
+      "certificateVerification",
       "certificates",
       "contactSubmissions",
       "curriculum",
@@ -94,6 +95,7 @@ describe("Services", () => {
       "librarySettings",
       "marks",
       "messageThreads",
+      "myCertificates",
       "navigationMenus",
       "newsPosts",
       "notices",
@@ -496,6 +498,8 @@ describe("Services", () => {
     expect(typeof Services.promotions.updateDecision).toBe("function");
     expect(typeof Services.promotions.transitionBatch).toBe("function");
     expect(typeof Services.promotions.executeBatch).toBe("function");
+
+    expect(typeof Services.certificateVerification.verifyCertificate).toBe("function");
 
     expect(typeof Services.websiteSettings.updateWebsiteSettings).toBe("function");
     expect(typeof Services.themes.fetchThemes).toBe("function");
