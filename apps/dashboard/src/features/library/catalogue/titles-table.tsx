@@ -2,10 +2,11 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { EmptyState } from "@schoolhub/ui";
+import { EmptyState, Tabs, TabsList, TabsTrigger } from "@schoolhub/ui";
 import { LibraryBig } from "lucide-react";
 
 import { PagedGridCard } from "@/components/paged-grid-card";
+import { CategoriesLoadError } from "@/features/library/shared/categories-load-error";
 import { DeleteLibraryRecordDialog } from "@/features/library/shared/delete-library-record-dialog";
 import { useBookCategories } from "@/features/library/shared/use-book-categories";
 import { useBookPermissions } from "@/features/library/shared/use-book-permissions";
@@ -38,12 +39,20 @@ import {
 } from "@/services/modules/library/titles/titles-constant";
 import { availabilityToFlag } from "@/services/modules/library/titles/titles-helper";
 import { LIBRARY_QUERY_MODULE } from "@/services/shared/library";
+import { AskPanel } from "./ask-panel";
+import { CopyLabelsBar } from "./copy-labels-bar";
 import { useTitleColumns } from "./title-columns";
 import { TitleDetailSheet } from "./title-detail-sheet";
+import { TitleExportButtons } from "./title-export-buttons";
 import { TitleFilters } from "./title-filters";
 import { TitleFormDialog } from "./title-form-dialog";
+import { useCopyLabels } from "./use-copy-labels";
 
 const NO_CATEGORIES: BookCategoryRecord[] = [];
+const NO_IDS: ReadonlySet<string> = new Set();
+
+/** Browse the list, or ask the AI search a question. */
+type CatalogueMode = "browse" | "ask";
 
 function toFilterQuery(filters: { category: string; availability: string }) {
   return {
@@ -60,11 +69,20 @@ export function TitlesTable() {
   const [editTarget, setEditTarget] = useState<BookTitleRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<BookTitleRecord | null>(null);
 
-  const { canUpdate, canDelete } = useBookPermissions();
+  const [mode, setMode] = useState<CatalogueMode>("browse");
+  const [removedIds, setRemovedIds] = useState(NO_IDS);
+
+  const { canUpdate, canDelete, canExport, canAsk } = useBookPermissions();
+  const isAsking = canAsk && mode === "ask";
+  const labels = useCopyLabels();
 
   const { data: categories = NO_CATEGORIES, isPending: categoriesPending } = useBookCategories();
   const paths = useMemo(() => categoryPaths(categories), [categories]);
   const options = useMemo(() => categoryOptions(categories), [categories]);
+
+  function markRemoved(id: string) {
+    setRemovedIds((current) => new Set(current).add(id));
+  }
 
   /** Opens a title's sheet, or closes it (`null`); either way its copies start from page 1. */
   const showDetail = useCallback(
@@ -117,46 +135,86 @@ export function TitlesTable() {
   const openId = searchParams.get(TITLE_DETAIL_URL_KEY);
 
   return (
-    <>
-      <PagedGridCard
-        table={list.table}
-        query={list.query}
-        totalCount={list.totalCount}
-        isStalePage={list.isStalePage}
-        caption={t("catalogue.list.caption")}
-        loadErrorMessage={t("catalogue.list.loadError")}
-        filters={
-          <TitleFilters
-            searchInput={list.searchInput}
-            onSearchInputChange={list.setSearchInput}
-            category={list.filters.category}
-            onCategoryChange={(category) => {
-              list.setFilters({ category });
-            }}
-            categoryOptions={options}
-            availability={list.filters.availability}
-            onAvailabilityChange={(availability) => {
-              list.setFilters({ availability });
-            }}
-          />
-        }
-        emptyState={
-          <EmptyState
-            icon={LibraryBig}
-            title={t(hasActiveFilter ? "list.noMatches" : "catalogue.list.emptyTitle")}
-            description={t(
-              hasActiveFilter ? "list.noMatchesDescription" : "catalogue.list.emptyDescription",
-            )}
-          />
-        }
-      />
+    <div className="space-y-5">
+      {(canAsk || canExport) && (
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {canAsk && (
+            <Tabs
+              value={mode}
+              onValueChange={(next) => {
+                setMode(next === "ask" ? "ask" : "browse");
+              }}
+            >
+              <TabsList variant="line" aria-label={t("ask.modes.label")}>
+                <TabsTrigger value="browse">{t("ask.modes.browse")}</TabsTrigger>
+                <TabsTrigger value="ask">{t("ask.modes.ask")}</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+          {canExport && (
+            // Hidden, not unmounted: an export that is running still downloads.
+            <div hidden={isAsking}>
+              <TitleExportButtons
+                filters={{ search: list.search || undefined, ...toFilterQuery(list.filters) }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+      {labels.canPrint && <CopyLabelsBar labels={labels} />}
+      {isAsking && <CategoriesLoadError message={t("categories.optionsLoadError")} />}
+      {canAsk && (
+        // Hidden, not unmounted: going back to the list and returning keeps the answer.
+        <div hidden={!isAsking}>
+          <AskPanel categoryPaths={paths} removedIds={removedIds} onOpen={showDetail} />
+        </div>
+      )}
+      {!isAsking && (
+        <PagedGridCard
+          table={list.table}
+          query={list.query}
+          totalCount={list.totalCount}
+          isStalePage={list.isStalePage}
+          caption={t("catalogue.list.caption")}
+          loadErrorMessage={t("catalogue.list.loadError")}
+          filters={
+            <TitleFilters
+              searchInput={list.searchInput}
+              onSearchInputChange={list.setSearchInput}
+              category={list.filters.category}
+              onCategoryChange={(category) => {
+                list.setFilters({ category });
+              }}
+              categoryOptions={options}
+              availability={list.filters.availability}
+              onAvailabilityChange={(availability) => {
+                list.setFilters({ availability });
+              }}
+            />
+          }
+          emptyState={
+            <EmptyState
+              icon={LibraryBig}
+              title={t(hasActiveFilter ? "list.noMatches" : "catalogue.list.emptyTitle")}
+              description={t(
+                hasActiveFilter ? "list.noMatchesDescription" : "catalogue.list.emptyDescription",
+              )}
+            />
+          }
+        />
+      )}
       {openId !== null && isUuid(openId) && (
         <TitleDetailSheet
           key={openId}
           titleId={openId}
           categoryPaths={paths}
+          labels={labels}
           onOpenChange={(open) => {
             if (!open) showDetail(null);
+          }}
+          onMerged={(kept) => {
+            markRemoved(openId);
+            showDetail(kept.id);
           }}
         />
       )}
@@ -172,12 +230,15 @@ export function TitlesTable() {
         <DeleteLibraryRecordDialog
           name={deleteTarget.title}
           description={t("catalogue.deleteDescription")}
-          remove={() => Services.bookTitles.deleteTitle(deleteTarget.id)}
+          remove={async () => {
+            await Services.bookTitles.deleteTitle(deleteTarget.id);
+            markRemoved(deleteTarget.id);
+          }}
           onOpenChange={(open) => {
             if (!open) setDeleteTarget(null);
           }}
         />
       )}
-    </>
+    </div>
   );
 }

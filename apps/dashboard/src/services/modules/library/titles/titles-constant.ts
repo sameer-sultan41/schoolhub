@@ -64,3 +64,36 @@ export const TITLE_ERROR_FIELDS = [
   "cover_file_id",
   "description",
 ] as const;
+
+/** The downloaded file's name, without its extension. */
+export const TITLE_EXPORT_FILENAME = "library-catalogue";
+
+/** The import file's columns (`titles/services/import_titles.py`). */
+export const TITLE_IMPORT_REQUIRED_COLUMNS = ["title", "authors"] as const;
+export const TITLE_IMPORT_OPTIONAL_COLUMNS = [
+  "subtitle",
+  "isbn",
+  "publisher",
+  "edition",
+  "publication_year",
+  "language",
+  "description",
+  "category",
+  "copies",
+  "accession_no",
+  "barcode",
+  "campus_code",
+  "shelf_location",
+  "purchase_date",
+  "purchase_price",
+  "condition",
+] as const;
+/** The user's id is appended, so another user of the tab never picks up this import. */
+export const TITLE_IMPORT_JOB_STORAGE_PREFIX = "schoolhub:library-title-import-job:";
+
+/** The longest question the AI search takes (`BookTitleAskSerializer`). */
+export const TITLE_QUESTION_MAX = 255;
+
+/** The query-key resource of the merge dialog's title search. */
+export const MERGE_PICKER_RESOURCE = "merge-picker";
+export const MERGE_PICKER_PAGE_SIZE = 20;

@@ -58,6 +58,7 @@ export * from "./domains/fees-reports";
 export * from "./domains/fees-spend";
 export * from "./domains/library";
 export * from "./domains/library-circulation";
+export * from "./domains/library-operations";
 export * from "./domains/website";
 export * from "./domains/website-content";
 export * from "./domains/website-site";

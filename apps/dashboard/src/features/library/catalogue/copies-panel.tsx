@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { Button, cn, EmptyState, Pagination, Skeleton } from "@schoolhub/ui";
+import { Button, Checkbox, cn, EmptyState, Pagination, Skeleton } from "@schoolhub/ui";
 import { BookCopy, Plus } from "lucide-react";
 
 import { DASHBOARD_DATA_GRID_LABELS as LABELS } from "@/app/(app)/shell/data-grid-labels";
@@ -24,14 +24,21 @@ import {
 } from "@/services/modules/library/copies/copies-constant";
 import { LIBRARY_QUERY_MODULE } from "@/services/shared/library";
 import { CopyFormDialog } from "./copy-form-dialog";
+import { CopyLabelsBar } from "./copy-labels-bar";
 import { CopyListItem } from "./copy-list-item";
 import { useCopiesUrlState } from "./use-copies-url-state";
+import type { CopyLabels } from "./use-copy-labels";
 
 type OpenForm = { record?: BookCopyRecord };
 
+export interface CopiesPanelProps {
+  titleId: string;
+  labels: CopyLabels;
+}
+
 /** A title's physical copies the viewer may see (their campuses and shared ones), with add and
  * edit. A copy is never deleted: one that leaves the library is marked withdrawn. */
-export function CopiesPanel({ titleId }: { titleId: string }) {
+export function CopiesPanel({ titleId, labels }: CopiesPanelProps) {
   const t = useTranslations("library");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
@@ -59,6 +66,8 @@ export function CopiesPanel({ titleId }: { titleId: string }) {
     pageIndex,
     setPageIndex,
   });
+
+  const pageCopyIds = (query.data?.items ?? []).map((copy) => copy.id);
 
   function list() {
     if (query.isError && !isStalePage) {
@@ -97,6 +106,14 @@ export function CopiesPanel({ titleId }: { titleId: string }) {
           <CopyListItem
             key={copy.id}
             copy={copy}
+            isPicked={labels.selected.has(copy.id)}
+            onPickedChange={
+              labels.canPrint
+                ? (isPicked) => {
+                    labels.setPicked([copy.id], isPicked);
+                  }
+                : undefined
+            }
             onEdit={
               canUpdate
                 ? () => {
@@ -137,6 +154,18 @@ export function CopiesPanel({ titleId }: { titleId: string }) {
           name: enumLabel(t, COPY_STATUS_LABEL_KEY, value),
         }))}
       />
+      {labels.canPrint && <CopyLabelsBar labels={labels} />}
+      {labels.canPrint && pageCopyIds.length > 0 && (
+        <label className="flex items-center gap-2.5 text-sm text-foreground">
+          <Checkbox
+            checked={pageCopyIds.every((id) => labels.selected.has(id))}
+            onCheckedChange={(checked) => {
+              labels.setPicked(pageCopyIds, checked === true);
+            }}
+          />
+          {t("labels.selectPage")}
+        </label>
+      )}
       {list()}
       {pageCount > 1 && (
         <Pagination

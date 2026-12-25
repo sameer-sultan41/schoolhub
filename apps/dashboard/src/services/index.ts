@@ -58,7 +58,9 @@ import { LeaveTypesService } from "./modules/leave-types";
 import { LeaveRequestsService } from "./modules/leave-requests";
 import { BookCategoriesService } from "./modules/library/categories";
 import { BookCopiesService } from "./modules/library/copies";
+import { LibraryReportsService } from "./modules/library/reports";
 import { LibrarySettingsService } from "./modules/library/settings";
+import { StockAuditsService } from "./modules/library/stock-audits";
 import { BookTitlesService } from "./modules/library/titles";
 import { LibraryCatalogueService } from "./modules/library/portal-catalogue";
 import { LibraryFinesService } from "./modules/library/fines";
@@ -223,4 +225,6 @@ export const Services = {
   bookTitles: BookTitlesService,
   bookCopies: BookCopiesService,
   librarySettings: LibrarySettingsService,
+  stockAudits: StockAuditsService,
+  libraryReports: LibraryReportsService,
 } as const;

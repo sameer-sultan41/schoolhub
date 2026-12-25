@@ -187,6 +187,9 @@ describe("MENU_SIDEBAR's Library group", () => {
     expect(pathsFor("library.fine.view")).toEqual([Paths.LIBRARY_FINES]);
     // Every role holds this one, for its own loans.
     expect(pathsFor("library.issue.view")).toBeUndefined();
+    expect(pathsFor("library.stock-audit.view")).toEqual([Paths.LIBRARY_STOCK_AUDITS]);
+    expect(pathsFor("library.report.view")).toEqual([Paths.LIBRARY_REPORTS]);
+    expect(pathsFor("library.fine-report.view")).toEqual([Paths.LIBRARY_REPORTS]);
     expect(pathsFor("fees.invoice.view")).toBeUndefined();
   });
 });

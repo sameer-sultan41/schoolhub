@@ -5203,7 +5203,6 @@
         "emptyDescription": "Add questions to this bank, so a paper can be assembled from them.",
         "noMatches": "No questions match these filters",
         "noMatchesDescription": "Try a different topic, or clear a filter.",
-        "aiGenerated": "AI-generated",
         "approved": "Approved",
         "awaitingApproval": "Awaiting approval",
         "approvedBy": "Approved by {name}",
@@ -6701,6 +6700,8 @@
       "members": "Members",
       "fines": "Fines",
       "categories": "Categories",
+      "stockAudits": "Stock audits",
+      "reports": "Reports",
       "settings": "Settings"
     },
     "filters": {
@@ -7087,6 +7088,310 @@
         "parent": "Parent category",
         "noParent": "None (top level)",
         "description": "Description"
+      }
+    },
+    "import": {
+      "action": "Import",
+      "title": "Import titles",
+      "description": "Upload a CSV or XLSX file with one title per row. Each row is saved on its own: the good rows are added even when others fail. A row whose title is already in the catalogue adds a copy only when it has an accession number."
+    },
+    "export": {
+      "label": "Export the titles listed",
+      "button": "Export {format}",
+      "exporting": "Exporting {format}…",
+      "checkStatus": "Check {format} export",
+      "success": "Catalogue exported.",
+      "startFailed": "The export could not be started.",
+      "downloadFailed": "The export file could not be downloaded.",
+      "timedOut": "The export is taking longer than expected. Try again in a moment.",
+      "failed": "The export failed."
+    },
+    "merge": {
+      "action": "Merge into another title",
+      "title": "Merge duplicate title",
+      "description": "Use this when one book is in the catalogue twice. Choose the title to keep: this one's copies move to it.",
+      "source": "Title to remove: <name>{title}</name>",
+      "kept": "Title to keep: <name>{title}</name>",
+      "chooseKept": "Choose the title to keep",
+      "changeKept": "Choose another title",
+      "searchKept": "Search title, author or ISBN",
+      "searchFailed": "The titles couldn't be searched.",
+      "moreMatches": "Only the first {shown, plural, one {match is} other {# matches are}} shown. Type more to narrow the search.",
+      "consequence": "Every copy of \"{source}\" moves to \"{kept}\" with its loans and fines ({count, plural, =0 {it holds no copies now} one {it holds # copy now} other {it holds # copies now}}, not counting lost and withdrawn ones, which move too). \"{source}\" is then deleted, and the details of \"{kept}\" don't change. This can't be undone.",
+      "confirm": "Merge titles",
+      "merging": "Merging",
+      "merged": "Titles merged into {kept}."
+    },
+    "labels": {
+      "pickCopy": "Pick copy {number} for a label",
+      "selectPage": "Pick every copy listed here for labels",
+      "selected": "{count, plural, one {# copy picked for labels} other {# copies picked for labels}}",
+      "print": "Print labels",
+      "printing": "Making the labels…",
+      "checkStatus": "Check the labels",
+      "clear": "Clear picks",
+      "overLimit": "One label sheet takes up to {limit, number} copies. {extra, plural, one {Clear # copy} other {Clear # copies}} to print.",
+      "success": "{count, plural, one {Label sheet with # copy downloaded.} other {Label sheet with # copies downloaded.}}",
+      "startFailed": "The labels could not be started.",
+      "downloadFailed": "The label sheet could not be downloaded.",
+      "timedOut": "The labels are taking longer than expected. Try again in a moment.",
+      "failed": "The labels could not be made."
+    },
+    "ask": {
+      "modes": {
+        "label": "How to find titles",
+        "browse": "Search and filters",
+        "ask": "Ask a question"
+      },
+      "label": "What are you looking for?",
+      "placeholder": "Books on space for beginners that are on the shelf",
+      "namesHint": "The question goes to an AI service as you type it, so don't include people's names.",
+      "submit": "Ask",
+      "searching": "Searching…",
+      "failed": "The question couldn't be answered. Try again.",
+      "searchStillWorks": "You can still use search and filters.",
+      "fallback": "AI couldn't read this question, so these are the titles that contain its words. Fewer words may find more.",
+      "budgetWarning": "The school is close to its AI usage limit for this month, or has reached it.",
+      "resultCount": "{count, plural, =0 {No titles found} one {# title found} other {# titles found}}",
+      "firstResults": "Showing the first {shown, number} of {total, number} titles. Ask a narrower question, or use search and filters, to see the others.",
+      "resultsLabel": "Titles found",
+      "emptyTitle": "No titles match",
+      "emptyDescription": "Ask in other words, or use search and filters.",
+      "filters": {
+        "label": "Read as",
+        "search": "Words: {text}",
+        "category": "Category: {name}",
+        "unknownCategory": "One category",
+        "language": "Language: {language}",
+        "available": "Has an available copy",
+        "unavailable": "No available copy",
+        "none": "The question gave no filters."
+      }
+    },
+    "stockAudits": {
+      "title": "Stock audits",
+      "summary": "Check what is on the shelves against the catalogue.",
+      "wholeSchool": "Whole school",
+      "everyCategory": "Every category",
+      "actions": {
+        "start": "Start audit",
+        "backToList": "All stock audits"
+      },
+      "status": {
+        "open": "Open",
+        "closed": "Closed"
+      },
+      "columns": {
+        "campus": "Campus",
+        "category": "Category",
+        "status": "Status",
+        "startedAt": "Started",
+        "closedAt": "Closed",
+        "missing": "Missing"
+      },
+      "filters": {
+        "anyStatus": "Any status",
+        "anyCampus": "Any campus",
+        "anyCategory": "Any category"
+      },
+      "list": {
+        "caption": "Stock audits",
+        "loadError": "The stock audits couldn't be loaded.",
+        "emptyTitle": "No stock audits yet",
+        "emptyDescription": "Audits of the library's shelves appear here."
+      },
+      "start": {
+        "description": "Choose what to check. You can leave an audit open and come back to it.",
+        "campusHint": "An audit of one campus leaves out the copies all campuses share.",
+        "categoryHint": "A category includes its subcategories.",
+        "confirm": "Start",
+        "starting": "Starting",
+        "started": "Stock audit started."
+      },
+      "detail": {
+        "title": "{campus}, {category}",
+        "started": "Started {started}",
+        "closed": "Started {started}, closed {closed}",
+        "notFoundTitle": "Stock audit not found",
+        "notFoundDescription": "It doesn't exist, or you can't view it.",
+        "loadError": "The stock audit couldn't be loaded."
+      },
+      "scan": {
+        "title": "Scan copies",
+        "label": "Barcode or accession number",
+        "hint": "Select the field, then scan a copy or type its number and press Enter. Scans are saved one at a time. Below are a count of those still waiting and a list of any that weren't recorded.",
+        "ready": "Ready to scan",
+        "notReady": "Not ready to scan",
+        "waiting": "{count, plural, one {# scan is waiting to be saved. Keep this page open.} other {# scans are waiting to be saved. Keep this page open.}}",
+        "submit": "Record",
+        "failed": "The scan wasn't saved. Scan the copy again.",
+        "outcomes": {
+          "new": "Recorded",
+          "repeat": "Already scanned"
+        },
+        "unrecorded": {
+          "label": "Not recorded",
+          "hint": "These scans don't count yet. Scan each copy again, or dismiss it.",
+          "dismiss": "Dismiss {code}"
+        },
+        "recorded": "{count, plural, one {# copy recorded since you opened this page} other {# copies recorded since you opened this page}}",
+        "recentLabel": "Latest copies recorded"
+      },
+      "differences": {
+        "title": "Differences",
+        "tabsLabel": "Lists of copies",
+        "tab": "{name} ({count, number})",
+        "kinds": {
+          "missing": "Missing",
+          "unexpected": "Unexpected",
+          "onLoan": "On loan"
+        },
+        "hints": {
+          "missing": "Copies that should be on the shelf and have no scan.",
+          "unexpected": "Copies that were scanned but don't belong in this audit, or that the catalogue has as lost, withdrawn or on loan.",
+          "onLoan": "Copies on loan with no scan. They don't count as missing."
+        },
+        "statusNow": "Status now",
+        "loadError": "The list couldn't be loaded.",
+        "emptyTitle": "No copies in this list",
+        "emptyDescription": "Nothing to check here."
+      },
+      "marks": {
+        "label": "When the audit closes, copy {number}",
+        "leave": "Leave as it is",
+        "lost": "Mark lost",
+        "withdrawn": "Mark withdrawn"
+      },
+      "close": {
+        "title": "Close the audit",
+        "hint": "Choose what happens to each copy in the Missing list, then close. Copies you don't choose for stay as they are.",
+        "marked": "Choices made",
+        "markedCopy": "{number}: {mark}",
+        "overLimit": {
+          "lost": "One close marks up to {limit, number} copies as lost. Set {extra, plural, one {# copy} other {# copies}} back to \"Leave as it is\", close, and then change their status in the catalogue.",
+          "withdrawn": "One close marks up to {limit, number} copies as withdrawn. Set {extra, plural, one {# copy} other {# copies}} back to \"Leave as it is\", close, and then change their status in the catalogue."
+        },
+        "action": "Close audit",
+        "confirmTitle": "Close this stock audit?",
+        "blocked": {
+          "waiting": "{count, plural, one {# scan is waiting to be saved.} other {# scans are waiting to be saved.}} You can close the audit once none are.",
+          "unrecorded": "{count, plural, one {# scan wasn't recorded, so its copy counts as missing.} other {# scans weren't recorded, so their copies count as missing.}} Scan each one again or dismiss it before you close the audit."
+        },
+        "confirmDescription": "A closed audit can't be opened again. For the missing copies:",
+        "checking": "Reading the missing copies…",
+        "checkFailed": "The missing copies couldn't be read, so the audit can't be closed yet.",
+        "outdated": "{count, plural, one {# choice was removed, because its copy is} other {# choices were removed, because their copies are}} no longer missing: {numbers}. Your other choices are kept.",
+        "counts": {
+          "lost": "{count, plural, one {# copy is marked lost} other {# copies are marked lost}}",
+          "withdrawn": "{count, plural, one {# copy is marked withdrawn} other {# copies are marked withdrawn}}",
+          "left": "{count, plural, one {# copy is left as it is} other {# copies are left as they are}}"
+        },
+        "closed": "Stock audit closed."
+      },
+      "result": {
+        "title": "Result",
+        "hidden": "Only someone with access to every campus sees the totals of a whole-school audit. The lists below hold the copies you can view.",
+        "expected": "Expected, loans included",
+        "scanned": "Scanned",
+        "missing": "Missing",
+        "unexpected": "Unexpected",
+        "onLoan": "On loan",
+        "markedLost": "Marked lost",
+        "markedWithdrawn": "Marked withdrawn"
+      }
+    },
+    "reports": {
+      "title": "Library reports",
+      "summary": "Loans, overdue books, use of the collection and stock audits.",
+      "tabsLabel": "Reports",
+      "loading": "Loading the report",
+      "loadError": "The report couldn't be loaded.",
+      "emptyDescription": "Nothing matches these filters. Try other dates, or clear a filter.",
+      "noAccess": {
+        "title": "No reports to show",
+        "description": "You don't have permission to view library reports."
+      },
+      "invalid": {
+        "title": "Check the dates",
+        "description": "Choose both dates, or neither, and end on or after the start."
+      },
+      "kinds": {
+        "circulation": "Circulation",
+        "overdue": "Overdue loans",
+        "utilization": "Use of the collection",
+        "stockAudit": "Stock audits"
+      },
+      "form": {
+        "label": "Report filters",
+        "view": "Titles listed",
+        "from": "From",
+        "to": "To",
+        "campus": "Campus",
+        "anyCampus": "Any campus",
+        "category": "Category",
+        "anyCategory": "Any category",
+        "member": "Borrower type",
+        "anyMember": "Any borrower",
+        "class": "Class",
+        "anyClass": "Any class",
+        "classesLoadError": "The classes couldn't be loaded.",
+        "defaultPeriod": "With no dates, the report covers the last {days, number} days, today included."
+      },
+      "views": {
+        "mostIssued": "Most borrowed first",
+        "leastIssued": "Least borrowed first",
+        "idle": "Never borrowed in the period"
+      },
+      "ageing": {
+        "days1To7": "1 to 7 days late",
+        "days8To30": "8 to 30 days late",
+        "days31Plus": "31 or more days late"
+      },
+      "columns": {
+        "month": "Month",
+        "memberType": "Borrower type",
+        "classNow": "Class now",
+        "issues": "Issued",
+        "returns": "Returned",
+        "lost": "Lost",
+        "renewals": "Renewals of loans issued",
+        "title": "Title",
+        "campus": "Campus",
+        "member": "Borrower",
+        "memberNo": "Member number",
+        "issuedOn": "Issued on",
+        "dueOn": "Due on",
+        "daysLate": "Days late",
+        "ageing": "Lateness",
+        "pendingFines": "Pending fines",
+        "category": "Category",
+        "copiesHeld": "Copies held",
+        "closedOn": "Closed on",
+        "expected": "Expected",
+        "scanned": "Scanned",
+        "missing": "Missing",
+        "markedLost": "Marked lost",
+        "markedWithdrawn": "Marked withdrawn",
+        "lossRate": "Missing share"
+      },
+      "totals": {
+        "title": "Totals",
+        "fine": "{amount} ({count, plural, one {# fine} other {# fines}})",
+        "overdueLoans": "Overdue loans",
+        "finesPending": "Fines pending",
+        "finesPosted": "Fines sent to fees",
+        "finesPaid": "Fines paid",
+        "finesWaived": "Fines waived",
+        "finesNote": "The fines cover every library fine these filters match, on returned and lost books too.",
+        "totalIssues": "Loans issued",
+        "titlesIssued": "Titles borrowed",
+        "idleTitles": "Titles never borrowed",
+        "titlesInStock": "Titles in stock",
+        "copiesInStock": "Copies in stock",
+        "activeStudents": "Active students in a class",
+        "activeStudentIssues": "Loans to those students",
+        "issuesPerStudent": "Loans per active student",
+        "audits": "Audits closed"
       }
     },
     "settings": {
@@ -8022,17 +8327,21 @@
     "failed": "The import failed.",
     "summarySucceeded": "{count} imported",
     "summaryFailed": "{count} failed",
+    "summarySkipped": "{count} skipped",
+    "skippedTitle": "Rows skipped",
     "startFailed": "The import could not be started.",
     "timedOut": "Still running in the background — check back shortly.",
     "close": "Close",
     "runInBackground": "Run in background",
     "errorTable": {
       "row": "Row",
+      "wholeRow": "Whole row",
       "field": "Field",
       "issue": "Issue"
     }
   },
   "common": {
+    "aiGenerated": "AI-generated",
     "loading": "Loading",
     "retry": "Try again",
     "permissionsLoading": "Checking your permissions…",

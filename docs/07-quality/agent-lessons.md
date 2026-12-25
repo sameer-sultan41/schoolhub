@@ -969,6 +969,11 @@
 - **Mistake.** `book-copies/<uuid:pk>:issue` was declared in `apps/library/circulation/urls.py`, which `apps/library/urls.py` includes after `copies/urls.py`. The `book-copies` router's detail pattern `[^/.]+` accepts a colon, so it matched first and every issue request would have returned 405. The path still appeared in `openapi.yaml` (library PR B review).
 - **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash.
 
+### L195. A queue of writes keeps every failure on screen until it is resolved
+
+- **Mistake.** The stock audit's scan panel kept only the latest result. When one scan failed and the next succeeded, the failure vanished, so a book on the shelf counted as missing and could be closed as lost (PR #264, review).
+- **Check.** Where writes can queue, list each failure until it is retried or dismissed, count the ones still waiting, and block any step that cannot be undone while either is open. Test a failure followed by a success.
+
 ### L196. An index on a function is not used under forced row-level security unless the function is leakproof
 
 - **Mistake.** The catalogue import looked titles up with `iexact`, which had no index. The index first proposed for it, on `upper(title)`, would not have been used: PostgreSQL applies the tenant policy before a condition on a function that is not leakproof, as `upper` is not. A `models.GeneratedField` for the upper-cased title then made every management command need a database, because its system check connects, and the OpenAPI job in `api.yml` has none (library PR D, second review).
@@ -978,6 +983,11 @@
 
 - **Mistake.** The lending desk made its boxes read-only during a request. A code scanned at that moment lost its first keys, and the rest, with its Enter, was submitted as a whole code, which could lend another book. Moving the focus when an answer arrived cut codes scanned elsewhere in the same way (library PR G, second review).
 - **Check.** For an input fed by a scanner, test a code that starts before the answer and ends after it, with the focus in that box, in another box and outside the form. Never move the focus on an answer without checking where the user is typing.
+
+### L198. A component that owns a running job is not rendered behind a loading, error or tab condition
+
+- **Mistake.** The library reports screen drew its export buttons only after the report had loaded, so changing a date or a tab unmounted them and the export in progress never downloaded. Fixing the file name at the job's start then gave exam papers the previous paper's title, because their caller set the title in the same click (PR #264, second review).
+- **Check.** Start the job, change each input on the page, then finish it, and assert the download and its file name. A value the job needs is passed to `run`, not read from state set in the same handler.
 
 ## 4. Adding a lesson
 

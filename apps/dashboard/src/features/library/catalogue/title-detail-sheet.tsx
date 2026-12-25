@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { Skeleton } from "@schoolhub/ui";
+import { Button, Skeleton } from "@schoolhub/ui";
+import { Merge } from "lucide-react";
 
 import { DetailFact } from "@/components/detail-fact";
 import { LoadErrorCard } from "@/components/load-error-card";
@@ -16,6 +18,7 @@ import { BookCover } from "@/features/library/shared/book-cover";
 import { CategoriesLoadError } from "@/features/library/shared/categories-load-error";
 import { CategoryName } from "@/features/library/shared/category-name";
 import { useBookCategories } from "@/features/library/shared/use-book-categories";
+import { useBookPermissions } from "@/features/library/shared/use-book-permissions";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { resolveErrorMessage } from "@/lib/error-message";
 import { queryKeys } from "@/lib/query-client";
@@ -24,20 +27,33 @@ import { TITLES_RESOURCE } from "@/services/modules/library/titles/titles-consta
 import { LIBRARY_QUERY_MODULE } from "@/services/shared/library";
 import { AvailabilityBadge } from "./availability-badge";
 import { CopiesPanel } from "./copies-panel";
+import { MergeTitleDialog } from "./merge-title-dialog";
+import type { CopyLabels } from "./use-copy-labels";
 
 export interface TitleDetailSheetProps {
   titleId: string;
   /** Category id -> its full path. */
   categoryPaths: ReadonlyMap<string, string>;
+  labels: CopyLabels;
   onOpenChange: (open: boolean) => void;
+  /** After this title was merged into another: the title that was kept. */
+  onMerged: (kept: BookTitleRecord) => void;
 }
 
 /** One title, read by id, with its copies: the directory's `?book=` opens it. Mounted by the
  * table only while an id is in the URL. */
-export function TitleDetailSheet({ titleId, categoryPaths, onOpenChange }: TitleDetailSheetProps) {
+export function TitleDetailSheet({
+  titleId,
+  categoryPaths,
+  labels,
+  onOpenChange,
+  onMerged,
+}: TitleDetailSheetProps) {
   const t = useTranslations("library");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
+  const { canUpdate } = useBookPermissions();
+  const [mergeOpen, setMergeOpen] = useState(false);
 
   const query = useQuery({
     queryKey: queryKeys.detail(LIBRARY_QUERY_MODULE, TITLES_RESOURCE, titleId),
@@ -51,7 +67,23 @@ export function TitleDetailSheet({ titleId, categoryPaths, onOpenChange }: Title
       return (
         <>
           <TitleFacts record={record} categoryPaths={categoryPaths} />
-          <CopiesPanel titleId={record.id} />
+          {canUpdate && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="self-start"
+              onClick={() => {
+                setMergeOpen(true);
+              }}
+            >
+              <Merge aria-hidden="true" />
+              {t("merge.action")}
+            </Button>
+          )}
+          <CopiesPanel titleId={record.id} labels={labels} />
+          {mergeOpen && (
+            <MergeTitleDialog source={record} onOpenChange={setMergeOpen} onMerged={onMerged} />
+          )}
         </>
       );
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import { BOOK_KEYS } from "@/features/library/library-permissions";
+import { BOOK_KEYS, CATALOGUE_QUERY_KEY } from "@/features/library/library-permissions";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { hasPermission } from "@/lib/permissions";
 
@@ -13,5 +13,8 @@ export function useBookPermissions() {
     canCreate: canRead && hasPermission(currentUser, BOOK_KEYS.create),
     canUpdate: canRead && hasPermission(currentUser, BOOK_KEYS.update),
     canDelete: canRead && hasPermission(currentUser, BOOK_KEYS.delete),
+    canImport: canRead && hasPermission(currentUser, BOOK_KEYS.import),
+    canExport: canRead && hasPermission(currentUser, BOOK_KEYS.export),
+    canAsk: canRead && hasPermission(currentUser, CATALOGUE_QUERY_KEY),
   };
 }

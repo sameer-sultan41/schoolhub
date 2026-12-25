@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { SectionToolbar } from "@/components/section-toolbar";
 import { BOOK_KEYS } from "@/features/library/library-permissions";
 import { TitleFormDialog } from "./title-form-dialog";
+import { TitleImportButton } from "./title-import-button";
 import { TitlesTable } from "./titles-table";
 
 /** `/library/catalogue`: the title directory with its dialogs and detail sheet. The table reads
@@ -21,6 +22,7 @@ export function CatalogueSection() {
         createKey={BOOK_KEYS.create}
         readKey={BOOK_KEYS.view}
         renderAddDialog={(onOpenChange) => <TitleFormDialog onOpenChange={onOpenChange} />}
+        extraActions={<TitleImportButton />}
       />
       <Suspense>
         <TitlesTable />
