@@ -9,7 +9,7 @@ import { formatDate } from "@/lib/helpers";
 import type { PortalChild, PortalRide } from "@/services";
 import { ATTENDANCE_STATUS_LABEL_KEY } from "@/features/portal/attendance/attendance-status";
 import { RideStateBadge } from "@/features/transport/shared/transport-status-badge";
-import { formatDecimal } from "@/lib/format-decimal";
+import { formatDecimal, formatMoney } from "@/lib/format-decimal";
 import { enumLabel } from "@/lib/enum-label";
 
 /** What the family should ask the school about, if anything. A request has nothing to confirm. */
@@ -80,7 +80,7 @@ export function ChildCard({ child, linked = true }: { child: PortalChild; linked
             >
               <p className="text-xs text-muted-foreground">{t("fees.title")}</p>
               <p className="font-medium tabular-nums">
-                {formatDecimal(locale, fees.outstanding_total)}
+                {formatMoney(locale, fees.outstanding_total)}
               </p>
               <p className="text-xs text-muted-foreground">
                 {fees.outstanding_count === 0
