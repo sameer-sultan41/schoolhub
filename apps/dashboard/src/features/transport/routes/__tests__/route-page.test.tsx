@@ -114,7 +114,10 @@ describe("route page", () => {
     expect(screen.getByText("Driver on leave")).toBeInTheDocument();
     expect(screen.getByText("12 of 40")).toBeInTheDocument();
     expect(shownOrder()).toEqual(["Main Market", "Liberty"]);
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Riders PDF: Morning",
+      "Riders PDF: Afternoon",
+    ]);
   });
 
   it("says when the route has no stop, and when the stops fail", async () => {

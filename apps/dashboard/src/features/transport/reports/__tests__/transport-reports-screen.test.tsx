@@ -239,7 +239,7 @@ describe("transport reports", () => {
     );
   });
 
-  it("is busy while the report runs, and says when it has no row", async () => {
+  it("says when a report has no row", async () => {
     runReport.mockResolvedValue({ kind: "fleet-register", rows: [] });
     await openReport("fleet-register");
 

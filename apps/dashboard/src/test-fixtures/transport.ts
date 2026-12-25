@@ -2,6 +2,7 @@ import type {
   AssignmentRecord,
   DriverRecord,
   MaintenanceRecord,
+  RouteManifest,
   RouteRecord,
   RouteStopRecord,
   TransportReportRowOf,
@@ -200,6 +201,27 @@ export function reconciliationRow(
     waived_amount: "0.00",
     unbilled_amount: "0.00",
     over_billed_amount: "0.00",
+    ...overrides,
+  };
+}
+
+/** Today's morning run of "Gulberg", with one rider. */
+export function routeManifest(overrides: Partial<RouteManifest> = {}): RouteManifest {
+  return {
+    route_id: ROUTE_ID,
+    route_name: "Gulberg",
+    date: "2026-12-25",
+    shift: "morning",
+    riders: [
+      {
+        student_name: "Ayesha Khan",
+        class_name: "Grade 4",
+        section_name: "B",
+        stop_name: "Main Market",
+        time: "07:30:00",
+        emergency_phone: "+92 300 1112223",
+      },
+    ],
     ...overrides,
   };
 }

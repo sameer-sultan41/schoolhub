@@ -59,6 +59,9 @@ export function transportServicesMock() {
       "updateRoute",
       "deleteRoute",
       "allocateRoute",
+      "fetchManifest",
+      "downloadManifest",
+      "reportDelay",
     ],
     routeStops: [
       "fetchRouteStops",

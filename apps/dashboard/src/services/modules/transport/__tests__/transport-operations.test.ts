@@ -2,7 +2,7 @@ import type * as ApiClientModule from "@schoolhub/api-client";
 import type { ApiClientConfig } from "@schoolhub/api-client";
 
 import type { TransportReportKind } from "@/services";
-import { maintenanceRecord } from "@/test-fixtures/transport";
+import { maintenanceRecord, routeRecord } from "@/test-fixtures/transport";
 
 import {
   buildCompleteInput,
@@ -10,6 +10,7 @@ import {
   completeMaintenanceDefaults,
   maintenanceToFormValues,
 } from "../maintenance/maintenance-helper";
+import { tripAt, tripsOf } from "../routes/routes-helper";
 import {
   toTransportReportParams,
   toTransportReportQuery,
@@ -18,6 +19,7 @@ import {
 const mockGet = jest.fn();
 const mockPost = jest.fn();
 const mockPatch = jest.fn();
+const mockDownloadBlob = jest.fn();
 
 jest.mock("@schoolhub/api-client", () => {
   const actual = jest.requireActual<typeof ApiClientModule>("@schoolhub/api-client");
@@ -28,6 +30,7 @@ jest.mock("@schoolhub/api-client", () => {
       post: mockPost,
       put: jest.fn(),
       patch: mockPatch,
+      downloadBlob: mockDownloadBlob,
       delete: jest.fn(),
       refresh: jest.fn(),
     })),
@@ -177,5 +180,32 @@ describe("the transport reports service", () => {
       ["/transport-reports/fleet-register:export", { campus: "c1", format: "pdf" }],
       ["/transport-reports/exports/j2:download"],
     ]);
+  });
+});
+
+describe("a route's runs", () => {
+  it("leaves the date to the server, and sends a delay with its key", async () => {
+    const service = await import("../routes/routes-service");
+    const delay = { shift: "morning", minutes: 20, reason: "traffic" } as const;
+
+    await service.fetchManifest("r1", "morning");
+    await service.downloadManifest("r1", "afternoon");
+    await service.reportDelay("r1", delay, "key-1");
+
+    expect(mockGet).toHaveBeenCalledWith("/routes/r1/manifest", { query: { shift: "morning" } });
+    expect(mockDownloadBlob).toHaveBeenCalledWith("/routes/r1/manifest", {
+      query: { shift: "afternoon", format: "pdf" },
+    });
+    expect(mockPost).toHaveBeenCalledWith("/routes/r1:report-delay", delay, {
+      idempotencyKey: "key-1",
+    });
+  });
+
+  it("shows the next run first, or the only one the route makes", () => {
+    const both = routeRecord({ shift: "both" });
+
+    expect(tripsOf(both)).toEqual(["morning", "afternoon"]);
+    expect([tripAt(both, 11), tripAt(both, 12)]).toEqual(["morning", "afternoon"]);
+    expect(tripAt(routeRecord({ shift: "morning" }), 15)).toBe("morning");
   });
 });
