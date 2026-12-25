@@ -249,9 +249,11 @@ It creates and submits the expense. A repeat call for the same source returns th
 
 Needs library's `apps/staff_management/exit_hooks.py` on `main`. If it is not there when PR B is ready, open PR B without this task and ship B3 in the next PR; until then exit clearance stays as it is today.
 
-**Files:** modify `inventory_assets/{apps,services}.py`. No edits in `staff_management`.
+**Amended 2026-12-25:** the user asked for it before library merges. It ships as PR J (`feat/inventory-staff-exit`), on top of PR I, with library's four exit files copied unchanged, so the same change merges cleanly from either side. The check is `staff_clearance` in `inventory_assets/clearance.py`; `open_custody_for_staff` is not needed.
 
-**Produces:** `open_custody_for_staff(*, staff_id) -> list[AssetSummary]`, registered through `register_clearance_check` in `AppConfig.ready()`.
+**Files:** create `inventory_assets/clearance.py`; modify `inventory_assets/apps.py`. In `staff_management`, only library's copied files.
+
+**Produces:** `staff_clearance(staff) -> list[str]`, registered through `register_clearance_check` in `AppConfig.ready()`.
 
 - [ ] Failing tests: `test_staff_holding_an_asset_cannot_exit` (message has the count and tags); `test_exit_succeeds_after_return`; `test_exit_is_unaffected_when_module_is_off`; `test_exit_and_assign_cannot_both_succeed` (`TransactionTestCase`, two connections)
 - [ ] Implement

@@ -125,7 +125,7 @@ Exit workflow (summary): initiate with reason + last working day → clearance c
 - `employee_number` unique per tenant, immutable; national ID unique per tenant when provided.
 - Designation and department must be active and belong to the tenant; campus required.
 - Reporting line must be acyclic (no self/circular `reports_to`).
-- Exit date ≥ joining date; status transitions restricted to the defined state machine; exit blocked while the staff member is the sole class teacher or has unhandled allocations (cross-module check with guided reassignment).
+- Exit date ≥ joining date; status transitions restricted to the defined state machine; exit blocked while the staff member is the sole class teacher, holds a school asset ([inventory-assets](inventory-assets.md) §20; `DELETE` is refused too), or has unhandled allocations (cross-module check with guided reassignment).
 - Qualification year plausible (not in the future); verification requires attached evidence.
 - Performance review approver ≠ review subject (segregation of duties per RBAC §2.4); reviews immutable after approval.
 - Document type/size whitelist + AV scan; sensitive documents visible only to subject, `hr_staff`, `principal`, `school_owner`.
