@@ -244,6 +244,35 @@ describe("a delivery whose answer was lost", () => {
     expect(keys()[2]).not.toBe(keys()[0]);
     expect(bodies()[2]).toMatchObject({ updated_at: LATER_ORDER_VERSION });
   });
+
+  it("is settled with every other unanswered one once the order has changed", async () => {
+    orders.receivePurchaseOrder
+      .mockRejectedValueOnce(lostAnswer())
+      .mockRejectedValueOnce(lostAnswer())
+      .mockRejectedValueOnce(staleVersion())
+      .mockRejectedValue(refusal("received_on", "The school was closed."));
+    const user = await sendFour();
+    await screen.findByText(/this delivery may already be recorded/);
+    await user.type(field("Delivery note number"), "DN-78");
+    await screen.findByText(/its answer did not arrive/);
+    await user.click(button("Receive"));
+    await screen.findByText(/this delivery may already be recorded/);
+    nowReceived("2.00");
+    await user.click(button("Receive"));
+    await screen.findByText(/^The order changed since you opened/);
+    await waitFor(() => {
+      expect(button("Receive")).toBeEnabled();
+    });
+    await user.click(button("Receive"));
+
+    expect(await screen.findByText("The school was closed.")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(button("Receive")).toBeEnabled();
+    });
+    expect(new Set(keys()).size).toBe(3);
+    // Neither lost delivery is spoken of any more.
+    expect(screen.queryByText(/its answer did not arrive/)).not.toBeInTheDocument();
+  });
 });
 
 it("leaves a form opened since on screen when the earlier delivery is recorded late", async () => {
