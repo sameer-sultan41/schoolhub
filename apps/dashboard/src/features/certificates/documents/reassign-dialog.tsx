@@ -28,7 +28,12 @@ import { isViewer } from "@/lib/approval-queue";
 import { HTTP_STATUS_CONFLICT } from "@/lib/constants";
 import { resolveErrorMessage } from "@/lib/error-message";
 import { keepServerMessage } from "@/lib/keep-server-message";
-import { ApiError, Services, type CertificateDocumentRow } from "@/services";
+import {
+  ApiError,
+  Services,
+  type CertificateDocument,
+  type CertificateDocumentRow,
+} from "@/services";
 import { CERTIFICATE_DOCUMENT_LIMITS } from "@/services/modules/certificate-documents/certificate-documents-constant";
 import { waitingLevel } from "@/services/modules/certificate-documents/certificate-documents-helper";
 import {
@@ -50,7 +55,8 @@ export function ReassignDialog({
   document,
   onClose,
 }: {
-  document: CertificateDocumentRow;
+  /** From a sheet, the document in full: the step it showed is the one reassigned. */
+  document: CertificateDocumentRow | CertificateDocument;
   onClose: () => void;
 }) {
   const t = useTranslations("certificates.documents.reassign");
@@ -65,8 +71,13 @@ export function ReassignDialog({
   const approvers = useEligibleApprovers(document.id);
 
   const isWaiting = (detail ?? document).status === "pending_approval";
-  // Kept from the first read: a background refetch must not turn this into a choice for a later step.
-  const [seenLevel, setSeenLevel] = useState<number | null>(null);
+  // The step this dialog names, kept through every refetch. A row shows none, so the first read
+  // gives it. Once the document has moved on, the dialog must be opened again.
+  const [seenLevel, setSeenLevel] = useState<number | null>(() =>
+    "approvals" in document ? waitingLevel(document) : null,
+  );
+  const [hasMovedOn, setHasMovedOn] = useState(false);
+  const steps = "approvals" in document ? document.approvals : detail?.approvals;
   if (seenLevel === null && detail && isWaiting && detailQuery.isFetchedAfterMount) {
     setSeenLevel(waitingLevel(detail));
   }
@@ -103,12 +114,7 @@ export function ReassignDialog({
     },
     onError: (error) => {
       invalidate();
-      // Told that the document moved on, the user now chooses for the step it has reached.
-      if (isConflict(error)) {
-        void detailQuery.refetch().then(({ data }) => {
-          setSeenLevel(data ? waitingLevel(data) : null);
-        });
-      }
+      if (isConflict(error)) setHasMovedOn(true);
     },
     fallbackMessage: tCommon("submitFailed"),
   });
@@ -127,14 +133,22 @@ export function ReassignDialog({
         if (!open) onClose();
       }}
       title={t("title")}
-      description={t("description", { document: documentName(document) })}
+      description={
+        seenLevel === null || !steps
+          ? t("description", { document: documentName(document) })
+          : t("descriptionStep", {
+              document: documentName(document),
+              level: seenLevel,
+              total: steps.length,
+            })
+      }
       form={form}
       onSubmit={handleSubmit}
       formError={formError}
       isPending={isPending}
       submittingLabel={t("submitting")}
       submitLabel={t("submit")}
-      submitDisabled={seenLevel === null || !isWaiting || options.length === 0}
+      submitDisabled={hasMovedOn || seenLevel === null || !isWaiting || options.length === 0}
     >
       {noticeText && (
         <Alert variant="warning" appearance="light">

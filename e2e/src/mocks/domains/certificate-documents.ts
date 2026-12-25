@@ -241,6 +241,7 @@ export function certificateDocumentsModule(store: CertificateDocumentsStore): Mo
   function act(document: CertificateDocumentRecord, action: string | undefined, body: ActionBody) {
     const step = store.currentStep(document);
     if (!step) return refuse("status", CERTIFICATE_MESSAGES.notPending);
+    if (body.level === undefined) return fieldError("level", REQUIRED);
     if (body.level !== step.level) {
       return fail(409, CERTIFICATE_MESSAGES.movedOn, { code: "conflict" });
     }
@@ -352,7 +353,11 @@ export function certificateDocumentsModule(store: CertificateDocumentsStore): Mo
 
     api.post("/generated-documents:bulk-approve", (request) => {
       const { items = [], note = "" } = (request.json() as ActionBody | null) ?? {};
-      return ok({ results: items.map(({ id, level }) => approveOne(id, level, note)) });
+      // Each document once, at the first step sent for it, as the server does.
+      const first = items.filter(
+        (item, index) => items.findIndex(({ id }) => id === item.id) === index,
+      );
+      return ok({ results: first.map(({ id, level }) => approveOne(id, level, note)) });
     });
 
     api.post("/generated-documents:bulk-generate", () =>
