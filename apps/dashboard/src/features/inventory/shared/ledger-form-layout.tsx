@@ -54,7 +54,7 @@ export function LedgerFormLayout<TValues extends FieldValues>({
       submittingLabel={submittingLabel}
       submitLabel={isUnknown ? tCommon("retry") : submitLabel}
       submitDisabled={submitDisabled && !isUnknown}
-      closeDisabled={submit.isPending}
+      holdOpenWhilePending
     >
       {isUnknown && (
         <Alert variant="warning" appearance="light">

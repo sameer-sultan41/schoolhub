@@ -95,5 +95,13 @@ export function useFormDialogSubmit<TValues extends FieldValues, TResult>({
     });
   });
 
-  return { handleSubmit, formError, isPending: mutation.isPending };
+  return {
+    handleSubmit,
+    formError,
+    /** Drops the form's own message, for a form refilled without a submit. */
+    clearFormError: () => {
+      setFormError(null);
+    },
+    isPending: mutation.isPending,
+  };
 }

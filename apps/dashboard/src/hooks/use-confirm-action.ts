@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 
+import { useSubmitGuard } from "@/hooks/use-submit-guard";
 import { useWhileMounted } from "@/hooks/use-while-mounted";
 import { foldUnknownFieldErrors, NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
 
@@ -39,6 +40,8 @@ export function useConfirmAction<TResult>({
 }: ConfirmActionOptions<TResult>) {
   const tErrors = useTranslations("errors");
   const [error, setError] = useState<string | null>(null);
+  // A fast second click lands before `isPending` has rendered.
+  const { guard } = useSubmitGuard();
   const closeWhileMounted = useWhileMounted(close);
 
   const mutation = useMutation({
@@ -62,8 +65,17 @@ export function useConfirmAction<TResult>({
   });
 
   function confirm() {
-    setError(null);
-    mutation.mutate();
+    void guard(
+      () =>
+        new Promise<void>((resolve) => {
+          setError(null);
+          mutation.mutate(undefined, {
+            onSettled: () => {
+              resolve();
+            },
+          });
+        }),
+    );
   }
 
   return { error, failure: mutation.error, isPending: mutation.isPending, confirm };

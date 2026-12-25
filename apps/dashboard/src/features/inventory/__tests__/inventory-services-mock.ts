@@ -68,7 +68,7 @@ export function inventoryServicesMock() {
       "approveAdjustment",
       "rejectAdjustment",
     ],
-    stockAudits: [
+    inventoryStockAudits: [
       "fetchAuditPage",
       "fetchAudit",
       "fetchAuditItems",

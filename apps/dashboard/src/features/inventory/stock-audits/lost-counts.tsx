@@ -3,11 +3,11 @@
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@schoolhub/ui";
 
-import type { StockAuditItemRecord, StockCountLine } from "@/services";
+import type { InventoryStockAuditItemRecord, StockCountLine } from "@/services";
 
 export interface LostCountsProps {
   status: "closed" | "canceled";
-  items: readonly StockAuditItemRecord[];
+  items: readonly InventoryStockAuditItemRecord[];
   /** The counts typed here that the ended count can no longer take. */
   unsaved: readonly StockCountLine[];
 }

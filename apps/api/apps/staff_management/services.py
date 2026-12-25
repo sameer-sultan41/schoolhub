@@ -24,6 +24,8 @@ by more than one of those packages, or by another app entirely:
 - ``STAFF_SCOPE`` — ``StaffViewSet``'s record-scope settings, read by the
   nested staff routes and by ``apps/timetable/substitutions/viewset.py``'s
   candidate list (ADR-0013 keeps another app out of ``staff/viewset.py``).
+- ``lock_staff_by_user`` / ``assert_staff_active`` — for another app that opens something
+  for a staff account (library membership) and must not race the person's exit.
 """
 
 from __future__ import annotations
@@ -33,8 +35,14 @@ import uuid
 from django.db import transaction
 from django.utils import timezone
 
-from apps.staff_management.models import EmploymentStatus, Staff, VerificationStatus
+from apps.staff_management.models import (
+    EXITED_EMPLOYMENT_STATUSES,
+    EmploymentStatus,
+    Staff,
+    VerificationStatus,
+)
 from core.api.exceptions import Conflict, DomainRuleViolation
+from core.rbac.models import User
 from core.rbac.permissions import ScopeKwargs
 
 # `StaffViewSet`'s record-scope settings, declared once: the viewset sets its
@@ -45,6 +53,27 @@ STAFF_SCOPE: ScopeKwargs = {
     "campus_field": "campus_id",
     "campus_allows_null": False,
 }
+
+
+def lock_staff_by_user(user_id: uuid.UUID) -> Staff | None:
+    """This account's live staff row, locked until the caller's transaction ends, or None."""
+    return Staff.objects.alive().select_for_update().filter(user_id=user_id).first()
+
+
+def assert_staff_active(staff: Staff) -> None:
+    """Neither the staff member has exited nor their account is switched off."""
+    if staff.employment_status in EXITED_EMPLOYMENT_STATUSES:
+        left = staff.employment_status
+        if left == EmploymentStatus.TERMINATED:
+            left = "been terminated"
+        raise DomainRuleViolation({"non_field": f"Staff member has {left}."})
+    if (
+        staff.user_id is None
+        or not User.objects.filter(
+            pk=staff.user_id, tenant_id=staff.tenant_id, is_active=True, deleted_at__isnull=True
+        ).exists()
+    ):
+        raise DomainRuleViolation({"non_field": "This staff member's account is not active."})
 
 
 def resolve_tenant_staff_id(

@@ -110,11 +110,13 @@ export const Paths = {
   PORTAL_CHILD: (studentId: string) => `/portal/${studentId}`,
   PORTAL_ATTENDANCE: (studentId: string) => `/portal/${studentId}/attendance`,
   PORTAL_LEAVE: (studentId: string) => `/portal/${studentId}/leave`,
+  PORTAL_CERTIFICATES: (studentId: string) => `/portal/${studentId}/certificates`,
   PORTAL_FEES: (studentId: string) => `/portal/${studentId}/fees`,
   PORTAL_INVOICE: (studentId: string, invoiceId: string) =>
     `/portal/${studentId}/fees/${invoiceId}`,
   PORTAL_RESULTS: (studentId: string) => `/portal/${studentId}/results`,
   PORTAL_TIMETABLE: (studentId: string) => `/portal/${studentId}/timetable`,
+  PORTAL_LIBRARY: (studentId: string) => `/portal/${studentId}/library`,
   PORTAL_MESSAGES: "/portal/messages",
   PORTAL_NOTICES: "/portal/notices",
   PORTAL_NOTICE: (noticeId: string) => `/portal/notices/${noticeId}`,
@@ -129,10 +131,28 @@ export const Paths = {
   FEES_EXPENSES: "/fees/expenses",
   FEES_LEDGER: "/fees/ledger",
   FEES_REPORTS: "/fees/reports",
+  CERTIFICATES: "/certificates",
+  CERTIFICATES_DOCUMENTS: "/certificates/documents",
+  CERTIFICATES_APPROVALS: "/certificates/approvals",
+  CERTIFICATES_REGISTRY: "/certificates/registry",
+  CERTIFICATES_REPORTS: "/certificates/reports",
+  CERTIFICATES_TEMPLATES: "/certificates/templates",
+  CERTIFICATES_TEMPLATE_NEW: "/certificates/templates/new",
+  CERTIFICATES_SETTINGS: "/certificates/settings",
   EXAMS: "/exams",
   EXAMS_GRADING_SCALES: "/exams/grading-scales",
   EXAMS_REPORTS: "/exams/reports",
   EXAMS_QUESTION_BANKS: "/exams/question-banks",
+  LIBRARY: "/library",
+  LIBRARY_CATALOGUE: "/library/catalogue",
+  LIBRARY_DESK: "/library/desk",
+  LIBRARY_LOANS: "/library/loans",
+  LIBRARY_MEMBERS: "/library/members",
+  LIBRARY_FINES: "/library/fines",
+  LIBRARY_CATEGORIES: "/library/categories",
+  LIBRARY_STOCK_AUDITS: "/library/stock-audits",
+  LIBRARY_REPORTS: "/library/reports",
+  LIBRARY_SETTINGS: "/library/settings",
   WEBSITE: "/website",
   WEBSITE_PAGES: "/website/pages",
   WEBSITE_NEWS: "/website/news",
@@ -162,6 +182,9 @@ export const Paths = {
   /** The impersonation handoff (ADR-0037): the console's link opens it on the school's host with
    * a single-use code in the fragment. Public to the proxy, never redirected. */
   IMPERSONATE: "/impersonate",
+  /** The public certificate check, printed on certificates as `/verify?code=…` on the bare app
+   * host. The path and the parameter can never change (ADR-0050). */
+  VERIFY: "/verify",
 } as const;
 
 /** Where an impersonated tab lands once its session is over: ended, released or expired. */
@@ -187,6 +210,10 @@ export const examPath = (examId: string) => `${Paths.EXAMS}/${examId}`;
 /** One question bank's page, under the banks list. */
 export const questionBankPath = (bankId: string) => `${Paths.EXAMS_QUESTION_BANKS}/${bankId}`;
 
+/** One stock audit's page, under the audits list. */
+export const libraryStockAuditPath = (auditId: string) =>
+  `${Paths.LIBRARY_STOCK_AUDITS}/${auditId}`;
+
 /** One website page's editor, under the pages list. */
 export const websitePagePath = (pageId: string) => `${Paths.WEBSITE_PAGES}/${pageId}`;
 
@@ -196,6 +223,10 @@ export const feeInvoicePath = (invoiceId: string) => `${Paths.FEES_INVOICES}/${i
 /** One student's fee statement (`GET /students/{id}/ledger`), under Fees & Finance. */
 export const studentStatementPath = (studentId: string) =>
   `${Paths.FEES}/students/${studentId}/ledger`;
+
+/** One certificate template's page, under the templates list. */
+export const certificateTemplatePath = (templateId: string) =>
+  `${Paths.CERTIFICATES_TEMPLATES}/${templateId}`;
 
 /** One gallery album's page (its items), under the albums list. */
 export const galleryAlbumPath = (albumId: string) => `${Paths.WEBSITE_GALLERY}/${albumId}`;

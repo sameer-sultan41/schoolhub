@@ -9,7 +9,7 @@ import {
   emptyStockAuditCalls,
   inventorySetupModule,
   schoolOrganizationModule,
-  stockAuditsModule,
+  inventoryStockAuditsModule,
 } from "@/mocks";
 
 /**
@@ -59,7 +59,12 @@ test.describe("stock counts", () => {
     mockApi.use(
       schoolOrganizationModule({ campuses: [CAMPUS] }),
       inventorySetupModule(),
-      stockAuditsModule({ stock: [CHALK, MARKER, PAPER], campuses: [CAMPUS], session, received }),
+      inventoryStockAuditsModule({
+        stock: [CHALK, MARKER, PAPER],
+        campuses: [CAMPUS],
+        session,
+        received,
+      }),
     );
 
     await stockCountsPage.goto();
@@ -121,7 +126,7 @@ test.describe("stock counts", () => {
     mockApi.use(
       schoolOrganizationModule({ campuses: [CAMPUS] }),
       inventorySetupModule(),
-      stockAuditsModule({
+      inventoryStockAuditsModule({
         stock: [CHALK],
         campuses: [CAMPUS],
         session: { userId: KEEPER.id },

@@ -7,7 +7,7 @@ import type {
   ExpenseStatus,
   StockAdjustmentKind,
   StockAdjustmentStatus,
-  StockAuditStatus,
+  InventoryStockAuditStatus,
   StockItemStatus,
   StockMovementType,
   StockRequestStatus,
@@ -184,14 +184,14 @@ export const ADJUSTMENT_KIND_LABEL_KEY: Readonly<Record<StockAdjustmentKind, str
   write_off: "stockAdjustments.kind.write_off",
 };
 
-export const STOCK_AUDIT_STATUS_LABEL_KEY: Readonly<Record<StockAuditStatus, string>> = {
+export const STOCK_AUDIT_STATUS_LABEL_KEY: Readonly<Record<InventoryStockAuditStatus, string>> = {
   counting: "stockAudits.status.counting",
   closed: "stockAudits.status.closed",
   canceled: "stockAudits.status.canceled",
 };
 
 export const STOCK_AUDIT_STATUS_VARIANT: Readonly<
-  Record<StockAuditStatus, "warning" | "success" | "secondary">
+  Record<InventoryStockAuditStatus, "warning" | "success" | "secondary">
 > = {
   counting: "warning",
   closed: "success",

@@ -9,28 +9,31 @@ import { DataGridColumnHeader, Skeleton } from "@schoolhub/ui";
 import { Paths } from "@/config/paths";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { formatDate, formatDateTime } from "@/lib/helpers";
-import type { StockAuditRecord } from "@/services";
+import type { InventoryStockAuditRecord } from "@/services";
 import { StockAuditStatusBadge } from "./stock-audit-status-badge";
 
 /** The stock counts' columns; the sortable ids are `STOCK_AUDITS_SORT_FIELD`'s keys. The campus
  * opens the count: its link names the start date too, since a campus has many counts. */
-export function useAuditColumns(): ColumnDef<StockAuditRecord>[] {
+export function useAuditColumns(): ColumnDef<InventoryStockAuditRecord>[] {
   const t = useTranslations("inventory.stockAudits");
   const locale = useLocale();
 
-  return useMemo<ColumnDef<StockAuditRecord>[]>(() => {
+  return useMemo<ColumnDef<InventoryStockAuditRecord>[]>(() => {
     const text = (
       id: string,
       title: string,
-      value: (audit: StockAuditRecord) => ReactNode,
-    ): ColumnDef<StockAuditRecord> => ({
+      value: (audit: InventoryStockAuditRecord) => ReactNode,
+    ): ColumnDef<InventoryStockAuditRecord> => ({
       id,
       enableSorting: false,
       header: () => title,
       cell: ({ row }) => value(row.original),
       meta: { headerTitle: title, skeleton: <Skeleton className="h-4 w-24" /> },
     });
-    const date = (id: "started_at" | "closed_at", title: string): ColumnDef<StockAuditRecord> => ({
+    const date = (
+      id: "started_at" | "closed_at",
+      title: string,
+    ): ColumnDef<InventoryStockAuditRecord> => ({
       id,
       accessorKey: id,
       header: ({ column }) => <DataGridColumnHeader column={column} title={title} />,

@@ -58,7 +58,7 @@ export function StartAuditDialog({ onOpenChange }: StartAuditDialogProps) {
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
     mutationFn: (values: StartAuditFormValues) =>
-      Services.stockAudits.startAudit(buildStartAuditInput(values)),
+      Services.inventoryStockAudits.startAudit(buildStartAuditInput(values)),
     knownFields: canReadCategories ? STOCK_AUDIT_ERROR_FIELDS : ["campus_id"],
     onSuccess: () => {
       invalidateInventory();

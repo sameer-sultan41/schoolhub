@@ -1,4 +1,4 @@
-"""`/stock-audits`: who may count, the sheet, the counts, closing, canceling and the notice."""
+"""`/inventory-stock-audits`: who may count, the sheet, counts, closing, canceling, the notice."""
 
 from __future__ import annotations
 

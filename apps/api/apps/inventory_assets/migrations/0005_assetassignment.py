@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ('inventory_assets', '0004_asset_rls_policy'),
         ('staff_management', '0005_show_on_website'),
-        ('tenancy', '0012_tenantsettings_inventory'),
+        ('tenancy', '0014_tenantsettings_inventory'),
         ('timetable', '0005_substitution_open_unique'),
     ]
 

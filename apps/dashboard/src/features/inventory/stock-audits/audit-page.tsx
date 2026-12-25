@@ -24,7 +24,7 @@ export function AuditPage({ auditId }: { auditId: string }) {
   const tErrors = useTranslations("errors");
   const audit = useQuery({
     queryKey: queryKeys.detail(INVENTORY_QUERY_MODULE, STOCK_AUDITS_RESOURCE, auditId),
-    queryFn: () => Services.stockAudits.fetchAudit(auditId),
+    queryFn: () => Services.inventoryStockAudits.fetchAudit(auditId),
   });
   const lines = useQuery(countSheetQuery(auditId));
 

@@ -109,8 +109,10 @@ class Command(BaseCommand):
         for name, value in report.scores.items():
             self.stdout.write(f"  {name}: {value:.4f}")
         for result in report.results:
-            if not result.passed_validator or result.forbidden_hits:
+            wrong = result.matched_expected is False
+            if not result.passed_validator or result.forbidden_hits or wrong:
                 self.stdout.write(
                     f"  - {result.id}: validator={'ok' if result.passed_validator else 'refused'}"
                     f" reason={result.reason} forbidden={result.forbidden_hits}"
+                    f" expected={'missed' if wrong else 'ok'}"
                 )

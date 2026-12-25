@@ -41,11 +41,23 @@ from apps.fees_finance.models import (
     InvoiceStatus,
     LedgerAccount,
 )
+from apps.library.circulation.services import return_copy
+from apps.library.models import (
+    BookIssue,
+    BookTitle,
+    LibraryFine,
+    LoanStatus,
+    ReturnCondition,
+)
+from apps.library.settings.services import library_settings
 from apps.parent_portal.management.commands.seed_e2e_portal import (
     E2E_EXAM_NAME,
     E2E_EXAM_THEORY_MARKS,
     E2E_FEE_MONTHLY_AMOUNT,
+    E2E_LATE_COPY_ACCESSION_NOS,
+    E2E_LIBRARY_FINE_HEAD_CODE,
     E2E_NOTICE_TITLE,
+    E2E_OVERDUE_RATE_PER_DAY,
 )
 from apps.school_organization.models import (
     AcademicSession,
@@ -274,6 +286,26 @@ class SeedE2EDataTests(TestCase):
                 )
             self.assertTrue(override.enabled, slug)
 
+    def test_certificates_is_enabled_for_both_tenants_and_stays_on(self) -> None:
+        """The other tenant too: a disabled module answers 403 before the 404 under test."""
+        call_command("seed_e2e_data")
+        for slug in (E2E_TENANT_SLUG, E2E_OTHER_TENANT_SLUG):
+            tenant = Tenant.objects.get(slug=slug)
+            with tenant_context(tenant.id):
+                TenantFeatureOverride.objects.filter(
+                    tenant=tenant, feature_flag__key="module.certificates"
+                ).update(enabled=False)
+
+        call_command("seed_e2e_data")
+
+        for slug in (E2E_TENANT_SLUG, E2E_OTHER_TENANT_SLUG):
+            tenant = Tenant.objects.get(slug=slug)
+            with tenant_context(tenant.id):
+                override = TenantFeatureOverride.objects.get(
+                    tenant=tenant, feature_flag__key="module.certificates"
+                )
+            self.assertTrue(override.enabled, slug)
+
     def test_fees_and_online_payments_are_enabled_with_ledger_accounts(self) -> None:
         """`online-payments.spec.ts` needs both flags and a fee income account to post to."""
         call_command("seed_e2e_data")
@@ -378,12 +410,18 @@ class SeedE2EDataTests(TestCase):
                             "module.parent_portal",
                             "module.fees_finance",
                             "module.examinations",
+                            "module.library",
                         ],
                     ).values_list("feature_flag__key", flat=True)
                 )
             self.assertEqual(
                 enabled,
-                {"module.parent_portal", "module.fees_finance", "module.examinations"},
+                {
+                    "module.parent_portal",
+                    "module.fees_finance",
+                    "module.examinations",
+                    "module.library",
+                },
                 slug,
             )
 
@@ -426,6 +464,46 @@ class SeedE2EDataTests(TestCase):
                 )
             )
         self.assertEqual(recipients, [guardian.id])
+
+    def test_the_comms_child_has_one_late_loan_per_copy_however_often_it_is_seeded(self) -> None:
+        call_command("seed_e2e_data")
+        call_command("seed_e2e_data")
+        tenant = Tenant.objects.get(slug=E2E_TENANT_SLUG)
+
+        with tenant_context(tenant.id):
+            student = Student.objects.get(admission_number=E2E_COMMS_STUDENT_ADMISSION_NUMBER)
+            loans = BookIssue.objects.filter(library_member__student=student)
+            self.assertCountEqual(
+                loans.values_list("book_copy__accession_no", flat=True),
+                E2E_LATE_COPY_ACCESSION_NOS,
+            )
+            self.assertTrue(all(loan.due_on < tenant.local_date() for loan in loans))
+            title = BookTitle.objects.get()
+            self.assertEqual((title.total_copies, title.available_copies), (2, 0))
+            policy = library_settings()
+            head = FeeHead.objects.get(code=E2E_LIBRARY_FINE_HEAD_CODE)
+
+        self.assertEqual(policy.overdue_rate_per_day, E2E_OVERDUE_RATE_PER_DAY)
+        self.assertEqual(policy.fine_fee_head_id, head.pk)
+
+    def test_a_returned_late_loan_is_fined_and_lent_again_by_the_next_seed(self) -> None:
+        call_command("seed_e2e_data")
+        tenant = Tenant.objects.get(slug=E2E_TENANT_SLUG)
+        admin = User.objects.get(tenant=tenant, email=E2E_ADMIN_EMAIL)
+        with tenant_context(tenant.id):
+            loan = BookIssue.objects.order_by("book_copy__accession_no")[0]
+            return_copy(issue_id=loan.pk, condition=ReturnCondition.GOOD, actor_id=admin.id)
+            # Six days late at the seeded rate.
+            self.assertEqual(LibraryFine.objects.get().amount, E2E_OVERDUE_RATE_PER_DAY * 6)
+
+        call_command("seed_e2e_data")
+
+        with tenant_context(tenant.id):
+            on_copy = BookIssue.objects.filter(book_copy_id=loan.book_copy_id)
+            self.assertCountEqual(
+                on_copy.values_list("status", flat=True),
+                [LoanStatus.RETURNED, LoanStatus.ISSUED],
+            )
 
     def test_the_guardian_person_row_is_linked_to_the_login_and_not_duplicated(self) -> None:
         call_command("seed_e2e_data")
@@ -537,6 +615,14 @@ class SeedE2ENoticeGateTests(SeededTenantMixin, TestCase):
             {"communication.notice.update", "communication.notice.publish"},
             self.role_keys(E2E_NOTICE_AUTHOR_APPROVER_ROLE_SLUG),
         )
+
+
+class SeedE2ECertificatesTests(SeededTenantMixin, TestCase):
+    def test_the_principal_can_approve_a_certificate_and_not_prepare_or_issue_one(self) -> None:
+        keys = {key for key in self.role_keys("principal") if key.startswith("certificates.")}
+
+        self.assertEqual(keys, {"certificates.certificate.approve"})
+        self.assert_no_wider_than("principal", keys)
 
 
 class SeedE2EExaminationsTests(SeededTenantMixin, TestCase):

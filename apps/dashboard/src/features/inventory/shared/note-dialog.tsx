@@ -1,6 +1,6 @@
 "use client";
 
-import { ReasonDialog, type ReasonDialogProps } from "@/features/fees/shared/reason-dialog";
+import { ReasonDialog, type ReasonDialogProps } from "@/components/reason-dialog";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { rekeyFieldErrors } from "@/lib/error-message";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";

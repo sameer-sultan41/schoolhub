@@ -157,7 +157,7 @@ export function inventoryForbiddenModule(): MockModule {
       "/asset-maintenance",
       "/stock-items",
       "/stock-adjustments",
-      "/stock-audits",
+      "/inventory-stock-audits",
       "/suppliers",
       "/asset-categories",
       "/inventory/settings",

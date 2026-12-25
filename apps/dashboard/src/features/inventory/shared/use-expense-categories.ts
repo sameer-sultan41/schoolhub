@@ -1,7 +1,7 @@
 "use client";
 
 import { useExpenseCategoryOptions } from "@/features/fees/shared/use-fee-options";
-import { isModuleDisabled } from "@/features/hr/shared/is-module-disabled";
+import { isModuleDisabled } from "@/lib/is-module-disabled";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { hasPermission } from "@/lib/permissions";
 

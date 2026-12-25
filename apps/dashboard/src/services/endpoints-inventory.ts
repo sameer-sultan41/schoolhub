@@ -14,7 +14,7 @@ const stockItems = "/stock-items";
 const stockMovements = "/stock-movements";
 const stockRequests = "/stock-requests";
 const stockAdjustments = "/stock-adjustments";
-const stockAudits = "/stock-audits";
+const stockAudits = "/inventory-stock-audits";
 
 export const inventoryEndpoints = {
   settings: "/inventory/settings",

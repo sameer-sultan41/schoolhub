@@ -70,9 +70,9 @@ export function stubStockReads(permissions: PermissionKey[]) {
   services.stockRequests.fetchOwnRequesterId.mockResolvedValue(null);
   services.stockAdjustments.fetchAdjustmentPage.mockResolvedValue(onePage([adjustmentRecord()]));
   services.stockItems.fetchStockItemPage.mockResolvedValue(onePage([CHALK_ITEM]));
-  services.stockAudits.fetchAuditPage.mockResolvedValue(onePage([auditRecord()]));
-  services.stockAudits.fetchAudit.mockResolvedValue(auditRecord());
-  services.stockAudits.fetchAuditItems.mockResolvedValue({
+  services.inventoryStockAudits.fetchAuditPage.mockResolvedValue(onePage([auditRecord()]));
+  services.inventoryStockAudits.fetchAudit.mockResolvedValue(auditRecord());
+  services.inventoryStockAudits.fetchAuditItems.mockResolvedValue({
     items: [countedItem(), auditItem()],
     isTruncated: false,
   });
