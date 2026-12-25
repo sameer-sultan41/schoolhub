@@ -52,7 +52,7 @@ function ReportExportButton({
   const exportJob = useJobFileDownload({
     module,
     start: () => start(format),
-    filename: filenameFor(format),
+    filename: () => filenameFor(format),
     messages: {
       startFailed: t("export.startFailed"),
       downloadFailed: t("export.downloadFailed"),

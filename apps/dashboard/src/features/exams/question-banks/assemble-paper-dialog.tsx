@@ -38,10 +38,16 @@ import {
 } from "@/services/modules/question-banks/question-banks.schema";
 import { PaperSectionFields } from "./paper-section-fields";
 
+/** An accepted paper job, and the title that names its file. */
+interface AcceptedPaper {
+  jobId: string;
+  title: string;
+}
+
 /** The paper job, owned by the page so it outlives the dialog; `start` takes the accepted job
  * and the paper's title, which names the file. */
 export interface PaperDownload extends Pick<
-  JobFileDownload<string>,
+  JobFileDownload<AcceptedPaper>,
   "isBusy" | "isStalled" | "progress"
 > {
   start: (jobId: string, title: string) => void;
@@ -72,13 +78,12 @@ function paperSummary(result: Record<string, unknown> | null) {
 export function usePaperDownload(): PaperDownload {
   const t = useTranslations("exams");
   const tCommon = useTranslations("common");
-  const [title, setTitle] = useState("");
   // The `202` is accepted by the dialog's own submit (so a refusal stays inline); the hook is
   // handed the accepted job to poll and download.
-  const job = useJobFileDownload<string>({
+  const job = useJobFileDownload<AcceptedPaper>({
     module: PAPER_JOB_MODULE,
-    start: (jobId) => Promise.resolve({ jobId }),
-    filename: paperFilename(title),
+    start: ({ jobId }) => Promise.resolve({ jobId }),
+    filename: ({ title }) => paperFilename(title),
     messages: {
       startFailed: tCommon("submitFailed"),
       downloadFailed: t("questionBanks.paper.downloadFailed"),
@@ -91,13 +96,12 @@ export function usePaperDownload(): PaperDownload {
     isBusy: job.isBusy,
     isStalled: job.isStalled,
     progress: job.progress,
-    start: (jobId, paperTitle) => {
-      setTitle(paperTitle);
-      job.run(jobId);
+    start: (jobId, title) => {
+      job.run({ jobId, title });
     },
     // A stalled job is resumed, never started again (`useJobFileDownload`).
     resume: () => {
-      job.run("");
+      job.run({ jobId: "", title: "" });
     },
   };
 }

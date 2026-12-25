@@ -2,7 +2,7 @@ import { ApiError } from "@schoolhub/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { Services } from "@/services";
@@ -86,7 +86,7 @@ function renderDownload<TArgs = void>(start: (args: TArgs) => Promise<{ jobId: s
       useJobFileDownload<TArgs>({
         module: "students",
         start,
-        filename: "export.csv",
+        filename: () => "export.csv",
         messages: hookMessages,
       }),
     { wrapper: makeWrapper(), initialProps: { hookMessages: MESSAGES } },
@@ -426,6 +426,46 @@ describe("useJobFileDownload", () => {
     expect(start.mock.calls[0]).toEqual([{ studentIds: ["s1", "s2"] }]);
   });
 
+  it("names each file from its own run, for a caller that sets the name in the same tick", async () => {
+    mockFetchJob.mockImplementation((id) => Promise.resolve(succeededJob(id, `file-${id}`)));
+    mockFetchFileDownloadUrl.mockResolvedValue("https://storage.test/paper");
+    const { result } = renderHook(
+      () => {
+        const [title, setTitle] = useState("");
+        const job = useJobFileDownload<string>({
+          module: "exams",
+          start: (next) => Promise.resolve({ jobId: `job-${next}` }),
+          filename: (next) => `${next}.pdf`,
+          messages: MESSAGES,
+        });
+        return {
+          title,
+          isBusy: job.isBusy,
+          startPaper: (next: string) => {
+            setTitle(next);
+            job.run(next);
+          },
+        };
+      },
+      { wrapper: makeWrapper() },
+    );
+
+    for (const [index, title] of ["First", "Second"].entries()) {
+      act(() => {
+        result.current.startPaper(title);
+      });
+      await waitFor(() => {
+        expect(clickSpy).toHaveBeenCalledTimes(index + 1);
+      });
+      await waitFor(() => {
+        expect(result.current.isBusy).toBe(false);
+      });
+    }
+
+    const names = clickSpy.mock.contexts.map((anchor) => (anchor as HTMLAnchorElement).download);
+    expect(names).toEqual(["First.pdf", "Second.pdf"]);
+  });
+
   it("downloads through a custom fetchDownloadUrl with the job id, not the generic file link", async () => {
     mockFetchJob.mockResolvedValue(succeededJob("job-14", "f14"));
     const fetchDownloadUrl = jest
@@ -436,7 +476,7 @@ describe("useJobFileDownload", () => {
         useJobFileDownload({
           module: "admissions",
           start: startReturning("job-14"),
-          filename: "export.csv",
+          filename: () => "export.csv",
           messages: MESSAGES,
           fetchDownloadUrl,
         }),

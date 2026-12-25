@@ -24,7 +24,9 @@ export interface UseJobFileDownloadOptions<TArgs> {
   /** Namespaces the polling query key (see `useJobPolling`). */
   module: string;
   start: (args: TArgs) => Promise<{ jobId: string }>;
-  filename: string;
+  /** Names the file from `run`'s arguments, once, when the job starts: whatever the name depends on
+   * goes in the arguments, since state set just before `run` has not rendered yet. */
+  filename: (args: TArgs) => string;
   messages: JobFileDownloadMessages;
   /** Fetches the finished file's link from the job's own route (the admissions exports), in
    * place of the generic `/files/{id}:download` link `result_file_id` names. */
@@ -58,7 +60,6 @@ export function useJobFileDownload<TArgs = void>({
   fetchDownloadUrl,
 }: UseJobFileDownloadOptions<TArgs>): JobFileDownload<TArgs> {
   const tErrors = useTranslations("errors");
-  // The name is the one asked for at the start: the caller's may change while the job runs.
   const [started, setStarted] = useState<{ jobId: string; filename: string } | null>(null);
   const jobId = started?.jobId ?? null;
   // The job whose terminal outcome (download or failure toast) was already handled, so a
@@ -102,7 +103,7 @@ export function useJobFileDownload<TArgs = void>({
   // busy through the "job succeeded, URL not fetched yet" gap — otherwise a double-click
   // there would start a second export.
   const { mutate: download, isPending: isDownloadPending } = useMutation({
-    mutationFn: async (finished: FinishedFileJob) => ({
+    mutationFn: async ({ finished }: { finished: FinishedFileJob; filename: string }) => ({
       url: fetchDownloadUrl
         ? await fetchDownloadUrl(finished)
         : await Services.jobs.fetchFileDownloadUrl(
@@ -110,8 +111,8 @@ export function useJobFileDownload<TArgs = void>({
           ),
       result: finished.result,
     }),
-    onSuccess: ({ url, result }) => {
-      downloadFile(url, started?.filename ?? filename);
+    onSuccess: ({ url, result }, { filename: startedAs }) => {
+      downloadFile(url, startedAs);
       toast.success(messages.success(result));
     },
     onError: (error: unknown) => {
@@ -120,21 +121,24 @@ export function useJobFileDownload<TArgs = void>({
   });
 
   useEffect(() => {
-    if (!job || handledJobIdRef.current === job.id) return;
+    if (!job || !started || handledJobIdRef.current === job.id) return;
     if (job.status === "succeeded" && (job.result as ExportJobResult | null)?.result_file_id) {
       handledJobIdRef.current = job.id;
-      download({ jobId: job.id, result: job.result });
+      download({
+        finished: { jobId: job.id, result: job.result },
+        filename: started.filename,
+      });
     } else if (job.status === "failed") {
       handledJobIdRef.current = job.id;
       // `job.error` is raw exception text, never shown (L153).
       toast.error(messages.failed);
     }
-  }, [job, download, messages.failed]);
+  }, [job, started, download, messages.failed]);
 
   return {
     run: (args: TArgs) => {
       if (isStalled) resume();
-      else trigger.mutate({ args, filename });
+      else trigger.mutate({ args, filename: filename(args) });
     },
     isBusy: trigger.isPending || isDownloadPending || (hasActiveJob && !isStalled),
     isStalled,

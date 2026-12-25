@@ -20,7 +20,7 @@ export function StudentIdCardsButton({ studentIds }: { studentIds: string[] }) {
   const idCards = useJobFileDownload<string[]>({
     module: "students",
     start: (ids) => Services.students.generateIdCards(ids),
-    filename: ID_CARDS_FILENAME,
+    filename: () => ID_CARDS_FILENAME,
     messages: {
       startFailed: t("idCards.startFailed"),
       downloadFailed: t("idCards.downloadFailed"),
