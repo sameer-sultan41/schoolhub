@@ -35,6 +35,12 @@ export const transportEndpoints = {
     /** The active expense categories; empty while finance is off. */
     expenseCategories: "/vehicle-maintenance/expense-categories",
   },
+  transportReports: {
+    run: (kind: string) => `/transport-reports/${kind}`,
+    export: (kind: string) => `/transport-reports/${kind}:export`,
+    /** The only link to a report's file: `/files` answers 404 for it. */
+    download: (jobId: string) => `/transport-reports/exports/${jobId}:download`,
+  },
   transportRoutes: {
     list: "/routes",
     detail: (id: string) => `/routes/${id}`,

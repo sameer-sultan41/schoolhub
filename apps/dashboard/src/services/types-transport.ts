@@ -33,6 +33,19 @@ export type {
   MaintenanceUpdateInput,
 } from "./modules/transport/maintenance";
 export type {
+  InlineTransportReport,
+  NoFeeReason,
+  ReconciliationState,
+  TransportReportFields,
+  TransportReportFormValues,
+  TransportReportKind,
+  TransportReportProblem,
+  TransportReportQuery,
+  TransportReportRow,
+  TransportReportRowOf,
+  TransportReportRun,
+} from "./modules/transport/reports";
+export type {
   RouteStopInput,
   RouteStopRecord,
   RouteStopWarning,

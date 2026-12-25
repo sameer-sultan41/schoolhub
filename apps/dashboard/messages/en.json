@@ -6695,7 +6695,8 @@
       "drivers": "Drivers and attendants",
       "assignments": "Riders",
       "settings": "Transport settings",
-      "maintenance": "Maintenance"
+      "maintenance": "Maintenance",
+      "reports": "Reports"
     },
     "vehicleType": {
       "bus": "Bus",
@@ -7183,6 +7184,101 @@
       "correctTitle": "Correct {name}'s odometer reading",
       "correctDescription": "A wrong reading makes every true reading after it look wrong.",
       "odometerCorrected": "{name}'s odometer reading is corrected."
+    },
+    "reports": {
+      "title": "Transport reports",
+      "tabsLabel": "Reports",
+      "kinds": {
+        "fleet-register": "Fleet register",
+        "route-utilization": "Route use",
+        "maintenance-cost": "Maintenance cost",
+        "billing-reconciliation": "Billing reconciliation"
+      },
+      "descriptions": {
+        "fleet-register": "Every vehicle, with its status and when its documents expire.",
+        "route-utilization": "How many seats each route has, and how many are taken on one day.",
+        "maintenance-cost": "What each vehicle's completed work cost in a period, and the days it was off the road.",
+        "billing-reconciliation": "What each student's rides come to in a month, against what was invoiced."
+      },
+      "form": {
+        "label": "Report options",
+        "from": "From",
+        "to": "To",
+        "day": "Day",
+        "run": "Run report",
+        "running": "Running the report…",
+        "hints": {
+          "fleet-register": "Choose a campus or a status to narrow the list.",
+          "route-utilization": "A requested ride counts as a seat taken.",
+          "maintenance-cost": "At most {days, number} days. Cost per km uses the odometer readings in the period, so it needs at least two.",
+          "billing-reconciliation": "At most {days, number} days. Every month the two dates touch is covered in full."
+        },
+        "problems": {
+          "rangeOrder": "The range ends before it starts.",
+          "rangeTooLong": "Choose at most {days, number} days."
+        }
+      },
+      "notRunTitle": "Choose the dates and run the report",
+      "notRunDescription": "The dates start as the last 30 days. Select Run report to see it.",
+      "emptyDescription": "Nothing matches these options.",
+      "loadError": "The report couldn't be run.",
+      "stale": "The options changed. Run the report to update it; the rows below and their exports are from the last run.",
+      "noVehicle": "No vehicle",
+      "percent": "{value}%",
+      "columns": {
+        "seatsFree": "Seats free",
+        "used": "Seats used",
+        "jobs": "Jobs done",
+        "total": "Total with tax",
+        "distance": "Distance (km)",
+        "costPerKm": "Cost per km",
+        "downtime": "Days off the road",
+        "student": "Student",
+        "month": "Month",
+        "state": "State",
+        "expected": "Rides come to",
+        "invoiced": "Invoiced",
+        "waived": "Waived",
+        "unbilled": "Not billed",
+        "overBilled": "Billed too much"
+      },
+      "legendTitle": "What each state means",
+      "states": {
+        "no_fee_set": {
+          "label": "No fee set",
+          "meaning": "The month can't be billed correctly yet, for one of three reasons. Each row says which:"
+        },
+        "over_billed": {
+          "label": "Billed too much",
+          "meaning": "More was invoiced than the rides come to. \"Billed too much\" has the difference."
+        },
+        "needs_bill_now": {
+          "label": "Needs Bill now",
+          "meaning": "Some of the month is not billed, and no later invoice run will pick it up. This happens after the student leaves, after the session's last invoice run, when a later month is already invoiced, or when transport billing has no first month. Finance bills it with Bill now under Student charges."
+        },
+        "not_yet_invoiced": {
+          "label": "Not invoiced yet",
+          "meaning": "Some of the month is not billed yet. An invoice run will pick it up, so there is nothing to do."
+        },
+        "waived": {
+          "label": "Waived",
+          "meaning": "All or part of the month was forgiven, and nothing is left to bill."
+        },
+        "billed": {
+          "label": "Billed",
+          "meaning": "The month is invoiced in full."
+        }
+      },
+      "noFee": {
+        "noPrice": "A ride has no price.",
+        "noFeeHead": "No transport fee head.",
+        "passedOver": "A ride was left off the invoice."
+      },
+      "noFeeMeaning": {
+        "noPrice": "Neither its stop nor its route has a fee. The amounts leave that ride out and \"Billed too much\" is blank, so don't bill or refund by them until the fee is set.",
+        "noFeeHead": "There is an amount to bill, but the transport settings name no fee head that can be used. Choose one there.",
+        "passedOver": "The ride has a price now, but had none when the month was invoiced, or transport billing had not started. Later months' runs don't go back for it. Run the same month's invoices again, or use Bill now for that month."
+      }
     }
   },
   "website": {

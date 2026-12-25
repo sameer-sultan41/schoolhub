@@ -3,6 +3,8 @@ import type {
   MaintenanceType,
   BulkAssignOutcome,
   BulkAssignRefusal,
+  NoFeeReason,
+  ReconciliationState,
   RideState,
   RouteShift,
   RouteStopWarning,
@@ -64,6 +66,31 @@ export const MAINTENANCE_STATUS_BADGE: Record<
   in_progress: "warning",
   completed: "success",
   canceled: "secondary",
+};
+
+export const RECONCILIATION_STATE_KEYS: Record<ReconciliationState, string> = {
+  no_fee_set: "reports.states.no_fee_set.label",
+  over_billed: "reports.states.over_billed.label",
+  needs_bill_now: "reports.states.needs_bill_now.label",
+  not_yet_invoiced: "reports.states.not_yet_invoiced.label",
+  waived: "reports.states.waived.label",
+  billed: "reports.states.billed.label",
+};
+export const RECONCILIATION_STATE_BADGE: Record<
+  ReconciliationState,
+  "destructive" | "warning" | "info" | "secondary" | "success"
+> = {
+  no_fee_set: "destructive",
+  over_billed: "destructive",
+  needs_bill_now: "warning",
+  not_yet_invoiced: "info",
+  waived: "secondary",
+  billed: "success",
+};
+export const NO_FEE_REASON_KEYS: Record<NoFeeReason, string> = {
+  noPrice: "reports.noFee.noPrice",
+  noFeeHead: "reports.noFee.noFeeHead",
+  passedOver: "reports.noFee.passedOver",
 };
 
 export const TRANSPORT_ROLE_KEYS: Record<TransportRole, string> = {

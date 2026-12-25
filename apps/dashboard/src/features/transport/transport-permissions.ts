@@ -39,6 +39,11 @@ export const MAINTENANCE_KEYS = {
   update: "transport.maintenance.update",
 } as const;
 
+export const TRANSPORT_REPORT_KEYS = {
+  view: "transport.report.view",
+  export: "transport.report.export",
+} as const;
+
 /** Inventory's key: a job names its workshop from the suppliers. */
 export const SUPPLIER_VIEW_KEY = "inventory.supplier.view";
 

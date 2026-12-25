@@ -80,6 +80,7 @@ import { TeacherSubstitutionsService } from "./modules/teacher-substitutions";
 import { TimetableSlotsService } from "./modules/timetable-slots";
 import { TransportAssignmentsService } from "./modules/transport/assignments";
 import { DriversService } from "./modules/transport/drivers";
+import { TransportReportsService } from "./modules/transport/reports";
 import { VehicleMaintenanceService } from "./modules/transport/maintenance";
 import { RouteStopsService } from "./modules/transport/route-stops";
 import { TransportRoutesService } from "./modules/transport/routes";
@@ -200,6 +201,7 @@ export const Services = {
   transportSettings: TransportSettingsService,
   vehicles: VehiclesService,
   vehicleMaintenance: VehicleMaintenanceService,
+  transportReports: TransportReportsService,
   suppliers: SuppliersService,
   drivers: DriversService,
   transportRoutes: TransportRoutesService,

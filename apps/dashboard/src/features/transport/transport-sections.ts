@@ -5,6 +5,7 @@ import {
   DRIVER_KEYS,
   MAINTENANCE_KEYS,
   ROUTE_KEYS,
+  TRANSPORT_REPORT_KEYS,
   TRANSPORT_SETTINGS_KEYS,
   VEHICLE_KEYS,
 } from "@/features/transport/transport-permissions";
@@ -44,6 +45,12 @@ export const TRANSPORT_SECTIONS = [
     labelKey: "nav.maintenance",
     menuTitle: "Vehicle maintenance",
     permission: MAINTENANCE_KEYS.view,
+  },
+  {
+    href: Paths.TRANSPORT_REPORTS,
+    labelKey: "nav.reports",
+    menuTitle: "Transport reports",
+    permission: TRANSPORT_REPORT_KEYS.view,
   },
   {
     href: Paths.TRANSPORT_SETTINGS,

@@ -6,6 +6,7 @@ import { Badge, BadgeDot } from "@schoolhub/ui";
 import { enumBadge, enumLabel } from "@/lib/enum-label";
 import type {
   MaintenanceStatus,
+  ReconciliationState,
   RideState,
   TransportActiveStatus,
   VehicleStatus,
@@ -15,6 +16,8 @@ import {
   ACTIVE_STATUS_KEYS,
   MAINTENANCE_STATUS_BADGE,
   MAINTENANCE_STATUS_KEYS,
+  RECONCILIATION_STATE_BADGE,
+  RECONCILIATION_STATE_KEYS,
   RIDE_STATE_BADGE,
   RIDE_STATE_KEYS,
   VEHICLE_STATUS_BADGE,
@@ -37,6 +40,16 @@ export function MaintenanceStatusBadge({ status }: { status: MaintenanceStatus }
     <Badge variant={enumBadge(MAINTENANCE_STATUS_BADGE, status, "secondary")} appearance="light">
       <BadgeDot />
       {enumLabel(t, MAINTENANCE_STATUS_KEYS, status)}
+    </Badge>
+  );
+}
+
+export function ReconciliationStateBadge({ state }: { state: ReconciliationState }) {
+  const t = useTranslations("transport");
+  return (
+    <Badge variant={enumBadge(RECONCILIATION_STATE_BADGE, state, "secondary")} appearance="light">
+      <BadgeDot />
+      {enumLabel(t, RECONCILIATION_STATE_KEYS, state)}
     </Badge>
   );
 }
