@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 
 import { Services } from "@/services";
 import {
-  applicationPage,
   applicationRecord,
   interviewPage,
   interviewRecord,
@@ -34,8 +33,8 @@ jest.mock("@/services", () => ({
       cancelInterview: jest.fn(),
       rescheduleInterview: jest.fn(),
     },
-    applications: { fetchApplicationPage: jest.fn() },
-    staff: { fetchStaffDirectory: jest.fn() },
+    applications: { fetchBookableApplications: jest.fn() },
+    staff: { fetchInterviewerOptions: jest.fn() },
   },
 }));
 
@@ -57,13 +56,11 @@ beforeEach(() => {
   );
   interviews.fetchInterviewPage.mockResolvedValue(interviewPage([INTERVIEW]));
   jest
-    .mocked(Services.applications.fetchApplicationPage)
-    .mockResolvedValue(applicationPage([applicationRecord({ status: "under_review" })]));
+    .mocked(Services.applications.fetchBookableApplications)
+    .mockResolvedValue([applicationRecord({ status: "under_review" })]);
   jest
-    .mocked(Services.staff.fetchStaffDirectory)
-    .mockResolvedValue([{ id: STAFF_ID, first_name: "Mr", last_name: "Khan" }] as Awaited<
-      ReturnType<typeof Services.staff.fetchStaffDirectory>
-    >);
+    .mocked(Services.staff.fetchInterviewerOptions)
+    .mockResolvedValue([{ id: STAFF_ID, name: "Mr Khan" }]);
 });
 
 describe("interview dialogs", () => {

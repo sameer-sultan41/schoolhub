@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Alert,
   AlertDescription,
@@ -16,7 +16,13 @@ import { Sparkles } from "lucide-react";
 import { HrAiLabel } from "@/features/hr/shared/hr-ai-label";
 import { isModuleDisabled } from "@/lib/is-module-disabled";
 import { foldUnknownFieldErrors, NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
+import { formatDecimal } from "@/lib/format-decimal";
+import { formatDate } from "@/lib/helpers";
 import { Services, type HrReportQuery } from "@/services";
+import {
+  HR_SUMMARY_DATE_FACTS,
+  HR_SUMMARY_FACT_KEYS,
+} from "@/services/modules/hr-reports/hr-reports-constant";
 
 export interface HrReportSummaryPanelProps {
   /** The report on screen; the panel is keyed by it, so a new report starts with no summary. */
@@ -33,6 +39,7 @@ export interface HrReportSummaryPanelProps {
 export function HrReportSummaryPanel({ report, onDisabled }: HrReportSummaryPanelProps) {
   const t = useTranslations("hr.summary");
   const tErrors = useTranslations("errors");
+  const locale = useLocale();
   const summarize = useMutation({
     mutationFn: () => Services.hrReports.summarizeHrReport(report),
     onError: (error) => {
@@ -42,6 +49,17 @@ export function HrReportSummaryPanel({ report, onDisabled }: HrReportSummaryPane
 
   if (summarize.isError && isModuleDisabled(summarize.error)) return null;
   const result = summarize.data;
+  // Only facts with a message are shown, in the list's order; an unknown key is left out.
+  const facts = result
+    ? HR_SUMMARY_FACT_KEYS.flatMap((key) => {
+        const value = result.summary.facts[key];
+        if (value === undefined) return [];
+        const shown = HR_SUMMARY_DATE_FACTS.includes(key)
+          ? formatDate(value, locale)
+          : formatDecimal(locale, value, 1);
+        return [{ key, label: t(`facts.${key}`), value: shown }];
+      })
+    : [];
 
   return (
     <Card>
@@ -83,11 +101,11 @@ export function HrReportSummaryPanel({ report, onDisabled }: HrReportSummaryPane
         {result ? (
           <>
             <p className="text-sm whitespace-pre-line text-foreground">{result.summary.summary}</p>
-            {Object.keys(result.summary.facts).length > 0 && (
+            {facts.length > 0 && (
               <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
-                {Object.entries(result.summary.facts).map(([name, value]) => (
-                  <div key={name} className="flex gap-2">
-                    <dt className="text-muted-foreground">{name}</dt>
+                {facts.map(({ key, label, value }) => (
+                  <div key={key} className="flex gap-2">
+                    <dt className="text-muted-foreground">{label}</dt>
                     <dd className="text-foreground">{value}</dd>
                   </div>
                 ))}

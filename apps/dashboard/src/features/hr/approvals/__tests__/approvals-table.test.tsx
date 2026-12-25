@@ -9,6 +9,7 @@ import {
   bulkOutcome,
   queuedLeaveRecord,
   SECOND_STAFF_LEAVE_ID,
+  secondStepLeaveRecord,
   STAFF_LEAVE_ID,
   staffLeavePage,
 } from "@/test-fixtures/hr-leave";
@@ -92,7 +93,7 @@ describe("ApprovalsTable", () => {
     await user.click(within(dialog).getByRole("button", { name: "Reject" }));
 
     await waitFor(() => {
-      expect(decide).toHaveBeenCalledWith(STAFF_LEAVE_ID, "reject", "Exams week");
+      expect(decide).toHaveBeenCalledWith(STAFF_LEAVE_ID, "reject", 1, "Exams week");
     });
     expect(toast.success).toHaveBeenCalledWith("Leave request rejected.");
   });
@@ -112,7 +113,7 @@ describe("ApprovalsTable", () => {
     await user.click(within(dialog).getByRole("button", { name: "Approve" }));
 
     await waitFor(() => {
-      expect(decide).toHaveBeenCalledWith(STAFF_LEAVE_ID, "approve", "");
+      expect(decide).toHaveBeenCalledWith(STAFF_LEAVE_ID, "approve", 1, "");
     });
     await waitFor(() => {
       expect(fetchPage.mock.calls.length).toBeGreaterThan(readsBefore);
@@ -139,7 +140,25 @@ describe("ApprovalsTable", () => {
     });
   });
 
+  it("approves with the step level the row shows", async () => {
+    fetchPage.mockResolvedValue(staffLeavePage([queuedLeaveRecord(), secondStepLeaveRecord()]));
+    decide.mockResolvedValue(secondStepLeaveRecord({ status: "approved" }));
+    const user = await renderApprovals();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Approve the leave request for Bilal Ahmed" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Approve leave request" });
+    await user.click(within(dialog).getByRole("button", { name: "Approve" }));
+
+    await waitFor(() => {
+      expect(decide).toHaveBeenCalledWith(SECOND_STAFF_LEAVE_ID, "approve", 2, "");
+    });
+  });
+
   it("bulk approve reports partial failures", async () => {
+    // Bilal's row is at step 2: each item carries the level its own row shows.
+    fetchPage.mockResolvedValue(staffLeavePage([queuedLeaveRecord(), secondStepLeaveRecord()]));
     bulkApprove.mockResolvedValue([
       bulkOutcome(),
       bulkOutcome({
@@ -161,7 +180,13 @@ describe("ApprovalsTable", () => {
     await user.click(within(dialog).getByRole("button", { name: "Approve all" }));
 
     await waitFor(() => {
-      expect(bulkApprove).toHaveBeenCalledWith([STAFF_LEAVE_ID, SECOND_STAFF_LEAVE_ID], "Fine");
+      expect(bulkApprove).toHaveBeenCalledWith(
+        [
+          { id: STAFF_LEAVE_ID, level: 1 },
+          { id: SECOND_STAFF_LEAVE_ID, level: 2 },
+        ],
+        "Fine",
+      );
     });
     expect(
       await within(dialog).findByText("1 of 2 approved. The rest were not changed."),
@@ -336,13 +361,16 @@ describe("ApprovalsTable, as HR", () => {
     expect(screen.queryByRole("button", { name: /^HR actions/ })).not.toBeInTheDocument();
   });
 
-  it("decides as administrator only with a reason", async () => {
+  it("decides as administrator only with a reason, at the step the row shows", async () => {
     setUrl("/hr/approvals?queue=all");
-    decideAsAdmin.mockResolvedValue(queuedLeaveRecord({ status: "rejected" }));
+    fetchPage.mockResolvedValue(staffLeavePage([queuedLeaveRecord(), secondStepLeaveRecord()]));
+    decideAsAdmin.mockResolvedValue(secondStepLeaveRecord({ status: "rejected" }));
     const user = await renderApprovals();
 
     await user.click(
-      await screen.findByRole("button", { name: "HR actions for the leave request of Hina Aslam" }),
+      await screen.findByRole("button", {
+        name: "HR actions for the leave request of Bilal Ahmed",
+      }),
     );
     await user.click(await screen.findByRole("menuitem", { name: "Reject as administrator" }));
     const dialog = await screen.findByRole("dialog", { name: "Reject as administrator" });
@@ -357,7 +385,8 @@ describe("ApprovalsTable, as HR", () => {
     await user.click(within(dialog).getByRole("button", { name: "Reject" }));
 
     await waitFor(() => {
-      expect(decideAsAdmin).toHaveBeenCalledWith(STAFF_LEAVE_ID, {
+      expect(decideAsAdmin).toHaveBeenCalledWith(SECOND_STAFF_LEAVE_ID, {
+        level: 2,
         approve: false,
         note: "Manager has left",
       });
