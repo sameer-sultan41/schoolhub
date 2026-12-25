@@ -7,6 +7,17 @@ export function transportServicesMock() {
     dashboard: ["fetchCampuses"],
     staff: ["fetchStaffPage", "fetchStaffById"],
     files: ["uploadFile"],
+    students: ["fetchStudentsPage"],
+    schoolOrganization: ["fetchAcademicSessions", "fetchClasses", "fetchSections"],
+    transportAssignments: [
+      "fetchAssignmentPage",
+      "assignTransport",
+      "bulkAssignTransport",
+      "endAssignment",
+      "approveAssignment",
+      "rejectAssignment",
+      "deleteAssignment",
+    ],
     transportSettings: [
       "fetchTransportSettings",
       "updateTransportSettings",
@@ -23,6 +34,7 @@ export function transportServicesMock() {
     drivers: ["fetchDriverPage", "fetchActiveDrivers", "createDriver", "updateDriver"],
     transportRoutes: [
       "fetchRoutePage",
+      "fetchActiveRoutes",
       "fetchRoute",
       "createRoute",
       "updateRoute",

@@ -177,6 +177,7 @@ describe("MENU_SIDEBAR's Transport group", () => {
     ["transport.route.view", "Routes", Paths.TRANSPORT_ROUTES],
     ["transport.vehicle.view", "Vehicles", Paths.TRANSPORT_VEHICLES],
     ["transport.driver.view", "Drivers and attendants", Paths.TRANSPORT_DRIVERS],
+    ["transport.assignment.view", "Riders", Paths.TRANSPORT_ASSIGNMENTS],
     ["transport.settings.view", "Transport settings", Paths.TRANSPORT_SETTINGS],
   ] as const)("shows only the section %s opens", (key, title, path) => {
     expect(transportItems(key)).toEqual([[title, path]]);
