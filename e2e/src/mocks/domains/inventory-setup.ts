@@ -154,6 +154,7 @@ export function inventoryForbiddenModule(): MockModule {
     for (const path of [
       "/assets",
       "/asset-maintenance",
+      "/stock-items",
       "/suppliers",
       "/asset-categories",
       "/inventory/settings",
