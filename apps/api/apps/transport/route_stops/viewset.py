@@ -47,7 +47,7 @@ class RouteStopViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     def _route(self) -> Route:
         """The route in the URL; locked and checked again when the action writes."""
         key = self.required_permission_map.get(self.action)
-        routes = reachable_routes(self.request.user, *([key] if key else []))
+        routes = reachable_routes(self.request.user, key)
         route = get_object_or_404(routes, pk=self.kwargs["route_pk"])
         if key is None:
             return route
