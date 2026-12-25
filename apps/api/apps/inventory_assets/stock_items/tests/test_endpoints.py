@@ -10,7 +10,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.inventory_assets.models import StockItem, StockItemStatus
-from apps.inventory_assets.tests.base import STOCK_ITEMS_URL, StockTestCase
+from apps.inventory_assets.tests.base import CAMPUSES_URL, STOCK_ITEMS_URL, StockTestCase
 from apps.inventory_assets.tests.factories import (
     UserFactory,
     asset_category,
@@ -347,6 +347,18 @@ class UpdateStockItemTests(StockItemTestCase):
 
         with tenant_context(self.tenant.id):
             self.assertFalse(AuditLog.objects.filter(action="update").exists())
+
+
+class StockItemCampusTests(StockItemTestCase):
+    def test_a_campus_with_a_stock_item_cannot_be_deleted(self) -> None:
+        for status in StockItemStatus.values:
+            with self.subTest(status):
+                item = stock_item(self.tenant, status=status)
+                self.assert_campus_kept(item.campus, by="stock items")
+
+        gone = stock_item(self.tenant, deleted_at=timezone.now())
+        response = self.client.delete(f"{CAMPUSES_URL}/{gone.campus_id}")
+        self.assertEqual(response.status_code, 204, response.content)
 
 
 class StockItemListTests(StockItemTestCase):

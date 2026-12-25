@@ -30,6 +30,7 @@ from apps.inventory_assets.tests.factories import (
     enable_feature,
     grant,
 )
+from apps.school_organization.models import Campus
 from core.audit.models import AuditLog
 from core.jobs.models import BackgroundJob
 from core.jobs.tests.base import run_on_commit
@@ -37,6 +38,7 @@ from core.rbac.registry import registry
 from core.tenancy.context import tenant_context
 from core.tenancy.models import TenantSettings
 
+CAMPUSES_URL = "/api/v1/campuses"
 SETTINGS_URL = "/api/v1/inventory/settings"
 SUPPLIERS_URL = "/api/v1/suppliers"
 ASSET_CATEGORIES_URL = "/api/v1/asset-categories"
@@ -146,6 +148,15 @@ class StockTestCase(InventoryAPITestCase):
     def assert_key_reused(self, response) -> None:
         self.assertEqual(response.status_code, 422, response.content)
         self.assertEqual(response.json()["error"]["code"], "idempotency_key_reused")
+
+    def assert_campus_kept(self, place: Campus, *, by: str) -> None:
+        """Deleting ``place`` is refused, and rows of kind ``by`` are the only reason."""
+        self.allow("school.campus.view", "school.campus.delete")
+        response = self.client.delete(f"{CAMPUSES_URL}/{place.pk}")
+        self.assertEqual(response.status_code, 422, response.content)
+        self.assertIn(f"({by})", response.content.decode())
+        with tenant_context(self.tenant.id):
+            self.assertIsNone(Campus.objects.get(pk=place.pk).deleted_at)
 
     def send(self, url: str, body: dict, *, key: str | None = None):
         """A POST with ``key`` as its Idempotency-Key, or a new one."""

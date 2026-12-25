@@ -384,7 +384,10 @@ class StockItem(TenantOwnedModel):
     )
     unit = models.CharField(max_length=20, help_text="For example pcs, box, ream or liter.")
     campus = models.ForeignKey(
-        "school_organization.Campus", on_delete=models.PROTECT, related_name="+"
+        # Named, not "+": the campus delete guard never sees a hidden relation.
+        "school_organization.Campus",
+        on_delete=models.PROTECT,
+        related_name="stock_items",
     )
     storage_location = models.CharField(max_length=100, blank=True, default="")
     reorder_level = models.DecimalField(max_digits=12, decimal_places=2, default=0)
@@ -637,7 +640,10 @@ class StockRequest(TenantOwnedModel):
         "staff_management.Staff", on_delete=models.PROTECT, related_name="+"
     )
     campus = models.ForeignKey(
-        "school_organization.Campus", on_delete=models.PROTECT, related_name="+"
+        # Named, not "+": the campus delete guard never sees a hidden relation.
+        "school_organization.Campus",
+        on_delete=models.PROTECT,
+        related_name="stock_requests",
     )
     needed_by = models.DateField(null=True, blank=True)
     purpose = models.TextField(blank=True, default="")
@@ -738,7 +744,10 @@ class StockAudit(TenantOwnedModel):
     """A physical count of the stock of one campus, or of one asset category there."""
 
     campus = models.ForeignKey(
-        "school_organization.Campus", on_delete=models.PROTECT, related_name="+"
+        # Named, not "+": the campus delete guard never sees a hidden relation.
+        "school_organization.Campus",
+        on_delete=models.PROTECT,
+        related_name="stock_audits",
     )
     asset_category = models.ForeignKey(
         AssetCategory, on_delete=models.PROTECT, null=True, blank=True, related_name="+"

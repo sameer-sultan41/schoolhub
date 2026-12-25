@@ -482,6 +482,16 @@ class DecisionTests(StockRequestTestCase):
                 )
 
 
+class StockRequestCampusTests(StockRequestTestCase):
+    def test_a_campus_with_a_stock_request_cannot_be_deleted(self) -> None:
+        # The item and the requester belong to other campuses, so only the request is in the way.
+        for status in ("submitted", "issued", "canceled"):
+            with self.subTest(status):
+                place = campus(self.tenant)
+                self.make(campus=place, requested_by_staff=self.staff, status=status)
+                self.assert_campus_kept(place, by="stock requests")
+
+
 class IssueTests(StockRequestTestCase):
     keys = (VIEW, CREATE, FULFIL, APPROVE)
 
