@@ -75,6 +75,7 @@ class ApproverRoleViewSet(TenantScopedViewSetMixin, mixins.ListModelMixin, views
     pagination_class = PageNumberPagination
     ordering_fields = ["name"]
     ordering = ["name", "id"]
+    scope_campus_field = None
     required_feature = FEATURE
     required_permission = "inventory.setting.view"
     http_method_names = ["get", "head", "options"]
