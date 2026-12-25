@@ -142,7 +142,7 @@ describe("inventory insights", () => {
     const cells = await cellsOf(REORDER);
     // Used per day, days left, suggested order.
     expect(cells.slice(6, 9)).toEqual(["—", "Not enough history (12 days)", "—"]);
-    expect(cells.slice(15, 18)).toEqual(["0", "No recent use", "0 ream"]);
+    expect(cells.slice(15, 18)).toEqual(["0 (over 90 days)", "No recent use", "0 ream"]);
   });
 
   it("shows no cost share for an asset with no purchase cost", async () => {
