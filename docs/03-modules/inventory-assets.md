@@ -236,7 +236,9 @@ them: it is `GET /stock-movements`.
 - **Rows.** Limited by the campus scope of the key the route needs. A `campus_id` out of scope answers
   as an unknown one, with no rows. Over 1,000 rows, `GET` is refused with 422 and asks for an export.
 - **Export.** CSV, XLSX or PDF (up to 2,000 rows), made by a job under the scope the request was
-  admitted on. Only the user who asked for the file can download it; the request and each download are
+  admitted on. The title and the file name carry the date or period, and the campus when one was
+  chosen: `inventory-stock-valuation-2026-03-31-north-campus.pdf`. A valuation without `as_of` names
+  the school's today; the sheet name of an XLSX is cut at 31 characters, so rely on the file name. Only the user who asked for the file can download it; the request and each download are
   audited.
 
 ## 14. AI Capabilities

@@ -13,7 +13,10 @@ from apps.inventory_assets.reports.services import (
     ASSET_REGISTER,
     AUDIT_VARIANCE,
     EXPORT_JOB,
+    MAINTENANCE_COST,
+    PROCUREMENT,
     STOCK_CONSUMPTION,
+    STOCK_VALUATION,
 )
 from apps.inventory_assets.reports.tests.base import (
     EDGE_DAY,
@@ -42,6 +45,7 @@ from apps.inventory_assets.tests.factories import (
 )
 from core.exports import tabular
 from core.exports.scope import MISSING_SCOPE_PERMISSION
+from core.files.models import File
 from core.jobs.models import BackgroundJob
 from core.jobs.services import create_job
 from core.rbac.models import RecordScope
@@ -228,6 +232,63 @@ class ReportExportTests(ExportTestCase):
         self.assertEqual(
             self.audit_entry("export", job).after, {"kind": "asset-register", "format": "xlsx"}
         )
+
+
+class ExportNameTests(ExportTestCase):
+    """A file still says what it covers after it was saved."""
+
+    def named(self, kind: str, **body) -> tuple[str, str]:
+        """The title inside the exported file, and its file name."""
+        with mock.patch.object(tabular, "render", wraps=tabular.render) as render:
+            job = self.export(kind, **body)
+        self.assertEqual(job.status, "succeeded", job.error)
+        with tenant_context(self.tenant.id):
+            file = File.objects.get(pk=job.result["result_file_id"])
+        return render.call_args.kwargs["title"], file.original_name
+
+    def test_the_date_or_period_is_in_the_title_and_the_file_name(self) -> None:
+        first, last = {"date_from": "2026-06-01"}, {"date_to": "2026-06-30"}
+        cases = (
+            (STOCK_VALUATION, {"as_of": "2026-03-31"}, "stock valuation, 2026-03-31"),
+            (PROCUREMENT, first | last, "procurement, 2026-06-01 to 2026-06-30"),
+            (MAINTENANCE_COST, first, "maintenance cost, from 2026-06-01"),
+            (STOCK_CONSUMPTION, last, "stock consumption, until 2026-06-30"),
+            (PROCUREMENT, {}, "procurement"),
+            (ASSET_REGISTER, {}, "asset register"),
+        )
+        for kind, body, about in cases:
+            with self.subTest(about):
+                slug = about.replace(",", "").replace(" ", "-")
+                self.assertEqual(
+                    self.named(kind, **body), (f"Inventory {about}", f"inventory-{slug}.csv")
+                )
+
+    def test_a_valuation_of_now_names_the_schools_today(self) -> None:
+        # 25 hours apart, so at any moment one of the two dates is not the server's.
+        for zone in ("Pacific/Kiritimati", "Pacific/Niue"):
+            with self.subTest(zone):
+                self.tenant.timezone = zone
+                self.tenant.save(update_fields=["timezone"])
+
+                title, _ = self.named(STOCK_VALUATION)
+
+                self.assertEqual(title, f"Inventory stock valuation, {self.tenant.local_date()}")
+
+    def test_the_chosen_campus_is_named_only_to_a_user_who_reaches_it(self) -> None:
+        north, south = (campus(self.tenant, name=f"{name} Campus") for name in ("North", "South"))
+        keeper = UserFactory(tenant=self.tenant)
+        grant(keeper, EXPORT, scope=RecordScope.CAMPUS, scope_ref=north.pk)
+        authenticate(self.client, keeper)
+
+        self.assertEqual(
+            self.named(ASSET_REGISTER, campus_id=str(north.pk), format="xlsx"),
+            (
+                "Inventory asset register, North Campus",
+                "inventory-asset-register-north-campus.xlsx",
+            ),
+        )
+        title, _ = self.named(ASSET_REGISTER, campus_id=str(south.pk))
+        self.assertEqual(title, "Inventory asset register, unknown campus")
 
 
 class ReportExportFileTests(ExportTestCase):
