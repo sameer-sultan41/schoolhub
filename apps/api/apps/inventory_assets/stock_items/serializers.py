@@ -1,4 +1,4 @@
-"""Serializer for `/stock-items`."""
+"""Serializers for `/stock-items`."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from apps.inventory_assets.models import StockItem
+from apps.inventory_assets.models import PurchaseReceiptItem, StockItem
 
 
 class StockItemSerializer(serializers.ModelSerializer):
@@ -56,3 +56,34 @@ class StockItemSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             "unit": {"help_text": "Fixed after a movement and while an open record uses it."},
         }
+
+
+class PurchaseHistorySerializer(serializers.ModelSerializer):
+    received_on = serializers.DateField(source="purchase_receipt.received_on", read_only=True)
+    supplier_id = serializers.UUIDField(
+        source="purchase_receipt.purchase_order.supplier_id", read_only=True
+    )
+    supplier_name = serializers.CharField(
+        source="purchase_receipt.purchase_order.supplier.name", read_only=True
+    )
+    purchase_order_id = serializers.UUIDField(
+        source="purchase_receipt.purchase_order_id", read_only=True
+    )
+    po_no = serializers.CharField(source="purchase_receipt.purchase_order.po_no", read_only=True)
+    unit_price = serializers.DecimalField(
+        source="purchase_order_item.unit_price", max_digits=12, decimal_places=2, read_only=True
+    )
+
+    class Meta:
+        model = PurchaseReceiptItem
+        fields = (
+            "id",
+            "received_on",
+            "supplier_id",
+            "supplier_name",
+            "quantity",
+            "unit_price",
+            "purchase_order_id",
+            "po_no",
+        )
+        read_only_fields = fields

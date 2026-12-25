@@ -18,6 +18,7 @@ from apps.inventory_assets.tests.factories import (
     disable_feature,
     grant,
     grant_default_role,
+    purchase_order,
     staff_member,
     stock_item,
 )
@@ -250,6 +251,17 @@ class MovementListTests(StockTestCase):
         self.post(item, "issue_out", 1)
 
         self.assertEqual(self.balances(), ["8.00", "9.00", "10.00"])
+
+    def test_a_purchase_shows_its_order_line(self) -> None:
+        item = stock_item(self.tenant)
+        order = purchase_order(self.tenant, lines=[{"stock_item": item}])
+        with tenant_context(self.tenant.id):
+            line = order.lines.get()
+        self.post(item, "purchase_in", 1, unit_price="5", purchase_order_item_id=line.pk)
+
+        (shown,) = self.client.get(STOCK_MOVEMENTS_URL).json()["data"]
+
+        self.assertEqual(shown["purchase_order_item_id"], str(line.pk))
 
     def test_the_list_filters_and_searches(self) -> None:
         pens = stock_item(self.tenant, name="Pens", sku="PN-1", quantity=10, campus=self.campus)

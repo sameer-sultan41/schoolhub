@@ -9,7 +9,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 from django.db import models
-from django.db.models.functions import Lower, Upper
+from django.db.models.functions import Floor, Lower, Upper
 from django.utils import timezone
 
 from core.tenancy.models import AppendOnlyTenantModel, TenantOwnedModel
@@ -138,6 +138,14 @@ class Asset(TenantOwnedModel):
     warranty_notified_for = models.DateField(null=True, blank=True)
     photo_file = models.ForeignKey(
         "files.File", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    purchase_order = models.ForeignKey(
+        "PurchaseOrder",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="assets",
+        help_text="The order it was received on.",
     )
     condition = models.CharField(
         max_length=10, choices=AssetCondition.choices, default=AssetCondition.GOOD
@@ -479,6 +487,16 @@ class StockMovement(AppendOnlyTenantModel):
         related_name="+",
         help_text="Who received an issue, or brought a return back.",
     )
+    purchase_order_item = models.ForeignKey(
+        "PurchaseOrderItem",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        # Deleting a draft line would lock this append-only table to check a constraint.
+        db_constraint=False,
+        help_text="The order line a purchase was received on.",
+    )
     reference = models.CharField(max_length=150, blank=True, default="")
     reason = models.TextField(blank=True, default="")
     # Blank for the postings no client request makes; the unique key skips those.
@@ -509,6 +527,11 @@ class StockMovement(AppendOnlyTenantModel):
                     quantity_delta=-models.F("quantity"),
                 ),
                 name="stock_movements_delta_matches_type",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(purchase_order_item__isnull=True)
+                | models.Q(movement_type=StockMovementType.PURCHASE_IN),
+                name="stock_movements_purchase_line_type",
             ),
         ]
         indexes = [
@@ -845,3 +868,400 @@ class StockAuditItem(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.stock_item_id} {self.counted_quantity}/{self.expected_quantity}"
+
+
+class PurchaseOrderStatus(models.TextChoices):
+    DRAFT = "draft", "Draft"
+    PENDING_APPROVAL = "pending_approval", "Pending approval"
+    APPROVED = "approved", "Approved"
+    ORDERED = "ordered", "Ordered"
+    PARTIALLY_RECEIVED = "partially_received", "Partially received"
+    RECEIVED = "received", "Received"
+    CLOSED_SHORT = "closed_short", "Closed short"
+    CANCELED = "canceled", "Canceled"
+
+
+#: The statuses of an order the supplier has been sent and that was not canceled.
+ORDERED_STATUSES = (
+    PurchaseOrderStatus.ORDERED,
+    PurchaseOrderStatus.PARTIALLY_RECEIVED,
+    PurchaseOrderStatus.RECEIVED,
+    PurchaseOrderStatus.CLOSED_SHORT,
+)
+APPROVED_STATUSES = (PurchaseOrderStatus.APPROVED, *ORDERED_STATUSES)
+#: Something was received, so the supplier may bill for it.
+BILLABLE_STATUSES = (
+    PurchaseOrderStatus.PARTIALLY_RECEIVED,
+    PurchaseOrderStatus.RECEIVED,
+    PurchaseOrderStatus.CLOSED_SHORT,
+)
+
+#: Submitted and not over, so the units on its lines still count.
+OPEN_STATUSES = (
+    PurchaseOrderStatus.PENDING_APPROVAL,
+    PurchaseOrderStatus.APPROVED,
+    PurchaseOrderStatus.ORDERED,
+    PurchaseOrderStatus.PARTIALLY_RECEIVED,
+)
+
+_NOT_APPROVED = models.Q(auto_approved=False, approved_by__isnull=True, approved_at__isnull=True)
+_APPROVED_ONE_WAY = models.Q(approved_at__isnull=False) & (
+    models.Q(auto_approved=True, approved_by__isnull=True)
+    | models.Q(auto_approved=False, approved_by__isnull=False)
+)
+
+
+class PurchaseOrder(TenantOwnedModel):
+    """An order to one supplier for goods received at one campus."""
+
+    po_no = models.CharField(max_length=50)
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="+")
+    campus = models.ForeignKey(
+        # Named, not "+": the campus delete guard never sees a hidden relation.
+        "school_organization.Campus",
+        on_delete=models.PROTECT,
+        related_name="purchase_orders",
+    )
+    expense_category = models.ForeignKey(
+        "fees_finance.ExpenseCategory",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        help_text="Where its invoices are booked.",
+    )
+    status = models.CharField(
+        max_length=20, choices=PurchaseOrderStatus.choices, default=PurchaseOrderStatus.DRAFT
+    )
+    expected_date = models.DateField(null=True, blank=True)
+    subtotal = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    tax_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    total_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    notes = models.TextField(blank=True, default="")
+    submitted_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    approval_tier = models.JSONField(
+        null=True, blank=True, help_text="The matching approval tier, copied at submission."
+    )
+    auto_approved = models.BooleanField(default=False)
+    approved_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
+    approved_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.TextField(blank=True, default="")
+    order_date = models.DateField(null=True, blank=True)
+    ordered_at = models.DateTimeField(null=True, blank=True)
+    closed_short_reason = models.TextField(blank=True, default="")
+    cancel_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "purchase_orders"
+        ordering = ["-created_at", "id"]
+        constraints = [
+            # Deleted rows count too: the number may be on a document the supplier holds.
+            models.UniqueConstraint("tenant", Upper("po_no"), name="purchase_orders_no_unique"),
+            models.CheckConstraint(
+                condition=models.Q(
+                    subtotal__gte=0,
+                    tax_amount__gte=0,
+                    total_amount=models.F("subtotal") + models.F("tax_amount"),
+                ),
+                name="purchase_orders_amounts_add_up",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(approved_by__isnull=True)
+                | (
+                    ~models.Q(approved_by=models.F("created_by"))
+                    & ~models.Q(approved_by=models.F("submitted_by"))
+                ),
+                name="purchase_orders_not_self_approved",
+            ),
+            # A canceled order keeps what it had reached, so it may have a submission or not.
+            models.CheckConstraint(
+                condition=models.Q(status=PurchaseOrderStatus.CANCELED)
+                | models.Q(
+                    status=PurchaseOrderStatus.DRAFT,
+                    submitted_by__isnull=True,
+                    submitted_at__isnull=True,
+                    approval_tier__isnull=True,
+                )
+                | models.Q(
+                    status__in=(PurchaseOrderStatus.PENDING_APPROVAL, *APPROVED_STATUSES),
+                    submitted_by__isnull=False,
+                    submitted_at__isnull=False,
+                ),
+                name="purchase_orders_submission",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        status__in=(
+                            PurchaseOrderStatus.DRAFT,
+                            PurchaseOrderStatus.PENDING_APPROVAL,
+                            PurchaseOrderStatus.CANCELED,
+                        )
+                    )
+                    & _NOT_APPROVED
+                )
+                | (
+                    models.Q(status__in=(*APPROVED_STATUSES, PurchaseOrderStatus.CANCELED))
+                    & _APPROVED_ONE_WAY
+                ),
+                name="purchase_orders_approval",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status=PurchaseOrderStatus.CANCELED)
+                | models.Q(
+                    status__in=(
+                        PurchaseOrderStatus.DRAFT,
+                        PurchaseOrderStatus.PENDING_APPROVAL,
+                        PurchaseOrderStatus.APPROVED,
+                    ),
+                    order_date__isnull=True,
+                    ordered_at__isnull=True,
+                )
+                | models.Q(
+                    status__in=ORDERED_STATUSES,
+                    order_date__isnull=False,
+                    ordered_at__isnull=False,
+                ),
+                name="purchase_orders_ordered",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status=PurchaseOrderStatus.CANCELED, cancel_reason__regex=r"\S")
+                | (~models.Q(status=PurchaseOrderStatus.CANCELED) & models.Q(cancel_reason="")),
+                name="purchase_orders_cancel_reason",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    status=PurchaseOrderStatus.CLOSED_SHORT, closed_short_reason__regex=r"\S"
+                )
+                | (
+                    ~models.Q(status=PurchaseOrderStatus.CLOSED_SHORT)
+                    & models.Q(closed_short_reason="")
+                ),
+                name="purchase_orders_closed_short_reason",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["tenant", "supplier", "status"], name="purchase_orders_supplier_idx"
+            ),
+            models.Index(fields=["tenant", "campus", "status"], name="purchase_orders_campus_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.po_no} {self.status}"
+
+
+class PurchaseOrderItemType(models.TextChoices):
+    STOCK_ITEM = "stock_item", "Stock item"
+    ASSET = "asset", "Asset"
+
+
+#: Receiving an asset line creates one register entry per unit.
+MAX_ASSET_LINE_QUANTITY = 200
+#: One receipt registers its assets in one request, over all its lines.
+MAX_RECEIPT_ASSETS = 500
+
+
+class PurchaseOrderItem(TenantOwnedModel):
+    """One line of an order: more of a stock item, or new assets of a category."""
+
+    purchase_order = models.ForeignKey(
+        PurchaseOrder, on_delete=models.PROTECT, related_name="lines"
+    )
+    line_no = models.PositiveSmallIntegerField()
+    item_type = models.CharField(max_length=10, choices=PurchaseOrderItemType.choices)
+    stock_item = models.ForeignKey(
+        StockItem, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    asset_category = models.ForeignKey(
+        AssetCategory, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    # The stock item's name and unit as they were when the order was submitted.
+    item_name = models.CharField(max_length=150, blank=True, default="")
+    item_unit = models.CharField(max_length=20, blank=True, default="")
+    description = models.CharField(max_length=200, blank=True, default="")
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+    unit_price = models.DecimalField(max_digits=12, decimal_places=2)
+    line_total = models.DecimalField(max_digits=12, decimal_places=2)
+    received_quantity = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+
+    class Meta:
+        db_table = "purchase_order_items"
+        ordering = ["line_no", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "purchase_order", "line_no"],
+                name="purchase_order_items_no_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "purchase_order", "stock_item"],
+                name="purchase_order_items_stock_once",
+                condition=models.Q(stock_item__isnull=False),
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    item_type=PurchaseOrderItemType.STOCK_ITEM,
+                    stock_item__isnull=False,
+                    asset_category__isnull=True,
+                    description="",
+                )
+                | models.Q(
+                    item_type=PurchaseOrderItemType.ASSET,
+                    stock_item__isnull=True,
+                    asset_category__isnull=False,
+                    description__regex=r"\S",
+                ),
+                name="purchase_order_items_type_fields",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity__gt=0, unit_price__gte=0, line_total__gte=0),
+                name="purchase_order_items_amounts",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(item_type=PurchaseOrderItemType.ASSET)
+                | models.Q(quantity=Floor("quantity"), quantity__lte=MAX_ASSET_LINE_QUANTITY),
+                name="purchase_order_items_asset_whole",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    received_quantity__gte=0, received_quantity__lte=models.F("quantity")
+                ),
+                name="purchase_order_items_received",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "stock_item"], name="purchase_order_items_stock_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.line_no} {self.item_type} {self.quantity}"
+
+    @property
+    def shown_item_name(self) -> str | None:
+        """The name as submitted, or today's on a draft; None on an asset line."""
+        return self.item_name or (self.stock_item.name if self.stock_item else None)
+
+    @property
+    def shown_item_unit(self) -> str | None:
+        """The unit as submitted, or today's on a draft; None on an asset line."""
+        return self.item_unit or (self.stock_item.unit if self.stock_item else None)
+
+
+class PurchaseReceipt(AppendOnlyTenantModel):
+    """One delivery against an order. Its key makes a repeated request record one receipt."""
+
+    purchase_order = models.ForeignKey(
+        PurchaseOrder, on_delete=models.PROTECT, related_name="receipts"
+    )
+    received_on = models.DateField()
+    delivery_note_no = models.CharField(
+        max_length=50, blank=True, default="", help_text="The supplier's delivery note."
+    )
+    idempotency_key = models.CharField(max_length=64)
+    received_by = models.UUIDField(help_text="users(id).")
+
+    class Meta:
+        db_table = "purchase_receipts"
+        ordering = ["-received_on", "-created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "idempotency_key"], name="purchase_receipts_key_unique"
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "purchase_order"], name="purchase_receipts_order_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.purchase_order_id} {self.received_on}"
+
+
+class PurchaseReceiptItem(AppendOnlyTenantModel):
+    """How much of one order line a receipt brought."""
+
+    # No database constraint: its check locks the receipt, which an append-only table refuses.
+    purchase_receipt = models.ForeignKey(
+        PurchaseReceipt, on_delete=models.PROTECT, related_name="lines", db_constraint=False
+    )
+    purchase_order_item = models.ForeignKey(
+        PurchaseOrderItem,
+        on_delete=models.PROTECT,
+        related_name="receipt_lines",
+        db_constraint=False,
+    )
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+
+    class Meta:
+        db_table = "purchase_receipt_items"
+        ordering = ["purchase_order_item__line_no", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "purchase_receipt", "purchase_order_item"],
+                name="purchase_receipt_items_line_once",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity__gt=0), name="purchase_receipt_items_quantity"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.purchase_order_item_id} {self.quantity}"
+
+
+class PurchaseInvoice(TenantOwnedModel):
+    """A supplier's bill for goods received on an order; finance gets it as an expense."""
+
+    purchase_order = models.ForeignKey(
+        PurchaseOrder, on_delete=models.PROTECT, related_name="invoices"
+    )
+    # The order's supplier, copied so that the number can be unique per supplier.
+    supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="+")
+    invoice_no = models.CharField(max_length=50, help_text="The supplier's number.")
+    invoice_date = models.DateField()
+    # Net of tax, as `expenses.amount` is.
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    tax_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
+    payment_method = models.CharField(
+        max_length=20, blank=True, default="", help_text="One of finance's payment methods."
+    )
+    expense_category = models.ForeignKey(
+        "fees_finance.ExpenseCategory",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    file = models.ForeignKey(
+        "files.File", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    variance_note = models.TextField(blank=True, default="")
+    # The latest expense recorded for the bill; finance may have rejected it since.
+    expense = models.ForeignKey(
+        "fees_finance.Expense", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        db_table = "purchase_invoices"
+        ordering = ["-invoice_date", "-created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                "tenant",
+                "supplier",
+                Lower("invoice_no"),
+                name="purchase_invoices_no_unique",
+                condition=models.Q(deleted_at__isnull=True),
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0), name="purchase_invoices_amount"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(tax_amount__gte=0), name="purchase_invoices_tax_amount"
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "purchase_order"], name="purchase_invoices_order_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.invoice_no} {self.amount}"

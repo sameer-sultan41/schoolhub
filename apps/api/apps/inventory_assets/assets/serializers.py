@@ -32,6 +32,7 @@ class AssetSerializer(serializers.ModelSerializer):
     photo_file_id = serializers.UUIDField(
         required=False, allow_null=True, help_text="An `inventory.asset-photo` upload."
     )
+    purchase_order_id = serializers.UUIDField(read_only=True, allow_null=True)
     purchase_cost = serializers.DecimalField(
         max_digits=12, decimal_places=2, min_value=Decimal(0), required=False, allow_null=True
     )
@@ -52,6 +53,7 @@ class AssetSerializer(serializers.ModelSerializer):
             "serial_no",
             "campus_id",
             "supplier_id",
+            "purchase_order_id",
             "purchase_date",
             "purchase_cost",
             "warranty_expiry",
@@ -69,6 +71,7 @@ class AssetSerializer(serializers.ModelSerializer):
         )
         read_only_fields = (
             "id",
+            "purchase_order_id",
             "status",
             "disposed_on",
             "disposed_by",

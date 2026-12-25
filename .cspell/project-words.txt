@@ -131,6 +131,7 @@ Jumu
 Kashif
 Keyspace
 Kufi
+Kiritimati
 Laiba
 Laravel
 lastgroup

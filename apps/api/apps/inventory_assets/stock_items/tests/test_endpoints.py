@@ -10,6 +10,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.inventory_assets.models import StockItem, StockItemStatus
+from apps.inventory_assets.stock_items.services import UNIT_ON_ORDER
 from apps.inventory_assets.tests.base import CAMPUSES_URL, STOCK_ITEMS_URL, StockTestCase
 from apps.inventory_assets.tests.factories import (
     UserFactory,
@@ -19,6 +20,7 @@ from apps.inventory_assets.tests.factories import (
     disable_feature,
     grant,
     grant_default_role,
+    purchase_order,
     stock_adjustment,
     stock_audit,
     stock_item,
@@ -279,6 +281,29 @@ class UpdateStockItemTests(StockItemTestCase):
         self.assertEqual(self.patch(unused, unit="box").status_code, 200)
         self.assertEqual(self.stored(self.item).unit, "pcs")
         self.assertEqual(self.stored(unused).unit, "box")
+
+    def test_the_unit_is_fixed_while_the_item_is_on_an_open_order(self) -> None:
+        cases = {
+            "draft": True,
+            "pending_approval": False,
+            "approved": False,
+            "ordered": False,
+            "partially_received": False,
+            "canceled": True,
+        }
+        for status, allowed in cases.items():
+            with self.subTest(status):
+                item = stock_item(self.tenant, campus=self.campus, unit="ream")
+                purchase_order(self.tenant, lines=[{"stock_item": item}], status=status)
+
+                response = self.patch(item, unit="box")
+
+                if allowed:
+                    self.assertEqual(response.status_code, 200, response.content)
+                else:
+                    self.assert_says(response, unit=UNIT_ON_ORDER)
+                self.assertEqual(self.stored(item).unit, "box" if allowed else "ream")
+                self.assertEqual(self.patch(item, name="Renamed").status_code, 200)
 
     def assert_unit_edit(self, item: StockItem, refusal: str | None) -> None:
         response = self.patch(item, unit="box")

@@ -12,13 +12,25 @@ from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 
-from apps.inventory_assets.models import Asset, AssetStatus, StockAudit
+from apps.inventory_assets.models import (
+    Asset,
+    AssetStatus,
+    PurchaseInvoice,
+    PurchaseOrder,
+    PurchaseReceipt,
+    PurchaseReceiptItem,
+    StockAudit,
+)
+from apps.inventory_assets.purchase_orders.services.receiving import UNKNOWN_LINE
+from apps.inventory_assets.settings.services import PO_APPROVE_KEY
 from apps.inventory_assets.tests.base import (
     ASSET_ASSIGNMENTS_URL,
     ASSET_CATEGORIES_URL,
     ASSET_MAINTENANCE_URL,
     ASSETS_URL,
     MY_ASSETS_URL,
+    PURCHASE_INVOICES_URL,
+    PURCHASE_ORDERS_URL,
     SETTINGS_URL,
     STOCK_ADJUSTMENTS_URL,
     STOCK_AUDITS_URL,
@@ -33,6 +45,7 @@ from apps.inventory_assets.tests.base import (
 )
 from apps.inventory_assets.tests.factories import (
     TenantFactory,
+    UserFactory,
     asset,
     asset_category,
     asset_photo,
@@ -42,7 +55,10 @@ from apps.inventory_assets.tests.factories import (
     enable_feature,
     expense_category,
     finished_repair,
+    invoice_file,
     maintenance,
+    purchase_invoice,
+    purchase_order,
     repair_in_progress,
     room,
     staff_member,
@@ -54,7 +70,7 @@ from apps.inventory_assets.tests.factories import (
 )
 from core.files.tests.factories import FileFactory
 from core.jobs.models import BackgroundJob
-from core.rbac.models import Role
+from core.rbac.models import Permission, Role
 from core.tenancy.context import tenant_context
 
 
@@ -82,6 +98,8 @@ class SettingsCrossTenantTests(InventoryAPITestCase):
     def test_the_other_schools_custom_role_cannot_be_named(self) -> None:
         mine = Role.objects.create(tenant=self.tenant, slug="buyer", name="Buyer")
         theirs = Role.objects.create(tenant=self.other, slug="buyer", name="Buyer")
+        for role in (mine, theirs):
+            role.permissions.add(Permission.objects.get(key=PO_APPROVE_KEY))
 
         accepted = self.patch_settings(
             po_approval_tiers=[{"up_to": None, "role_ids": [str(mine.pk)]}]
@@ -570,6 +588,213 @@ class StockCrossTenantTests(StockTestCase):
         listed = self.client.get(STOCK_CATALOG_URL).json()["data"]
 
         self.assertEqual([row["id"] for row in listed], [str(self.mine.pk)])
+
+    def test_the_other_schools_purchase_orders_are_not_found(self) -> None:
+        mine = purchase_order(self.tenant)
+        theirs = purchase_order(self.other)
+        sends = {
+            "retrieve": lambda row: self.client.get(f"{PURCHASE_ORDERS_URL}/{row.pk}"),
+            "edit": lambda row: self.edit_order(row, notes="Mine now", lines=[]),
+        }
+        for name, send in sends.items():
+            with self.subTest(name):
+                self.assertEqual(send(theirs).status_code, 404)
+                self.assertEqual(send(mine).status_code, 200)
+
+        listed = self.client.get(PURCHASE_ORDERS_URL).json()["data"]
+        self.assertEqual([row["id"] for row in listed], [str(mine.pk)])
+        with tenant_context(self.other.id):
+            theirs.refresh_from_db()
+            self.assertEqual((theirs.notes, theirs.lines.count()), ("", 1))
+
+    def test_the_other_schools_purchase_orders_cannot_be_moved_on(self) -> None:
+        self.allow(PO_APPROVE_KEY, user=UserFactory(tenant=self.tenant))
+        cases = (
+            ("submit", "draft", {}),
+            ("approve", "pending_approval", {}),
+            ("reject", "pending_approval", {"decision_note": "No"}),
+            ("order", "approved", {}),
+            ("cancel", "ordered", {"cancel_reason": "No"}),
+            ("close", "partially_received", {"closed_short_reason": "No"}),
+        )
+        for action, status, body in cases:
+            with self.subTest(action):
+                mine = purchase_order(self.tenant, status=status)
+                theirs = purchase_order(self.other, status=status)
+                self.assertEqual(self.change_order(theirs, action, **body).status_code, 404)
+                response = self.change_order(mine, action, **body)
+                self.assertEqual(response.status_code, 200, response.content)
+                with tenant_context(self.other.id):
+                    theirs.refresh_from_db()
+                self.assertEqual(theirs.status, status)
+
+    def test_the_other_schools_purchase_orders_cannot_be_received(self) -> None:
+        placed = {"status": "ordered", "order_date": self.tenant.local_date()}
+        mine = purchase_order(self.tenant, lines=[{"stock_item": self.mine}], **placed)
+        theirs = purchase_order(self.other, lines=[{"stock_item": self.theirs}], **placed)
+        with tenant_context(self.other.id):
+            their_line = theirs.lines.get()
+        with tenant_context(self.tenant.id):
+            my_line = mine.lines.get()
+
+        def receive(row, line):
+            body = {
+                "updated_at": self.order_version(row),
+                "received_on": str(self.tenant.local_date()),
+                "lines": [{"id": str(line.pk), "quantity": "1"}],
+            }
+            return self.send(f"{PURCHASE_ORDERS_URL}/{row.pk}:receive", body)
+
+        self.assertEqual(receive(theirs, their_line).status_code, 404)
+        self.assert_says(receive(mine, their_line), lines__0__id=UNKNOWN_LINE)
+        with tenant_context(self.other.id):
+            their_line.refresh_from_db()
+            self.theirs.refresh_from_db()
+            self.assertEqual(theirs.receipts.count(), 0)
+        self.assertEqual((their_line.received_quantity, self.theirs.current_quantity), (0, 10))
+
+        response = receive(mine, my_line)
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_the_other_schools_receipts_and_purchases_are_not_shown(self) -> None:
+        orders = {}
+        for tenant, item in ((self.tenant, self.mine), (self.other, self.theirs)):
+            row = purchase_order(tenant, lines=[{"stock_item": item}], status="partially_received")
+            with tenant_context(tenant.id):
+                receipt = PurchaseReceipt.objects.create(
+                    tenant=tenant,
+                    purchase_order=row,
+                    received_on=tenant.local_date(),
+                    idempotency_key="same in both schools",
+                    received_by=self.user.pk,
+                )
+                PurchaseReceiptItem.objects.create(
+                    tenant=tenant,
+                    purchase_receipt=receipt,
+                    purchase_order_item=row.lines.get(),
+                    quantity=1,
+                )
+            orders[tenant] = row
+        cases = (
+            (
+                f"{PURCHASE_ORDERS_URL}/{orders[self.other].pk}/receipts",
+                f"{PURCHASE_ORDERS_URL}/{orders[self.tenant].pk}/receipts",
+            ),
+            (
+                f"{STOCK_ITEMS_URL}/{self.theirs.pk}/purchase-history",
+                f"{STOCK_ITEMS_URL}/{self.mine.pk}/purchase-history",
+            ),
+        )
+        for theirs, mine in cases:
+            with self.subTest(theirs):
+                self.assertEqual(self.client.get(theirs).status_code, 404)
+                response = self.client.get(mine)
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertEqual(len(response.json()["data"]), 1)
+
+    def test_a_purchase_order_cannot_name_the_other_schools_records(self) -> None:
+        header = {
+            "supplier_id": supplier(self.tenant).pk,
+            "campus_id": self.mine.campus_id,
+            "expense_category_id": expense_category(self.tenant).pk,
+        }
+        stock_line = {
+            "item_type": "stock_item",
+            "stock_item_id": self.mine.pk,
+            "quantity": "1",
+            "unit_price": "1",
+        }
+        asset_line = {
+            "item_type": "asset",
+            "asset_category_id": asset_category(self.tenant).pk,
+            "description": "Laptop",
+            "quantity": "1",
+            "unit_price": "1",
+        }
+        self.assertEqual(self.draft_order(stock_line, asset_line, **header).status_code, 201)
+        foreign_header = {
+            "supplier_id": supplier(self.other).pk,
+            "campus_id": self.theirs.campus_id,
+            "expense_category_id": expense_category(self.other).pk,
+        }
+        for field, foreign in foreign_header.items():
+            with self.subTest(field):
+                self.assert_refused(self.draft_order(**(header | {field: foreign})), field)
+
+        foreign_lines = (
+            stock_line | {"stock_item_id": self.theirs.pk},
+            asset_line | {"asset_category_id": asset_category(self.other).pk},
+        )
+        refused = self.draft_order(*foreign_lines, **header)
+        self.assert_refused(refused, "lines.0.stock_item_id", "lines.1.asset_category_id")
+        with tenant_context(self.tenant.id):
+            self.assertEqual(PurchaseOrder.objects.count(), 1)
+
+    def test_the_other_schools_invoices_are_not_found(self) -> None:
+        mine = purchase_invoice(self.tenant, file=invoice_file(self.user))
+        theirs = purchase_invoice(self.other, file=invoice_file(UserFactory(tenant=self.other)))
+
+        listed = self.client.get(PURCHASE_INVOICES_URL).json()["data"]
+        self.assertEqual([row["id"] for row in listed], [str(mine.pk)])
+
+        def correct(row: PurchaseInvoice):
+            url = f"{PURCHASE_INVOICES_URL}/{row.pk}"
+            return self.client.patch(url, {"variance_note": "Changed"}, format="json")
+
+        def open_order(row: PurchaseInvoice, page: str):
+            return self.client.get(f"{PURCHASE_ORDERS_URL}/{row.purchase_order_id}/{page}")
+
+        # Finance is off, so posting the school's own invoice is refused with 422.
+        cases = {
+            "retrieve": (lambda row: self.client.get(f"{PURCHASE_INVOICES_URL}/{row.pk}"), 200),
+            "correct": (correct, 200),
+            "file": (lambda row: self.client.get(f"{PURCHASE_INVOICES_URL}/{row.pk}/file"), 200),
+            "post-expense": (
+                lambda row: self.client.post(f"{PURCHASE_INVOICES_URL}/{row.pk}:post-expense"),
+                422,
+            ),
+            "match": (lambda row: open_order(row, "match"), 200),
+            "pdf": (lambda row: open_order(row, "pdf"), 200),
+        }
+        with patch("core.documents.render_pdf", return_value=b"%PDF-stub"):
+            for name, (send, own_status) in cases.items():
+                with self.subTest(name):
+                    self.assertEqual(send(theirs).status_code, 404)
+                    response = send(mine)
+                    self.assertEqual(response.status_code, own_status, response.content)
+        with tenant_context(self.other.id):
+            theirs.refresh_from_db()
+        self.assertEqual(theirs.variance_note, "")
+
+    def test_an_invoice_cannot_name_the_other_schools_records(self) -> None:
+        def received(tenant, item):
+            line = {"stock_item": item, "received_quantity": 10}
+            return purchase_order(tenant, lines=[line], status="received")
+
+        body = {
+            "purchase_order_id": received(self.tenant, self.mine).pk,
+            "expense_category_id": expense_category(self.tenant).pk,
+            "file_id": invoice_file(self.user).pk,
+            "invoice_no": "INV-1",
+            "invoice_date": self.tenant.local_date(),
+            "amount": "10.00",
+        }
+        # The file carries this user's id, so only its school is wrong.
+        their_file = invoice_file(UserFactory(tenant=self.other), created_by=self.user.pk)
+        foreign = {
+            "purchase_order_id": received(self.other, self.theirs).pk,
+            "expense_category_id": expense_category(self.other).pk,
+            "file_id": their_file.pk,
+        }
+        for field, value in foreign.items():
+            with self.subTest(field):
+                response = self.client.post(
+                    PURCHASE_INVOICES_URL, body | {field: value}, format="json"
+                )
+                self.assert_refused(response, field)
+
+        response = self.client.post(PURCHASE_INVOICES_URL, body, format="json")
+        self.assertEqual(response.status_code, 201, response.content)
 
     def test_a_stock_item_cannot_name_the_other_schools_records(self) -> None:
         for field, make in (("campus_id", campus), ("asset_category_id", asset_category)):

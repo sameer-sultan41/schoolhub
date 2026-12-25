@@ -115,3 +115,52 @@ class HoldersReachingCampusTests(TestCase):
                 self.holder(campus=self.campus_a)
             with self.subTest(holders=expected), self.assertNumQueries(1):
                 self.assertEqual(len(self.reaching(self.campus_a)), expected)
+
+    def test_named_roles_count_only_their_own_assignments(self) -> None:
+        with_role = UserFactory(tenant=self.tenant)
+        role = grant(with_role, KEY, scope=RecordScope.CAMPUS, scope_ref=self.campus_a.pk)
+        without = self.holder(campus=self.campus_a)
+        # The named role on campus B, and another role with the key on campus A.
+        split = self.holder(campus=self.campus_a)
+        UserRole.objects.create(
+            user=split,
+            role=role,
+            tenant=self.tenant,
+            scope=RecordScope.CAMPUS,
+            scope_ref=self.campus_b.pk,
+        )
+        evict_rbac_caches([split.pk])
+
+        def reaching(campus, role_ids) -> set[uuid.UUID]:
+            return set(
+                holders_reaching_campus(
+                    KEY, tenant_id=self.tenant.id, campus_id=campus.pk, role_ids=role_ids
+                )
+            )
+
+        self.assertEqual(reaching(self.campus_a, [role.pk]), {with_role.pk})
+        self.assertEqual(reaching(self.campus_b, [role.pk]), {split.pk})
+        self.assertEqual(reaching(self.campus_a, None), {with_role.pk, without.pk, split.pk})
+        self.assertEqual(reaching(self.campus_a, []), set())
+
+    def test_a_named_role_without_the_key_brings_nobody(self) -> None:
+        user = self.holder(campus=self.campus_a)
+        keyless = grant(user, OTHER_KEY)
+
+        named = holders_reaching_campus(
+            KEY, tenant_id=self.tenant.id, campus_id=self.campus_a.pk, role_ids=[keyless.pk]
+        )
+
+        self.assertEqual(named, [])
+        self.assertEqual(self.reaching(self.campus_a), [user.pk])
+
+    def test_naming_roles_is_still_one_query(self) -> None:
+        users = [UserFactory(tenant=self.tenant) for _ in range(3)]
+        roles = [grant(user, KEY).pk for user in users]
+
+        with self.assertNumQueries(1):
+            named = holders_reaching_campus(
+                KEY, tenant_id=self.tenant.id, campus_id=self.campus_a.pk, role_ids=roles
+            )
+
+        self.assertEqual(set(named), {user.pk for user in users})

@@ -14,6 +14,7 @@ from rest_framework.test import APITestCase
 from apps.inventory_assets.models import (
     Asset,
     AssetAssignment,
+    PurchaseOrder,
     StockAdjustment,
     StockAudit,
     StockAuditItem,
@@ -53,6 +54,10 @@ STOCK_ADJUSTMENTS_URL = "/api/v1/stock-adjustments"
 STOCK_REQUESTS_URL = "/api/v1/stock-requests"
 STOCK_AUDITS_URL = "/api/v1/inventory-stock-audits"
 STOCK_CATALOG_URL = "/api/v1/stock-catalog"
+PURCHASE_ORDERS_URL = "/api/v1/purchase-orders"
+PURCHASE_INVOICES_URL = "/api/v1/purchase-invoices"
+
+VERSIONED_ORDER_ACTIONS = ("submit", "approve", "reject", "receive")
 
 
 class InventoryAPITestCase(APITestCase):
@@ -207,6 +212,25 @@ class StockTestCase(InventoryAPITestCase):
         """Oldest first."""
         with tenant_context(self.tenant.id):
             return list(StockMovement.objects.filter(stock_item=item).order_by("moved_at"))
+
+    def draft_order(self, *lines: dict, **body):
+        """`POST /purchase-orders`."""
+        return self.client.post(PURCHASE_ORDERS_URL, body | {"lines": lines}, format="json")
+
+    def edit_order(self, row: PurchaseOrder, **body):
+        """`PATCH /purchase-orders/{id}`."""
+        return self.client.patch(f"{PURCHASE_ORDERS_URL}/{row.pk}", body, format="json")
+
+    def order_version(self, row: PurchaseOrder) -> str:
+        """The `updated_at` a user who opens ``row`` now would send with an action."""
+        with tenant_context(row.tenant_id):
+            return PurchaseOrder.objects.get(pk=row.pk).updated_at.isoformat()
+
+    def change_order(self, row: PurchaseOrder, action: str, **body):
+        """`POST /purchase-orders/{id}:{action}`, with the order's version now unless given."""
+        if action in VERSIONED_ORDER_ACTIONS:
+            body = {"updated_at": self.order_version(row)} | body
+        return self.client.post(f"{PURCHASE_ORDERS_URL}/{row.pk}:{action}", body, format="json")
 
     def request_adjustment(self, item: StockItem, quantity_delta, **body):
         """`POST /stock-adjustments`."""

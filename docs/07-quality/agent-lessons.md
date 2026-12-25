@@ -1182,6 +1182,11 @@
 - **Mistake.** A stock item's unit was fixed only once the item had a movement. Requests, adjustments and audit counts store a bare quantity too, so changing `box` to `pcs` turned an open request for 10 boxes into 10 pieces (inventory PR D, review of PR #247).
 - **Check.** When a field is the unit, currency or scale of numbers in other tables, list every table with a foreign key to its row and decide for each whether an open row blocks the change. Every writer of such a number locks the row before it inserts, including a step that moves the number from one table to another (closing an audit). Test one refusal per table, and one race per writer.
 
+### L214. The reason for an exception goes to the person who decides on it
+
+- **Mistake.** An invoice above the received goods needed a note, but the note stayed on the invoice, which the accountant who approves the expense cannot open (inventory PR E, caught in review).
+- **Check.** For each required reason, name who decides next, and test that the record they open holds the reason.
+
 ### L212. A foreign key to a record with a delete guard has a named reverse relation
 
 - **Mistake.** `Asset.campus` used `related_name="+"`. The campus delete guard (`_live_dependents` in `school_organization/services.py`) loops over `_meta.related_objects`, which leaves hidden relations out, and `PROTECT` never fires on a soft delete. A campus full of assets could be deleted (inventory PR B, caught in review).

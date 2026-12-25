@@ -11,14 +11,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 
 from apps.fees_finance.models import ExpenseCategory
 from apps.inventory_assets.numbering import pattern_error
 from apps.school_organization.services import lock_settings_row
 from core.api.exceptions import DomainRuleViolation
 from core.money import MONEY_MAX, quantize_money
-from core.rbac.models import Role
+from core.rbac.models import Role, RolePermission
 from core.tenancy.models import TenantSettings
 
 # The stored keys, and the `InventorySettings` field names.
@@ -28,6 +28,12 @@ LIMIT_KEY = "po_auto_approve_limit"
 TIERS_KEY = "po_approval_tiers"
 STOCK_APPROVAL_KEY = "stock_requests_need_approval"
 EXPENSE_CATEGORY_KEY = "default_expense_category_id"
+
+# Derived, never stored.
+TIERS_MALFORMED_FIELD = "po_approval_tiers_malformed"
+
+# Every role of an approval tier must grant it.
+PO_APPROVE_KEY = "inventory.purchase-order.approve"
 
 DEFAULT_ASSET_TAG_PATTERN = "AST-{seq:05d}"
 DEFAULT_PO_NO_PATTERN = "PO-{year}-{seq:05d}"
@@ -55,6 +61,8 @@ class InventorySettings:
     po_auto_approve_limit: Decimal = DEFAULT_PO_AUTO_APPROVE_LIMIT
     # Empty: any holder of the approve key, whatever the total.
     po_approval_tiers: tuple[ApprovalTier, ...] = ()
+    # The stored tiers cannot be used, so the empty tuple above does not mean "any holder".
+    po_approval_tiers_malformed: bool = False
     stock_requests_need_approval: bool = DEFAULT_STOCK_REQUESTS_NEED_APPROVAL
     default_expense_category_id: uuid.UUID | None = None
 
@@ -83,7 +91,8 @@ def _uuid(value: object) -> uuid.UUID | None:
         return None
 
 
-def _tier(value: object) -> ApprovalTier | None:
+def tier_from(value: object) -> ApprovalTier | None:
+    """A stored tier, or None when it is not a valid one."""
     if not isinstance(value, dict) or not isinstance(value.get("role_ids"), list):
         return None
     up_to = _money(value.get("up_to"))
@@ -96,22 +105,30 @@ def _tier(value: object) -> ApprovalTier | None:
     return ApprovalTier(up_to=up_to, role_ids=known)
 
 
-def _tiers(value: object) -> tuple[ApprovalTier, ...]:
+def tier_state(tier: ApprovalTier) -> dict:
+    """The tier as JSON; `tier_from` reads it back."""
+    return {"up_to": _money_text(tier.up_to), "role_ids": [str(pk) for pk in tier.role_ids]}
+
+
+def _tiers(value: object) -> tuple[ApprovalTier, ...] | None:
+    """The stored tiers, or None when any of them, or their order, is not valid."""
     if not isinstance(value, list):
-        return ()
-    tiers = tuple(tier for tier in map(_tier, value) if tier is not None)
-    return tiers if len(tiers) == len(value) and not _tier_order_errors(tiers) else ()
+        return None
+    tiers = tuple(tier for tier in map(tier_from, value) if tier is not None)
+    return tiers if len(tiers) == len(value) and not _tier_order_errors(tiers) else None
 
 
 def inventory_settings_from(stored: dict) -> InventorySettings:
     """The effective settings of an `inventory` JSON dict, defaults applied."""
     limit = _money(stored.get(LIMIT_KEY))
+    tiers = _tiers(stored.get(TIERS_KEY, []))
     needs_approval = stored.get(STOCK_APPROVAL_KEY)
     return InventorySettings(
         asset_tag_pattern=_pattern(stored.get(ASSET_TAG_KEY), DEFAULT_ASSET_TAG_PATTERN),
         po_no_pattern=_pattern(stored.get(PO_NO_KEY), DEFAULT_PO_NO_PATTERN),
         po_auto_approve_limit=DEFAULT_PO_AUTO_APPROVE_LIMIT if limit is None else limit,
-        po_approval_tiers=_tiers(stored.get(TIERS_KEY)),
+        po_approval_tiers=tiers or (),
+        po_approval_tiers_malformed=tiers is None,
         stock_requests_need_approval=(
             needs_approval
             if isinstance(needs_approval, bool)
@@ -128,7 +145,8 @@ def inventory_settings() -> InventorySettings:
 
 
 def _stored(row: TenantSettings) -> dict:
-    return dict(row.inventory) if isinstance(row.inventory, dict) else {}
+    """The stored keys; the tiers of a column that is not an object are malformed."""
+    return dict(row.inventory) if isinstance(row.inventory, dict) else {TIERS_KEY: None}
 
 
 def _money_text(value: Decimal | None) -> str | None:
@@ -142,10 +160,8 @@ def settings_state(config: InventorySettings) -> dict:
         ASSET_TAG_KEY: config.asset_tag_pattern,
         PO_NO_KEY: config.po_no_pattern,
         LIMIT_KEY: _money_text(config.po_auto_approve_limit),
-        TIERS_KEY: [
-            {"up_to": _money_text(tier.up_to), "role_ids": [str(pk) for pk in tier.role_ids]}
-            for tier in config.po_approval_tiers
-        ],
+        TIERS_KEY: [tier_state(tier) for tier in config.po_approval_tiers],
+        TIERS_MALFORMED_FIELD: config.po_approval_tiers_malformed,
         STOCK_APPROVAL_KEY: config.stock_requests_need_approval,
         EXPENSE_CATEGORY_KEY: str(category_id) if category_id else None,
     }
@@ -186,31 +202,39 @@ def _limit_errors(config: InventorySettings, *, changes: dict) -> dict[str, str]
     return {LIMIT_KEY: "The auto-approve limit must be below every approval tier's limit."}
 
 
-def _usable_role_ids(role_ids: Iterable[uuid.UUID], *, tenant_id: uuid.UUID) -> set[uuid.UUID]:
-    """Which of ``role_ids`` are live staff roles of this school or shared defaults.
+def _usable_roles(role_ids: Iterable[uuid.UUID], *, tenant_id: uuid.UUID) -> dict[uuid.UUID, bool]:
+    """Those of ``role_ids`` that are live staff roles of this school or shared defaults.
 
-    `roles` has no RLS, so the tenant filter here is what keeps another school's role out.
+    Each with whether it grants the approve key. `roles` has no RLS, so the tenant filter here
+    is what keeps another school's role out.
     """
-    return set(
+    grants = RolePermission.objects.filter(role=OuterRef("pk"), permission__key=PO_APPROVE_KEY)
+    return dict(
         Role.objects.filter(
             Q(tenant_id=tenant_id) | Q(tenant__isnull=True),
             pk__in=set(role_ids),
             deleted_at__isnull=True,
             is_platform=False,
             is_restricted_principal=False,
-        ).values_list("pk", flat=True)
+        ).values_list("pk", Exists(grants))
     )
 
 
 def _role_errors(tiers: tuple[ApprovalTier, ...], *, tenant_id: uuid.UUID) -> dict[str, str]:
-    usable = _usable_role_ids(
+    usable = _usable_roles(
         (role_id for tier in tiers for role_id in tier.role_ids), tenant_id=tenant_id
     )
     errors: dict[str, str] = {}
     for index, tier in enumerate(tiers):
+        field = f"{TIERS_KEY}.{index}.role_ids"
         missing = [str(role_id) for role_id in tier.role_ids if role_id not in usable]
+        powerless = [str(role_id) for role_id in tier.role_ids if usable.get(role_id) is False]
         if missing:
-            errors[f"{TIERS_KEY}.{index}.role_ids"] = f"Unknown role: {', '.join(missing)}."
+            errors[field] = f"Unknown role: {', '.join(missing)}."
+        elif powerless:
+            errors[field] = (
+                f"This role is not allowed to approve purchase orders: {', '.join(powerless)}."
+            )
     return errors
 
 
@@ -260,6 +284,8 @@ def update_inventory_settings(
     stored = _stored(row)
     before = inventory_settings_from(stored)
     after = replace(before, **changes)
+    if TIERS_KEY in changes:
+        after = replace(after, po_approval_tiers_malformed=False)
 
     errors = _change_errors(after, changes=changes, tenant_id=tenant_id)
     if errors:

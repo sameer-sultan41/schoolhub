@@ -22,6 +22,7 @@ from apps.inventory_assets.tests.factories import (
     disposed_asset,
     grant,
     grant_default_role,
+    purchase_order,
     returned_assignment,
     room,
     staff_member,
@@ -65,6 +66,16 @@ class AssetTests(AssetTestCase):
             row = Asset.objects.get(pk=data["id"])
         self.assertEqual((row.created_by, row.updated_by), (self.user.pk, self.user.pk))
         self.assertEqual(self.audit_entry("create", row).after["asset_tag"], "PRJ-1")
+
+    def test_the_purchase_order_is_shown_and_not_editable(self) -> None:
+        order = purchase_order(self.tenant)
+        bought = asset(self.tenant, purchase_order=order)
+
+        response = self.patch(bought, name="Renamed", purchase_order_id=None)
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["data"]["purchase_order_id"], str(order.pk))
+        self.assertEqual(self.stored(bought).purchase_order_id, order.pk)
 
     def test_an_edit_is_audited(self) -> None:
         row = asset(self.tenant, serial_no="")

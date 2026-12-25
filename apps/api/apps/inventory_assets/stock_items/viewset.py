@@ -2,18 +2,31 @@
 
 from __future__ import annotations
 
-from django.shortcuts import get_object_or_404
-from rest_framework import viewsets
+from typing import Any
 
-from apps.inventory_assets.models import StockItem
+from django.shortcuts import get_object_or_404
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import mixins, viewsets
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from apps.inventory_assets.models import PurchaseReceiptItem, StockItem
+from apps.inventory_assets.references import assert_parent_reachable
 from apps.inventory_assets.stock_items import services
 from apps.inventory_assets.stock_items.filters import StockItemFilterSet
-from apps.inventory_assets.stock_items.serializers import StockItemSerializer
+from apps.inventory_assets.stock_items.serializers import (
+    PurchaseHistorySerializer,
+    StockItemSerializer,
+)
 from apps.inventory_assets.stock_movements.serializers import StockMovementSerializer
 from apps.inventory_assets.views import FEATURE, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import TenantScopedViewSetMixin
 from core.audit.services import record_audit
+from core.rbac.permissions import route_permission, scope_queryset
+
+VIEW_KEY = "inventory.stock-item.view"
 
 
 class StockItemViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
@@ -28,7 +41,7 @@ class StockItemViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     ordering_fields = ["name", "sku", "current_quantity", "status", "created_at"]
     ordering = ["name", "id"]
     required_feature = FEATURE
-    required_permission = "inventory.stock-item.view"
+    required_permission = VIEW_KEY
     required_permission_map = {
         "create": services.CREATE_KEY,
         "update": services.UPDATE_KEY,
@@ -66,3 +79,50 @@ class StockItemViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         serializer.instance = item
         with services.refuse_duplicate_sku():
             super().perform_update(serializer)
+
+
+class PurchaseHistoryViewSet(
+    TenantScopedViewSetMixin, mixins.ListModelMixin, viewsets.GenericViewSet
+):
+    """What was received of the item in the URL, from whom and at which price, newest first."""
+
+    permission_classes = STAFF_PERMISSIONS
+    queryset = PurchaseReceiptItem.objects
+    serializer_class = PurchaseHistorySerializer
+    pagination_class = PageNumberPagination
+    ordering_fields = ["created_at"]
+    ordering = ["-purchase_receipt__received_on", "-purchase_receipt__created_at", "id"]
+    scope_campus_field = "purchase_order_item__stock_item__campus_id"
+    required_feature = FEATURE
+    required_permission = VIEW_KEY
+    http_method_names = ["get", "head", "options"]
+
+    def get_queryset(self):
+        # Not the mixin's: an append-only table has no soft delete, so there is no `alive()`.
+        rows = scope_queryset(
+            PurchaseReceiptItem.objects.filter(
+                tenant_id=self.request.tenant.pk,
+                purchase_order_item__stock_item_id=self.kwargs["pk"],
+            ),
+            self.request.user,
+            permission=route_permission(self.request, self),
+            **self.scope_kwargs(),
+        )
+        return rows.select_related(
+            "purchase_order_item", "purchase_receipt__purchase_order__supplier"
+        )
+
+    @extend_schema(
+        summary="List the purchases of a stock item",
+        parameters=[
+            OpenApiParameter(
+                "id", OpenApiTypes.UUID, OpenApiParameter.PATH, description="The stock item."
+            )
+        ],
+        responses={200: PurchaseHistorySerializer(many=True)},
+    )
+    def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        assert_parent_reachable(
+            StockItem, self.kwargs["pk"], user=request.user, permission=VIEW_KEY
+        )
+        return super().list(request, *args, **kwargs)

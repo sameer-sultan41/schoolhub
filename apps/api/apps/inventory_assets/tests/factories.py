@@ -12,6 +12,8 @@ from django.utils import timezone
 from apps.fees_finance.models import ExpenseCategory, LedgerAccountType
 from apps.fees_finance.tests.factories import ExpenseCategoryFactory, LedgerAccountFactory
 from apps.inventory_assets.models import (
+    APPROVED_STATUSES,
+    ORDERED_STATUSES,
     Asset,
     AssetAssignment,
     AssetCategory,
@@ -21,6 +23,11 @@ from apps.inventory_assets.models import (
     AssignmentStatus,
     MaintenanceStatus,
     MaintenanceType,
+    PurchaseInvoice,
+    PurchaseOrder,
+    PurchaseOrderItem,
+    PurchaseOrderItemType,
+    PurchaseOrderStatus,
     ReturnCondition,
     StockAdjustment,
     StockAdjustmentKind,
@@ -35,7 +42,7 @@ from apps.inventory_assets.models import (
     Supplier,
 )
 from apps.inventory_assets.stock_movements.services import post_movement
-from apps.inventory_assets.uploads import ASSET_PHOTO
+from apps.inventory_assets.uploads import ASSET_PHOTO, PURCHASE_INVOICE
 from apps.school_organization.models import Campus
 from apps.school_organization.tests.factories import (
     CampusFactory,
@@ -78,7 +85,10 @@ __all__ = [
     "finished_repair",
     "grant",
     "grant_default_role",
+    "invoice_file",
     "maintenance",
+    "purchase_invoice",
+    "purchase_order",
     "repair_in_progress",
     "returned_assignment",
     "room",
@@ -245,6 +255,85 @@ def stock_request(tenant, *, lines=None, **fields) -> StockRequest:
     return request
 
 
+def order_state(status: str) -> dict:
+    """Every field an order's status decides, as the services leave them.
+
+    A canceled order here was canceled as a draft.
+    """
+    submitted = status == PurchaseOrderStatus.PENDING_APPROVAL or status in APPROVED_STATUSES
+    approved, ordered = status in APPROVED_STATUSES, status in ORDERED_STATUSES
+    now = timezone.now()
+    return {
+        "status": status,
+        "submitted_by": uuid.uuid4() if submitted else None,
+        "submitted_at": now if submitted else None,
+        "approval_tier": None,
+        "auto_approved": False,
+        "approved_by": uuid.uuid4() if approved else None,
+        "approved_at": now if approved else None,
+        "order_date": now.date() if ordered else None,
+        "ordered_at": now if ordered else None,
+        "cancel_reason": "No longer needed" if status == PurchaseOrderStatus.CANCELED else "",
+        "closed_short_reason": (
+            "The rest never came" if status == PurchaseOrderStatus.CLOSED_SHORT else ""
+        ),
+    }
+
+
+def purchase_order(tenant, *, lines=None, **fields) -> PurchaseOrder:
+    """A draft for 10 of a new stock item at 2.50 each, unless the fields say more.
+
+    ``lines`` is a list of `PurchaseOrderItem` fields; the totals follow from them. A status
+    brings the fields it needs.
+    """
+    if "status" in fields:
+        fields = order_state(fields["status"]) | fields
+    if lines is None:
+        place = {"campus": fields["campus"]} if "campus" in fields else {}
+        lines = [{"stock_item": stock_item(tenant, **place)}]
+    with tenant_context(tenant.id):
+        if "campus" not in fields:
+            held = [line["stock_item"].campus for line in lines if "stock_item" in line]
+            fields["campus"] = held[0] if held else CampusFactory(tenant=tenant)
+        if "supplier" not in fields:
+            fields["supplier"] = SupplierFactory(tenant=tenant)
+        fields.setdefault("po_no", f"TEST-{uuid.uuid4().hex[:12]}")
+        rows = []
+        for line_no, line in enumerate(lines, start=1):
+            of_stock = "stock_item" in line
+            kind = PurchaseOrderItemType.STOCK_ITEM if of_stock else PurchaseOrderItemType.ASSET
+            values: dict = {"item_type": kind, "quantity": 10, "unit_price": "2.50"} | line
+            values["quantity"] = Decimal(values["quantity"])
+            values["unit_price"] = Decimal(values["unit_price"])
+            total = values["quantity"] * values["unit_price"]
+            rows.append({"line_no": line_no, "line_total": total} | values)
+        subtotal = sum((row["line_total"] for row in rows), Decimal(0))
+        total_amount = subtotal + Decimal(fields.get("tax_amount", 0))
+        order = PurchaseOrder.objects.create(
+            tenant=tenant, subtotal=subtotal, total_amount=total_amount, **fields
+        )
+        for row in rows:
+            PurchaseOrderItem.objects.create(tenant=tenant, purchase_order=order, **row)
+    return order
+
+
+def purchase_invoice(tenant, **fields) -> PurchaseInvoice:
+    """A bill of 10.00 without an expense, for a new received order, unless the fields say more."""
+    if "purchase_order" not in fields:
+        lines = [{"stock_item": stock_item(tenant), "received_quantity": 10}]
+        fields["purchase_order"] = purchase_order(
+            tenant, lines=lines, status=PurchaseOrderStatus.RECEIVED
+        )
+    values = {
+        "supplier": fields["purchase_order"].supplier,
+        "invoice_no": f"BILL-{uuid.uuid4().hex[:12]}",
+        "invoice_date": datetime.date(2026, 6, 1),
+        "amount": Decimal("10.00"),
+    }
+    with tenant_context(tenant.id):
+        return PurchaseInvoice.objects.create(tenant=tenant, **(values | fields))
+
+
 def staff_member(tenant, **fields) -> Staff:
     """An active staff member without a user account; on a new campus unless one is given."""
     with tenant_context(tenant.id):
@@ -323,8 +412,22 @@ def configure_inventory(tenant, **keys) -> None:
     """Merge ``keys`` into the school's stored inventory settings, unvalidated."""
     with tenant_context(tenant.id):
         row, _ = TenantSettings.objects.get_or_create(tenant=tenant)
-        row.inventory = {**row.inventory, **keys}
+    store_inventory(tenant, {**row.inventory, **keys})
+
+
+def store_inventory(tenant, stored: object) -> None:
+    """Replace the school's stored inventory settings by any JSON value."""
+    with tenant_context(tenant.id):
+        row, _ = TenantSettings.objects.get_or_create(tenant=tenant)
+        row.inventory = stored
         row.save(update_fields=["inventory", "updated_at"])
+
+
+def invoice_file(uploader, **fields) -> File:
+    """A supplier's invoice ``uploader`` has uploaded and confirmed."""
+    values = {"purpose": PURCHASE_INVOICE.key, "created_by": uploader.pk} | fields
+    with tenant_context(uploader.tenant_id):
+        return FileFactory(tenant=uploader.tenant, **values)
 
 
 def expense_category(tenant, **fields) -> ExpenseCategory:

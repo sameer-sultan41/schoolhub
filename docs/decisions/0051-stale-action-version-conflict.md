@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-25
-- **Enforced by:** `hr_leave/leave_requests/tests/test_endpoints.py` (a stale `level` on `:approve`, `:decide-as-admin`, `:reassign` and `:bulk-approve` is refused with 409 and changes nothing), `attendance/tests/test_leave_api.py` (a stale `level` on student `:approve` and `:reject` is refused with 409 and changes nothing), `certificates_documents/approvals/tests/` (the same for `:approve`, `:reject`, `:reassign` and `:bulk-approve` on a certificate), `inventory_assets/stock_requests/tests/test_endpoints.py` (a stale `updated_at` on a stock request's `:issue` is refused with 409 and changes nothing)
+- **Enforced by:** `hr_leave/leave_requests/tests/test_endpoints.py` (a stale `level` on `:approve`, `:decide-as-admin`, `:reassign` and `:bulk-approve` is refused with 409 and changes nothing), `attendance/tests/test_leave_api.py` (a stale `level` on student `:approve` and `:reject` is refused with 409 and changes nothing), `certificates_documents/approvals/tests/` (the same for `:approve`, `:reject`, `:reassign` and `:bulk-approve` on a certificate), `inventory_assets/stock_requests/tests/test_endpoints.py` (a stale `updated_at` on a stock request's `:issue` is refused with 409 and changes nothing), `inventory_assets/purchase_orders/tests/` (the same on a purchase order's `:submit`, `:approve`, `:reject` and `:receive`)
 
 ## Context
 

@@ -9,14 +9,20 @@ from __future__ import annotations
 import datetime
 import re
 import uuid
+from collections.abc import Collection
+
+from django.db.models import QuerySet, Value
+from django.db.models.functions import Upper
 
 from core.tenancy import number_patterns
+from core.tenancy.models import Tenant
 from core.tenancy.sequences import allocate_numbers
 
 # `assets.asset_tag` and `purchase_orders.po_no` are varchar(50).
 MAX_NUMBER_LENGTH = 50
 # A pattern must still fit its column at this sequence.
 LARGEST_CHECKED_SEQUENCE = 9_999_999
+MAX_EXTRA_NUMBERS = 1000
 
 # Only `seq` takes a width.
 _TOKEN = re.compile(r"\{(year(?=\})|seq)(?::0(\d+)d)?\}")
@@ -61,3 +67,39 @@ def allocate_from_pattern(
     return [
         number_patterns.render(pattern, values=values, sequence=sequence) for sequence in sequences
     ]
+
+
+def allocate_unused(
+    *,
+    scope: str,
+    pattern: str,
+    tenant_id: uuid.UUID,
+    rows: QuerySet,
+    field: str,
+    count: int = 1,
+    reserved: Collection[str] = (),
+) -> list[str]:
+    """The next ``count`` numbers of ``pattern`` that no row of ``rows`` holds in ``field``.
+
+    Numbers in ``reserved``, given in upper case, are skipped too.
+    The caller holds the transaction. The batch grows with the collisions, so a long run of
+    taken numbers costs few queries but may leave a gap.
+    """
+    on_date = Tenant.objects.get(pk=tenant_id).local_date()
+    numbers: list[str] = []
+    batch = count
+    while len(numbers) < count:
+        candidates = allocate_from_pattern(
+            scope=scope, pattern=pattern, tenant_id=tenant_id, on_date=on_date, count=batch
+        )
+        # As the unique constraints do: deleted rows count, letter case does not.
+        used = (
+            rows.alias(number_key=Upper(field))
+            .filter(number_key__in=[Upper(Value(number)) for number in candidates])
+            .values_list(field, flat=True)
+        )
+        taken = {number.upper() for number in used}
+        taken |= {number.upper() for number in candidates if number.upper() in reserved}
+        numbers.extend(number for number in candidates if number.upper() not in taken)
+        batch = count - len(numbers) + min(2 * len(taken), MAX_EXTRA_NUMBERS)
+    return numbers[:count]

@@ -1,4 +1,7 @@
-"""The `Idempotency-Key` header of the stock endpoints, whose movements store the key."""
+"""The `Idempotency-Key` header of the endpoints that move stock.
+
+The row that guards against a repeat stores the key: the movement, or the purchase receipt.
+"""
 
 from __future__ import annotations
 

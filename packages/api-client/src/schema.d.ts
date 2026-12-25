@@ -11015,6 +11015,330 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/purchase-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What suppliers billed for received orders, each a submitted expense in finance. */
+        get: operations["purchase_invoices_list"];
+        put?: never;
+        /**
+         * Record a supplier invoice
+         * @description `POST /purchase-invoices` — with finance on, it becomes a submitted expense.
+         */
+        post: operations["purchase_invoices_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What suppliers billed for received orders, each a submitted expense in finance. */
+        get: operations["purchase_invoices_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Correct a supplier invoice
+         * @description `PATCH /purchase-invoices/{id}` — never records an expense; `:post-expense` does.
+         */
+        patch: operations["purchase_invoices_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/purchase-invoices/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open the file of a supplier invoice
+         * @description `GET /purchase-invoices/{id}/file` — a short-lived link to the supplier's bill.
+         */
+        get: operations["purchase_invoices_file_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-invoices/{id}:post-expense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the invoice in finance
+         * @description `POST /purchase-invoices/{id}:post-expense` — safe to repeat.
+         */
+        post: operations["purchase_invoices_:post_expense_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Orders to suppliers for stock items and new assets. */
+        get: operations["purchase_orders_list"];
+        put?: never;
+        /**
+         * Draft a purchase order
+         * @description `POST /purchase-orders` — the number and the totals are the server's.
+         */
+        post: operations["purchase_orders_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Orders to suppliers for stock items and new assets. */
+        get: operations["purchase_orders_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a draft purchase order
+         * @description `PATCH /purchase-orders/{id}` — `lines`, when sent, replaces every line.
+         */
+        patch: operations["purchase_orders_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare what was ordered, received and billed
+         * @description `GET /purchase-orders/{id}/match` — quantities by line, billing as a total.
+         */
+        get: operations["purchase_orders_match_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Print a purchase order for the supplier
+         * @description `GET /purchase-orders/{id}/pdf` — only an approved order prints.
+         */
+        get: operations["purchase_orders_pdf_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}/receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the receipts of a purchase order
+         * @description The deliveries of the order in the URL, newest first.
+         */
+        get: operations["purchase_orders_receipts_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a submitted purchase order
+         * @description `POST /purchase-orders/{id}:approve` — needs a role of the order's tier.
+         */
+        post: operations["purchase_orders_:approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a purchase order
+         * @description `POST /purchase-orders/{id}:cancel` — until the first receipt.
+         */
+        post: operations["purchase_orders_:cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a partially received purchase order
+         * @description `POST /purchase-orders/{id}:close` — the rest will not arrive.
+         */
+        post: operations["purchase_orders_:close_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Place an approved purchase order
+         * @description `POST /purchase-orders/{id}:order` — sent to the supplier today.
+         */
+        post: operations["purchase_orders_:order_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive goods on a purchase order
+         * @description `POST /purchase-orders/{id}:receive` — posts the stock and registers the assets.
+         */
+        post: operations["purchase_orders_:receive_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a submitted purchase order
+         * @description `POST /purchase-orders/{id}:reject` — back to draft, with the note.
+         */
+        post: operations["purchase_orders_:reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}:submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit a draft purchase order
+         * @description `POST /purchase-orders/{id}:submit` — approved at once within the auto-approve limit.
+         */
+        post: operations["purchase_orders_:submit_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/question-banks": {
         parameters: {
             query?: never;
@@ -13290,6 +13614,26 @@ export interface paths {
         head?: never;
         /** @description The consumables of each campus. One is deactivated through `status`, never deleted. */
         patch: operations["stock_items_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/stock-items/{id}/purchase-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the purchases of a stock item
+         * @description What was received of the item in the URL, from whom and at which price, newest first.
+         */
+        get: operations["stock_items_purchase_history_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/stock-movements": {
@@ -15856,6 +16200,8 @@ export interface components {
             campus_id: string;
             /** Format: uuid */
             supplier_id?: string | null;
+            /** Format: uuid */
+            readonly purchase_order_id: string | null;
             /** Format: date */
             purchase_date?: string | null;
             /** Format: decimal */
@@ -19568,6 +19914,8 @@ export interface components {
             /** Format: decimal */
             readonly po_auto_approve_limit: string;
             readonly po_approval_tiers: components["schemas"]["ApprovalTier"][];
+            /** @description The stored approval tiers cannot be used. Orders above the auto-approve limit are refused until valid tiers are saved. */
+            readonly po_approval_tiers_malformed: boolean;
             readonly stock_requests_need_approval: boolean;
             /** Format: uuid */
             readonly default_expense_category_id: string | null;
@@ -21167,6 +21515,38 @@ export interface components {
          * @enum {string}
          */
         OnboardingStepKeyEnum: "profile" | "campuses" | "academic_session" | "classes" | "subjects" | "fee_structures" | "staff_invites" | "students" | "go_live";
+        /** @description Every value but `billed_tax` is net of tax. */
+        OrderMatch: {
+            lines: components["schemas"]["OrderMatchLine"][];
+            /** Format: decimal */
+            ordered: string;
+            /** Format: decimal */
+            received: string;
+            /** Format: decimal */
+            billed: string;
+            /** Format: decimal */
+            billed_tax: string;
+            /** Format: decimal */
+            received_not_billed: string;
+        };
+        OrderMatchLine: {
+            /** Format: uuid */
+            line_id: string;
+            line_no: number;
+            item_type: components["schemas"]["PurchaseOrderItemTypeEnum"];
+            stock_item_name?: string | null;
+            description: string;
+            /** Format: decimal */
+            unit_price: string;
+            /** Format: decimal */
+            ordered_quantity: string;
+            /** Format: decimal */
+            received_quantity: string;
+            /** Format: decimal */
+            remaining_quantity: string;
+            /** Format: decimal */
+            received_value: string;
+        };
         /** @description `reports.outstanding_and_aging`: one student's balance, bucketed by days past due. */
         OutstandingAgingReportRow: {
             /**
@@ -22114,6 +22494,50 @@ export interface components {
                 };
             };
         };
+        PaginatedPurchaseHistoryList: {
+            data?: components["schemas"]["PurchaseHistory"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedPurchaseInvoiceList: {
+            data?: components["schemas"]["PurchaseInvoice"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedPurchaseOrderListList: {
+            data?: components["schemas"]["PurchaseOrderList"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
+        PaginatedPurchaseReceiptList: {
+            data?: components["schemas"]["PurchaseReceipt"][];
+            meta?: {
+                pagination?: {
+                    page?: number;
+                    page_size?: number;
+                    total_count?: number;
+                    total_pages?: number;
+                };
+            };
+        };
         PaginatedQuestionBankList: {
             data?: components["schemas"]["QuestionBank"][];
             meta?: {
@@ -22733,6 +23157,8 @@ export interface components {
             campus_id?: string;
             /** Format: uuid */
             supplier_id?: string | null;
+            /** Format: uuid */
+            readonly purchase_order_id?: string | null;
             /** Format: date */
             purchase_date?: string | null;
             /** Format: decimal */
@@ -24040,6 +24466,66 @@ export interface components {
             /** Format: uuid */
             class_id?: string;
             form_data?: unknown;
+        };
+        /** @description A supplier's bill for a received order. */
+        PatchedPurchaseInvoice: {
+            /** Format: uuid */
+            readonly id?: string;
+            /**
+             * Format: uuid
+             * @description Cannot be changed later.
+             */
+            purchase_order_id?: string;
+            readonly po_no?: string;
+            /** Format: uuid */
+            readonly supplier_id?: string;
+            readonly supplier_name?: string;
+            /** @description The supplier's number. */
+            invoice_no?: string;
+            /** Format: date */
+            invoice_date?: string;
+            /**
+             * Format: decimal
+             * @description Net of tax.
+             */
+            amount?: string;
+            /** Format: decimal */
+            tax_amount?: string;
+            payment_method?: components["schemas"]["PaymentMethodEnum"] | null;
+            /**
+             * Format: uuid
+             * @description Where finance books it; the order's or the default one when not set.
+             */
+            expense_category_id?: string | null;
+            /** Format: uuid */
+            file_id?: string | null;
+            /** @description Required when the order's invoices exceed the value of the received goods, and to be sent again, the same or not, when the amount is raised then. Finance reads it. */
+            variance_note?: string;
+            /** Format: uuid */
+            readonly expense_id?: string | null;
+            /** @description Finance's decision on the recorded expense; null when none is recorded. */
+            readonly expense_status?: components["schemas"]["ExpenseStatusEnum"] | null;
+            /** Format: uuid */
+            readonly created_by?: string | null;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
+        PatchedPurchaseOrderUpdate: {
+            /** Format: uuid */
+            supplier_id?: string;
+            /** Format: uuid */
+            campus_id?: string;
+            /** Format: uuid */
+            expense_category_id?: string | null;
+            /** Format: date */
+            expected_date?: string | null;
+            /** Format: decimal */
+            tax_amount?: string;
+            notes?: string;
+            /** @description All lines of the order. An edit that sends them replaces the stored ones. */
+            lines?: components["schemas"]["PurchaseOrderLine"][];
         };
         /**
          * @description `questions` — §5.8, with §7.2's approval gate on the wire.
@@ -25569,6 +26055,295 @@ export interface components {
         };
         PublicWithdraw: {
             reason: string;
+        };
+        PurchaseHistory: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date */
+            readonly received_on: string;
+            /** Format: uuid */
+            readonly supplier_id: string;
+            readonly supplier_name: string;
+            /** Format: decimal */
+            readonly quantity: string;
+            /** Format: decimal */
+            readonly unit_price: string;
+            /** Format: uuid */
+            readonly purchase_order_id: string;
+            readonly po_no: string;
+        };
+        /** @description A supplier's bill for a received order. */
+        PurchaseInvoice: {
+            /** Format: uuid */
+            readonly id: string;
+            /**
+             * Format: uuid
+             * @description Cannot be changed later.
+             */
+            purchase_order_id: string;
+            readonly po_no: string;
+            /** Format: uuid */
+            readonly supplier_id: string;
+            readonly supplier_name: string;
+            /** @description The supplier's number. */
+            invoice_no: string;
+            /** Format: date */
+            invoice_date: string;
+            /**
+             * Format: decimal
+             * @description Net of tax.
+             */
+            amount: string;
+            /** Format: decimal */
+            tax_amount?: string;
+            payment_method?: components["schemas"]["PaymentMethodEnum"] | null;
+            /**
+             * Format: uuid
+             * @description Where finance books it; the order's or the default one when not set.
+             */
+            expense_category_id?: string | null;
+            /** Format: uuid */
+            file_id?: string | null;
+            /** @description Required when the order's invoices exceed the value of the received goods, and to be sent again, the same or not, when the amount is raised then. Finance reads it. */
+            variance_note?: string;
+            /** Format: uuid */
+            readonly expense_id: string | null;
+            /** @description Finance's decision on the recorded expense; null when none is recorded. */
+            readonly expense_status: components["schemas"]["ExpenseStatusEnum"] | null;
+            /** Format: uuid */
+            readonly created_by: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        PurchaseOrder: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly po_no: string;
+            /** Format: uuid */
+            readonly supplier_id: string;
+            readonly supplier_name: string;
+            /** Format: uuid */
+            readonly campus_id: string;
+            readonly campus_name: string;
+            /** Format: uuid */
+            readonly expense_category_id: string | null;
+            readonly status: components["schemas"]["PurchaseOrderStatusEnum"];
+            /** Format: date */
+            readonly expected_date: string | null;
+            /** Format: decimal */
+            readonly subtotal: string;
+            /** Format: decimal */
+            readonly tax_amount: string;
+            /** Format: decimal */
+            readonly total_amount: string;
+            readonly notes: string;
+            readonly lines: components["schemas"]["PurchaseOrderItem"][];
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly submitted_by: string | null;
+            /** Format: date-time */
+            readonly submitted_at: string | null;
+            /** @description The matching approval tier, copied at submission. */
+            readonly approval_tier: unknown;
+            readonly auto_approved: boolean;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly approved_by: string | null;
+            /** Format: date-time */
+            readonly approved_at: string | null;
+            readonly decision_note: string;
+            /** Format: date */
+            readonly order_date: string | null;
+            /** Format: date-time */
+            readonly ordered_at: string | null;
+            readonly closed_short_reason: string;
+            readonly cancel_reason: string;
+            /** Format: uuid */
+            readonly created_by: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        PurchaseOrderCancel: {
+            cancel_reason: string;
+        };
+        PurchaseOrderClose: {
+            closed_short_reason: string;
+        };
+        PurchaseOrderCreate: {
+            /** Format: uuid */
+            supplier_id: string;
+            /** Format: uuid */
+            campus_id: string;
+            /** Format: uuid */
+            expense_category_id?: string | null;
+            /** Format: date */
+            expected_date?: string | null;
+            /** Format: decimal */
+            tax_amount?: string;
+            notes?: string;
+            /** @description All lines of the order. An edit that sends them replaces the stored ones. */
+            lines?: components["schemas"]["PurchaseOrderLine"][];
+        };
+        PurchaseOrderItem: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly line_no: number;
+            readonly item_type: components["schemas"]["PurchaseOrderItemTypeEnum"];
+            /** Format: uuid */
+            readonly stock_item_id: string | null;
+            readonly stock_item_name: string | null;
+            readonly unit: string | null;
+            /** Format: uuid */
+            readonly asset_category_id: string | null;
+            readonly asset_category_name: string | null;
+            readonly description: string;
+            /** Format: decimal */
+            readonly quantity: string;
+            /** Format: decimal */
+            readonly unit_price: string;
+            /** Format: decimal */
+            readonly line_total: string;
+            /** Format: decimal */
+            readonly received_quantity: string;
+        };
+        /**
+         * @description * `stock_item` - Stock item
+         *     * `asset` - Asset
+         * @enum {string}
+         */
+        PurchaseOrderItemTypeEnum: "stock_item" | "asset";
+        PurchaseOrderLine: {
+            item_type: components["schemas"]["PurchaseOrderItemTypeEnum"];
+            /**
+             * Format: uuid
+             * @description For a stock item line, once per order.
+             */
+            stock_item_id?: string | null;
+            /**
+             * Format: uuid
+             * @description For an asset line.
+             */
+            asset_category_id?: string | null;
+            /** @description For an asset line. */
+            description?: string;
+            /** Format: decimal */
+            quantity: string;
+            /** Format: decimal */
+            unit_price: string;
+        };
+        PurchaseOrderList: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly po_no: string;
+            /** Format: uuid */
+            readonly supplier_id: string;
+            readonly supplier_name: string;
+            /** Format: uuid */
+            readonly campus_id: string;
+            readonly campus_name: string;
+            readonly status: components["schemas"]["PurchaseOrderStatusEnum"];
+            /** Format: date */
+            readonly expected_date: string | null;
+            /** Format: decimal */
+            readonly total_amount: string;
+            readonly line_count: number;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        PurchaseOrderReject: {
+            /**
+             * Format: date-time
+             * @description The order's `updated_at` as the user saw it; 409 when it changed since.
+             */
+            updated_at: string;
+            decision_note: string;
+        };
+        /**
+         * @description * `draft` - Draft
+         *     * `pending_approval` - Pending approval
+         *     * `approved` - Approved
+         *     * `ordered` - Ordered
+         *     * `partially_received` - Partially received
+         *     * `received` - Received
+         *     * `closed_short` - Closed short
+         *     * `canceled` - Canceled
+         * @enum {string}
+         */
+        PurchaseOrderStatusEnum: "draft" | "pending_approval" | "approved" | "ordered" | "partially_received" | "received" | "closed_short" | "canceled";
+        PurchaseOrderVersion: {
+            /**
+             * Format: date-time
+             * @description The order's `updated_at` as the user saw it; 409 when it changed since.
+             */
+            updated_at: string;
+        };
+        PurchaseReceipt: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly purchase_order_id: string;
+            /** Format: date */
+            readonly received_on: string;
+            /** @description The supplier's delivery note. */
+            readonly delivery_note_no: string;
+            /**
+             * Format: uuid
+             * @description users(id).
+             */
+            readonly received_by: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            readonly lines: components["schemas"]["PurchaseReceiptItem"][];
+        };
+        PurchaseReceiptItem: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly purchase_order_item_id: string;
+            readonly line_no: number;
+            readonly item_type: components["schemas"]["PurchaseOrderItemTypeEnum"];
+            readonly stock_item_name: string | null;
+            readonly unit: string | null;
+            readonly description: string;
+            /** Format: decimal */
+            readonly quantity: string;
+        };
+        PurchaseReceive: {
+            /**
+             * Format: date-time
+             * @description The order's `updated_at` as the user saw it; 409 when it changed since.
+             */
+            updated_at: string;
+            /**
+             * Format: date
+             * @description From the day the order was placed to the school's today.
+             */
+            received_on: string;
+            /** @default  */
+            delivery_note_no: string;
+            lines: components["schemas"]["PurchaseReceiveLine"][];
+        };
+        PurchaseReceiveLine: {
+            /**
+             * Format: uuid
+             * @description The order line, listed once.
+             */
+            id: string;
+            /**
+             * Format: decimal
+             * @description At most what is still to be received; whole on an asset line.
+             */
+            quantity: string;
         };
         QualificationDetail: {
             /** Format: uuid */
@@ -27347,6 +28122,8 @@ export interface components {
             /** Format: uuid */
             readonly issued_to_staff_id: string | null;
             readonly issued_to_staff_name: string | null;
+            /** Format: uuid */
+            readonly purchase_order_item_id: string | null;
             readonly reference: string;
             readonly reason: string;
             /** Format: date-time */
@@ -44475,6 +45252,650 @@ export interface operations {
             };
         };
     };
+    purchase_invoices_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                purchase_order_id?: string;
+                /** @description A search term. */
+                search?: string;
+                supplier_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPurchaseInvoiceList"];
+                };
+            };
+        };
+    };
+    purchase_invoices_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseInvoice"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseInvoice"];
+                "multipart/form-data": components["schemas"]["PurchaseInvoice"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoice"];
+                };
+            };
+            /** @description Nothing received yet, a number already recorded, no note on an excess, a missing expense category, or an expense finance refuses. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_invoices_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase invoice. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoice"];
+                };
+            };
+        };
+    };
+    purchase_invoices_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase invoice. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPurchaseInvoice"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPurchaseInvoice"];
+                "multipart/form-data": components["schemas"]["PatchedPurchaseInvoice"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoice"];
+                };
+            };
+            /** @description Finance has a live expense for it, a number already recorded, or no note on an excess. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_invoices_file_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase invoice. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+        };
+    };
+    "purchase_invoices_:post_expense_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseInvoice"];
+                };
+            };
+            /** @description Finance is off, there is no category, or finance refuses it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_orders_list: {
+        parameters: {
+            query?: {
+                campus_id?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `draft` - Draft
+                 *     * `pending_approval` - Pending approval
+                 *     * `approved` - Approved
+                 *     * `ordered` - Ordered
+                 *     * `partially_received` - Partially received
+                 *     * `received` - Received
+                 *     * `closed_short` - Closed short
+                 *     * `canceled` - Canceled
+                 */
+                status?: "approved" | "canceled" | "closed_short" | "draft" | "ordered" | "partially_received" | "pending_approval" | "received";
+                supplier_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPurchaseOrderListList"];
+                };
+            };
+        };
+    };
+    purchase_orders_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderCreate"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description A supplier, campus, category or line that cannot be used, or a total that is too large. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_orders_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+        };
+    };
+    purchase_orders_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPurchaseOrderUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPurchaseOrderUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedPurchaseOrderUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description No longer a draft, a supplier, campus, category or line that cannot be used, or a total that is too large. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_orders_match_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderMatch"];
+                };
+            };
+        };
+    };
+    purchase_orders_pdf_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this purchase order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description Not approved, or canceled. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    purchase_orders_receipts_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The purchase order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPurchaseReceiptList"];
+                };
+            };
+        };
+    };
+    "purchase_orders_:approve_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderVersion"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderVersion"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderVersion"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description The order changed since the version sent. Nothing is written. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not pending approval, an approval tier that cannot be used, or a caller who created or submitted the order or whose role may not approve it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:cancel_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderCancel"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderCancel"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderCancel"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Something was already received, or the order is closed or canceled. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:close_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderClose"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderClose"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderClose"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Nothing was received yet, or the order is over. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:order_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Not approved, or the supplier is no longer active. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:receive_create": {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A retry with the same key and body returns the first answer and posts nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseReceive"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseReceive"];
+                "multipart/form-data": components["schemas"]["PurchaseReceive"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseReceipt"];
+                };
+            };
+            /** @description The order changed since the version sent. Nothing is written. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not placed or no longer open, a date before the order or in the future, a line that is not on the order, is listed twice or exceeds what is left, a stock item that is no longer active, more than 500 assets, or a key used for something else. Nothing is received. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:reject_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderReject"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderReject"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderReject"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description The order changed since the version sent. Nothing is written. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not pending approval, or a caller who created or submitted the order. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "purchase_orders_:submit_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderVersion"];
+                "application/x-www-form-urlencoded": components["schemas"]["PurchaseOrderVersion"];
+                "multipart/form-data": components["schemas"]["PurchaseOrderVersion"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description The order changed since the version sent. Nothing is written. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a draft, no lines, a supplier, campus, category or line that can no longer be used, approval tiers that cannot be used, or nobody else who can approve it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     question_banks_list: {
         parameters: {
             query?: {
@@ -48100,6 +49521,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockItem"];
+                };
+            };
+        };
+    };
+    stock_items_purchase_history_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The stock item. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPurchaseHistoryList"];
                 };
             };
         };

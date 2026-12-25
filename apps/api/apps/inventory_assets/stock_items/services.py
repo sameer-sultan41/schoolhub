@@ -13,6 +13,8 @@ from django.db.models import QuerySet
 from apps.inventory_assets.constraints import refuse_duplicate
 from apps.inventory_assets.models import (
     OPEN_REQUEST_STATUSES,
+    OPEN_STATUSES,
+    PurchaseOrderItem,
     StockAdjustmentStatus,
     StockAuditItem,
     StockAuditStatus,
@@ -34,6 +36,7 @@ UNIT_MOVED = "The unit is fixed once the item has a movement."
 UNIT_REQUESTED = "The unit is fixed while the item is on an open stock request."
 UNIT_ADJUSTED = "The unit is fixed while the item has a pending adjustment."
 UNIT_COUNTED = "The unit is fixed while the item is counted on an open stock audit."
+UNIT_ON_ORDER = "The unit is fixed while the item is on an open purchase order."
 
 
 def refuse_duplicate_sku() -> AbstractContextManager[None]:
@@ -53,7 +56,7 @@ def assert_can_create(fields: Mapping[str, Any], *, user: RbacUser) -> None:
 
 
 def assert_can_update(item: StockItem, changes: Mapping[str, Any]) -> None:
-    """``item`` is locked, so nothing is posted, requested or counted before the save."""
+    """``item`` is locked, so nothing is posted, requested, counted or ordered before the save."""
     for field in ("opening_quantity", "opening_unit_cost"):
         if field in changes:
             raise DomainRuleViolation({field: "This is accepted only when the item is created."})
@@ -81,11 +84,15 @@ def _assert_unit_can_change(item: StockItem) -> None:
         stock_audit__status=StockAuditStatus.COUNTING,
         counted_quantity__isnull=False,
     )
+    on_order = PurchaseOrderItem.objects.filter(
+        stock_item=item, purchase_order__status__in=OPEN_STATUSES
+    )
     uses: tuple[tuple[QuerySet[Any], str], ...] = (
         (item.movements.all(), UNIT_MOVED),
         (requested, UNIT_REQUESTED),
         (item.adjustments.filter(status=StockAdjustmentStatus.PENDING), UNIT_ADJUSTED),
         (counted, UNIT_COUNTED),
+        (on_order, UNIT_ON_ORDER),
     )
     for rows, message in uses:
         if rows.exists():

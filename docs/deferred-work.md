@@ -3114,7 +3114,7 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 
 - **Invoice OCR (`AI-INV-02`).** The AI gateway accepts text only. Reading a supplier invoice needs
   a document-intake path that other modules can share, so it gets its own pull request.
-- **Emailing purchase orders to suppliers.** The PDF will be downloadable; the school sends it.
+- **Emailing purchase orders to suppliers.** The PDF is downloadable; the school sends it.
 - **Depreciation.** `asset_categories.depreciation_rate` is stored, but nothing computes or posts it.
   The specification puts this in fees-finance phase 2.
 - **Stock expiry dates.** Quantities are tracked per item, not per batch, so there is no date to warn on.
@@ -3125,7 +3125,7 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   them. It needs library's clearance registry (`apps/staff_management/exit_hooks.py`) on `main`, and
   ships in the first inventory PR opened after that.
 - **More than one document per asset.** An asset holds one photo.
-- **Outgoing webhooks for inventory events.** `inventory.stock.low`, `inventory.po.approved` and
+- **Outgoing webhooks for inventory events.** `inventory.stock.low`, `inventory.po-decision` and
   `inventory.asset.assigned` will be sent as notifications only.
 - **The academic calendar in the reorder insight.** `AI-INV-01` will use movement history alone.
 - **Blocking a room's removal while assets are assigned to it.** Needs a check in the timetable
@@ -3139,8 +3139,23 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Declining a stock request without an approver.** While a school has approval off, a store keeper
   cannot decline a request. An approver can reject it, or the requester can cancel it.
 - **Closing a partly issued stock request.** One that nobody will complete stays `partially_issued`.
-  Purchase orders will have `closed_short` for the same case. An approved request whose requester
+  Purchase orders have `closed_short` for the same case. An approved request whose requester
   has left is stuck the same way: nothing can be issued to them, and only they could cancel it.
+- **Correcting a purchase receipt.** A receipt cannot be changed or reversed. A wrong quantity is put
+  right with a stock adjustment or an asset disposal, and the order keeps the quantity as received.
+- **Removing a supplier invoice.** No route deletes one entered by mistake. It can be corrected while
+  finance has no live expense for it, but its order stays as it is and its amount still counts as billed.
+- **A rename behind an open order page.** Renaming a supplier or a stock item does not change the
+  version of an order that names it, so a user with an old page is not told: an approver for the
+  supplier, a keeper for an item of a draft. A submitted order keeps its own copy of the item names.
+- **Two keepers editing one draft order.** The edit sends no version, so the last save wins. It can
+  follow ADR-0051 as the order's actions do.
+- **An expense category only a purchase order names.** Finance can delete it, because
+  `assert_expense_category_may_be_deleted` (`fees_finance/services.py`) looks at expenses and budgets
+  only. A draft then needs another category before it is submitted, and a later order
+  one on each of its invoices.
+- **Invoice lines.** A supplier invoice bills an order as a whole. The three-way match shows billing as
+  a total, not per order line.
 - **The audit variance report.** `GET /inventory-stock-audits` and its items carry the differences; the
   shrinkage trend and the export come with the module's reports.
 - **Other pending adjustments on the approver's screen.** An adjustment requested between a count
