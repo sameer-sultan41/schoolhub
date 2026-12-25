@@ -28,6 +28,7 @@ SCHEDULE_KEYS = tuple(
 BASE = "/api/v1/reports"
 SAVED = "/api/v1/saved-reports"
 SCHEDULES = "/api/v1/report-schedules"
+DELIVERIES = "/api/v1/report-deliveries"
 
 
 class ReportingTestCase(APITestCase):

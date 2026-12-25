@@ -466,8 +466,8 @@ One due time of a schedule.
 | schedule_id | uuid | no | — | FK → report_schedules |
 | scheduled_for | timestamptz | no | — | |
 | local_date | date | no | — | The date of `scheduled_for` in the school's timezone |
-| status | varchar(20) | no | `'running'` | Enum: `running` `succeeded` `failed` `skipped` |
-| reason | varchar(40) | no | `''` | A code, not a sentence |
+| status | varchar(20) | no | `'running'` | Enum: `running` `succeeded` `failed` `skipped`. Closed once, when no delivery is pending |
+| reason | varchar(40) | no | `''` | A code, not a sentence (reporting-analytics §20) |
 
 Indexes: unique(tenant_id, schedule_id, local_date) [live rows]; (tenant_id) [status `running`].
 Relationships: N:1 `report_schedules`; 1:N `report_deliveries`.
@@ -480,12 +480,12 @@ One recipient's copy of one run, built under that person's own access.
 | run_id | uuid | no | — | FK → report_schedule_runs |
 | user_id | uuid | no | — | FK → users |
 | report_key | varchar(80) | no | — | Copied, so a later edit does not change it |
-| config | jsonb | no | `'{}'` | The filters, with the period fixed to dates |
+| config | jsonb | no | `'{}'` | The filters, with the period fixed to dates, and the `format`; `rows` once a file is made |
 | status | varchar(20) | no | `'pending'` | Enum: `pending` `delivered` `skipped` `failed` |
 | reason | varchar(40) | no | `''` | A code, not a sentence |
-| attempts | smallint | no | `0` | |
-| next_attempt_at | timestamptz | no | now | |
-| file_id | uuid | yes | — | FK → files |
+| attempts | smallint | no | `0` | At most 3. The number identifies the worker that holds it |
+| next_attempt_at | timestamptz | no | now | When a worker may take it: 30 minutes ahead while one holds it |
+| file_id | uuid | yes | — | FK → files. Null when the recipient may only view the report; the file is deleted after 30 days |
 | delivered_at | timestamptz | yes | — | |
 
 Indexes: unique(tenant_id, run_id, user_id) [live rows]; (tenant_id, next_attempt_at) [status `pending`].

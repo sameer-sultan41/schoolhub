@@ -12,4 +12,5 @@ urlpatterns = [
     path("", include("apps.reporting_analytics.catalog.urls")),
     path("", include("apps.reporting_analytics.saved_reports.urls")),
     path("", include("apps.reporting_analytics.schedules.urls")),
+    path("", include("apps.reporting_analytics.deliveries.urls")),
 ]

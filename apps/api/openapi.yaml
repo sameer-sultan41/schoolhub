@@ -25042,6 +25042,57 @@ paths:
           description: ''
         '404':
           description: Not this caller's card, not published to them, or not rendered.
+  /api/v1/report-deliveries/{delivery_id}:
+    get:
+      operationId: report_deliveries_retrieve
+      description: Its report, dates and filters, and whether it has a file you can
+        download.
+      summary: Read a scheduled report sent to you
+      parameters:
+      - in: path
+        name: delivery_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - report-deliveries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDelivery'
+          description: ''
+  /api/v1/report-deliveries/{delivery_id}:download:
+    post:
+      operationId: report_deliveries_download
+      description: Only for the recipient, while they may still export the report.
+      summary: Get a download link for a scheduled report sent to you
+      parameters:
+      - in: path
+        name: delivery_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - report-deliveries
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '404':
+          description: Not sent to you, or its file is gone.
+        '409':
+          description: 'conflict: it was sent without a file.'
   /api/v1/report-exports/{job_id}:download:
     post:
       operationId: report_exports_download
@@ -62875,6 +62926,50 @@ components:
       - period
       - required_permissions
       - title
+    ReportDelivery:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        report_key:
+          $ref: '#/components/schemas/ReportKeyEnum'
+        report_name:
+          type: string
+        local_date:
+          type: string
+          format: date
+        config:
+          allOf:
+          - $ref: '#/components/schemas/ReportConfig'
+          readOnly: true
+          description: The body to send to `/reports/{key}:run` to see the same report
+            on screen.
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ReportDeliveryStatusEnum'
+          readOnly: true
+        file:
+          allOf:
+          - $ref: '#/components/schemas/ReportFileStateEnum'
+          description: '`ready` to download, `none` when it was sent without one,
+            or `expired` once it is past its retention.'
+          readOnly: true
+        delivered_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - config
+      - delivered_at
+      - file
+      - id
+      - local_date
+      - report_key
+      - report_name
+      - status
     ReportDeliveryStatusEnum:
       enum:
       - pending
@@ -62895,6 +62990,12 @@ components:
           allOf:
           - $ref: '#/components/schemas/FormatEnum'
           default: csv
+    ReportFileStateEnum:
+      enum:
+      - ready
+      - none
+      - expired
+      type: string
     ReportFilter:
       type: object
       description: The choices of a ``reference`` filter come from `/reports/{key}/filter-options`.
@@ -63054,6 +63155,40 @@ components:
         * `last_term` - last_term
         * `this_session` - this_session
         * `custom` - custom
+    ReportResultReasonEnum:
+      enum:
+      - module_off
+      - report_unavailable
+      - no_recipients
+      - too_many_recipients
+      - filters_invalid
+      - no_matching_term
+      - delivery_failed
+      - no_access
+      - filter_out_of_reach
+      - schedule_deleted
+      - school_suspended
+      - pdf_too_large
+      - timed_out
+      - error
+      - worker_lost
+      type: string
+      description: |-
+        * `module_off` - The report's module is turned off.
+        * `report_unavailable` - The report is no longer available.
+        * `no_recipients` - Nobody is left to send it to.
+        * `too_many_recipients` - It has more recipients than a schedule may have.
+        * `filters_invalid` - A filter or period of the report can no longer be used.
+        * `no_matching_term` - The school calendar has no term for its period.
+        * `delivery_failed` - It could not be made for one or more recipients.
+        * `no_access` - The recipient may not see the report.
+        * `filter_out_of_reach` - The recipient cannot reach one of its filters.
+        * `schedule_deleted` - The schedule was deleted before it was sent.
+        * `school_suspended` - The school was suspended.
+        * `pdf_too_large` - The report has too many rows for a PDF.
+        * `timed_out` - The file took too long to make.
+        * `error` - The file could not be made.
+        * `worker_lost` - Making the file was interrupted each time.
     ReportRun:
       type: object
       description: Each row is keyed by column key. Totals are null when the run was
@@ -63218,9 +63353,9 @@ components:
           - $ref: '#/components/schemas/ReportDeliveryStatusEnum'
           readOnly: true
         reason:
-          type: string
-          readOnly: true
-          description: A code, not a sentence.
+          allOf:
+          - $ref: '#/components/schemas/ReportResultReasonEnum'
+          nullable: true
         delivered_at:
           type: string
           format: date-time
@@ -63274,9 +63409,9 @@ components:
           - $ref: '#/components/schemas/ReportScheduleRunStatusEnum'
           readOnly: true
         reason:
-          type: string
-          readOnly: true
-          description: A code, not a sentence.
+          allOf:
+          - $ref: '#/components/schemas/ReportResultReasonEnum'
+          nullable: true
         deliveries:
           type: array
           items:

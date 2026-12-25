@@ -92,6 +92,30 @@ class ReportDeliveryStatus(models.TextChoices):
     FAILED = "failed", "Failed"
 
 
+class ReportResultReason(models.TextChoices):
+    """Why a run or a delivery was skipped or failed. The labels go into the owner's notice."""
+
+    MODULE_OFF = "module_off", "The report's module is turned off."
+    REPORT_UNAVAILABLE = "report_unavailable", "The report is no longer available."
+
+    # Of a run only.
+    NO_RECIPIENTS = "no_recipients", "Nobody is left to send it to."
+    TOO_MANY_RECIPIENTS = "too_many_recipients", "It has more recipients than a schedule may have."
+    FILTERS_INVALID = "filters_invalid", "A filter or period of the report can no longer be used."
+    NO_MATCHING_TERM = "no_matching_term", "The school calendar has no term for its period."
+    DELIVERY_FAILED = "delivery_failed", "It could not be made for one or more recipients."
+
+    # Of a delivery only.
+    NO_ACCESS = "no_access", "The recipient may not see the report."
+    FILTER_OUT_OF_REACH = "filter_out_of_reach", "The recipient cannot reach one of its filters."
+    SCHEDULE_DELETED = "schedule_deleted", "The schedule was deleted before it was sent."
+    SCHOOL_SUSPENDED = "school_suspended", "The school was suspended."
+    PDF_TOO_LARGE = "pdf_too_large", "The report has too many rows for a PDF."
+    TIMED_OUT = "timed_out", "The file took too long to make."
+    ERROR = "error", "The file could not be made."
+    WORKER_LOST = "worker_lost", "Making the file was interrupted each time."
+
+
 class ReportSchedule(TenantOwnedModel):
     """Recurring delivery of the owner's own saved report.
 
@@ -177,7 +201,9 @@ class ReportScheduleRun(TenantOwnedModel):
 class ReportDelivery(TenantOwnedModel):
     """One recipient's copy of one run.
 
-    ``config`` is `engine.freeze_config`: its dates are fixed at the time the run was due.
+    ``config`` is `engine.freeze_config`, its dates fixed at the time the run was due, plus the
+    ``format`` and, once a file is made, its number of ``rows``. ``attempts`` identifies the worker
+    that holds a pending delivery; ``next_attempt_at`` is when another one may take it.
     """
 
     run = models.ForeignKey(ReportScheduleRun, on_delete=models.CASCADE, related_name="deliveries")

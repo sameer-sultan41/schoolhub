@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 
+from django.utils import timezone
+
 from apps.fees_finance.tests.factories import enable_feature, jwt_only_client
-from apps.reporting_analytics.models import ReportSchedule, SavedReport
+from apps.reporting_analytics.models import (
+    ReportDelivery,
+    ReportSchedule,
+    ReportScheduleRun,
+    SavedReport,
+)
 from apps.reporting_analytics.tests.base import (
     BASE,
+    DELIVERIES,
     RUN,
     SAVED,
     SAVED_KEYS,
@@ -102,7 +110,7 @@ class CrossTenantReportTests(ReportingTestCase):
 
         self.assertEqual(response.status_code, 404, response.content)
 
-    def test_saved_reports_and_schedules_of_another_school_are_404(self) -> None:
+    def test_saved_reports_schedules_and_deliveries_of_another_school_are_404(self) -> None:
         # Only the school differs: the stranger is named as the owner, and holds every key.
         stranger = UserFactory(tenant=self.other)
         grant(
@@ -131,8 +139,22 @@ class CrossTenantReportTests(ReportingTestCase):
                 timezone="UTC",
                 created_by=stranger.pk,
             )
+            # Named as the recipient too.
+            delivery = ReportDelivery.objects.create(
+                tenant=self.tenant,
+                run=ReportScheduleRun.objects.create(
+                    tenant=self.tenant,
+                    schedule=schedule,
+                    scheduled_for=timezone.now(),
+                    local_date=timezone.now().date(),
+                ),
+                user=stranger,
+                report_key="library.fake",
+                config={"filters": {}, "period": None, "format": "csv"},
+            )
         client = jwt_only_client(stranger)
         saved, scheduled = f"{SAVED}/{report.pk}", f"{SCHEDULES}/{schedule.pk}"
+        delivered = f"{DELIVERIES}/{delivery.pk}"
 
         for method, path in (
             ("get", saved),
@@ -146,6 +168,8 @@ class CrossTenantReportTests(ReportingTestCase):
             ("post", f"{scheduled}:pause"),
             ("post", f"{scheduled}:resume"),
             ("get", f"{scheduled}/runs"),
+            ("get", delivered),
+            ("post", f"{delivered}:download"),
         ):
             with self.subTest(f"{method} {path}"):
                 response = getattr(client, method)(path)

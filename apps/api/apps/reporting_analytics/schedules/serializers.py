@@ -10,6 +10,7 @@ from apps.reporting_analytics.catalog.schema import ReportKeyField
 from apps.reporting_analytics.catalog.serializers import VALUE_MAX_LENGTH, ReportOptionSerializer
 from apps.reporting_analytics.models import (
     ReportDelivery,
+    ReportResultReason,
     ReportSchedule,
     ReportScheduleRun,
     ScheduleFrequency,
@@ -150,9 +151,20 @@ class ReportScheduleUpdateSerializer(serializers.Serializer):
     recipients = ScheduleRecipientsSerializer(required=False, help_text="Replaces every recipient.")
 
 
+class _ResultReasonField(serializers.ChoiceField):
+    """Null, not an empty string, when there is no reason."""
+
+    def __init__(self) -> None:
+        super().__init__(choices=ReportResultReason.choices, allow_null=True)
+
+    def to_representation(self, value: Any) -> Any:
+        return value or None
+
+
 # Its context needs `user_names`.
 class ReportScheduleDeliverySerializer(serializers.ModelSerializer):
     user_name = serializers.SerializerMethodField()
+    reason = _ResultReasonField()
 
     class Meta:
         model = ReportDelivery
@@ -165,6 +177,7 @@ class ReportScheduleDeliverySerializer(serializers.ModelSerializer):
 
 
 class ReportScheduleRunSerializer(serializers.ModelSerializer):
+    reason = _ResultReasonField()
     deliveries = ReportScheduleDeliverySerializer(many=True)
 
     class Meta:

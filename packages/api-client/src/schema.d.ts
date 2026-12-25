@@ -12512,6 +12512,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/report-deliveries/{delivery_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a scheduled report sent to you
+         * @description Its report, dates and filters, and whether it has a file you can download.
+         */
+        get: operations["report_deliveries_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/report-deliveries/{delivery_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a download link for a scheduled report sent to you
+         * @description Only for the recipient, while they may still export the report.
+         */
+        post: operations["report_deliveries_download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/report-exports/{job_id}:download": {
         parameters: {
             query?: never;
@@ -30285,6 +30325,21 @@ export interface components {
             readonly required_permissions: string[];
             readonly can_export: boolean;
         };
+        ReportDelivery: {
+            /** Format: uuid */
+            readonly id: string;
+            report_key: components["schemas"]["ReportKeyEnum"];
+            report_name: string;
+            /** Format: date */
+            local_date: string;
+            /** @description The body to send to `/reports/{key}:run` to see the same report on screen. */
+            readonly config: components["schemas"]["ReportConfig"];
+            readonly status: components["schemas"]["ReportDeliveryStatusEnum"];
+            /** @description `ready` to download, `none` when it was sent without one, or `expired` once it is past its retention. */
+            readonly file: components["schemas"]["ReportFileStateEnum"];
+            /** Format: date-time */
+            readonly delivered_at: string | null;
+        };
         /**
          * @description * `pending` - Pending
          *     * `delivered` - Delivered
@@ -30298,6 +30353,8 @@ export interface components {
             /** @default csv */
             format: components["schemas"]["FormatEnum"];
         };
+        /** @enum {string} */
+        ReportFileStateEnum: "ready" | "none" | "expired";
         /** @description The choices of a ``reference`` filter come from `/reports/{key}/filter-options`. */
         ReportFilter: {
             name: string;
@@ -30362,6 +30419,25 @@ export interface components {
          * @enum {string}
          */
         ReportPeriodNameEnum: "today" | "yesterday" | "last_7_days" | "last_30_days" | "this_month" | "last_month" | "this_term" | "last_term" | "this_session" | "custom";
+        /**
+         * @description * `module_off` - The report's module is turned off.
+         *     * `report_unavailable` - The report is no longer available.
+         *     * `no_recipients` - Nobody is left to send it to.
+         *     * `too_many_recipients` - It has more recipients than a schedule may have.
+         *     * `filters_invalid` - A filter or period of the report can no longer be used.
+         *     * `no_matching_term` - The school calendar has no term for its period.
+         *     * `delivery_failed` - It could not be made for one or more recipients.
+         *     * `no_access` - The recipient may not see the report.
+         *     * `filter_out_of_reach` - The recipient cannot reach one of its filters.
+         *     * `schedule_deleted` - The schedule was deleted before it was sent.
+         *     * `school_suspended` - The school was suspended.
+         *     * `pdf_too_large` - The report has too many rows for a PDF.
+         *     * `timed_out` - The file took too long to make.
+         *     * `error` - The file could not be made.
+         *     * `worker_lost` - Making the file was interrupted each time.
+         * @enum {string}
+         */
+        ReportResultReasonEnum: "module_off" | "report_unavailable" | "no_recipients" | "too_many_recipients" | "filters_invalid" | "no_matching_term" | "delivery_failed" | "no_access" | "filter_out_of_reach" | "schedule_deleted" | "school_suspended" | "pdf_too_large" | "timed_out" | "error" | "worker_lost";
         /** @description Each row is keyed by column key. Totals are null when the run was ``truncated``. */
         ReportRun: {
             columns: components["schemas"]["ReportColumn"][];
@@ -30420,8 +30496,7 @@ export interface components {
             readonly user_id: string;
             readonly user_name: string | null;
             readonly status: components["schemas"]["ReportDeliveryStatusEnum"];
-            /** @description A code, not a sentence. */
-            readonly reason: string;
+            reason: components["schemas"]["ReportResultReasonEnum"] | null;
             /** Format: date-time */
             readonly delivered_at: string | null;
         };
@@ -30448,8 +30523,7 @@ export interface components {
             /** Format: date */
             readonly local_date: string;
             readonly status: components["schemas"]["ReportScheduleRunStatusEnum"];
-            /** @description A code, not a sentence. */
-            readonly reason: string;
+            reason: components["schemas"]["ReportResultReasonEnum"] | null;
             deliveries: components["schemas"]["ReportScheduleDelivery"][];
         };
         /**
@@ -52032,6 +52106,62 @@ export interface operations {
             };
             /** @description Not this caller's card, not published to them, or not rendered. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    report_deliveries_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDelivery"];
+                };
+            };
+        };
+    };
+    report_deliveries_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                delivery_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description Not sent to you, or its file is gone. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict: it was sent without a file. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
