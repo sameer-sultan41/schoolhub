@@ -2,6 +2,7 @@ import type { ApiSchemas } from "@schoolhub/api-client";
 
 import { uuid } from "@/data/factories";
 import { fail, ok, type MockResponse } from "../envelope";
+import { idempotentWrites } from "../idempotency";
 import { nameOf, ordered, pageOf, type Named } from "../list";
 import type { MockModule } from "../router";
 
@@ -57,13 +58,15 @@ interface Lines {
 
 /**
  * Stock requests of a school that needs no approval (module doc §16), holding state: a request
- * and each part issued show in the reads after them. An issue over what is owed is refused.
+ * and each part issued show in the reads after them. An issue over what is owed is
+ * refused, and one sent again with its key hands over nothing more.
  */
 export function stockRequestsModule(options: StockRequestsOptions): MockModule {
   const catalog = options.catalog ?? [];
   const requests = [...(options.requests ?? [])];
   const received = options.received ?? emptyStockRequestCalls();
   const { requester } = options;
+  const once = idempotentWrites();
 
   function issue(request: StockRequest, body: Lines): MockResponse {
     const issued = request.items.map((line) => {
@@ -156,7 +159,7 @@ export function stockRequestsModule(options: StockRequestsOptions): MockModule {
       if (!match || action !== "issue") return fail(404, "Not found.");
       const body = request.json() as Lines;
       received.issues.push(body);
-      return issue(match, body);
+      return once(request, () => issue(match, body));
     });
   };
 }

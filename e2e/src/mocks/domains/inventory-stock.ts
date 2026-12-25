@@ -1,7 +1,8 @@
 import { uuid } from "@/data/factories";
 import { fail, ok, type MockResponse } from "../envelope";
+import { idempotentWrites } from "../idempotency";
 import { ordered, pageOf } from "../list";
-import type { MockModule, MockRequest } from "../router";
+import type { MockModule } from "../router";
 
 /** `StockItem`'s wire shape (`apps/api/apps/inventory_assets/stock_items/serializers.py`). */
 export interface StockItem {
@@ -101,7 +102,7 @@ function refuse(field: string, issue: string): MockResponse {
 export function inventoryStockModule(options: InventoryStockOptions = {}): MockModule {
   const items = [...(options.items ?? [])];
   const ledger: StockMovement[] = [];
-  const answers = new Map<string, unknown>();
+  const once = idempotentWrites();
   const received = options.received ?? emptyInventoryStockRequests();
 
   function post(item: StockItem, type: string, delta: number, extra: Partial<StockMovement> = {}) {
@@ -131,17 +132,6 @@ export function inventoryStockModule(options: InventoryStockOptions = {}): MockM
     // Newest first, the API's default order.
     ledger.unshift(movement);
     return movement;
-  }
-
-  /** Runs `write` once per `Idempotency-Key`; the API refuses a write that carries none. */
-  function once(request: MockRequest, write: () => MockResponse | { data: unknown }): MockResponse {
-    const key = request.headers["idempotency-key"];
-    if (!key) return fail(400, "This request needs a key.", { code: "idempotency_key_required" });
-    if (answers.has(key)) return ok(answers.get(key), { status: 201 });
-    const result = write();
-    if (!("data" in result)) return result;
-    answers.set(key, result.data);
-    return ok(result.data, { status: 201 });
   }
 
   const find = (id: string | undefined) => items.find((item) => item.id === id);
@@ -218,13 +208,12 @@ export function inventoryStockModule(options: InventoryStockOptions = {}): MockM
         const isIssue = body.movement_type === "issue_out";
         if (isIssue && quantity > toHundredths(item.current_quantity)) return shortage(item);
         const staffId = body.issued_to_staff_id;
-        return {
-          data: post(item, body.movement_type, isIssue ? -quantity : quantity, {
-            issued_to_staff_id: staffId,
-            issued_to_staff_name: staffId ? (options.staffNames?.[staffId] ?? null) : null,
-            reference: body.reference,
-          }),
-        };
+        const movement = post(item, body.movement_type, isIssue ? -quantity : quantity, {
+          issued_to_staff_id: staffId,
+          issued_to_staff_name: staffId ? (options.staffNames?.[staffId] ?? null) : null,
+          reference: body.reference,
+        });
+        return ok(movement, { status: 201 });
       });
     });
 
@@ -245,12 +234,9 @@ export function inventoryStockModule(options: InventoryStockOptions = {}): MockM
         const quantity = toHundredths(body.quantity);
         if (quantity > toHundredths(from.current_quantity)) return shortage(from);
         const extra = { transfer_id: uuid(), reason: body.reason };
-        return {
-          data: {
-            outgoing: post(from, "transfer_out", -quantity, extra),
-            incoming: post(to, "transfer_in", quantity, extra),
-          },
-        };
+        const outgoing = post(from, "transfer_out", -quantity, extra);
+        const incoming = post(to, "transfer_in", quantity, extra);
+        return ok({ outgoing, incoming }, { status: 201 });
       });
     });
   };

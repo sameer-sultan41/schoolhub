@@ -39,6 +39,7 @@ test.describe("a teacher's items", () => {
         ...SCHOOL_ADMIN_PERMISSIONS,
         "inventory.custody.view",
         "inventory.custody.report-fault",
+        "inventory.stock-request.view",
         "inventory.stock-request.create",
       ],
     }),
@@ -74,7 +75,7 @@ test.describe("a teacher's items", () => {
     expect(received.faults).toEqual([{ description: "It does not turn on" }]);
   });
 
-  test("Inventory holds My items only, and its other URLs say why they are closed", async ({
+  test("Inventory holds My items and My requests, and the closed URLs say why", async ({
     page,
     mockApi,
     signedIn: _signedIn,
@@ -88,13 +89,16 @@ test.describe("a teacher's items", () => {
 
     await expect(page).toHaveURL(/\/inventory\/my-items$/);
     await expect(page.getByText("You hold no items", { exact: true })).toBeVisible();
-    await expect(myItemsPage.sectionTabs).toHaveText(["My items"]);
+    await expect(myItemsPage.sectionTabs).toHaveText(["My items", "My requests"]);
     await expect(dashboardPage.navGroup("Inventory")).toBeVisible();
 
+    // Not `requests`: the API answers it with the teacher's own requests.
     for (const section of [
       "assets",
       "maintenance",
       "stock",
+      "adjustments",
+      "stock-counts",
       "suppliers",
       "categories",
       "settings",

@@ -103,11 +103,24 @@ export function stockAuditsModule(options: StockAuditsOptions): MockModule {
     return audit;
   }
 
-  function enter(audit: StockAudit, sent: { stock_item_id: string; counted_quantity: string }[]) {
+  function enter(
+    audit: StockAudit,
+    sent: { stock_item_id: string; counted_quantity: string | null }[],
+  ) {
     for (const { stock_item_id, counted_quantity } of sent) {
       const line = linesOf(audit).find((candidate) => candidate.stock_item_id === stock_item_id);
       const balance = balanceOf(stock_item_id);
       if (!line) continue;
+      if (counted_quantity === null) {
+        // Not counted, which is not zero.
+        Object.assign(line, {
+          expected_quantity: null,
+          counted_quantity: null,
+          variance: null,
+          counted_at: null,
+        });
+        continue;
+      }
       Object.assign(line, {
         expected_quantity: balance,
         counted_quantity: Number(counted_quantity).toFixed(2),
@@ -173,7 +186,7 @@ export function stockAuditsModule(options: StockAuditsOptions): MockModule {
       const audit = find(request.params["auditId"]);
       if (!audit) return fail(404, "Not found.");
       const body = request.json() as {
-        items: { stock_item_id: string; counted_quantity: string }[];
+        items: { stock_item_id: string; counted_quantity: string | null }[];
       };
       received.counts.push(body);
       enter(audit, body.items);
