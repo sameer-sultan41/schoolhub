@@ -153,6 +153,8 @@ test.describe("a guardian's child pages", () => {
     await expect(portalChildPage.heading).toHaveText("Fees");
     await expect(portalChildPage.invoice("INV-0001")).toBeVisible();
     await expect(portalChildPage.invoice("INV-0002")).toBeVisible();
+    await expect(portalChildPage.invoiceRow("INV-0001")).toContainText("12,000.00");
+    await expect(portalChildPage.invoiceRow("INV-0002")).toContainText("9,000.00");
     // Another child's invoice is not on this child's page.
     await expect(portalChildPage.invoice("INV-0003")).toHaveCount(0);
     await expect(portalChildPage.payButton).toHaveCount(0);

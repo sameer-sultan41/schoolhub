@@ -53,6 +53,18 @@ describe("PortalHome", () => {
     expect(screen.getAllByText("Latest result")).toHaveLength(1);
   });
 
+  it("shows what is owed with two decimals, as the fees pages do", async () => {
+    mockFetchDashboard.mockResolvedValue(
+      portalDashboard({ children: [portalChild(AYESHA_ID, "Ayesha", "Khan")] }),
+    );
+
+    renderWithProviders(<PortalHome />);
+
+    expect(await screen.findByRole("link", { name: /^Fees outstanding/ })).toHaveTextContent(
+      "12,000.00",
+    );
+  });
+
   it("shows a ride only for a child who has one, with its state unless it is under way", async () => {
     mockFetchDashboard.mockResolvedValue(
       portalDashboard({

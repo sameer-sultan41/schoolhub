@@ -40,6 +40,11 @@ export class PortalChildPage extends BasePage {
     return this.page.getByRole("link", { name: invoiceNo, exact: true });
   }
 
+  /** An invoice's row in the list, with its amount. */
+  invoiceRow(invoiceNo: string): Locator {
+    return this.page.getByRole("listitem").filter({ has: this.invoice(invoiceNo) });
+  }
+
   /** A line of the open invoice, by its description. */
   invoiceLine(description: string): Locator {
     return this.page
