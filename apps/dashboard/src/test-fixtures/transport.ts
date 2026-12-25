@@ -1,6 +1,7 @@
 import type {
   AssignmentRecord,
   DriverRecord,
+  MaintenanceRecord,
   RouteRecord,
   RouteStopRecord,
   TransportSettings,
@@ -22,6 +23,7 @@ export const SESSION_ID = "12121212-0000-4000-8000-000000000001";
 export const STUDENT_ID = "34343434-0000-4000-8000-000000000001";
 export const ASSIGNMENT_ID = "56565656-0000-4000-8000-000000000001";
 export const FEE_HEAD_ID = "ffffffff-0000-4000-8000-000000000001";
+export const MAINTENANCE_ID = "78787878-0000-4000-8000-000000000001";
 export const EXPENSE_CATEGORY_ID = "ffffffff-0000-4000-8000-000000000002";
 
 const STAMPS = { created_at: "2026-12-01T08:00:00Z", updated_at: "2026-12-01T08:00:00Z" };
@@ -147,6 +149,34 @@ export function transportSettings(overrides: Partial<TransportSettings> = {}): T
     fee_head_id: null,
     default_expense_category_id: null,
     billing_starts_on: null,
+    ...overrides,
+  };
+}
+
+/** An oil change planned for the "LEB-1234" bus, not started. */
+export function maintenanceRecord(overrides: Partial<MaintenanceRecord> = {}): MaintenanceRecord {
+  return {
+    id: MAINTENANCE_ID,
+    vehicle_id: VEHICLE_ID,
+    vehicle_registration_no: "LEB-1234",
+    maintenance_type: "service",
+    description: "Oil change",
+    supplier_id: null,
+    supplier_name: null,
+    scheduled_on: "2026-12-20",
+    performed_on: null,
+    down_from: null,
+    down_until: null,
+    odometer_km: null,
+    cost: null,
+    tax_amount: null,
+    expense_category_id: null,
+    payment_method: null,
+    expense_id: null,
+    repeat_months: null,
+    next_due_on: null,
+    status: "scheduled",
+    ...STAMPS,
     ...overrides,
   };
 }

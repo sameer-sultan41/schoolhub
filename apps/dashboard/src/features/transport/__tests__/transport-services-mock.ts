@@ -27,11 +27,23 @@ export function transportServicesMock() {
     vehicles: [
       "fetchVehiclePage",
       "fetchActiveVehicles",
+      "fetchAllVehicles",
       "createVehicle",
       "updateVehicle",
       "retireVehicle",
       "fetchVehicleDocumentUrl",
     ],
+    vehicleMaintenance: [
+      "fetchMaintenancePage",
+      "createMaintenance",
+      "updateMaintenance",
+      "startMaintenance",
+      "completeMaintenance",
+      "cancelMaintenance",
+      "correctOdometer",
+      "fetchMaintenanceExpenseCategories",
+    ],
+    suppliers: ["fetchActiveSuppliers"],
     drivers: ["fetchDriverPage", "fetchActiveDrivers", "createDriver", "updateDriver"],
     transportRoutes: [
       "fetchRoutePage",
