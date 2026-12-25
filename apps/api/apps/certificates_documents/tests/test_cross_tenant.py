@@ -300,9 +300,8 @@ class CertificateApprovalCrossTenantTests(CertificatesAPITestCase):
             ]
 
     def bulk_approve(self, *ids) -> list[dict]:
-        response = self.client.post(
-            f"{DOCUMENTS}:bulk-approve", {"ids": [str(pk) for pk in ids]}, format="json"
-        )
+        items = [{"id": str(pk), "level": 1} for pk in ids]
+        response = self.client.post(f"{DOCUMENTS}:bulk-approve", {"items": items}, format="json")
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
         return response.json()["data"]["results"]
 
@@ -315,9 +314,13 @@ class CertificateApprovalCrossTenantTests(CertificatesAPITestCase):
             ("get", waiting, {}),
             ("get", f"{waiting}:preview", {}),
             ("get", f"{detail}/eligible-approvers", {}),
-            ("post", f"{detail}:approve", {}),
-            ("post", f"{detail}:reject", {"reason": "Taken"}),
-            ("post", f"{detail}:reassign", {"assignee_user_id": str(self.colleague.pk)}),
+            ("post", f"{detail}:approve", {"level": 1}),
+            ("post", f"{detail}:reject", {"level": 1, "reason": "Taken"}),
+            (
+                "post",
+                f"{detail}:reassign",
+                {"level": 1, "assignee_user_id": str(self.colleague.pk)},
+            ),
         ):
             with self.subTest(method=method, path=path):
                 response = getattr(self.client, method)(path, body, format="json")

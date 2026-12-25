@@ -8982,6 +8982,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/DocumentApprove'
+        required: true
       security:
       - jwtAuth: []
       responses:
@@ -9134,8 +9135,9 @@ paths:
     post:
       operationId: generated_documents:bulk_approve_create
       description: |-
-        Each id is decided on its own and reports its own outcome, in the order sent. An id the
-        caller cannot see is `not_found`, as an unknown one is.
+        Each item is decided on its own and reports its own outcome, in the order sent. An id the
+        caller cannot see is `not_found`, as an unknown one is; a stale level is `refused` with the
+        code `conflict`. A repeated id keeps its first level.
       summary: Approve the current step of up to 100 documents
       tags:
       - generated-documents:bulk-approve
@@ -29580,26 +29582,47 @@ components:
     DocumentApprove:
       type: object
       properties:
+        level:
+          type: integer
+          minimum: 1
+          description: The step the user saw. A document that has moved to another
+            step is a 409.
         note:
           type: string
           default: ''
           maxLength: 500
+      required:
+      - level
     DocumentBulkApprove:
       type: object
       properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentBulkApproveItem'
+          maxItems: 100
+          minItems: 1
         note:
           type: string
           default: ''
           maxLength: 500
-        ids:
-          type: array
-          items:
-            type: string
-            format: uuid
-          maxItems: 100
-          minItems: 1
       required:
-      - ids
+      - items
+    DocumentBulkApproveItem:
+      type: object
+      description: One document to approve, with the step the user saw.
+      properties:
+        id:
+          type: string
+          format: uuid
+        level:
+          type: integer
+          minimum: 1
+          description: The step the user saw. A document that has moved to another
+            step is a 409.
+      required:
+      - id
+      - level
     DocumentBulkOutcome:
       type: object
       properties:
@@ -29641,6 +29664,11 @@ components:
     DocumentReassign:
       type: object
       properties:
+        level:
+          type: integer
+          minimum: 1
+          description: The step the user saw. A document that has moved to another
+            step is a 409.
         assignee_user_id:
           type: string
           format: uuid
@@ -29650,14 +29678,21 @@ components:
           maxLength: 500
       required:
       - assignee_user_id
+      - level
     DocumentReject:
       type: object
       properties:
+        level:
+          type: integer
+          minimum: 1
+          description: The step the user saw. A document that has moved to another
+            step is a 409.
         reason:
           type: string
           description: Shown to whoever asked for the document. A rejection is final.
           maxLength: 500
       required:
+      - level
       - reason
     DocumentTemplate:
       type: object

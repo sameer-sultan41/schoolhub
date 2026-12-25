@@ -269,6 +269,7 @@ class GeneratedDocumentViewSet(
             change = approval_services.decide(
                 document,
                 actor_id=request.user.pk,
+                level=body.validated_data["level"],
                 approve=True,
                 note=body.validated_data["note"],
                 directory=self._directory,
@@ -289,6 +290,7 @@ class GeneratedDocumentViewSet(
             change = approval_services.decide(
                 document,
                 actor_id=request.user.pk,
+                level=body.validated_data["level"],
                 approve=False,
                 note=body.validated_data["reason"],
                 directory=self._directory,
@@ -307,14 +309,19 @@ class GeneratedDocumentViewSet(
         },
     )
     def bulk_approve(self, request: Request) -> Response:
-        """Each id is decided on its own and reports its own outcome, in the order sent. An id the
-        caller cannot see is `not_found`, as an unknown one is."""
+        """Each item is decided on its own and reports its own outcome, in the order sent. An id the
+        caller cannot see is `not_found`, as an unknown one is; a stale level is `refused` with the
+        code `conflict`. A repeated id keeps its first level."""
         body = DocumentBulkApproveSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        ids = list(dict.fromkeys(body.validated_data["ids"]))
+        levels: dict[uuid.UUID, int] = {}
+        for item in body.validated_data["items"]:
+            levels.setdefault(item["id"], item["level"])
+        ids = list(levels)
         outcomes = approval_services.bulk_approve(
             self._to_decide(ids),
             actor_id=request.user.pk,
+            levels=levels,
             note=body.validated_data["note"],
             on_approved=lambda change: self._record_decision("approve", change),
             directory=self._directory,
