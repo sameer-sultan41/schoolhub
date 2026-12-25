@@ -521,7 +521,8 @@
       "inactiveCampus": "{name} (inactive)",
       "fields": {
         "class": "Class",
-        "capacity": "Capacity"
+        "capacity": "Capacity",
+        "classTeacher": "Class teacher"
       },
       "actions": {
         "create": "Add section"
@@ -531,7 +532,10 @@
         "editTitle": "Edit this section",
         "description": "A section name is unique within its class at one campus. Only active classes and campuses are offered.",
         "namePlaceholder": "e.g. A",
-        "capacityHint": "The most students it takes. Leave blank for no limit."
+        "capacityHint": "The most students it takes. Leave blank for no limit.",
+        "classTeacherHint": "Marks this section's attendance and sees its students. Only active teaching staff are offered.",
+        "noTeacher": "No class teacher",
+        "formerTeacher": "Current class teacher (no longer active teaching staff)"
       }
     },
     "subjects": {

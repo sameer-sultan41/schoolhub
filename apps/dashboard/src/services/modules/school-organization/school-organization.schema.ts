@@ -163,6 +163,8 @@ export function createSectionFormSchema(messages: StructureFormMessages) {
     campus_id: z.string().min(1, messages.required),
     name: requiredText(SECTION_NAME_MAX, messages),
     capacity: z.union([z.literal(""), wholeNumber(messages)]),
+    /** A staff id, or blank for none. */
+    class_teacher_staff_id: z.string(),
     is_active: z.boolean(),
   });
 }

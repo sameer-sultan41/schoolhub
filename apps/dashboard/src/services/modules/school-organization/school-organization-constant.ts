@@ -184,8 +184,11 @@ export const SECTION_ERROR_FIELDS = [
   "campus_id",
   "name",
   "capacity",
+  "class_teacher_staff_id",
   "is_active",
 ] as const;
+/** The class teacher select's value for "none" (`emptyOption`), stored as `""`. */
+export const NO_CLASS_TEACHER = "none";
 
 // --- Subjects (`Subject`) ------------------------------------------------------------------
 

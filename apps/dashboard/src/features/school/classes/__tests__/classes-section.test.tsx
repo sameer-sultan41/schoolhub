@@ -9,6 +9,7 @@ import {
   sectionRecord,
   structurePage,
 } from "@/services/modules/school-organization/__tests__/structure-fixtures";
+import { staffDirectoryRecord } from "@/services/modules/staff/__tests__/staff-fixtures";
 import { CAMPUS_ID, CLASS_ID } from "@/test-fixtures/academics";
 import { buildUser, renderWithProviders, setUrl } from "@/test-utils";
 
@@ -28,6 +29,7 @@ jest.mock("@/services", () => ({
   Services: {
     auth: { fetchCurrentUser: jest.fn() },
     dashboard: { fetchCampuses: jest.fn() },
+    staff: { fetchTeachingStaffOptions: jest.fn() },
     schoolOrganization: {
       fetchClasses: jest.fn(),
       fetchClassPage: jest.fn(),
@@ -75,6 +77,8 @@ const retired = classRecord({
 /** What `ClassSerializer.validate_level` answers for a level another live class holds. */
 const LEVEL_TAKEN = "Level 1 is already used by class 'Grade 1'.";
 
+const TEACHER_ID = "4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f";
+const FORMER_TEACHER_ID = "5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f8a";
 const OLD_CAMPUS_ID = "3b4c5d6e-7f8a-4b9c-8d0e-1f2a3b4c5d6e";
 
 /** `services.assert_deletable`'s 422, naming the relations that still point at the row. */
@@ -102,6 +106,15 @@ describe("classes section", () => {
     mockFetchCurrentUser.mockReset().mockResolvedValue(buildUser(STRUCTURE_KEYS));
     mockFetchCampuses.mockReset().mockResolvedValue([{ id: CAMPUS_ID, name: "Main Campus" }]);
     so.fetchClassPage.mockReset().mockResolvedValue(structurePage([grade1, grade10, retired]));
+    (
+      Services.staff.fetchTeachingStaffOptions as jest.MockedFunction<
+        typeof Services.staff.fetchTeachingStaffOptions
+      >
+    )
+      .mockReset()
+      .mockResolvedValue([
+        staffDirectoryRecord({ id: TEACHER_ID, first_name: "Amna", last_name: "Raza" }),
+      ]);
     // The API's own `is_active` filter: a picker asks for the live classes only.
     so.fetchClasses
       .mockReset()
@@ -202,6 +215,32 @@ describe("classes section", () => {
       });
     });
     expect(mockFetchCampuses).toHaveBeenCalledWith({ isActive: true });
+  });
+
+  it("replaces a class teacher who has left with an active one", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([...STRUCTURE_KEYS, "staff.staff.view"]));
+    const section = sectionRecord({ class_teacher_staff_id: FORMER_TEACHER_ID });
+    so.fetchClassSections.mockResolvedValue([section]);
+    so.updateSection.mockResolvedValue(section);
+    const user = renderSection();
+
+    await user.click(await screen.findByRole("button", { name: "Show sections for Grade 1" }));
+    await user.click(await screen.findByRole("button", { name: "Edit A" }));
+    const dialog = await screen.findByRole("dialog");
+    const teacher = await within(dialog).findByRole("combobox", { name: "Class teacher" });
+    await waitFor(() => {
+      expect(teacher).toHaveTextContent("Current class teacher (no longer active teaching staff)");
+    });
+    await user.click(teacher);
+    await user.click(await screen.findByRole("option", { name: "Amna Raza" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(so.updateSection).toHaveBeenCalledWith(
+        section.id,
+        expect.objectContaining({ class_teacher_staff_id: TEACHER_ID }),
+      );
+    });
   });
 
   it("asks for a campus before sending a section", async () => {
