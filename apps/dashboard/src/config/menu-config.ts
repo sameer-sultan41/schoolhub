@@ -2,6 +2,7 @@ import {
   Bolt,
   BookOpen,
   Briefcase,
+  Bus,
   CalendarClock,
   ClipboardCheck,
   FileText,
@@ -37,6 +38,7 @@ import { HR_SECTIONS } from "@/features/hr/hr-sections";
 import { PLATFORM_SECTIONS } from "@/features/platform/platform-sections";
 import { SCHOOL_SECTIONS } from "@/features/school/school-sections";
 import { TIMETABLE_SECTIONS } from "@/features/timetable/timetable-sections";
+import { TRANSPORT_SECTIONS } from "@/features/transport/transport-sections";
 import { WEBSITE_SECTIONS } from "@/features/website/website-sections";
 
 import { Paths } from "./paths";
@@ -139,6 +141,13 @@ export const MENU_SIDEBAR: MenuConfig = [
     module: "fees",
     // Shared with the Fees tabs and landing, gated the same way.
     children: sectionMenuItems(FEES_SECTIONS),
+  },
+  {
+    title: "Transport",
+    icon: Bus,
+    module: "transport",
+    // Shared with the Transport tabs and landing; each child is gated on its own `.view` key.
+    children: sectionMenuItems(TRANSPORT_SECTIONS),
   },
   {
     title: "Website",

@@ -234,3 +234,21 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - One vehicle or driver may serve several routes, for consecutive runs.
   - Vehicle and crew ids resolve within what the caller may read.
 - **`uncovered_reasons`** on every route says why it cannot run today, such as `no_vehicle` or `driver_on_leave`. An inactive route has none.
+
+### Built (PR F: dashboard fleet)
+
+`apps/dashboard/src/features/transport/`, under a Transport menu group and tab bar. Each section shows only to a holder of its `.view` key. Rider counts and assignments come with a later PR.
+
+- **`/transport/vehicles`** lists the fleet with search, sort and filters (status, type, campus, insurance or fitness due) in the URL.
+  - An insurance or fitness date is marked "Expired" after it passes and "Due soon" in the 30 days before. A retired vehicle's dates are not marked.
+  - The form uploads the registration and insurance documents. Each downloads from the row through its own route, for a viewer too.
+  - Retire asks for a confirm. A retired vehicle has no Edit or Retire button.
+- **`/transport/drivers`** registers a staff member as a driver, conductor or attendant, and edits the record. The staff member cannot be changed afterwards; a record is made inactive, never deleted.
+- **`/transport/routes`** shows each route's vehicle, seats, driver and cover: "Covered", or one badge for each of its `uncovered_reasons`. An inactive route shows no cover.
+- **`/transport/routes/{id}`** shows one route with its stops.
+  - Stops are reordered by dragging (pointer or keyboard) or with the up and down buttons. Each move sends the whole order; a refused move puts the previous order back and says why.
+  - A stop's `warnings` show on its row after a save and never block one.
+  - "Allocate vehicle and crew" sends only the slots that changed, null for a cleared one. A refusal shows under the slot it names.
+  - Without `transport.route.update` there is no write control, and the list holds only the viewer's own routes.
+- **`/transport/settings`** sends only what changed. The approval rule is locked without `school.settings.update`.
+- **Refusals.** A 403 on a record shared by every campus, and a 409 for a duplicate, show the server's own sentence. The client cannot tell in advance: `/auth/me` does not say which campuses a role covers.
