@@ -144,7 +144,7 @@ describe("drivers section", () => {
       "Expiry",
       "Licence due or expired",
       "due",
-      { licenseExpiryLte: addIsoDays(today, EXPIRY_WARNING_DAYS) },
+      { status: "active", licenseExpiryLte: addIsoDays(today, EXPIRY_WARNING_DAYS) },
     ],
   ])("reads the staff again for the %s filter", async (label, option, param, sent) => {
     const user = await renderDrivers();
@@ -164,7 +164,7 @@ describe("drivers section", () => {
     await user.click(screen.getByRole("button", { name: "Register staff member" }));
     const dialog = await screen.findByRole("dialog", { name: "Register staff member" });
 
-    await user.click(within(dialog).getByRole("button", { name: "Choose staff member" }));
+    await user.click(within(dialog).getByRole("button", { name: "Staff member" }));
     await user.click(await screen.findByRole("button", { name: /^Aslam Khan/ }));
     await pick(user, "Role", "Attendant");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -189,7 +189,16 @@ describe("drivers section", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
-    expect(await within(dialog).findByText("Choose a staff member.")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        within(dialog).getByRole("button", { name: "Staff member" }),
+      ).toHaveAccessibleDescription("Choose a staff member.");
+    });
+    for (const label of ["Licence number", "Licence expires"]) {
+      expect(within(dialog).getByLabelText(label)).toHaveAccessibleDescription(
+        "A driver needs a licence number and an expiry date.",
+      );
+    }
     expect(createDriver).not.toHaveBeenCalled();
   });
 
@@ -198,9 +207,7 @@ describe("drivers section", () => {
     const user = await renderDrivers();
     await user.click(await screen.findByRole("button", { name: "Edit Aslam Khan" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit Aslam Khan" });
-    expect(
-      within(dialog).queryByRole("button", { name: "Choose staff member" }),
-    ).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "Staff member" })).not.toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("combobox", { name: "Status" }));
     await user.click(await screen.findByRole("option", { name: "Inactive" }));

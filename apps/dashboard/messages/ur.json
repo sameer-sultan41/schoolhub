@@ -6756,6 +6756,7 @@
       "campus": "کیمپس",
       "allCampuses": "تمام کیمپس",
       "campusHint": "تمام کیمپس کے مشترکہ ریکارڈ کو صرف وہی کردار بدل سکتا ہے جو ہر کیمپس پر لاگو ہو۔",
+      "campusesLoadError": "کیمپس لوڈ نہیں ہو سکے۔",
       "ownership": "ملکیت",
       "insuranceExpiry": "انشورنس کی میعاد",
       "fitnessExpiry": "فٹنس کی میعاد",

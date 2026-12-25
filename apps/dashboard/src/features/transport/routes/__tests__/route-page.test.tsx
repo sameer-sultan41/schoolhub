@@ -65,6 +65,9 @@ const shownOrder = () =>
     .getAllByRole("listitem")
     .map((row) => row.getAttribute("aria-label"));
 
+/** Blocked moves are `aria-disabled`, not `disabled`, so that they keep the keyboard focus. */
+const moveButton = (name: string) => screen.getByRole("button", { name: `Move ${name}` });
+
 describe("route page", () => {
   beforeEach(() => {
     stubTransport(URL_PATH, "transport.route.view", "transport.route.update");
@@ -118,7 +121,7 @@ describe("route page", () => {
     const user = await renderPage();
 
     expect(await screen.findByText("The stops couldn't be loaded.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(
       await screen.findByText("No stops yet. Add the first one to start."),
     ).toBeInTheDocument();
@@ -138,10 +141,11 @@ describe("route page", () => {
     });
     expect(await screen.findByText("Order saved.")).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Move Main Market down" })).toBeEnabled();
+      expect(moveButton("Main Market down")).toHaveAttribute("aria-disabled", "false");
     });
-    expect(screen.getByRole("button", { name: "Move Liberty up" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Move Firdous Market down" })).toBeDisabled();
+    expect(moveButton("Main Market down")).toHaveFocus();
+    expect(moveButton("Liberty up")).toHaveAttribute("aria-disabled", "true");
+    expect(moveButton("Firdous Market down")).toHaveAttribute("aria-disabled", "true");
   });
 
   it("shows the new order at once and holds every other change until it is saved", async () => {
@@ -158,7 +162,12 @@ describe("route page", () => {
     await waitFor(() => {
       expect(shownOrder()).toEqual(["Main Market", "Firdous Market", "Liberty"]);
     });
-    expect(screen.getByRole("button", { name: "Move Main Market down" })).toBeDisabled();
+    // `disabled` here would drop the focus in a browser.
+    expect(moveButton("Firdous Market up")).toHaveFocus();
+    expect(moveButton("Firdous Market up")).toBeEnabled();
+    expect(moveButton("Firdous Market up")).toHaveAttribute("aria-disabled", "true");
+    await user.click(moveButton("Main Market down"));
+    expect(reorderStops).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Edit Liberty" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Add stop" })).toBeDisabled();
     settle([first, third, second]);

@@ -13,7 +13,7 @@ import {
   vehicleRecord,
 } from "@/test-fixtures/transport";
 
-import { buildDriverInput, driverToFormValues } from "../drivers/drivers-helper";
+import { buildDriverInput, driverToFormValues, toDriverFilters } from "../drivers/drivers-helper";
 import { createDriverFormSchema } from "../drivers/drivers.schema";
 import { buildRouteStopInput, routeStopToFormValues } from "../route-stops/route-stops-helper";
 import { createRouteStopFormSchema } from "../route-stops/route-stops.schema";
@@ -203,6 +203,17 @@ describe("the transport request bodies", () => {
     expect(
       buildRouteInput({ ...routeToFormValues(routeRecord()), code: "", default_fee_amount: "" }),
     ).toMatchObject({ code: "", default_fee_amount: null });
+  });
+
+  it("reads only active records as due, unless a status was picked", () => {
+    const due = { status: "", role: "", campus: "", due: "licence" };
+
+    expect(toDriverFilters(due, "2026-12-25")).toMatchObject({
+      status: "active",
+      licenseExpiryLte: "2027-01-24",
+    });
+    expect(toDriverFilters({ ...due, status: "inactive" }, "2026-12-25").status).toBe("inactive");
+    expect(toDriverFilters({ ...due, due: "" }, "2026-12-25").status).toBeUndefined();
   });
 
   it("sends a vehicle's document only when it changed", () => {

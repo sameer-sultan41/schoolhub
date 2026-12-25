@@ -11,6 +11,10 @@ import { Alert } from "@schoolhub/ui";
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormSelectField } from "@/components/form-select-field";
 import { transportRefusal } from "@/features/transport/shared/refusal-message";
+import {
+  type SelectOption,
+  withCurrentOption,
+} from "@/features/transport/shared/with-current-option";
 import { DRIVER_KEYS, VEHICLE_KEYS } from "@/features/transport/transport-permissions";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
@@ -35,19 +39,7 @@ import {
 import { VEHICLES_OPTIONS_RESOURCE } from "@/services/modules/transport/vehicles/vehicles-constant";
 import { NO_PICK, TRANSPORT_QUERY_MODULE } from "@/services/shared/transport";
 
-interface Option {
-  id: string;
-  name: string;
-}
-
-/** `options`, plus what the slot holds now when it is no longer on offer (a vehicle in
- * maintenance, an inactive driver), so the select still says who or what it is. */
-function withCurrent(options: Option[], id: string | null, name: string | null): Option[] {
-  if (id === null || options.some((option) => option.id === id)) return options;
-  return [{ id, name: name ?? id }, ...options];
-}
-
-const personOption = (driver: DriverRecord): Option => ({
+const personOption = (driver: DriverRecord): SelectOption => ({
   id: driver.id,
   name: `${driver.staff_name} (${driver.employee_number})`,
 });
@@ -105,7 +97,7 @@ export function AllocateRouteDialog({ open, onOpenChange, route }: AllocateRoute
     describeError: transportRefusal,
   });
 
-  const vehicleOptions = withCurrent(
+  const vehicleOptions = withCurrentOption(
     (vehicles.data ?? []).map((vehicle) => ({
       id: vehicle.id,
       name: t("allocate.vehicleOption", {
@@ -116,14 +108,14 @@ export function AllocateRouteDialog({ open, onOpenChange, route }: AllocateRoute
     baseline.vehicle_id,
     baseline.vehicle_registration_no,
   );
-  const driverOptions = withCurrent(
+  const driverOptions = withCurrentOption(
     (people.data ?? [])
       .filter((person) => person.transport_role === TRANSPORT_ROLE_DRIVER)
       .map(personOption),
     baseline.driver_id,
     baseline.driver_name,
   );
-  const attendantOptions = withCurrent(
+  const attendantOptions = withCurrentOption(
     (people.data ?? []).map(personOption),
     baseline.attendant_id,
     baseline.attendant_name,

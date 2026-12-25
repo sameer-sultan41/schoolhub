@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { FormField, FormItem, FormLabel, FormMessage } from "@schoolhub/ui";
+import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@schoolhub/ui";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormSelectField } from "@/components/form-select-field";
@@ -101,7 +101,9 @@ export function DriverFormDialog({ open, onOpenChange, record }: DriverFormDialo
           render={({ field }) => (
             <FormItem>
               <FormLabel>{t("fields.staffName")}</FormLabel>
-              <StaffPicker value={field.value} onChange={field.onChange} />
+              <FormControl>
+                <StaffPicker value={field.value} onChange={field.onChange} />
+              </FormControl>
               <FormMessage />
             </FormItem>
           )}

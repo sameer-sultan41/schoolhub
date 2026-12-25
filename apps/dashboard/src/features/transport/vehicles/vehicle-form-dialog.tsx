@@ -130,7 +130,7 @@ export function VehicleFormDialog({ open, onOpenChange, record }: VehicleFormDia
           placeholder={t("fields.ownership")}
           options={VEHICLE_OWNERSHIPS.map((id) => ({ id, name: t(VEHICLE_OWNERSHIP_KEYS[id]) }))}
         />
-        <CampusField form={form} name="campus_id" />
+        <CampusField form={form} name="campus_id" savedCampusId={record?.campus_id} />
         <FormTextField
           form={form}
           name="insurance_expiry"

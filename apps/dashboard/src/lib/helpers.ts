@@ -182,10 +182,9 @@ export function isIsoDate(value: string): boolean {
 }
 
 /**
- * Today's date as `YYYY-MM-DD`, in UTC. The server runs on UTC (`TIME_ZONE`), so its "today"
- * (`timezone.localdate()`: the ceiling for an end date, the load summary's current window) is
- * the UTC date. The viewer's local date, east of UTC, is ahead of it for part of every day and
- * would be refused as "in the future".
+ * Today's date as `YYYY-MM-DD`, in UTC: an approximation. The server's "today" is the school's
+ * local date (`Tenant.local_date()`, L158), and the dashboard has no school timezone to work it
+ * out from, so for a school ahead of UTC this is a day behind for the first hours of its day.
  */
 export function todayIsoDate(): string {
   return new Date().toISOString().slice(0, ISO_DATE_LENGTH);

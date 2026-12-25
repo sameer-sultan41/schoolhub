@@ -116,7 +116,7 @@ export function RouteFormDialog({ open, onOpenChange, record }: RouteFormDialogP
             name: t(ACTIVE_STATUS_KEYS[id]),
           }))}
         />
-        <CampusField form={form} name="campus_id" />
+        <CampusField form={form} name="campus_id" savedCampusId={record?.campus_id} />
         <FormTextField
           form={form}
           name="default_fee_amount"

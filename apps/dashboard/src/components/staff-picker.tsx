@@ -18,6 +18,10 @@ export interface StaffPickerProps {
   /** The staff id, or `""` for none. */
   value: string;
   onChange: (staffId: string) => void;
+  /** Set by a surrounding `FormControl` (`Slot`): ties the field's label and error to the trigger. */
+  id?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
 }
 
 const fullName = (staff: { first_name: string; last_name: string }) =>
@@ -27,7 +31,13 @@ const fullName = (staff: { first_name: string; last_name: string }) =>
  * One staff member, searched through the staff list (`?search=`). The caller holds only the id, so
  * a page opened from a link reads the name from the staff record.
  */
-export function StaffPicker({ value, onChange }: StaffPickerProps) {
+export function StaffPicker({
+  value,
+  onChange,
+  id,
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
+}: StaffPickerProps) {
   const t = useTranslations("common.staffPicker");
   const tErrors = useTranslations("errors");
   const [open, setOpen] = useState(false);
@@ -57,6 +67,9 @@ export function StaffPicker({ value, onChange }: StaffPickerProps) {
 
   return (
     <PickerPopover
+      id={id}
+      aria-describedby={ariaDescribedBy}
+      aria-invalid={ariaInvalid}
       triggerLabel={t("choose")}
       open={open}
       onOpenChange={setOpen}

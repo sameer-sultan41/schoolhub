@@ -18,6 +18,7 @@ import {
   refusal,
   renderTransport,
   SHARED_RECORD_REFUSAL,
+  stubInactiveCampuses,
   stubTransport,
 } from "../../__tests__/transport-test-support";
 import { VehiclesSection } from "../vehicles-section";
@@ -90,7 +91,7 @@ describe("vehicles section", () => {
     const user = await renderVehicles();
 
     expect(await screen.findByText(message)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("LEB-1234")).toBeInTheDocument();
   });
 
@@ -184,6 +185,32 @@ describe("vehicles section", () => {
       });
     });
     expect(toast.success).toHaveBeenCalledWith("Vehicle saved.");
+  });
+
+  it("offers the active campuses and the vehicle's own, though that one is inactive", async () => {
+    stubInactiveCampuses();
+    const user = await renderVehicles();
+    await user.click(await screen.findByRole("button", { name: "Edit LEB-1234" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit vehicle" });
+    const campus = within(dialog).getByRole("combobox", { name: "Campus" });
+    await waitFor(() => {
+      expect(campus).toHaveTextContent("Main campus");
+    });
+
+    await user.click(campus);
+
+    expect(await screen.findByRole("option", { name: "North campus" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Main campus" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Closed campus" })).not.toBeInTheDocument();
+  });
+
+  it("says in the vehicle form when the campuses cannot be loaded", async () => {
+    mocked(Services.dashboard.fetchCampuses).mockRejectedValue(new Error("down"));
+    const user = await renderVehicles();
+    await user.click(await screen.findByRole("button", { name: "Edit LEB-1234" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit vehicle" });
+
+    expect(await within(dialog).findByText("The campuses couldn't be loaded.")).toBeInTheDocument();
   });
 
   it("refuses an empty vehicle without calling the API", async () => {

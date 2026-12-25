@@ -15,6 +15,7 @@ import {
   notFound,
   renderTransport,
   SHARED_RECORD_REFUSAL,
+  stubInactiveCampuses,
   stubTransport,
 } from "../../__tests__/transport-test-support";
 import { RoutesSection } from "../routes-section";
@@ -190,6 +191,32 @@ describe("routes section", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     expect(await within(dialog).findByText(message)).toBeInTheDocument();
+  });
+
+  it("offers the active campuses and the route's own, though that one is inactive", async () => {
+    stubInactiveCampuses();
+    const user = await renderRoutes();
+    await user.click(await screen.findByRole("button", { name: "Edit Gulberg" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit route" });
+    const campus = within(dialog).getByRole("combobox", { name: "Campus" });
+    await waitFor(() => {
+      expect(campus).toHaveTextContent("Main campus");
+    });
+
+    await user.click(campus);
+
+    expect(await screen.findByRole("option", { name: "North campus" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Main campus" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Closed campus" })).not.toBeInTheDocument();
+  });
+
+  it("says in the route form when the campuses cannot be loaded", async () => {
+    mocked(Services.dashboard.fetchCampuses).mockRejectedValue(new Error("down"));
+    const user = await renderRoutes();
+    await user.click(await screen.findByRole("button", { name: "Edit Gulberg" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit route" });
+
+    expect(await within(dialog).findByText("The campuses couldn't be loaded.")).toBeInTheDocument();
   });
 
   it("deletes a route only after a confirm, and explains a refusal there", async () => {

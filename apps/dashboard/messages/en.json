@@ -6756,6 +6756,7 @@
       "campus": "Campus",
       "allCampuses": "All campuses",
       "campusHint": "Only a role covering every campus can change a record shared by all of them.",
+      "campusesLoadError": "The campuses couldn't be loaded.",
       "ownership": "Ownership",
       "insuranceExpiry": "Insurance expires",
       "fitnessExpiry": "Fitness expires",

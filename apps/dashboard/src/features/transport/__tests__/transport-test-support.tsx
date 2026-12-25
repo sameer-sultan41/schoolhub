@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 
 import { ApiError, Services } from "@/services";
 import { mocked } from "@/test-fixtures/list-screen";
-import { CAMPUS_ID } from "@/test-fixtures/transport";
+import { ACTIVE_CAMPUS_ID, CAMPUS_ID, CLOSED_CAMPUS_ID } from "@/test-fixtures/transport";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
 import { buildUser, renderWithProviders, setUrl } from "@/test-utils";
 
@@ -52,6 +52,19 @@ export function stubTransport(url: string, ...keys: PermissionKey[]) {
   mocked(Services.dashboard.fetchCampuses).mockResolvedValue([
     { id: CAMPUS_ID, name: "Main campus" },
   ]);
+}
+
+/** Three campuses of which only "North campus" is active: "Main campus", the fixtures' own, and
+ * "Closed campus" are not. */
+export function stubInactiveCampuses() {
+  const active = [{ id: ACTIVE_CAMPUS_ID, name: "North campus" }];
+  const inactive = [
+    { id: CAMPUS_ID, name: "Main campus" },
+    { id: CLOSED_CAMPUS_ID, name: "Closed campus" },
+  ];
+  mocked(Services.dashboard.fetchCampuses).mockImplementation((params) =>
+    Promise.resolve(params?.isActive ? active : [...active, ...inactive]),
+  );
 }
 
 /** Renders `ui` and waits for the signed-in user, so an absent control is not just early. */

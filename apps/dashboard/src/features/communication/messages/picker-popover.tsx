@@ -30,6 +30,10 @@ export interface PickerPopoverProps {
   closeOnPick: boolean;
   /** Shown above the trigger: what is already chosen. */
   children?: ReactNode;
+  /** Set by a surrounding `FormControl` (`Slot`): ties the field's label and error to the trigger. */
+  id?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
 }
 
 /**
@@ -50,6 +54,9 @@ export function PickerPopover({
   onPick,
   closeOnPick,
   children,
+  id,
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
 }: PickerPopoverProps) {
   const t = useTranslations("communication.messages.picker");
 
@@ -58,7 +65,14 @@ export function PickerPopover({
       {children}
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger asChild>
-          <Button type="button" variant="outline" className="w-full justify-start">
+          <Button
+            id={id}
+            aria-describedby={ariaDescribedBy}
+            aria-invalid={ariaInvalid}
+            type="button"
+            variant="outline"
+            className="w-full justify-start"
+          >
             {triggerLabel}
           </Button>
         </PopoverTrigger>

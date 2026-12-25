@@ -26,16 +26,20 @@ export function toDriversQueryParams(query: DriversQuery): QueryParams {
   return params as QueryParams;
 }
 
-/** The URL's filter values as the query's. "Due" means expired or due soon on `today`. */
+/** The URL's filter values as the query's. "Due" means expired or due soon on `today`, and only an
+ * active record's licence can be due (as its badge says) unless a status was picked. */
 export function toDriverFilters(
   filters: { status: string; role: string; campus: string; due: string },
   today: string,
 ) {
+  const isDue = filters.due !== "";
   return {
-    status: enumFilter(TRANSPORT_ACTIVE_STATUSES, filters.status),
+    status:
+      enumFilter(TRANSPORT_ACTIVE_STATUSES, filters.status) ??
+      (isDue ? TRANSPORT_STATUS_ACTIVE : undefined),
     transportRole: enumFilter(TRANSPORT_ROLES, filters.role),
     campusId: filters.campus || undefined,
-    licenseExpiryLte: filters.due === "" ? undefined : expiryWarningLimit(today),
+    licenseExpiryLte: isDue ? expiryWarningLimit(today) : undefined,
   };
 }
 

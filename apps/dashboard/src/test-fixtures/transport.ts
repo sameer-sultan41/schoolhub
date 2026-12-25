@@ -9,6 +9,8 @@ import type {
 /** Transport records as the API returns them; a test overrides what it is about. */
 
 export const CAMPUS_ID = "aaaaaaaa-0000-4000-8000-000000000001";
+export const ACTIVE_CAMPUS_ID = "aaaaaaaa-0000-4000-8000-000000000002";
+export const CLOSED_CAMPUS_ID = "aaaaaaaa-0000-4000-8000-000000000003";
 export const VEHICLE_ID = "bbbbbbbb-0000-4000-8000-000000000001";
 export const OTHER_VEHICLE_ID = "bbbbbbbb-0000-4000-8000-000000000002";
 export const DRIVER_ID = "cccccccc-0000-4000-8000-000000000001";

@@ -1,9 +1,9 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { useLocale, useTranslations } from "next-intl";
-import { Badge, Button } from "@schoolhub/ui";
+import { Badge, Button, cn } from "@schoolhub/ui";
 import { ArrowDown, ArrowUp, GripVertical, Pencil, Trash2, TriangleAlert } from "lucide-react";
 
 import { STOP_WARNING_KEYS } from "@/features/transport/shared/transport-labels";
@@ -27,6 +27,36 @@ export interface RouteStopRowProps {
   onMove: (from: number, to: number) => void;
   onEdit: () => void;
   onRemove: () => void;
+}
+
+/** `aria-disabled`, not `disabled`: the browser drops focus from a button that becomes disabled,
+ * and a move blocks the button that made it. */
+const ARIA_DISABLED_CLASS = "aria-disabled:cursor-not-allowed aria-disabled:opacity-60";
+
+interface MoveButtonProps {
+  label: string;
+  isBlocked: boolean;
+  onMove: () => void;
+  children: ReactNode;
+}
+
+function MoveButton({ label, isBlocked, onMove, children }: MoveButtonProps) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      mode="icon"
+      size="sm"
+      className={ARIA_DISABLED_CLASS}
+      aria-label={label}
+      aria-disabled={isBlocked}
+      onClick={() => {
+        if (!isBlocked) onMove();
+      }}
+    >
+      {children}
+    </Button>
+  );
 }
 
 /** One stop: its place, name, times and fee, a warning for a time out of order, and (for an
@@ -67,8 +97,7 @@ export function RouteStopRow({
           variant="ghost"
           mode="icon"
           size="sm"
-          className="cursor-grab touch-none"
-          disabled={moveDisabled}
+          className={cn("cursor-grab touch-none", ARIA_DISABLED_CLASS)}
           {...attributes}
           {...listeners}
           aria-label={t("stops.dragHandle", { name })}
@@ -77,7 +106,7 @@ export function RouteStopRow({
         </Button>
       )}
       <span className="w-6 text-sm text-muted-foreground">{index + 1}</span>
-      <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+      <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1 text-sm">
         <span className="font-medium text-foreground">{name}</span>
         <span className="text-xs text-muted-foreground">
           {t("stops.times", {
@@ -90,7 +119,12 @@ export function RouteStopRow({
         {stop.warnings.length > 0 && (
           <span className="flex flex-wrap gap-1">
             {stop.warnings.map((warning) => (
-              <Badge key={warning} variant="warning" appearance="light">
+              <Badge
+                key={warning}
+                variant="warning"
+                appearance="light"
+                className="h-auto py-0.5 text-start whitespace-normal"
+              >
                 <TriangleAlert aria-hidden="true" />
                 {enumLabel(t, STOP_WARNING_KEYS, warning)}
               </Badge>
@@ -99,33 +133,25 @@ export function RouteStopRow({
         )}
       </div>
       {canUpdate && (
-        <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            mode="icon"
-            size="sm"
-            aria-label={t("stops.moveUp", { name })}
-            disabled={moveDisabled || index === 0}
-            onClick={() => {
+        <div className="ms-auto flex items-center gap-1">
+          <MoveButton
+            label={t("stops.moveUp", { name })}
+            isBlocked={moveDisabled || index === 0}
+            onMove={() => {
               onMove(index, index - 1);
             }}
           >
             <ArrowUp aria-hidden="true" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            mode="icon"
-            size="sm"
-            aria-label={t("stops.moveDown", { name })}
-            disabled={moveDisabled || index === count - 1}
-            onClick={() => {
+          </MoveButton>
+          <MoveButton
+            label={t("stops.moveDown", { name })}
+            isBlocked={moveDisabled || index === count - 1}
+            onMove={() => {
               onMove(index, index + 1);
             }}
           >
             <ArrowDown aria-hidden="true" />
-          </Button>
+          </MoveButton>
           <Button
             type="button"
             variant="ghost"
