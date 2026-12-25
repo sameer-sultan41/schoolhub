@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 from decimal import Decimal
+from unittest import mock
 
 from apps.fees_finance import services
 from apps.fees_finance.models import (
@@ -263,6 +264,18 @@ class InvoiceChargesTests(ChargeTestCase):
         self.assertEqual(first.json()["data"]["id"], second.json()["data"]["id"])
         with tenant_context(self.tenant.id):
             self.assertEqual(FeeInvoice.objects.count(), 1)
+
+    def test_the_family_is_notified_once_the_invoice_is_saved(self) -> None:
+        with (
+            mock.patch("apps.fees_finance.views.notify_invoice_issued.delay") as notify,
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            self.bill_now()
+            notify.assert_not_called()
+
+        notify.assert_called_once_with(
+            tenant_id=str(self.tenant.pk), invoice_id=str(self.invoice().pk)
+        )
 
     def test_the_idempotency_key_is_required(self) -> None:
         response = self.bill_now(key=None)

@@ -749,30 +749,25 @@ class MonthHelperTests(SimpleTestCase):
 
 
 class ChargeQueryCountTests(ChargeTestCase):
-    def test_riders_do_not_add_reads_per_student(self) -> None:
-        """Tripling the cohort must not raise the cost of one invoice."""
-        self.rides.add(*self.students[1:])
-        small, _, _ = self.active_structure(name="Small")
-        with CaptureQueriesContext(connection) as three:
-            self.generate(small, SEP)
+    def test_a_run_reads_and_marks_its_charges_in_two_queries(self) -> None:
+        """One locked read and one update, however many riders the run bills."""
+        structure, _, _ = self.active_structure()
         with tenant_context(self.tenant.id):
-            for _ in range(6):
-                student = StudentFactory(tenant=self.tenant, campus=self.campus)
-                StudentEnrollmentFactory(
-                    tenant=self.tenant,
-                    student=student,
-                    academic_session=self.session,
-                    school_class=self.school_class,
-                    section=self.section,
-                    enrollment_date=SESSION_START,
-                )
-                self.rides.add(student)
-        large, _, _ = self.active_structure(name="Large")
-        with CaptureQueriesContext(connection) as nine:
-            self.generate(large, OCT)
+            raised = [
+                raise_charge(self, student=student, fee_head=self.transport_head).pk
+                for student in self.students
+            ]
+        isolate_charge_sources(self)
+        register_charge_source(lambda run: raised)
 
-        self.assertEqual(len(self.charge_lines()), 12)
-        self.assertLessEqual(len(nine) / 9, len(three) / 3)
+        with CaptureQueriesContext(connection) as queries:
+            self.generate(structure)
+
+        self.assertEqual(len(self.charge_lines()), 3)
+        touching = [
+            query["sql"] for query in queries if '"student_charges"' in query["sql"].split("SET")[0]
+        ]
+        self.assertEqual(len(touching), 2, touching)
 
 
 class SimultaneousRunTests(BlockingMixin, TransactionTestCase):
