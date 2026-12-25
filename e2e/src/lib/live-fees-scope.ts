@@ -29,16 +29,6 @@ async function newSession(admin: ApiClient): Promise<SessionWindow> {
   return { id: created.id, start_date: payload.start_date };
 }
 
-/** The seeded current session, for what a screen shows only while it is current. */
-export async function currentSession(admin: ApiClient): Promise<SessionWindow> {
-  const listed = await admin.get<SessionWindow[]>("/academic-sessions", {
-    query: { is_current: "true" },
-  });
-  const [session] = listed.data;
-  if (!session) throw new Error("no current session — run manage.py seed_e2e_data");
-  return session;
-}
-
 /** A run-unique class, section and one enrolled student: the only scope a structure built here
  * covers, so a run bills exactly that student. The session is run-unique too, unless given. */
 export async function enrolledStudentScope(admin: ApiClient, inSession?: SessionWindow) {

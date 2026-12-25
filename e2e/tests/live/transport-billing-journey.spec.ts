@@ -3,7 +3,6 @@ import { expect, test } from "@/fixtures";
 import { accountantSession } from "@/lib/live-fees";
 import {
   activeStructure,
-  currentSession,
   enrolledStudentScope,
   generate,
   type LiveInvoice,
@@ -11,6 +10,7 @@ import {
 } from "@/lib/live-fees-scope";
 import { linkSeededGuardian } from "@/lib/live-guardian";
 import { awaitJobResult, LIVE_JOB_TIMEOUT_MS } from "@/lib/live-jobs";
+import { baselineSession } from "@/lib/live-sessions";
 import {
   E2E_BASELINE_SESSION_NAME,
   E2E_DRIVER_NAME,
@@ -32,7 +32,7 @@ import {
  * proves: that the form's body is one the server accepts under the manager's real keys, that the
  * ride it stores is the one the invoice run prices, and that the family reads both back.
  *
- * The student is enrolled in the seeded current session, because the portal shows only rides that
+ * The student is enrolled in the seeded baseline session, because the portal shows only rides that
  * are not over; campus, class and section are run-unique, so the run bills this student alone. It
  * bills next month: the ride starts today, so next month is ridden in full and costs the stop's
  * whole price whatever the day.
@@ -70,7 +70,7 @@ test.describe("transport billing (real API, manager and guardian)", () => {
     const monthlyFee = Number(E2E_TRANSPORT_FEE).toLocaleString("en-US", {
       minimumFractionDigits: 2,
     });
-    const scope = await enrolledStudentScope(liveApiClient, await currentSession(liveApiClient));
+    const scope = await enrolledStudentScope(liveApiClient, await baselineSession(liveApiClient));
     await linkSeededGuardian(liveApiClient, scope.studentId);
 
     await test.step("the manager assigns the student to a route", async () => {
