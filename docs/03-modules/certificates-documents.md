@@ -3,7 +3,7 @@
 > **Agent Context** — Load this block first.
 > **Summary:** Template-driven generation, approval, issuance, and verification of official school documents — student certificates (bonafide, transfer, character), staff letters, and other merge-field documents rendered to PDF (WeasyPrint). Used by school admins, principals (approval), HR, and class teachers; students/guardians can request certificates. Business value: replaces manual letter-typing with an auditable digital registry of every document the school has ever issued.
 > **Co-load with:** `../02-architecture/auth-and-rbac.md` · `../05-database/entities/documents.md` · `../02-architecture/api-architecture.md`
-> **Owns entities:** `document_templates`, `generated_documents`, `issued_certificates`
+> **Owns entities:** `document_templates`, `generated_documents`, `certificate_approvals`, `issued_certificates`, `certificate_verification_routes`
 > **Depends on modules:** student-management, staff-management, examinations, communication
 
 ## 1. Purpose
@@ -33,27 +33,33 @@ Not every document this module renders is an official, approval-gated certificat
 
 ## 4. Permissions
 
-Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/auth-and-rbac.md). Permission keys use `<module>.<resource>.<action>`. Module-specific verbs declared here: `generate`, `issue`, `revoke`, `request`.
+Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/auth-and-rbac.md). Permission keys use `<module>.<resource>.<action>`. Module-specific verbs declared here: `generate`, `issue`, `revoke`, `request`, `reassign`.
 
 | Permission key | Description | Default roles |
 | -------------- | ----------- | ------------- |
-| `certificates.template.view` | View document templates | `school_admin`, `hr_staff`, `principal`, `class_teacher` |
+| `certificates.template.view` | View document templates | `school_admin`, `hr_staff`, `principal`, `class_teacher`, `it_admin` |
 | `certificates.template.create` | Create templates | `school_admin`, `it_admin` |
-| `certificates.template.update` | Edit templates (creates a new version) | `school_admin`, `it_admin` |
-| `certificates.template.delete` | Deactivate templates (soft delete) | `school_admin` |
+| `certificates.template.update` | Edit a draft, activate it, start a new version | `school_admin`, `it_admin` |
+| `certificates.template.delete` | Deactivate templates (the row stays, because issued documents point at it) | `school_admin` |
 | `certificates.document.generate` | Render a document draft from a template | `school_admin`, `hr_staff`, `class_teacher` |
 | `certificates.document.view` | View generated documents (record-level scope applies) | `school_admin`, `hr_staff`, `principal`, `class_teacher` |
+| `certificates.document.reassign` | Reassign or skip a stuck approval step | `school_admin` |
 | `certificates.certificate.request` | Request a certificate (scope `own`) | `student`, `guardian` |
 | `certificates.certificate.approve` | Approve/reject pending issuance | `principal`, `school_admin` |
 | `certificates.certificate.issue` | Issue an approved certificate (assign serial) | `school_admin` |
 | `certificates.certificate.revoke` | Revoke an issued certificate | `principal`, `school_admin` |
 | `certificates.certificate.export` | Export the issuance register | `school_admin`, `principal` |
+| `certificates.revocation.view` | See who revoked a certificate and why; the reason can be sensitive, so `document.view` does not show it | `school_owner`, `principal`, `school_admin` |
+
+`/certificate-settings` uses the school-settings keys: `school.settings.view` to read and `school.settings.update` to change.
+
+`GET /document-templates/approver-roles` takes any key that can save a chain: `certificates.template.create`, `certificates.template.update` or `school.settings.update`.
 
 Approvers cannot approve documents they generated (segregation of duties, RBAC §2.4).
 
 ## 5. Main Features
 
-1. **Document template management** — tenant-scoped, versioned HTML templates with declared merge fields, per-category (student certificate, staff letter, custom), with school branding (logo, header/footer, signatory block) pulled from tenant settings.
+1. **Document template management** — tenant-scoped, versioned HTML templates, cleaned on save ([ADR-0049](../decisions/0049-school-written-templates-are-untrusted-html.md)), with declared merge fields, per-category (student certificate, staff letter, custom), with school branding (logo, header/footer, signatory block) pulled from tenant settings.
 2. **Merge-field document generation** — pick template + subject (student/staff); the system resolves merge fields from live records, shows a preview, and renders a PDF via WeasyPrint ([`tech-stack.md`](../02-architecture/tech-stack.md) §2).
 3. **Issuance approval workflow** — configurable approval gate (default: principal) before a certificate becomes official; approval chain configurable per tenant per [`multi-tenancy.md`](../02-architecture/multi-tenancy.md) §5.
 4. **Certificate registry** — every issued certificate gets a tenant-unique serial number and an immutable registry entry with the rendered PDF snapshot.
@@ -63,10 +69,10 @@ Approvers cannot approve documents they generated (segregation of duties, RBAC �
 
 ## 6. Sub-features
 
-- **Templates:** merge-field catalog per subject type (e.g. `{{student.full_name}}`, `{{student.admission_no}}`, `{{session.name}}`, `{{tenant.name}}`); versioning (issued documents keep the version they were rendered with); preview with sample data; paper size/orientation; multiple language templates per tenant locale.
+- **Templates:** merge-field catalog per subject type (e.g. `{{student.full_name}}`, `{{student.admission_no}}`, `{{session.name}}`, `{{tenant.name}}`); free-text fields named `manual.<slug>`; six built-in starters to copy from; versioning (issued documents keep the version they were rendered with; one draft at a time per code and language); preview with sample data; paper size/orientation; multiple language templates per tenant locale.
 - **Generation:** single and bulk generation (e.g. bonafide for a whole section) via background job (api-architecture §2.7); merge-data snapshot stored so re-rendering is reproducible.
 - **Approval:** request queue with filters; reject with reason; auto-approval configurable for low-risk categories (bonafide) *(recommendation)*.
-- **Issuance:** serial number format configurable (`{prefix}/{session}/{seq}`); QR code embedding the verification URL; duplicate-copy issuance marked "DUPLICATE" and cross-referenced.
+- **Issuance:** serial number format configurable (tokens `{session}`, `{year}` and `{seq}`; blank means `{PREFIX}/{session}/{seq:05d}`, where the prefix is fixed per category); QR code embedding the verification URL; duplicate-copy issuance marked "DUPLICATE" and cross-referenced.
 - **Verification:** rate-limited public endpoint returning issue date, type, holder name (minimal PII), and validity status only.
 - **Revocation:** revoke with reason; verification page reflects revoked status; original PDF retained.
 - **Birthday cards:** template category `birthday_card` on `document_templates` — merge fields limited to name/photo/tenant branding; no approval, serial number, or verification code; tenant can opt out of the daily trigger entirely (§7.3, communication.md §12).
@@ -92,9 +98,11 @@ Steps: (1) requester (staff with `document.generate`, or student/guardian with `
 
 ### 7.2 Template lifecycle
 
-Draft → active → superseded (new version) → deactivated. Only `active` templates can generate; existing issued documents always reference their frozen version and file.
+Draft → active → superseded (new version) → deactivated. Only a draft can be edited. `:new-version` copies any other version into a draft, and `:activate` supersedes the active version of the same code and language in the same transaction. Only `active` templates can generate; existing issued documents always reference their frozen version and file.
 
 ### 7.3 System-triggered generation — birthday cards *(recommendation)*
+
+> **Deferred, not built.** The `birthday_card` category and the `delivered` status below are not in the schema yet ([`deferred-work.md`](../deferred-work.md)).
 
 Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job checks active students'/staff's date of birth, generates a card from the active `birthday_card` template for each match, and hands it to communication for delivery. `generated_documents` rows are still written (for the digital-records archive) with status going straight from `draft` to `delivered` — the `pending_approval`/`approved`/`rejected`/`issued` states never apply, and the row never enters `issued_certificates` ([`../05-database/entities/documents.md`](../05-database/entities/documents.md)). Tenants can disable the trigger via the tenant's own settings record (`tenant_settings.settings`, [`../05-database/entities/tenancy.md`](../05-database/entities/tenancy.md)) — a per-feature toggle, not the module-level flag in BR-11.
 
@@ -122,9 +130,17 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 
 ## 11. Validations
 
+- Template body: disallowed markup is removed on save, and tags nested more than 30 deep are refused. So is a table wider than 50 columns, spans included. A placeholder inside a tag is refused, and so is one that is not declared; the error names them. A declared field must be in the catalogue for the template's subject, or be a `manual.<slug>` field with a label.
+- Template category and subject must match: bonafide, transfer and character certificates are about a student, the staff letters about a staff member, `custom` about either or neither. Code, language, category and subject cannot change after creation.
+- `requires_approval = false` is accepted for bonafide only. `one_per_session` and `requestable_in_portal` are for student templates only, and `one_per_session` is always on for transfer certificates.
+- An approval chain has 1 to 5 steps. A `reports_to` step is accepted on staff templates only.
+- A template code and language can be created once; a change to it is a new version. The code can be used again when every version is out of use.
+- The languages of one code share a category, a subject and the one-per-session rule, so a second language cannot give a student a second certificate. It is checked when a template is created, against drafts and active versions, and again at activation, against active ones. To change the rule, take the other language out of use first.
+- A signature image belongs to a signatory with a fixed name, and must be the caller's own ready `certificates.signature` upload. A signatory filled with the approver's name has no stored signature.
 - Template merge fields must all resolve; unresolved required fields block generation with a field-level error.
 - Transfer certificate: student must have no outstanding fee dues (cross-module check against fees-finance) and enrollment status must be `withdrawn`/`transferred` per student-management *(dues check configurable per tenant)*.
-- One active (non-revoked) certificate per (student, type, session) for uniqueness-sensitive types like transfer certificates; duplicates must be issued as marked duplicate copies.
+- One active (non-revoked) certificate per (student, type, session) for uniqueness-sensitive types like transfer certificates. `custom` certificates are told apart by template code instead of type, so two custom templates can both be issued in one session, but two versions or languages of one cannot. Duplicates must be issued as marked duplicate copies.
+- Serial format: `{seq}` is required and can be padded to 12 digits at most. The longest serial it is expected to make must fit in 60 characters, counting a session as `2026-2027` and a sequence of 999,999. A session name can be longer than that, so issue checks the finished serial again.
 - Serial numbers are tenant-unique and gapless per sequence; verification codes globally unique and unguessable (≥ 128-bit random).
 - Approver ≠ generator; revocation requires a non-empty reason.
 
@@ -156,11 +172,13 @@ Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md). All AI outputs 
 
 ## 15. Database Entities
 
-Owned tables (full column specs in [`../05-database/entities/documents.md`](../05-database/entities/documents.md)); all tenant-scoped:
+Owned tables (full column specs in [`../05-database/entities/documents.md`](../05-database/entities/documents.md)); all tenant-scoped unless stated:
 
 - `document_templates` — versioned merge-field templates per category.
-- `generated_documents` — every rendered document with merge-data snapshot and workflow status; birthday cards land here with a `birthday_card` category and no approval workflow (§7.3).
+- `generated_documents` — every rendered document with merge-data snapshot and workflow status.
+- `certificate_approvals` — one row per step of a document's approval chain.
 - `issued_certificates` — the immutable issuance registry (serial, verification code, revocation state).
+- `certificate_verification_routes` — platform scope, no RLS: finds the school of a verification code before any tenant is bound.
 
 Referenced (not owned): `students`, `staff` ([`people.md`](../05-database/entities/people.md)), `files` ([`tenancy.md`](../05-database/entities/tenancy.md)).
 
@@ -168,11 +186,14 @@ Referenced (not owned): `students`, `staff` ([`people.md`](../05-database/entiti
 
 Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) (envelope, cursor pagination, filtering whitelists, colon-actions).
 
-- `GET/POST /api/v1/document-templates` · `GET/PATCH/DELETE /api/v1/document-templates/{id}` · `POST /api/v1/document-templates/{id}:preview`
+- `GET/POST /api/v1/document-templates` · `GET/PATCH/DELETE /api/v1/document-templates/{id}` (PATCH edits a draft; DELETE deactivates)
+- `POST /api/v1/document-templates/{id}:activate` · `POST /api/v1/document-templates/{id}:new-version` · `POST /api/v1/document-templates/{id}:preview` (a PDF with sample data; stored signatures print only for a holder of `certificates.template.update`)
+- `GET /api/v1/document-templates/approver-roles` · `GET /api/v1/certificate-merge-fields` · `GET /api/v1/document-template-starters`
 - `GET/POST /api/v1/generated-documents` (POST = generate; bulk generation returns `202` + job) · `GET /api/v1/generated-documents/{id}`
 - `POST /api/v1/generated-documents/{id}:submit-for-approval` · `POST /api/v1/generated-documents/{id}:approve` · `POST /api/v1/generated-documents/{id}:reject`
 - `GET /api/v1/issued-certificates` (filters: `type`, `student`, `staff`, `issued_at__gte`) · `POST /api/v1/generated-documents/{id}:issue` · `POST /api/v1/issued-certificates/{id}:revoke`
 - `GET /api/v1/public/certificates:verify?code=…` — unauthenticated, rate-limited, minimal-PII response.
+- `GET/PATCH /api/v1/certificate-settings` — the default approval chain and whether a transfer certificate needs clear dues ([`tenancy.md`](../05-database/entities/tenancy.md), `tenant_settings.certificates`)
 - Issuance and revocation accept `Idempotency-Key` (api-architecture §2.5).
 
 ## 17. Integration Requirements
@@ -199,3 +220,17 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - Birthday cards (§5, §7.3) are a **recommendation**, not client-confirmed: whether staff birthdays are included by default (vs. students only) and the default delivery channel need confirmation.
 - Digital signatures (cryptographic PDF signing) are proposed as a future enhancement, not initial scope *(recommendation)*.
 - Whether certificate requests may carry a configurable fee (invoiced via fees-finance) needs client confirmation.
+
+## 20. As built
+
+### Templates (PR A)
+
+- **Code:** `apps/api/apps/certificates_documents/`: `templates/` (endpoints, services, cleaning, starters), `merge/` (field catalogue and placeholders) and `rendering/` (page layout and images).
+- **Approver roles come from this module**, not from hr-leave's list, which is closed when the HR module is off.
+- **Activation checks the content again.** A role or a signature file may have gone since the last edit.
+- **Every page that is not an original says so.** A preview prints SAMPLE across the page, a draft DRAFT and a duplicate DUPLICATE. Previews and drafts have no serial number, and `document.date` shows today at the school. On an issued document it is the issue date.
+- **Language:** the template's, or the school's when blank. Arabic, Persian, Hebrew, Pashto, Sindhi and Urdu print right to left. The API image and the CI job install `fonts-noto-core` for the Arabic and Urdu fonts.
+- **A missing image prints as a blank space** and logs a warning; it does not stop the document.
+- **A preview shows a stored signature only to a holder of `certificates.template.update`.** Anyone else with the view key gets a "Signature on file" box in its place.
+- **Audited:** create, edit, activate, supersede and deactivate.
+- **Not built yet:** generation, approval, issue, revocation, the public check and the dashboard.

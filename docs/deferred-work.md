@@ -2824,7 +2824,7 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
   - **`copy_file` does not check the `storage_gb` quota.** It is server-side work during enrolment, as `create_ready_file` is; refusing it would block an enrolment on a storage limit.
 - **Admissions, what PRs B and C leave out** (plan `docs/superpowers/plans/2026-12-09-admissions.md`). Each item is written here by the PR that skips it, and deleted by the one that ships it.
   - **One phone region for every school.** `core/contacts/phones.py` normalises to E.164 with `settings.PHONE_DEFAULT_REGION` (`PK`), because tenants have no country field. A school outside Pakistan gets local numbers read as Pakistani. The follow-up is a per-tenant country, read by `normalize_phone`, before onboarding a school elsewhere.
-  - **Three more copies of the number-pattern helpers.** `core/tenancy/numbering.py` now holds the `{campus}`/`{year}`/`{seq:0Nd}` grammar, student admission numbers use it, and admissions' application numbers will. Staff employee numbers (`staff_management/staff/services/numbering.py`), fee numbers (`fees_finance/numbering.py`) and notice numbers (`communication/notices/numbering.py`) still carry their own copies; each moves to the shared helper in its own change, with its numbering tests unchanged.
+  - **Admissions still has its own number-pattern helper.** Admissions and certificates each extracted one. `core/tenancy/number_patterns.py` is the shared one ([ADR-0047](decisions/0047-shared-approval-chains-and-number-patterns.md)); students, staff, fees, notices and certificates use it. `core/tenancy/numbering.py` is left for `admissions/numbering.py` and `admissions/public/services.py`. Move those two over with their numbering tests unchanged, since live counters are stored under the series strings, then delete it.
   - **No applicant notice when an interview is cancelled.** §12 has no template for it, so `:cancel` (and the cancel a `:withdraw` makes) tells nobody; the interviewer and the applicant learn it from the dashboard or the school. The interview reminder (C5) did not add one: a template and trigger for it are the follow-up.
   - **An interviewer needs a portal login.** `schedule_interview` books only a staff member with an active user account (`staff.user_id`), so the interviewer can be told in-app. A school whose interviewers have no login cannot book them; the follow-up is an email-only interviewer through `staff.email`.
   - **A return's comment lives only on the audit entry.** `admission_decisions` has no column for it, so the drafter reads why a decision came back from the audit trail, and nobody is notified of a return (§12 has no trigger). A `return_comment` column and a drafter notice are the follow-up, with the dashboard's decision screens (PR F).
@@ -2949,3 +2949,24 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 ### Review follow-ups (PR #224, ADR-0051)
 
 - **Policy applicability options are one page of 100.** The leave-policy editor reads campuses, departments and designations with a single `MAX_PAGE_SIZE` page (`services/modules/dashboard/dashboard-service.ts`), so a stored id past the first 100 shows as "Not found (deleted, or not in the first 100)". Fetch every page, or switch these three lists to a searchable picker, when a school has more than 100 of any of them.
+
+## certificates-documents
+
+- **Birthday cards** ([`03-modules/certificates-documents.md`](03-modules/certificates-documents.md) §7.3).
+  The module doc marks them a recommendation, not a confirmed requirement. The `birthday_card`
+  template category and the `delivered` document status are left out of the tables, because
+  nothing would set them. Building the cards means adding both, with a migration, and settling
+  the open questions in that doc's §19 first.
+- **Certificate footer in the template's language.** The serial number, issue date and "Duplicate
+  of" labels print in English, and dates print as `2026-12-22`, in every language. Revisit when a
+  school issues certificates in Urdu or Arabic: the labels then need translations per language.
+- **Opening a stored signature image.** `certificates.signature` files are module-gated, so
+  `/files/{id}` refuses them, and this module has no download route of its own. The image shows
+  only in `:preview`, to a holder of `certificates.template.update`. Add a route when the template
+  editor needs a thumbnail.
+- **A limit on the pages of a rendered certificate.** Extreme `padding`, `line-height` or
+  `font-size` values can make a short body fill any number of pages
+  ([ADR-0049](decisions/0049-school-written-templates-are-untrusted-html.md)). A `:preview` is
+  stopped only by gunicorn's default 30-second worker timeout, which kills one of three workers.
+  Limit the CSS values on save, or render in a job with its own time limit. Do it before issue
+  renders in bulk, or when a preview timeout appears in the logs.

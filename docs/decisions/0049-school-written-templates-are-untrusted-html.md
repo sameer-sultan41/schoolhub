@@ -1,0 +1,83 @@
+# 0049. A certificate template is untrusted HTML: cleaned with nh3, filled by plain substitution, rendered without network access
+
+- **Status:** Accepted
+- **Date:** 2026-12-22
+- **Enforced by:** `certificates_documents/templates/tests/test_sanitise.py`, `merge/tests/test_placeholders.py`, `rendering/tests/test_layout.py` and `test_images.py`, `templates/tests/test_preview.py` (who sees a signature), and `templates/tests/test_endpoints.py` (nesting depth, and all six starters pass the same rules)
+
+## Context
+
+A school writes the body of its certificates as HTML, and the server turns it into a PDF with
+WeasyPrint. The writer is staff at one school, but the renderer runs inside the platform, and the
+result is an official document. A body could try to:
+
+- make the server load a URL or a local file while it renders;
+- run template code on the server;
+- cover the serial number, or imitate a verified footer;
+- exhaust the renderer's memory.
+
+A merge value is untrusted too: a student's name may contain markup.
+
+[ADR-0038](0038-website-content-blocks-and-schema-validated-sections.md) refused stored sanitised
+HTML for the public website, because sanitiser bypasses recur, and stores blocks instead. A
+certificate differs in three ways. Its output is a PDF, so a bypass has no visitor's browser to run
+in. Its layout (tables, alignment, borders, fonts)
+is the content, and a fixed set of blocks cannot express a school's existing letter. Its renderer
+loads `data:` URIs only.
+
+## Decision
+
+1. **The body is cleaned with nh3 against an allow-list** of tags, attributes and CSS properties
+   (`templates/sanitise.py`). Links, images, scripts, style elements and `id` attributes are
+   removed. No allowed CSS property can load a URL or position an element. A cell span above 50 is
+   dropped. A body whose tags nest more than 30 deep after cleaning is refused, because the PDF
+   renderer is recursive; formatted text in a list in a table cell is about 10 deep. A table wider
+   than 50 columns, spans included, is refused, because the renderer allocates every row at the
+   width of the widest one.
+2. **The body is cleaned when it is saved, and again when it is rendered.** The stored value is
+   what the author gets back, and a row written around the API still cannot place its own markup.
+3. **Placeholders are plain substitution.** `{{key}}` is replaced by the escaped value of a
+   declared key. There are no expressions, filters or attribute lookups. A placeholder inside a
+   tag is refused, because escaping for text is not enough there.
+4. **Only declared fields may be used**, from a fixed catalogue or named `manual.<slug>`. The
+   catalogue has no medical, religion or national-ID field.
+5. **The server owns the rest of the page:** header, signatories, footer and watermark. Every
+   value in them is escaped text, and every value used in CSS comes from a fixed map. The footer
+   is painted in the page margin, over the body.
+6. **Images reach the page as `data:` URIs only.** The server reads them by file id, checks the
+   school, the upload purpose and the ready state, and takes the image type from the bytes.
+7. **An issued document keeps its version.** Only a draft can be edited, so the text behind a
+   certificate cannot change after it is issued.
+8. **A stored signature image reaches only a caller who may edit templates.** It can be copied out
+   of a PDF, so a preview for a caller without `certificates.template.update` prints a labelled
+   placeholder of similar size. `document_html` takes `show_signatures` with no default, so each
+   new caller has to decide.
+
+## Alternatives considered
+
+- **Django templates for the body.** Rejected: a school could reach object attributes and template
+  tags, which is server-side template injection.
+- **Structured blocks, as in ADR-0038.** Rejected here: schools need their own letter layouts, and
+  the output never reaches a browser as HTML.
+- **Rely on the renderer's URL fetcher alone.** Rejected: it stops network access, but not a body
+  that covers the footer or a merge value that adds markup.
+- **bleach.** Rejected: it needs a second package to filter CSS. nh3, a binding to the Rust
+  `ammonia` library, filters CSS properties itself.
+- **Refuse a body with disallowed markup instead of cleaning it.** Rejected: text pasted from a
+  word processor always carries some, and the author would have to remove it by hand.
+
+## Consequences
+
+- An author may find a style missing after saving. The response returns the stored body, and
+  `:preview` shows the page.
+- Adding a CSS property to the allow-list needs a check that it cannot load a URL or move the body
+  over the footer.
+- nh3 filters CSS by property name, not by value. Extreme `line-height` or `font-size` values can
+  paint body text over the header or the signatories. They cannot cover the footer, which is
+  painted over the body.
+- Extreme `padding`, `line-height` or `font-size` values can also make a short body fill any number
+  of pages, so the cost of a render has no limit of its own. `:preview` renders in the request:
+  `apps/api/Dockerfile` starts gunicorn without `--timeout`, so its default of 30 seconds applies,
+  and the worker is killed and restarted. Until then the preview holds one of the three workers.
+  See [`deferred-work.md`](../deferred-work.md), "certificates-documents".
+- Tightening the allow-list changes how an existing version renders, because the body is cleaned
+  again at render time. Issued PDFs are stored files and do not change.

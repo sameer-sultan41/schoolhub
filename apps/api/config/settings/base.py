@@ -133,6 +133,8 @@ DJANGO_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    # ArrayField needs it (certificates' `preparer_ids`).
+    "django.contrib.postgres",
 ]
 
 THIRD_PARTY_APPS = [
@@ -173,6 +175,7 @@ MODULE_APPS = [
     "apps.parent_portal",
     "apps.website_cms",
     "apps.library",
+    "apps.certificates_documents",
     "apps.platform_admin",
     "apps.admissions",
 ]
@@ -404,7 +407,7 @@ SPECTACULAR_SETTINGS = {
         "OnboardingStepKeyEnum": "apps.platform_admin.onboarding.services.OnboardingStepKey",
         "PromotionDecisionEnum": "apps.academics.models.PromotionDecision",
         # An approval step's `kind`: report and import bodies elsewhere also have a `kind`.
-        "LeaveApprovalStepKindEnum": "apps.hr_leave.settings.services.StepKind",
+        "ApprovalStepKindEnum": "core.approvals.chain.StepKind",
         # An hr anomaly rule (AI-HRL-01): `rule` is too generic a field name to own `RuleEnum`.
         "HrAnomalyRuleEnum": "apps.hr_leave.analytics.anomalies.AnomalyRule",
         # A leave policy's `accrual_frequency` has the same choices (annual, monthly) as a
@@ -574,6 +577,17 @@ SPECTACULAR_SETTINGS = {
         "SubscriptionStatusEnum": "apps.platform_admin.models.SubscriptionStatus",
         "WebsiteStatusEnum": "apps.website_cms.constants.WebsiteStatus",
         "TextDirectionEnum": "apps.website_cms.constants.TextDirection",
+        # certificates_documents: `status`, `category` and `source` are names other modules use.
+        "CertificateTemplateStatusEnum": "apps.certificates_documents.models.TemplateStatus",
+        "CertificateCategoryEnum": "apps.certificates_documents.models.TemplateCategory",
+        "CertificateSubjectTypeEnum": "apps.certificates_documents.models.SubjectType",
+        "CertificatePaperSizeEnum": "apps.certificates_documents.models.PaperSize",
+        "CertificateOrientationEnum": "apps.certificates_documents.models.Orientation",
+        "CertificateMergeFieldSourceEnum": (
+            "apps.certificates_documents.merge.catalog.FieldSource"
+        ),
+        "CertificateHeaderAlignEnum": "apps.certificates_documents.rendering.layout.HeaderAlign",
+        "CertificateNameSourceEnum": "apps.certificates_documents.rendering.layout.NameSource",
         # An application's `status`, on `/applications` and on the draft a lead `:convert` returns.
         "ApplicationStatusEnum": "apps.admissions.models.ApplicationStatus",
         # An interview's `status`, on `/interviews` and in the `:record-result` body.

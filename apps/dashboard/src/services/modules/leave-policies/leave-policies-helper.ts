@@ -42,7 +42,7 @@ export function chainKindsAt(index: number): ChainStepKind[] {
     : CHAIN_STEP_KINDS.filter((kind) => kind !== CHAIN_FIRST_ONLY_KIND);
 }
 
-/** Why the chain cannot be saved, mirroring `leave_policies/chain.py::validate_chain`; `null`
+/** Why the chain cannot be saved, mirroring `core/approvals/chain.py::validate_chain`; `null`
  * when it can. */
 export function chainProblem(steps: readonly ChainStepFormValue[]): ChainProblem | null {
   if (steps.length < CHAIN_MIN_STEPS) return "empty";
