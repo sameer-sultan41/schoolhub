@@ -49,8 +49,10 @@ export interface ResponsiveAlertDialogProps {
   onConfirm: () => void;
   /** Disables both buttons and refuses to close, so the answer always has a dialog to land in. */
   isPending: boolean;
-  /** Holds back the confirm alone, while something it depends on loads; Cancel stays usable. */
+  /** Holds the confirm back while the cancel stays open, e.g. until what it confirms is read. */
   isConfirmDisabled?: boolean;
+  /** Moves the focus once the dialog is gone, for one opened with no Radix trigger. */
+  onCloseFocus?: () => void;
   /** A server error to show inline, without closing the dialog — e.g. a 422
    * segregation-of-duties rejection on a transfer decision. */
   error?: string;
@@ -72,6 +74,7 @@ export function ResponsiveAlertDialog({
   onConfirm,
   isPending,
   isConfirmDisabled = false,
+  onCloseFocus,
   error,
   variant,
   children,
@@ -84,6 +87,13 @@ export function ResponsiveAlertDialog({
     onOpenChange(next);
   }
 
+  const onCloseAutoFocus = onCloseFocus
+    ? (event: Event) => {
+        event.preventDefault();
+        onCloseFocus();
+      }
+    : undefined;
+
   const errorAlert = error ? (
     <Alert variant="destructive">
       <AlertDescription>{error}</AlertDescription>
@@ -93,7 +103,7 @@ export function ResponsiveAlertDialog({
   if (isDesktop) {
     return (
       <AlertDialog open={open} onOpenChange={handleOpenChange}>
-        <AlertDialogContent>
+        <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
           <AlertDialogHeader>
             <AlertDialogTitle>{title}</AlertDialogTitle>
             <AlertDialogDescription>{description}</AlertDialogDescription>
@@ -120,7 +130,12 @@ export function ResponsiveAlertDialog({
 
   return (
     <Drawer open={open} onOpenChange={handleOpenChange} dismissible={false}>
-      <DrawerContent role="alertdialog" closeLabel={tCommon("close")} close={!isPending}>
+      <DrawerContent
+        role="alertdialog"
+        closeLabel={tCommon("close")}
+        close={!isPending}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DrawerHeader>
           <DrawerTitle>{title}</DrawerTitle>
           <DrawerDescription>{description}</DrawerDescription>

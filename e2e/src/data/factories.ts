@@ -386,6 +386,9 @@ export const GUARDIAN_PERMISSIONS: PermissionKey[] = [
   "fees.invoice.view",
   "fees.payment.view",
   "students.student.view",
+  "library.issue.view",
+  "library.fine.view",
+  "library.book.view",
 ];
 
 /**

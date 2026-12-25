@@ -150,13 +150,13 @@ Fines raised manually or by other modules; invoiced as lines on the next invoice
 | fine_type | varchar(20) | no | `'other'` | Enum: `late_fee`, `library`, `transport`, `damage`, `discipline`, `other` |
 | amount | numeric(12,2) | no | — | |
 | reason | text | no | — | |
-| source_module | varchar(30) | yes | null | Originating module slug (e.g. `library`) |
-| source_reference | uuid | yes | null | Origin record id in the source module |
-| status | varchar(15) | no | `'pending'` | Enum: `pending`, `invoiced`, `paid`, `waived` |
+| source_module | varchar(30) | yes | null | Originating module slug (e.g. `library`); null when raised by hand. Set only by `raise_fine`, read-only on the API |
+| source_reference | uuid | yes | null | Origin record id in the source module; set only by `raise_fine`, read-only on the API |
+| status | varchar(15) | no | `'pending'` | Enum: `pending`, `invoiced`, `paid`, `waived`. `paid` is never stored; `with_fine_state` computes it from the invoice |
 | waived_by | uuid | yes | null | FK → `users.id`; requires `fees.fine.waive` |
 | waived_reason | text | yes | null | Required when status = `waived` |
 
-Indexes: `(tenant_id, student_id, status)`; `(tenant_id, source_module, source_reference)`.
+Indexes: `(tenant_id, student_id, status)`; `(tenant_id, source_module, source_reference)`. Unique `(tenant_id, source_module, source_reference)` on live rows that have a source.
 Relationships: many→one `students`, `fee_heads`, `users`; one→one optional `fee_invoice_lines` (via source).
 
 ### payments

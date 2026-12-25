@@ -113,6 +113,7 @@ test.describe("parent portal (live API)", () => {
       examinations: true,
       communication: true,
       timetable: true,
+      library: true,
       certificates: true,
     });
 

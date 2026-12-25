@@ -1,7 +1,11 @@
+import type { ApiSchemas } from "@schoolhub/api-client";
 import type { LoginResponse } from "@schoolhub/types";
 import { TENANT_HOST_HEADER, TENANT_SLUG_HEADER } from "@/constants";
+import { buildLiveCampus } from "@/data/live-factories";
 import { env, tenantOrigin } from "@/env";
 import { expect, test } from "@/fixtures";
+import { createTitleWithCopy, fineOnLoan, issueCopy, returnLoan } from "@/lib/live-library";
+import { createStudentReadyToEnrol } from "@/lib/live-student";
 
 /**
  * Live lane — requires the real stack (Postgres + PgBouncer + Django + both apps):
@@ -62,6 +66,47 @@ test.describe("tenant isolation", () => {
     expect(response.status()).toBe(404);
     const body = (await response.json()) as { error?: { code?: string } };
     expect(body.error?.code).toBe("not_found");
+  });
+
+  test("another school's library title, copy, member, loan and fine are 404", async ({
+    liveApiClient,
+    liveOtherTenantApiClient,
+  }) => {
+    const campus = (await liveApiClient.post<ApiSchemas["Campus"]>("/campuses", buildLiveCampus()))
+      .data;
+    const student = await createStudentReadyToEnrol(liveApiClient, campus.id);
+    const member = (
+      await liveApiClient.post<ApiSchemas["LibraryMember"]>("/library-members", {
+        member_type: "student",
+        student_id: student.id,
+      })
+    ).data;
+    const { title, copy } = await createTitleWithCopy(liveApiClient);
+    const loan = await issueCopy(liveApiClient, copy.id, member.id);
+    // A damaged return drafts a fine whatever the school's overdue rate is.
+    await returnLoan(liveApiClient, loan.id, "damaged");
+    const fine = await fineOnLoan(liveApiClient, loan.id, "damage");
+
+    for (const path of [
+      `/book-titles/${title.id}`,
+      `/book-copies/${copy.id}`,
+      `/library-members/${member.id}`,
+      `/book-issues/${loan.id}`,
+      `/library-fines/${fine.id}`,
+    ]) {
+      // The row is really there for its own school, so the other school's 404 is about the tenant.
+      const own = await liveApiClient.get<{ id: string }>(path);
+      expect(own.data.id, path).toBe(path.split("/").at(-1));
+      await expect(liveOtherTenantApiClient.get(path), path).rejects.toMatchObject({
+        status: 404,
+        code: "not_found",
+      });
+    }
+
+    const loans = await liveOtherTenantApiClient.get<ApiSchemas["BookIssue"][]>("/book-issues", {
+      query: { student_id: student.id },
+    });
+    expect(loans.data).toEqual([]);
   });
 
   test("a client-supplied tenant header cannot select a school", async ({ page }) => {

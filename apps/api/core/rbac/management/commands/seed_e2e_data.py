@@ -851,7 +851,7 @@ class Command(BaseCommand):
             self._ensure_leave_types(other_tenant)
             # And for communication: the thread isolation probes must reach the lookup.
             self._ensure_communication_enabled(other_tenant)
-            # And for the portal and the two modules its cards read.
+            # And for the portal and the modules its tabs read.
             self._ensure_portal_modules_enabled(other_tenant)
             # And for examinations.
             self._ensure_examinations_enabled(other_tenant)
@@ -1216,12 +1216,17 @@ class Command(BaseCommand):
     # ------------------------------------------------------------------
 
     def _ensure_portal_modules_enabled(self, tenant: Tenant) -> None:
-        """The portal and the two modules whose cards it reads; all three default off.
+        """The portal and the default-off modules behind its fees, results and library tabs.
 
         Called for both tenants, so the other tenant's isolation probes reach the row
         lookup (a 404 or an empty list) instead of a 403 `module_disabled`.
         """
-        for key in ("module.parent_portal", "module.fees_finance", "module.examinations"):
+        for key in (
+            "module.parent_portal",
+            "module.fees_finance",
+            "module.examinations",
+            "module.library",
+        ):
             self._ensure_feature_enabled(tenant, key)
 
     def _ensure_subject(self, tenant: Tenant) -> Subject:

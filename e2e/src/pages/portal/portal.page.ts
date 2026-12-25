@@ -8,6 +8,7 @@ export type PortalTab =
   | "Fees"
   | "Results"
   | "Timetable"
+  | "Library"
   | "Certificates"
   | "Messages"
   | "Notices"

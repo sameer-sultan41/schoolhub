@@ -9,6 +9,7 @@ export const NO_PORTAL_MODULES: PortalModules = {
   examinations: false,
   communication: false,
   timetable: false,
+  library: false,
   certificates: false,
 };
 
@@ -27,6 +28,7 @@ export interface PortalNavItem {
     | "fees"
     | "results"
     | "timetable"
+    | "library"
     | "certificates"
     | "messages"
     | "notices"
@@ -59,6 +61,9 @@ export function portalNavItems(
     }
     if (modules.timetable) {
       items.push({ labelKey: "timetable", href: Paths.PORTAL_TIMETABLE(studentId) });
+    }
+    if (modules.library) {
+      items.push({ labelKey: "library", href: Paths.PORTAL_LIBRARY(studentId) });
     }
     if (modules.certificates) {
       items.push({ labelKey: "certificates", href: Paths.PORTAL_CERTIFICATES(studentId) });

@@ -57,4 +57,9 @@ export const Regex = {
   FIELD_PATH_SEPARATOR: /[.[]/,
   /** A lowercase letter at the start, as a manual merge field's key must have. */
   STARTS_WITH_LETTER: /^[a-z]/,
+  /** What separates numbers typed in one box: Latin or Urdu commas, and spaces. */
+  NUMBER_LIST_SEPARATOR: /[,،\s]+/,
+  /** A library number pattern: one `{seq:0Nd}` token, N from 1 to 9, and no other braces
+   * (mirrors `is_valid_pattern`, `apps/api/apps/library/numbering.py`). */
+  LIBRARY_NUMBER_PATTERN: /^[^{}]*\{seq:0[1-9]d\}[^{}]*$/,
 } as const;

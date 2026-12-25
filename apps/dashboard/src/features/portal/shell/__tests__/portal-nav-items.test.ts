@@ -13,6 +13,7 @@ describe("portalNavItems", () => {
       "fees",
       "results",
       "timetable",
+      "library",
       "certificates",
       "messages",
       "notices",
@@ -28,6 +29,7 @@ describe("portalNavItems", () => {
       examinations: false,
       communication: false,
       timetable: false,
+      library: false,
       certificates: false,
     };
 
@@ -36,6 +38,13 @@ describe("portalNavItems", () => {
       "notifications",
       "settings",
     ]);
+  });
+
+  it("hides only the library tab when the library module is off", () => {
+    const items = labels(portalNavItems({ ...ALL_MODULES_ON, library: false }, AYESHA_ID));
+
+    expect(items).not.toContain("library");
+    expect(items).toContain("timetable");
   });
 
   it("offers only the child-free tabs when there is no child", () => {

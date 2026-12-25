@@ -23,7 +23,6 @@ export interface JobFileDownloadMessages {
 interface FileJobOptions {
   /** Namespaces the polling query key (see `useJobPolling`). */
   module: string;
-  filename: string;
   messages: Omit<JobFileDownloadMessages, "startFailed" | "timedOut">;
   /** Fetches the finished file's link from the job's own route (the admissions exports), in
    * place of the generic `/files/{id}:download` link `result_file_id` names. */
@@ -34,6 +33,7 @@ export type JobStallReason = "timedOut" | "unreachable";
 
 export interface UseJobFileWatchOptions extends FileJobOptions {
   jobId: string | null;
+  filename: string;
   /** Called each time the watch stops before the job ended: after its time limit, or when the
    * server couldn't be reached. The job may still be running. */
   onStalled: (reason: JobStallReason) => void;
@@ -51,7 +51,12 @@ export interface JobFileWatch {
 
 export interface UseJobFileDownloadOptions<TArgs> extends FileJobOptions {
   start: (args: TArgs) => Promise<{ jobId: string }>;
+  /** Fixed when `run` starts a job: a later change does not rename that job's file. A function
+   * when the name depends on what `run` was given. */
+  filename: string | ((args: TArgs) => string);
   messages: JobFileDownloadMessages;
+  /** The field a refused start names, whose own reason is then shown (the labels' `copy_ids`). */
+  errorField?: string;
 }
 
 /** A succeeded file job, as `fetchDownloadUrl` receives it. */
@@ -170,25 +175,28 @@ export function useJobFileWatch({
  */
 export function useJobFileDownload<TArgs = void>({
   start,
+  filename,
+  errorField,
   ...options
 }: UseJobFileDownloadOptions<TArgs>): JobFileDownload<TArgs> {
   const tErrors = useTranslations("errors");
-  const [jobId, setJobId] = useState<string | null>(null);
+  const [started, setStarted] = useState<{ jobId: string; filename: string } | null>(null);
 
   const trigger = useMutation({
     // Not `mutationFn: start` — TanStack passes a second (context) argument, which would
     // reach a `start` that happens to take an optional second parameter.
-    mutationFn: (args: TArgs) => start(args),
-    onSuccess: (accepted) => {
-      setJobId(accepted.jobId);
+    mutationFn: ({ args }: { args: TArgs; filename: string }) => start(args),
+    onSuccess: ({ jobId }, { filename: startedFilename }) => {
+      setStarted({ jobId, filename: startedFilename });
     },
     onError: (error: unknown) => {
-      toast.error(resolveErrorMessage(error, tErrors, options.messages.startFailed));
+      toast.error(resolveErrorMessage(error, tErrors, options.messages.startFailed, errorField));
     },
   });
   const { isBusy, isStalled, resume, progress } = useJobFileWatch({
     ...options,
-    jobId,
+    jobId: started?.jobId ?? null,
+    filename: started?.filename ?? "",
     onStalled: (reason) => {
       toast.error(options.messages[reason === "timedOut" ? "timedOut" : "failed"]);
     },
@@ -197,7 +205,12 @@ export function useJobFileDownload<TArgs = void>({
   return {
     run: (args: TArgs) => {
       if (isStalled) resume();
-      else trigger.mutate(args);
+      else {
+        trigger.mutate({
+          args,
+          filename: typeof filename === "function" ? filename(args) : filename,
+        });
+      }
     },
     isBusy: trigger.isPending || isBusy,
     isStalled,

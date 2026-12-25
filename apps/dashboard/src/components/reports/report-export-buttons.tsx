@@ -31,7 +31,8 @@ export interface ReportExportButtonsProps {
   label: ReportExportLabel;
   /** Queues the report on screen in `format`: a `POST` answered `202` + a job. */
   start: (format: ReportFormat) => Promise<{ jobId: string }>;
-  /** The downloaded file's name hint for `format`; the server's own name wins. */
+  /** The downloaded file's name hint for `format`, taken when its export starts; the server's own
+   * name wins. */
   filenameFor: (format: ReportFormat) => string;
   /** Why the buttons are disabled (no export key, or permissions not yet known), shown as their
    * title; left out, they are enabled. A screen that hides them without the key omits it. */
@@ -41,10 +42,12 @@ export interface ReportExportButtonsProps {
   /** Fetches the finished file's link from the report's own route; left out, the generic file
    * link is used. */
   fetchDownloadUrl?: (job: FinishedFileJob) => Promise<string>;
+  /** The formats this report's API writes, when not all three. */
+  formats?: readonly ReportFormat[];
 }
 
 /**
- * Export CSV, XLSX and PDF: each a `POST` that queues a job, polled until its file downloads. The
+ * Export CSV, XLSX and PDF, or the `formats` given: each a `POST` that queues a job, polled until its file downloads. The
  * `(app)` layout's `ReportExportsProvider` holds the jobs, so an export outlives these buttons.
  * Its copy is the shared `reports` namespace.
  */
@@ -69,6 +72,7 @@ function ExportButtons({
   disabledReason,
   exceedsPdfLimit = false,
   fetchDownloadUrl,
+  formats = REPORT_EXPORT_FORMATS,
 }: ReportExportButtonsProps) {
   const t = useTranslations("reports");
   const locale = useLocale();
@@ -90,7 +94,7 @@ function ExportButtons({
 
   return (
     <div role="group" aria-label={t("export.label")} className="flex flex-wrap gap-2">
-      {REPORT_EXPORT_FORMATS.map((format) => {
+      {formats.map((format) => {
         const id = JSON.stringify([module, report, format]);
         const running = held?.running.get(id);
         const resume = running?.resume;
