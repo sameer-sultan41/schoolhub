@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription, Card, EmptyState } from "@schoolhub/ui";
 import { FileChartColumn } from "lucide-react";
@@ -10,6 +10,7 @@ import { LoadErrorCard } from "@/components/load-error-card";
 import { ReportExportButtons } from "@/components/reports/report-export-buttons";
 import { ReportJobPanel } from "@/components/reports/report-job-panel";
 import type { FinishedFileJob } from "@/hooks/use-job-file-download";
+import { DEFAULT_QUERY_STALE_TIME_MS } from "@/lib/constants";
 import { foldUnknownFieldErrors, NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type CertificateReportKind, type CertificateReportQuery } from "@/services";
@@ -36,10 +37,17 @@ export interface CertificateReportProps {
   today: string;
 }
 
+const reportQueryKey = (query: CertificateReportQuery) =>
+  queryKeys.list(CERTIFICATES_QUERY_MODULE, CERTIFICATE_REPORT_RESOURCE, {
+    kind: query.kind,
+    ...toCertificateReportParams(query),
+  });
+
 /** One report's form and what the last run gave: rows, a file being built, or why neither. */
 export function CertificateReport({ kind, today }: CertificateReportProps) {
   const t = useTranslations("certificates.reports");
   const tErrors = useTranslations("errors");
+  const queryClient = useQueryClient();
   const form = useCertificateReportForm(kind, today);
   const { draft } = form;
   const [applied, setApplied] = useState<CertificateReportQuery | null>(() =>
@@ -47,11 +55,11 @@ export function CertificateReport({ kind, today }: CertificateReportProps) {
   );
 
   const report = useQuery({
-    queryKey: queryKeys.list(CERTIFICATES_QUERY_MODULE, CERTIFICATE_REPORT_RESOURCE, {
-      kind,
-      ...(applied && toCertificateReportParams(applied)),
-    }),
+    queryKey: reportQueryKey(applied ?? { kind }),
     queryFn: applied ? () => Services.certificateReports.runCertificateReport(applied) : skipToken,
+    // Reading a large report again starts another job, so only Run does that.
+    staleTime: ({ state }) =>
+      state.data && "jobId" in state.data ? Infinity : DEFAULT_QUERY_STALE_TIME_MS,
   });
   const isStale = applied !== null && (draft === null || !isSameCertificateReport(applied, draft));
   const rerun = () => {
@@ -62,9 +70,16 @@ export function CertificateReport({ kind, today }: CertificateReportProps) {
     if (!draft) return;
     form.setPageIndex(0);
     form.writeRange();
-    // The same report again is a refresh, not a cache hit.
+    // Run always asks the server, also for a report already in the cache.
     if (applied && isSameCertificateReport(applied, draft)) rerun();
-    else setApplied(draft);
+    else {
+      void queryClient.invalidateQueries({
+        queryKey: reportQueryKey(draft),
+        exact: true,
+        refetchType: "none",
+      });
+      setApplied(draft);
+    }
   }
 
   function results() {
@@ -99,6 +114,8 @@ export function CertificateReport({ kind, today }: CertificateReportProps) {
     const exportButtons = (
       <ReportExportButtons
         module={CERTIFICATE_JOBS_MODULE}
+        report={applied}
+        exceedsPdfLimit={"jobId" in report.data}
         start={(format) => Services.certificateReports.exportCertificateReport(applied, format)}
         filenameFor={(format) => certificateReportFilename(applied, format)}
         fetchDownloadUrl={fetchDownloadUrl}
@@ -109,6 +126,7 @@ export function CertificateReport({ kind, today }: CertificateReportProps) {
         <div className="space-y-4">
           <div className="flex justify-end">{exportButtons}</div>
           <ReportJobPanel
+            key={report.data.jobId}
             module={CERTIFICATE_JOBS_MODULE}
             jobId={report.data.jobId}
             filename={certificateReportFilename(applied, QUEUED_REPORT_FORMAT)}

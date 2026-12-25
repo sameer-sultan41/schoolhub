@@ -81,7 +81,7 @@ describe("certificates sections", () => {
     expect(group?.children?.map((child) => child.title)).toEqual(["Approvals", "Reports"]);
   });
 
-  it("gives a school owner, who may only see revocations, the Reports section alone", async () => {
+  it("gives someone who may only see revocations the Reports section alone", async () => {
     mockFetchCurrentUser.mockResolvedValue(buildUser([REVOCATIONS]));
     renderWithProviders(
       <>
@@ -98,6 +98,19 @@ describe("certificates sections", () => {
     });
     expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Reports"]);
     expect(group?.children?.map((child) => child.title)).toEqual(["Reports"]);
+  });
+
+  it("gives a school owner's keys Reports and Settings", async () => {
+    mockFetchCurrentUser.mockResolvedValue(buildUser([REVOCATIONS, SETTINGS_VIEW]));
+    renderWithProviders(
+      <ModuleSectionNav sections={CERTIFICATES_SECTIONS} namespace="certificates" />,
+    );
+
+    expect(await screen.findByRole("link", { name: "Settings" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Reports",
+      "Settings",
+    ]);
   });
 
   it.each([

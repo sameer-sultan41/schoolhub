@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { ColumnDef } from "@tanstack/react-table";
 
 import { reportColumn } from "@/components/reports/report-column";
-import { CertificateStatusBadges } from "@/features/certificates/registry/certificate-badges";
+import { StoredStatusBadges } from "@/features/certificates/registry/certificate-badges";
 import {
   useCategoryLabel,
   useTemplateLocaleLabel,
@@ -50,7 +50,7 @@ export function useCertificateReportColumns(): CertificateReportColumns {
         issuedOn<Issuance>(),
         reportColumn<Issuance>("issuedBy", t("issuedBy"), (row) => row.issued_by ?? EMPTY_VALUE),
         reportColumn<Issuance>("status", t("status"), (row) => (
-          <CertificateStatusBadges validity={row.status} isDuplicate={row.is_duplicate} />
+          <StoredStatusBadges status={row.status} isDuplicate={row.is_duplicate} />
         )),
       ],
       "pending-ageing": [

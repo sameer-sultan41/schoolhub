@@ -1033,6 +1033,16 @@
 - **Mistake.** The registry's columns printed a date with `useSchoolDate()`, whose function changes when the school settings load. The `useMemo` then built new `cell` functions. `flexRender` renders each as a component, so React replaced every cell, and a click or keyboard focus on the old button was lost. Fourteen tests failed on it (certificates PR H, CI).
 - **Check.** For each dependency of a columns `useMemo`, ask what changes it after the first row shows. Read late data inside a component the cell renders (`<SchoolDate>`), not in the hook that builds the columns. Test it: hold that read, focus a row's button, answer, then assert the same button still has focus. Don't fix the lost click with a wait in the test.
 
+### L183. A job keeps what it was started with, and its watcher outlives the view
+
+- **Mistake.** The report export buttons read the file name and download route from the report on screen when the job finished. Run another report meanwhile, and its table got the first one's file. A change of tab unmounted the buttons and dropped the export (certificates PR H review; attendance, exams, fees, admissions and HR had the same buttons).
+- **Check.** Copy the name, route and query when the job starts, key its state by that query, and hold the watcher above everything that can switch (`ReportExportsProvider`). Test it: start the job, switch the view, end the job, then assert the file's name.
+
+### L184. A test of "nothing happens" needs its opposite in the same setup
+
+- **Mistake.** "Ignores Escape while pending" passed, but `AlertDialogContent` blocks Escape always, by design. The test beside it expected an idle confirm to close, and failed in CI (certificates PR H).
+- **Check.** Before you write that a state blocks an action, read what the primitive does without that state. If both cases do the same, test them together and don't credit the state.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

@@ -138,6 +138,7 @@ function ExamReports({ canPickExam, canExport }: { canPickExam: boolean; canExpo
     const exportButtons = canExport && (
       <ReportExportButtons
         module={EXAM_REPORTS_QUERY_MODULE}
+        report={applied}
         start={(format) => Services.examReports.exportReport(applied, format)}
         filenameFor={(format) => examReportFilename(applied, format)}
       />

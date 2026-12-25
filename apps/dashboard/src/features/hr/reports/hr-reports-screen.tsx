@@ -127,9 +127,11 @@ export function HrReportsScreen({ kind }: { kind: HrReportKind }) {
     const exportButtons = (
       <ReportExportButtons
         module={HR_REPORTS_QUERY_MODULE}
+        report={applied}
         start={(format) => Services.hrReports.exportHrReport(applied, format)}
         filenameFor={(format) => hrReportFilename(applied, format)}
         disabledReason={exportDisabledReason}
+        exceedsPdfLimit={"jobId" in report.data}
       />
     );
     if ("jobId" in report.data) {

@@ -112,6 +112,7 @@ export function ReportsHome() {
           canExport ? (
             <ReportExportButtons
               module={FINANCE_REPORTS_QUERY_MODULE}
+              report={query}
               start={(format) => Services.financeReports.exportReport(query, format)}
               filenameFor={(format) => financeReportFilename(query, format)}
             />

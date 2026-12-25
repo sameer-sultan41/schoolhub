@@ -3007,3 +3007,11 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **An "Expired" filter in the certificate registry.** The API stores `issued` and `revoked` only, so
   the status filter offers those two and an expired certificate is listed under "Issued" with an
   "Expired" badge. Add a filter on `expires_at` to `/issued-certificates`, then the option.
+- **An expired certificate in the issuance report.** The report sends the stored status only, so an
+  expired certificate says "Issued" there, on screen and in the exported file. The dashboard shows
+  that badge in grey, not green. Send `expires_at` (or the status in effect) from
+  `reports/builders.py`, then show "Expired" as the registry does.
+- **Large attendance, exam and HR reports are built again by a reconnect.** Their `GET` starts a job
+  when the report is too large to show, and React Query repeats a stale read. The certificate
+  reports keep a job's answer until "Run report" (`staleTime` in `certificate-report.tsx`). Do the
+  same on the other three screens.

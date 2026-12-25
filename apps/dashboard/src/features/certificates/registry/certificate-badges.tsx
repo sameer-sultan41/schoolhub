@@ -14,25 +14,44 @@ const VALIDITY_VARIANTS = {
 
 /** What a certificate is worth today, and whether it is a duplicate. */
 export function CertificateBadges({ certificate }: { certificate: IssuedCertificate }) {
+  const validity = certificateValidity(certificate);
   return (
-    <CertificateStatusBadges
-      validity={certificateValidity(certificate)}
+    <StatusBadges
+      validity={validity}
+      variant={VALIDITY_VARIANTS[validity]}
       isDuplicate={certificate.is_duplicate}
     />
   );
 }
 
-export interface CertificateStatusBadgesProps {
-  validity: CertificateValidity;
+export interface StoredStatusBadgesProps {
+  status: IssuedCertificate["status"];
   isDuplicate: boolean;
 }
 
-/** The same badges for a report row, which has a status but no certificate behind it. */
-export function CertificateStatusBadges({ validity, isDuplicate }: CertificateStatusBadgesProps) {
+/** The badges for a row that has only the stored status. "Issued" is neutral, not green: the
+ * certificate may have expired since. */
+export function StoredStatusBadges({ status, isDuplicate }: StoredStatusBadgesProps) {
+  return (
+    <StatusBadges
+      validity={status}
+      variant={status === "issued" ? "secondary" : VALIDITY_VARIANTS[status]}
+      isDuplicate={isDuplicate}
+    />
+  );
+}
+
+interface StatusBadgesProps {
+  validity: CertificateValidity;
+  variant: (typeof VALIDITY_VARIANTS)[CertificateValidity] | "secondary";
+  isDuplicate: boolean;
+}
+
+function StatusBadges({ validity, variant, isDuplicate }: StatusBadgesProps) {
   const t = useTranslations("certificates.registry");
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <Badge variant={VALIDITY_VARIANTS[validity]} appearance="light" size="sm">
+      <Badge variant={variant} appearance="light" size="sm">
         {t(`status.${validity}`)}
       </Badge>
       {isDuplicate && (
