@@ -66,6 +66,10 @@ SESSION_END = datetime.date(2027, 3, 31)
 TERM_START = datetime.date(2026, 4, 1)
 TERM_END = datetime.date(2026, 8, 31)
 
+#: "Now" for tests that record money: inside the session, so receipt numbers and report
+#: periods do not change with the year the suite runs in.
+NOW = datetime.datetime(2026, 9, 30, 9, tzinfo=datetime.UTC)
+
 # Every key the module registers. Later PRs extend this tuple as they add keys.
 ALL_KEYS = (
     "fees.fee-structure.view",
