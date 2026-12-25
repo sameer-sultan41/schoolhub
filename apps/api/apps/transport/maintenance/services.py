@@ -199,9 +199,9 @@ def complete_maintenance(
         setattr(current, field, value)
     current.status = MaintenanceStatus.COMPLETED
     performed_on = current.performed_on = current.performed_on or today
+    _assert_dates(current, today=today)
     if current.down_from is not None and current.down_until is None:
         current.down_until = max(performed_on, current.down_from)
-    _assert_dates(current, today=today)
     _assert_odometer(current)
 
     if current.cost is not None:
