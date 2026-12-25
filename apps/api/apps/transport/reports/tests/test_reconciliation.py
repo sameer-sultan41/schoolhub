@@ -113,6 +113,7 @@ class ReconciliationTests(RiderBillingTestCase):
         self.assert_state("needs_bill_now", expected=HALF, unbilled_amount=HALF)
 
     def test_a_session_with_no_run_left_needs_bill_now(self) -> None:
+        self.generate(self.structure)
         self.generate(self.structure, MARCH)
         self.ride()
 
