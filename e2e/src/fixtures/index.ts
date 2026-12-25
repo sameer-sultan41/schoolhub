@@ -47,6 +47,8 @@ import {
   HrSettingsPage,
   ImpersonationPage,
   LedgerPage,
+  LibraryPage,
+  LibrarySettingsPage,
   LoginPage,
   MessagesPage,
   MyNotificationsPage,
@@ -137,6 +139,8 @@ export interface E2EFixtures {
   promotionBatchPage: PromotionBatchPage;
   promotionsPage: PromotionsPage;
   enquiriesPage: EnquiriesPage;
+  libraryPage: LibraryPage;
+  librarySettingsPage: LibrarySettingsPage;
   leadsPage: LeadsPage;
   curriculumPage: CurriculumPage;
   allocationsPage: AllocationsPage;
@@ -331,6 +335,14 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   promotionsPage: async ({ page }, use) => {
     await use(new PromotionsPage(page));
+  },
+
+  libraryPage: async ({ page }, use) => {
+    await use(new LibraryPage(page));
+  },
+
+  librarySettingsPage: async ({ page }, use) => {
+    await use(new LibrarySettingsPage(page));
   },
 
   enquiriesPage: async ({ page }, use) => {

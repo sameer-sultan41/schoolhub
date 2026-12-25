@@ -166,3 +166,21 @@ describe("MENU_SIDEBAR's HR group", () => {
     ).toBeUndefined();
   });
 });
+
+describe("MENU_SIDEBAR's Library group", () => {
+  const libraryGroup = (menu: MenuConfig) => menu.find((item) => item.title === "Library");
+
+  it("shows each section only with its own read key", () => {
+    const pathsFor = (...keys: Parameters<typeof buildUser>[0]) =>
+      libraryGroup(filterMenuByAccess(MENU_SIDEBAR, buildUser(keys)))?.children?.map(
+        (child) => child.path,
+      );
+
+    expect(pathsFor("library.book.view")).toEqual([
+      Paths.LIBRARY_CATALOGUE,
+      Paths.LIBRARY_CATEGORIES,
+    ]);
+    expect(pathsFor("library.settings.view")).toEqual([Paths.LIBRARY_SETTINGS]);
+    expect(pathsFor("fees.invoice.view")).toBeUndefined();
+  });
+});

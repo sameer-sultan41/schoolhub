@@ -1,0 +1,27 @@
+/** The type re-exports of the library domains, behind `@/services` (through `./types`). */
+
+export type { LibraryListQuery } from "./shared/library";
+export type {
+  BookCategoryInput,
+  BookCategoryQuery,
+  BookCategoryRecord,
+} from "./modules/library/categories";
+export type {
+  BookTitleInput,
+  BookTitleQuery,
+  BookTitleRecord,
+  BookTitleUpdateInput,
+} from "./modules/library/titles";
+export type {
+  BookCopyCondition,
+  BookCopyInput,
+  BookCopyQuery,
+  BookCopyRecord,
+  BookCopyStatus,
+  BookCopyUpdateInput,
+} from "./modules/library/copies";
+export type {
+  FineFeeHeadOption,
+  LibrarySettingsInput,
+  LibrarySettingsRecord,
+} from "./modules/library/settings";

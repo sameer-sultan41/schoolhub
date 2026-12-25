@@ -333,3 +333,25 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - Reservations/holds queue: **phase 2 recommendation** (adds `reserved` state already present on copies).
 - Staff members never accrue overdue fines. The blocking-fine threshold is tenant-configurable and off by default (§5.8).
 - E-book/digital resource management is out of scope for v1 (future enhancement, scope §21).
+
+## 20. Dashboard Screens
+
+The staff dashboard has a **Library** group, shown while the viewer holds a key for one of its sections. `/library` opens the first section the viewer may read.
+
+| Section | Route | Read key | What it does |
+| ------- | ----- | -------- | ------------ |
+| Catalogue | `/library/catalogue` | `library.book.view` | The title directory with covers, search, a category filter and an availability filter. Titles are added, edited and deleted here. `?book=<id>` opens one title's details with its copies |
+| Categories | `/library/categories` | `library.book.view` | The category list with its parent filter. Categories are added, edited, moved and deleted here |
+| Settings | `/library/settings` | `library.settings.view` | Loan limits, the fine policy, reminders and number patterns. Read-only without `library.settings.update` |
+
+- **Actions follow their own key.** Add needs `library.book.create`, edit `library.book.update` and delete `library.book.delete`, each together with the read key. Import, export, labels, merging and stock audits have no screen yet.
+- **Module switched off.** The routes stay reachable, and each screen shows the API's "not enabled" message, as the other gated modules do.
+- **The view is in the URL.** Search, filters, sort, page, the open title, and that title's copy filter and page survive a reload and can be shared.
+- **Cleared text is sent as `""`.** Only a blank year, date, price, limit or reference is sent as `null`.
+- **An edit sends only what changed.** For titles, copies, categories and settings, a field the user did not change is left out, so a save cannot undo another person's change to it, and an old reference the API would now refuse cannot block an unrelated edit. In the title, copy and category forms a value that only looks different (spaces at the ends, or a price of `12` for `12.00`) is not a change. Save is off until something is edited.
+- **A dash means "none".** A category or parent whose name is not known shows "Name unavailable" instead, or a placeholder while the names load. When the names fail to load, a notice with a retry shows beside the filters and in the title's details.
+- **Refusals keep the form open.** A field error shows on its field with what was typed. A refused delete shows the API's own reason in the dialog.
+- **Copies.** A new copy with no accession number gets the next one. `issued` is never offered as a status, and a copy on loan has its status locked until it is returned. "Shared by all campuses" is always offered, because the dashboard does not know which campuses a key covers; the API's refusal shows on the campus field.
+- **Fine fee head.** A stored fee head that is no longer active stays in the form as unavailable, and a save leaves it as it is unless another choice is made. A daily rate with no fee head shows a warning and can still be saved: fines are recorded, but cannot be posted to finance until a head is chosen.
+- **Settings stay current.** A cached copy shows first and is replaced when the newer settings arrive. Unsaved edits are kept, and only the fee head choices refresh under them. The fields stay editable during a save; what is typed meanwhile stays in the form as unsaved, and the message says so.
+- **Urdu text.** In the tables and the title's detail sheet, titles, authors and category names are isolated from the text around them, so each reads in its own direction in either layout. Dialogs, toasts and select options show them as plain text. ISBNs, accession numbers and barcodes always read left to right.
