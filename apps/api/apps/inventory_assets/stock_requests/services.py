@@ -1,6 +1,7 @@
 """Staff stock requests: a staff member asks, the school may approve, the store issues.
 
-Lock order: the requester's staff row, the request, then its stock items by id.
+Lock order: the requester's staff row, the request, then its stock items by id. A new request is
+inserted under its items' locks; nobody else can wait for a row they cannot see.
 """
 
 from __future__ import annotations
@@ -20,7 +21,6 @@ from django.utils import timezone
 
 from apps.inventory_assets import notifications
 from apps.inventory_assets.models import (
-    StockItem,
     StockItemStatus,
     StockMovement,
     StockMovementType,
@@ -234,17 +234,16 @@ def issue_request(
 
 
 def _assert_can_request(lines: Sequence[Line], *, campus_id: uuid.UUID) -> None:
+    """Refuse lines that cannot be requested; their items stay locked."""
     if not lines:
         raise DomainRuleViolation({"items": "List at least one item."})
-    known = set(
-        StockItem.objects.alive()
-        .filter(
-            campus_id=campus_id,
-            status=StockItemStatus.ACTIVE,
-            pk__in=[line.item_id for line in lines],
-        )
-        .values_list("pk", flat=True)
-    )
+    # Locked, so that no unit edit passes between this check and the insert.
+    items = lock_items(*(line.item_id for line in lines))
+    known = {
+        pk
+        for pk, item in items.items()
+        if item.campus_id == campus_id and item.status == StockItemStatus.ACTIVE
+    }
     seen: set[uuid.UUID] = set()
     for index, (item_id, quantity) in enumerate(lines):
         if item_id not in known:

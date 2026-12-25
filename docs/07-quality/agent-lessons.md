@@ -965,6 +965,11 @@
 - **Mistake.** ADR-0048 and the module doc said a reused `Idempotency-Key` with other values answers 422. The stock ledger looked the key up by item and movement type, so the same key on another item, or with another type, posted a second movement (inventory PR D, caught in review).
 - **Check.** List the fields the lookup filters on. For each one, test the same key with another value of that field, and a key first used on each other route that shares the ledger. Expect a refusal and no new row, and keep a true retry in the test as the control.
 
+### L176. A field that gives stored numbers their meaning is fixed while any table stores one
+
+- **Mistake.** A stock item's unit was fixed only once the item had a movement. Requests, adjustments and audit counts store a bare quantity too, so changing `box` to `pcs` turned an open request for 10 boxes into 10 pieces (inventory PR D, review of PR #247).
+- **Check.** When a field is the unit, currency or scale of numbers in other tables, list every table with a foreign key to its row and decide for each whether an open row blocks the change. Every writer of such a number locks the row before it inserts, including a step that moves the number from one table to another (closing an audit). Test one refusal per table, and one race per writer.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

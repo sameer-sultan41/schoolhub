@@ -622,6 +622,14 @@ class StockRequestStatus(models.TextChoices):
     CANCELED = "canceled", "Canceled"
 
 
+# Something may still be issued on these.
+OPEN_REQUEST_STATUSES = (
+    StockRequestStatus.SUBMITTED,
+    StockRequestStatus.APPROVED,
+    StockRequestStatus.PARTIALLY_ISSUED,
+)
+
+
 class StockRequest(TenantOwnedModel):
     """A staff member's request for consumables from the store of one campus."""
 

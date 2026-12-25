@@ -42919,7 +42919,7 @@ components:
           nullable: true
         unit:
           type: string
-          description: Fixed once the item has a movement.
+          description: Fixed once a stored quantity is in it.
           maxLength: 20
         campus_id:
           type: string
@@ -48904,7 +48904,7 @@ components:
           nullable: true
         unit:
           type: string
-          description: Fixed once the item has a movement.
+          description: Fixed once a stored quantity is in it.
           maxLength: 20
         campus_id:
           type: string
