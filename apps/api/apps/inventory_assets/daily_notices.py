@@ -125,9 +125,10 @@ def _returns_overdue(tenant_id: uuid.UUID, today: datetime.date) -> int:
 
 def _maintenance_due(tenant_id: uuid.UUID, today: datetime.date) -> int:
     of_asset = AssetMaintenance.objects.alive().filter(asset_id=OuterRef("asset_id"))
-    latest = of_asset.filter(status=MaintenanceStatus.COMPLETED).order_by(
-        "-performed_on", "-finished_at", "-id"
-    )
+    # By type: a repair, which rarely names a next date, does not replace a service.
+    latest = of_asset.filter(
+        maintenance_type=OuterRef("maintenance_type"), status=MaintenanceStatus.COMPLETED
+    ).order_by("-performed_on", "-finished_at", "-id")
     due = _lock_with_assets(
         AssetMaintenance.objects.alive()
         .filter(
@@ -145,7 +146,8 @@ def _maintenance_due(tenant_id: uuid.UUID, today: datetime.date) -> int:
         keepers = holders_reaching_campus(
             "inventory.maintenance.update", tenant_id=tenant_id, campus_id=campus_id
         )
-        assets = [row.asset for row in rows]
+        # An asset can be due for two types at once; the digest counts it once.
+        assets = list({row.asset_id: row.asset for row in rows}.values())
         if _send(notifications.MAINTENANCE_DUE, assets, to=keepers, tenant_id=tenant_id):
             told += rows
     return _stamp(

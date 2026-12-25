@@ -356,7 +356,7 @@ Consumable catalog; balance is derived from `stock_movements` and denormalized h
 | name | varchar(150) | NO | — | |
 | sku | varchar(50) | NO | `''` | UNIQUE `(tenant_id, campus_id, upper(sku))` where `sku <> ''` |
 | asset_category_id | uuid | YES | — | FK → `asset_categories.id` (shared tree) |
-| unit | varchar(20) | NO | — | e.g. `pcs`, `box`, `ream`, `liter`; fixed once the item has a movement, and while it is on an open purchase order |
+| unit | varchar(20) | NO | — | e.g. `pcs`, `box`, `ream`, `liter`; fixed once the item has a movement, and while an open request, a pending adjustment, a count on an open audit or an open purchase order names it |
 | campus_id | uuid | NO | — | FK → `campuses.id`; one row per item per campus; never changes |
 | storage_location | varchar(100) | NO | `''` | Shelf/bin |
 | reorder_level | numeric(12,2) | NO | `0` | Alert threshold; CHECK ≥ 0 |

@@ -18442,6 +18442,18 @@ paths:
         required: true
       tags:
       - purchase-orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderVersion'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderVersion'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderVersion'
+        required: true
       security:
       - jwtAuth: []
       responses:
@@ -18451,6 +18463,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PurchaseOrder'
           description: ''
+        '409':
+          description: The order changed since the version sent. Nothing is written.
         '422':
           description: Not pending approval, an approval tier that cannot be used,
             or a caller who created or submitted the order or whose role may not approve
@@ -18597,6 +18611,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PurchaseReceipt'
           description: ''
+        '409':
+          description: The order changed since the version sent. Nothing is written.
         '422':
           description: Not placed or no longer open, a date before the order or in
             the future, a line that is not on the order, is listed twice or exceeds
@@ -18638,6 +18654,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PurchaseOrder'
           description: ''
+        '409':
+          description: The order changed since the version sent. Nothing is written.
         '422':
           description: Not pending approval, or a caller who created or submitted
             the order.
@@ -18656,6 +18674,18 @@ paths:
         required: true
       tags:
       - purchase-orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderVersion'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderVersion'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderVersion'
+        required: true
       security:
       - jwtAuth: []
       responses:
@@ -18665,6 +18695,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/PurchaseOrder'
           description: ''
+        '409':
+          description: The order changed since the version sent. Nothing is written.
         '422':
           description: Not a draft, no lines, a supplier, campus, category or line
             that can no longer be used, approval tiers that cannot be used, or nobody
@@ -24596,6 +24628,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/StockRequest'
           description: ''
+        '409':
+          description: The request changed since the user opened it.
         '422':
           description: Not ready to issue, more than remains or is in stock, or a
             key already used for another issue.
@@ -44421,7 +44455,8 @@ components:
         variance_note:
           type: string
           description: Required when the order's invoices exceed the value of the
-            received goods.
+            received goods, and to be sent again, the same or not, when the amount
+            is raised then. Finance reads it.
           maxLength: 2000
         expense_id:
           type: string
@@ -45120,7 +45155,7 @@ components:
           nullable: true
         unit:
           type: string
-          description: Fixed once the item has a movement.
+          description: Fixed once a stored quantity is in it.
           maxLength: 20
         campus_id:
           type: string
@@ -47869,7 +47904,8 @@ components:
         variance_note:
           type: string
           description: Required when the order's invoices exceed the value of the
-            received goods.
+            received goods, and to be sent again, the same or not, when the amount
+            is raised then. Finance reads it.
           maxLength: 2000
         expense_id:
           type: string
@@ -48267,6 +48303,10 @@ components:
           type: string
           format: date-time
           readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
       required:
       - campus_id
       - campus_name
@@ -48279,14 +48319,21 @@ components:
       - supplier_id
       - supplier_name
       - total_amount
+      - updated_at
     PurchaseOrderReject:
       type: object
       properties:
+        updated_at:
+          type: string
+          format: date-time
+          description: The order's `updated_at` as the user saw it; 409 when it changed
+            since.
         decision_note:
           type: string
           maxLength: 500
       required:
       - decision_note
+      - updated_at
     PurchaseOrderStatusEnum:
       enum:
       - draft
@@ -48307,6 +48354,16 @@ components:
         * `received` - Received
         * `closed_short` - Closed short
         * `canceled` - Canceled
+    PurchaseOrderVersion:
+      type: object
+      properties:
+        updated_at:
+          type: string
+          format: date-time
+          description: The order's `updated_at` as the user saw it; 409 when it changed
+            since.
+      required:
+      - updated_at
     PurchaseReceipt:
       type: object
       properties:
@@ -48394,6 +48451,11 @@ components:
     PurchaseReceive:
       type: object
       properties:
+        updated_at:
+          type: string
+          format: date-time
+          description: The order's `updated_at` as the user saw it; 409 when it changed
+            since.
         received_on:
           type: string
           format: date
@@ -48409,6 +48471,7 @@ components:
       required:
       - lines
       - received_on
+      - updated_at
     PurchaseReceiveLine:
       type: object
       properties:
@@ -51954,7 +52017,7 @@ components:
           nullable: true
         unit:
           type: string
-          description: Fixed once the item has a movement.
+          description: Fixed once a stored quantity is in it.
           maxLength: 20
         campus_id:
           type: string
@@ -52224,6 +52287,10 @@ components:
           type: string
           format: date-time
           readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
       required:
       - campus_id
       - campus_name
@@ -52238,6 +52305,7 @@ components:
       - requested_by_staff_id
       - requested_by_staff_name
       - status
+      - updated_at
     StockRequestCreate:
       type: object
       properties:
@@ -52261,12 +52329,17 @@ components:
     StockRequestIssue:
       type: object
       properties:
+        updated_at:
+          type: string
+          format: date-time
+          description: The `updated_at` of the request as the user saw it.
         items:
           type: array
           items:
             $ref: '#/components/schemas/StockRequestLine'
       required:
       - items
+      - updated_at
     StockRequestItem:
       type: object
       properties:

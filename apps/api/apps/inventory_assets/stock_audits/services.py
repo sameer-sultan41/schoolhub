@@ -210,6 +210,8 @@ def close_audit(audit: StockAudit, *, actor_id: uuid.UUID) -> int:
         for row in counted
         if row.variance
     ]
+    # A unit edit must see the count, or the adjustment that replaces it.
+    lock_items(*(difference.stock_item.pk for difference in differences))
     _finish(audit, StockAuditStatus.CLOSED, actor_id=actor_id)
     requested = request_audit_adjustments(audit, differences, requested_by=actor_id)
     if requested:
