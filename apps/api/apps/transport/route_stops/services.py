@@ -129,4 +129,5 @@ def reorder_stops(
         stop.updated_by = actor_id
         stop.updated_at = now
     RouteStop.objects.bulk_update(ordered, ["sequence", "updated_by", "updated_at"])
+    route_changed(tenant_id=route.tenant_id, route_id=route.pk)
     return ordered
