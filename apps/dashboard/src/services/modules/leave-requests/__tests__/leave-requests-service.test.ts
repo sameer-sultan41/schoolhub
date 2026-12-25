@@ -78,7 +78,7 @@ describe("leave-requests-service", () => {
   });
 
   it.each(["approve", "reject"] as const)(
-    "posts %s on the colon-action with the note",
+    "posts %s on the colon-action with the step level and the note",
     async (action) => {
       const { decideLeave } = await import("../leave-requests-service");
       mockPost.mockResolvedValue({
@@ -86,9 +86,10 @@ describe("leave-requests-service", () => {
         meta: { auto_marked_days: 3 },
       });
 
-      const decided = await decideLeave(LEAVE_ID, action, "Seen the medical note");
+      const decided = await decideLeave(LEAVE_ID, action, 2, "Seen the medical note");
 
       expect(mockPost).toHaveBeenCalledWith(`/leave-requests/${LEAVE_ID}:${action}`, {
+        level: 2,
         note: "Seen the medical note",
       });
       expect(decided.request.status).toBe("approved");
@@ -96,13 +97,13 @@ describe("leave-requests-service", () => {
     },
   );
 
-  it("posts an empty body without a note, and reads no count the server did not send", async () => {
+  it("posts only the level without a note, and reads no unsent count", async () => {
     const { decideLeave } = await import("../leave-requests-service");
     mockPost.mockResolvedValue({ data: leaveRecord({ status: "rejected" }), meta: undefined });
 
-    const decided = await decideLeave(LEAVE_ID, "reject");
+    const decided = await decideLeave(LEAVE_ID, "reject", 1);
 
-    expect(mockPost).toHaveBeenCalledWith(`/leave-requests/${LEAVE_ID}:reject`, {});
+    expect(mockPost).toHaveBeenCalledWith(`/leave-requests/${LEAVE_ID}:reject`, { level: 1 });
     expect(decided.autoMarkedDays).toBeNull();
   });
 
