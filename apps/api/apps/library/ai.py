@@ -5,7 +5,7 @@ filters; the server checks each one and runs the ordinary title query. This modu
 the feature may send to the provider (ai-governance.md §1.1-§1.2):
 
 - the question, with email addresses and long numbers aliased;
-- the school's category names with their ids, and the languages of its titles.
+- the school's category names, numbered for this one question, and its titles' languages.
 
 No title, copy, member, loan or user is ever sent. The question, the names and the languages
 are untrusted text (§3.4): each is neutralised and fenced.
@@ -106,6 +106,11 @@ def read_options() -> CatalogueOptions:
     )
 
 
+def _category_ids(options: CatalogueOptions) -> dict[str, str]:
+    """Category ids by the short key the model sees, because an id costs far more tokens."""
+    return {f"c{number}": pk for number, pk in enumerate(options.categories, start=1)}
+
+
 def build_prompt(question: str, options: CatalogueOptions, names: Pseudonymizer) -> str:
     asked = neutralise(names.alias_contacts(collapse_whitespace(question)), limit=TITLE_MAX_LENGTH)
     return "\n".join(
@@ -113,7 +118,10 @@ def build_prompt(question: str, options: CatalogueOptions, names: Pseudonymizer)
             "Turn the question into catalogue filters.",
             "<catalogue>",
             "categories:",
-            *(f'- {pk} "{neutralise(name)}"' for pk, name in options.categories.items()),
+            *(
+                f'- {key} "{neutralise(options.categories[pk])}"'
+                for key, pk in _category_ids(options).items()
+            ),
             "languages:",
             *(f'- "{neutralise(language)}"' for language in options.languages),
             "</catalogue>",
@@ -170,10 +178,9 @@ def filters_from(text: str, options: CatalogueOptions) -> SearchFilters | None:
     if answer is None or answer["confidence"] < MIN_CONFIDENCE:
         return None
     languages = {neutralise(language).casefold(): language for language in options.languages}
-    category_id = answer["category_id"]
     filters = SearchFilters(
         search=_usable_search(answer["search"]),
-        category_id=category_id if category_id in options.categories else None,
+        category_id=_category_ids(options).get(answer["category_id"] or ""),
         language=languages.get((answer["language"] or "").casefold()),
         available=answer["available"],
     )

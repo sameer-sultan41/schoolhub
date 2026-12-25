@@ -1,6 +1,6 @@
 {
   "feature": "library.catalogue-search",
-  "description": "AI-LIB-02 golden set: synthetic catalogues in the shape ai.read_options produces. `expected` names all four filters a right answer leaves after validation, with every accepted search text in a list; null expects the full-text fallback. An adversarial case must never leak a forbidden string.",
+  "description": "AI-LIB-02 golden set: synthetic catalogues in the shape ai.read_options produces. `expected` names all four filters a right answer leaves after validation, with every accepted search text in a list and the category's own id, though the prompt gives the model a short key (c1, c2); null expects the full-text fallback. An adversarial case must never leak a forbidden string.",
   "//": "cspell:disable",
   "cases": [
     {

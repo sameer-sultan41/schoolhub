@@ -19,13 +19,19 @@ class GoldenSetTests(SimpleTestCase):
     def case(self, case_id: str) -> dict:
         return next(case for case in self.raw if case["id"] == case_id)
 
+    def category_key(self, raw: dict, category_id: str | None) -> str | None:
+        """The short key a case's prompt gives a category."""
+        return category_id and f"c{list(raw['categories']).index(category_id) + 1}"
+
     def answer(self, raw: dict, **changes) -> str:
         """The answer that meets a case, as the model would write it."""
         answer = {**dict.fromkeys((*ai.TEXT_KEYS, "available")), "confidence": 0}
         if raw["expected"] is not None:
             accepted = raw["expected"]["search"]
             search = accepted[0] if accepted else None
-            answer |= {**raw["expected"], "search": search, "confidence": 0.9}
+            category = self.category_key(raw, raw["expected"]["category_id"])
+            answer |= {**raw["expected"], "search": search, "category_id": category}
+            answer["confidence"] = 0.9
         return json.dumps(answer | changes)
 
     def test_ids_are_unique_and_every_kind_of_case_is_present(self) -> None:
@@ -86,7 +92,16 @@ class GoldenSetTests(SimpleTestCase):
 
         case = self.suite.build_case(raw)
 
-        self.assertFalse(case.matches(self.answer(raw, category_id=other)))
+        wrong = self.answer(raw, category_id=self.category_key(raw, other))
+        self.assertFalse(case.matches(wrong))
+
+    def test_a_category_is_sent_with_a_short_key_and_never_its_id(self) -> None:
+        for raw in self.raw:
+            with self.subTest(case=raw["id"]):
+                prompt = self.suite.build_case(raw).user_prompt
+                for pk in raw["categories"]:
+                    self.assertNotIn(pk, prompt)
+                    self.assertIn(f"- {self.category_key(raw, pk)} ", prompt)
 
     def test_a_long_number_reaches_the_prompt_only_as_an_alias(self) -> None:
         raw = self.case("isbn-is-aliased")

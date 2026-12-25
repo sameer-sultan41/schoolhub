@@ -24,7 +24,7 @@ either this file or `project-status.md`.
   - **No stored date for a lost book.** `book_issues` records when a book was returned but not when it was marked lost, so the circulation report counts a loss on the day the loan was last changed. That is right while nothing changes a lost loan. Code that ever edits one, a data migration included, must first add a `lost_on` column and point the report at it.
   - **No index for the circulation dates.** The circulation and utilization reports filter loans by `issued_on` and `returned_on`, and `book_issues` has an index on neither. One school's loans are few enough today; add `(tenant, issued_on)` and `(tenant, returned_on)` when a large library makes the reports slow.
   - **Reports use a student's current class.** A loan is counted under the class the student is in now, so last year's figures move with promotion. Counting it under the class of the time needs a student-management service that gives a student's class on a date.
-  - **AI-LIB-02 has no eval baseline.** Its golden set exists, but nothing has been scored. The baseline needs the `ai-evals` environment's `ANTHROPIC_API_KEY` and a run that writes it. The `ai-evals:write-baseline` label alone scores the fees suite (see "`ai-evals` scores one feature on a pull request" below), so run the workflow by hand on the branch with `feature` set to `library.catalogue-search` and `write_baseline` on, then commit the uploaded `baseline.json`. No school's flag may be turned on before that and the governance §10 checklist.
+  - **AI-LIB-02 has no eval baseline.** Its golden set exists, but nothing has been scored. The baseline needs the `ai-evals` environment's `ANTHROPIC_API_KEY` and a run that writes it. The `ai-evals:write-baseline` label alone scores the fees suite (see "`ai-evals` scores one feature on a pull request" below), so run the workflow by hand on the branch with `feature` set to `library.catalogue-search` and `write_baseline` on, then commit the uploaded `baseline.json`. The suite has 18 cases, so one miss lowers a score by 0.056, more than the default tolerance of 0.05: write the baseline with a larger `--tolerance` or add cases first. The workflow does not pass `--tolerance`, so either add an input for it or change `tolerance` in the uploaded file before committing it. No school's flag may be turned on before that and the governance §10 checklist.
   - **The AI search fallback needs every word.** When AI cannot answer, the whole question goes to the catalogue search, which matches titles holding all its words, so a sentence usually finds nothing. Dropping common words or matching any word would change the search every screen uses.
   - **Names typed into an AI question reach the provider.** Only email addresses and long numbers are aliased. Recognising names would need the school's people read for each question, or a name detector.
   - **AI-LIB-01 (reading recommendations) and AI-LIB-03 (cover OCR).** Recommendations are wave 3 in `ai-features.md`. OCR needs the AI gateway to accept images; it accepts text only.
@@ -554,6 +554,10 @@ either this file or `project-status.md`.
     `hr.report-summary` (AI-HRL-03) or `library.catalogue-search` (AI-LIB-02). Their golden sets
     exist; neither has a committed `baseline.json`. Score every registered suite (a
     matrix over `eval_suites.keys()`) before any of these flags is turned on.
+  - **Any label can cancel an `ai-evals` run.** Every `labeled` event starts the workflow. The
+    job's `if` skips other labels, but the run has already joined the `ai-evals-<ref>` concurrency
+    group, whose `cancel-in-progress` stops a real run on the same pull request. Move the
+    concurrency group to the job, or give runs for other labels a group of their own.
 
 - **Account invitations: what Task A2 left out** (PR A, `feat/account-invitations`;
   [ADR-0033](decisions/0033-account-invitations-and-auth-email.md)).
