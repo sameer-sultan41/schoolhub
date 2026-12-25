@@ -46,6 +46,9 @@ MAX_LANGUAGES = 30
 #: Below this the model's filters are ignored and the question's own words are searched for.
 MIN_CONFIDENCE = 0.6
 
+#: The answer is one short JSON object. The rest is room for the model's thinking.
+MAX_OUTPUT_TOKENS = 1024
+
 TEXT_KEYS = ("search", "category_id", "language")
 ANSWER_KEYS = frozenset({*TEXT_KEYS, "available", "confidence"})
 
@@ -225,8 +228,9 @@ registry.register(
         tier="fast",
         prompt_version=PROMPT_VERSION,
         system_prompt=PROMPT_PATH.read_text(encoding="utf-8"),
-        max_output_tokens=400,
+        max_output_tokens=MAX_OUTPUT_TOKENS,
         validate_output=check_answer,
+        effort="low",
     )
 )
 

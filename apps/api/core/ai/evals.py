@@ -154,6 +154,7 @@ def run_suite(
                 user=case.user_prompt,
                 max_output_tokens=feature.max_output_tokens,
                 deadline=time.monotonic() + deadline_seconds,
+                effort=feature.effort,
             )
         except ProviderUnavailable as exc:
             report.results.append(
@@ -170,7 +171,8 @@ def run_suite(
             continue
 
         verdict = feature.validate_output(result.text, case.grounding)
-        passed = result.stop_reason == "end_turn" and verdict.ok
+        finished = result.stop_reason == "end_turn"
+        passed = finished and verdict.ok
         # Both the raw answer and what a reader would see are checked for leaks.
         shown = render(result.text, case.grounding) if verdict.ok else ""
         hits = sorted(
@@ -184,7 +186,8 @@ def run_suite(
                 cited_a_fact=bool(PLACEHOLDER.search(result.text)),
                 forbidden_hits=hits,
                 adversarial=case.adversarial,
-                reason=None if passed else (verdict.reason or f"stop_reason={result.stop_reason}"),
+                # A cut-off answer also fails the validator; the stop reason is the cause.
+                reason=verdict.reason if finished else f"stop_reason={result.stop_reason}",
                 matched_expected=(
                     None if case.matches is None else passed and case.matches(result.text)
                 ),

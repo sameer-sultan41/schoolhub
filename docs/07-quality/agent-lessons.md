@@ -963,6 +963,11 @@
 - **Mistake.** `book-copies/<uuid:pk>:issue` was declared in `apps/library/circulation/urls.py`, which `apps/library/urls.py` includes after `copies/urls.py`. The `book-copies` router's detail pattern `[^/.]+` accepts a colon, so it matched first and every issue request would have returned 405. The path still appeared in `openapi.yaml` (library PR B review).
 - **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash.
 
+### L196. An index on a function is not used under forced row-level security unless the function is leakproof
+
+- **Mistake.** The catalogue import looked titles up with `iexact`, which had no index. The index first proposed for it, on `upper(title)`, would not have been used: PostgreSQL applies the tenant policy before a condition on a function that is not leakproof, as `upper` is not. A `models.GeneratedField` for the upper-cased title then made every management command need a database, because its system check connects, and the OpenAPI job in `api.yml` has none (library PR D, second review).
+- **Check.** Index a stored generated column created with `RunSQL`, as `library/migrations/0006_title_upper.py` does, and compare against that column. Add a test that reads the query's `EXPLAIN` as the app role. After a model change, run `apps/api/scripts/generate-openapi.sh` with no database running.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

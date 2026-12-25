@@ -158,6 +158,7 @@ def _run(
             user=user_prompt,
             max_output_tokens=feature.max_output_tokens,
             deadline=time.monotonic() + settings.AI_REQUEST_DEADLINE_SECONDS,
+            effort=feature.effort,
         )
     except ProviderUnavailable as exc:
         audit.outcome = AIOutcome.FALLBACK

@@ -188,7 +188,10 @@ class BookTitle(TenantOwnedModel):
             ),
         ]
         # `book_titles_search_idx`, a GIN index on the expression `titles.services.search_titles`
-        # queries, is created by RunSQL in 0001_catalogue.
+        # queries, is created by RunSQL in 0001_catalogue. So are the generated column
+        # `title_upper` and its index, in 0006_title_upper: a `GeneratedField` would make every
+        # management command connect to a database. Changing the type of `title` means dropping
+        # that column first.
         indexes = [
             models.Index(fields=["tenant", "book_category"], name="book_titles_category_idx"),
         ]

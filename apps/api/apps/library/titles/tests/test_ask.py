@@ -84,6 +84,12 @@ class AskTestCase(LibraryAPITestCase):
 
 
 class AskFilterTests(AskTestCase):
+    def test_the_call_asks_for_little_thinking_and_leaves_room_for_it(self) -> None:
+        self.answered(answer(search="Space"))
+
+        call = fake_provider.last_call
+        self.assertEqual((call.effort, call.max_output_tokens), ("low", 1024))
+
     def test_every_filter_is_applied_and_the_rows_are_the_title_lists(self) -> None:
         stories = make_category(self.tenant, name="Stories")
         wanted = {"title": "Space Tales", "language": "Urdu", "book_category": stories}

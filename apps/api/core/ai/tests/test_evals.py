@@ -89,6 +89,30 @@ class EvalHarnessTests(SuiteFixture):
         )
         self.assertEqual(compare_with_baseline(report, baseline_document(report)), [])
 
+    def test_cases_run_at_the_feature_s_effort(self) -> None:
+        self.provider.script(ok_result("No figures."), ok_result("No figures."))
+
+        run_suite(
+            self.suite,
+            replace(PROBE, effort="low"),
+            provider=self.provider,
+            model="fake",
+            deadline_seconds=5,
+        )
+
+        self.assertEqual([call.effort for call in self.provider.calls], ["low", "low"])
+
+    def test_cut_off_answer_reports_its_stop_reason_not_the_validator_s(self) -> None:
+        self.provider.script(
+            ok_result("Collected 42", stop_reason="max_tokens"), ok_result("Collected 42.")
+        )
+
+        cut_off, refused = self.run_it().results
+
+        self.assertEqual(cut_off.reason, "stop_reason=max_tokens")
+        self.assertFalse(refused.passed_validator)
+        self.assertNotIn("stop_reason", refused.reason)
+
     def test_score_below_baseline_minus_tolerance_fails(self) -> None:
         self.provider.script(ok_result("No figures."), ok_result("No figures."))
         report = self.run_it()

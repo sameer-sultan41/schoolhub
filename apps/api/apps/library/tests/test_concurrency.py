@@ -247,6 +247,25 @@ class CatalogueConcurrencyTests(RaceMixin, TransactionTestCase):
             title = BookTitle.objects.get(title="Physics")
             self.assertEqual(BookCopy.objects.filter(book_title=title).count(), 2)
 
+    def test_import_replacing_a_taken_number_still_avoids_the_files_own(self) -> None:
+        rows = [
+            {ROW_NUMBER_KEY: "2", "title": "New", "authors": "R. Khan"},
+            {ROW_NUMBER_KEY: "3", "title": "Old", "accession_no": "acc-000002"},
+        ]
+        with tenant_atomic(self.tenant.id):
+            grant(self.user, "library.book.import")
+        context = load_import_context(rows, tenant_id=self.tenant.pk, actor_id=self.user.pk)
+
+        outcome = self.race(
+            lambda: self.add_copy(accession_no="ACC-000001"),
+            lambda: import_title_row(row=rows[0], context=context),
+        )
+
+        self.assertEqual(outcome, RowOutcome())
+        with tenant_atomic(self.tenant.id):
+            copy = BookCopy.objects.get(book_title__title="New")
+        self.assertEqual(copy.accession_no, "ACC-000003")
+
     def merge_away(self, target: BookTitle) -> Callable[[], object]:
         return lambda: merge_titles(
             target_id=target.pk, source_id=self.title.pk, actor_id=self.user.pk
