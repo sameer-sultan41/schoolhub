@@ -27,6 +27,10 @@ PROD_REQUIRED_ENV: dict[str, str] = {
     "REDIS_PORT": "6379",
     "REDIS_AUTH_TOKEN": "placeholder-not-a-secret",
     "TURNSTILE_SECRET_KEY": "placeholder-turnstile-secret-not-real",
+    "EMAIL_HOST": "smtp.example.com",
+    "EMAIL_HOST_USER": "placeholder-smtp-user",
+    "EMAIL_HOST_PASSWORD": "placeholder-not-a-secret",
+    "DEFAULT_FROM_EMAIL": "SchoolHub <no-reply@example.com>",
 }
 
 
