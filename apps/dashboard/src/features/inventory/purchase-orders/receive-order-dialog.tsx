@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormTextField } from "@/components/form-text-field";
 import { useDefaultDate } from "@/features/inventory/shared/use-default-date";
+import { useRefusedVersion } from "@/features/inventory/shared/use-refused-version";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useIdempotencyKey } from "@/hooks/use-idempotency-key";
 import { useSchoolToday } from "@/hooks/use-school-today";
@@ -46,6 +47,9 @@ export interface ReceiveOrderDialogProps {
  *
  * Mounting contract: the caller mounts this only while it is open, so every open is one intent
  * with its own idempotency key.
+ *
+ * The form holds the version of the order its quantities come from, and sends it: a delivery typed
+ * over an outdated order is refused, keeps its quantities and waits for the user to check them.
  */
 export function ReceiveOrderDialog({ order, outcome, onOpenChange }: ReceiveOrderDialogProps) {
   const t = useTranslations("inventory");
@@ -75,7 +79,7 @@ export function ReceiveOrderDialog({ order, outcome, onOpenChange }: ReceiveOrde
     resolver: zodResolver(schema),
     defaultValues: orderToReceiveValues(order),
   });
-  const { getValues, reset } = form;
+  const { getValues, reset, setValue, trigger } = form;
   const { isDirty, isSubmitting, submitCount } = form.formState;
   // Never once a submit was tried: its outcome may be unknown, and a reset would drop its key,
   // so the retry would record the delivery twice.
@@ -91,6 +95,21 @@ export function ReceiveOrderDialog({ order, outcome, onOpenChange }: ReceiveOrde
   const rows = useWatch({ control: form.control, name: "lines" });
   const [isRetry, setIsRetry] = useState(false);
   const [recordedAtOpen] = useState(outcome.recordedCount);
+  const { refused, noteFailure } = useRefusedVersion();
+  // This page's own earlier delivery came in late, and the form says so before anything was sent.
+  const isOutdated = !isUntouched && outcome.recordedCount !== recordedAtOpen;
+  const isToldOfLateDelivery = isOutdated && !wasTried;
+  // Any other change must be refused by the server first.
+  useEffect(() => {
+    const version = getValues("updated_at");
+    if (order.updated_at === version || (version !== refused && !isToldOfLateDelivery)) return;
+    setValue("updated_at", order.updated_at);
+    for (const [index, row] of getValues("lines").entries()) {
+      const line = order.lines.find((candidate) => candidate.id === row.line_id);
+      if (line) setValue(`lines.${index}.remaining`, remainingQuantity(line));
+    }
+    void trigger("lines");
+  }, [order, refused, isToldOfLateDelivery, getValues, setValue, trigger]);
   useEffect(() => {
     const subscription = form.watch(() => {
       setIsRetry(false);
@@ -113,6 +132,7 @@ export function ReceiveOrderDialog({ order, outcome, onOpenChange }: ReceiveOrde
           key,
         );
       } catch (error) {
+        noteFailure(error, values.updated_at);
         throw withReceiveLineErrors(error, values);
       }
     },
@@ -146,7 +166,8 @@ export function ReceiveOrderDialog({ order, outcome, onOpenChange }: ReceiveOrde
     isRetry: isRetry && outcome.canRetry,
     isPending,
     hasMoved,
-    isOutdated: !isUntouched && outcome.recordedCount !== recordedAtOpen,
+    isOutdated,
+    isChanged: refused !== null,
   });
 
   return (

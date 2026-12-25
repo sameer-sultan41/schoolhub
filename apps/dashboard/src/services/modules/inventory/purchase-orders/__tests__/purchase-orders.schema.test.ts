@@ -65,6 +65,7 @@ describe("the order form's schema", () => {
 
 describe("the receive form's schema", () => {
   const values: ReceiveFormValues = {
+    updated_at: "2026-12-01T09:00:00Z",
     received_on: "2026-12-20",
     delivery_note_no: "",
     lines: [

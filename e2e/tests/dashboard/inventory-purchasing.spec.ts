@@ -332,6 +332,41 @@ test.describe("purchasing", () => {
 test.describe("deciding on an order", () => {
   test.use({ authUser: OWNER });
 
+  test("an approval of an order raised since shows the new total and waits for another yes", async ({
+    mockApi,
+    signedIn: _signedIn,
+    purchaseOrdersPage,
+  }) => {
+    const order = buildPurchaseOrder({
+      campus_id: CAMPUS.id,
+      status: "pending_approval",
+      created_by: KEEPER.id,
+      submitted_by: KEEPER.id,
+    });
+    const seen = order.updated_at;
+    const received = emptyPurchasingRequests();
+    mockApi.use(...lookups());
+    mockApi.use(
+      inventoryPurchasingModule({
+        orders: [order],
+        changedBeforeApproval: { total_amount: "9005.00" },
+        received,
+      }),
+    );
+    await purchaseOrdersPage.goto({ path: `${purchaseOrdersPage.path}/${order.id}` });
+
+    await purchaseOrdersPage.confirmAction("Approve", "Approve");
+    const { question } = purchaseOrdersPage;
+    await expect(question).toContainText("This record changed since you opened it.");
+    await expect(question).toContainText("read again and its total is 9,005.00");
+    expect(received.approvals).toEqual([{ updated_at: seen }]);
+
+    await question.getByRole("button", { name: "Approve", exact: true }).click();
+    await expect(purchaseOrdersPage.text("Approved")).toBeVisible();
+    expect(received.approvals).toHaveLength(2);
+    expect(received.approvals[1]).not.toEqual({ updated_at: seen });
+  });
+
   test("a rejection sends the order back to draft with its note", async ({
     mockApi,
     signedIn: _signedIn,

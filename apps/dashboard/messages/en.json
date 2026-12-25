@@ -7908,6 +7908,11 @@
       }
     },
     "purchaseOrders": {
+      "changed": {
+        "total": "The order was read again and its total is {total}. Close this to look at its lines, or confirm again to go on.",
+        "reject": "The order was read again. Your note is kept. Close this to look at the order, or send the note as it is.",
+        "over": "The order is at another step now, so this can no longer be done. Close this to see where it stands."
+      },
       "title": "Purchase orders",
       "summary": "What your school orders from suppliers, from draft to delivery and bill.",
       "approvalsTitle": "Purchase order approvals",
@@ -8049,7 +8054,7 @@
       },
       "submit": {
         "title": "Submit {number} for approval?",
-        "intro": "The order cannot be edited while it waits. An order within the school's limit is approved at once.",
+        "intro": "The order cannot be edited while it waits. An order within the school's limit is approved at once. Its total is {total}.",
         "submit": "Submit",
         "done": "{number} sent for approval.",
         "doneApproved": "{number} approved automatically.",
@@ -8113,6 +8118,7 @@
           "recorded": "Goods were received on this order since you sent the delivery, so it was probably recorded. Close this form and check Deliveries. To record another delivery, open the form again.",
           "unsure": "An earlier delivery was sent and its answer did not arrive. Check Deliveries before you send another.",
           "checkAgain": "Check again",
+          "changed": "The order changed since you opened this form, and what is still to come is up to date now. This delivery, or one you sent before, may already be recorded: check Deliveries and your quantities before you send it.",
           "recordedLate": "The delivery sent before is now recorded, so less is still to come. Check your quantities before you send this one."
         }
       },

@@ -142,6 +142,8 @@ export function createReceiveFormSchema(
 ) {
   return z
     .object({
+      /** The version of the order that each `remaining` was read from. */
+      updated_at: z.string(),
       received_on: z
         .string()
         .refine(isIsoDate, messages.dateInvalid)

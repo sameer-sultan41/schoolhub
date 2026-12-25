@@ -658,9 +658,17 @@ shows the API's refusal.
 - **Order actions** show only to their key and from a status that allows them. Approve and reject are
   hidden from whoever wrote or submitted the order. When nobody can approve, the refusal is shown in
   full with a pointer to the approval settings.
+- **Submitting, approving and rejecting** send the version (`updated_at`) of the order that the dialog
+  showed when it opened; a refetch behind the dialog does not replace it. When someone else changed
+  the order since, nothing happens. The dialog stays open with any note, reads the order again, shows
+  the new total, and waits for the user to confirm again. If the order is at another step by then, it
+  says so and offers only Cancel.
 - **Receiving** starts each line at what is still owed. A retry after a lost answer reuses the
   `Idempotency-Key`. An edited or reopened form can be sent only once the order was read again. A
-  delivery sent while offline counts as a lost answer at once.
+  delivery sent while offline counts as a lost answer at once. The form also sends the version of the
+  order its quantities come from. When someone else received on the order since, the delivery is
+  refused: the quantities stay as typed, and Receive returns once the order was read again. So a
+  delivery sent before cannot be recorded a second time by one typed over the older order.
 - **Supplier invoices** can change only their note while finance holds a live expense. After a
   rejection or a reversal the invoice is corrected, saved, then sent to finance as its own step.
   A correction can be saved without an expense category; only recording and sending need one.

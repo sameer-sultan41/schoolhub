@@ -1,7 +1,7 @@
 import type * as ApiClientModule from "@schoolhub/api-client";
 import type { ApiClientConfig } from "@schoolhub/api-client";
 
-import { ORDER_ID } from "./purchase-orders-fixtures";
+import { ORDER_ID, ORDER_VERSION } from "./purchase-orders-fixtures";
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
@@ -73,17 +73,20 @@ describe("purchase-orders-service", () => {
   it("posts each step to its own action with its own field", async () => {
     const orders = await service();
 
-    await orders.submitPurchaseOrder(ORDER_ID);
-    await orders.approvePurchaseOrder(ORDER_ID);
-    await orders.rejectPurchaseOrder(ORDER_ID, " Too dear ");
+    await orders.submitPurchaseOrder(ORDER_ID, ORDER_VERSION);
+    await orders.approvePurchaseOrder(ORDER_ID, ORDER_VERSION);
+    await orders.rejectPurchaseOrder(ORDER_ID, " Too dear ", ORDER_VERSION);
     await orders.placePurchaseOrder(ORDER_ID);
     await orders.cancelPurchaseOrder(ORDER_ID, "Not needed");
     await orders.closePurchaseOrder(ORDER_ID, "Out of stock");
 
     expect(mockPost.mock.calls).toEqual([
-      [`/purchase-orders/${ORDER_ID}:submit`, {}],
-      [`/purchase-orders/${ORDER_ID}:approve`, {}],
-      [`/purchase-orders/${ORDER_ID}:reject`, { decision_note: "Too dear" }],
+      [`/purchase-orders/${ORDER_ID}:submit`, { updated_at: ORDER_VERSION }],
+      [`/purchase-orders/${ORDER_ID}:approve`, { updated_at: ORDER_VERSION }],
+      [
+        `/purchase-orders/${ORDER_ID}:reject`,
+        { updated_at: ORDER_VERSION, decision_note: "Too dear" },
+      ],
       [`/purchase-orders/${ORDER_ID}:order`, {}],
       [`/purchase-orders/${ORDER_ID}:cancel`, { cancel_reason: "Not needed" }],
       [`/purchase-orders/${ORDER_ID}:close`, { closed_short_reason: "Out of stock" }],
@@ -93,6 +96,7 @@ describe("purchase-orders-service", () => {
   it("sends a receipt under its idempotency key", async () => {
     const { receivePurchaseOrder } = await service();
     const input = {
+      updated_at: ORDER_VERSION,
       received_on: "2026-12-20",
       delivery_note_no: "DN-77",
       lines: [{ id: "line-1", quantity: "8.00" }],

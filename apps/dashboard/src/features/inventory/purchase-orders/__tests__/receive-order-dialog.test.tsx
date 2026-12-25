@@ -12,6 +12,7 @@ import {
   ASSET_LINE_ID,
   assetLine,
   ORDER_ID,
+  ORDER_VERSION,
   orderRecord,
   receiptRecord,
   STOCK_LINE_ID,
@@ -108,6 +109,7 @@ describe("receiving goods", () => {
     expect(orders.receivePurchaseOrder).toHaveBeenCalledWith(
       ORDER_ID,
       {
+        updated_at: ORDER_VERSION,
         received_on: schoolToday(),
         delivery_note_no: "DN-78",
         lines: [

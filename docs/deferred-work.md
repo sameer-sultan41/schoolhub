@@ -3057,8 +3057,9 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   were. The form holds Save once it has read another user's lines, but a change it never read is
   undone. Send the draft's `updated_at` (or an `If-Match` header) and refuse the update when the
   order has changed since.
-- **A lost delivery is forgotten when the user leaves the order page.** The page reads the order again,
-  but no longer warns that a delivery may already be recorded.
+- **The warning about a lost delivery ends when the user leaves the order page.** The page reads the
+  order again, so its form starts from what is still owed, and the server refuses a late first
+  delivery once another one is in. Only the hint to check Deliveries is lost.
 - **Three checkbox lists.** `features/inventory/shared/checklist-field.tsx` does what the private
   copies in `features/admissions/campaigns/campaign-target-fields.tsx` and
   `features/communication/audience/audience-fields.tsx` do. Move one to `components/` and use it in all.
