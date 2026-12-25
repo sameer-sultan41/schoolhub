@@ -1,9 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
-import { useState } from "react";
-import { Button } from "@schoolhub/ui";
 
 import { Services } from "@/services";
 import { cursorPage } from "@/test-fixtures/list-screen";
@@ -12,7 +10,7 @@ import { renderWithClient, renderWithProviders } from "@/test-utils";
 
 import enMessages from "../../../../messages/en.json";
 import { NotificationInbox } from "../notification-inbox";
-import { UNREAD_COUNT_KEY } from "../notification-query-keys";
+import { inboxListKey, UNREAD_COUNT_KEY } from "../notification-query-keys";
 
 jest.mock("@/services", () =>
   jest
@@ -20,7 +18,12 @@ jest.mock("@/services", () =>
       "@/test-fixtures/services-mock",
     )
     .servicesMock({
-      notifications: ["listNotifications", "markNotificationRead", "markAllNotificationsRead"],
+      notifications: [
+        "listNotifications",
+        "fetchUnreadCount",
+        "markNotificationRead",
+        "markAllNotificationsRead",
+      ],
     }),
 );
 
@@ -34,6 +37,10 @@ const mockMarkAll = Services.notifications.markAllNotificationsRead as jest.Mock
   typeof Services.notifications.markAllNotificationsRead
 >;
 
+const mockUnread = Services.notifications.fetchUnreadCount as jest.MockedFunction<
+  typeof Services.notifications.fetchUnreadCount
+>;
+
 const FIRST = "11111111-1111-4111-8111-111111111111";
 const SECOND = "22222222-2222-4222-8222-222222222222";
 
@@ -42,6 +49,8 @@ describe("NotificationInbox", () => {
     mockList.mockReset();
     mockMarkRead.mockReset();
     mockMarkAll.mockReset();
+    mockUnread.mockReset();
+    mockUnread.mockResolvedValue({ unread: 0 });
   });
 
   it("opening a notification marks it read once, and retries after an error", async () => {
@@ -195,30 +204,38 @@ describe("NotificationInbox", () => {
     });
   });
 
-  it("re-reads the shell's unread count when it opens, so the badge agrees with the list", async () => {
+  it("shows a notification that arrives while the inbox is open", async () => {
+    mockList.mockResolvedValue(cursorPage([]));
+    const { queryClient } = renderWithClient(<NotificationInbox />);
+    await screen.findByText("No notifications");
+    await waitFor(() => {
+      expect(queryClient.getQueryData(UNREAD_COUNT_KEY)).toEqual({ unread: 0 });
+    });
+
+    // What the poll does: only the count is read again, and it has risen.
     mockList.mockResolvedValue(cursorPage([notificationRecord(FIRST)]));
+    mockUnread.mockResolvedValue({ unread: 1 });
+    await act(() => queryClient.invalidateQueries({ queryKey: UNREAD_COUNT_KEY }));
 
-    const { queryClient } = renderWithClient(<InboxOnClick />);
-    const invalidate = jest.spyOn(queryClient, "invalidateQueries");
-    await userEvent.setup().click(screen.getByRole("button", { name: "open" }));
+    expect(await screen.findByRole("button", { name: /Invoice issued/ })).toBeInTheDocument();
+  });
 
-    await screen.findByRole("button", { name: /Invoice issued/ });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: UNREAD_COUNT_KEY });
+  it("re-reads a list and count that are already cached when it opens", async () => {
+    mockList.mockResolvedValue(cursorPage([notificationRecord(FIRST)]));
+    mockUnread.mockResolvedValue({ unread: 1 });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    queryClient.setQueryData(inboxListKey({ filter: "", cursor: undefined }), cursorPage([]));
+    queryClient.setQueryData(UNREAD_COUNT_KEY, { unread: 1 });
+
+    render(
+      <NextIntlClientProvider locale="en" messages={enMessages}>
+        <QueryClientProvider client={queryClient}>
+          <NotificationInbox />
+        </QueryClientProvider>
+      </NextIntlClientProvider>,
+    );
+
+    expect(await screen.findByRole("button", { name: /Invoice issued/ })).toBeInTheDocument();
+    expect(mockUnread).toHaveBeenCalledTimes(1);
   });
 });
-
-/** Opens the inbox on a click, so the spy is in place before it mounts. */
-function InboxOnClick() {
-  const [isOpen, setIsOpen] = useState(false);
-  return isOpen ? (
-    <NotificationInbox />
-  ) : (
-    <Button
-      onClick={() => {
-        setIsOpen(true);
-      }}
-    >
-      open
-    </Button>
-  );
-}

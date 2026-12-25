@@ -34,6 +34,22 @@ test.describe("the staff shell", () => {
     }),
   });
 
+  test("the header and footer carry the product's own controls and nothing of the vendor's", async ({
+    page,
+    dashboardPage,
+    staffAccountPage,
+    signedIn: _signedIn,
+  }) => {
+    await dashboardPage.goto();
+
+    await expect(staffAccountPage.bell("Notifications")).toBeVisible();
+    await expect(staffAccountPage.headerButtons).toHaveCount(2);
+    await expect(staffAccountPage.headerButtons.first()).toHaveAccessibleName("Preferences");
+    await expect(staffAccountPage.headerButtons.last()).toHaveAccessibleName("Account");
+    await expect(page.getByRole("contentinfo")).toContainText("SchoolHub");
+    await expect(page.getByText(/keenthemes|metronic/i)).toHaveCount(0);
+  });
+
   test("the bell shows the unread count, opens the inbox, and follows what is read", async ({
     page,
     mockApi,

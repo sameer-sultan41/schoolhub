@@ -15,8 +15,9 @@ export class DashboardPage extends BasePage {
    * Not `nav`: that locator's name is `t("nav.primary")`, which is itself translated —
    * fine for an English-locale test, useless for one that renders under `ur`. And a bare
    * `getByRole("navigation")` strict-mode-violates here regardless of locale, because the
-   * header breadcrumb is a real, separately-named `nav` landmark on this page too. This is the one control on the page whose testid exists purely to give
-   * a locale-independent test something unambiguous to grab.
+   * header breadcrumb is a real, separately-named `nav` landmark on this page too. This is
+   * the one control on the page whose testid exists purely to give a locale-independent test
+   * something unambiguous to grab.
    */
   get desktopSidebar(): Locator {
     return this.page.getByTestId("app-sidebar-nav");

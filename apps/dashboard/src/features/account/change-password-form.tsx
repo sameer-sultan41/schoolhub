@@ -42,8 +42,8 @@ const FIELDS = [
   ["confirm_password", "confirmPassword", "new-password"],
 ] as const;
 
-/** The viewer changes their own password, on `/account` and `/portal/settings`. A wrong current password or a
- * password the server finds too weak shows under the field it names. */
+/** The viewer changes their own password, on `/account` and `/portal/settings`. A wrong current
+ * password, or one the server finds too weak, shows under the field it names. */
 export function ChangePasswordForm() {
   // Refused 403 `impersonation_forbidden` under impersonation (ADR-0037): say so, offer nothing.
   return useIsImpersonating() ? <ImpersonationForbiddenNotice /> : <ChangePasswordFields />;

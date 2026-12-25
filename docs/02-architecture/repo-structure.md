@@ -41,7 +41,7 @@ schoolhub/
 │   │       ├── lib/              #   auth, env, permissions, query-client (queryKeys), constants, host
 │   │       ├── providers/        #   app-wide React context providers (query client, preferences, shell settings)
 │   │       ├── store/            #   global Zustand stores, one file per concern — this app's client-state tool
-│   │       ├── config/           #   static config data (menu, preferences registry, footer links)
+│   │       ├── config/           #   static config data (menu, preferences registry)
 │   │       ├── components/ hooks/ i18n/
 │   │       └── proxy.ts          #   Next 16's rename of middleware: auth guard (routing only)
 │   └── website/                  # Next.js 16 multi-tenant public renderer (read-only)

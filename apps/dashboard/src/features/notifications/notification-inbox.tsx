@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Badge, Button, Card, CardContent, EmptyState, Skeleton } from "@schoolhub/ui";
 import { Bell } from "lucide-react";
@@ -11,6 +11,7 @@ import { LoadErrorCard } from "@/components/load-error-card";
 import { useCursorList } from "@/hooks/use-cursor-list";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { resolveErrorMessage } from "@/lib/error-message";
+import { queryKeys } from "@/lib/query-client";
 import { Services, type NotificationRecord } from "@/services";
 import { NOTIFICATIONS_QUERY_MODULE } from "@/services/modules/notifications/notifications-constant";
 import {
@@ -18,8 +19,9 @@ import {
   NOTIFICATION_PRIORITY_BADGE,
   NOTIFICATION_PRIORITY_LABEL_KEY,
 } from "./notification-labels";
-import { inboxListKey, UNREAD_COUNT_KEY } from "./notification-query-keys";
+import { inboxListKey } from "./notification-query-keys";
 import { useMarkNotificationRead } from "./use-mark-notification-read";
+import { useUnreadCount } from "./use-unread-count";
 import { enumBadge, enumLabel } from "@/lib/enum-label";
 
 const INBOX_PAGE_SIZE = 20;
@@ -52,12 +54,6 @@ export function NotificationInbox() {
   const [filter, setFilter] = useState<ReadFilter>("");
   const [openId, setOpenId] = useState<string | null>(null);
   const { markRead, isError: markReadFailed } = useMarkNotificationRead();
-  const queryClient = useQueryClient();
-
-  // The shell's badge may be minutes old: re-read it so it agrees with the list being opened.
-  useEffect(() => {
-    void queryClient.invalidateQueries({ queryKey: UNREAD_COUNT_KEY });
-  }, [queryClient]);
 
   const { query, rows, stack, nextCursor, retry } = useCursorList<NotificationRecord>({
     resetKey: filter,
@@ -69,6 +65,28 @@ export function NotificationInbox() {
         pageSize: INBOX_PAGE_SIZE,
       }),
   });
+
+  const queryClient = useQueryClient();
+  // On opening, the cached list and count may each be out of date: re-read both, without
+  // restarting a request already under way.
+  useEffect(() => {
+    void queryClient.invalidateQueries(
+      { queryKey: queryKeys.module(NOTIFICATIONS_QUERY_MODULE) },
+      { cancelRefetch: false },
+    );
+  }, [queryClient]);
+
+  // A higher count means something arrived, so the list is re-read. A lower one is this viewer
+  // reading: refetching then would drop the row just opened from the Unread filter.
+  const unread = useUnreadCount().data?.unread;
+  const lastUnread = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (unread === undefined) return;
+    if (lastUnread.current !== undefined && unread > lastUnread.current) {
+      void queryClient.invalidateQueries({ queryKey: inboxListKey() });
+    }
+    lastUnread.current = unread;
+  }, [queryClient, unread]);
 
   const markAll = useMutation({
     mutationFn: (before: string | undefined) =>

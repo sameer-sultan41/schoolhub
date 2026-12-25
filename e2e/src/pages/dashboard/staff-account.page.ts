@@ -10,6 +10,11 @@ export class StaffAccountPage extends AccountPage {
     return this.page.getByRole("banner").getByRole("link", { name, exact: true });
   }
 
+  /** Every button in the header: a panel added back there adds one. */
+  get headerButtons(): Locator {
+    return this.page.getByRole("banner").getByRole("button");
+  }
+
   /** The user menu's way to `/account`, once the menu is open. */
   get accountItem(): Locator {
     return this.page.getByRole("menuitem", { name: "Account", exact: true });

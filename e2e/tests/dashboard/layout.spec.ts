@@ -40,9 +40,10 @@ test.describe("sidebar direction", () => {
     // Not dashboardPage.nav: that locator hardcodes the English accessible name, and the
     // nav's name is itself translated under ur (confirmed against the real accessibility
     // tree — the correct Urdu translation of "Primary navigation") — exactly what a real
-    // RTL user gets. Not a bare getByRole("navigation") either: the header breadcrumb
-    // is a separately-named nav landmark on this same page, so a role-only query strict-mode-violates regardless of locale. dashboardPage.desktopSidebar
-    // is the one locale-independent way to reach this specific landmark.
+    // RTL user gets. Not a bare getByRole("navigation") either: the header breadcrumb is a
+    // separately-named nav landmark on this same page, so a role-only query
+    // strict-mode-violates regardless of locale. dashboardPage.desktopSidebar is the one
+    // locale-independent way to reach this specific landmark.
     const nav = dashboardPage.desktopSidebar;
     await expect(nav).toBeVisible();
     const box = await nav.boundingBox();
