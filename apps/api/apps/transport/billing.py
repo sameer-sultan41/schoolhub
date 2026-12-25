@@ -70,8 +70,10 @@ class MonthReview:
 
     owed: Decimal
     charges: dict[UUID, NewCharge]
-    # A ride had no price when the month was invoiced, or has none now.
-    unpriced: bool
+    # A ride the month does not count, because it has no price today.
+    no_price: bool
+    # A ride the month does not count, because an earlier invoice left it out.
+    passed_over: bool
 
     @property
     def unbilled(self) -> Decimal:
@@ -194,15 +196,16 @@ def review_month(
     """`settle_month`'s decision with what it was based on."""
     rates = _rates(rides, _settled(rides, charged_to_removed))
     ridden = [ride for ride in rides if _days_ridden(ride, window) > 0]
-    # A ride priced at zero is free, not unpriced.
-    unpriced = any(ride.assignment_id not in rates and ride.price != ZERO for ride in ridden)
-    if part_month == PartMonth.FULL_MONTH:
+    left_out = [ride for ride in ridden if ride.assignment_id not in rates]
+    if part_month == PartMonth.FULL_MONTH and len(left_out) < len(ridden):
         # One priced ride pays for the whole month.
-        unpriced = unpriced and not any(ride.assignment_id in rates for ride in ridden)
+        left_out = []
     return MonthReview(
         owed=sum(_owed(rides, rates, window=window, part_month=part_month).values(), ZERO),
         charges=settle_month(
             rides, window=window, part_month=part_month, charged_to_removed=charged_to_removed
         ),
-        unpriced=unpriced,
+        no_price=any(ride.price is None for ride in left_out),
+        # A ride priced at zero is free: nothing was missed.
+        passed_over=any(ride.price is not None and ride.price != ZERO for ride in left_out),
     )

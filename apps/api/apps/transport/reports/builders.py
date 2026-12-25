@@ -252,6 +252,7 @@ def billing_reconciliation(
 
     By the student's campus, because the figures cover all of one student's rides in the month,
     whichever routes they are on. Students who have left or were deleted are included.
+    ``limit`` stops the work early, so a cut-off result holds no particular rows.
     """
     students = scope_queryset(Student.objects.all(), user, permission=permission, **STUDENT_SCOPE)
     if filters.campus_id:
@@ -279,8 +280,10 @@ def billing_reconciliation(
                 "over_billed_amount": balance.over_billed,
             }
         )
+        if limit is not None and len(rows) >= limit:
+            break
     rows.sort(key=lambda row: (str(row["month"]), str(row["student_name"]), str(row["student_id"])))
-    return rows[:limit]
+    return rows
 
 
 BUILDERS: dict[str, Callable[[ReportFilters, RbacUser, Permission, int | None], list[Row]]] = {

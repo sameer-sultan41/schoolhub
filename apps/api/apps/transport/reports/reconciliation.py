@@ -19,6 +19,9 @@ class ReconciliationState(models.TextChoices):
 
 def state_of(balance: MonthBalance, *, can_bill: bool) -> ReconciliationState | None:
     """The first thing to act on; None for a free month, where there is nothing to bill."""
+    # First: the amounts leave that ride out, so nobody should bill or refund by them yet.
+    if balance.no_price:
+        return ReconciliationState.NO_FEE_SET
     if balance.over_billed > ZERO:
         return ReconciliationState.OVER_BILLED
     if balance.unbilled > ZERO:
@@ -27,7 +30,7 @@ def state_of(balance: MonthBalance, *, can_bill: bool) -> ReconciliationState | 
         if balance.needs_bill_now:
             return ReconciliationState.NEEDS_BILL_NOW
         return ReconciliationState.NOT_YET_INVOICED
-    if balance.unpriced:
+    if balance.passed_over:
         return ReconciliationState.NO_FEE_SET
     if balance.waived > ZERO:
         return ReconciliationState.WAIVED

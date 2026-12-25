@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 import uuid
 from collections import defaultdict
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -254,7 +254,9 @@ class MonthBalance:
     waived: Decimal
     # What a run would charge now.
     unbilled: Decimal
-    unpriced: bool
+    # See `MonthReview`.
+    no_price: bool
+    passed_over: bool
     # No later invoice run would pick up what is unbilled.
     needs_bill_now: bool
 
@@ -291,7 +293,7 @@ def _rides_or_charged(
 
 def month_balances(
     *, students: QuerySet[Student], months: Sequence[datetime.date]
-) -> list[MonthBalance]:
+) -> Iterator[MonthBalance]:
     """What consecutive ``months`` of riding come to and what was charged, by the rules of a run.
 
     Reads only. Queries grow with the sessions the months touch, never with the riders.
@@ -299,7 +301,7 @@ def month_balances(
     first, last = months[0], month_end(months[-1])
     rides = _rides_or_charged(students, first, last)
     if not rides:
-        return []
+        return
     config = transport_settings()
     starts_on = config.billing_starts_on
     today = local_date_for(rides[0].tenant_id)
@@ -334,7 +336,6 @@ def month_balances(
         .values_list("student_id", "academic_session_id")
     )
 
-    balances: list[MonthBalance] = []
     for (student_id, session_id), group in groups.items():
         session = sessions[session_id]
         invoiced_at = invoiced_by_session[session_id].get(student_id, {})
@@ -358,6 +359,11 @@ def month_balances(
             ]
             if not shown:
                 continue
+            # A run goes back only to a month already invoiced, and only from `billing_starts_on`.
+            if start in invoiced_at:
+                caught_up = starts_on is not None
+            else:
+                caught_up = max(invoiced_at, default=start) <= start
             too_early = _is_too_early(start, starts_on)
             review = _review(
                 [] if too_early else [ride for ride in group if _is_ridden(ride)],
@@ -367,19 +373,16 @@ def month_balances(
                 invoiced_at=invoiced_at.get(start),
                 part_month=config.part_month,
             )
-            balances.append(
-                MonthBalance(
-                    student=group[0].student,
-                    session=session,
-                    month=start,
-                    routes=sorted({ride.route.name for ride in shown}),
-                    owed=review.owed,
-                    invoiced=_charged(held, StudentChargeStatus.INVOICED),
-                    waived=_charged(held, StudentChargeStatus.WAIVED),
-                    unbilled=review.unbilled,
-                    unpriced=review.unpriced,
-                    # Without a first month, a run never goes back to a month already invoiced.
-                    needs_bill_now=runs_over or (starts_on is None and start in invoiced_at),
-                )
+            yield MonthBalance(
+                student=group[0].student,
+                session=session,
+                month=start,
+                routes=sorted({ride.route.name for ride in shown}),
+                owed=review.owed,
+                invoiced=_charged(held, StudentChargeStatus.INVOICED),
+                waived=_charged(held, StudentChargeStatus.WAIVED),
+                unbilled=review.unbilled,
+                no_price=review.no_price,
+                passed_over=review.passed_over,
+                needs_bill_now=runs_over or not caught_up,
             )
-    return balances

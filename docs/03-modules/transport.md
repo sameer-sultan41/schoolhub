@@ -339,16 +339,20 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - Distance is the difference between the period's lowest and highest odometer readings on completed work. With fewer than two readings, distance and cost per km are blank. Cost includes tax.
   - Downtime counts a day once, however many jobs overlap on it, and stops at today for work still open.
 - **`billing-reconciliation`** has a row for each student, session and month the period touches, scoped by the student's campus. It covers all the student's rides in the month, because a route change splits one month's charges across rides.
-  - Each month is decided by the code an invoice run uses (`settle_month`), so the unbilled amount is what the next run that reaches the month charges, before discounts. A month already charged is judged at the price it was charged.
+  - Each month is decided by the code an invoice run uses (`settle_month`), so the unbilled amount is what a later month's run charges for it, before discounts, or what `:invoice-charges` does when the state is `needs_bill_now`. Another run of that same month also bills a ride that was passed over and has a price now. A month already charged is judged at the price it was charged.
   - A `covered` charge adds nothing to the billed, unbilled or over-billed amounts. Its days count in the expected amount, at the price stored on it, so a month whose rides are all invoiced or covered shows `billed`. If the charge that paid for it is released, the amount shows as unbilled again.
   - It also reads the charges of rides that were removed since, so a ride billed ahead and then removed by an exit shows as over-billed.
   - A month before `billing_starts_on` is never owed. If the date is moved later, months already invoiced before it show as over-billed.
 
+The first state that applies is shown:
+
 | State | Meaning |
 | ----- | ------- |
-| `over_billed` | More was invoiced than the riding comes to; `over_billed_amount` has the difference. Shown before any other state |
-| `needs_bill_now` | An amount is unbilled and no later run will pick it up: the student left the session, the session is over, its last month is already invoiced for them, or the month is invoiced and `billing_starts_on` is empty |
-| `not_yet_invoiced` | An amount is unbilled and a later run will pick it up |
-| `no_fee_set` | Neither the stop nor the route has a price, a ride was not charged when the month was invoiced (it had no price then, or the school was not billing that month yet), or the school has no usable transport fee head. A later run does not go back for such a ride; `:invoice-charges` with `through` in that month bills it if it has a price now |
+| `no_fee_set` (a price is missing) | Shown before any other state. Neither the stop nor the route of a ride has a price today. The amounts leave a ride with no price out, so do not bill or refund by them until it is set |
+| `over_billed` | More was invoiced than the riding comes to; `over_billed_amount` has the difference |
+| `no_fee_set` (no fee head) | An amount is unbilled and the school has no usable transport fee head |
+| `needs_bill_now` | An amount is unbilled and no later month's run will pick it up: the student left the session, the session is over, its last month is already invoiced for them, the month is invoiced and `billing_starts_on` is empty, or the month is not invoiced and a later one is (a run goes back only to months already invoiced) |
+| `not_yet_invoiced` | An amount is unbilled, and the month's own run or a later one will pick it up |
+| `no_fee_set` (a ride was passed over) | Shown when nothing above applies. The ride has a price now but was left out when the month was invoiced: it had no price then, or the school was not billing that month yet. A later month's run does not go back for it. Another run of the same month, or `:invoice-charges` with `through` in it, does bill it |
 | `waived` | The month was forgiven, in whole or in part, and nothing is left to bill |
 | `billed` | Invoiced in full |
