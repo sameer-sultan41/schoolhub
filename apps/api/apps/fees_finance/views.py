@@ -187,7 +187,7 @@ from core.tenancy.context import tenant_atomic
 from core.tenancy.features import is_feature_enabled
 from core.tenancy.models import Tenant
 
-FEATURE = "module.fees_finance"
+FEATURE = services.FEATURE
 
 # `?format=` on the receipt and voucher downloads; declared once so the contract
 # carries the enum and the dashboard stops hand-typing it.
@@ -873,6 +873,12 @@ class FineViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
 
     def get_queryset(self):
         return super().get_queryset().select_related("student", "fee_head")
+
+    def perform_update(self, serializer):
+        """Edit the locked row, so billing or a waiver cannot land between check and save."""
+        with transaction.atomic():
+            serializer.instance = services.lock_fine_for_edit(fine=serializer.instance)
+            super().perform_update(serializer)
 
     @extend_schema(request=WaiveSerializer, responses={200: FineSerializer})
     def waive(self, request: Request, pk: str | None = None) -> Response:

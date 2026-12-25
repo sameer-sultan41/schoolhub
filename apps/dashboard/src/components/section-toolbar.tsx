@@ -16,10 +16,13 @@ export interface SectionToolbarProps {
   addLabel: string;
   /** The key the Add button needs. */
   createKey: PermissionKey;
+  /** The section's read key, when Add must also wait on it: a viewer who can create but not
+   * read would never see what they added. */
+  readKey?: PermissionKey;
   /** The create dialog, mounted only while open, closing through `onOpenChange(false)`. */
   renderAddDialog: (onOpenChange: (open: boolean) => void) => ReactNode;
-  /** More actions, before Add; each checks its own key. */
-  children?: ReactNode;
+  /** The section's other actions, before Add. They gate themselves on their own keys. */
+  extraActions?: ReactNode;
 }
 
 /** A section's title and its Add button (the School structure sections, the platform console's
@@ -30,15 +33,18 @@ export function SectionToolbar({
   description,
   addLabel,
   createKey,
+  readKey,
   renderAddDialog,
-  children,
+  extraActions,
 }: SectionToolbarProps) {
   const [addOpen, setAddOpen] = useState(false);
   const tCommon = useTranslations("common");
 
   const { data: currentUser, isError: isCurrentUserError } = useCurrentUser();
   const permissionsKnown = currentUser !== undefined;
-  const canCreate = hasPermission(currentUser, createKey);
+  const canCreate =
+    hasPermission(currentUser, createKey) &&
+    (readKey === undefined || hasPermission(currentUser, readKey));
   const permissionsUnknownTitle = permissionsKnown
     ? undefined
     : isCurrentUserError
@@ -49,9 +55,9 @@ export function SectionToolbar({
     <>
       <Toolbar>
         <ToolbarHeading title={title} description={description} />
-        {(children !== undefined || !permissionsKnown || canCreate) && (
+        {(!permissionsKnown || canCreate || extraActions) && (
           <ToolbarActions>
-            {children}
+            {extraActions}
             {(!permissionsKnown || canCreate) && (
               // On a wrapping `<span>`: a disabled button never shows its own `title`.
               <span title={permissionsUnknownTitle}>

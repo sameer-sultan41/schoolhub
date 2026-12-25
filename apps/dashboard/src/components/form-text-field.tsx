@@ -24,6 +24,8 @@ export interface FormTextFieldProps<TFieldValues extends FieldValues> {
   /** The on-screen keyboard, e.g. `numeric` for a whole number kept as text (blank allowed). */
   inputMode?: "text" | "numeric" | "decimal" | "email" | "tel";
   autoComplete?: string;
+  /** `auto` for text that may be Urdu or English, `ltr` for a code (an ISBN, a barcode). */
+  dir?: "auto" | "ltr";
   /** Another field whose check reads this one: checked again when this one changes. */
   deps?: Path<TFieldValues>;
 }
@@ -41,6 +43,7 @@ export function FormTextField<TFieldValues extends FieldValues>({
   disabled,
   inputMode,
   autoComplete,
+  dir,
   deps,
 }: FormTextFieldProps<TFieldValues>) {
   return (
@@ -62,6 +65,7 @@ export function FormTextField<TFieldValues extends FieldValues>({
               disabled={disabled ?? field.disabled}
               inputMode={inputMode}
               autoComplete={autoComplete}
+              dir={dir}
             />
           </FormControl>
           {description ? <FormDescription>{description}</FormDescription> : null}

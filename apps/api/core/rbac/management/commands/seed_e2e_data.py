@@ -381,6 +381,9 @@ E2E_PRINCIPAL_PERMISSIONS = [
     # (`DrafterCannotApprove`), so the live admissions journey approves as this identity.
     "admissions.decision.view",
     "admissions.decision.approve",
+    # Certificates §4's approver. Nobody who prepared a document may approve it, so the live
+    # certificates spec approves as this identity.
+    "certificates.certificate.approve",
 ]
 # A `class_teacher` identity, and it exists for one reason: **§4 grants
 # `attendance.student-attendance.mark` to `teacher`/`class_teacher` and to nobody
@@ -823,6 +826,7 @@ class Command(BaseCommand):
             self._ensure_teacher_login_staff(tenant, campus, user=teacher_user)
             self._ensure_website_enabled(tenant)
             self._ensure_admissions_enabled(tenant)
+            self._ensure_certificates_enabled(tenant)
 
         # The grading scale is the examinations module's to write (ADR-0013: `core`
         # imports no app), so it is seeded by that module's own command, by name.
@@ -847,7 +851,7 @@ class Command(BaseCommand):
             self._ensure_leave_types(other_tenant)
             # And for communication: the thread isolation probes must reach the lookup.
             self._ensure_communication_enabled(other_tenant)
-            # And for the portal and the two modules its cards read.
+            # And for the portal and the modules its tabs read.
             self._ensure_portal_modules_enabled(other_tenant)
             # And for examinations.
             self._ensure_examinations_enabled(other_tenant)
@@ -856,6 +860,8 @@ class Command(BaseCommand):
             # And for admissions: a token of this school sent with the other's slug must be
             # refused by the token lookup, not by the module gate.
             self._ensure_admissions_enabled(other_tenant)
+            # And for certificates: the isolation probes must reach the lookup.
+            self._ensure_certificates_enabled(other_tenant)
 
         # The parent portal's per-card records for the comms child (attendance, an
         # outstanding invoice, a published result, a notice). They live in the portal app's
@@ -1112,6 +1118,11 @@ class Command(BaseCommand):
         public admissions route 404s. Called for both tenants (`admissions-public.spec.ts`)."""
         self._ensure_feature_enabled(tenant, "module.admissions")
 
+    def _ensure_certificates_enabled(self, tenant: Tenant) -> None:
+        """`module.certificates` defaults off (apps/certificates_documents/features.py). Called
+        for both tenants (`certificates.spec.ts`), which makes its own templates and documents."""
+        self._ensure_feature_enabled(tenant, "module.certificates")
+
     def _ensure_fees_enabled(self, tenant: Tenant) -> None:
         """`module.fees_finance` and `fees.online-payments` both default off.
 
@@ -1205,12 +1216,17 @@ class Command(BaseCommand):
     # ------------------------------------------------------------------
 
     def _ensure_portal_modules_enabled(self, tenant: Tenant) -> None:
-        """The portal and the two modules whose cards it reads; all three default off.
+        """The portal and the default-off modules behind its fees, results and library tabs.
 
         Called for both tenants, so the other tenant's isolation probes reach the row
         lookup (a 404 or an empty list) instead of a 403 `module_disabled`.
         """
-        for key in ("module.parent_portal", "module.fees_finance", "module.examinations"):
+        for key in (
+            "module.parent_portal",
+            "module.fees_finance",
+            "module.examinations",
+            "module.library",
+        ):
             self._ensure_feature_enabled(tenant, key)
 
     def _ensure_subject(self, tenant: Tenant) -> Subject:

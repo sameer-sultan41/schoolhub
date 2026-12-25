@@ -8,6 +8,7 @@ from apps.attendance.models import LeaveType
 from apps.hr_leave.leave_policies.chain import validate_chain
 from apps.hr_leave.leave_types.services import STAFF_APPLIES_TO
 from apps.hr_leave.settings import services
+from core.approvals.serializers import ChainStepSerializer
 
 
 class LeaveYearSerializer(serializers.Serializer):
@@ -18,11 +19,6 @@ class LeaveYearSerializer(serializers.Serializer):
 class LeaveYearUpdateSerializer(serializers.Serializer):
     basis = serializers.ChoiceField(choices=services.LEAVE_YEAR_BASES, required=False)
     start_month = serializers.IntegerField(min_value=1, max_value=12, required=False)
-
-
-class ChainStepSerializer(serializers.Serializer):
-    kind = serializers.ChoiceField(choices=services.StepKind.choices)
-    role_id = serializers.UUIDField(required=False)
 
 
 class AnomalyRulesSerializer(serializers.Serializer):

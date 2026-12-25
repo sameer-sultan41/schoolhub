@@ -23,13 +23,20 @@ import uuid
 from django.db import IntegrityError, transaction
 
 
-def allocate_number(*, scope: str, series: str, tenant_id: uuid.UUID) -> int:
-    """Return the next value for (tenant, scope, series), starting at 1."""
-    return allocate_numbers(scope=scope, series=series, tenant_id=tenant_id, count=1)[0]
+def allocate_number(*, scope: str, series: str, tenant_id: uuid.UUID, at_least: int = 1) -> int:
+    """Return the next value for (tenant, scope, series), starting at 1. See `allocate_numbers`."""
+    return allocate_numbers(
+        scope=scope, series=series, tenant_id=tenant_id, count=1, at_least=at_least
+    )[0]
 
 
-def allocate_numbers(*, scope: str, series: str, tenant_id: uuid.UUID, count: int) -> range:
+def allocate_numbers(
+    *, scope: str, series: str, tenant_id: uuid.UUID, count: int, at_least: int = 1
+) -> range:
     """Return the next ``count`` consecutive values for (tenant, scope, series).
+
+    ``at_least`` skips the counter forward to that value when it is behind it, for a series
+    whose numbers people may also type by hand. It never moves the counter back.
 
     Must run inside an existing transaction: that is what makes the counter
     increment and the caller's INSERT atomic together. Calling this outside one
@@ -51,7 +58,7 @@ def allocate_numbers(*, scope: str, series: str, tenant_id: uuid.UUID, count: in
     if counter is None:
         counter = _create_counter(tenant_id=tenant_id, scope=scope, series=series)
 
-    value = counter.next_value
+    value = max(counter.next_value, at_least)
     counter.next_value = value + count
     counter.save(update_fields=["next_value", "updated_at"])
     return range(value, value + count)

@@ -1,4 +1,4 @@
-"""Filters for `/stock-audits` and the items of one audit."""
+"""Filters for `/inventory-stock-audits` and the items of one audit."""
 
 from __future__ import annotations
 

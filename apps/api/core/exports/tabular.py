@@ -127,6 +127,15 @@ def spreadsheet_safe(text: str) -> str:
     return text
 
 
+def undo_spreadsheet_safe(text: str) -> str:
+    """The value `spreadsheet_safe` was given, for reading an export back in.
+
+    Text it would not have written itself is returned as it is, `'tis` for example.
+    """
+    original = text.removeprefix("'")
+    return original if spreadsheet_safe(original) == text else text
+
+
 def spreadsheet_safe_row(values: Iterable[object]) -> list[str]:
     """One roster-export CSV row: every value as text, each neutralised.
 

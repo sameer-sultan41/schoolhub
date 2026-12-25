@@ -16,8 +16,7 @@ export function AssetsToolbar() {
       addLabel={t("actions.create")}
       createKey="inventory.asset.create"
       renderAddDialog={(onOpenChange) => <AssetFormDialog open onOpenChange={onOpenChange} />}
-    >
-      <AssetImportButton />
-    </SectionToolbar>
+      extraActions={<AssetImportButton />}
+    />
   );
 }

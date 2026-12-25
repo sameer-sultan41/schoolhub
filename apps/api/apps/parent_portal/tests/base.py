@@ -51,6 +51,8 @@ PORTAL_FEATURES = (
     "module.examinations",
     "module.communication",
     "module.timetable",
+    "module.library",
+    "module.certificates",
 )
 
 # The dashboard key, the children's key, and each card's own module key.
@@ -62,6 +64,8 @@ GUARDIAN_KEYS = (
     "exams.result.view",
     "communication.thread.view",
     "timetable.timetable.view",
+    "library.issue.view",
+    "certificates.certificate.request",
 )
 
 

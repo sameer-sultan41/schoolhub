@@ -23,7 +23,7 @@ import { discountStatusFilter } from "@/services/modules/discounts/discounts-hel
 import { FeesTabHeader } from "@/features/fees/shared/fees-tab-header";
 import { DISCOUNT_STATUS_LABEL_KEY } from "@/features/fees/shared/grant-labels";
 import { NameLookupProvider } from "@/features/fees/shared/name-lookup";
-import { ReasonDialog } from "@/features/fees/shared/reason-dialog";
+import { ReasonDialog } from "@/components/reason-dialog";
 import { useDiscountColumns } from "./discount-columns";
 import { DiscountFormDialog } from "./discount-form-dialog";
 import { GrantsListCard } from "./grants-list-card";

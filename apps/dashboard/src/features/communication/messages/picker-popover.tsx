@@ -25,6 +25,8 @@ export interface PickerPopoverProps {
   isLoading: boolean;
   /** The reason the search failed, or `null`. */
   error: string | null;
+  /** Shown above the options: that more match than are listed. */
+  note?: string;
   onPick: (id: string) => void;
   /** Close after a pick (a single choice); stay open to add several. */
   closeOnPick: boolean;
@@ -49,6 +51,7 @@ export function PickerPopover({
   options,
   isLoading,
   error,
+  note,
   onPick,
   closeOnPick,
   note,
@@ -79,6 +82,7 @@ export function PickerPopover({
           {!isLoading && !error && options.length === 0 && (
             <p className="px-1 text-sm text-muted-foreground">{t("noResults")}</p>
           )}
+          {note && <p className="px-1 text-sm text-muted-foreground">{note}</p>}
           <ul className="flex max-h-60 flex-col overflow-y-auto">
             {options.map((option) => (
               <li key={option.id}>

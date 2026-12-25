@@ -36,7 +36,13 @@ import { AttendanceCorrectionsService } from "./modules/attendance-corrections";
 import { AttendanceReportsService } from "./modules/attendance-reports";
 import { AttendanceSettingsService } from "./modules/attendance-settings";
 import { AuthService } from "./modules/auth";
+import { BookIssuesService } from "./modules/library/issues";
 import { BroadcastsService } from "./modules/broadcasts";
+import { CertificateDocumentsService } from "./modules/certificate-documents";
+import { CertificateRegistryService } from "./modules/certificate-registry";
+import { CertificateReportsService } from "./modules/certificate-reports";
+import { CertificateVerificationService } from "./modules/certificate-verification";
+import { CertificatesService } from "./modules/certificates";
 import { CurriculumService } from "./modules/curriculum";
 import { DashboardService } from "./modules/dashboard";
 import { DeliveryLogsService } from "./modules/delivery-logs";
@@ -62,8 +68,18 @@ import { LeaveBalancesService } from "./modules/leave-balances";
 import { LeavePoliciesService } from "./modules/leave-policies";
 import { LeaveTypesService } from "./modules/leave-types";
 import { LeaveRequestsService } from "./modules/leave-requests";
+import { BookCategoriesService } from "./modules/library/categories";
+import { BookCopiesService } from "./modules/library/copies";
+import { LibraryReportsService } from "./modules/library/reports";
+import { LibrarySettingsService } from "./modules/library/settings";
+import { StockAuditsService } from "./modules/library/stock-audits";
+import { BookTitlesService } from "./modules/library/titles";
+import { LibraryCatalogueService } from "./modules/library/portal-catalogue";
+import { LibraryFinesService } from "./modules/library/fines";
+import { LibraryMembersService } from "./modules/library/members";
 import { StaffLeaveRequestsService } from "./modules/staff-leave-requests";
 import { MarksService } from "./modules/marks";
+import { MyCertificatesService } from "./modules/my-certificates";
 import { PeriodsService } from "./modules/periods";
 import { PromotionsService } from "./modules/promotions";
 import { QuestionBanksService } from "./modules/question-banks";
@@ -107,11 +123,14 @@ export { ApiError } from "@schoolhub/api-client";
 /** A failed upload, by the step that failed, for the same `instanceof` checks. */
 export { FileUploadError } from "./modules/files/files-errors";
 
-/** Every module's public types live in `./types`, `./types-communication` and `./types-hr`
- * (this file stays under the 400-line cap). */
+/** Every module's public types live in `./types`, `./types-communication`, `./types-hr`,
+ * `./types-library` and
+ * `./types-certificates` (this file stays under the 400-line cap). */
 export * from "./types";
 export * from "./types-communication";
 export * from "./types-hr";
+export * from "./types-library";
+export * from "./types-certificates";
 
 /**
  * Every domain's API calls, aggregated behind one object. A component imports `Services`
@@ -195,6 +214,10 @@ export const Services = {
   settlementImports: SettlementImportsService,
   vouchers: VouchersService,
   results: ResultsService,
+  bookIssues: BookIssuesService,
+  libraryFines: LibraryFinesService,
+  libraryMembers: LibraryMembersService,
+  libraryCatalogue: LibraryCatalogueService,
   websiteSettings: WebsiteSettingsService,
   themes: ThemesService,
   websitePages: WebsitePagesService,
@@ -205,6 +228,12 @@ export const Services = {
   galleryAlbums: GalleryAlbumsService,
   contactSubmissions: ContactSubmissionsService,
   customDomains: CustomDomainsService,
+  certificates: CertificatesService,
+  certificateDocuments: CertificateDocumentsService,
+  certificateRegistry: CertificateRegistryService,
+  certificateReports: CertificateReportsService,
+  myCertificates: MyCertificatesService,
+  certificateVerification: CertificateVerificationService,
   admissionCampaigns: AdmissionCampaignsService,
   enquiries: EnquiriesService,
   leads: LeadsService,
@@ -213,6 +242,12 @@ export const Services = {
   interviews: InterviewsService,
   admissionDecisions: AdmissionDecisionsService,
   admissionReports: AdmissionReportsService,
+  bookCategories: BookCategoriesService,
+  bookTitles: BookTitlesService,
+  bookCopies: BookCopiesService,
+  librarySettings: LibrarySettingsService,
+  stockAudits: StockAuditsService,
+  libraryReports: LibraryReportsService,
   suppliers: SuppliersService,
   assetCategories: AssetCategoriesService,
   inventorySettings: InventorySettingsService,
