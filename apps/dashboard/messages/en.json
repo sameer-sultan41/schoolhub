@@ -8142,7 +8142,6 @@
         "date": "Date",
         "amount": "Net amount",
         "tax": "Tax",
-        "method": "Payment method",
         "finance": "Finance",
         "notSent": "Not sent to finance",
         "actions": "Actions",
