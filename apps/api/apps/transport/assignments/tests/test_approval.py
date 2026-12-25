@@ -238,6 +238,7 @@ class ReplacementRequestTests(AssignmentTestCase):
 
         self.assertEqual(self.decide(ride, "reject").status_code, 200)
 
+        self.assertEqual(self.reload(ride).status, AssignmentStatus.REJECTED)
         self.assert_old(AssignmentStatus.ACTIVE, None)
 
     def test_a_plain_new_ride_is_refused_while_either_exists(self) -> None:
@@ -312,6 +313,7 @@ class ReplacementRequestTests(AssignmentTestCase):
 
         self.assertEqual(self.client.delete(f"{RIDES}/{ride.pk}").status_code, 204)
 
+        self.assertEqual(self.rides_of(self.child), [self.old])
         self.assert_old(AssignmentStatus.ACTIVE, None)
 
     def test_leaving_the_school_closes_both(self) -> None:
