@@ -3896,7 +3896,9 @@
         "departments": "Departments",
         "designations": "Designations",
         "staffTypes": "Staff type",
-        "none": "None set up yet."
+        "none": "None set up yet.",
+        "deleted": "Not found (deleted, or not in the first 100)",
+        "loadFailed": "Could not load this list. Stored choices are kept."
       },
       "list": {
         "caption": "Leave policies",
@@ -4271,7 +4273,34 @@
       "running": "Summarizing",
       "hint": "Ask for a short summary of the report on screen. It is for reading only.",
       "failed": "We couldn't summarize this report.",
-      "budgetWarning": "The school is close to its AI usage limit for this month."
+      "budgetWarning": "The school is close to its AI usage limit for this month.",
+      "facts": {
+        "period_start": "Period start",
+        "period_end": "Period end",
+        "row_count": "Rows in the report",
+        "staff_count": "Staff",
+        "balance_count": "Balances",
+        "total_entitled_days": "Days entitled",
+        "total_carried_forward_days": "Days carried forward",
+        "total_used_days": "Days used",
+        "total_pending_days": "Days pending",
+        "total_available_days": "Days available",
+        "overdrawn_count": "Overdrawn balances",
+        "request_count": "Requests",
+        "requested_days": "Days requested",
+        "approved_count": "Approved requests",
+        "approved_days": "Days approved",
+        "pending_count": "Pending requests",
+        "rejected_count": "Rejected requests",
+        "cancelled_count": "Cancelled requests",
+        "total_days_out": "Days away",
+        "exception_count": "Exceptions",
+        "late_count": "Late arrivals",
+        "early_departure_count": "Early departures",
+        "uninformed_absence_count": "Uninformed absences",
+        "total_late_minutes": "Minutes late",
+        "total_unpaid_days": "Unpaid days"
+      }
     }
   },
   "exams": {

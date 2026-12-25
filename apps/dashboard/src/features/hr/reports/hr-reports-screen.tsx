@@ -186,9 +186,10 @@ export function HrReportsScreen({ kind }: { kind: HrReportKind }) {
           </Alert>
         )}
         {results()}
-        {applied && canSummarize && (
+        {applied && canSummarize && report.data !== undefined && !report.isError && (
           <HrReportSummaryPanel
-            key={JSON.stringify(toHrReportQueryParams(applied))}
+            // Shown once the rows are in; a re-run refreshes them, so its old summary goes too.
+            key={`${JSON.stringify(toHrReportQueryParams(applied))}|${String(report.dataUpdatedAt)}`}
             report={applied}
             onDisabled={() => {
               setSummaryOff(true);

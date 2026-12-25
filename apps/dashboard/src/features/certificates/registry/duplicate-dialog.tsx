@@ -34,7 +34,7 @@ export function DuplicateDialog({
       invalidate();
       setDuplicate(issued);
     },
-    onRefused: invalidate,
+    onError: invalidate,
     fallbackMessage: tCommon("submitFailed"),
   });
 

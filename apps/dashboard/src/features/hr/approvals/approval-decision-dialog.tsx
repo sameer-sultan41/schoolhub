@@ -26,8 +26,10 @@ export interface ApprovalDecisionDialogProps {
 
 /**
  * Approves or rejects the current step of one staff leave request on `DecisionDialog` (inline
- * refusals in the server's words, the 409 race). A rejection needs a comment, since the requester
- * reads why; an approval's is optional. The queue and the balances reload after either.
+ * refusals in the server's words, the 409 race). It sends the step level the row showed, so a
+ * request that moved on meanwhile is a 409, never a decision on the next step. A rejection needs
+ * a comment, since the requester reads why; an approval's is optional. The queue and the balances
+ * reload after either.
  *
  * Mounting contract: the caller mounts this only while it is open.
  */
@@ -66,7 +68,14 @@ export function ApprovalDecisionDialog({
       noteField={STAFF_LEAVE_NOTE_FIELD}
       noteMaxLength={STAFF_LEAVE_NOTE_MAX_LENGTH}
       knownFields={STAFF_LEAVE_DECISION_ERROR_FIELDS}
-      decide={(note) => Services.staffLeaveRequests.decideStaffLeave(request.id, action, note)}
+      decide={(note) =>
+        Services.staffLeaveRequests.decideStaffLeave(
+          request.id,
+          action,
+          request.current_approval_level,
+          note,
+        )
+      }
       queueModule={STAFF_LEAVE_QUERY_MODULE}
       // A decision moves the days out of the balance's pending counter.
       alsoRefresh={[LEAVE_BALANCES_QUERY_MODULE]}

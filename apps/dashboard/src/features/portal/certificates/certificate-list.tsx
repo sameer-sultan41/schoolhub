@@ -17,7 +17,7 @@ export function CertificateList({ studentId }: { studentId: string }) {
   const [cancelling, setCancelling] = useState<MyCertificate | null>(null);
 
   if (query.isPending) return <Skeleton className="h-24 w-full" />;
-  // A failed reload keeps the list that is already shown (L170).
+  // A failed reload keeps the list that is already shown (L173).
   if (!query.data) {
     return (
       <LoadErrorCard

@@ -26,7 +26,7 @@ export function CancelRequestDialog({ certificate, onClose }: CancelRequestDialo
       toast.success(t("done"));
       onClose();
     },
-    onRefused: invalidate,
+    onError: invalidate,
     fallbackMessage: t("failed"),
   });
 

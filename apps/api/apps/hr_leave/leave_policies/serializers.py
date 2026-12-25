@@ -123,13 +123,17 @@ class LeavePolicySerializer(serializers.ModelSerializer):
         if not value:
             return None
         chosen = {key: [str(item) for item in items] for key, items in value.items() if items}
+        stored = (self.instance.applicability if self.instance else None) or {}
         for key, model in (
             ("campus_ids", Campus),
             ("department_ids", Department),
             ("designation_ids", Designation),
         ):
             if key in chosen:
+                # An id the policy already names may outlive its record, so an unrelated edit
+                # still saves; only a newly added id has to exist.
                 known = {str(pk) for pk in _known_ids(model, chosen[key])}
+                known |= {str(item) for item in stored.get(key) or []}
                 missing = [item for item in chosen[key] if item not in known]
                 if missing:
                     raise serializers.ValidationError(f"Unknown {key}: {', '.join(missing)}.")

@@ -30,7 +30,7 @@ export function SubmitDialog({
       toast.success(t(`result.${submissionResult(submitted)}`));
       onClose();
     },
-    onRefused: invalidate,
+    onError: invalidate,
     fallbackMessage: tCommon("submitFailed"),
   });
 
