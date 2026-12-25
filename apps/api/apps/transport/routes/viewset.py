@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
+from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import viewsets
 from rest_framework.response import Response
 
@@ -17,9 +18,12 @@ from apps.transport.routes import services
 from apps.transport.routes.allocation import allocate_route, uncovered_reasons
 from apps.transport.routes.delays import DelayReason, report_delay
 from apps.transport.routes.filters import RouteFilterSet
+from apps.transport.routes.manifest import manifest_rows, render_manifest
 from apps.transport.routes.serializers import (
     AllocateRouteSerializer,
     DelayReportedSerializer,
+    ManifestQuerySerializer,
+    ManifestSerializer,
     ReportDelaySerializer,
     RouteSerializer,
 )
@@ -186,3 +190,36 @@ class RouteViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
             request_data=request.data,
             execute=execute,
         )
+
+    @extend_schema(
+        summary="Who rides one run of a route on a day",
+        parameters=[ManifestQuerySerializer],
+        responses={
+            200: OpenApiResponse(
+                response=ManifestSerializer,
+                description="The riders in stop order. With `format=pdf`, a PDF to print.",
+            )
+        },
+    )
+    def manifest(self, request: Request, pk=None) -> Response | HttpResponse:
+        route = self.get_object()
+        query = ManifestQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        shift = TripShift(query.validated_data["shift"])
+        on = query.validated_data.get("date") or request.tenant.local_date()
+        rows = manifest_rows(route=route, shift=shift, on=on)
+        if query.validated_data["format"] == "pdf":
+            page = render_manifest(
+                rows, route=route, shift=shift, on=on, school_name=request.tenant.name
+            )
+            response = HttpResponse(page, content_type="application/pdf")
+            response["Content-Disposition"] = f'inline; filename="manifest-{on}-{shift.value}.pdf"'
+            return response
+        body = {
+            "route_id": route.pk,
+            "route_name": route.name,
+            "date": on,
+            "shift": shift.value,
+            "riders": rows,
+        }
+        return Response({"data": ManifestSerializer(body).data})

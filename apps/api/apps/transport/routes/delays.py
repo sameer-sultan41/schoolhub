@@ -9,6 +9,7 @@ from django.db import models, transaction
 
 from apps.transport.assignments.riders import riding_on
 from apps.transport.models import Route, RouteStatus, StudentTransportAssignment, TripShift
+from apps.transport.routes.services import assert_runs
 from apps.transport.tasks import send_delay_notices
 from core.api.exceptions import DomainRuleViolation
 from core.tenancy.dates import local_date_for
@@ -16,7 +17,6 @@ from core.tenancy.dates import local_date_for
 MIN_DELAY_MINUTES = 5
 MAX_DELAY_MINUTES = 180
 ROUTE_INACTIVE = "An inactive route is not running."
-OTHER_SHIFT = "This route does not run in the {shift}."
 
 
 class DelayReason(models.TextChoices):
@@ -34,8 +34,7 @@ def report_delay(*, route: Route, shift: TripShift, minutes: int, reason: DelayR
     """Tell today's riders from a worker once this commits; returns how many students ride."""
     if route.status != RouteStatus.ACTIVE:
         raise DomainRuleViolation({"non_field": ROUTE_INACTIVE})
-    if not route.runs(shift):
-        raise DomainRuleViolation({"shift": OTHER_SHIFT.format(shift=shift.label.lower())})
+    assert_runs(route, shift)
     today = local_date_for(route.tenant_id)
     rides = riding_on(StudentTransportAssignment.objects.filter(route=route), on=today)
     riders = rides.values("student_id").distinct().count()

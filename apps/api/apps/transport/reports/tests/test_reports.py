@@ -15,7 +15,6 @@ from apps.transport.tasks import export_transport_report_task
 from apps.transport.tests.assignment_base import DAY, AssignmentTestCase
 from apps.transport.tests.factories import (
     CampusFactory,
-    UserFactory,
     VehicleMaintenanceFactory,
     grant,
 )
@@ -244,9 +243,7 @@ class ReportAccessTests(ReportTestCase):
         elsewhere = self.other_campus()
         self.vehicle(registration_no="AAA 1", campus=self.campus)
         self.vehicle(registration_no="CCC 3", campus=elsewhere)
-        self.user = UserFactory(tenant=self.tenant)
-        self.client.force_authenticate(self.user)
-        grant(self.user, EXPORT, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+        self.user = self.sign_in(EXPORT, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
         # Another role covering the school must not widen the export key.
         grant(self.user, VIEW)
 

@@ -471,6 +471,9 @@ SPECTACULAR_SETTINGS = {
         "RouteShiftEnum": "apps.transport.models.RouteShift",
         "TripShiftEnum": "apps.transport.models.TripShift",
         "RouteDelayReasonEnum": "apps.transport.routes.delays.DelayReason",
+        "TransportReconciliationStateEnum": (
+            "apps.transport.reports.reconciliation.ReconciliationState"
+        ),
         "RouteUncoveredReasonEnum": "apps.transport.routes.allocation.UncoveredReason",
         "RouteStopWarningEnum": "apps.transport.route_stops.services.StopWarning",
         "TransportAssignmentStatusEnum": "apps.transport.models.AssignmentStatus",
@@ -741,6 +744,7 @@ CELERY_TASK_ROUTES = {
     # Families are at the stop, waiting for this bus.
     "apps.transport.tasks.send_delay_notices": {"queue": "transactional"},
     "apps.transport.tasks.transport_daily_notices": {"queue": "bulk"},
+    "apps.transport.tasks.export_transport_report_task": {"queue": "bulk"},
 }
 # An unrouted task goes to a queue the workers consume. Celery's own default, "celery",
 # is consumed by nothing here, so an unrouted task would wait on it forever.

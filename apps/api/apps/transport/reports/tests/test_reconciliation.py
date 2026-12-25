@@ -208,6 +208,13 @@ class ReconciliationTests(RiderBillingTestCase):
 
         self.assertEqual(months, [OCT.isoformat(), NOV.isoformat()])
 
+    def test_no_month_outside_the_session_is_owed(self) -> None:
+        self.ride()
+
+        months = [row["month"] for row in self.rows(MARCH, datetime.date(2027, 5, 1))]
+
+        self.assertEqual(months, [MARCH.isoformat()])
+
     def test_the_report_changes_nothing(self) -> None:
         self.ride()
 

@@ -9,6 +9,8 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
+from django.db.models import Q, QuerySet
+
 from apps.fees_finance.charge_sources import ChargeRun
 from apps.fees_finance.invoicing import month_end, month_starts
 from apps.fees_finance.models import StudentCharge, StudentChargeStatus
@@ -20,6 +22,8 @@ from apps.fees_finance.services import (
     invoiced_months,
     raise_student_charges,
 )
+from apps.school_organization.models import AcademicSession
+from apps.student_management.models import EnrollmentStatus, Student, StudentEnrollment
 from apps.transport.billing import Ride, month_amounts, new_charges
 from apps.transport.features import TRANSPORT_FEATURE
 from apps.transport.models import AssignmentStatus, StudentTransportAssignment
@@ -30,6 +34,7 @@ from apps.transport.settings.services import (
 )
 from core.api.exceptions import DomainRuleViolation
 from core.money import ZERO
+from core.tenancy.dates import local_date_for
 from core.tenancy.features import is_feature_enabled
 
 SOURCE_MODULE = "transport"
@@ -231,3 +236,161 @@ def raise_transport_charges(run: ChargeRun) -> list[uuid.UUID]:
         cancel_pending_charges(charge_ids=no_longer_owed, actor_id=run.actor_id)
     raised = raise_student_charges(tenant_id=run.tenant_id, drafts=drafts, actor_id=run.actor_id)
     return [charge.pk for charge in raised if charge.status == StudentChargeStatus.PENDING]
+
+
+@dataclass(frozen=True)
+class MonthBalance:
+    """One student's riding in one month of a session, against what was charged for it."""
+
+    student: Student
+    session: AcademicSession
+    month: datetime.date
+    routes: Sequence[str]
+    owed: Decimal
+    invoiced: Decimal
+    waived: Decimal
+    # A ride has no price, or had none when the month was invoiced.
+    unpriced: bool
+    # No later invoice run would pick up what is unbilled.
+    needs_bill_now: bool
+
+    @property
+    def unbilled(self) -> Decimal:
+        return max(self.owed - self.invoiced - self.waived, ZERO)
+
+    @property
+    def over_billed(self) -> Decimal:
+        return max(self.invoiced - self.owed, ZERO)
+
+
+def _charged(charges: MonthCharges, status: StudentChargeStatus) -> Decimal:
+    return sum((charge.amount for charge in charges.values() if charge.status == status), ZERO)
+
+
+def _rides_or_charged(
+    students: QuerySet[Student], first: datetime.date, last: datetime.date
+) -> list[StudentTransportAssignment]:
+    """The rides under way between two dates, and any other ride charged for those months."""
+    charged = (
+        StudentCharge.objects.alive()
+        .filter(source_module=SOURCE_MODULE, period_start__range=(first, last))
+        .exclude(status=StudentChargeStatus.CANCELED)
+    )
+    riding = (
+        Q(deleted_at__isnull=True, start_date__lte=last, academic_session__end_date__gte=first)
+        & (Q(end_date__isnull=True) | Q(end_date__gte=first))
+        & ~Q(status__in=NOT_RIDING)
+    )
+    return list(
+        StudentTransportAssignment.objects.filter(student__in=students)
+        .filter(riding | Q(pk__in=charged.values("source_reference")))
+        .select_related("student", "route", "pickup_stop", "academic_session")
+        .order_by("start_date", "pk")
+    )
+
+
+def month_balances(
+    *, students: QuerySet[Student], months: Sequence[datetime.date]
+) -> list[MonthBalance]:
+    """What consecutive ``months`` of riding come to and what was charged, by the rules of a run.
+
+    Reads only. Queries grow with the sessions the months touch, never with the riders.
+    """
+    first, last = months[0], month_end(months[-1])
+    rides = _rides_or_charged(students, first, last)
+    if not rides:
+        return []
+    config = transport_settings()
+    starts_on = config.billing_starts_on
+    today = local_date_for(rides[0].tenant_id)
+
+    charges: dict[tuple[uuid.UUID, uuid.UUID, datetime.date], MonthCharges] = defaultdict(dict)
+    session_of = {ride.pk: ride.academic_session_id for ride in rides}
+    for charge in _ride_charges(session_of):
+        key = (charge.student_id, session_of[charge.source_reference], charge.period_start)
+        charges[key][charge.source_reference] = charge
+
+    groups: dict[tuple[uuid.UUID, uuid.UUID], list[StudentTransportAssignment]] = defaultdict(list)
+    for ride in rides:
+        groups[ride.student_id, ride.academic_session_id].append(ride)
+    sessions = {ride.academic_session_id: ride.academic_session for ride in rides}
+    invoiced_by_session = {
+        session.pk: invoiced_months(
+            student_ids={
+                student_id for student_id, session_id in groups if session_id == session.pk
+            },
+            session_id=session.pk,
+            before=session.end_date + datetime.timedelta(days=1),
+        )
+        for session in sessions.values()
+    }
+    enrolled = set(
+        StudentEnrollment.objects.alive()
+        .filter(
+            status=EnrollmentStatus.ACTIVE,
+            academic_session_id__in=sessions,
+            student_id__in={student_id for student_id, _ in groups},
+        )
+        .values_list("student_id", "academic_session_id")
+    )
+
+    balances: list[MonthBalance] = []
+    for (student_id, session_id), group in groups.items():
+        session = sessions[session_id]
+        invoiced_at = invoiced_by_session[session_id].get(student_id, {})
+        runs_over = (
+            (student_id, session_id) not in enrolled
+            or session.end_date < today
+            or session.end_date.replace(day=1) in invoiced_at
+        )
+        for start in months:
+            window = (max(start, session.start_date), min(month_end(start), session.end_date))
+            in_session = window[0] <= window[1]
+            month = _Month(
+                start=start,
+                window=window,
+                rides=[
+                    ride
+                    for ride in group
+                    if in_session
+                    and ride.deleted_at is None
+                    and ride.status not in NOT_RIDING
+                    and ride.start_date <= window[1]
+                    and (ride.end_date is None or ride.end_date >= window[0])
+                ],
+                charges=charges.get((student_id, session_id, start), {}),
+                invoiced_at=invoiced_at.get(start),
+            )
+            if not month.rides and not month.charges:
+                continue
+            too_early = starts_on is not None and start < starts_on
+            due = [] if too_early else [r for r in month.rides if not _passed_over(r, month)]
+            settled = {
+                ride_id: charge
+                for ride_id, charge in month.charges.items()
+                if charge.status != StudentChargeStatus.PENDING
+            }
+            unpriced = any(_price(ride) is None and ride.pk not in settled for ride in month.rides)
+            balances.append(
+                MonthBalance(
+                    student=group[0].student,
+                    session=session,
+                    month=start,
+                    routes=sorted(
+                        {
+                            ride.route.name
+                            for ride in group
+                            if ride in month.rides or ride.pk in month.charges
+                        }
+                    ),
+                    owed=sum(_owed(due, window, settled, config.part_month).values(), ZERO),
+                    invoiced=_charged(month.charges, StudentChargeStatus.INVOICED),
+                    waived=_charged(month.charges, StudentChargeStatus.WAIVED),
+                    unpriced=not too_early
+                    and (unpriced or (bool(month.rides) and not due and not settled)),
+                    # Without a first month, a run never goes back to a month already invoiced.
+                    needs_bill_now=runs_over
+                    or (starts_on is None and month.invoiced_at is not None),
+                )
+            )
+    return balances

@@ -2933,13 +2933,12 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`), none of 
 - **GPS and RFID tracking.** `vehicles.gps_device_id` reserves the slot. Revisit when a school names a device.
 - **Waitlist for a full route.** Capacity is a hard block. Revisit when a school asks to queue riders.
 - **Dated driver substitutions and the duty roster.** Allocation will change the standing driver only.
-- **Automatic credit when a ride stops after invoicing.** Invoice lines cannot be negative, so the reconciliation report will show the amount instead.
+- **Automatic credit when a ride stops after invoicing.** Invoice lines cannot be negative, so the reconciliation report shows the amount instead.
 - **Assignment `suspended` status, bulk assign by area, sibling grouping, printable route sheet and km-based service schedules.**
 - **Ending a ride automatically on an inter-campus transfer.** Changing a route's campus does not check its riders either; both leave a rider whose campus the route no longer serves.
 - **Telling approvers about a new ride request.** They find it with `?status=pending`. Families hear only of an approval, not of a request or a rejection.
 - **Webhooks for the §10 events.** There is no event bus yet; notices carry them.
 - **Assigning a ride waits for an invoice run.** Assign, bulk assign and approve wait until a run in progress commits. So does an edit to a student the run bills, in a school that bills transport, and so does a second invoice run. A run longer than the database's 60-second `statement_timeout` would fail whichever is waiting: the user has to try again, or start the second run again. Revisit when a real run takes that long.
-- **Over-billed rides that no longer exist.** An exit removes a ride that has not started, even one a term run has billed. The reconciliation report (PR E) must read `student_charges`, not only live rides, to show that amount.
 - **A rare month that is still under-billed.** An earlier month is billed on a later invoice, then the student changes route within that month, then a second structure is run for it, then the later invoice is cancelled and run again. The second ride is left out, because nothing records whether an invoice passed it over for having no price or because the first ride's charge covered it. Finance has to check the month by hand; storing that reason would fix it.
 - **Student charges have no dashboard screen.** The list, Waive and Bill now are API-only until PR G (task G2).
 - **`:invoice-charges` leaves pending fines out.** It bills charges only, so a leaver's fine is still never billed (see the library entry on invoicing a single fine).

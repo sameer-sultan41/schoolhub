@@ -9,6 +9,7 @@ SETTINGS_MANAGERS = ("transport_manager", "school_admin")
 FLEET_MANAGERS = ("transport_manager",)
 FLEET_VIEWERS = ("transport_manager", "school_admin")
 ASSIGNMENT_APPROVERS = ("school_admin", "school_owner")
+REPORT_EXPORTERS = ("transport_manager", "school_admin", "school_owner")
 
 registry.register(
     "transport.settings.view",
@@ -36,8 +37,9 @@ registry.register("transport.driver.update", "Edit transport staff records.", FL
 
 registry.register(
     "transport.route.view",
-    "View routes and stops; without transport.route.update, only the routes one runs.",
-    ("transport_manager", "transport_staff"),
+    "View routes, stops and manifests: with transport.route.update or transport.report.view, "
+    "all in scope; otherwise only the routes one runs.",
+    ("transport_manager", "transport_staff", "school_admin", "school_owner"),
 )
 registry.register("transport.route.create", "Add routes.", FLEET_MANAGERS)
 registry.register(
@@ -76,3 +78,8 @@ registry.register(
     "Edit, start, complete and cancel vehicle maintenance; completing sends its cost to finance.",
     FLEET_MANAGERS,
 )
+
+registry.register(
+    "transport.report.view", "View the transport reports.", (*REPORT_EXPORTERS, "accountant")
+)
+registry.register("transport.report.export", "Export the transport reports.", REPORT_EXPORTERS)

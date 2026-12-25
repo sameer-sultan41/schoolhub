@@ -17,5 +17,10 @@ urlpatterns = [
         RouteViewSet.as_view({"post": "report_delay"}),
         name="routes-report-delay",
     ),
+    path(
+        "routes/<uuid:pk>/manifest",
+        RouteViewSet.as_view({"get": "manifest"}),
+        name="routes-manifest",
+    ),
     *router.urls,
 ]

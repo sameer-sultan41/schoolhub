@@ -39,6 +39,8 @@ DRIVER_VIEW = "transport.driver.view"
 ROUTE_VIEW = "transport.route.view"
 ROUTE_UPDATE = "transport.route.update"
 TRIP_ALERT_CREATE = "transport.trip-alert.create"
+REPORT_VIEW = "transport.report.view"
+REPORT_EXPORT = "transport.report.export"
 MAINTENANCE_VIEW = "transport.maintenance.view"
 MAINTENANCE_UPDATE = "transport.maintenance.update"
 ASSIGNMENT_VIEW = "transport.assignment.view"
@@ -70,21 +72,20 @@ SHARED_ROW = "Only a role covering every campus can change a record shared by al
 
 
 def narrow_routes(queryset: QuerySet[Route], user: RbacUser) -> QuerySet[Route]:
-    """What a route manager reaches under that key, plus the routes the caller runs.
+    """What a route manager or report reader reaches under that key, plus the caller's own runs.
 
     A deactivated driver or attendant no longer sees the route they are still allocated to.
     """
     if user is None or user.pk is None:
         # Filtering on a null user id would match crew who have no login.
         return queryset.none()
-    managed = scope_queryset(
-        Route.objects.alive(), user, permission=ROUTE_UPDATE, **SHARED_CAMPUS_SCOPE
+    visible = Q(driver__status=DriverStatus.ACTIVE, driver__staff__user_id=user.pk) | Q(
+        attendant__status=DriverStatus.ACTIVE, attendant__staff__user_id=user.pk
     )
-    return queryset.filter(
-        Q(pk__in=managed.values("pk"))
-        | Q(driver__status=DriverStatus.ACTIVE, driver__staff__user_id=user.pk)
-        | Q(attendant__status=DriverStatus.ACTIVE, attendant__staff__user_id=user.pk)
-    )
+    for key in (ROUTE_UPDATE, REPORT_VIEW):
+        reached = scope_queryset(Route.objects.alive(), user, permission=key, **SHARED_CAMPUS_SCOPE)
+        visible |= Q(pk__in=reached.values("pk"))
+    return queryset.filter(visible)
 
 
 def narrow_assignments(

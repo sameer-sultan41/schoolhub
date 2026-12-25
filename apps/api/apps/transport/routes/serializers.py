@@ -134,3 +134,28 @@ class DelayReportedSerializer(serializers.Serializer):
     riders = serializers.IntegerField(
         read_only=True, help_text="Students riding today; their families are being told."
     )
+
+
+class ManifestQuerySerializer(serializers.Serializer):
+    """`GET /routes/{id}/manifest`."""
+
+    shift = serializers.ChoiceField(choices=TripShift.choices)
+    date = serializers.DateField(required=False, help_text="Today when left out.")
+    format = serializers.ChoiceField(choices=["json", "pdf"], default="json")
+
+
+class ManifestRowSerializer(serializers.Serializer):
+    student_name = serializers.CharField(read_only=True)
+    class_name = serializers.CharField(read_only=True, allow_null=True)
+    section_name = serializers.CharField(read_only=True, allow_null=True)
+    stop_name = serializers.CharField(read_only=True)
+    time = serializers.TimeField(read_only=True, allow_null=True)
+    emergency_phone = serializers.CharField(read_only=True, allow_null=True)
+
+
+class ManifestSerializer(serializers.Serializer):
+    route_id = serializers.UUIDField(read_only=True)
+    route_name = serializers.CharField(read_only=True)
+    date = serializers.DateField(read_only=True)
+    shift = serializers.ChoiceField(choices=TripShift.choices, read_only=True)
+    riders = ManifestRowSerializer(many=True, read_only=True)

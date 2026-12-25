@@ -3,12 +3,23 @@
 from __future__ import annotations
 
 import datetime
+import logging
 import uuid
 
 from celery import shared_task
 
+from core.exports import tabular
+from core.exports.scope import MISSING_SCOPE_PERMISSION, job_scope_permission
+from core.files.services import create_ready_file
+from core.jobs.services import claim_queued_job, mark_failed, mark_succeeded
+from core.rbac.models import User
+from core.tenancy.context import tenant_atomic
 from core.tenancy.maintenance import for_each_tenant
 from core.tenancy.tasks import TenantAwareTask
+
+logger = logging.getLogger(__name__)
+
+REPORT_FAILED = "The report could not be built. Try again, or choose a shorter period."
 
 
 @shared_task(base=TenantAwareTask)
@@ -54,3 +65,45 @@ def transport_daily_notices() -> dict[str, int]:
     from apps.transport.reminders import send_daily_notices
 
     return for_each_tenant(send_daily_notices, job="transport-daily-notices")
+
+
+@shared_task(base=TenantAwareTask)
+def export_transport_report_task(*, tenant_id: str, job_id: str, actor_id: str) -> None:
+    """One report as a file, built again under the requester's scope for the key on the job."""
+    from apps.transport.reports import builders
+    from apps.transport.uploads import REPORT_EXPORT
+
+    tenant = uuid.UUID(tenant_id)
+    job = claim_queued_job(tenant_id=tenant, job_id=job_id)
+    if job is None:
+        return
+    permission = job_scope_permission(job.payload)
+    if permission is None:
+        mark_failed(job=job, error=MISSING_SCOPE_PERMISSION)
+        return
+    try:
+        kind, fmt = job.payload["kind"], job.payload["format"]
+        with tenant_atomic(tenant):
+            rows = builders.build_rows(
+                kind,
+                filters=builders.ReportFilters.from_payload(job.payload["filters"]),
+                user=User.objects.get(pk=job.payload["requested_by"]),
+                permission=permission,
+            )
+            data, mime_type, extension = tabular.render(rows, fmt=fmt, title=builders.TITLES[kind])
+            file = create_ready_file(
+                tenant_id=tenant,
+                purpose=REPORT_EXPORT.key,
+                original_name=f"transport-{kind}.{extension}",
+                mime_type=mime_type,
+                data=data,
+                actor_id=uuid.UUID(actor_id),
+            )
+        mark_succeeded(
+            job=job, result={"result_file_id": str(file.pk), "rows": len(rows), "format": fmt}
+        )
+    except tabular.ReportTooLargeForFormat as exc:
+        mark_failed(job=job, error=str(exc))
+    except Exception:
+        logger.exception("transport report job %s failed for tenant %s", job_id, tenant_id)
+        mark_failed(job=job, error=REPORT_FAILED)
