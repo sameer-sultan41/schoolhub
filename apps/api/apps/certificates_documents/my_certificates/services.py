@@ -21,6 +21,7 @@ from apps.certificates_documents.merge.resolve import requester_fields
 from apps.certificates_documents.models import (
     ONE_OPEN_REQUEST_CONSTRAINT,
     OPEN_DOCUMENT_STATUSES,
+    CertificateStatus,
     DocumentTemplate,
     GeneratedDocument,
     SubjectType,
@@ -29,8 +30,10 @@ from apps.certificates_documents.models import (
 from apps.certificates_documents.tasks import notify_certificate_requested
 from apps.student_management.models import Student
 from core.api.exceptions import DomainRuleViolation
+from core.files.services import servable_file
 
 if TYPE_CHECKING:
+    from core.files.models import File
     from core.rbac.models import User
 
 NOT_REQUESTABLE = "This certificate cannot be requested here."
@@ -116,6 +119,14 @@ def cancel_request(document: GeneratedDocument, *, actor_id: uuid.UUID) -> docum
         return documents.cancel(document, actor_id=actor_id, reason="")
     except DomainRuleViolation as error:
         raise DomainRuleViolation({"status": NOT_CANCELLABLE}) from error
+
+
+def downloadable_file(document: GeneratedDocument) -> File | None:
+    """The PDF while its certificate stands; a revoked one is no longer handed to the family."""
+    file = servable_file(document.file)
+    if file is None or document.issued_certificate.status != CertificateStatus.ISSUED:
+        return None
+    return file
 
 
 def queue_office_notice(document: GeneratedDocument) -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+from decimal import Decimal
 
 from django.utils import timezone
 
@@ -25,6 +26,8 @@ from apps.certificates_documents.tests.factories import (
     UserFactory,
     grant,
 )
+from apps.fees_finance.models import InvoiceStatus
+from apps.fees_finance.tests.factories import FeeInvoiceFactory
 from apps.student_management.models import EnrollmentStatus
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
@@ -86,6 +89,18 @@ class DocumentAPITestCase(CertificatesAPITestCase):
             self.enrolment.status = status
             self.enrolment.end_date = LEFT_ON
             self.enrolment.save(update_fields=["status", "end_date", "updated_at"])
+
+    def owe(self, status: str = InvoiceStatus.ISSUED) -> None:
+        with tenant_context(self.tenant.id):
+            FeeInvoiceFactory(
+                tenant=self.tenant,
+                student=self.student,
+                academic_session=self.session,
+                status=status,
+                # Not due for years: an issued invoice counts all the same.
+                due_date=datetime.date(2099, 1, 1),
+                subtotal=Decimal("750.00"),
+            )
 
     def template(self, *fields: dict, **values) -> DocumentTemplate:
         """An active template declaring ``fields``, or the student's name alone."""

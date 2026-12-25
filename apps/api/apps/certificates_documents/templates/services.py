@@ -26,6 +26,7 @@ from apps.certificates_documents.models import (
     TemplateCategory,
     TemplateStatus,
 )
+from apps.certificates_documents.rendering.images import ImageUnavailable, read_image
 from apps.certificates_documents.rendering.layout import NameSource
 from apps.certificates_documents.templates.sanitise import (
     assert_nesting_is_shallow,
@@ -80,6 +81,7 @@ DIFFERS_BY_LANGUAGE = (
 )
 CODE_IN_USE = "A template with this code and language already exists. Start a new version of it."
 SIGNATURE_NOT_USABLE = "This file is not a ready signature image."
+SIGNATURE_NOT_READABLE = "This signature image cannot be read. Upload it again."
 
 
 class Change(NamedTuple):
@@ -337,3 +339,7 @@ def _assert_signature_usable(file_id: uuid.UUID | str, *, uploaded_by: uuid.UUID
     assert_file_usable(
         file=file, purpose=SIGNATURE.key, uploaded_by=uploaded_by, field="signatory_config"
     )
+    try:
+        read_image(file.pk, purpose=SIGNATURE.key)
+    except ImageUnavailable:
+        raise DomainRuleViolation({"signatory_config": SIGNATURE_NOT_READABLE}) from None

@@ -2952,6 +2952,29 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 
 ## certificates-documents
 
+- **Certificate codes in the CDN's access log.** CloudFront's standard log records query strings, so
+  it would hold the codes of checked certificates
+  ([ADR-0050](decisions/0050-public-certificate-check.md)). It is off until
+  `cloudfront_log_bucket_domain_name` is set. Before setting it, give the bucket a short retention
+  and few readers, or use a log format without the query string.
+- **Certificate codes in PostgreSQL's slow-statement log.** A code lookup slower than
+  `log_min_duration_statement` is logged with its code. The lookup uses a unique index, so this
+  should be rare. The code is part of the logged statement's text, so limit who can read the
+  database log before the first school issues certificates.
+- **Certificate codes in gunicorn's error log.** When a worker is stopped for running past its
+  timeout, gunicorn logs the full URL of the request it was serving, query string included. A code
+  check is short, so this should be rare. Before the first school issues certificates, limit who can
+  read the API's log, or remove the query string with a `logger_class` of our own.
+- **The public check refuses a suspended school's own session.** A browser with a Django session for
+  a suspended school's user gets 403 `tenant_suspended` on every code, because `TenantMiddleware`
+  runs first. Its `EXEMPT_PREFIXES` lists `/api/v1/public/` but nothing reads it. The list also
+  names `/api/v1/auth/`, so using it as it stands would change sign-in for suspended schools. Decide
+  what sign-in should do, then use the list or delete it.
+- **A signature lost after issue.** The template's signature file is read when the template is saved
+  and activated, and again at issue. If it is lost between the issue and the render, the PDF cannot
+  be made, `:render` fails each time, and a duplicate is refused. An issued certificate keeps its
+  template version, so a new version does not help. The only way out is to revoke it and issue a new
+  document from a corrected template. Add a way to replace the file when a school reports one.
 - **Birthday cards** ([`03-modules/certificates-documents.md`](03-modules/certificates-documents.md) §7.3).
   The module doc marks them a recommendation, not a confirmed requirement. The `birthday_card`
   template category and the `delivered` document status are left out of the tables, because
@@ -2968,8 +2991,13 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   `font-size` values can make a short body fill any number of pages
   ([ADR-0049](decisions/0049-school-written-templates-are-untrusted-html.md)). A `:preview` is
   stopped only by gunicorn's default 30-second worker timeout, which kills one of three workers.
-  Limit the CSS values on save, or render in a job with its own time limit. Do it before issue
-  renders in bulk, or when a preview timeout appears in the logs.
+  An issued PDF renders in a Celery task, which has no time limit of its own for this. Limit the
+  CSS values on save, or give both renders a time limit. Do it before issue renders in bulk, or
+  when a preview timeout appears in the logs.
+- **An "issued" notice lost while the queue is down.** If the broker cannot be reached just after a
+  certificate's PDF is stored, the PDF is kept but nobody is told, and `:render` refuses because
+  the PDF exists. Add a sweep that queues `notify_certificate_issued` for stored PDFs without a
+  notice when a school reports a missing one.
 - **HR leave looks up each possible approver separately.** `hr_leave/leave_requests/eligibility.py`
   reads one candidate's roles and scopes at a time, so its cost grows with the number of approvers.
   Certificates load them together with `core.approvals.approvers.approvers_for`; use it in HR leave

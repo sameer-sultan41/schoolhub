@@ -19,6 +19,7 @@ from apps.certificates_documents.models import (
     DocumentStatus,
     DocumentTemplate,
     GeneratedDocument,
+    IssuedCertificate,
     SubjectType,
     TemplateCategory,
     TemplateStatus,
@@ -29,6 +30,7 @@ from apps.certificates_documents.tests.factories import (
     DocumentTemplateFactory,
     GeneratedDocumentFactory,
     GuardianFactory,
+    IssuedCertificateFactory,
     StaffFactory,
     StudentFactory,
     StudentGuardianFactory,
@@ -37,6 +39,7 @@ from apps.certificates_documents.tests.factories import (
     configure_certificates,
     enable_feature,
 )
+from apps.certificates_documents.uploads import CERTIFICATE_PDF
 from core.files.tests.factories import FileFactory
 from core.rbac.models import Role
 from core.tenancy.context import tenant_context
@@ -47,6 +50,7 @@ TEMPLATES = "/api/v1/document-templates"
 DOCUMENTS = "/api/v1/generated-documents"
 APPROVALS = "/api/v1/certificate-approvals"
 MY_CERTIFICATES = "/api/v1/my-certificates"
+CERTIFICATES = "/api/v1/issued-certificates"
 
 
 class CertificateSettingsCrossTenantTests(CertificatesAPITestCase):
@@ -235,6 +239,7 @@ class GeneratedDocumentCrossTenantTests(CertificatesAPITestCase):
             ("post", f"{detail}:cancel", {}),
             ("post", f"{detail}:submit-for-approval", {}),
             ("get", f"{detail}/eligible-approvers", {}),
+            ("post", f"{detail}:issue", {}),
         ):
             with self.subTest(method=method, path=path):
                 response = getattr(self.client, method)(path, **body)
@@ -364,6 +369,19 @@ class MyCertificateCrossTenantTests(CertificatesAPITestCase):
                 requested_in_portal=True,
                 created_by=self.user.pk,
             )
+            # Issued with a stored PDF, so that only the tenant can hide its download.
+            self.other_issued = GeneratedDocumentFactory(
+                tenant=self.other,
+                document_template=self.other_template,
+                student=self.other_student,
+                status=DocumentStatus.ISSUED,
+                file=FileFactory(tenant=self.other, purpose=CERTIFICATE_PDF.key),
+            )
+            IssuedCertificateFactory(
+                tenant=self.other,
+                generated_document=self.other_issued,
+                student=self.other_student,
+            )
         with tenant_context(self.tenant.id):
             self.student = StudentFactory(tenant=self.tenant, campus=self.campus)
             self.link(self.tenant, self.student)
@@ -386,6 +404,7 @@ class MyCertificateCrossTenantTests(CertificatesAPITestCase):
         for name, response in (
             ("read", self.client.get(detail)),
             ("cancel", self.client.post(f"{detail}:cancel")),
+            ("download", self.client.get(f"{MY_CERTIFICATES}/{self.other_issued.pk}:download")),
             (
                 "options",
                 self.client.get(f"{MY_CERTIFICATES}:options", {"student": self.other_student.pk}),
@@ -412,3 +431,56 @@ class MyCertificateCrossTenantTests(CertificatesAPITestCase):
             {"student_id": str(student.pk), "template_id": str(template.pk)},
             format="json",
         )
+
+
+class IssuedCertificateCrossTenantTests(CertificatesAPITestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        self.allow("students.student.view", "staff.staff.view")
+        self.other = TenantFactory()
+        enable_feature(self.other, "module.certificates")
+        with tenant_context(self.other.id):
+            student = StudentFactory(tenant=self.other, campus=CampusFactory(tenant=self.other))
+            self.other_certificate = IssuedCertificateFactory(
+                tenant=self.other,
+                generated_document=GeneratedDocumentFactory(
+                    tenant=self.other,
+                    document_template=DocumentTemplateFactory(tenant=self.other),
+                    student=student,
+                    status=DocumentStatus.ISSUED,
+                ),
+                student=student,
+            )
+
+    def other_rows(self) -> list[dict]:
+        with tenant_context(self.other.id):
+            return list(IssuedCertificate.objects.values())
+
+    def test_every_detail_route_answers_404(self) -> None:
+        before = self.other_rows()
+        detail = f"{CERTIFICATES}/{self.other_certificate.pk}"
+
+        for method, path in (
+            ("get", detail),
+            ("post", f"{detail}:render"),
+            ("post", f"{detail}:revoke"),
+            ("post", f"{detail}:issue-duplicate"),
+            ("get", f"{detail}:download"),
+        ):
+            with self.subTest(method=method, path=path):
+                response = getattr(self.client, method)(path)
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+                # Not the 404 of a certificate without a PDF.
+                self.assertNotIn("PDF", response.json()["error"]["message"])
+        self.assertEqual(self.other_rows(), before)
+
+    def test_the_list_its_search_and_its_filters_leave_out_the_other_school(self) -> None:
+        for query in (
+            {},
+            {"search": self.other_certificate.serial_number},
+            {"student_id": self.other_certificate.student_id},
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.get(CERTIFICATES, query).json()["data"], [])

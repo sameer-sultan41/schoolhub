@@ -967,6 +967,34 @@ def complete_transfer(
     return transfer
 
 
+def attach_transfer_certificate(
+    *, student_id: uuid.UUID, document_id: uuid.UUID, actor_id: uuid.UUID
+) -> bool:
+    """Link the transfer certificate issued to a student to the transfer that took them away.
+
+    A replacement certificate replaces the link. False when the student did not leave by a
+    transfer recorded here: withdrawn, graduated, or readmitted since.
+    """
+    transfer = (
+        StudentTransfer.objects.alive()
+        .select_for_update(of=("self",))
+        .filter(
+            student_id=student_id,
+            student__status=StudentStatus.TRANSFERRED,
+            transfer_type=TransferType.OUTGOING,
+            status=TransferStatus.COMPLETED,
+        )
+        .order_by("-effective_date", "-created_at")
+        .first()
+    )
+    if transfer is None:
+        return False
+    transfer.certificate_document_id = document_id
+    transfer.updated_by = actor_id
+    transfer.save(update_fields=["certificate_document_id", "updated_by", "updated_at"])
+    return True
+
+
 def close_graduated_portal_accounts(*, student_id: uuid.UUID, actor_id: uuid.UUID) -> None:
     """For academics' promotion execute: a graduated student's enrollment has just closed.
 

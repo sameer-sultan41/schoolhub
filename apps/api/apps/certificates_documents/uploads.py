@@ -10,3 +10,13 @@ SIGNATURE = registry.register(
     max_size_bytes=2 * MEGABYTE,
     module_gated=True,
 )
+
+# Attached to a document by `registry.pdfs` only. module_gated: a download goes through a route that
+# checks who may have this certificate.
+CERTIFICATE_PDF = registry.register(
+    "certificates.issued-pdf",
+    "Frozen PDF of an issued certificate.",
+    mime_types={"application/pdf"},
+    max_size_bytes=10 * MEGABYTE,
+    module_gated=True,
+)

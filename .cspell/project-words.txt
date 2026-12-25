@@ -445,6 +445,7 @@ ihdr
 جاتی
 اسکول
 طالب
+logformat
 kiritimati
 unpriced
 prereqs

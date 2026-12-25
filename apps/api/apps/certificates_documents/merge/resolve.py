@@ -222,9 +222,13 @@ def _leaving_date(student: Student, enrolment: StudentEnrollment | None) -> date
     )
 
 
+def current_session() -> AcademicSession | None:
+    return AcademicSession.objects.alive().filter(is_current=True).first()
+
+
 def _current_session_name() -> str:
-    names = AcademicSession.objects.alive().filter(is_current=True).values_list("name", flat=True)
-    return names.first() or ""
+    session = current_session()
+    return session.name if session else ""
 
 
 def _iso(value: datetime.date | None) -> str:

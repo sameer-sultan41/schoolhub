@@ -106,7 +106,8 @@
 
 - **Mistake.** Several PR tests failed in CI for input reasons: a plain `Error` stood in for a refused job poll the code now tells apart from an `ApiError`; an on-commit callback was never run; a click landed before the component that owns the control had mounted; an aggregate test did not list the new module.
 - **Mistake (again, certificates PR A).** Two tests stored `paper_size="letter"`, but the choice is `"Letter"`. The factory does not validate choices, so one test hit a `KeyError` and the other tested a row the API could never store.
-- **Check.** For each branch under test, build the exact input that takes it (the right error class, the callback, the awaited element). Take a choice from its enum (`PaperSize.LETTER`), never as a typed string. When you add a module or section, update every test that enumerates them.
+- **Mistake (again, certificates PR D).** Two tests named `TemplateStatus.INACTIVE`, which does not exist, and an image mock answered for a missing file id too, so a page without a logo appeared to have one.
+- **Check.** For each branch under test, build the exact input that takes it (the right error class, the callback, the awaited element). Take a choice from its enum (`PaperSize.LETTER`), never as a typed string, and open the enum to check the member exists. A mock returns nothing for the input the real function returns nothing for. When you add a module or section, update every test that enumerates them.
 
 ### L10. Fix a hook rejection at its cause, on the files it names
 
@@ -977,6 +978,11 @@
 
 - **Mistake.** Bulk approve logged a failed document with `logger.exception`. A PostgreSQL constraint error says "Failing row contains (...)", and that row holds the certificate's merge values (certificates PR C review).
 - **Check.** Where a catch-all covers writes to a row with personal data, log the record's id and `type(exc).__name__`, with `exc_info=False`. Test it with a real database error whose message holds a marker, and assert that the marker is not in the `assertLogs` output.
+
+### L170. The row lock comes before the idempotency lookup
+
+- **Mistake.** `:issue-duplicate` looked the `Idempotency-Key` up first and locked the certificate inside the action. Two requests with one key at the same moment both found no record, so they made two duplicates (certificates PR D review). The test sent the two one after the other, which passes either way.
+- **Check.** For an action that no constraint makes unique, open a transaction, lock the row, then call `replay_or_execute` inside it. Test it through the endpoint with both callers sharing one key and one transaction held open (L30), and compare the two answers.
 
 ### L180. A skip-if-exists check with no unique index behind it needs a lock taken before the check
 

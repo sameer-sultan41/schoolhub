@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import datetime
-from decimal import Decimal
 
 from apps.certificates_documents.documents.services import MAX_PURPOSE_LENGTH, create_draft
 from apps.certificates_documents.documents.tests.base import (
@@ -26,7 +25,6 @@ from apps.certificates_documents.tests.factories import (
     enable_feature,
 )
 from apps.fees_finance.models import InvoiceStatus
-from apps.fees_finance.tests.factories import FeeInvoiceFactory
 from apps.student_management.models import EnrollmentStatus
 from core.api.exceptions import DomainRuleViolation
 from core.audit.models import AuditLog
@@ -171,18 +169,6 @@ class TransferCertificateTests(DocumentAPITestCase):
         self.allow(*PREPARER_KEYS)
         enable_feature(self.tenant, FEES)
         self.tc = self.template(category=TemplateCategory.TRANSFER_CERTIFICATE)
-
-    def owe(self, status: str = InvoiceStatus.ISSUED) -> None:
-        with tenant_context(self.tenant.id):
-            FeeInvoiceFactory(
-                tenant=self.tenant,
-                student=self.student,
-                academic_session=self.session,
-                status=status,
-                # Not due for years: an issued invoice counts all the same.
-                due_date=datetime.date(2099, 1, 1),
-                subtotal=Decimal("750.00"),
-            )
 
     def test_an_enrolled_student_is_refused(self) -> None:
         self.assert_refused(self.create(self.tc), "student_id")

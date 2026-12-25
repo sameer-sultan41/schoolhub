@@ -19,5 +19,10 @@ urlpatterns = [
         MyCertificateViewSet.as_view({"post": "cancel"}),
         name="my-certificates-cancel",
     ),
+    path(
+        "my-certificates/<uuid:pk>:download",
+        MyCertificateViewSet.as_view({"get": "download"}),
+        name="my-certificates-download",
+    ),
     *router.urls,
 ]

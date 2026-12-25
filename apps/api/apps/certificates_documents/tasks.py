@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -15,6 +16,10 @@ from core.tenancy.tasks import TenantAwareTask
 
 if TYPE_CHECKING:
     from apps.certificates_documents.models import DocumentStatus, GeneratedDocument
+
+logger = logging.getLogger(__name__)
+
+RENDER_JOB_FAILED = "The certificates could not be rendered. Try again."
 
 
 @shared_task(base=TenantAwareTask)
@@ -71,6 +76,72 @@ def notify_certificate_rejected(*, tenant_id: str, document_id: str) -> None:
             document, notifications.REJECTED
         ):
             notifications.notify_rejected(document)
+
+
+@shared_task(base=TenantAwareTask, bind=True)
+def render_certificates_task(self, *, tenant_id: str, job_id: str, actor_id: str) -> None:
+    """Render and store the PDFs of the job's certificates (`registry.pdfs`).
+
+    Safe to run twice: a second delivery finds the job claimed, and a stored PDF is never replaced.
+    The job succeeds with its failures listed; it fails only when the run itself breaks.
+    """
+    from apps.certificates_documents.registry.pdfs import render_job
+    from core.jobs.services import claim_queued_job, mark_failed, mark_succeeded
+
+    job = claim_queued_job(tenant_id=UUID(tenant_id), job_id=job_id)
+    if job is None:
+        return
+    try:
+        result = render_job(job, actor_id=UUID(actor_id))
+    except Exception as exc:
+        # No message or traceback: a database error can quote the row's values.
+        logger.exception(
+            "certificate render job %s failed: %s", job_id, type(exc).__name__, exc_info=False
+        )
+        mark_failed(job=job, error=RENDER_JOB_FAILED)
+        return
+    mark_succeeded(job=job, result=result)
+
+
+@shared_task(base=TenantAwareTask)
+def notify_certificate_issued(*, tenant_id: str, certificate_id: str) -> None:
+    """Tell the family and the preparers once the PDF can be downloaded, once per certificate.
+
+    The certificate's row stays locked while its status is read and the notice written, so a
+    revocation is either seen here or waits and comes after the notice.
+    """
+    from apps.certificates_documents import notifications
+    from apps.certificates_documents.models import CertificateStatus
+    from apps.certificates_documents.registry.pdfs import lock_certificate
+    from core.tenancy.context import tenant_atomic
+
+    with tenant_atomic(UUID(tenant_id)):
+        certificate = lock_certificate(certificate_id)
+        document = certificate.generated_document
+        if (
+            certificate.status == CertificateStatus.ISSUED
+            and document.file_id is not None
+            and not notifications.already_notified(document, notifications.ISSUED)
+        ):
+            notifications.notify_issued(document)
+
+
+@shared_task(base=TenantAwareTask)
+def notify_certificate_revoked(*, tenant_id: str, certificate_id: str) -> None:
+    """Tell the family and the preparers, once per revoke request.
+
+    The duplicates revoked with an original have no notice of their own.
+    """
+    from apps.certificates_documents import notifications
+    from apps.certificates_documents.registry.pdfs import lock_certificate
+    from core.tenancy.context import tenant_atomic
+
+    with tenant_atomic(UUID(tenant_id)):
+        certificate = lock_certificate(certificate_id)
+        if not notifications.already_notified(
+            certificate.generated_document, notifications.REVOKED
+        ):
+            notifications.notify_revoked(certificate)
 
 
 def _locked(document_id: str, status: DocumentStatus) -> GeneratedDocument | None:

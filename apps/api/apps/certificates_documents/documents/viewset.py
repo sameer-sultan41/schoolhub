@@ -1,4 +1,6 @@
-"""`/generated-documents`: preparing a document, sending it through its approvals, cancelling it.
+"""`/generated-documents`: preparing a document, its approvals, cancelling and issuing it.
+
+`:issue` enters an approved document in the registry (`registry.services`) and queues its PDF.
 
 `:approve`, `:reject` and `:bulk-approve` need only the approve key: they find what the caller may
 view or may decide, and `approvals.eligibility.step_refusal` is the rule on each step.
@@ -40,6 +42,7 @@ from apps.certificates_documents.documents.audit import (
     decided_state,
     document_state,
     edited_state,
+    issued_state,
     reassigned_state,
     submitted_state,
 )
@@ -52,13 +55,21 @@ from apps.certificates_documents.documents.serializers import (
     GeneratedDocumentUpdateSerializer,
 )
 from apps.certificates_documents.models import DocumentTemplate, GeneratedDocument
+from apps.certificates_documents.registry import pdfs
+from apps.certificates_documents.registry import services as registry_services
+from apps.certificates_documents.registry.serializers import (
+    CertificateIssueSerializer,
+    CertificateRenderAcceptedSerializer,
+    IssuedCertificateSerializer,
+)
 from apps.certificates_documents.rendering.layout import document_html
 from apps.certificates_documents.templates.viewset import UPDATE_KEY as TEMPLATE_UPDATE_KEY
-from apps.certificates_documents.views import FEATURE, STAFF_PERMISSIONS
+from apps.certificates_documents.views import FEATURE, IDEMPOTENCY_KEY, STAFF_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
 from core.documents.pdf import render_pdf
+from core.idempotency.services import replay_or_execute
 from core.rbac.permissions import effective_permission_keys
 from core.tenancy.context import get_current_tenant_id
 
@@ -126,6 +137,7 @@ class GeneratedDocumentViewSet(
         "approve": APPROVE_KEY,
         "reject": APPROVE_KEY,
         "bulk_approve": APPROVE_KEY,
+        "issue": registry_services.ISSUE_KEY,
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
 
@@ -333,6 +345,51 @@ class GeneratedDocumentViewSet(
         return ActionResponse.ok(
             {"results": DocumentBulkOutcomeSerializer(results, many=True).data}
         )
+
+    @extend_schema(
+        summary="Issue an approved document as a numbered certificate",
+        parameters=[IDEMPOTENCY_KEY],
+        request=CertificateIssueSerializer,
+        responses={202: CertificateRenderAcceptedSerializer},
+    )
+    def issue(self, request: Request, pk: str | None = None) -> Response:
+        document = self.get_object()
+        body = CertificateIssueSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        expires_at = body.validated_data["expires_at"]
+
+        def execute() -> Response:
+            issued = registry_services.issue(
+                document, actor_id=request.user.pk, expires_at=expires_at
+            )
+            record_audit(
+                request,
+                "issue",
+                issued.after,
+                before=document_state(issued.before),
+                after=issued_state(
+                    issued.after,
+                    issued.certificate,
+                    transfer_linked=issued.transfer_linked,
+                ),
+            )
+            job = pdfs.queue_render(issued.certificate, actor_id=request.user.pk)
+            return ActionResponse.accepted(
+                str(job.pk),
+                message="Certificate issued. Its PDF is being made.",
+                data={"certificate": IssuedCertificateSerializer(issued.certificate).data},
+            )
+
+        # Locked before the key is looked up, so a second request with it finds the first's answer.
+        with transaction.atomic():
+            services.lock_document(document)
+            return replay_or_execute(
+                tenant_id=document.tenant_id,
+                key=request.headers.get("Idempotency-Key"),
+                endpoint="generated-documents.issue",
+                request_data={"document_id": document.pk, "expires_at": expires_at},
+                execute=execute,
+            )
 
     @extend_schema(
         summary="Give a document's current step to one person",

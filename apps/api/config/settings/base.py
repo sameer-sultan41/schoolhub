@@ -318,6 +318,8 @@ THROTTLE_RATES: dict[str, str] = {
     "ai": "10/min",
     # Portal certificate requests, each of which can notify the whole school office.
     "certificate_request": "20/hour",
+    # The public certificate check, per address: a person or an office checking a few papers.
+    "certificate_verify": "30/min",
     # The public payment callback: per (school, callback token), and failed signatures per IP.
     "payment_callback": "600/min",
     "payment_callback_failure": "30/min",
@@ -590,6 +592,7 @@ SPECTACULAR_SETTINGS = {
         ),
         "CertificateHeaderAlignEnum": "apps.certificates_documents.rendering.layout.HeaderAlign",
         "CertificateNameSourceEnum": "apps.certificates_documents.rendering.layout.NameSource",
+        "IssuedCertificateStatusEnum": "apps.certificates_documents.models.CertificateStatus",
         "GeneratedDocumentStatusEnum": "apps.certificates_documents.models.DocumentStatus",
         "CertificateBulkOutcomeEnum": (
             "apps.certificates_documents.approvals.serializers.BULK_OUTCOMES"
@@ -709,6 +712,9 @@ CELERY_TASK_ROUTES = {
     "apps.certificates_documents.tasks.notify_certificate_requested": {"queue": "transactional"},
     "apps.certificates_documents.tasks.notify_certificate_approvers": {"queue": "transactional"},
     "apps.certificates_documents.tasks.notify_certificate_rejected": {"queue": "transactional"},
+    "apps.certificates_documents.tasks.notify_certificate_issued": {"queue": "transactional"},
+    "apps.certificates_documents.tasks.notify_certificate_revoked": {"queue": "transactional"},
+    "apps.certificates_documents.tasks.render_certificates_task": {"queue": "bulk"},
     # Opening and recomputing every staff member's leave balances: nobody is waiting on it.
     "apps.hr_leave.tasks.*": {"queue": "bulk"},
     "core.idempotency.tasks.*": {"queue": "bulk"},

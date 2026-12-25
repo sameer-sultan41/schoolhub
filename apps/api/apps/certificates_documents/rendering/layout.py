@@ -8,6 +8,7 @@ a body keeps `class` but never `id`, so it cannot pick up or change the layout's
 from __future__ import annotations
 
 import datetime
+import uuid
 from dataclasses import dataclass
 from typing import Literal
 
@@ -16,10 +17,15 @@ from django.db import models
 from apps.certificates_documents.merge.catalog import DOCUMENT_DATE
 from apps.certificates_documents.merge.placeholders import fill
 from apps.certificates_documents.models import DocumentTemplate, Orientation, PaperSize
-from apps.certificates_documents.rendering.images import image_data_uri
+from apps.certificates_documents.rendering.images import (
+    ImageUnavailable,
+    image_data_uri,
+    read_image,
+)
 from apps.certificates_documents.templates.sanitise import clean_body
 from apps.certificates_documents.uploads import SIGNATURE
 from apps.school_organization.uploads import SCHOOL_LOGO
+from core.api.exceptions import DomainRuleViolation
 from core.documents.html import attr, text
 from core.tenancy.models import TenantSettings
 
@@ -45,6 +51,12 @@ _NUMBERED_MODES = frozenset({"issued", "duplicate"})
 _UNNUMBERED_FOOTERS = {"sample": "Sample, not a certificate", "draft": "Draft, not issued"}
 # Stands in for a signature the reader may not see; `#signatories p` gives it a similar size.
 _SIGNATURE_PLACEHOLDER = "<p>Signature on file</p>"
+
+LOGO_UNREADABLE = "The school's logo cannot be read. Upload it again in the school's settings."
+SIGNATURE_UNREADABLE = (
+    "A stored signature cannot be read. Make a new version of the template with a readable "
+    "signature, then prepare a new document from it."
+)
 
 _PAPER = {PaperSize.A4.value: "A4", PaperSize.LETTER.value: "letter"}
 _ORIENTATION = {
@@ -126,13 +138,46 @@ def _line(element_id: str, value: object) -> str:
     return f'<div id="{element_id}">{text(value)}</div>' if value else ""
 
 
-def _header(template: DocumentTemplate) -> str:
+def _logo_id(template: DocumentTemplate) -> uuid.UUID | None:
+    if not template.header_config.get("show_logo", True):
+        return None
+    settings = TenantSettings.objects.first()
+    return settings.logo_file_id if settings else None
+
+
+def _signature_id(signatory: dict) -> str | None:
+    # Only a fixed person has a stored signature: another's must not appear over an approver.
+    if signatory.get("name_source") != NameSource.FIXED:
+        return None
+    return signatory.get("signature_file_id")
+
+
+def assert_images_readable(template: DocumentTemplate) -> None:
+    """Refuse to issue a certificate whose PDF would miss an image the school set up.
+
+    No image set up is fine: a signatory without one signs by hand.
+    """
+    try:
+        read_image(_logo_id(template), purpose=SCHOOL_LOGO.key)
+    except ImageUnavailable:
+        raise DomainRuleViolation({"logo_file_id": LOGO_UNREADABLE}) from None
+    try:
+        for signatory in template.signatory_config:
+            read_image(_signature_id(signatory), purpose=SIGNATURE.key)
+    except ImageUnavailable:
+        raise DomainRuleViolation({"signatory_config": SIGNATURE_UNREADABLE}) from None
+
+
+def _stored_image(file_id: uuid.UUID | str | None, *, purpose: str, mode: DocumentMode) -> str:
+    """An issued page raises `ImageUnavailable` where a preview prints a blank."""
+    read = read_image if mode in _NUMBERED_MODES else image_data_uri
+    return read(file_id, purpose=purpose)
+
+
+def _header(template: DocumentTemplate, mode: DocumentMode) -> str:
     config = template.header_config
-    logo = ""
-    if config.get("show_logo", True):
-        settings = TenantSettings.objects.first()
-        logo_id = settings.logo_file_id if settings else None
-        logo = _image(image_data_uri(logo_id, purpose=SCHOOL_LOGO.key), element_id="logo")
+    logo_uri = _stored_image(_logo_id(template), purpose=SCHOOL_LOGO.key, mode=mode)
+    logo = _image(logo_uri, element_id="logo")
     school = template.tenant.name if config.get("show_school_name", True) else ""
     return (
         f'<div id="header">{logo}{_line("school", school)}'
@@ -140,17 +185,18 @@ def _header(template: DocumentTemplate) -> str:
     )
 
 
-def _signatories(template: DocumentTemplate, *, approver_name: str, show_signatures: bool) -> str:
+def _signatories(
+    template: DocumentTemplate, *, mode: DocumentMode, approver_name: str, show_signatures: bool
+) -> str:
     cells = []
     for signatory in template.signatory_config:
         fixed = signatory.get("name_source") == NameSource.FIXED
         name = signatory.get("name") if fixed else approver_name
-        # Only a fixed person has a stored signature: another's must not appear over an approver.
-        image_id = signatory.get("signature_file_id") if fixed else None
+        image_id = _signature_id(signatory)
         if image_id and not show_signatures:
             signature = _SIGNATURE_PLACEHOLDER
         else:
-            signature = _image(image_data_uri(image_id, purpose=SIGNATURE.key))
+            signature = _image(_stored_image(image_id, purpose=SIGNATURE.key, mode=mode))
         cells.append(
             f"<td>{signature}<div>{text(name)}</div><div>{text(signatory.get('title'))}</div></td>"
         )
@@ -187,6 +233,7 @@ def document_html(
     ``sample`` and ``draft`` refuse one and print today's date at the school.
     Without ``show_signatures`` a placeholder prints where each stored signature would be: a
     signature image can be copied out of a PDF, so only a caller allowed to manage it may get it.
+    ``issued`` and ``duplicate`` raise `ImageUnavailable` rather than leave out a stored image.
     """
     if (mode in _NUMBERED_MODES) != (issue is not None):
         raise ValueError(f"Mode '{mode}' was given the wrong issue stamp: {issue!r}.")
@@ -211,13 +258,14 @@ def document_html(
     body = fill(clean_body(template.body_html), {**merge_data, DOCUMENT_DATE: printed_on})
     approver_name = issue.approver_name if issue else ""
     signatories = _signatories(
-        template, approver_name=approver_name, show_signatures=show_signatures
+        template, mode=mode, approver_name=approver_name, show_signatures=show_signatures
     )
     return (
         f'<!DOCTYPE html><html lang="{attr(language)}" dir="{direction}">'
         f'<head><meta charset="utf-8"><title>{text(template.name)}</title>'
         f"<style>{css}</style></head><body>"
-        f"{_footer(mode, issue)}{_line('watermark', _WATERMARKS.get(mode))}{_header(template)}"
+        f"{_footer(mode, issue)}{_line('watermark', _WATERMARKS.get(mode))}"
+        f"{_header(template, mode)}"
         f'<div id="content">{body}</div>'
         f"{signatories}</body></html>"
     )

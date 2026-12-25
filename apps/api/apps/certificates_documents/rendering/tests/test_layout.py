@@ -16,6 +16,7 @@ from core.tenancy.context import tenant_context
 from core.tenancy.models import Tenant, TenantSettings
 
 IMAGES = "apps.certificates_documents.rendering.layout.image_data_uri"
+STRICT_IMAGES = "apps.certificates_documents.rendering.layout.read_image"
 QR = "data:image/png;base64,UVI="
 IMAGE = "data:image/png;base64,SU1H"
 MARKUP = "<script>alert(1)</script>\"'&"
@@ -213,7 +214,9 @@ class DocumentHtmlTests(CertificatesAPITestCase):
             ],
         )
 
-        with mock.patch(IMAGES, side_effect=lambda file_id, *, purpose: IMAGE if file_id else ""):
+        with mock.patch(
+            STRICT_IMAGES, side_effect=lambda file_id, *, purpose: IMAGE if file_id else ""
+        ):
             html = self.render(template, mode="issued", issue=ISSUED)
 
         self.assertIn("<td><div>Sara Malik</div><div>Principal</div></td>", html)
@@ -252,7 +255,9 @@ class DocumentHtmlTests(CertificatesAPITestCase):
                 tenant=self.tenant, defaults={"logo_file": logo}
             )
 
-        with mock.patch(IMAGES, return_value=IMAGE) as image_data_uri:
+        with mock.patch(
+            IMAGES, side_effect=lambda file_id, *, purpose: IMAGE if file_id else ""
+        ) as image_data_uri:
             shown = self.render(self.template(signatory_config=[]))
             image_data_uri.assert_called_once_with(logo.pk, purpose="school.logo")
             hidden = self.render(

@@ -7,11 +7,13 @@ from typing import TYPE_CHECKING
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import mixins, status, viewsets
+from rest_framework.exceptions import NotFound
 from rest_framework.parsers import JSONParser
 
 from apps.certificates_documents.documents.audit import cancelled_state, document_state
+from apps.certificates_documents.documents.services import REQUEST_KEY
 from apps.certificates_documents.models import (
     DocumentStatus,
     DocumentTemplate,
@@ -25,19 +27,19 @@ from apps.certificates_documents.my_certificates.serializers import (
     MyCertificateOptionsQuerySerializer,
     MyCertificateSerializer,
 )
+from apps.certificates_documents.registry.serializers import CertificateDownloadSerializer
 from apps.certificates_documents.views import FEATURE, PORTAL_PERMISSIONS
 from core.api.pagination import PageNumberPagination
 from core.api.throttling import CertificateRequestThrottle
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit
+from core.files.services import get_download_url
 
 if TYPE_CHECKING:
     from django.db.models import QuerySet
     from rest_framework.request import Request
     from rest_framework.response import Response
     from rest_framework.throttling import BaseThrottle
-
-REQUEST_KEY = "certificates.certificate.request"
 
 
 class MyCertificateViewSet(
@@ -76,7 +78,7 @@ class MyCertificateViewSet(
         own = GeneratedDocument.filter_owned_by_user(super().get_queryset(), user)
         return own.filter(
             Q(requested_in_portal=True, created_by=user.pk) | Q(status=DocumentStatus.ISSUED)
-        ).select_related("document_template__tenant", "student")
+        ).select_related("document_template__tenant", "student", "file", "issued_certificate")
 
     @extend_schema(
         summary="Ask the school for a certificate",
@@ -124,6 +126,20 @@ class MyCertificateViewSet(
         return ActionResponse.ok(
             MyCertificateSerializer(cancelled).data, message="Request cancelled."
         )
+
+    @extend_schema(
+        summary="A signed link to an issued certificate's PDF",
+        request=None,
+        responses={
+            200: CertificateDownloadSerializer,
+            404: OpenApiResponse(description="No PDF yet, or the certificate was revoked."),
+        },
+    )
+    def download(self, request: Request, pk: str | None = None) -> Response:
+        file = services.downloadable_file(self.get_object())
+        if file is None:
+            raise NotFound("This certificate cannot be downloaded.")
+        return ActionResponse.ok({"download_url": get_download_url(file)})
 
     @extend_schema(
         summary="The certificates that can be asked for",

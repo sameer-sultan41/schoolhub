@@ -23,17 +23,17 @@ def _image_type(content: bytes) -> str | None:
     return None
 
 
-def image_data_uri(file_id: uuid.UUID | str | None, *, purpose: str) -> str:
-    """The bound tenant's file as a `data:` URI, or "" when it is not a ready image of ``purpose``.
+class ImageUnavailable(Exception):
+    """A file that is configured but is not a ready, readable image. Names the file by id only."""
 
-    Blank rather than an error: a lost upload must not stop the document from rendering.
-    """
+
+def read_image(file_id: uuid.UUID | str | None, *, purpose: str) -> str:
+    """The bound tenant's file as a `data:` URI, or "" when no file is configured."""
     if not file_id:
         return ""
     file = File.objects.alive().filter(pk=file_id, purpose=purpose, status=FileStatus.READY).first()
     if file is None:
-        logger.warning("Certificate image %s is not a ready '%s' file.", file_id, purpose)
-        return ""
+        raise ImageUnavailable(f"Certificate image {file_id} is not a ready '{purpose}' file.")
     try:
         with get_presigner().open(storage_key=file.storage_key) as stored:
             content = stored.read()
@@ -41,6 +41,14 @@ def image_data_uri(file_id: uuid.UUID | str | None, *, purpose: str) -> str:
         content = b""
     mime_type = _image_type(content)
     if mime_type is None:
-        logger.warning("Certificate image %s has no readable image content.", file_id)
-        return ""
+        raise ImageUnavailable(f"Certificate image {file_id} has no readable image content.")
     return f"data:{mime_type};base64,{b64encode(content).decode('ascii')}"
+
+
+def image_data_uri(file_id: uuid.UUID | str | None, *, purpose: str) -> str:
+    """`read_image`, but blank for an unreadable file: a preview must still render."""
+    try:
+        return read_image(file_id, purpose=purpose)
+    except ImageUnavailable as error:
+        logger.warning("%s", error)
+        return ""

@@ -63,7 +63,7 @@ Approvers cannot approve documents they generated (segregation of duties, RBAC �
 2. **Merge-field document generation** — pick template + subject (student/staff); the system resolves merge fields from live records, shows a preview, and renders a PDF via WeasyPrint ([`tech-stack.md`](../02-architecture/tech-stack.md) §2).
 3. **Issuance approval workflow** — configurable approval gate (default: principal) before a certificate becomes official; approval chain configurable per tenant per [`multi-tenancy.md`](../02-architecture/multi-tenancy.md) §5.
 4. **Certificate registry** — every issued certificate gets a tenant-unique serial number and an immutable registry entry with the rendered PDF snapshot.
-5. **Public verification** — verify-by-code page: anyone holding a certificate can confirm authenticity via a unique verification code/QR without logging in *(recommendation — not explicit in scope, industry standard)*.
+5. **Public verification** — verify-by-code page: anyone holding a certificate can confirm authenticity via a unique verification code/QR without logging in ([ADR-0050](../decisions/0050-public-certificate-check.md)).
 6. **Digital records** — searchable archive of all generated/issued documents per student and staff member, surfaced on their profiles.
 7. **Birthday cards** *(recommendation)* — a branded, non-official card (no signatory block or serial number, unlike certificates) auto-generated daily for students/staff whose birthday falls that day, and delivered via the communication module (§7.3).
 
@@ -73,8 +73,8 @@ Approvers cannot approve documents they generated (segregation of duties, RBAC �
 - **Generation:** single and bulk generation (e.g. bonafide for a whole section) via background job (api-architecture §2.7); merge-data snapshot stored so re-rendering is reproducible. A draft can be edited, previewed and cancelled. Record fields always come from the live record; only the template's `manual.<slug>` fields and the purpose are typed.
 - **Approval:** request queue with filters; reject with reason; auto-approval configurable for low-risk categories (bonafide) *(recommendation)*.
 - **Issuance:** serial number format configurable (tokens `{session}`, `{year}` and `{seq}`; blank means `{PREFIX}/{session}/{seq:05d}`, where the prefix is fixed per category); QR code embedding the verification URL; duplicate-copy issuance marked "DUPLICATE" and cross-referenced.
-- **Verification:** rate-limited public endpoint returning issue date, type, holder name (minimal PII), and validity status only.
-- **Revocation:** revoke with reason; verification page reflects revoked status; original PDF retained.
+- **Verification:** rate-limited public endpoint returning the type, holder name, issue date, validity status and school name only.
+- **Revocation:** revoke with reason, together with every duplicate; verification page reflects revoked status; original PDF retained.
 - **Birthday cards:** template category `birthday_card` on `document_templates` — merge fields limited to name/photo/tenant branding; no approval, serial number, or verification code; tenant can opt out of the daily trigger entirely (§7.3, communication.md §12).
 
 ## 7. Workflows
@@ -124,7 +124,7 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 
 ## 8. User Journeys
 
-- **Guardian or student:** opens the student's profile → "Request certificate" → picks one of the certificates the school offers in the portal → sees the fee (if the tenant charges one, cross-ref fees-finance; not built) → gives the purpose and the fields the template lets a requester fill → submits. The office is told and completes the draft. The requester follows the status and can cancel until the office sends it for approval. On issue they are told and download the PDF with its QR code (not built yet).
+- **Guardian or student:** opens the student's profile → "Request certificate" → picks one of the certificates the school offers in the portal → sees the fee (if the tenant charges one, cross-ref fees-finance; not built) → gives the purpose and the fields the template lets a requester fill → submits. The office is told and completes the draft. The requester follows the status and can cancel until the office sends it for approval. Once the issued PDF is ready they are told, and download it with its QR code.
 - **School admin:** reviews the pending queue each morning → bulk-generates transfer certificates for departing students flagged by student-management → sends to principal for approval → issues and prints.
 - **HR staff:** generates an experience letter for a resigning teacher from the staff-letter template → principal approves → letter emailed to the staff member.
 - **External verifier (embassy/bank):** scans the QR / enters the code on the public verify page → sees "Valid · Bonafide Certificate · issued 2026-05-02".
@@ -152,13 +152,17 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 - An approval chain has 1 to 5 steps. A `reports_to` step is accepted on staff templates only.
 - A template code and language can be created once; a change to it is a new version. The code can be used again when every version is out of use.
 - The languages of one code share a category, a subject and the one-per-session rule, so a second language cannot give a student a second certificate. It is checked when a template is created, against drafts and active versions, and again at activation, against active ones. To change the rule, take the other language out of use first.
-- A signature image belongs to a signatory with a fixed name, and must be the caller's own ready `certificates.signature` upload. A signatory filled with the approver's name has no stored signature.
+- A signature image belongs to a signatory with a fixed name, and must be the caller's own ready `certificates.signature` upload. The file is read when the template is saved and again when it is activated, and one that is not a PNG, JPEG or WebP image is refused on `signatory_config`. A signatory filled with the approver's name has no stored signature.
 - Every required merge field needs a value; one 422 names all that have none, keyed by field. The purpose is always keyed `purpose`, whether it is missing or too long. A typed value for a field the template does not declare as `manual.<slug>` is refused.
 - Only an active template can start a document. The subject must be the kind the template is about, and one the caller may both see and prepare documents for; anyone else answers 404. The caller must also be able to open the finished draft.
 - Only a draft can be edited. A draft, a document waiting for approval or an approved one can be cancelled, with a reason once it was submitted. Staff who cancel a request that a guardian or student made in the portal give a reason at any stage, and the family sees it. A rejected document is final.
 - Transfer certificate: the student has no active enrolment, and the latest one is `withdrawn`, `transferred_out` or `graduated`. They must also owe no fees: every issued invoice with a balance counts, due yet or not, and a draft invoice does not. The dues check runs only when `tc_requires_clear_dues` is on and the fees module is enabled, and its error never names the amount.
 - One active (non-revoked) certificate per (student, type, session) for uniqueness-sensitive types like transfer certificates. `custom` certificates are told apart by template code instead of type, so two custom templates can both be issued in one session, but two versions or languages of one cannot. The session is that of the student's active enrolment, else of the latest one. The rule is checked when a draft is made, for templates with `one_per_session`. Duplicates must be issued as marked duplicate copies.
 - Serial format: `{seq}` is required and can be padded to 12 digits at most. The longest serial it is expected to make must fit in 60 characters, counting a session as `2026-2027` and a sequence of 999,999. A session name can be longer than that, so issue checks the finished serial again.
+- Only an approved document can be issued. The eligibility rules above run again at that moment, so dues added or a student readmitted after the approval stop it.
+- An expiry must be in the future, and is refused on a certificate given once per session.
+- A school logo or stored signature that is set up but cannot be read refuses the issue, with the error on `logo_file_id` or `signatory_config`. For a signature, the way out is a new template version and a new document, because a document keeps the version it was made from. A signatory with no stored signature signs by hand.
+- A refused issue uses no serial number. If two templates' formats make the same number, the issue is refused until one format changes.
 - Serial numbers are tenant-unique and gapless per sequence; verification codes globally unique and unguessable (≥ 128-bit random).
 - Approver ≠ generator; revocation requires a non-empty reason.
 
@@ -168,9 +172,9 @@ Unlike §7.1/§7.2, this flow is **not** staff-initiated: a daily scheduled job 
 | ----- | ---------- | -------- | ------------ |
 | Certificate request submitted | Staff whose `certificates.document.view` and `certificates.document.generate` both reach the student | In-app, email | `certificates.request-received` |
 | Approval step waiting (at submission, when a step becomes current, on reassignment) | Everyone who can decide that step now; after a reassignment, the new assignee, even if told before | In-app, email | `certificates.request-submitted` |
-| Request approved & issued | Requester; guardian/student subject | In-app, email, SMS | `crt-issued` |
+| Certificate issued and its PDF ready | The student and the guardians who can open the portal; the document's preparers, and the portal requester, who can still open it | In-app, email | `certificates.issued` |
 | Request rejected | The document's preparers, and the portal requester, who can still open it | In-app, email | `certificates.rejected` |
-| Certificate revoked | Subject (student/guardian or staff) | In-app, email | `crt-revoked` |
+| Certificate revoked (one notice per request, however many duplicates) | The student and the guardians who can open the portal; the document's preparers, and the portal requester, who can still open it. The notice does not give the reason | In-app, email | `certificates.revoked` |
 
 Channels and delivery behavior follow [`notifications.md`](../02-architecture/notifications.md).
 
@@ -210,14 +214,17 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - `GET /api/v1/document-templates/approver-roles` · `GET /api/v1/certificate-merge-fields` · `GET /api/v1/document-template-starters`
 - `GET/POST /api/v1/generated-documents` (POST = generate; bulk generation returns `202` + job; filters: `status`, `subject_type`, `category`, `document_template_id`, `student_id`, `staff_id`, `requested_in_portal`, `search`; `missing_fields` names the required fields still blank) · `GET/PATCH /api/v1/generated-documents/{id}` (PATCH edits a draft's typed values and reads the record again)
 - `GET /api/v1/generated-documents/{id}:preview` (a PDF marked as a draft; stored signatures print only for a holder of `certificates.template.update`) · `POST /api/v1/generated-documents/{id}:cancel`
-- `GET/POST /api/v1/my-certificates` (filter: `student`; POST takes `student_id`, `template_id`, `purpose`, `manual`) · `GET /api/v1/my-certificates/{id}` · `POST /api/v1/my-certificates/{id}:cancel` (own draft request only; the response shows a `cancel_reason` the office gave) · `GET /api/v1/my-certificates:options?student=…` (the certificates that can be asked for, and what the requester fills in). All use `certificates.certificate.request`. The POST that creates a request is limited to 20 an hour per user (scope `certificate_request`), apart from the general limits.
+- `GET/POST /api/v1/my-certificates` (filter: `student`; POST takes `student_id`, `template_id`, `purpose`, `manual`) · `GET /api/v1/my-certificates/{id}` · `GET /api/v1/my-certificates/{id}:download` (a signed link; 404 until the PDF exists and once the certificate is revoked; `can_download` is false in both cases, and `is_revoked` tells them apart, because a revoked certificate's document keeps the status `issued`) · `POST /api/v1/my-certificates/{id}:cancel` (own draft request only; the response shows a `cancel_reason` the office gave) · `GET /api/v1/my-certificates:options?student=…` (the certificates that can be asked for, and what the requester fills in). All use `certificates.certificate.request`. The POST that creates a request is limited to 20 an hour per user (scope `certificate_request`), apart from the general limits.
 - `POST /api/v1/generated-documents/{id}:submit-for-approval` (`certificates.document.generate`) · `POST /api/v1/generated-documents/{id}:approve` (`level`, optional `note`) · `POST /api/v1/generated-documents/{id}:reject` (`level`, `reason`) · `POST /api/v1/generated-documents:bulk-approve` (`items` of `id` and `level`, at most 100, and `note`; answers one `outcome` per id: `approved`, `pending_approval`, `refused`, `not_found` or `failed`). The three decisions need `certificates.certificate.approve` alone.
 - `POST /api/v1/generated-documents/{id}:reassign` (`level`, `assignee_user_id`, optional `reason`) · `GET /api/v1/generated-documents/{id}/eligible-approvers`. Both use `certificates.document.reassign`.
 - `GET /api/v1/certificate-approvals` (the documents whose current step the caller can decide, oldest first; same filters as `/generated-documents`) · `GET /api/v1/certificate-approvals/{id}` · `GET /api/v1/certificate-approvals/{id}:preview` (a draft PDF, with the same signature rule). All need `certificates.certificate.approve` alone, never the view key.
-- `GET /api/v1/issued-certificates` (filters: `type`, `student`, `staff`, `issued_at__gte`) · `POST /api/v1/generated-documents/{id}:issue` · `POST /api/v1/issued-certificates/{id}:revoke`
-- `GET /api/v1/public/certificates:verify?code=…` — unauthenticated, rate-limited, minimal-PII response.
+- `POST /api/v1/generated-documents/{id}:issue` (`certificates.certificate.issue`; optional `expires_at`; accepts `Idempotency-Key`; `202` with the certificate and the job that renders its PDF)
+- `GET /api/v1/issued-certificates` (filters: `certificate_type`, `status`, `student_id`, `staff_id`, `academic_session_id`, `issued_at__gte`, `issued_at__lte`, `search`) · `GET /api/v1/issued-certificates/{id}` · `POST /api/v1/issued-certificates/{id}:render` (`certificates.certificate.issue`; `202` + job; 422 when the PDF exists) · `GET /api/v1/issued-certificates/{id}:download` (a signed link, for a revoked certificate too; 404 until the PDF exists)
+- `POST /api/v1/issued-certificates/{id}:issue-duplicate` (`certificates.certificate.issue`; no body; accepts `Idempotency-Key`; `202` with the duplicate and the job that renders its PDF)
+- `POST /api/v1/issued-certificates/{id}:revoke` (`certificates.certificate.revoke`; `reason`, 422 when blank; accepts `Idempotency-Key`; also revokes its duplicates)
+- `GET /api/v1/public/certificates:verify?code=…` — unauthenticated; answers `certificate_type`, `holder_name`, `issued_on`, `status` (`valid`, `expired` or `revoked`) and `school_name`; the same 404 for every other code; 30 a minute per address; never cached ([ADR-0050](../decisions/0050-public-certificate-check.md)).
 - `GET/PATCH /api/v1/certificate-settings` — the default approval chain and whether a transfer certificate needs clear dues ([`tenancy.md`](../05-database/entities/tenancy.md), `tenant_settings.certificates`)
-- Issuance and revocation accept `Idempotency-Key` (api-architecture §2.5).
+- Issuance, duplicates and revocation accept `Idempotency-Key` (api-architecture §2.5). Each locks its row before it looks the key up, so a request sent twice at once gets one certificate and the same answer twice. Two different keys make two duplicates.
 
 ## 17. Integration Requirements
 
@@ -239,7 +246,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 
 ## 19. Open Questions / Recommendations
 
-- Public verify-by-code page, auto-approval per category, and duplicate-copy handling are **recommendations** — confirm with client.
+- Auto-approval per category is a **recommendation** — confirm with client.
 - Birthday cards (§5, §7.3) are a **recommendation**, not client-confirmed: whether staff birthdays are included by default (vs. students only) and the default delivery channel need confirmation.
 - Digital signatures (cryptographic PDF signing) are proposed as a future enhancement, not initial scope *(recommendation)*.
 - Whether certificate requests may carry a configurable fee (invoiced via fees-finance) needs client confirmation.
@@ -250,13 +257,13 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 
 - **Code:** `apps/api/apps/certificates_documents/`: `templates/` (endpoints, services, cleaning, starters), `merge/` (field catalogue and placeholders) and `rendering/` (page layout and images).
 - **Approver roles come from this module**, not from hr-leave's list, which is closed when the HR module is off.
-- **Activation checks the content again.** A role or a signature file may have gone since the last edit.
+- **Activation checks the content again.** A role or a signature file may have gone, or the file may no longer be readable, since the last edit.
 - **Every page that is not an original says so.** A preview prints SAMPLE across the page, a draft DRAFT and a duplicate DUPLICATE. Previews and drafts have no serial number, and `document.date` shows today at the school. On an issued document it is the issue date.
 - **Language:** the template's, or the school's when blank. Arabic, Persian, Hebrew, Pashto, Sindhi and Urdu print right to left. The API image and the CI job install `fonts-noto-core` for the Arabic and Urdu fonts.
-- **A missing image prints as a blank space** and logs a warning; it does not stop the document.
+- **A missing image prints as a blank space** in a preview and logs a warning. It stops an issue (§11).
 - **A preview shows a stored signature only to a holder of `certificates.template.update`.** Anyone else with the view key gets a "Signature on file" box in its place.
 - **Audited:** create, edit, activate, supersede and deactivate.
-- **Not built yet:** bulk generation, issue, revocation, the public check and the dashboard.
+- **Not built yet:** bulk generation, the public check's page and the dashboard.
 
 ### Drafts
 
@@ -292,3 +299,51 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md) 
 - **Notices** are sent by tasks queued once the write commits. Each person is told once each time the step is assigned, and nobody is told if the document has moved on. A rejection notice leaves out the reason, which is free text about a person.
 - **A reassignment's reason** is the step's note until the decision's own note replaces it.
 - **Audited:** submit, approve, reject and reassign. A row says whether a note or reason was given, never what it says. Submissions and decisions list the levels skipped because nobody could decide them, not those closed by a rejection.
+
+### Issuing
+
+- **Code:** `registry/`: `services.py` (issue, duplicate, revoke), `numbering.py` (serials), `verification.py` (the public link) and the register's endpoints. The `:issue` route is in `documents/viewset.py`.
+- **One transaction** locks the document, checks it again, takes the serial number, writes the `issued_certificates` row and its verification route, and marks the document `issued`. The serial comes last, so other issues wait for the counter only briefly.
+- **The template version is the document's own**, even if a newer one is active by now.
+- **The default serial prefix** is `BON`, `TC`, `CHR`, `EXP`, `APT`, `NOC` or `DOC` (custom). `{session}` is the certificate's session, else the school's current one, else the year. `{year}` and the issue date are the school's local date.
+- **The session on the register** is the student's own, as in the once-per-session rule. A staff letter takes the current session.
+- **A transfer certificate** is linked to the latest completed outgoing transfer of a student whose status is `transferred`. A later certificate replaces the link. Without such a transfer it is still issued.
+- **The register does not say who revoked a certificate or why**: that needs `certificates.revocation.view`.
+- **Audited:** issue, with the certificate's id and type, whether an expiry was given and whether a transfer was linked. The verification code and the holder's name are never in an audit row.
+
+### The issued PDF
+
+- **Code:** `registry/pdfs.py` (render and store), `tasks.py` and `rendering/qr.py`. The files use the purpose `certificates.issued-pdf` in `uploads.py`, which `/files/{id}` refuses.
+- **A task renders it** once the issue commits. The job succeeds even when a certificate fails, and its result names the failed ones by id and serial number, with `image_unavailable` or `render_failed`. `:render` tries again.
+- **What it prints:** the stored `merge_data`, the document's own template version and the issue date at the school. Nothing is read again from the student or staff record. The school's name and logo and the approver's name are read at render time.
+- **Stored once.** A stored PDF is never replaced: a second run skips it, and of two runs at once the later one drops its PDF.
+- **A logo or signature that is set up but cannot be read** fails the render, so no PDF is stored with a blank in its place.
+- **Lock order:** the document's row, then the certificate's (`pdfs.lock_certificate`). Issuing a duplicate and revoking take them in the same order.
+- **Revoked while rendering:** the PDF is still stored for the record, and nobody is told that it was issued.
+- **The notice** goes out from a second task after the PDF is stored, once per certificate. It holds no link and no verification code.
+- **Audited:** `:render`, with the job's id.
+
+### Duplicates
+
+- **A new certificate that prints the original's content:** the same `merge_data`, template version, expiry, session and approver. It has its own serial number, code, issue date and PDF. The page says DUPLICATE and names the original's serial number and issue date.
+- **No new approval and no eligibility check.** The student may have left or owe dues by now, and the duplicate states only what the original did.
+- **Refused** for a revoked certificate, and for a duplicate, which points to the original. An expired original can be duplicated, and the duplicate is expired too.
+- **The once-per-session rule** does not count duplicates. A transfer record keeps pointing to the original.
+- **Audited:** `issue_duplicate`, with the original's id.
+
+### Revoking
+
+- **Revoking an original revokes its duplicates** with the same reason, person and time. One that was revoked earlier keeps its own. Revoking a duplicate leaves the original valid.
+- **Lock order:** the original's document and certificate, then each duplicate's in id order (`registry/services.py`). So a duplicate made at the same moment is either revoked too or refused.
+- **It is final.** A corrected certificate is a new document, and the once-per-session rule allows it again. After a new transfer certificate is issued, the transfer record points to it.
+- **The PDF stays** for staff. The family can no longer download it.
+- **Who sees the reason and the person:** only holders of `certificates.revocation.view`. No endpoint returns them yet.
+- **Audited:** `revoke`, with the ids of the duplicates revoked with it and whether a reason was given, never what it says.
+
+### The public check
+
+- **Code:** `public/`. The decisions are in [ADR-0050](../decisions/0050-public-certificate-check.md).
+- **The QR link's page** (`/verify` on the app's own host) is not built yet; the endpoint is.
+- **Status:** revoked comes before expired, and expired before valid.
+- **It answers for a suspended school and with the module off**, because the paper outlives both. A browser holding a Django session for a suspended school's user is still refused (ADR-0050, decision 7).
+- **Logs:** request lines in the API's logs have no query string (`core/api/logging.py` and the gunicorn format in `apps/api/Dockerfile`). Gunicorn's error log still writes the full URL when a worker times out.

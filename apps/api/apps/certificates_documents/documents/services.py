@@ -46,6 +46,7 @@ if TYPE_CHECKING:
 
 VIEW_KEY = "certificates.document.view"
 GENERATE_KEY = "certificates.document.generate"
+REQUEST_KEY = "certificates.certificate.request"
 STUDENT_VIEW_KEY = "students.student.view"
 STAFF_VIEW_KEY = "staff.staff.view"
 

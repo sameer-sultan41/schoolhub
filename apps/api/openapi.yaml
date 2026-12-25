@@ -10355,6 +10355,41 @@ paths:
               schema:
                 $ref: '#/components/schemas/GeneratedDocument'
           description: ''
+  /api/v1/generated-documents/{id}:issue:
+    post:
+      operationId: generated_documents_:issue_create
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      summary: Issue an approved document as a numbered certificate
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A repeat with the same key within 24 hours gets the first answer
+          again.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - generated-documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CertificateIssue'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateRenderAccepted'
+          description: ''
   /api/v1/generated-documents/{id}:preview:
     get:
       operationId: generated_documents_:preview_retrieve
@@ -11979,6 +12014,238 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Interview'
+          description: ''
+  /api/v1/issued-certificates:
+    get:
+      operationId: issued_certificates_list
+      description: Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+      parameters:
+      - in: query
+        name: academic_session_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: certificate_type
+        schema:
+          type: string
+          enum:
+          - bonafide
+          - character_certificate
+          - custom
+          - staff_appointment_letter
+          - staff_experience_letter
+          - staff_noc
+          - transfer_certificate
+        description: |-
+          The template's category, copied at issue.
+
+          * `bonafide` - Bonafide certificate
+          * `transfer_certificate` - Transfer certificate
+          * `character_certificate` - Character certificate
+          * `staff_experience_letter` - Experience letter
+          * `staff_appointment_letter` - Appointment letter
+          * `staff_noc` - No objection certificate
+          * `custom` - Custom
+      - in: query
+        name: issued_at__gte
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: issued_at__lte
+        schema:
+          type: string
+          format: date-time
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: staff_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - issued
+          - revoked
+        description: |-
+          * `issued` - Issued
+          * `revoked` - Revoked
+      - in: query
+        name: student_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - issued-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedIssuedCertificateList'
+          description: ''
+  /api/v1/issued-certificates/{id}:
+    get:
+      operationId: issued_certificates_retrieve
+      description: Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this issued certificate.
+        required: true
+      tags:
+      - issued-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedCertificate'
+          description: ''
+  /api/v1/issued-certificates/{id}:download:
+    get:
+      operationId: issued_certificates_:download_retrieve
+      description: 'A revoked certificate stays downloadable: the office keeps the
+        record.'
+      summary: A signed link to a certificate's PDF
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - issued-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateDownload'
+          description: ''
+        '404':
+          description: The PDF is not made yet.
+  /api/v1/issued-certificates/{id}:issue-duplicate:
+    post:
+      operationId: issued_certificates_:issue_duplicate_create
+      description: Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+      summary: Issue a duplicate of a certificate
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A repeat with the same key within 24 hours gets the first answer
+          again.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - issued-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateRenderAccepted'
+          description: ''
+  /api/v1/issued-certificates/{id}:render:
+    post:
+      operationId: issued_certificates_:render_create
+      description: Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+      summary: Render the PDF of a certificate that has none
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - issued-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateRenderAccepted'
+          description: ''
+  /api/v1/issued-certificates/{id}:revoke:
+    post:
+      operationId: issued_certificates_:revoke_create
+      description: Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+      summary: Revoke a certificate and its duplicates
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A repeat with the same key within 24 hours gets the first answer
+          again.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - issued-certificates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CertificateRevoke'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedCertificate'
           description: ''
   /api/v1/jobs/{id}:
     get:
@@ -15521,6 +15788,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/MyCertificate'
           description: ''
+  /api/v1/my-certificates/{id}:download:
+    get:
+      operationId: my_certificates_:download_retrieve
+      description: Always the caller's own students, however wide the scope their
+        key was granted at.
+      summary: A signed link to an issued certificate's PDF
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - my-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateDownload'
+          description: ''
+        '404':
+          description: No PDF yet, or the certificate was revoked.
   /api/v1/my-certificates:options:
     get:
       operationId: my_certificates:options_list
@@ -18796,6 +19089,27 @@ paths:
           description: The key was used with another body.
         '429':
           description: Too many submissions.
+  /api/v1/public/certificates:verify:
+    get:
+      operationId: public_certificates:verify_retrieve
+      summary: Check a certificate by the code printed on it
+      parameters:
+      - in: query
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - public
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicCertificate'
+          description: ''
+        '404':
+          description: No certificate has this code, or it is malformed.
   /api/v1/public/classes:
     get:
       operationId: public_classes
@@ -31280,6 +31594,14 @@ components:
         * `staff_appointment_letter` - Appointment letter
         * `staff_noc` - No objection certificate
         * `custom` - Custom
+    CertificateDownload:
+      type: object
+      properties:
+        download_url:
+          type: string
+          format: uri
+      required:
+      - download_url
     CertificateHeaderAlignEnum:
       enum:
       - start
@@ -31290,6 +31612,13 @@ components:
         * `start` - Start
         * `center` - Centre
         * `end` - End
+    CertificateIssue:
+      type: object
+      properties:
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
     CertificateMergeField:
       type: object
       properties:
@@ -31350,6 +31679,30 @@ components:
       description: |-
         * `A4` - A4
         * `Letter` - Letter
+    CertificateRenderAccepted:
+      type: object
+      description: '202: the certificate exists, and `GET /jobs/{job_id}` follows
+        its PDF.'
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        certificate:
+          $ref: '#/components/schemas/IssuedCertificate'
+      required:
+      - certificate
+      - job_id
+      - status
+    CertificateRevoke:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+          description: Required. Shown only to holders of `certificates.revocation.view`.
+          maxLength: 1000
     CertificateSettings:
       type: object
       description: '`GET /certificate-settings`: the effective values, defaults applied.'
@@ -36897,6 +37250,145 @@ components:
           minimum: 1
       required:
       - provider
+    IssuedCertificate:
+      type: object
+      description: |-
+        One registry row, for staff. The queryset joins its document and academic session.
+
+        Who revoked it and why is left out: that needs `certificates.revocation.view`.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        document_id:
+          type: string
+          format: uuid
+          readOnly: true
+        certificate_type:
+          allOf:
+          - $ref: '#/components/schemas/CertificateCategoryEnum'
+          readOnly: true
+          description: |-
+            The template's category, copied at issue.
+
+            * `bonafide` - Bonafide certificate
+            * `transfer_certificate` - Transfer certificate
+            * `character_certificate` - Character certificate
+            * `staff_experience_letter` - Experience letter
+            * `staff_appointment_letter` - Appointment letter
+            * `staff_noc` - No objection certificate
+            * `custom` - Custom
+        template_code:
+          type: string
+          readOnly: true
+          description: The template's code, copied at issue.
+        student_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        holder_name:
+          type: string
+          readOnly: true
+          description: The name as printed.
+        academic_session_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        academic_session_name:
+          type: string
+          readOnly: true
+          nullable: true
+        one_per_session:
+          type: boolean
+          readOnly: true
+          description: Copied from the template at issue.
+        serial_number:
+          type: string
+          readOnly: true
+        verification_url:
+          type: string
+          readOnly: true
+        issued_at:
+          type: string
+          format: date-time
+          readOnly: true
+        approved_by_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        approved_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        auto_approved:
+          type: boolean
+          readOnly: true
+          description: Issued from a template that needs no approval.
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        is_duplicate:
+          type: boolean
+          readOnly: true
+        original_certificate_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/IssuedCertificateStatusEnum'
+          readOnly: true
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        has_pdf:
+          type: boolean
+          readOnly: true
+      required:
+      - academic_session_id
+      - academic_session_name
+      - approved_by_id
+      - approved_by_name
+      - auto_approved
+      - certificate_type
+      - document_id
+      - expires_at
+      - has_pdf
+      - holder_name
+      - id
+      - is_duplicate
+      - issued_at
+      - one_per_session
+      - original_certificate_id
+      - revoked_at
+      - serial_number
+      - staff_id
+      - status
+      - student_id
+      - template_code
+      - verification_url
+    IssuedCertificateStatusEnum:
+      enum:
+      - issued
+      - revoked
+      type: string
+      description: |-
+        * `issued` - Issued
+        * `revoked` - Revoked
     IssuedToken:
       type: object
       description: '`:reissue-token` → the raw token and the link that carries it,
@@ -39369,6 +39861,12 @@ components:
           type: string
           readOnly: true
           description: What the office wrote when it cancelled the request.
+        can_download:
+          type: boolean
+          readOnly: true
+        is_revoked:
+          type: boolean
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -39378,10 +39876,12 @@ components:
           format: date-time
           readOnly: true
       required:
+      - can_download
       - cancel_reason
       - category
       - created_at
       - id
+      - is_revoked
       - purpose
       - rejection_reason
       - status
@@ -41330,6 +41830,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InterviewWithActions'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedIssuedCertificateList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/IssuedCertificate'
         meta:
           type: object
           properties:
@@ -47585,6 +48106,40 @@ components:
       required:
       - id
       - name
+    PublicCertificate:
+      type: object
+      description: 'No serial, reason, duplicate mark or id: each would tell more
+        than the check needs.'
+      properties:
+        certificate_type:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        holder_name:
+          type: string
+          description: Blank for a certificate about nobody.
+        issued_on:
+          type: string
+          format: date
+          description: The issue date in the school's time zone.
+        status:
+          $ref: '#/components/schemas/PublicCertificateStatusEnum'
+        school_name:
+          type: string
+      required:
+      - certificate_type
+      - holder_name
+      - issued_on
+      - school_name
+      - status
+    PublicCertificateStatusEnum:
+      enum:
+      - valid
+      - expired
+      - revoked
+      type: string
+      description: |-
+        * `valid` - Valid
+        * `expired` - Expired
+        * `revoked` - Revoked
     PublicClass:
       type: object
       properties:

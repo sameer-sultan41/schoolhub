@@ -53,7 +53,7 @@ Every rendered document instance with its workflow status and reproducibility sn
 | approved_at | timestamptz | yes | — | |
 | rejection_reason | text | no | `''` | Required when status = `rejected` |
 | cancel_reason | text | no | `''` | Required when a submitted document is cancelled, and when staff cancel a portal request they did not make; the requester sees it |
-| file_id | uuid | yes | — | FK → files; frozen PDF (immutable once status = `issued`) |
+| file_id | uuid | yes | — | FK → files; frozen PDF; null until the render after issue stores it, never changed after that |
 | batch_job_id | uuid | yes | — | FK → background_jobs for bulk generation; set null if the job row is removed |
 
 Check: `generated_documents_subject_matches` — `student` has a student and no staff, `staff` has staff and no student, `other` has neither.
@@ -95,13 +95,13 @@ The immutable issuance registry: serial number, public verification code, revoca
 | academic_session_id | uuid | yes | — | FK → academic_sessions; the session it was issued in |
 | one_per_session | boolean | no | `false` | Copied from the template at issuance |
 | serial_number | varchar(60) | no | — | Unique per tenant; gapless per sequence, formatted per `serial_format` |
-| verification_code | varchar(43) | no | — | Globally unique, ≥128-bit random, base64url; drives the public verify page *(recommendation)* |
+| verification_code | varchar(43) | no | — | Globally unique, ≥128-bit random, base64url; drives the public verify page ([ADR-0050](../../decisions/0050-public-certificate-check.md)) |
 | holder_name | varchar(200) | no | — | Name as printed — snapshot for verification display (minimal PII) |
 | issued_at | timestamptz | no | — | `created_by` = issuing user |
 | approved_by | uuid | yes | — | users(id), copied from the generated document at issuance; null when `auto_approved` |
 | auto_approved | boolean | no | `false` | Issued from a template that needs no approval |
-| expires_at | timestamptz | yes | — | For time-limited certificates (e.g. bonafide validity) *(recommendation)* |
-| is_duplicate | boolean | no | `false` | Marked duplicate copy; `original_certificate_id` set |
+| expires_at | timestamptz | yes | — | For time-limited certificates (e.g. bonafide validity); a duplicate copies the original's |
+| is_duplicate | boolean | no | `false` | Marked duplicate copy; `original_certificate_id` set, always to an original |
 | original_certificate_id | uuid | yes | — | FK → issued_certificates (self) for duplicates |
 | status | varchar(20) | no | `'issued'` | Enum: `issued` `revoked` |
 | revoked_at | timestamptz | yes | — | |
@@ -130,5 +130,5 @@ Constraint: `certificate_routes_certificate_tenant_fk` — (certificate_id, tena
 
 - `document_templates` 1:N `generated_documents` 1:1 `issued_certificates` — draft → approval (`certificate_approvals`) → registry.
 - Subjects resolve to `students` / `staff` ([`people.md`](people.md)); rendered PDFs to `files` ([`tenancy.md`](tenancy.md)).
-- The public verification endpoint finds the tenant in `certificate_verification_routes`, then reads only `issued_certificates` (`verification_code` → type, holder name, issue date, status) — never the underlying PDF or full profile.
+- The public verification endpoint finds the tenant in `certificate_verification_routes`, then reads only `issued_certificates` and the school's name (type, holder name, issue date, status, school) — never the underlying PDF or full profile.
 - One active (non-revoked) certificate per (tenant, student, certificate_type, session) for templates marked `one_per_session` (module doc §11) is a partial unique index. `custom` certificates use (tenant, student, template_code, session) in a second one: two custom templates are two certificates, while versions and languages of one code are the same certificate. Flagged duplicates are outside both, and two certificates with no session count as the same session.
