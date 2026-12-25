@@ -91,7 +91,14 @@ test.describe("a teacher's items", () => {
     await expect(myItemsPage.sectionTabs).toHaveText(["My items"]);
     await expect(dashboardPage.navGroup("Inventory")).toBeVisible();
 
-    for (const section of ["assets", "maintenance", "suppliers", "categories", "settings"]) {
+    for (const section of [
+      "assets",
+      "maintenance",
+      "stock",
+      "suppliers",
+      "categories",
+      "settings",
+    ]) {
       await page.goto(`/inventory/${section}`);
       await expect(page.getByText(NO_PERMISSION), `/inventory/${section}`).toBeVisible();
     }
