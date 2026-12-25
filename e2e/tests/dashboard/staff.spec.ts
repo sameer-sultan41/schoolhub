@@ -1,6 +1,7 @@
 import { expect, test } from "@/fixtures";
 import { buildUser, SCHOOL_ADMIN_PERMISSIONS } from "@/data/factories";
 import {
+  buildAssignableRole,
   buildCampus,
   buildDesignation,
   buildStaff,
@@ -259,6 +260,70 @@ test.describe("staff directory", () => {
       await staffPage.importSubmit.click();
 
       await expect(staffPage.importDialog.getByText("Unknown campus code 'ZZZ'.")).toBeVisible();
+    });
+  });
+
+  test.describe("roles", () => {
+    test.use({
+      authUser: buildUser({ permissions: [...SCHOOL_ADMIN_PERMISSIONS, "staff.staff.update"] }),
+    });
+
+    test("invites someone with a first role, then gives and removes another", async ({
+      page,
+      mockApi,
+      staffPage,
+    }) => {
+      const name = "Bilal Ahmed";
+      mockApi.use(
+        staffModule({
+          staff: directory(),
+          designations: [designation],
+          assignableRoles: [
+            buildAssignableRole({ id: "role-hr", name: "HR staff" }),
+            buildAssignableRole({ id: "role-library", slug: "librarian", name: "Librarian" }),
+            buildAssignableRole({
+              id: "role-teacher",
+              slug: "teacher",
+              name: "Teacher",
+              grantable_scopes: [],
+            }),
+          ],
+        }),
+      );
+      await staffPage.row(name).getByText(name).click();
+
+      await staffPage.sendInvitation(name).click();
+      const invite = staffPage.inviteDialog(name);
+      await staffPage.pickIn(invite, "Role", "HR staff");
+      const invited = page.waitForRequest((request) =>
+        request.url().endsWith("staff-bilal:invite"),
+      );
+      await invite.getByRole("button", { name: "Send invitation" }).click();
+      expect((await invited).postDataJSON()).toEqual({
+        roles: [{ role_id: "role-hr", scope: "all" }],
+      });
+
+      const roles = staffPage.rolesOf(name);
+      await expect(roles.getByText("HR staff")).toBeVisible();
+
+      await roles.getByRole("button", { name: "Add role" }).click();
+      const give = staffPage.giveRoleDialog(name);
+      await give.getByRole("combobox", { name: "Role", exact: true }).click();
+      await expect(page.getByRole("option", { name: "Teacher" })).toBeDisabled();
+      await page.getByRole("option", { name: "Librarian" }).click();
+      await staffPage.pickIn(give, "Covers", "One campus");
+      await staffPage.pickIn(give, "Campus", "Main Campus");
+      await give.getByRole("button", { name: "Save" }).click();
+      await expect(give).toBeHidden();
+      await expect(roles.getByText("Librarian")).toBeVisible();
+
+      await roles.getByRole("button", { name: "Remove HR staff" }).click();
+      await staffPage
+        .removeRoleDialog("HR staff")
+        .getByRole("button", { name: "Remove role" })
+        .click();
+      await expect(roles.getByText("HR staff")).toBeHidden();
+      await expect(roles.getByText("Librarian")).toBeVisible();
     });
   });
 

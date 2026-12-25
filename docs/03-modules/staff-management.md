@@ -290,8 +290,7 @@ login is deactivated, its roles removed, its pending invitations and refresh tok
 roles. The eligibility hook refuses an accept once the staff member has exited or been deleted. On the dashboard, the staff detail sheet shows **Send invitation** while the
 record has no account and **Resend invitation** once one is linked, under `staff.staff.update`,
 and hides it for an exited staff member. The record does not say whether a linked account is
-still pending, so an active one is told by the API's 409 `already_active`. That, and the role
-picker the dashboard still lacks, are in `deferred-work.md`.
+still pending, so an active one is told by the API's 409 `already_active` (`deferred-work.md`).
 
 **Roles and record scope (as shipped, [ADR-0061](../decisions/0061-staff-role-assignment.md)).**
 `staff_roles/` holds the routes and `core/rbac/role_assignments.py` the rules, which `:invite` shares.
@@ -299,6 +298,10 @@ The staff row is locked for each change, so a role change, an invite and an exit
 default grants only `school_owner` can give `teacher` or `class_teacher`: `school_admin` and
 `hr_staff` lack keys those roles hold (marking the register, entering marks). At scope `assigned` a
 teacher still reads their own record, qualifications and documents, but many reference lists are
-empty (`deferred-work.md`), so no scope is suggested for them.
+empty (`deferred-work.md`), so no scope is suggested for them. On the dashboard (`features/staff/roles/`),
+**Send invitation** asks for a first role, which can wait, and the staff detail sheet lists the
+roles held, with add, change and remove under `staff.staff.update`. Roles the viewer may not give
+are disabled with the reason, `assigned` carries a hint about the empty lists, and a withheld
+national ID or birth date reads "Hidden".
 
 **`public.py` (website read surface).** `public.py` is the only module website_cms imports from this app (ADR-0013); it is read-only, called inside a bound tenant, returns frozen dataclasses and runs a constant number of queries. `public_teachers(limit)` lists opted-in (`show_on_website`), employed staff. `visibility.py` registers a public-reference provider so a listed person's photo is public; the staff services call `sync_staff_photos` on a flag toggle, photo change, exit and delete.
