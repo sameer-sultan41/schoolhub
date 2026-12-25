@@ -168,13 +168,20 @@ class ExcessExpenseTests(InvoiceExpenseTestCase):
         self.billed("INV-2", amount="9000.00", variance_note="Freight and customs")
 
         within, over = (expense.description for expense in self.expenses())
-        about = f"for purchase order {self.order.po_no}"
-        self.assertEqual(within, f"Invoice INV-1 {about}")
+        self.assertEqual(within, f"Invoice INV-1 for purchase order {self.order.po_no}")
         self.assertEqual(
             over,
-            f"Invoice INV-2 {about}. The order is billed 9000.00 above the goods received: "
-            "Freight and customs",
+            f"Billed 9000.00 above the goods received on {self.order.po_no}: "
+            "Freight and customs. Invoice INV-2",
         )
+
+    def test_the_excess_comes_before_the_longest_invoice_number(self) -> None:
+        number = "N" * 50
+        self.billed(number, amount="1005.00", variance_note="Freight")
+
+        (expense,) = self.expenses()
+        self.assertTrue(expense.description.startswith("Billed 5.00 above"), expense.description)
+        self.assertIn(number, expense.description)
 
     def test_an_invoice_without_a_note_still_tells_finance_of_the_excess(self) -> None:
         disable_feature(self.tenant, FINANCE)
@@ -185,7 +192,7 @@ class ExcessExpenseTests(InvoiceExpenseTestCase):
         self.posted(first)
 
         (expense,) = self.expenses()
-        self.assertIn("billed 5.00 above the goods received", expense.description)
+        self.assertIn("Billed 5.00 above the goods received", expense.description)
 
     def test_a_repeat_after_the_excess_changed_keeps_the_live_expense(self) -> None:
         first = self.billed("INV-1", amount="1000.50", variance_note="Rounding")
@@ -206,7 +213,8 @@ class ExcessExpenseTests(InvoiceExpenseTestCase):
         self.posted(invoice)
 
         self.assertIn(
-            "billed 8000.00 above the goods received: Price rise", self.expenses()[-1].description
+            f"Billed 8000.00 above the goods received on {self.order.po_no}: Price rise",
+            self.expenses()[-1].description,
         )
 
 

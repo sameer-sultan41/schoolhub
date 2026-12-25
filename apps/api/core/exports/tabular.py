@@ -238,7 +238,8 @@ def _workbook_bytes(workbook) -> bytes:
 def _sheet_name(title: str) -> str:
     for character in "[]:*?/\\":
         title = title.replace(character, "-")
-    return title[:31] or "Report"
+    # Excel also refuses an apostrophe at either end, and the cut can leave one there.
+    return title[:31].strip("'") or "Report"
 
 
 def _pdf(rows: list[dict], *, title: str) -> bytes:
