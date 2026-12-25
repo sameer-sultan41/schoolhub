@@ -1,3 +1,4 @@
+import { ApiError } from "@schoolhub/api-client";
 import { screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
 
@@ -6,6 +7,7 @@ import {
   refusal,
 } from "@/features/certificates/templates/__tests__/certificates-test-support";
 import {
+  approvalStep,
   certificateDocument,
   certificateDocumentRow,
   DOCUMENT_ID,
@@ -43,14 +45,22 @@ jest.mock("@/services", () =>
 const OMAR = "0a2b3c4d-0000-4000-8000-000000000001";
 const NAMELESS = "0a2b3c4d-0000-4000-8000-000000000002";
 
-async function openReassign(overrides: Parameters<typeof certificateDocument>[0] = {}) {
+async function openReassign(
+  overrides: Parameters<typeof certificateDocument>[0] = {},
+  beforeOpening: () => void = () => undefined,
+) {
   const document = certificateDocument({
     status: "pending_approval",
     preparer_ids: ["user-9"],
+    approvals: [
+      approvalStep({ decision: "approved" }),
+      approvalStep({ id: "a1a2b3c4-0000-4000-8000-000000000002", level: 2 }),
+    ],
     ...overrides,
   });
   fetchDocument.mockResolvedValue(document);
   const user = await openDocuments([certificateDocumentRow({ status: "pending_approval" })]);
+  beforeOpening();
   await chooseRowAction(user, "Reassign step");
   const dialog = within(await screen.findByRole("dialog", { name: "Reassign this step" }));
   return { user, dialog };
@@ -81,6 +91,7 @@ describe("reassigning a step", () => {
       expect(toast.success).toHaveBeenCalledWith("Step reassigned.");
     });
     expect(reassignDocument).toHaveBeenCalledWith(DOCUMENT_ID, {
+      level: 2,
       assignee_user_id: OMAR,
       reason: "On leave",
     });
@@ -100,6 +111,7 @@ describe("reassigning a step", () => {
     await user.click(dialog.getByRole("button", { name: "Reassign" }));
     await waitFor(() => {
       expect(reassignDocument).toHaveBeenCalledWith(DOCUMENT_ID, {
+        level: 2,
         assignee_user_id: NAMELESS,
         reason: "",
       });
@@ -157,18 +169,59 @@ describe("reassigning a step", () => {
     expect(dialog.getByRole("button", { name: "Reassign" })).toBeDisabled();
   });
 
-  it("shows a refusal that names no field at the top", async () => {
+  it("says when the document moved to another step, then sends the new one", async () => {
     reassignDocument.mockRejectedValue(
-      refusal("status", "This document changed since you opened it. Load it again."),
+      new ApiError({
+        code: "conflict",
+        message: "This document changed since you opened it. Load it again.",
+        status: 409,
+        url: "/x",
+      }),
     );
     const { user, dialog } = await openReassign();
     await waitFor(() => {
       expect(dialog.getByRole("combobox", { name: "New approver" })).toBeEnabled();
     });
     await pick(user, "New approver", "Omar Farooq");
+    fetchDocument.mockResolvedValue(
+      certificateDocument({
+        status: "pending_approval",
+        preparer_ids: ["user-1"],
+        approvals: [approvalStep({ level: 3 })],
+      }),
+    );
     await user.click(dialog.getByRole("button", { name: "Reassign" }));
 
     expect(await dialog.findByText(/changed since you opened it/)).toBeInTheDocument();
+    expect(reassignDocument).toHaveBeenLastCalledWith(
+      DOCUMENT_ID,
+      expect.objectContaining({ level: 2 }),
+    );
+    // The reloaded document names the viewer as a preparer, which the dialog shows.
+    expect(await dialog.findByText(/You prepared this document/)).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Reassign" }));
+    await waitFor(() => {
+      expect(reassignDocument).toHaveBeenLastCalledWith(
+        DOCUMENT_ID,
+        expect.objectContaining({ level: 3 }),
+      );
+    });
+  });
+
+  it("can't be sent before the document says which step waits", async () => {
+    const { user, dialog } = await openReassign({}, () => {
+      fetchDocument.mockRejectedValueOnce(new Error("offline"));
+    });
+
+    expect(
+      await dialog.findByText("The people who can decide this step couldn't be loaded."),
+    ).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Reassign" })).toBeDisabled();
+    await user.click(dialog.getByRole("button", { name: "Try again" }));
+
+    await waitFor(() => {
+      expect(dialog.getByRole("button", { name: "Reassign" })).toBeEnabled();
+    });
   });
 
   it("says when the people couldn't be loaded, and loads them when asked again", async () => {

@@ -14,6 +14,7 @@ import {
   toDocumentQueryParams,
   toManualValues,
   toTypedValuesBody,
+  waitingLevel,
 } from "../certificate-documents-helper";
 import {
   createCertificateBulkSchema,
@@ -23,6 +24,7 @@ import {
 } from "../certificate-documents.schema";
 import {
   approvalStep,
+  certificateApprovalRow,
   certificateDocument,
   DOCUMENT_TEMPLATE,
   STAFF_ID,
@@ -297,6 +299,24 @@ describe("toBulkGenerateResult", () => {
     expect(
       toBulkGenerateResult({ generated: 0, failures: [null, { code: "x" }] }).failures,
     ).toEqual([]);
+  });
+});
+
+describe("waitingLevel", () => {
+  it("is the level a queue row shows", () => {
+    expect(waitingLevel(certificateApprovalRow({ current_level: 2 }))).toBe(2);
+    expect(waitingLevel(certificateApprovalRow({ current_level: null }))).toBe(0);
+  });
+
+  it("is the lowest step still waiting of a document in full", () => {
+    const approvals = [
+      approvalStep({ level: 3 }),
+      approvalStep({ level: 1, decision: "approved" }),
+      approvalStep({ level: 2 }),
+    ];
+
+    expect(waitingLevel(certificateDocument({ approvals }))).toBe(2);
+    expect(waitingLevel(certificateDocument({ approvals: [] }))).toBe(0);
   });
 });
 

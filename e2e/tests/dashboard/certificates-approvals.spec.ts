@@ -89,12 +89,40 @@ test.describe("with the approve key alone", () => {
     const sent = page.waitForRequest((request) => isApiCall(request, "POST", APPROVE_PATH));
     await certificateApprovalsPage.submit(dialog, "Approve").click();
 
-    expect((await sent).postDataJSON()).toEqual({ note: "Checked" });
+    expect((await sent).postDataJSON()).toEqual({ level: 1, note: "Checked" });
     await expect(page.getByText("Document approved.")).toBeVisible();
     await expect(sheet).toBeHidden();
     await expect(certificateApprovalsPage.open(HAMZA)).toBeHidden();
     await expect(certificateApprovalsPage.open(AYESHA)).toBeVisible();
     expect(hamza.status).toBe("approved");
+  });
+
+  test("never approves a step the approver did not see", async ({
+    page,
+    mockApi,
+    certificateApprovalsPage,
+    signedIn: _signedIn,
+  }) => {
+    const { store, ayesha } = stubQueue(mockApi);
+    await certificateApprovalsPage.goto();
+    await certificateApprovalsPage.decide(AYESHA, "Approve").click();
+    const dialog = certificateApprovalsPage.dialog("Approve this document?");
+    // A colleague approves step 1 while the dialog is open.
+    store.updateStep(ayesha, { decision: "approved", approver_id: uuid() });
+
+    await certificateApprovalsPage.submit(dialog, "Approve").click();
+
+    await expect(dialog.getByText(CERTIFICATE_MESSAGES.movedOn)).toBeVisible();
+    await expect(certificateApprovalsPage.submit(dialog, "Approve")).toBeDisabled();
+    expect(store.currentStep(ayesha)?.level).toBe(2);
+    await certificateApprovalsPage.submit(dialog, "Cancel").click();
+
+    await expect(page.getByText("2 of 2", { exact: true })).toBeVisible();
+    await certificateApprovalsPage.decide(AYESHA, "Approve").click();
+    const sent = page.waitForRequest((request) => isApiCall(request, "POST", APPROVE_PATH));
+    await certificateApprovalsPage.submit(dialog, "Approve").click();
+    expect((await sent).postDataJSON()).toEqual({ level: 2 });
+    await expect(page.getByText("Document approved.")).toBeVisible();
   });
 
   test("rejects only with a reason, and the document leaves the queue", async ({
@@ -116,7 +144,7 @@ test.describe("with the approve key alone", () => {
     const sent = page.waitForRequest((request) => isApiCall(request, "POST", REJECT_PATH));
     await certificateApprovalsPage.submit(dialog, "Reject").click();
 
-    expect((await sent).postDataJSON()).toEqual({ reason: "Wrong date of birth" });
+    expect((await sent).postDataJSON()).toEqual({ level: 1, reason: "Wrong date of birth" });
     await expect(page.getByText("Document rejected.")).toBeVisible();
     await expect(certificateApprovalsPage.open(AYESHA)).toBeHidden();
     expect(ayesha.status).toBe("rejected");

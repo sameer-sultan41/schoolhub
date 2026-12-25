@@ -5,9 +5,17 @@ import { useTranslations } from "next-intl";
 import type { DecisionAction } from "@/components/decision-actions-column";
 import { DecisionDialog } from "@/components/decision-dialog";
 import { useDocumentName } from "@/features/certificates/shared/use-document-name";
-import { ApiError, Services, type CertificateDocumentRow } from "@/services";
+import {
+  ApiError,
+  Services,
+  type CertificateApprovalRow,
+  type CertificateDocument,
+} from "@/services";
 import { CERTIFICATE_DOCUMENT_LIMITS } from "@/services/modules/certificate-documents/certificate-documents-constant";
-import { approvalResult } from "@/services/modules/certificate-documents/certificate-documents-helper";
+import {
+  approvalResult,
+  waitingLevel,
+} from "@/services/modules/certificate-documents/certificate-documents-helper";
 import {
   createCertificateApproveSchema,
   createCertificateRejectSchema,
@@ -15,7 +23,8 @@ import {
 import { CERTIFICATES_QUERY_MODULE } from "@/services/modules/certificates/certificates-constant";
 
 export interface ApprovalDecisionDialogProps {
-  document: CertificateDocumentRow;
+  /** The document as the user saw it: a decision is for the step it showed. */
+  document: CertificateApprovalRow | CertificateDocument;
   action: DecisionAction;
   onDecided: () => void;
   onClose: () => void;
@@ -32,6 +41,7 @@ export function ApprovalDecisionDialog({
   const t = useTranslations("certificates.approvals");
   const documentName = useDocumentName();
   const isReject = action === "reject";
+  const level = waitingLevel(document);
   const field = isReject ? "reason" : "note";
   const noteHint = isReject
     ? t(document.requested_in_portal ? "reject.reasonHintPortal" : "reject.reasonHint")
@@ -59,8 +69,8 @@ export function ApprovalDecisionDialog({
       knownFields={[field]}
       decide={(note) =>
         isReject
-          ? Services.certificateDocuments.rejectDocument(document.id, note)
-          : Services.certificateDocuments.approveDocument(document.id, note)
+          ? Services.certificateDocuments.rejectDocument(document.id, level, note)
+          : Services.certificateDocuments.approveDocument(document.id, level, note)
       }
       queueModule={CERTIFICATES_QUERY_MODULE}
       refreshOnRefusal

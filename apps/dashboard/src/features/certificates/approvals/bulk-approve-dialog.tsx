@@ -7,6 +7,7 @@ import { Label, Textarea } from "@schoolhub/ui";
 import { BulkActionDialog } from "@/features/certificates/shared/bulk-action-dialog";
 import { Services, type CertificateApprovalRow, type CertificateBulkOutcome } from "@/services";
 import { CERTIFICATE_DOCUMENT_LIMITS } from "@/services/modules/certificate-documents/certificate-documents-constant";
+import { waitingLevel } from "@/services/modules/certificate-documents/certificate-documents-helper";
 
 export interface BulkApproveDialogProps {
   documents: readonly CertificateApprovalRow[];
@@ -14,7 +15,7 @@ export interface BulkApproveDialogProps {
   onClose: () => void;
 }
 
-/** Approves the current step of each ticked document, under one optional note. Mounted only while
+/** Approves the step each ticked document showed, under one optional note. Mounted only while
  * open. */
 export function BulkApproveDialog({ documents, onSettled, onClose }: BulkApproveDialogProps) {
   const t = useTranslations("certificates.approvals");
@@ -36,7 +37,12 @@ export function BulkApproveDialog({ documents, onSettled, onClose }: BulkApprove
       title={t("bulk.title", { count: documents.length })}
       description={t("bulk.description")}
       submitLabel={t("approve.submit")}
-      action={(ids) => Services.certificateDocuments.bulkApproveDocuments(ids, note)}
+      action={() =>
+        Services.certificateDocuments.bulkApproveDocuments(
+          documents.map((document) => ({ id: document.id, level: waitingLevel(document) })),
+          note,
+        )
+      }
       notFoundReason={t("noLongerYours")}
       describeDone={describeDone}
       onSettled={onSettled}

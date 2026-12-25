@@ -226,7 +226,11 @@ test("reassigns a step, but not one of a document the viewer prepared", async ({
   const sent = page.waitForRequest((request) => isApiCall(request, "POST", REASSIGN_PATH));
   await certificateDocumentsPage.submit(dialog, "Reassign").click();
 
-  expect((await sent).postDataJSON()).toEqual({ assignee_user_id: omar.id, reason: "On leave" });
+  expect((await sent).postDataJSON()).toEqual({
+    level: 1,
+    assignee_user_id: omar.id,
+    reason: "On leave",
+  });
   await expect(page.getByText("Step reassigned.")).toBeVisible();
   expect(store.currentStep(other)?.assignee_user_id).toBe(omar.id);
   expect(store.currentStep(own)?.assignee_user_id).toBeNull();

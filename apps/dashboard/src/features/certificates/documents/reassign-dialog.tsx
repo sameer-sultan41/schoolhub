@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
@@ -25,9 +25,12 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { isViewer } from "@/lib/approval-queue";
+import { HTTP_STATUS_CONFLICT } from "@/lib/constants";
 import { resolveErrorMessage } from "@/lib/error-message";
-import { Services, type CertificateDocumentRow } from "@/services";
+import { keepServerMessage } from "@/lib/keep-server-message";
+import { ApiError, Services, type CertificateDocumentRow } from "@/services";
 import { CERTIFICATE_DOCUMENT_LIMITS } from "@/services/modules/certificate-documents/certificate-documents-constant";
+import { waitingLevel } from "@/services/modules/certificate-documents/certificate-documents-helper";
 import {
   createCertificateReassignSchema,
   type CertificateReassignFormValues,
@@ -36,6 +39,10 @@ import { CERTIFICATES_QUERY_MODULE } from "@/services/modules/certificates/certi
 import { useDocument, useEligibleApprovers } from "./use-document-queries";
 
 const REASSIGN_FIELDS = ["assignee_user_id", "reason"] as const;
+
+function isConflict(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.status === HTTP_STATUS_CONFLICT;
+}
 
 /** Gives the step a document waits at to one person who can decide it. The server refuses someone
  * who prepared the document unless nobody else can. Mounted only while open. */
@@ -53,12 +60,20 @@ export function ReassignDialog({
   const invalidate = useInvalidateModule(CERTIFICATES_QUERY_MODULE);
   const { data: currentUser } = useCurrentUser();
   // The row names no preparers, and may be older than the step it shows.
-  const { data: detail } = useDocument(document.id);
+  const detailQuery = useDocument(document.id);
+  const detail = detailQuery.data;
   const approvers = useEligibleApprovers(document.id);
 
   const isWaiting = (detail ?? document).status === "pending_approval";
+  // Kept from the first read: a background refetch must not turn this into a choice for a later step.
+  const [seenLevel, setSeenLevel] = useState<number | null>(null);
+  if (seenLevel === null && detail && isWaiting && detailQuery.isFetchedAfterMount) {
+    setSeenLevel(waitingLevel(detail));
+  }
   const isPreparer = (detail?.preparer_ids ?? []).some((id) => isViewer(id, currentUser));
   const options = approvers.data ?? [];
+  // Without the document there is no step to name, so a failed read is shown too.
+  const failed = [detailQuery, approvers].filter((query) => query.isError && !query.data);
 
   const schema = useMemo(
     () => createCertificateReassignSchema({ required: t("assigneeRequired") }),
@@ -70,15 +85,31 @@ export function ReassignDialog({
   });
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
     form,
-    mutationFn: (values: CertificateReassignFormValues) =>
-      Services.certificateDocuments.reassignDocument(document.id, values),
+    mutationFn: async (values: CertificateReassignFormValues) => {
+      try {
+        return await Services.certificateDocuments.reassignDocument(document.id, {
+          ...values,
+          level: seenLevel ?? 0,
+        });
+      } catch (error) {
+        throw isConflict(error) ? keepServerMessage(error) : error;
+      }
+    },
     knownFields: REASSIGN_FIELDS,
     onSuccess: () => {
       invalidate();
       toast.success(t("done"));
       onClose();
     },
-    onError: invalidate,
+    onError: (error) => {
+      invalidate();
+      // Told that the document moved on, the user now chooses for the step it has reached.
+      if (isConflict(error)) {
+        void detailQuery.refetch().then(({ data }) => {
+          setSeenLevel(data ? waitingLevel(data) : null);
+        });
+      }
+    },
     fallbackMessage: tCommon("submitFailed"),
   });
 
@@ -103,23 +134,23 @@ export function ReassignDialog({
       isPending={isPending}
       submittingLabel={t("submitting")}
       submitLabel={t("submit")}
-      submitDisabled={!isWaiting || options.length === 0}
+      submitDisabled={seenLevel === null || !isWaiting || options.length === 0}
     >
       {noticeText && (
         <Alert variant="warning" appearance="light">
           <AlertDescription>{noticeText}</AlertDescription>
         </Alert>
       )}
-      {approvers.isError && !approvers.data ? (
+      {failed[0] ? (
         <Alert variant="destructive">
           <AlertDescription>
-            <p>{resolveErrorMessage(approvers.error, tErrors, t("approversFailed"))}</p>
+            <p>{resolveErrorMessage(failed[0].error, tErrors, t("approversFailed"))}</p>
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => {
-                void approvers.refetch();
+                for (const query of failed) void query.refetch();
               }}
             >
               {tCommon("retry")}

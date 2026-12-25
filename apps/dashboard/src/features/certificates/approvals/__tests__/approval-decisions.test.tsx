@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { refusal } from "@/features/certificates/templates/__tests__/certificates-test-support";
 import {
+  approvalStep,
   bulkOutcome,
   certificateApprovalRow,
   certificateDocument,
@@ -42,6 +43,8 @@ jest.mock("@/services", () =>
 );
 
 const GONE = "This document no longer waits for your decision. It may already have been decided.";
+const MOVED_ON = "This document changed since you opened it. Load it again.";
+const movedOn = () => new ApiError({ code: "conflict", message: MOVED_ON, status: 409, url: "/x" });
 const notFound = () =>
   new ApiError({ code: "not_found", message: "Not found.", status: 404, url: "/x" });
 
@@ -71,7 +74,7 @@ describe("approving one document", () => {
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith(message);
     });
-    expect(approveDocument).toHaveBeenCalledWith(DOCUMENT_ID, "Checked");
+    expect(approveDocument).toHaveBeenCalledWith(DOCUMENT_ID, 1, "Checked");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -87,6 +90,21 @@ describe("approving one document", () => {
     expect(
       await dialog.findByText("One person cannot decide two steps of a document."),
     ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(fetchWaitingDocumentPage.mock.calls.length).toBeGreaterThan(reads);
+    });
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("says when the document moved to another step, and holds the button", async () => {
+    approveDocument.mockRejectedValue(movedOn());
+    const { user, dialog } = await openApprove();
+    const reads = fetchWaitingDocumentPage.mock.calls.length;
+
+    await user.click(dialog.getByRole("button", { name: "Approve" }));
+
+    expect(await dialog.findByText(MOVED_ON)).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Approve" })).toBeDisabled();
     await waitFor(() => {
       expect(fetchWaitingDocumentPage.mock.calls.length).toBeGreaterThan(reads);
     });
@@ -127,7 +145,7 @@ describe("rejecting one document", () => {
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith("Document rejected.");
     });
-    expect(rejectDocument).toHaveBeenCalledWith(DOCUMENT_ID, "Wrong date of birth");
+    expect(rejectDocument).toHaveBeenCalledWith(DOCUMENT_ID, 1, "Wrong date of birth");
   });
 
   it("puts the server's refusal of the reason on its field", async () => {
@@ -157,6 +175,15 @@ describe("rejecting one document", () => {
 describe("deciding from the sheet", () => {
   it("closes the sheet once decided", async () => {
     approveDocument.mockResolvedValue(certificateDocument({ status: "approved" }));
+    fetchWaitingDocument.mockResolvedValue(
+      certificateDocument({
+        status: "pending_approval",
+        approvals: [
+          approvalStep({ decision: "approved" }),
+          approvalStep({ id: "a1a2b3c4-0000-4000-8000-000000000002", level: 2 }),
+        ],
+      }),
+    );
     const { user, sheet } = await openWaitingSheet();
 
     await user.click(sheet.getByRole("button", { name: "Approve" }));
@@ -166,6 +193,8 @@ describe("deciding from the sheet", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
+    // The step the sheet showed, though the row behind it was read at step 1.
+    expect(approveDocument).toHaveBeenCalledWith(DOCUMENT_ID, 2, "");
     expect(screen.queryByText("Imran Khan")).not.toBeInTheDocument();
   });
 
@@ -220,7 +249,14 @@ describe("approving the ticked documents", () => {
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith(message);
     });
-    expect(bulkApproveDocuments).toHaveBeenCalledWith([DOCUMENT_ID, OTHER_DOCUMENT_ID], "Checked");
+    // Each at the step its own row showed.
+    expect(bulkApproveDocuments).toHaveBeenCalledWith(
+      [
+        { id: DOCUMENT_ID, level: 1 },
+        { id: OTHER_DOCUMENT_ID, level: 2 },
+      ],
+      "Checked",
+    );
   });
 
   it("names each one left out with the reason, and keeps it ticked", async () => {
