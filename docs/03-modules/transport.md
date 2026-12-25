@@ -264,7 +264,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 
 ### Built (PR F: dashboard fleet)
 
-`apps/dashboard/src/features/transport/`, under a Transport menu group and tab bar. Each section shows only to a holder of its `.view` key. Rider counts and assignments come with a later PR.
+`apps/dashboard/src/features/transport/`, under a Transport menu group and tab bar. Each section shows only to a holder of its `.view` key.
 
 - **`/transport/vehicles`** lists the fleet with search, sort and filters (status, type, campus, insurance or fitness due) in the URL.
   - An insurance or fitness date is marked "Expired" after it passes and "Due soon" in the 30 days before. A retired vehicle's dates are not marked.
@@ -273,7 +273,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - Retire asks for a confirm. A retired vehicle has no Edit or Retire button.
 - **`/transport/drivers`** registers a staff member as a driver, conductor or attendant, and edits the record. The staff member cannot be changed afterwards; a record is made inactive, never deleted.
   - "Licence due or expired" lists active records unless a status is also chosen, as an inactive record's date is not marked.
-- **`/transport/routes`** shows each route's vehicle, seats, driver and cover: "Covered", or one badge for each of its `uncovered_reasons`. An inactive route shows no cover.
+- **`/transport/routes`** shows each route's vehicle, seats taken (`rider_count` of its vehicle's capacity, or the count alone with no vehicle), driver and cover: "Covered", or one badge for each of its `uncovered_reasons`. An inactive route shows no cover.
 - **`/transport/routes/{id}`** shows one route with its stops.
   - Stops are reordered by dragging (pointer or keyboard) or with the up and down buttons. Each move sends the whole order; a refused move puts the previous order back and says why. A move button that cannot be used is `aria-disabled`, so it keeps the keyboard focus after a move.
   - A stop's `warnings` show on its row after a save and never block one.
@@ -281,3 +281,20 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - Without `transport.route.update` there is no write control, and the list holds only the viewer's own routes.
 - **`/transport/settings`** sends only what changed. The approval rule is locked without `school.settings.update`.
 - **Refusals.** A 403 on a record shared by every campus, and a 409 for a duplicate, show the server's own sentence. The client cannot tell in advance: `/auth/me` does not say which campuses a role covers.
+
+### Built (PR G: dashboard riders)
+
+**`/transport/assignments`** ("Riders", `apps/dashboard/src/features/transport/assignments/`) opens to a holder of `transport.assignment.view`.
+
+- **The list shows who rides today** (`riding_on`), not `status=active`, so a student whose last day is still to come stays on it, marked "Ending". The Show filter gives the requests, one status, or everything. It also filters by session and, for a holder of `transport.route.view`, by route.
+- **Assign student** picks the student, session, route, stops and first day.
+  - Each route shows its seats left. A full one can still be picked, because the count is its busiest day; the server's refusal shows under the route.
+  - The monthly fee is the pickup stop's, else the route's, else "no fee set".
+- **Change route** sends `replace: true`. The form says whether the current ride ends the day before, or continues until the request is approved. Without `transport.settings.view` it says that depends on the school.
+- **End** warns that days already invoiced are not credited automatically. **Delete** says it is only for a ride entered by mistake.
+- A ride of a closed or archived session has no buttons.
+- **Bulk assign** lists the active students of a class or section, at most 100 at a time. It then shows a result for each student, with the reason in the viewer's language.
+- **Requests to approve** sits above the list for a holder of `transport.assignment.approve`, oldest first. It shows while approval is on, and after it is switched off until no request is left.
+  - The viewer's own request has no Approve or Reject button.
+  - When the first day asked for has passed, the confirm says that the ride starts today.
+  - School admins and owners hold no route key, so the page never asks the API for routes on their behalf.
