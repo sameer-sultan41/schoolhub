@@ -133,6 +133,7 @@ Laiba
 Laravel
 lastgroup
 launchable
+leakproof
 libgobject
 libharfbuzz
 libpango
@@ -248,6 +249,7 @@ schedulable
 schemaname
 schoolhub
 schummar
+seqscan
 sess
 Sethi
 Shoulds
