@@ -65,6 +65,7 @@ CREATEROLE
 criticals
 cutover
 dataloaders
+dataviz
 datname
 dblink
 dbname
