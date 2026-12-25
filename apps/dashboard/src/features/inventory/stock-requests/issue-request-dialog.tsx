@@ -60,8 +60,12 @@ export function IssueRequestDialog({ request, onOpenChange }: IssueRequestDialog
     queryFn: () => Services.stockRequests.fetchRequest(request.id),
     gcTime: 0,
   });
-  if (live.data && issueFormValues(live.data).items.length > 0) {
-    return <IssueForm request={live.data} onOpenChange={onOpenChange} />;
+  // A refetch may show nothing owed before the answer is in: the form stays to receive it.
+  const [isSending, setIsSending] = useState(false);
+  if (live.data && (isSending || issueFormValues(live.data).items.length > 0)) {
+    return (
+      <IssueForm request={live.data} onSendingChange={setIsSending} onOpenChange={onOpenChange} />
+    );
   }
 
   return (
@@ -88,7 +92,12 @@ export function IssueRequestDialog({ request, onOpenChange }: IssueRequestDialog
   );
 }
 
-function IssueForm({ request, onOpenChange }: IssueRequestDialogProps) {
+interface IssueFormProps extends IssueRequestDialogProps {
+  /** `true` from a send until it fails; a success closes the dialog. */
+  onSendingChange: (isSending: boolean) => void;
+}
+
+function IssueForm({ request, onSendingChange, onOpenChange }: IssueFormProps) {
   const t = useTranslations("inventory.stockRequests");
   const quantity = useQuantity();
 
@@ -115,9 +124,11 @@ function IssueForm({ request, onOpenChange }: IssueRequestDialogProps) {
     onUnknownChange: setIsUnknown,
     send: async (values: IssueFormValues, key) => {
       const input = buildIssueInput(values);
+      onSendingChange(true);
       try {
         return await Services.stockRequests.issueRequest(request.id, input, key);
       } catch (error) {
+        onSendingChange(false);
         throw mapRequestLineErrors(error, input.items, values.items);
       }
     },

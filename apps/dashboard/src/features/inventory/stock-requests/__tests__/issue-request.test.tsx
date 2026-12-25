@@ -16,8 +16,9 @@ import {
   REQUEST_ID,
   requestRecord,
 } from "@/services/modules/inventory/stock-requests/__tests__/stock-requests-fixtures";
+import { deferred } from "@/services/modules/promotions/__tests__/promotions-fixtures";
 import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
-import { renderWithProviders, setUrl } from "@/test-utils";
+import { refetchAll, renderWithClient, setUrl } from "@/test-utils";
 
 import { RequestsTable } from "../requests-table";
 
@@ -43,7 +44,11 @@ const NAME = "Ayesha Khan";
 const ISSUE = `Issue items to ${NAME}`;
 
 /** `stub` changes the reads before the first request goes out. */
-function renderScreen(
+function renderScreen(...args: Parameters<typeof renderWithCache>) {
+  return renderWithCache(...args).user;
+}
+
+function renderWithCache(
   permissions: PermissionKey[],
   record: StockRequestRecord = requestRecord(),
   stub?: () => void,
@@ -52,13 +57,13 @@ function renderScreen(
   requests.fetchRequestPage.mockResolvedValue(onePage([record]));
   requests.fetchRequest.mockResolvedValue(record);
   stub?.();
-  renderWithProviders(
+  const { queryClient } = renderWithClient(
     <>
       <RequestsTable />
       <UserLoaded />
     </>,
   );
-  return userEvent.setup();
+  return { user: userEvent.setup(), queryClient };
 }
 
 const open = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
@@ -224,6 +229,32 @@ describe("issuing", () => {
     });
     const [first, second] = requests.issueRequest.mock.calls;
     expect(second).toEqual(first);
+  });
+
+  it("closes on the retry's answer, though a refetch showed nothing owed meanwhile", async () => {
+    const answer = deferred<StockRequestRecord>();
+    const { user, queryClient } = renderWithCache(KEEPER, partlyIssuedRequest(), () => {
+      requests.issueRequest
+        .mockRejectedValueOnce(new Error("connection lost"))
+        .mockReturnValue(answer.promise);
+    });
+    await open(user, ISSUE);
+    await open(user, "Issue");
+    await open(user, "Try again");
+    await waitFor(() => {
+      expect(requests.issueRequest).toHaveBeenCalledTimes(2);
+    });
+    const issued = requestRecord({ status: "issued", items: [] });
+    requests.fetchRequest.mockResolvedValue(issued);
+    // What a reconnect does.
+    await refetchAll(queryClient);
+    expect(screen.getByRole("textbox", { name: "Marker" })).toHaveValue("3.25");
+    answer.resolve(issued);
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(toast.success).toHaveBeenCalledWith("All items issued.");
   });
 
   it("lets a refused issue be changed, under a new key", async () => {
