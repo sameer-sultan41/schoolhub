@@ -935,7 +935,9 @@
       "submitting": "Withdrawing",
       "submitFailed": "Withdrawal failed.",
       "partialFailureTitle": "{succeeded} withdrawn, {failed} failed",
-      "retry": "Retry failed"
+      "retry": "Retry failed",
+      "waiveClearance": "Waive the clearance check",
+      "waiveClearanceHint": "{count, plural, one {The student still owes something the school has not cleared, shown above. Withdraw them anyway.} other {These students still owe something the school has not cleared, shown above. Withdraw them anyway.}}"
     },
     "transfers": {
       "title": "Transfers",
@@ -6694,12 +6696,17 @@
     "nav": {
       "label": "Library sections",
       "catalogue": "Catalogue",
+      "desk": "Lending desk",
+      "loans": "Loans",
+      "members": "Members",
+      "fines": "Fines",
       "categories": "Categories",
       "settings": "Settings"
     },
     "filters": {
       "search": "Search",
-      "clearSearch": "Clear search"
+      "clearSearch": "Clear search",
+      "allMembers": "Show all members"
     },
     "list": {
       "noMatches": "Nothing matches these filters",
@@ -6819,6 +6826,231 @@
         "purchaseDate": "Purchase date",
         "purchasePrice": "Purchase price",
         "priceInvalid": "Enter an amount with up to two decimal places."
+      }
+    },
+    "desk": {
+      "title": "Lending desk",
+      "summary": "Issue and return books with a barcode scanner or the keyboard.",
+      "copyCode": "Copy barcode or accession number",
+      "lookingUp": "Looking it up",
+      "scanAgain": "That scan was not used. Scan it again.",
+      "noCopy": "No copy has this barcode or accession number.",
+      "noAccess": "The desk is not open to you",
+      "noAccessDescription": "Issuing and returning also need permission to view books, members and loans. Ask your administrator.",
+      "issue": {
+        "title": "Issue",
+        "memberNo": "Member number",
+        "findMember": "Find member",
+        "noMember": "No member has this number.",
+        "nextMember": "Next member",
+        "submit": "Issue",
+        "submitting": "Issuing the book",
+        "dueOn": "Different due date",
+        "dueOnHint": "Leave blank for the member's usual loan period.",
+        "dueDateRequired": "Choose the due date this reason is for, or clear the reason.",
+        "overrideReason": "Reason for the date",
+        "reasonRequired": "Say why this due date is different.",
+        "done": "Issued {number}, due {due}."
+      },
+      "return": {
+        "title": "Return",
+        "findLoan": "Find loan",
+        "notOnLoan": "This copy is not on loan.",
+        "due": "Due {due}",
+        "condition": "Condition",
+        "conditionRequired": "Choose the condition the book came back in.",
+        "damagedHint": "A book returned damaged gets a damage fine for you to price in Fines.",
+        "submit": "Return book",
+        "submitting": "Returning the book",
+        "scanAnother": "Scan another copy",
+        "done": "Returned {number}."
+      }
+    },
+    "loans": {
+      "title": "Loans",
+      "summary": "Every book lent, who has it and when it is due.",
+      "status": {
+        "issued": "On loan",
+        "overdue": "Overdue",
+        "returned": "Returned",
+        "lost": "Lost"
+      },
+      "columns": {
+        "book": "Book",
+        "member": "Member",
+        "issued": "Issued",
+        "due": "Due",
+        "returned": "Returned",
+        "renewals": "Renewals",
+        "status": "Status"
+      },
+      "filters": {
+        "status": "Loan status",
+        "anyStatus": "Any status"
+      },
+      "list": {
+        "caption": "Library loans",
+        "loadError": "The loans couldn't be loaded.",
+        "emptyTitle": "No loans yet",
+        "emptyDescription": "Books issued at the lending desk appear here."
+      },
+      "actions": {
+        "renew": "Renew",
+        "renewRow": "Renew {title}, {number}",
+        "markLost": "Mark lost",
+        "markLostRow": "Mark lost {title}, {number}",
+        "assess": "Add fine",
+        "assessRow": "Add fine for {title}, {number}"
+      },
+      "renew": {
+        "title": "Renew {title}?",
+        "description": "Due {due} now. The new loan period runs from today.",
+        "done": "Loan renewed. Now due {due}."
+      },
+      "lost": {
+        "title": "Mark {title} as lost?",
+        "studentDescription": "The loan ends and the copy leaves the shelves. The student gets a pending fine at the copy's purchase price, which you can change before posting it.",
+        "staffDescription": "The loan ends and the copy leaves the shelves. Staff loans are never fined.",
+        "done": "Loan marked lost."
+      }
+    },
+    "members": {
+      "title": "Members",
+      "summary": "The students and staff who may borrow, and how much each may hold.",
+      "saved": "Member saved.",
+      "created": "{name} is now member {number}.",
+      "type": {
+        "student": "Student",
+        "staff": "Staff"
+      },
+      "status": {
+        "active": "Active",
+        "suspended": "Suspended",
+        "closed": "Closed"
+      },
+      "columns": {
+        "name": "Name",
+        "number": "Member number",
+        "type": "Type",
+        "maxBooks": "Books allowed",
+        "maxLoanDays": "Loan days",
+        "joined": "Joined",
+        "status": "Status"
+      },
+      "filters": {
+        "type": "Member type",
+        "anyType": "Any type",
+        "status": "Member status",
+        "anyStatus": "Any status"
+      },
+      "list": {
+        "caption": "Library members",
+        "searchPlaceholder": "Search name or member number",
+        "loadError": "The members couldn't be loaded.",
+        "emptyTitle": "No members yet",
+        "emptyDescription": "Students and staff added as members appear here."
+      },
+      "actions": {
+        "create": "Add member",
+        "edit": "Edit limits",
+        "editRow": "Edit limits for {name}",
+        "suspendRow": "Suspend {name}",
+        "reinstateRow": "Reinstate {name}",
+        "loansRow": "Loans of {name}",
+        "finesRow": "Fines of {name}"
+      },
+      "suspend": {
+        "title": "Suspend {name}?",
+        "description": "They can't borrow until they are reinstated. Books they already have stay on loan.",
+        "confirm": "Suspend",
+        "done": "Member suspended."
+      },
+      "reinstate": {
+        "title": "Reinstate {name}?",
+        "description": "They can borrow again, within their limits.",
+        "confirm": "Reinstate",
+        "done": "Member reinstated."
+      },
+      "form": {
+        "createTitle": "Add member",
+        "editTitle": "Limits for {name}",
+        "type": "Member type",
+        "maxBooks": "Books allowed at once",
+        "maxLoanDays": "Loan period (days)",
+        "limitHint": "Leave blank for the limit in the library settings."
+      }
+    },
+    "fines": {
+      "title": "Library fines",
+      "summary": "Overdue, damage and lost-book fines, before and after they go to Fees & Finance.",
+      "saved": "Fine saved.",
+      "accruing": "Not final yet. It can be changed, posted or waived once the book is returned or marked lost.",
+      "unpriced": "No amount yet. Set one to post this fine.",
+      "viewInFees": "View in fees",
+      "viewInFeesRow": "View in fees: {name}",
+      "type": {
+        "overdue": "Overdue",
+        "lost": "Lost book",
+        "damage": "Damage"
+      },
+      "status": {
+        "pending": "Pending",
+        "posted": "Posted",
+        "paid": "Paid",
+        "waived": "Waived"
+      },
+      "columns": {
+        "member": "Member",
+        "book": "Book",
+        "type": "Type",
+        "amount": "Amount",
+        "raised": "Raised",
+        "status": "Status"
+      },
+      "filters": {
+        "status": "Fine status",
+        "anyStatus": "Any status",
+        "type": "Fine type",
+        "anyType": "Any type"
+      },
+      "list": {
+        "caption": "Library fines",
+        "loadError": "The fines couldn't be loaded.",
+        "emptyTitle": "No fines yet",
+        "emptyDescription": "Fines for overdue, damaged and lost books appear here."
+      },
+      "actions": {
+        "edit": "Edit amount",
+        "editRow": "Edit amount for {title}, {name}",
+        "post": "Post",
+        "postRow": "Post fine for {title}, {name}",
+        "waive": "Waive",
+        "waiveRow": "Waive fine for {title}, {name}"
+      },
+      "form": {
+        "amount": "Amount",
+        "amountInvalid": "Enter an amount above 0 with up to two decimal places."
+      },
+      "assess": {
+        "title": "Add a fine for {title}",
+        "damage": "{name} returned this copy. Charge them for the damage.",
+        "submit": "Add fine"
+      },
+      "edit": {
+        "title": "Fine for {name}",
+        "description": "The amount can change until the fine is posted.",
+        "submit": "Save amount"
+      },
+      "post": {
+        "title": "Post the fine for {name}?",
+        "description": "{amount} goes to Fees & Finance for the student's next invoice. After that it can only be changed there.",
+        "done": "Fine sent to Fees & Finance."
+      },
+      "waive": {
+        "title": "Waive the fine for {name}",
+        "description": "The student no longer owes it. The reason is kept on the record.",
+        "reason": "Reason",
+        "done": "Fine waived."
       }
     },
     "categories": {
@@ -7915,6 +8147,7 @@
       "fees": "Fees",
       "results": "Results",
       "timetable": "Timetable",
+      "library": "Library",
       "messages": "Messages",
       "notices": "Notices",
       "notifications": "Notifications",
@@ -8163,6 +8396,67 @@
           "reasonTooLong": "The reason can be at most {max} characters.",
           "attachmentRequired": "This leave type needs a supporting document."
         }
+      }
+    },
+    "library": {
+      "title": "Library",
+      "unavailableTitle": "The library isn't available",
+      "unavailableDescription": "Your school hasn't turned the library on in the portal. Please contact the school office.",
+      "loans": {
+        "loadError": "We couldn't load the library books. Please try again.",
+        "issuedOn": "issued {date}",
+        "dueOn": "due {date}",
+        "returnedOn": "returned {date}",
+        "status": {
+          "issued": "On loan",
+          "overdue": "Overdue",
+          "returned": "Returned",
+          "lost": "Lost"
+        },
+        "current": {
+          "title": "Books on loan",
+          "emptyTitle": "No books on loan",
+          "emptyDescription": "Books borrowed from the library will appear here with their due dates."
+        },
+        "past": {
+          "title": "Past loans",
+          "emptyTitle": "No past loans",
+          "emptyDescription": "Books that have been returned will appear here."
+        }
+      },
+      "fines": {
+        "title": "Library fines",
+        "loadError": "We couldn't load the library fines. Please try again.",
+        "emptyTitle": "No library fines",
+        "emptyDescription": "A fine for a late, lost or damaged book will appear here.",
+        "viewFees": "View fees",
+        "type": {
+          "overdue": "Overdue book",
+          "lost": "Lost book",
+          "damage": "Damaged book"
+        },
+        "status": {
+          "pending": "Pending",
+          "posted": "Added to fees",
+          "paid": "Paid",
+          "waived": "Waived"
+        }
+      },
+      "search": {
+        "title": "Search the library",
+        "label": "Search library books",
+        "placeholder": "Title or author",
+        "clear": "Clear search",
+        "promptTitle": "Look for a book",
+        "promptDescription": "Type a title or an author to see whether the library has it.",
+        "emptyTitle": "No books found",
+        "emptyDescription": "Check the spelling, or try fewer words.",
+        "loadError": "We couldn't search the library. Please try again.",
+        "pagination": "Search result pages",
+        "results": "Search results",
+        "found": "{count, plural, =0 {No books found} one {# book found} other {# books found, page {page} of {pages}}}",
+        "available": "{count, plural, one {# copy available} other {# copies available}}",
+        "unavailable": "Not available now"
       }
     }
   },

@@ -210,9 +210,12 @@ export function libraryModule(options: LibraryOptions = {}): MockModule {
       const params = request.searchParams;
       const titleId = params.get("book_title_id");
       const status = params.get("status");
+      const code = params.get("code");
       const rows = copies.filter(
         (copy) =>
-          (!titleId || copy.book_title_id === titleId) && (!status || copy.status === status),
+          (!titleId || copy.book_title_id === titleId) &&
+          (!status || copy.status === status) &&
+          (!code || copy.barcode === code || copy.accession_no === code),
       );
       return pageOf(ordered(rows, params.get("ordering") ?? "accession_no"), params);
     });

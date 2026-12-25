@@ -20,6 +20,7 @@ export const COPY_SHELF_MAX = 100;
 export const COPY_QUERY_FIELDS: ReadonlyArray<readonly [keyof BookCopyQuery, string]> = [
   ["bookTitleId", "book_title_id"],
   ["status", "status"],
+  ["code", "code"],
 ];
 
 /** Every condition and status, keyed so the compiler checks each set against the generated enum. */

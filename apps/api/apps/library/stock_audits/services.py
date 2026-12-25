@@ -27,7 +27,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.library.categories.services import lock_category, subtree_ids
-from apps.library.copies.services import set_copy_status
+from apps.library.copies.services import find_copy, set_copy_status
 from apps.library.duplicates import violated_constraint
 from apps.library.models import (
     NOT_HELD_STATUSES,
@@ -42,7 +42,6 @@ from apps.library.models import (
     StockAuditStatus,
 )
 from apps.library.scoping import COPY_SCOPE, reaches_whole_school, readable_under
-from apps.library.serializers import collapse_whitespace
 from core.api.exceptions import Conflict, DomainRuleViolation
 from core.audit.services import record_system_audit
 from core.rbac.permissions import AnyOf, RbacUser
@@ -82,14 +81,6 @@ def _lock_open_audit(audit_id: UUID) -> StockAudit:
     return audit
 
 
-def _find_copy(code: str) -> BookCopy | None:
-    """The school's copy with this barcode, or else with this accession number."""
-    code = collapse_whitespace(code)
-    copies = BookCopy.objects.alive().select_related("book_title")
-    by_barcode = copies.filter(barcode__iexact=code).first()
-    return by_barcode or copies.filter(accession_no__iexact=code).first()
-
-
 @transaction.atomic
 def scan_copy(
     *, audit_id: UUID, code: str, reachable: QuerySet[Any], actor_id: UUID
@@ -99,8 +90,7 @@ def scan_copy(
     A copy outside `reachable` reads as unknown.
     """
     audit = _lock_open_audit(audit_id)
-    copy = _find_copy(code)
-    # Checked last: a filter on the lookup would let another copy's number match instead.
+    copy = find_copy(code)
     if copy is None or not reachable.filter(pk=copy.pk).exists():
         raise ValidationError({"code": [UNKNOWN_CODE]})
     scan, created = StockAuditScan.objects.get_or_create(

@@ -1917,7 +1917,10 @@ period_id)` — a cell in a weekly grid whose times come from the period it
     on the inbox until someone grants it. Role management has to grant it by default.
   - **Portal users can create unlimited pending upload slots.** Only the per-user throttle
     caps `POST /files` for a guardian or student; nothing expires or counts unconfirmed slots.
-  - **Library and transport panels** (§5.8). Neither module is built.
+  - **Transport panel** (§5.8). The module is not built.
+  - **Renewing a loan online, and a library card on the portal home.** The Library page is
+    read-only; `:renew` needs a staff key, and `/parent-portal/dashboard` carries only the
+    `modules.library` flag, no loan count.
   - **Announcement browse** for guardians and students. Announcements reach them only as inbox
     notifications.
   - **Notice attachments** in the portal shape (agent-lessons L29: no attachment field ships
@@ -2060,13 +2063,6 @@ first_name, id) > (<previous chunk's last row>) ORDER BY last_name, first_name, 
   message plainly rather than adding a button that can't do anything. Not scheduled in
   `docs/superpowers/plans/2026-09-30-students-dashboard-phase-1.md`'s Phases 2-4 Roadmap — its
   own small follow-up (a backend field plus a client "create anyway" affordance).
-
-- **`waive_clearance` has no UI control on `/students`' withdraw dialog.**
-  An unreturned library book or an unsettled library fine blocks a withdrawal, and the API accepts `waive_clearance` from
-  a caller holding `students.withdrawal.approve`, but `withdrawStudent`
-  (`students-dashboard-phase1` Task 3) always sends `waiveClearance: false`. Until the checkbox
-  exists, the book must be returned or marked lost, and its fines paid or waived, first. It ships with the library dashboard
-  (PR G of `docs/superpowers/plans/2026-12-22-library.md`).
 
 - ~~**`/students`' directory filters stop at search/status/campus/house**~~ **Closed by students
   Phase 3.** `academic_session_id`/`class_id`/`section_id` are now live `Select`s in

@@ -14,7 +14,19 @@ export function libraryServicesMock() {
       "deleteCategory",
     ],
     bookTitles: ["fetchTitlePage", "fetchTitle", "createTitle", "updateTitle", "deleteTitle"],
-    bookCopies: ["fetchCopyPage", "createCopy", "updateCopy"],
+    bookCopies: ["fetchCopyPage", "findCopyByCode", "createCopy", "updateCopy"],
+    bookIssues: [
+      "fetchBookIssuePage",
+      "fetchOpenLoan",
+      "issueCopy",
+      "returnLoan",
+      "renewLoan",
+      "markLoanLost",
+    ],
+    libraryFines: ["fetchStaffFinePage", "assessFine", "updateFineAmount", "waiveFine", "postFine"],
+    libraryMembers: ["fetchMemberPage", "findMemberByNumber", "createMember", "updateMember"],
+    staff: ["searchStaffAccounts"],
+    students: ["fetchStudentsPage"],
     librarySettings: ["fetchSettings", "updateSettings"],
   });
 }

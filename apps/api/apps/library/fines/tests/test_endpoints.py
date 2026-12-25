@@ -378,7 +378,12 @@ class PostTests(FineTestCase):
         for head_id in unusable:
             with self.subTest(head_id=head_id):
                 configure_library(self.tenant, fine_fee_head_id=head_id)
-                self.assert_refused(self.post(fine), 422, "fine_fee_head_id")
+                response = self.post(fine)
+
+                self.assert_refused(response, 422, "fine_fee_head_id")
+                [detail] = response.json()["error"]["details"]
+                self.assertIn("fee head for fines", detail["issue"])
+                self.assertNotIn("fine_fee_head_id", detail["issue"])
         self.assert_unchanged(fine)
 
     def test_fees_module_off_returns_module_disabled(self) -> None:
@@ -526,6 +531,22 @@ class FineAccessTests(FineTestCase):
                     "waived_reason": "Family hardship",
                 },
             )
+
+    def test_staff_see_the_loan_status_as_the_loan_shows_it(self) -> None:
+        self.allow(VIEW)
+        expected = {}
+        for loan, status in (
+            # Stored `issued`, so only the due date makes it overdue.
+            (self.open_loan(due_on=self.days(-1)), "overdue"),
+            (self.open_loan(due_on=self.today), "issued"),
+            (self.closed_loan(due_on=self.days(-1)), "returned"),
+            (self.closed_loan(status=LoanStatus.LOST), "lost"),
+        ):
+            expected[str(self.fine(loan, fine_type=LibraryFineType.OVERDUE).pk)] = status
+
+        rows = self.client.get(FINES).json()["data"]
+
+        self.assertEqual({row["id"]: row["loan_status"] for row in rows}, expected)
 
     def test_portal_hides_unconfirmed_drafts_but_shows_a_running_fine(self) -> None:
         user, child = self.portal_user("guardian")

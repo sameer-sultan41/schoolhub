@@ -3264,6 +3264,12 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: code
+        schema:
+          type: string
+        description: 'A scanned code: an exact barcode, or else an exact accession
+          number.'
       - name: ordering
         required: false
         in: query
@@ -3598,6 +3604,11 @@ paths:
         ``required_permission`` unless ``scope_read_permission`` names another, and
         ``scope_read_exempt_actions`` lists any action with no read requirement.
       parameters:
+      - in: query
+        name: book_copy_id
+        schema:
+          type: string
+          format: uuid
       - in: query
         name: book_title_id
         schema:
@@ -13045,7 +13056,9 @@ paths:
   /api/v1/library-fines/{id}:waive:
     post:
       operationId: library_fines_:waive_create
-      description: Waive a pending fine. Whoever set its amount may not.
+      description: |-
+        Waive a pending fine. Whoever set its amount may not. An overdue fine only once its
+        book is returned or marked lost.
       parameters:
       - in: path
         name: id
@@ -13115,6 +13128,11 @@ paths:
         ``required_permission`` unless ``scope_read_permission`` names another, and
         ``scope_read_exempt_actions`` lists any action with no read requirement.
       parameters:
+      - in: query
+        name: member_no
+        schema:
+          type: string
+        description: The exact member number, in any case.
       - in: query
         name: member_type
         schema:
@@ -36188,6 +36206,10 @@ components:
           type: string
           format: date-time
           readOnly: true
+        loan_status:
+          allOf:
+          - $ref: '#/components/schemas/BookIssueStatusEnum'
+          readOnly: true
         assessed_by_id:
           type: string
           format: uuid
@@ -36210,6 +36232,7 @@ components:
       - created_at
       - fine_type
       - id
+      - loan_status
       - member_id
       - member_name
       - member_no
@@ -44560,11 +44583,14 @@ components:
           type: boolean
         timetable:
           type: boolean
+        library:
+          type: boolean
       required:
       - attendance
       - communication
       - examinations
       - fees
+      - library
       - timetable
     PortalNotice:
       type: object

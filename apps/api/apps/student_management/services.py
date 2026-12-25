@@ -675,6 +675,10 @@ def change_section(
     return enrollment
 
 
+#: `error.meta.reason` of a withdrawal that `waive_clearance` could let through.
+CLEARANCE_BLOCKED = "clearance_blocked"
+
+
 def clearance_blockers(student: Student) -> list[str]:
     """What the student must settle before leaving (module doc §7.2), one phrase each.
 
@@ -718,7 +722,10 @@ def withdraw_student(
     blockers = clearance_blockers(student)
     if blockers:
         if not waive_clearance:
-            raise DomainRuleViolation({"non_field": f"Cannot withdraw: {'; '.join(blockers)}."})
+            raise DomainRuleViolation(
+                {"non_field": f"Cannot withdraw: {'; '.join(blockers)}."},
+                meta={"reason": CLEARANCE_BLOCKED},
+            )
         if not actor_has_withdrawal_approval:
             raise DomainRuleViolation(
                 {

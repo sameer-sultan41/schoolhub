@@ -181,6 +181,12 @@ describe("MENU_SIDEBAR's Library group", () => {
       Paths.LIBRARY_CATEGORIES,
     ]);
     expect(pathsFor("library.settings.view")).toEqual([Paths.LIBRARY_SETTINGS]);
+    expect(pathsFor("library.book.issue")).toEqual([Paths.LIBRARY_DESK]);
+    expect(pathsFor("library.book.return")).toEqual([Paths.LIBRARY_DESK]);
+    expect(pathsFor("library.member.view")).toEqual([Paths.LIBRARY_LOANS, Paths.LIBRARY_MEMBERS]);
+    expect(pathsFor("library.fine.view")).toEqual([Paths.LIBRARY_FINES]);
+    // Every role holds this one, for its own loans.
+    expect(pathsFor("library.issue.view")).toBeUndefined();
     expect(pathsFor("fees.invoice.view")).toBeUndefined();
   });
 });

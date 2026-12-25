@@ -231,7 +231,7 @@ def _refuse_unless_pending(fine: LibraryFine) -> None:
 def _refuse_while_accruing(fine: LibraryFine) -> None:
     if fine.fine_type == LibraryFineType.OVERDUE and fine.book_issue.status in OPEN_LOAN_STATUSES:
         raise Conflict(
-            "This fine still grows each day. Wait until the book is returned or marked lost."
+            "This fine is not final yet. Wait until the book is returned or marked lost."
         )
 
 
@@ -312,13 +312,14 @@ def _fine_head_id() -> UUID:
     head_id = library_settings().fine_fee_head_id
     if head_id is None:
         raise DomainRuleViolation(
-            {"fine_fee_head_id": "Set `fine_fee_head_id` in the library settings first."}
+            {"fine_fee_head_id": "Choose a fee head for fines in the library settings first."}
         )
     if head_id not in {head.id for head in fine_fee_heads()}:
         raise DomainRuleViolation(
             {
                 "fine_fee_head_id": (
-                    "The `fine_fee_head_id` in the library settings is not an active fine head."
+                    "The fee head for fines is no longer an active fine head. "
+                    "Choose another in the library settings."
                 )
             }
         )

@@ -194,7 +194,7 @@ Actors: `librarian` (issue/return/assess), nightly Celery job (overdue detection
   - **Lost:** marking a loan lost drafts a fine at the copy's `purchase_price`, or 0 when that is unknown.
 - A librarian can also charge a returned loan for damage, or a lost loan for the loss, when no such fine exists. A second one is a 409.
 - Only a `pending` fine can be edited, posted or waived. A fine of 0 cannot be posted (422). A waived or posted fine is never recalculated or raised again.
-- Posting needs `module.fees_finance` (403 `module_disabled`) and an active `fine_fee_head_id` (422). It creates one finance fine however often it is called, and finance bills that on the student's next invoice. A withdrawn student can still be charged, but an invoice run bills only active enrollments, so the fine stays unbilled until they are enrolled again; a deleted student cannot be charged.
+- Posting needs `module.fees_finance` (403 `module_disabled`) and an active `fine_fee_head_id` (422, in words that name the setting as the settings screen does). It creates one finance fine however often it is called, and finance bills that on the student's next invoice. A withdrawn student can still be charged, but an invoice run bills only active enrollments, so the fine stays unbilled until they are enrolled again; a deleted student cannot be charged.
 - `status` is shown as `pending`, `posted`, `paid` or `waived`. For a posted fine, `paid` and `waived` are read from finance each time ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)).
 - Students and guardians do not see a pending damage or lost fine, which nobody has confirmed. They do see a pending overdue fine. They do not receive who set a fine's amount, who waived it or the waiver reason; staff do.
 - A waiver needs a reason. Where it is made depends on how far the fine has gone:
@@ -283,16 +283,16 @@ Owned tables (tenant-scoped, RLS; column specs in [`entities/library-transport-i
 Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
 - `GET/POST /api/v1/book-titles` · `GET/PATCH/DELETE /api/v1/book-titles/{id}` — filters: `search`, `category_id`, `language`, `available=true`. `search` finds titles whose title, subtitle and authors contain a word starting with each search word, and an exact ISBN, barcode or accession number
-- `GET/POST /api/v1/book-copies` · `GET/PATCH /api/v1/book-copies/{id}` — filters: `book_title_id`, `status`, `campus_id`, `search` (accession number, barcode or title)
+- `GET/POST /api/v1/book-copies` · `GET/PATCH /api/v1/book-copies/{id}` — filters: `book_title_id`, `status`, `campus_id`, `search` (accession number, barcode or title), `code` (one scanned code: an exact barcode, else an exact accession number)
 - `GET/POST /api/v1/book-categories` · `GET/PATCH/DELETE /api/v1/book-categories/{id}` — filters: `search`, `parent_id`
-- `GET/POST/PATCH /api/v1/library-members` — filters: `member_type`, `status`, `search` (member number or name); PATCH changes `status`, `max_books` and `max_loan_days` only
+- `GET/POST/PATCH /api/v1/library-members` — filters: `member_type`, `status`, `search` (member number or name), `member_no` (exact, any letter case); PATCH changes `status`, `max_books` and `max_loan_days` only
 - `GET /api/v1/library-catalogue` — read-only title list for every role, students and guardians included; title, subtitle, authors, category name, language, cover and available count only. Same filters as `/book-titles`
 - `POST /api/v1/book-copies/{id}:issue` — `{member_id, due_on?, override_reason?}`; returns the loan
 - `POST /api/v1/book-issues/{id}:return` — `{condition}` (`good`, `fair` or `damaged`)
 - `POST /api/v1/book-issues/{id}:renew` · `POST /api/v1/book-issues/{id}:mark-lost` — no body; `:mark-lost` uses `library.book.return`
 - `:issue`, `:return` and `:renew` accept `Idempotency-Key`; a repeated key returns the first answer and changes nothing. Every action is audited
-- `GET /api/v1/book-issues` · `GET /api/v1/book-issues/{id}` — filters: `member_id`, `student_id`, `book_title_id`, `status`, `due_before` (exclusive)
-- `GET /api/v1/library-fines` (filters `member_id`, `student_id`, `book_issue_id`, `fine_type`, `status`, where `status` takes the shown value) · `GET /api/v1/library-fines/{id}`; both leave out `assessed_by_id`, `waived_by_id` and `waived_reason` for students and guardians
+- `GET /api/v1/book-issues` · `GET /api/v1/book-issues/{id}` — filters: `member_id`, `student_id`, `book_title_id`, `book_copy_id`, `status`, `due_before` (exclusive)
+- `GET /api/v1/library-fines` (filters `member_id`, `student_id`, `book_issue_id`, `fine_type`, `status`, where `status` takes the shown value) · `GET /api/v1/library-fines/{id}`; both leave out `assessed_by_id`, `waived_by_id`, `waived_reason` and `loan_status` (the status shown on the fine's loan) for students and guardians
 - `POST /api/v1/library-fines` (`damage` or `lost` only) · `PATCH /api/v1/library-fines/{id}` (`amount` only)
 - `POST /api/v1/library-fines/{id}:waive` (`reason`; 409 for an overdue fine while the book is out) · `POST /api/v1/library-fines/{id}:post` (creates the finance `fines` row; idempotent via `Idempotency-Key`)
 - `GET/PATCH /api/v1/library-settings` — the library policy (§5.8)
@@ -325,7 +325,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 | fees-finance | writes | posted `fines`; reads collection/waiver status |
 | communication | uses | all reminder/overdue notifications |
 | school-organization | reads | campuses (copy location), classes (recommendations, reports) |
-| parent-portal | serves | own-loan and fine visibility, catalog search |
+| parent-portal | serves | own-loan and fine visibility, catalog search, on the read-only `/portal/{studentId}/library` ([`parent-portal.md`](parent-portal.md) §20) |
 
 ## 19. Open Questions / Recommendations
 
@@ -341,10 +341,25 @@ The staff dashboard has a **Library** group, shown while the viewer holds a key 
 | Section | Route | Read key | What it does |
 | ------- | ----- | -------- | ------------ |
 | Catalogue | `/library/catalogue` | `library.book.view` | The title directory with covers, search, a category filter and an availability filter. Titles are added, edited and deleted here. `?book=<id>` opens one title's details with its copies |
+| Lending desk | `/library/desk` | `library.book.issue` or `library.book.return` | Issue and return by barcode scanner or keyboard. Issue also needs `library.book.view` and `library.member.view`; Return needs those and `library.issue.view` |
+| Loans | `/library/loans` | `library.member.view` | Every loan with its member and due date, filtered by status. Renew, mark lost, and add a damage fine to a returned student loan. Everyone holds `library.issue.view` for their own loans, so that key does not open this list |
+| Members | `/library/members` | `library.member.view` | Who may borrow, with search and filters. Add a member, change limits, suspend and reinstate, and open one member's loans or fines |
+| Fines | `/library/fines` | `library.fine.view` | Fines filtered by status and type. Change a pending amount, post to fees, waive with a reason |
 | Categories | `/library/categories` | `library.book.view` | The category list with its parent filter. Categories are added, edited, moved and deleted here |
 | Settings | `/library/settings` | `library.settings.view` | Loan limits, the fine policy, reminders and number patterns. Read-only without `library.settings.update` |
 
 - **Actions follow their own key.** Add needs `library.book.create`, edit `library.book.update` and delete `library.book.delete`, each together with the read key. Import, export, labels, merging and stock audits have no screen yet.
+- **Desk: issuing.** The member box has the focus when the page opens. The member found, or the loan on the return side, is read out. Once a member is found the focus moves to the copy box, and it returns there after each issue, so several books go to one member without the mouse. "Next member" starts again. A different due date needs its reason; both are sent together and stay for that member's next books.
+- **Desk: returning.** Scan the copy, choose the condition it came back in and confirm. No condition is chosen beforehand.
+- **Desk: refusals.** The dashboard decides nothing about who may borrow. The API's reason shows beside the box and is read out, the member stays, and the refused code is selected so the next scan replaces it. A code that matches nothing says so.
+- **A code is used whole or not at all.** Keys typed while a box waits for an answer, before the boxes appear, or while no box has the focus, are lost. The rest of that code is then refused wherever it lands, and the desk says "Scan it again" and reads it out. That holds between the member box and the copy box, on either half, and for a scanner that ends with Enter, Tab or nothing. It tells codes apart by a pause of a second, so for text typed by hand more slowly than that, what the box shows is what is sent. Scans are not queued: a queued copy could go to a member after a refusal nobody has read. An answer on one half never takes the focus from the other, nor from a text field elsewhere on the page. A refusal that arrives meanwhile empties its box, so the next scan is not added to the refused code; its reason still shows.
+- **One request per scan.** A second Enter while a request runs is ignored. Issue, return, renew and post send an `Idempotency-Key`, and only a retry of the same attempt after no answer reuses it. A return ends the issue attempt beside it as soon as it is sent, before any answer, so issuing that copy again is a new request, which the API refuses while the copy is still on loan.
+- **Adding a fine.** The API drafts the fine for a lost book and for one returned damaged, and allows one fine of each type per loan. So "Add fine" shows only on a student's loan returned in good or fair condition; a lost or damaged one links to the member's fines, where the drafted fine is priced.
+- **An overdue fine waits for its book.** While the loan is open, the fine is not final, so its amount, Post and Waive are disabled and the row says why.
+- **A fine with no amount waits for one.** A drafted damage fine, or a lost book with no purchase price, starts at 0. Post is disabled until the amount is set, and the row says why.
+- **Waiving.** Waive is not offered to the person who set the amount. The API's refusal still shows in the dialog.
+- **A posted fine links to fees**: to the student's fines for a holder of `fees.fine.view`, to the student's statement for a holder of `fees.invoice.view`, and to neither for anyone else.
+- **Closing a membership has no screen.** Suspend and Reinstate are offered; Reinstate also reopens a closed membership.
 - **Module switched off.** The routes stay reachable, and each screen shows the API's "not enabled" message, as the other gated modules do.
 - **The view is in the URL.** Search, filters, sort, page, the open title, and that title's copy filter and page survive a reload and can be shared.
 - **Cleared text is sent as `""`.** Only a blank year, date, price, limit or reference is sent as `null`.

@@ -1,7 +1,8 @@
-import { createCopy, fetchCopyPage, updateCopy } from "./copies-service";
+import { createCopy, fetchCopyPage, findCopyByCode, updateCopy } from "./copies-service";
 
 export const BookCopiesService = {
   fetchCopyPage,
+  findCopyByCode,
   createCopy,
   updateCopy,
 };

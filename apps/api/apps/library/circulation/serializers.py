@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -23,6 +25,14 @@ OVERRIDE_REASON_MAX_LENGTH = 500
 )
 class ReturnConditionOrBlankField(serializers.CharField):
     """Blank until the book is returned."""
+
+
+def shown_loan_status(loan: BookIssue, context: dict[str, Any]) -> str:
+    """`loan`'s status today. The school's date is read once per response: every row of a list
+    shares its serializer's context."""
+    if "school_today" not in context:
+        context["school_today"] = school_today()
+    return loan_status_on(loan, context["school_today"])
 
 
 class BookIssueSerializer(serializers.ModelSerializer):
@@ -72,10 +82,7 @@ class BookIssueSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.ChoiceField(choices=LoanStatus.choices))
     def get_status(self, loan: BookIssue) -> str:
-        # Read once per response: the context is shared by every row of a list.
-        if "school_today" not in self.context:
-            self.context["school_today"] = school_today()
-        return loan_status_on(loan, self.context["school_today"])
+        return shown_loan_status(loan, self.context)
 
 
 class IssueCopySerializer(serializers.Serializer):

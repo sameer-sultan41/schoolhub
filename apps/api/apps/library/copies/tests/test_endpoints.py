@@ -264,6 +264,35 @@ class BookCopyTests(BookCopyTestCase):
                 rows = self.client.get(COPIES, query).json()["data"]
                 self.assertEqual([row["id"] for row in rows], [str(copy.pk)])
 
+    def by_code(self, code: str) -> list[str]:
+        response = self.client.get(COPIES, {"code": code})
+        self.assertEqual(response.status_code, 200)
+        return [row["id"] for row in response.json()["data"]]
+
+    def test_code_is_an_exact_barcode_or_accession_number(self) -> None:
+        copy = make_copy(self.title, accession_no="ACC 1", barcode="BC-1")
+        make_copy(self.title, accession_no="ACC 10", barcode="BC-10")
+
+        for code in ("ACC 1", "acc 1", "  ACC   1 ", "BC-1", "bc-1"):
+            with self.subTest(code=code):
+                self.assertEqual(self.by_code(code), [str(copy.pk)])
+        for code in ("ACC", "BC", "1", self.title.title):
+            with self.subTest(code=code):
+                self.assertEqual(self.by_code(code), [])
+
+    def test_code_matches_a_barcode_before_an_accession_number(self) -> None:
+        make_copy(self.title, accession_no="X-1")
+        by_barcode = make_copy(self.title, accession_no="X-2", barcode="X-1")
+
+        self.assertEqual(self.by_code("X-1"), [str(by_barcode.pk)])
+
+    def test_code_combines_with_the_other_filters(self) -> None:
+        copy = make_copy(self.title, barcode="BC-1")
+
+        response = self.client.get(COPIES, {"code": copy.barcode, "status": "lost"})
+
+        self.assertEqual(response.json()["data"], [])
+
     def test_a_copy_cannot_be_deleted(self) -> None:
         self.assertEqual(self.client.delete(detail(make_copy(self.title))).status_code, 405)
 
@@ -319,6 +348,22 @@ class BookCopyCampusScopeTests(BookCopyTestCase):
         self.assertEqual({row["id"] for row in rows}, {str(self.own.pk), str(self.shared.pk)})
         self.assertEqual(self.client.get(detail(self.foreign)).status_code, 404)
         self.assertEqual(self.patch(self.foreign, shelf_location="B2").status_code, 404)
+
+    def test_code_outside_the_callers_campuses_finds_nothing(self) -> None:
+        self.allow_in_own_campus("library.book.view")
+        # The other campus's barcode is this campus's accession number.
+        make_copy(self.title, campus=self.other_campus, barcode="X-1")
+        make_copy(self.title, campus=self.own_campus, accession_no="X-1")
+
+        for code, expected in (
+            ("X-1", []),
+            (self.foreign.accession_no, []),
+            (self.own.accession_no, [str(self.own.pk)]),
+            (self.shared.accession_no, [str(self.shared.pk)]),
+        ):
+            with self.subTest(code=code):
+                rows = self.client.get(COPIES, {"code": code}).json()["data"]
+                self.assertEqual([row["id"] for row in rows], expected)
 
     def test_creates_in_own_campus_or_shared_only(self) -> None:
         self.allow_in_own_campus(*READ_WRITE_KEYS)

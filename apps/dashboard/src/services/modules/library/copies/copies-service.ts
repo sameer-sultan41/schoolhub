@@ -20,6 +20,13 @@ export async function fetchCopyPage(query: BookCopyQuery): Promise<Page<BookCopy
   });
 }
 
+/** The copy a scanned accession number or barcode names, or `null`. Never pass a blank: the API
+ * ignores an empty `code` and would answer with the first copy of all. */
+export async function findCopyByCode(code: string): Promise<BookCopyRecord | null> {
+  const { items } = await fetchCopyPage({ code, pageSize: 1 });
+  return items[0] ?? null;
+}
+
 export async function createCopy(input: BookCopyInput): Promise<BookCopyRecord> {
   const { data } = await apiClient.post<BookCopyRecord>(endpoints.library.copies.list, input);
   return data;

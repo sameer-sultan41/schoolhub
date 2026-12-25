@@ -1,6 +1,9 @@
 import { ApiError } from "@schoolhub/api-client";
 import type { BookCategoryRecord } from "../categories/categories-type";
 import type { BookCopyRecord } from "../copies/copies-type";
+import type { StaffLibraryFineRecord } from "../fines/library-fines-type";
+import type { BookIssueRecord } from "../issues/book-issues-type";
+import type { LibraryMemberRecord } from "../members/members-type";
 import type { LibrarySettingsRecord } from "../settings/library-settings-type";
 import type { BookTitleRecord } from "../titles/titles-type";
 
@@ -14,6 +17,10 @@ export const MAIN_CAMPUS_ID = "55555555-5555-4555-8555-555555555555";
 export const OLD_CAMPUS_ID = "66666666-6666-4666-8666-666666666666";
 export const FINE_HEAD_ID = "77777777-7777-4777-8777-777777777777";
 export const OLD_HEAD_ID = "88888888-8888-4888-8888-888888888888";
+export const MEMBER_ID = "99999999-9999-4999-8999-999999999999";
+export const STUDENT_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+export const LOAN_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+export const FINE_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
 const TIMESTAMPS = { created_at: "2026-12-01T08:00:00Z", updated_at: "2026-12-01T08:00:00Z" };
 
@@ -73,6 +80,82 @@ export function copyRecord(overrides: Partial<BookCopyRecord> = {}): BookCopyRec
   };
 }
 
+/** A student member with the school's default student limits. */
+export function memberRecord(overrides: Partial<LibraryMemberRecord> = {}): LibraryMemberRecord {
+  return {
+    id: MEMBER_ID,
+    member_type: "student",
+    student_id: STUDENT_ID,
+    user_id: null,
+    member_name: "Ayesha Khan",
+    member_no: "MEM-000001",
+    max_books: 3,
+    max_loan_days: 14,
+    status: "active",
+    joined_on: "2026-12-01",
+    ...TIMESTAMPS,
+    ...overrides,
+  };
+}
+
+/** The member's open loan of `copyRecord`. */
+export function loanRecord(overrides: Partial<BookIssueRecord> = {}): BookIssueRecord {
+  return {
+    id: LOAN_ID,
+    book_copy_id: COPY_ID,
+    accession_no: "ACC-000001",
+    book_title_id: TITLE_ID,
+    book_title: "Pride and Prejudice",
+    member_id: MEMBER_ID,
+    member_no: "MEM-000001",
+    member_name: "Ayesha Khan",
+    student_id: STUDENT_ID,
+    issued_on: "2026-12-10",
+    due_on: "2026-12-24",
+    returned_on: null,
+    renewals_count: 0,
+    status: "issued",
+    condition_on_return: "",
+    ...TIMESTAMPS,
+    ...overrides,
+  };
+}
+
+/** A damage fine the desk priced, waiting to be posted. */
+export function fineRecord(
+  overrides: Partial<StaffLibraryFineRecord> = {},
+): StaffLibraryFineRecord {
+  return {
+    id: FINE_ID,
+    book_issue_id: LOAN_ID,
+    accession_no: "ACC-000001",
+    book_title: "Pride and Prejudice",
+    member_id: MEMBER_ID,
+    member_no: "MEM-000001",
+    member_name: "Ayesha Khan",
+    student_id: STUDENT_ID,
+    fine_type: "damage",
+    amount: "250.00",
+    status: "pending",
+    posted_fine_id: null,
+    loan_status: "returned",
+    assessed_by_id: "librarian-1",
+    waived_by_id: null,
+    waived_reason: "",
+    ...TIMESTAMPS,
+    ...overrides,
+  };
+}
+
+/** An overdue fine still growing: the nightly job's own, on a loan not yet back. */
+export const accruingFine = () =>
+  fineRecord({
+    fine_type: "overdue",
+    amount: "40.00",
+    loan_status: "overdue",
+    assessed_by_id: null,
+  });
+
 export function librarySettings(
   overrides: Partial<LibrarySettingsRecord> = {},
 ): LibrarySettingsRecord {
@@ -113,6 +196,14 @@ export function fieldError(field: string, issue: string, status = 400): ApiError
     details: [{ field, issue }],
   });
 }
+
+export function forbiddenError(message: string): ApiError {
+  return new ApiError({ code: "permission_denied", message, status: 403, url: "/library" });
+}
+
+/** The request left but no answer came back. */
+export const networkError = () =>
+  new ApiError({ code: "network_error", message: "Offline", status: 0, url: "/library" });
 
 export const serverError = () =>
   new ApiError({ code: "server_error", message: "Boom", status: 500, url: "/library" });

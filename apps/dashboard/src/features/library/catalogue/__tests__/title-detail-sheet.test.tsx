@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { renderSection } from "@/features/library/__tests__/library-section-render";
 import {
   asUser,
   fill,
@@ -21,6 +22,7 @@ import {
   titleRecord,
 } from "@/services/modules/library/__tests__/library-fixtures";
 import { lastArg, mocked, numberedPage, pick, urlParam } from "@/test-fixtures/list-screen";
+import { USER_LOADED } from "@/test-fixtures/user-loaded";
 import { renderWithProviders, setUrl } from "@/test-utils";
 
 import { CatalogueSection } from "../catalogue-section";
@@ -48,8 +50,7 @@ const ACCESSION = "ACC-000001";
 /** Opens the title's sheet straight from its link. */
 async function renderSheet(query = "") {
   setUrl(`/library/catalogue?book=${TITLE_ID}${query}`);
-  renderWithProviders(<CatalogueSection />);
-  const user = userEvent.setup();
+  const user = renderSection(<CatalogueSection />);
   return { user, sheet: await screen.findByRole("dialog", { name: PRIDE }) };
 }
 
@@ -199,6 +200,7 @@ describe("copies", () => {
     const { sheet } = await renderSheet();
 
     await within(sheet).findByText(ACCESSION);
+    await screen.findByText(USER_LOADED);
     expect(within(sheet).queryByRole("button", { name: "Add copy" })).not.toBeInTheDocument();
     expect(within(sheet).queryByRole("button", { name: /^Edit copy/ })).not.toBeInTheDocument();
   });

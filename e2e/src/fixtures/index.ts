@@ -47,6 +47,7 @@ import {
   HrSettingsPage,
   ImpersonationPage,
   LedgerPage,
+  LibraryCirculationPage,
   LibraryPage,
   LibrarySettingsPage,
   LoginPage,
@@ -58,6 +59,7 @@ import {
   PortalChildPage,
   PortalCommunicationPage,
   PortalLeavePage,
+  PortalLibraryPage,
   PortalPage,
   PromotionBatchPage,
   PromotionsPage,
@@ -140,6 +142,7 @@ export interface E2EFixtures {
   promotionsPage: PromotionsPage;
   enquiriesPage: EnquiriesPage;
   libraryPage: LibraryPage;
+  libraryCirculationPage: LibraryCirculationPage;
   librarySettingsPage: LibrarySettingsPage;
   leadsPage: LeadsPage;
   curriculumPage: CurriculumPage;
@@ -178,6 +181,7 @@ export interface E2EFixtures {
   portalChildPage: PortalChildPage;
   portalCommunicationPage: PortalCommunicationPage;
   portalLeavePage: PortalLeavePage;
+  portalLibraryPage: PortalLibraryPage;
   hrMyLeavePage: HrMyLeavePage;
   examsPage: ExamsPage;
   examPage: ExamPage;
@@ -341,6 +345,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
     await use(new LibraryPage(page));
   },
 
+  libraryCirculationPage: async ({ page }, use) => {
+    await use(new LibraryCirculationPage(page));
+  },
+
   librarySettingsPage: async ({ page }, use) => {
     await use(new LibrarySettingsPage(page));
   },
@@ -488,6 +496,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   portalLeavePage: async ({ page }, use) => {
     await use(new PortalLeavePage(page));
+  },
+
+  portalLibraryPage: async ({ page }, use) => {
+    await use(new PortalLibraryPage(page));
   },
 
   hrMyLeavePage: async ({ page }, use) => {
