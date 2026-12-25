@@ -17,7 +17,6 @@ import { useAcademicSessions } from "@/hooks/use-reference-data";
 import { todayIsoDate } from "@/lib/helpers";
 import { hasAnyPermission, hasPermission } from "@/lib/permissions";
 import { Services, type AssignmentRecord, type AssignmentsQuery } from "@/services";
-import { LOCKED_SESSION_STATUSES } from "@/services/modules/school-organization/school-organization-constant";
 import {
   ANY_RIDE,
   ASSIGNMENT_STATUSES,
@@ -57,19 +56,15 @@ export function AssignmentsTable() {
   const handleAction = useCallback((action: RideAction, ride: AssignmentRecord) => {
     setTarget({ action, ride });
   }, []);
-  const isWritable = useCallback(
+  const sessionOf = useCallback(
     (ride: AssignmentRecord) =>
-      !sessions?.some(
-        (session) =>
-          session.id === ride.academic_session_id &&
-          LOCKED_SESSION_STATUSES.includes(session.status),
-      ),
+      sessions?.find((session) => session.id === ride.academic_session_id),
     [sessions],
   );
   const columns = useAssignmentColumns({
     today,
     linksRoutes: canReadRoutes,
-    isWritable,
+    sessionOf,
     onAction: handleAction,
   });
 
@@ -165,7 +160,14 @@ export function AssignmentsTable() {
       {target?.action === "change" && (
         <AssignRideDialog open onOpenChange={close} ride={target.ride} />
       )}
-      {target?.action === "end" && <EndRideDialog open onOpenChange={close} ride={target.ride} />}
+      {target?.action === "end" && (
+        <EndRideDialog
+          open
+          onOpenChange={close}
+          ride={target.ride}
+          sessionEnd={sessionOf(target.ride)?.end_date}
+        />
+      )}
       {target?.action === "delete" && (
         <DeleteTransportDialog
           open

@@ -177,6 +177,15 @@ describe("a ride's rules", () => {
     expect(canSetLastDay(ride, TODAY)).toBe(ends);
   });
 
+  it("ends an open ride with its session", () => {
+    const ride = assignmentRecord();
+
+    expect(rideState(ride, TODAY, TODAY)).toBe("active");
+    expect(rideState(ride, TODAY, "2026-12-24")).toBe("ended");
+    // A request is still there to decide.
+    expect(rideState(assignmentRecord({ status: "pending" }), TODAY, "2026-12-24")).toBe("pending");
+  });
+
   it("offers a last day the server can take", () => {
     expect(defaultLastDay(assignmentRecord(), TODAY)).toBe(TODAY);
     expect(defaultLastDay(assignmentRecord({ start_date: "2027-01-04" }), TODAY)).toBe(
@@ -186,6 +195,9 @@ describe("a ride's rules", () => {
     expect(defaultLastDay(assignmentRecord({ status: "ended", end_date: TODAY }), TODAY)).toBe(
       "2026-12-24",
     );
+    // No ride outlasts its session.
+    expect(defaultLastDay(assignmentRecord(), TODAY, "2026-12-20")).toBe("2026-12-20");
+    expect(defaultLastDay(assignmentRecord(), TODAY, "2027-03-31")).toBe(TODAY);
   });
 
   it("starts a replacement after the ride it replaces", () => {

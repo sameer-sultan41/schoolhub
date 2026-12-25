@@ -6,7 +6,13 @@ import { studentRecord } from "@/test-fixtures/communication";
 import { lastArg, mocked, numberedPage } from "@/test-fixtures/list-screen";
 import { ROUTE_ID, routeStop, SESSION_ID } from "@/test-fixtures/transport";
 
-import { heldReply, MANAGER_KEYS, pickIn, stubRides } from "../../__tests__/rides-test-support";
+import {
+  expectRidersReread,
+  heldReply,
+  MANAGER_KEYS,
+  pickIn,
+  stubRides,
+} from "../../__tests__/rides-test-support";
 import { refusal, renderTransport, stubTransport } from "../../__tests__/transport-test-support";
 import { AssignmentsSection } from "../assignments-section";
 
@@ -34,6 +40,8 @@ const SECTION_ID = "section-1";
 const bulkAssign = mocked(Services.transportAssignments.bulkAssignTransport);
 const fetchStudents = mocked(Services.students.fetchStudentsPage);
 
+const fetchSessions = mocked(Services.schoolOrganization.fetchAcademicSessions);
+
 const outcome = (overrides: Partial<BulkAssignResult>): BulkAssignResult => ({
   student_id: "s1",
   outcome: "assigned",
@@ -43,8 +51,8 @@ const outcome = (overrides: Partial<BulkAssignResult>): BulkAssignResult => ({
   ...overrides,
 });
 
-function stub(options?: Parameters<typeof stubRides>[0]) {
-  stubTransport("/transport/assignments", ...MANAGER_KEYS);
+function stub(options?: Parameters<typeof stubRides>[0], keys = [...MANAGER_KEYS]) {
+  stubTransport("/transport/assignments", ...keys);
   stubRides(options);
   mocked(Services.schoolOrganization.fetchClasses).mockResolvedValue([
     { id: CLASS_ID, name: "Grade 5" },
@@ -88,15 +96,19 @@ async function chooseRide({ user, dialog }: Awaited<ReturnType<typeof openBulk>>
   await pickIn(user, dialog, "Pickup stop", "Main Market");
 }
 
-/** Selects everyone, fills the ride and submits. */
-async function submitAll() {
+/** Selects everyone and fills the ride. */
+async function fillAll() {
   const opened = await openOnClass();
   await opened.user.click(
     await within(opened.dialog).findByRole("checkbox", { name: "Select all" }),
   );
   await chooseRide(opened);
-  await opened.user.click(within(opened.dialog).getByRole("button", { name: "Assign students" }));
   return opened;
+}
+
+async function submitAll() {
+  const { user, dialog } = await fillAll();
+  await user.click(within(dialog).getByRole("button", { name: "Assign students" }));
 }
 
 describe("bulk assignment", () => {
@@ -138,8 +150,10 @@ describe("bulk assignment", () => {
     await user.click(within(dialog).getByRole("switch", { name: "Replace current rides" }));
     await chooseRide(opened);
 
-    await user.dblClick(within(dialog).getByRole("button", { name: "Assign students" }));
-    reply.finish();
+    await expectRidersReread(async () => {
+      await user.dblClick(within(dialog).getByRole("button", { name: "Assign students" }));
+      reply.finish();
+    });
 
     await waitFor(() => {
       expect(bulkAssign).toHaveBeenCalledWith({
@@ -217,9 +231,97 @@ describe("bulk assignment", () => {
     expect(within(results).getByText(/^These are requests/)).toBeInTheDocument();
   });
 
+  it.each([
+    [
+      "ends the day before when rides need no approval",
+      false,
+      "Current rides end the day before the new ones start. Any request still waiting for approval is rejected.",
+    ],
+    [
+      "continues while rides are approved",
+      true,
+      "A current ride continues until its replacement is approved. Any request still waiting for approval is rejected.",
+    ],
+  ])("says a replaced ride %s", async (_case, requireApproval, description) => {
+    stub({ requireApproval });
+    const { dialog } = await openBulk();
+
+    await waitFor(() => {
+      expect(
+        within(dialog).getByRole("switch", { name: "Replace current rides" }),
+      ).toHaveAccessibleDescription(description);
+    });
+  });
+
+  it("says the rides may be requests when the setting cannot be read", async () => {
+    stub(
+      undefined,
+      MANAGER_KEYS.filter((key) => key !== "transport.settings.view"),
+    );
+    bulkAssign.mockResolvedValue([outcome({})]);
+    const { user, dialog } = await fillAll();
+    expect(
+      within(dialog).getByText(
+        "If your school approves rides, the student rides once someone else approves it.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("switch", { name: "Replace current rides" }),
+    ).toHaveAccessibleDescription(/^If your school approves rides, the current ride continues/);
+
+    await user.click(within(dialog).getByRole("button", { name: "Assign students" }));
+
+    const results = await screen.findByRole("dialog", { name: "Results" });
+    expect(
+      within(results).getByText(/^If your school approves rides, these are requests/),
+    ).toBeInTheDocument();
+  });
+
+  it("asks for a session when the school has no current one", async () => {
+    fetchSessions.mockResolvedValue([
+      {
+        id: SESSION_ID,
+        name: "2027-28",
+        status: "planned",
+        is_current: false,
+        end_date: "2028-03-31",
+      },
+    ]);
+    const { user, dialog } = await openBulk();
+    await pickIn(user, dialog, "Class", "Grade 5");
+
+    expect(within(dialog).getByText("Choose a session to see its students.")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Loading the students")).not.toBeInTheDocument();
+    expect(fetchStudents).not.toHaveBeenCalled();
+
+    await pickIn(user, dialog, "Academic session", "2027-28");
+    expect(await within(dialog).findByRole("checkbox", { name: "Select all" })).toBeInTheDocument();
+  });
+
+  it("reads the sessions again after a failure", async () => {
+    const sessions = await fetchSessions();
+    fetchSessions.mockRejectedValue(new Error("down"));
+    const { user, dialog } = await openBulk();
+    expect(
+      await within(dialog).findByText("The academic sessions couldn't be loaded."),
+    ).toBeInTheDocument();
+
+    fetchSessions.mockResolvedValue(sessions);
+    await user.click(within(dialog).getByRole("button", { name: "Try again" }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByRole("combobox", { name: "Academic session" })).toHaveTextContent(
+        "2026-27",
+      );
+    });
+  });
+
   it("keeps the form when the whole run is refused, under the field it names", async () => {
     bulkAssign.mockRejectedValue(refusal("route_id", "This route is switched off."));
-    const { dialog } = await submitAll();
+    const { user, dialog } = await fillAll();
+    await expectRidersReread(() =>
+      user.click(within(dialog).getByRole("button", { name: "Assign students" })),
+    );
 
     await waitFor(() => {
       expect(within(dialog).getByRole("combobox", { name: "Route" })).toHaveAccessibleDescription(

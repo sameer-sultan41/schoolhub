@@ -86,6 +86,10 @@ export function BulkAssignDialog({ open, onOpenChange }: BulkAssignDialogProps) 
     onError: invalidate,
   });
 
+  let replacedRides = t("replaceNow");
+  if (needsApproval) replacedRides = t("replaceWaits");
+  else if (needsApproval === undefined) replacedRides = tRide("changeUnknown");
+
   // Only students on show can be sent.
   const clearStudents = () => {
     form.setValue("student_ids", []);
@@ -98,7 +102,7 @@ export function BulkAssignDialog({ open, onOpenChange }: BulkAssignDialogProps) 
         onOpenChange={onOpenChange}
         results={results}
         students={students.data?.items ?? []}
-        needsApproval={needsApproval === true}
+        needsApproval={needsApproval}
       />
     );
   }
@@ -116,9 +120,9 @@ export function BulkAssignDialog({ open, onOpenChange }: BulkAssignDialogProps) 
       submittingLabel={tCommon("saving")}
       submitLabel={t("submit")}
     >
-      {needsApproval && (
+      {needsApproval !== false && (
         <Alert variant="info" appearance="light">
-          {tRide("needsApproval")}
+          {tRide(needsApproval ? "needsApproval" : "approvalUnknown")}
         </Alert>
       )}
       <SessionField form={form} onPick={clearStudents} />
@@ -150,13 +154,18 @@ export function BulkAssignDialog({ open, onOpenChange }: BulkAssignDialogProps) 
           disabled={classId === ""}
         />
       </div>
-      <BulkStudentsField form={form} students={students} isClassChosen={classId !== ""} />
+      <BulkStudentsField
+        form={form}
+        students={students}
+        isClassChosen={classId !== ""}
+        isSessionChosen={sessionId !== ""}
+      />
       <RideFields form={form} />
       <FormSwitchField
         form={form}
         name="replace"
         label={t("replace")}
-        description={needsApproval ? t("replaceWaits") : t("replaceHint")}
+        description={`${replacedRides} ${tRide("changeAnyRequest")}`}
       />
     </FormDialogLayout>
   );

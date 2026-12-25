@@ -41,7 +41,9 @@ export function toAssignmentFilters(
   };
 }
 
-export function rideState(ride: AssignmentRecord, today: string): RideState {
+/** `sessionEnd` is the last day of the ride's session, past which nobody rides. */
+export function rideState(ride: AssignmentRecord, today: string, sessionEnd?: string): RideState {
+  if (ride.status === "active" && sessionEnd !== undefined && sessionEnd < today) return "ended";
   if (ride.status === "active" && ride.start_date > today) return "upcoming";
   if (ride.status === "ended" && ride.end_date !== null && ride.end_date >= today) return "ending";
   return ride.status;
@@ -58,10 +60,11 @@ export const canSetLastDay = (ride: AssignmentRecord, today: string) =>
 
 const later = (a: string, b: string) => (a > b ? a : b);
 
-/** Today, or the nearest day `:end` accepts. */
-export function defaultLastDay(ride: AssignmentRecord, today: string): string {
+/** Today, or the nearest day `:end` accepts: within the ride and its session. */
+export function defaultLastDay(ride: AssignmentRecord, today: string, sessionEnd?: string): string {
   const end = ride.end_date;
-  return later(ride.start_date, end !== null && end <= today ? addIsoDays(end, -1) : today);
+  const day = end !== null && end <= today ? addIsoDays(end, -1) : today;
+  return later(ride.start_date, sessionEnd !== undefined && sessionEnd < day ? sessionEnd : day);
 }
 
 /** The first day a replacement may start: the server wants it after the running ride's first. */

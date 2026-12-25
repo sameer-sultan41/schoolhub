@@ -28,7 +28,7 @@ export const ASSIGNMENT_KEYS = {
   view: "transport.assignment.view",
   /** Assigns, changes, ends and deletes. */
   assign: "transport.assignment.assign",
-  /** Decides requests, never the holder's own. Its default roles hold no route key. */
+  /** Decides requests, never the holder's own. A school admin holds it without a route key. */
   approve: "transport.assignment.approve",
 } as const;
 

@@ -44,6 +44,7 @@ const APPROVER_PERMISSIONS: PermissionKey[] = [
 ];
 
 const ASSIGN_PATH = /\/students\/[^/]+:assign-transport$/;
+const STUDENTS_PATH = /\/students$/;
 const BULK_PATH = /\/student-transport-assignments:bulk-assign$/;
 /** The narrowest phone the dashboard supports. */
 const PHONE = { width: 360, height: 740 };
@@ -61,13 +62,12 @@ const approver = buildUser({
   roles: [buildRole({ slug: "school_admin", name: "School Admin", scope: "all" })],
 });
 
-/** Two routes: "Gulberg" with room, and "Johar Town", whose van has no seat left. */
+/** Two routes: "Gulberg" with room, and "Johar Town", whose van has one seat. */
 function buildFleet() {
-  const gulberg = buildRoute({ vehicle_capacity: 40, rider_count: 12 });
+  const gulberg = buildRoute({ vehicle_capacity: 40 });
   const johar = buildRoute({
     name: "Johar Town",
-    vehicle_capacity: 14,
-    rider_count: 14,
+    vehicle_capacity: 1,
     default_fee_amount: null,
   });
   const market = buildRouteStop(gulberg, { name: "Main Market", fee_amount: "4200.00" });
@@ -83,6 +83,20 @@ const bilal = buildStudent({
   admission_number: "2026-0002",
 });
 
+/** Two students who already ride, in no class a test assigns. */
+const sara = buildStudent({
+  id: uuid(),
+  first_name: "Sara",
+  last_name: "Ali",
+  admission_number: "2026-0003",
+});
+const omar = buildStudent({
+  id: uuid(),
+  first_name: "Omar",
+  last_name: "Khan",
+  admission_number: "2026-0004",
+});
+
 function stubRiders(
   mockApi: MockApi,
   fleet: ReturnType<typeof buildFleet>,
@@ -93,7 +107,10 @@ function stubRiders(
   const grade = buildSchoolClass({ id: ORG_IDS.grade1 });
   mockApi.use(
     schoolOrganizationModule({
-      academicSessions: [buildAcademicSession({ id: ORG_IDS.currentSession })],
+      academicSessions: [
+        // Never over, whatever day the suite runs on.
+        buildAcademicSession({ id: ORG_IDS.currentSession, end_date: isoDay(90) }),
+      ],
       classes: [grade],
       sections: [buildSection({ class_id: grade.id, campus_id: ORG_IDS.mainCampus })],
     }),
@@ -114,16 +131,27 @@ test.describe("a transport manager", () => {
   test.use({ authUser: manager });
 
   test("assigns a student after a full route refuses them, and sees the seat taken", async ({
-    page,
+    dashboardPage,
     mockApi,
     transportRidersPage,
     transportRoutesPage,
     signedIn: _signedIn,
   }) => {
-    stubRiders(mockApi, buildFleet(), { actorId: manager.id });
+    const fleet = buildFleet();
+    stubRiders(mockApi, fleet, {
+      actorId: manager.id,
+      rides: [
+        buildRide(sara, fleet.gulberg, fleet.market),
+        buildRide(omar, fleet.johar, fleet.hospital),
+      ],
+    });
 
-    await transportRidersPage.goto();
-    await expect(page.getByText("Nobody rides today")).toBeVisible();
+    // Read first, so the count seen at the end is a cached one refreshed by the assignment.
+    await transportRoutesPage.goto();
+    await expect(transportRoutesPage.row("Gulberg")).toContainText("1 of 40");
+    await dashboardPage.sectionTab("Riders", "Transport").click();
+    await expect(transportRidersPage.row("Sara Ali")).toBeVisible();
+    await expect(transportRidersPage.row("Ayesha Khan")).toHaveCount(0);
     await transportRidersPage.button("Assign student").click();
     const dialog = transportRidersPage.dialog("Assign student");
     await transportRidersPage.pickStudent("Ayesha Khan");
@@ -135,14 +163,17 @@ test.describe("a transport manager", () => {
       RIDE_MESSAGES.route_full,
     );
 
-    await transportRidersPage.pick("Route", "Gulberg (28 seats left)", dialog);
+    await transportRidersPage.pick("Route", "Gulberg (39 seats left)", dialog);
     await transportRidersPage.pick("Pickup stop", "Main Market", dialog);
     await expect(dialog.getByText("Monthly fee: 4,200.00, set by the pickup stop.")).toBeVisible();
     await dialog.getByRole("button", { name: "Assign", exact: true }).click();
 
     await expect(transportRidersPage.row("Ayesha Khan")).toContainText("Gulberg");
-    await transportRoutesPage.goto();
-    await expect(transportRoutesPage.row("Gulberg")).toContainText("13 of 40");
+    const routesTab = dashboardPage.sectionTab("Routes", "Transport");
+    await routesTab.click();
+    // Riders' rows name the route too, so wait until that page is gone.
+    await expect(routesTab).toHaveAttribute("aria-current", "page");
+    await expect(transportRoutesPage.row("Gulberg")).toContainText("2 of 40");
   });
 
   test("ends a ride today: the student stays on today's list, and no credit is promised", async ({
@@ -172,11 +203,11 @@ test.describe("a transport manager", () => {
     signedIn: _signedIn,
   }) => {
     const fleet = buildFleet();
-    fleet.johar.rider_count = 3;
-    stubRiders(mockApi, fleet, {
+    const current = buildRide(ayesha, fleet.gulberg, fleet.market);
+    const rides = stubRiders(mockApi, fleet, {
       actorId: manager.id,
       requireApproval: true,
-      rides: [buildRide(ayesha, fleet.gulberg, fleet.market)],
+      rides: [current],
     });
 
     await transportRidersPage.goto();
@@ -185,8 +216,13 @@ test.describe("a transport manager", () => {
     await expect(
       dialog.getByText("The current ride continues until the request is approved."),
     ).toBeVisible();
-    await transportRidersPage.pick("Route", "Johar Town (11 seats left)", dialog);
+    await transportRidersPage.pick("Route", "Johar Town (1 seat left)", dialog);
     await transportRidersPage.pick("Pickup stop", "Doctors Hospital", dialog);
+    await dialog.getByLabel("First day").fill(current.start_date);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog.getByText(RIDE_MESSAGES.replaced_too_early)).toBeVisible();
+
+    await dialog.getByLabel("First day").fill(isoDay());
     const request = page.waitForRequest((r) => isApiCall(r, "POST", ASSIGN_PATH));
     await dialog.getByRole("button", { name: "Save" }).click();
 
@@ -198,6 +234,22 @@ test.describe("a transport manager", () => {
     await transportRidersPage.pick("Show", "Waiting for approval");
     await expect(transportRidersPage.row("Ayesha Khan")).toContainText("Johar Town");
     await expect(transportRidersPage.row("Ayesha Khan")).toContainText("Replaces the current ride");
+
+    // Asked again: the first request is rejected, and the ride still goes on.
+    await transportRidersPage.button("Change Ayesha Khan's route").click();
+    await expect(
+      dialog.getByText("This replaces the earlier request, which is rejected."),
+    ).toBeVisible();
+    await expect(
+      dialog.getByText("The current ride continues until the request is approved."),
+    ).toBeVisible();
+    await transportRidersPage.pick("Route", "Gulberg (39 seats left)", dialog);
+    await transportRidersPage.pick("Pickup stop", "Main Market", dialog);
+    await dialog.getByRole("button", { name: "Save" }).click();
+
+    await expect(transportRidersPage.row("Ayesha Khan")).toContainText("Gulberg");
+    await expect(transportRidersPage.row("Ayesha Khan")).toContainText("Replaces the current ride");
+    expect(rides.map((ride) => ride.status)).toEqual(["active", "rejected", "pending"]);
   });
 
   test("assigns a class at once, with a result for each student", async ({
@@ -215,10 +267,16 @@ test.describe("a transport manager", () => {
     await transportRidersPage.goto();
     await transportRidersPage.button("Bulk assign").click();
     const dialog = transportRidersPage.dialog("Assign many students");
+    const listed = page.waitForRequest(
+      (r) => isApiCall(r, "GET", STUDENTS_PATH) && new URL(r.url()).searchParams.has("class_id"),
+    );
     await transportRidersPage.pick("Class", "Grade 1", dialog);
+    const asked = new URL((await listed).url()).searchParams;
+    expect(asked.get("class_id")).toBe(ORG_IDS.grade1);
+    expect(asked.get("academic_session_id")).toBe(ORG_IDS.currentSession);
     await dialog.getByRole("checkbox", { name: "Select all" }).click();
     await expect(dialog.getByText("2 students selected")).toBeVisible();
-    await transportRidersPage.pick("Route", "Gulberg (28 seats left)", dialog);
+    await transportRidersPage.pick("Route", "Gulberg (39 seats left)", dialog);
     await transportRidersPage.pick("Pickup stop", "Main Market", dialog);
     const request = page.waitForRequest((r) => isApiCall(r, "POST", BULK_PATH));
     await dialog.getByRole("button", { name: "Assign students" }).click();

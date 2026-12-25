@@ -9662,7 +9662,9 @@
       "tooMany": "Choose at most {max, number} students.",
       "assign": "Assign",
       "assigned": "{name} is assigned to {route}.",
-      "requested": "Request sent for approval."
+      "requested": "Request sent for approval.",
+      "approvalUnknown": "If your school approves rides, the student rides once someone else approves it.",
+      "changeAnyRequest": "Any request still waiting for approval is rejected."
     },
     "endRide": {
       "title": "End {name}'s ride",
@@ -9712,14 +9714,16 @@
       "capped": "Showing the first {shown, number} of {total, number}. Choose a section to see the rest.",
       "classesLoadError": "The classes or sections couldn't be loaded.",
       "replace": "Replace current rides",
-      "replaceHint": "Without this, a student who already rides is refused.",
       "replaceWaits": "A current ride continues until its replacement is approved.",
       "submit": "Assign students",
       "results": "Results",
       "resultsList": "Result for each student",
       "summary": "{assigned, number} of {total, number} assigned",
       "resultsWait": "These are requests: each student rides once someone else approves it.",
-      "unknownStudent": "Unknown student"
+      "unknownStudent": "Unknown student",
+      "chooseSession": "Choose a session to see its students.",
+      "replaceNow": "Current rides end the day before the new ones start.",
+      "resultsMayWait": "If your school approves rides, these are requests: each student rides once someone else approves it."
     },
     "bulkOutcome": {
       "assigned": "Assigned",
