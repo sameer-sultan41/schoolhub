@@ -4,7 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
 import { refusal, submitTwice, VIEWER } from "@/features/inventory/assets/__tests__/assets-support";
+import { lostAnswer } from "@/features/inventory/stock/__tests__/stock-support";
+import { queryKeys } from "@/lib/query-client";
 import { Services, type AssetMaintenanceRecord } from "@/services";
+import { ASSET_MAINTENANCE_RESOURCE } from "@/services/modules/inventory/asset-maintenance/asset-maintenance-constant";
 import {
   ASSET_ID,
   assetRecord,
@@ -14,6 +17,7 @@ import {
   OTHER_ASSET_ID,
 } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
 import { SUPPLIER_ID } from "@/services/modules/inventory/suppliers/__tests__/suppliers-fixtures";
+import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 import { pick } from "@/test-fixtures/list-screen";
 import { renderWithClient } from "@/test-utils";
 
@@ -98,6 +102,22 @@ describe("scheduling maintenance", () => {
       });
     });
     expect(toast.success).toHaveBeenCalledWith("Maintenance of AST-2026-00001 scheduled.");
+  });
+
+  it("says after a lost answer that the record may exist, and reads the list again", async () => {
+    maintenance.createMaintenance.mockRejectedValueOnce(lostAnswer());
+    const { user, queryClient } = renderDialog();
+    const listKey = queryKeys.list(INVENTORY_QUERY_MODULE, ASSET_MAINTENANCE_RESOURCE);
+    queryClient.setQueryData(listKey, []);
+    await user.click(await screen.findByRole("button", { name: "Choose an asset" }));
+    await user.click(await screen.findByRole("button", { name: /Dell Latitude/ }));
+    await user.click(save());
+
+    expect(
+      await screen.findByText(/^No answer came back, so this may already have been added\./),
+    ).toBeInTheDocument();
+    expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 
   it("leaves a lost asset out of the picker", async () => {

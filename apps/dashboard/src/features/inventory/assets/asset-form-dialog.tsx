@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
+import { MayExistNotice, useMayExist } from "@/features/inventory/shared/may-exist-notice";
 import { useFreshForm } from "@/features/inventory/shared/use-fresh-form";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
@@ -47,6 +48,7 @@ export function AssetFormDialog({ open, onOpenChange, record }: AssetFormDialogP
   const invalidateInventory = useInvalidateModule(INVENTORY_QUERY_MODULE);
   const [isUploading, setIsUploading] = useState(false);
   const isNew = record === undefined;
+  const { mayExist, onError } = useMayExist(isNew);
   const { data: user } = useCurrentUser();
   const campuses = useCampuses({
     isActive: true,
@@ -96,6 +98,7 @@ export function AssetFormDialog({ open, onOpenChange, record }: AssetFormDialogP
     close: () => {
       onOpenChange(false);
     },
+    onError,
     fallbackMessage: tCommon("submitFailed"),
   });
 
@@ -111,6 +114,7 @@ export function AssetFormDialog({ open, onOpenChange, record }: AssetFormDialogP
       submittingLabel={tCommon("saving")}
       submitDisabled={isUploading || isCampusMissing || (!isNew && !isDirty)}
     >
+      {mayExist && <MayExistNotice />}
       <AssetFormFields form={form} record={record} onUploadingChange={setIsUploading} />
     </FormDialogLayout>
   );

@@ -600,8 +600,8 @@ shows the API's refusal.
   offline a send ends the same way at once; it never waits to go out later. The user can also
   close it. That re-reads the balance and the ledger, and the next open waits for its own read. If the
   read fails, the page and the dialog say so.
-- **A new item whose answer was lost** may already exist. The form says so and the list is read again,
-  as adding an item has no `Idempotency-Key`.
+- **A new stock item, asset or maintenance record whose answer was lost** may already exist. The form
+  says so and the lists are read again, as adding one has no `Idempotency-Key`.
 - **A transfer** goes to an active item with the same SKU and unit on another active campus. The dialog
   offers only those the user can see, and says why when there is none or the item has no SKU.
 - **The stock ledger** needs `inventory.stock-movement.view`; without it the item page leaves it out.

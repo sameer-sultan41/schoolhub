@@ -2969,8 +2969,10 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   reaches the server only after that read, both are stored: never more than was asked for on a
   request, but possibly twice for an issue, a return or a transfer. Keeping the key across dialogs
   would close this.
-- **An `Idempotency-Key` on `POST /stock-items`.** After a lost answer, saving again can add the item
-  and its opening stock a second time; only a SKU stops it. The form warns and the list is read again.
+- **An `Idempotency-Key` on `POST /stock-items`, `POST /assets` and `POST /asset-maintenance`.** After
+  a lost answer, saving again can add a second record: an item with its opening stock (only a SKU stops
+  it), an asset (only a typed tag stops it) or a scheduled maintenance record. Each form warns and the
+  lists are read again.
 - **Dialogs that still close from `onSuccess`.** `useFormDialogSubmit` and `useConfirmAction` take a
   `close` that a late answer cannot reach. The inventory dialogs and the fees `ReasonDialog` use it.
   The others across the dashboard still close from `onSuccess`, so a late answer can close a dialog

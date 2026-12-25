@@ -6757,7 +6757,8 @@
       "future": "This date is in the future.",
       "moreMatches": "There may be more matches. Type more to find them.",
       "allPicked": "Every item found is already chosen.",
-      "outcomeUnknown": "No answer came back, so this stock may already have moved. Try again to find out: it never moves twice. To send something else, close this and open it again."
+      "outcomeUnknown": "No answer came back, so this stock may already have moved. Try again to find out: it never moves twice. To send something else, close this and open it again.",
+      "mayExist": "No answer came back, so this may already have been added. Close the form and look for it in the list before you save it again."
     },
     "assets": {
       "title": "Assets",
@@ -7388,8 +7389,7 @@
         "openingHint": "What is in store now. Later changes are made by moving stock.",
         "openingUnitCost": "Opening unit cost",
         "quantityInvalid": "Enter a quantity of 0 or more, with up to 2 decimals.",
-        "costWithoutQuantity": "Enter the opening quantity this cost is for.",
-        "outcomeUnknown": "No answer came back, so this item may already have been added. Close this and look for it in the list before you save it again."
+        "costWithoutQuantity": "Enter the opening quantity this cost is for."
       },
       "facts": {
         "balance": "Balance",
