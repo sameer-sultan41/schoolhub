@@ -245,12 +245,16 @@ class WhichRidesTests(TransportCardTestCase):
         self.assertEqual([row["replaces_current"] for row in self.rides()], [False])
 
     def test_a_ride_that_will_not_run_on_until_the_approval_is_not_called_current(self) -> None:
+        with tenant_context(self.tenant.id):
+            closed = RouteFactory(tenant=self.tenant, status=RouteStatus.INACTIVE)
+            stop = RouteStopFactory(tenant=self.tenant, route=closed)
         cases = {
             "ended for a later day": {
                 "status": AssignmentStatus.ENDED,
                 "end_date": TODAY + 5 * DAY,
             },
             "not started yet": {"start_date": TODAY + DAY},
+            "route switched off": {"route": closed, "pickup_stop": stop},
         }
         for case, fields in cases.items():
             with self.subTest(case=case):
