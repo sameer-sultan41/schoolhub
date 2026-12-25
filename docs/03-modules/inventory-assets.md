@@ -436,8 +436,8 @@ describe planned behaviour.
   finance refuses it, nothing is saved. With finance off the invoice is saved alone, and
   `:post-expense` records the expense later.
 - **An excess reaches finance.** The accountant cannot open the invoice or `/match`. So when the
-  order's invoices exceed the received goods, the expense's description gives the excess, net of tax,
-  and the `variance_note`.
+  order's invoices exceed the received goods, the expense's description starts with the excess, net
+  of tax, and the `variance_note`: finance's list cuts a long description.
 - **Corrections.** While the expense is live, nothing on the invoice can change. After finance rejects or
   reverses it, correct the invoice and call `:post-expense` for a new one; an edit never records one.
 - **Billing is a total only.** An invoice bills an order, not its lines, so `/match` compares quantities
