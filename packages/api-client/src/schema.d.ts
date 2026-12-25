@@ -16942,13 +16942,16 @@ export interface components {
          */
         LeaveBalanceReportRowKindEnum: "leave-balance";
         /**
-         * @description Body for `:approve` / `:reject` — an optional note, nothing else.
+         * @description Body for `:approve` / `:reject` — the step level the user saw, and an optional note.
          *
          *     The decision is the route rather than a field, for the reason
          *     `CorrectionDecisionSerializer` gives: one endpoint taking `{"approve": bool}`
-         *     could not be permission-gated differently for the two outcomes.
+         *     could not be permission-gated differently for the two outcomes. `level` is the
+         *     request's `current_approval_level` as shown; a request that has moved on is a 409
+         *     (ADR-0051).
          */
         LeaveDecision: {
+            level: number;
             note?: string | null;
         };
         LeaveDetail: {
@@ -33108,7 +33111,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["LeaveDecision"];
                 "application/x-www-form-urlencoded": components["schemas"]["LeaveDecision"];
@@ -33156,7 +33159,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["LeaveDecision"];
                 "application/x-www-form-urlencoded": components["schemas"]["LeaveDecision"];
