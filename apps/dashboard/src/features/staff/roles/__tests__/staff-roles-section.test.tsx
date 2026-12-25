@@ -237,8 +237,10 @@ describe("StaffRolesSection", () => {
     await user.click(await screen.findByRole("button", { name: "Remove role" }));
 
     expect(await screen.findByText("Server text.")).toBeInTheDocument();
+    expect(await screen.findByText(/No role yet/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => {
-      expect(roles.fetchStaffRoles).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole("button", { name: "Add role" })).toHaveFocus();
     });
   });
 

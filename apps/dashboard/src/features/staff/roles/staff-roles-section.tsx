@@ -150,8 +150,9 @@ function HeldRoles({
           name={name}
           role={removing}
           onCloseFocus={(isRemoved) => {
-            // Once the role is gone, so is the button that opened this.
-            (isRemoved ? addButtonRef : removeButtonRef).current?.focus();
+            // The button that opened this goes with its role, whoever removed it.
+            const opener = removeButtonRef.current;
+            (isRemoved || !opener?.isConnected ? addButtonRef.current : opener)?.focus();
           }}
           onClose={() => {
             setRemoving(null);
