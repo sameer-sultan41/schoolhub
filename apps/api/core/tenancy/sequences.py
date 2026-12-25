@@ -5,6 +5,8 @@ tenant) use a per-tenant counter row updated FOR UPDATE in the same transaction
 as the document it numbers." ``allocate_number`` is that primitive; every module
 that needs a gapless number (student-management's admission_number today,
 fees-finance's receipt numbers later) calls it from inside its own transaction.
+``allocate_numbers`` is the same allocation for a batch: one counter update for
+``count`` consecutive values.
 
 Gapless here means values are never *reused* while the allocating transaction
 commits: the counter and the row it numbers move together, so a rollback undoes
@@ -21,8 +23,20 @@ import uuid
 from django.db import IntegrityError, transaction
 
 
-def allocate_number(*, scope: str, series: str, tenant_id: uuid.UUID) -> int:
-    """Return the next value for (tenant, scope, series), starting at 1.
+def allocate_number(*, scope: str, series: str, tenant_id: uuid.UUID, at_least: int = 1) -> int:
+    """Return the next value for (tenant, scope, series), starting at 1 (`allocate_numbers`)."""
+    return allocate_numbers(
+        scope=scope, series=series, tenant_id=tenant_id, count=1, at_least=at_least
+    )[0]
+
+
+def allocate_numbers(
+    *, scope: str, series: str, tenant_id: uuid.UUID, count: int, at_least: int = 1
+) -> range:
+    """Return the next ``count`` consecutive values for (tenant, scope, series).
+
+    ``at_least`` skips the counter forward to that value when it is behind it, for a series
+    whose numbers people may also type by hand. It never moves the counter back.
 
     Must run inside an existing transaction: that is what makes the counter
     increment and the caller's INSERT atomic together. Calling this outside one
@@ -31,9 +45,11 @@ def allocate_number(*, scope: str, series: str, tenant_id: uuid.UUID) -> int:
     """
     from core.tenancy.models import TenantCounter
 
+    if count < 1:
+        raise ValueError(f"count must be at least 1, got {count}.")
     if not transaction.get_connection().in_atomic_block:
         raise RuntimeError(
-            "allocate_number() must run inside the same transaction as the row it "
+            "allocate_numbers() must run inside the same transaction as the rows it "
             "numbers (database-architecture.md §4). Wrap the caller in "
             "transaction.atomic()."
         )
@@ -42,10 +58,10 @@ def allocate_number(*, scope: str, series: str, tenant_id: uuid.UUID) -> int:
     if counter is None:
         counter = _create_counter(tenant_id=tenant_id, scope=scope, series=series)
 
-    value = counter.next_value
-    counter.next_value = value + 1
+    value = max(counter.next_value, at_least)
+    counter.next_value = value + count
     counter.save(update_fields=["next_value", "updated_at"])
-    return value
+    return range(value, value + count)
 
 
 def _create_counter(*, tenant_id: uuid.UUID, scope: str, series: str):

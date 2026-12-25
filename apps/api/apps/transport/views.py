@@ -10,9 +10,6 @@ from core.rbac.permissions import DenyRestrictedPrincipals, HasPermissionKey
 
 FEATURE = TRANSPORT_FEATURE
 
-STAFF_PERMISSIONS = [
-    IsAuthenticated,
-    RequiresModuleFeature,
-    HasPermissionKey,
-    DenyRestrictedPrincipals,
-]
+# Reads that families share; the viewset narrows the rows.
+PORTAL_PERMISSIONS = [IsAuthenticated, RequiresModuleFeature, HasPermissionKey]
+STAFF_PERMISSIONS = [*PORTAL_PERMISSIONS, DenyRestrictedPrincipals]

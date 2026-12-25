@@ -172,9 +172,11 @@ MODULE_APPS = [
     "apps.communication",
     "apps.parent_portal",
     "apps.website_cms",
+    "apps.library",
     "apps.platform_admin",
     "apps.admissions",
     "apps.transport",
+    "apps.inventory_assets",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + CORE_APPS + MODULE_APPS
@@ -438,9 +440,14 @@ SPECTACULAR_SETTINGS = {
         # same hard/soft split, so one shared name rather than one owner's. Named
         # so a later `severity` choice elsewhere can't take the bare `SeverityEnum`.
         "ConflictSeverityEnum": [("hard", "hard"), ("soft", "soft")],
+        "LibraryMemberStatusEnum": "apps.library.models.MemberStatus",
+        "BookIssueStatusEnum": "apps.library.models.LoanStatus",
+        "BookCopyConditionEnum": "apps.library.models.CopyCondition",
+        "ReturnConditionEnum": "apps.library.models.ReturnCondition",
         "AttendanceCorrectionStatusEnum": "apps.attendance.models.CorrectionStatus",
         "AttendanceSourceEnum": "apps.attendance.models.AttendanceSource",
-        "AttendanceCorrectionSubjectTypeEnum": "apps.attendance.models.CorrectionSubjectType",
+        # Student or staff: attendance corrections and library members share the choice set.
+        "PersonTypeEnum": "apps.attendance.models.CorrectionSubjectType",
         # The new StudentHistoryEvent polymorphic response (GET
         # /students/{id}/history) reuses StudentEnrollmentSerializer's/
         # StudentTransferSerializer's own status choice sets in a second
@@ -456,11 +463,15 @@ SPECTACULAR_SETTINGS = {
         # generation rather than deferring gracefully.
         "VehicleOwnershipEnum": "apps.transport.models.VehicleOwnership",
         "VehicleStatusEnum": "apps.transport.models.VehicleStatus",
-        # A driver's and a route's status have the same choices, so they share one component.
-        "TransportActiveStatusEnum": "apps.transport.models.RouteStatus",
+        # A driver's, a route's and a supplier's status have the same choices, and one choice set
+        # can carry only one name.
+        "ActiveStatusEnum": "apps.transport.models.RouteStatus",
         "RouteShiftEnum": "apps.transport.models.RouteShift",
         "RouteUncoveredReasonEnum": "apps.transport.routes.allocation.UncoveredReason",
         "RouteStopWarningEnum": "apps.transport.route_stops.services.StopWarning",
+        "TransportAssignmentStatusEnum": "apps.transport.models.AssignmentStatus",
+        "TransportBulkOutcomeEnum": "apps.transport.assignments.services.BulkResult",
+        "TransportRefusalEnum": "apps.transport.assignments.services.Refusal",
         "ExamStatusEnum": "apps.examinations.models.ExamStatus",
         "ExamTypeEnum": "apps.examinations.models.ExamType",
         "GradingScaleTypeEnum": "apps.examinations.models.ScaleType",
@@ -559,6 +570,7 @@ SPECTACULAR_SETTINGS = {
         "CustomDomainStatusEnum": "apps.website_cms.models.CustomDomainStatus",
         "CustomDomainTlsStatusEnum": "apps.website_cms.models.TlsStatus",
         "CustomDomainErrorCodeEnum": "apps.website_cms.models.DomainErrorCode",
+        "SupplierTagEnum": "apps.inventory_assets.models.SupplierTag",
         # The platform console: a school's `status` (the tenant row) and `tenant_status` (its
         # billing state) are one choice set, and a subscription's `status` is another. The public
         # content API's tenant `status` is the same set, beside pages' `status`.
@@ -719,6 +731,7 @@ CELERY_TASK_ROUTES = {
     "apps.admissions.tasks.notify_decision_pending": {"queue": "transactional"},
     "apps.admissions.tasks.notify_decision_outcome": {"queue": "transactional"},
     "apps.admissions.tasks.send_tracking_link": {"queue": "transactional"},
+    "apps.transport.tasks.send_ride_confirmations": {"queue": "transactional"},
 }
 # An unrouted task goes to a queue the workers consume. Celery's own default, "celery",
 # is consumed by nothing here, so an unrouted task would wait on it forever.

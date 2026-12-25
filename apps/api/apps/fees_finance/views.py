@@ -165,7 +165,13 @@ from core.api.throttling import (
 from core.api.viewsets import ActionResponse, TenantScopedViewSetMixin
 from core.audit.services import record_audit, record_security_event
 from core.exports.scope import SCOPE_PERMISSION, scope_permission_payload
-from core.files.services import create_ready_file
+from core.files.serializers import AttachmentDownloadSerializer
+from core.files.services import (
+    create_ready_file,
+    get_download_url,
+    openly_servable_file,
+    servable_file,
+)
 from core.idempotency.services import replay_or_execute
 from core.integrations.payments.base import GatewayUnavailable, InvalidSignature
 from core.jobs.services import create_job, enqueue_job
@@ -181,7 +187,7 @@ from core.tenancy.context import tenant_atomic
 from core.tenancy.features import is_feature_enabled
 from core.tenancy.models import Tenant
 
-FEATURE = "module.fees_finance"
+FEATURE = services.FEATURE
 
 # `?format=` on the receipt and voucher downloads; declared once so the contract
 # carries the enum and the dashboard stops hand-typing it.
@@ -1635,6 +1641,24 @@ class ExpenseViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
                 updated_by=self.request.user.pk,
             )
             record_audit(self.request, "create", instance)
+
+    @extend_schema(
+        summary="Download an expense's receipt",
+        request=None,
+        responses={
+            200: AttachmentDownloadSerializer,
+            404: OpenApiResponse(description="No such expense, or it has no receipt."),
+        },
+    )
+    def receipt(self, request: Request, pk: str | None = None) -> Response:
+        """`GET /expenses/{id}/receipt` — a short-lived link to the attached receipt."""
+        expense = self.get_object()
+        # Without a source, a client chose the file, perhaps before the serializer checked it.
+        check = servable_file if expense.source_module else openly_servable_file
+        file = check(expense.receipt_file)
+        if file is None:
+            raise NotFound("This expense has no receipt.")
+        return ActionResponse.ok({"download_url": get_download_url(file)})
 
     @extend_schema(request=None, responses={200: ExpenseSerializer})
     def submit(self, request: Request, pk: str | None = None) -> Response:

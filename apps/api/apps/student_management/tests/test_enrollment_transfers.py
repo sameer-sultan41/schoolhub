@@ -6,6 +6,10 @@ student-management).
 
 from __future__ import annotations
 
+import re
+
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 
 from apps.school_organization.tests.factories import (
@@ -82,6 +86,25 @@ class EnrollmentTests(StudentManagementAPITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
         self.assertEqual(response.json()["data"]["status"], "active")
+
+    def test_enroll_locks_the_student_before_the_section(self) -> None:
+        """The order an inter-campus transfer takes them in; the reverse could deadlock with one."""
+        self.allow("students.enrollment.enroll")
+        self._satisfy_prerequisites()
+
+        with CaptureQueriesContext(connection) as captured:
+            response = self.client.post(
+                f"/api/v1/students/{self.student.pk}:enroll", self._enroll_payload(), format="json"
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.json())
+        locks = [
+            query["sql"] for query in captured if re.search(r"FOR (NO KEY )?UPDATE", query["sql"])
+        ]
+        locked = [
+            table for sql in locks for table in ("students", "sections") if f'FROM "{table}"' in sql
+        ]
+        self.assertEqual(locked, ["students", "sections"])
 
     def test_enroll_rejects_a_second_active_enrollment_in_the_same_session(self) -> None:
         self.allow("students.enrollment.enroll")

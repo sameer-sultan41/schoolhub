@@ -1,0 +1,32 @@
+"""Permission keys for the inventory-assets module.
+
+A key is registered with the first view that reads it, so the registry never offers a school
+a key that does nothing.
+"""
+
+from core.rbac.registry import registry
+
+registry.register(
+    "inventory.setting.view",
+    "View inventory settings (number patterns, approval tiers).",
+    ("school_admin", "store_keeper"),
+)
+registry.register("inventory.setting.update", "Change inventory settings.", ("school_admin",))
+
+STORE_ROLES = ("school_admin", "store_keeper")
+
+registry.register(
+    "inventory.supplier.view",
+    "View suppliers.",
+    # Library and transport records name a supplier from this register.
+    (*STORE_ROLES, "librarian", "transport_manager"),
+)
+registry.register("inventory.supplier.create", "Create suppliers.", STORE_ROLES)
+registry.register("inventory.supplier.update", "Update and deactivate suppliers.", STORE_ROLES)
+registry.register(
+    "inventory.asset-category.view", "View asset categories.", (*STORE_ROLES, "it_admin")
+)
+registry.register("inventory.asset-category.create", "Create asset categories.", STORE_ROLES)
+registry.register(
+    "inventory.asset-category.update", "Rename and move asset categories.", STORE_ROLES
+)

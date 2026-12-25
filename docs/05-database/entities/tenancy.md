@@ -50,7 +50,7 @@ Indexes: unique(tenant_id).
 Relationships: 1:1 `tenants`; referenced by website-cms and all modules for branding/workflow config.
 
 The implementation splits the spec's single `settings` column into named namespaces on the same
-row — `branding`, `academic`, `features`, `hr` and `ai` — so each module reads a key it owns rather than
+row — `branding`, `academic`, `features`, `hr`, `ai`, `onboarding`, `library`, `inventory` and `transport` — so each module reads a key it owns rather than
 one shared bag. `academic` carries the school calendar: `working_days` (weekday numbers, 0=Monday),
 `holidays` (`[{start_date, end_date, name, campus_id}]`, null `campus_id` = every campus) and `day_window`
 (`{start, end, grace_minutes}`). `apps/school_organization/calendar.py` is the only reader;
@@ -68,6 +68,15 @@ which merges `profile_confirmed_at` and `skipped` under the row lock, and `GET /
 stamps `completed_at` once with a conditional `UPDATE … WHERE onboarding->>'completed_at' IS NULL`.
 `transport` (jsonb, not null, database default `'{}'`) holds `part_month`, `require_approval` and
 `fee_head_id`; its one writer is `PATCH /transport-settings` ([`transport.md`](../../03-modules/transport.md) §20).
+
+`library` (jsonb, not null, database default `'{}'`) holds the library policy: loan limits, fine
+rates, number patterns and the fee head fines post to (library §5.8). Its only writer is
+`PATCH /library-settings`, which merges the sent keys under the row lock.
+
+`inventory` (jsonb, not null, database default `'{}'`) holds the inventory settings:
+`asset_tag_pattern`, `po_no_pattern`, `po_auto_approve_limit`, `po_approval_tiers`,
+`stock_requests_need_approval` and `default_expense_category_id`. Its only writer is
+`PATCH /inventory/settings`, under the row lock; a missing or malformed key reads as its default.
 
 ### plans
 **Platform scope — no `tenant_id`.** Subscription tier catalog controlling modules and limits (multi-tenancy §6).

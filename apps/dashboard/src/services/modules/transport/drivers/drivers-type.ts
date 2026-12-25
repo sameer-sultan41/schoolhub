@@ -4,7 +4,7 @@ import type { ApiSchemas } from "@schoolhub/api-client";
 export type DriverRecord = ApiSchemas["Driver"];
 export type TransportRole = ApiSchemas["TransportRoleEnum"];
 /** The status a transport record and a route share. */
-export type TransportActiveStatus = ApiSchemas["TransportActiveStatusEnum"];
+export type TransportActiveStatus = ApiSchemas["ActiveStatusEnum"];
 
 /** One page of transport records, narrowed by search and filters. */
 export type DriversQuery = {

@@ -27,6 +27,7 @@ from django.conf import settings
 from django.db import IntegrityError, models, transaction
 from django.urls import reverse
 from django.utils import timezone
+from psycopg.errors import UniqueViolation
 from rest_framework import status as http_status
 from rest_framework.exceptions import APIException
 
@@ -35,6 +36,7 @@ from apps.fees_finance.ai import SummaryFacts
 from apps.fees_finance.ledger import LedgerLine, post_transaction, reverse_transaction
 from apps.fees_finance.models import (
     SCHOLARSHIP_TRANSITIONS,
+    VENDOR_NAME_MAX_LENGTH,
     Budget,
     BudgetStatus,
     Discount,
@@ -75,10 +77,13 @@ from apps.fees_finance.models import (
     VoucherCollectionImport,
     VoucherStatus,
 )
+from apps.school_organization.models import Campus
 from core.ai.context import input_digest
 from core.ai.redaction import Pseudonymizer
-from core.api.exceptions import Conflict, DomainRuleViolation
+from core.api.exceptions import CodedAPIException, Conflict, DomainRuleViolation
 from core.audit.services import record_system_audit
+from core.files.models import File
+from core.files.services import servable_file
 from core.integrations import crypto
 from core.integrations.payments.base import (
     CheckoutRequest,
@@ -87,7 +92,7 @@ from core.integrations.payments.base import (
     GatewayUnavailable,
 )
 from core.integrations.payments.registry import adapter_for
-from core.money import ZERO, quantize_money
+from core.money import MONEY_MAX, ZERO, quantize_money
 from core.tenancy.context import require_current_tenant_id, tenant_atomic
 from core.tenancy.features import is_feature_enabled
 from core.tenancy.urls import tenant_app_url
@@ -432,6 +437,11 @@ def fee_heads_in_category(category: FeeHeadCategory) -> list[FeeHeadOption]:
         return []
     heads = FeeHead.objects.alive().filter(category=category, is_active=True)
     return [FeeHeadOption(id=head.pk, code=head.code, name=head.name) for head in heads]
+
+
+def fine_fee_heads() -> list[FeeHeadOption]:
+    """The active fine-category heads (`fee_heads_in_category`)."""
+    return fee_heads_in_category(FeeHeadCategory.FINE)
 
 
 @transaction.atomic
@@ -2902,6 +2912,190 @@ def allocate_expense_no(*, tenant_id: uuid.UUID, on_date: datetime.date) -> str:
     auditor asks about, after the receipt book.
     """
     return numbering.allocate_expense_no(tenant_id=tenant_id, on_date=on_date)
+
+
+class FinanceDisabled(CodedAPIException):
+    """Another module tried to record an expense for a school without fees and finance."""
+
+    status_code = http_status.HTTP_422_UNPROCESSABLE_ENTITY
+    default_detail = "Fees and finance is not enabled for your school."
+    default_code = "finance_disabled"
+
+
+def expense_problems(
+    *,
+    category: ExpenseCategory | None = None,
+    amount: Decimal | None = None,
+    payment_method: str | None = None,
+) -> dict[str, str]:
+    """What is wrong with the given expense values, by field; empty when nothing is.
+
+    Shared by the serializer (400) and `record_module_expense` (422).
+    """
+    problems: dict[str, str] = {}
+    if category is not None and not category.is_active:
+        problems["expense_category"] = f"{category.code} {category.name} is inactive."
+    if amount is not None and amount <= 0:
+        problems["amount"] = "An expense must be for a positive amount."
+    elif amount is not None and amount > MONEY_MAX:
+        problems["amount"] = f"An amount above {MONEY_MAX} does not fit a money column."
+    if payment_method == PaymentMethod.ONLINE_GATEWAY:
+        problems["payment_method"] = "An expense is not paid through the fee gateway."
+    return problems
+
+
+def _live_module_expense(
+    *, tenant_id: uuid.UUID, source_module: str, source_reference: uuid.UUID
+) -> Expense | None:
+    """The expense `expenses_source_unique` allows one of per source."""
+    return (
+        Expense.objects.alive()
+        .filter(tenant_id=tenant_id, source_module=source_module, source_reference=source_reference)
+        .exclude(status__in=[ExpenseStatus.REJECTED, ExpenseStatus.REVERSED])
+        .first()
+    )
+
+
+def _is_source_collision(exc: IntegrityError) -> bool:
+    cause = exc.__cause__
+    return (
+        isinstance(cause, UniqueViolation)
+        and cause.diag.constraint_name == "expenses_source_unique"
+    )
+
+
+@transaction.atomic
+def record_module_expense(
+    *,
+    tenant_id: uuid.UUID,
+    source_module: str,
+    source_reference: uuid.UUID,
+    expense_category_id: uuid.UUID,
+    campus_id: uuid.UUID | None,
+    vendor_name: str | None,
+    description: str,
+    amount: Decimal,
+    tax_amount: Decimal,
+    expense_date: datetime.date,
+    payment_method: str | None,
+    receipt_file: File | None,
+    actor_id: uuid.UUID,
+) -> Expense:
+    """Record and submit an expense another module incurred (ADR-0046).
+
+    Nothing is posted: finance approves it through `decide_expense` like any other, and
+    `actor_id`, as creator and submitter, cannot be the approver. Pass `payment_method`
+    whenever it is known, because approval credits the bank account when it is missing.
+
+    A repeat call for the same source returns the live expense, and is refused when the
+    category, an amount or the payment method differs. The ids are checked against the
+    tenant; whether the actor may use that campus or file is the calling module's rule.
+    """
+    if not is_feature_enabled("module.fees_finance", tenant_id=tenant_id):
+        raise FinanceDisabled()
+
+    amount = quantize_money(amount)
+    tax_amount = quantize_money(tax_amount)
+    payment_method = payment_method or None
+
+    def existing_match() -> Expense | None:
+        existing = _live_module_expense(
+            tenant_id=tenant_id, source_module=source_module, source_reference=source_reference
+        )
+        if existing is None:
+            return None
+        recorded = (
+            str(existing.expense_category_id),
+            existing.amount,
+            existing.tax_amount,
+            existing.payment_method or None,
+        )
+        if recorded != (str(expense_category_id), amount, tax_amount, payment_method):
+            raise DomainRuleViolation(
+                {
+                    "source_reference": (
+                        f"{existing.expense_no} is already recorded for this with a different "
+                        "category, amount or payment method. Finance has to reject or reverse "
+                        "it before it can be replaced."
+                    )
+                }
+            )
+        return existing
+
+    # Before the other checks: a repeat call still succeeds after its category is deactivated.
+    if (existing := existing_match()) is not None:
+        return existing
+
+    category = (
+        ExpenseCategory.objects.alive().filter(tenant_id=tenant_id, pk=expense_category_id).first()
+    )
+    problems = expense_problems(category=category, amount=amount, payment_method=payment_method)
+    if category is None:
+        problems["expense_category"] = "This expense category does not exist."
+    if not ZERO <= tax_amount <= MONEY_MAX:
+        problems["tax_amount"] = f"Tax must be between 0 and {MONEY_MAX}."
+    if payment_method is not None and payment_method not in PaymentMethod.values:
+        problems["payment_method"] = f"'{payment_method}' is not a payment method."
+    if not description.strip():
+        problems["description"] = "An expense needs a description."
+    if vendor_name and len(vendor_name) > VENDOR_NAME_MAX_LENGTH:
+        problems["vendor_name"] = f"A vendor name has at most {VENDOR_NAME_MAX_LENGTH} characters."
+    if (
+        campus_id is not None
+        and not Campus.objects.alive().filter(tenant_id=tenant_id, pk=campus_id).exists()
+    ):
+        problems["campus"] = "This campus does not exist."
+    if receipt_file is not None:
+        # Read again: the instance came from the caller, so its tenant is not proven.
+        receipt_file = servable_file(
+            File.objects.alive().filter(tenant_id=tenant_id, pk=receipt_file.pk).first()
+        )
+        if receipt_file is None:
+            problems["receipt_file"] = "This file does not exist or its upload is not finished."
+    if problems or category is None:
+        raise DomainRuleViolation(problems)
+
+    try:
+        # The number is allocated inside the savepoint, so a lost race leaves no gap.
+        with transaction.atomic():
+            draft = Expense.objects.create(
+                tenant_id=tenant_id,
+                expense_no=allocate_expense_no(tenant_id=tenant_id, on_date=expense_date),
+                expense_category=category,
+                campus_id=campus_id,
+                vendor_name=vendor_name or None,
+                description=description,
+                amount=amount,
+                tax_amount=tax_amount,
+                expense_date=expense_date,
+                payment_method=payment_method,
+                receipt_file=receipt_file,
+                source_module=source_module,
+                source_reference=source_reference,
+                created_by=actor_id,
+                updated_by=actor_id,
+            )
+            expense = submit_expense(expense=draft, actor_id=actor_id)
+    except IntegrityError as exc:
+        if not _is_source_collision(exc):
+            raise
+        # A simultaneous call recorded it first.
+        if (existing := existing_match()) is None:
+            raise
+        return existing
+
+    record_system_audit(
+        tenant_id,
+        "create",
+        expense,
+        actor_id=actor_id,
+        context={
+            "status": expense.status,
+            "source_module": source_module,
+            "source_reference": source_reference,
+        },
+    )
+    return expense
 
 
 def _ledger_report_queryset(*, user, permission: str | AnyOf) -> models.QuerySet[LedgerEntry]:

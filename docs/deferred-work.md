@@ -10,6 +10,15 @@ either this file or `project-status.md`.
 
 ## Deliberately NOT done
 
+- **Library, what the catalogue (PR A) and the plan leave out** ([ADR-0045](decisions/0045-library-fines-and-clearance.md), plan `docs/superpowers/plans/2026-12-22-library.md`).
+  - **`book_copies.supplier_id`.** The entity spec has it, but the `suppliers` table belongs to inventory-assets and does not exist. Add the nullable foreign key in a library migration once that table is on `main`.
+  - **An invoice for a single fine.** A fine posted to finance is billed on the student's next invoice run, and invoice generation reads only active enrolments. A student who leaves first is never billed for it. This needs a finance feature that invoices one fine.
+  - **Loan notices by push and SMS.** The module doc planned them, but neither adapter exists. `library.book-issued` goes in-app and by email; add the channels when the adapters ship.
+  - **Campus deletion does not look at library copies.** Deleting a campus is a soft delete, so its copies keep pointing at it. School-organization needs a check it can ask other modules to answer.
+  - **The unrouted `student_management/transfers/services.py` runs no exit steps.** Its `complete_transfer` is a copy nothing calls. If it is ever routed, it must lock the student and call `exit_hooks.run_exit_handlers` for an outgoing transfer, as `student_management/services.py` does; otherwise a transferred student keeps an active library membership.
+  - **A graduate can be a borrower again.** Graduation suspends the membership but leaves `Student.status` `active`, so a librarian can set the member back to `active`, or create one, and lend to someone who has left. Closing this needs the students module to record that a student has graduated.
+  - **The audit `before` value can be stale.** For a loan action or a limits-only member `PATCH` it is read before the row lock, so two simultaneous changes can record the same old value. The record itself stays correct.
+
 - **Website & CMS, what PR A (the foundation) and the plan leave out** ([ADR-0038](decisions/0038-website-content-blocks-and-schema-validated-sections.md), plan `docs/superpowers/plans/2026-11-15-website-cms.md`). Each item is written here by the PR that skips it, and deleted by the one that ships it.
   - **The renderer's enquiry form still posts as a contact submission** (`subject="Admission enquiry"`). The admissions endpoint now exists (`POST /api/v1/public/admissions/enquiries`, admissions PR D); the renderer switches to it, with the Turnstile widget, in the admissions website PR (PR E).
   - **The admissions form limits are hand-copied between Python and TypeScript.** `packages/types/src/admissions-form.ts` repeats the caps in `apps/admissions/constants.py` (D12; `form_schema.py` only imports them), and nothing checks the two agree. A cross-language sync check was parked; the fix is to serialise the limits from the API (a typed serializer) so the renderer reads them instead of copying them.
@@ -1582,8 +1591,8 @@ period_id)` — a cell in a weekly grid whose times come from the period it
   response instead of acting on the second. Follow-up: include the resolved path
   or record id in the fingerprint, or in the `endpoint` string.
 - **Withdrawal is a single audited action**, not initiate/approve — no
-  `student_withdrawals` entity exists. Clearance checks (fees/library/
-  transport) always return "clear" since none of those modules exist yet.
+  `student_withdrawals` entity exists. The library registers a clearance
+  check (unreturned books); fees and transport have none yet, so neither blocks a withdrawal.
   `student-transfers`' `:cancel` action and the `incoming` transfer type's
   execution workflow are both undefined — documented gaps, not oversights.
 - **`core.jobs` and `core.tenancy.tasks.TenantAwareTask` now exist** (PR 4):
@@ -2028,12 +2037,11 @@ first_name, id) > (<previous chunk's last row>) ORDER BY last_name, first_name, 
   own small follow-up (a backend field plus a client "create anyway" affordance).
 
 - **`waive_clearance` has no UI control on `/students`' withdraw dialog.**
-  `clearance_blockers()` (`student_management`'s withdraw path) is hard-coded to return `[]`
-  until a fees/library/transport module exists, so a checkbox would always be a no-op today;
-  `withdrawStudent` (`students-dashboard-phase1` Task 3) always sends `waiveClearance: false`.
-  Not one of `docs/superpowers/plans/2026-09-30-students-dashboard-phase-1.md`'s Phases 2-4 —
-  genuinely blocked on `fees-finance`/`library`/`transport` (Tier 3/5+) shipping real blockers
-  first, not on anything in this plan's own Roadmap.
+  An unreturned library book now blocks a withdrawal, and the API accepts `waive_clearance` from
+  a caller holding `students.withdrawal.approve`, but `withdrawStudent`
+  (`students-dashboard-phase1` Task 3) always sends `waiveClearance: false`. Until the checkbox
+  exists, the book must be returned or marked lost first. It ships with the library dashboard
+  (PR G of `docs/superpowers/plans/2026-12-22-library.md`).
 
 - ~~**`/students`' directory filters stop at search/status/campus/house**~~ **Closed by students
   Phase 3.** `academic_session_id`/`class_id`/`section_id` are now live `Select`s in
@@ -2767,7 +2775,8 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
 - **An expense's receipt attachment has no screen.** `Expense.receipt_file` is on the wire, but
   the Expenses form takes no file: attaching one needs the generic `/files` upload wired into the
   form (and a download link on the row), as the student documents do. Expenses are recorded
-  without a receipt until then.
+  without a receipt until then. The server half of the link exists: `GET /expenses/{id}/receipt`
+  returns the download URL, for receipts another module attached too (ADR-0046).
 - **An approved budget is not editable from the dashboard.** The server allows it; the screen offers
   Edit only on a draft (ruling in the module doc §20), so a change to an approved figure has no
   path. A "revise" flow (a new draft that supersedes the approved one) would be the follow-up.
@@ -2914,7 +2923,6 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 
 ### Review follow-ups (PR #224, ADR-0051)
 
-- **Student leave decisions send no step level.** Student `:approve` and `:reject` use the same step engine (`attendance.services.decide_leave_step`), and the student chain escalates to level 2, so an approver with an out-of-date list can decide the next step. The server parameter (`expected_level`) is in place; the student serializers and the dashboard's student decision call should send `level` the way the staff ones do (ADR-0051). Revisit before student leave goes to a school with two-step escalation.
 - **Policy applicability options are one page of 100.** The leave-policy editor reads campuses, departments and designations with a single `MAX_PAGE_SIZE` page (`services/modules/dashboard/dashboard-service.ts`), so a stored id past the first 100 shows as "Not found (deleted, or not in the first 100)". Fetch every page, or switch these three lists to a searchable picker, when a school has more than 100 of any of them.
 
 ## transport
@@ -2927,7 +2935,8 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`), none of 
 - **Dated driver substitutions and the duty roster.** Allocation will change the standing driver only.
 - **Automatic credit when a ride stops after invoicing.** Invoice lines cannot be negative, so the reconciliation report will show the amount instead.
 - **Assignment `suspended` status, bulk assign by area, sibling grouping, printable route sheet and km-based service schedules.**
-- **Ending a ride automatically on an inter-campus transfer.**
+- **Ending a ride automatically on an inter-campus transfer.** Changing a route's campus does not check its riders either; both leave a rider whose campus the route no longer serves.
+- **Telling approvers about a new ride request.** They find it with `?status=pending`. Families hear only of an approval, not of a request or a rejection.
 - **Webhooks for the §10 events.** There is no event bus yet; notices carry them.
 - **A stale transport fee head in `/transport-settings`.** The head is checked when it is chosen. If finance deactivates or deletes it later, the settings still return its id. PR D must treat a stale head as unset when billing and refuse deleting a head that transport uses.
 - **`/transport-settings` checks the key, not its scope.** A manager whose role covers one campus can change the school-wide settings, as `/hr-settings` allows today. Revisit both together.
@@ -2937,3 +2946,25 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`), none of 
 - **"Today" in the dashboard is the UTC date.** Expiry badges and due filters use `todayIsoDate()`, while transport's API uses the school's local date (L158), so the two can differ by a day for some hours. Put the school's timezone on `TenantSummary` (`/auth/me`) and work the date out in one shared helper. Attendance, teacher allocations, fees and timetable still compare against the UTC date on the server: move each to `Tenant.local_date()` before its screens switch, or they would send a date the server reads as the future.
 - **The website gallery's move buttons lose the keyboard focus.** `gallery-item-tile.tsx` sets `disabled` on the button that made the move, so the browser drops focus. Use `aria-disabled` with a guard, as `transport/routes/route-stop-row.tsx` does.
 - **A disabled Edit on a record shared by every campus.** `/auth/me` does not expose a role's campuses, so a campus-scoped manager learns of the rule from the 403.
+
+## Inventory & assets
+
+- **Invoice OCR (`AI-INV-02`).** The AI gateway accepts text only. Reading a supplier invoice needs
+  a document-intake path that other modules can share, so it gets its own pull request.
+- **Emailing purchase orders to suppliers.** The PDF will be downloadable; the school sends it.
+- **Depreciation.** `asset_categories.depreciation_rate` is stored, but nothing computes or posts it.
+  The specification puts this in fees-finance phase 2.
+- **Stock expiry dates.** Quantities are tracked per item, not per batch, so there is no date to warn on.
+- **Turning a stock request into a purchase order.** The store keeper drafts the order by hand.
+- **Barcodes.** Asset labels will carry a QR code only.
+- **Printed handover and receipt slips.** The assignment and receipt records hold the same facts.
+- **More than one document per asset.** An asset will hold one photo.
+- **Outgoing webhooks for inventory events.** `inventory.stock.low`, `inventory.po.approved` and
+  `inventory.asset.assigned` will be sent as notifications only.
+- **The academic calendar in the reorder insight.** `AI-INV-01` will use movement history alone.
+- **Blocking a room's removal while assets are assigned to it.** Needs a check in the timetable
+  module, which owns room deletion.
+- **Moving HR's callers to the shared scope helper.** `scope_reaches_campus` in
+  `core/rbac/permissions.py` follows the rule in HR leave's `leave_requests/eligibility.py`. HR's
+  own copy moves over once both are on `main`.
+- **Removing the "Store - Admin" demo menu.** It goes when the inventory screens replace it.
