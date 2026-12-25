@@ -353,7 +353,7 @@ The first state that applies is shown:
 
 | State | Meaning |
 | ----- | ------- |
-| `no_fee_set` (a price is missing) | Shown before any other state. Neither the stop nor the route of a ride has a price today. The amounts leave a ride with no price out, so do not bill or refund by them until it is set |
+| `no_fee_set` (a price is missing) | Shown before any other state. Neither the stop nor the route of a ride has a price today. `expected_amount` and `unbilled_amount` leave that ride out, and `over_billed_amount` is null (blank in a file), because the missing price could account for the difference. Set the price before billing or refunding |
 | `over_billed` | More was invoiced than the riding comes to; `over_billed_amount` has the difference |
 | `no_fee_set` (no fee head) | An amount is unbilled and the school has no usable transport fee head |
 | `needs_bill_now` | An amount is unbilled and no later month's run will pick it up: the student left the session, the session is over, its last month is already invoiced for them, the month is invoiced and `billing_starts_on` is empty, or the month is not invoiced and a later one is (a run goes back only to months already invoiced) |

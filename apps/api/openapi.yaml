@@ -31727,7 +31727,8 @@ components:
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
           readOnly: true
-          description: What the month's rides come to, before discounts.
+          description: What the month's rides come to, before discounts. Leaves out
+            rides with no price.
         invoiced_amount:
           type: string
           format: decimal
@@ -31749,6 +31750,8 @@ components:
           format: decimal
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
           readOnly: true
+          nullable: true
+          description: 'Null: a ride has no price yet.'
       required:
       - admission_number
       - expected_amount

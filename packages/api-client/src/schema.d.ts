@@ -15709,7 +15709,7 @@ export interface components {
             readonly state: components["schemas"]["TransportReconciliationStateEnum"];
             /**
              * Format: decimal
-             * @description What the month's rides come to, before discounts.
+             * @description What the month's rides come to, before discounts. Leaves out rides with no price.
              */
             readonly expected_amount: string;
             /**
@@ -15721,8 +15721,11 @@ export interface components {
             readonly waived_amount: string;
             /** Format: decimal */
             readonly unbilled_amount: string;
-            /** Format: decimal */
-            readonly over_billed_amount: string;
+            /**
+             * Format: decimal
+             * @description Null: a ride has no price yet.
+             */
+            readonly over_billed_amount: string | null;
         };
         /**
          * @description * `billing-reconciliation` - billing-reconciliation
