@@ -21,22 +21,20 @@ const PHONE = { width: 360, height: 740 };
 /** No space to wrap at, and wider than the phone. */
 const UNBROKEN_ROUTE = "ModelTownExtensionViaMainBoulevardGulbergAndLibertyMarket";
 
+const REQUESTED_ROUTE = "Model Town Extension via Main Boulevard";
+const waitingChange = buildPortalRide({
+  id: PORTAL_IDS.rideRequest,
+  state: "pending",
+  replaces_current: true,
+  route_name: REQUESTED_ROUTE,
+  vehicle_registration_no: null,
+  driver_name: null,
+  monthly_fee: null,
+  start_date: "2026-12-01",
+});
+
 const ayeshaRides = buildPortalChild(AYESHA.student, {
-  transport: {
-    rides: [
-      buildPortalRide(),
-      buildPortalRide({
-        id: PORTAL_IDS.rideRequest,
-        state: "pending",
-        replaces_current: true,
-        route_name: "Model Town Extension via Main Boulevard",
-        vehicle_registration_no: null,
-        driver_name: null,
-        monthly_fee: null,
-        start_date: "2026-12-01",
-      }),
-    ],
-  },
+  transport: { rides: [buildPortalRide(), waitingChange] },
 });
 
 test.describe("a guardian's transport page", () => {
@@ -62,7 +60,7 @@ test.describe("a guardian's transport page", () => {
     await expect(ride).toContainText("Imran Butt");
     await expect(ride).toContainText("3,500.00");
 
-    const request = portalChildPage.ride("Model Town Extension via Main Boulevard");
+    const request = portalChildPage.ride(REQUESTED_ROUTE);
     await expect(request).toContainText("Waiting for approval");
     await expect(request).toContainText("Until it is approved, the current ride stays as it is.");
     await expect(request).toContainText("Not set. Ask the school office.");
@@ -121,7 +119,7 @@ test.describe("a guardian's transport page", () => {
   test.describe("on a phone", () => {
     test.use({ viewport: PHONE });
 
-    test("fits a long unbroken route name on the home card and the page at 360 px", async ({
+    test("fits a long unbroken route name and a waiting change at 360 px", async ({
       page,
       mockApi,
       portalPage,
@@ -129,7 +127,7 @@ test.describe("a guardian's transport page", () => {
       signedIn: _signedIn,
     }) => {
       const child = buildPortalChild(AYESHA.student, {
-        transport: { rides: [buildPortalRide({ route_name: UNBROKEN_ROUTE })] },
+        transport: { rides: [buildPortalRide({ route_name: UNBROKEN_ROUTE }), waitingChange] },
       });
       mockApi.use(portalModule(new PortalStore({ children: [child] })));
       await portalPage.goto();
@@ -140,10 +138,14 @@ test.describe("a guardian's transport page", () => {
       await tile.click();
 
       const ride = portalChildPage.ride(UNBROKEN_ROUTE);
+      const request = portalChildPage.ride(REQUESTED_ROUTE);
       await expect(ride).toBeVisible();
+      await expect(request).toContainText("Waiting for approval");
       expect(await portalPage.sidewaysOverflow()).toBeLessThanOrEqual(0);
-      const box = await ride.boundingBox();
-      expect(box?.width ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(PHONE.width);
+      for (const card of [ride, request]) {
+        const box = await card.boundingBox();
+        expect(box?.width ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(PHONE.width);
+      }
     });
   });
 });
