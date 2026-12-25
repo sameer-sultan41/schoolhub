@@ -40,7 +40,7 @@ async function checkMissing(auditId: string, marks: MissingCopyMarks): Promise<M
     const missingCount = counts.missing;
     if (unseen.size === 0) return { missingCount, outdated: [] };
 
-    const isMoved = before !== null && haveMoved(before, counts);
+    const isMoved: boolean = before !== null && haveMoved(before, counts);
     if (!isMoved && page >= (pagination?.total_pages ?? 1)) {
       const outdated = [...unseen].map(([copyId, { accessionNo }]) => ({ copyId, accessionNo }));
       return { missingCount, outdated };
