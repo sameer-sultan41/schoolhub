@@ -12,15 +12,13 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type PurchaseOrderItemType, type PurchaseOrderLineRecord } from "@/services";
-import {
-  ORDERABLE_STOCK_RESOURCE,
-  PURCHASE_ORDER_LINES_MAX,
-} from "@/services/modules/inventory/purchase-orders/purchase-orders-constant";
+import { PURCHASE_ORDER_LINES_MAX } from "@/services/modules/inventory/purchase-orders/purchase-orders-constant";
 import {
   emptyOrderLine,
   orderTotals,
 } from "@/services/modules/inventory/purchase-orders/purchase-orders-helper";
 import type { PurchaseOrderFormValues } from "@/services/modules/inventory/purchase-orders/purchase-orders.schema";
+import { ORDERABLE_STOCK_RESOURCE } from "@/services/modules/inventory/stock-items/stock-items-constant";
 import { INVENTORY_QUERY_MODULE } from "@/services/shared/inventory";
 import { OrderLineRow } from "./order-line-row";
 import { OrderTotals } from "./order-totals";
@@ -46,7 +44,7 @@ export function OrderLinesField({ form, lines, campusId, storedLines }: OrderLin
   const canReadStock = hasPermission(user, "inventory.stock-item.view");
   const stock = useQuery({
     queryKey: queryKeys.list(INVENTORY_QUERY_MODULE, ORDERABLE_STOCK_RESOURCE, { campusId }),
-    queryFn: () => Services.purchaseOrders.fetchOrderableStockItems(campusId),
+    queryFn: () => Services.stockItems.fetchOrderableStockItems(campusId),
     enabled: canReadStock && campusId !== "",
   });
   const stockOptions = useMemo(

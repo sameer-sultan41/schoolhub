@@ -122,23 +122,4 @@ describe("purchase-orders-service", () => {
     await expect(orders.downloadPurchaseOrder(ORDER_ID)).resolves.toBe(pdf);
     expect(mockDownloadBlob).toHaveBeenCalledWith(`/purchase-orders/${ORDER_ID}/pdf`);
   });
-
-  it("looks up only the active stock items of the order's campus", async () => {
-    const { fetchOrderableStockItems } = await service();
-
-    await expect(fetchOrderableStockItems("campus-1")).resolves.toEqual({
-      items: [],
-      isTruncated: false,
-    });
-
-    expect(mockGet).toHaveBeenCalledWith("/stock-items", {
-      query: {
-        page: 1,
-        page_size: 100,
-        ordering: "name",
-        campus_id: "campus-1",
-        status: "active",
-      },
-    });
-  });
 });

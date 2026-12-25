@@ -1,5 +1,6 @@
 import {
   createStockItem,
+  fetchOrderableStockItems,
   fetchStockItem,
   fetchStockItemPage,
   fetchStockPurchasePage,
@@ -10,6 +11,7 @@ import {
 
 export const StockItemsService = {
   fetchStockItemPage,
+  fetchOrderableStockItems,
   fetchStockItem,
   createStockItem,
   updateStockItem,

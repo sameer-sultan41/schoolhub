@@ -6,8 +6,6 @@ import type { PurchaseOrderStatus } from "./purchase-orders-type";
 export const PURCHASE_ORDERS_RESOURCE = "purchase-orders";
 export const PURCHASE_ORDER_MATCH_RESOURCE = "purchase-order-match";
 export const PURCHASE_RECEIPTS_RESOURCE = "purchase-receipts";
-/** The active stock items of a campus, as an order line's picker reads them. */
-export const ORDERABLE_STOCK_RESOURCE = "orderable-stock-items";
 
 /** Every status, keyed so the compiler checks the set against the generated enum. */
 const PURCHASE_ORDER_STATUS_SET: Record<PurchaseOrderStatus, true> = {

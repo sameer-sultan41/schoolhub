@@ -6,6 +6,8 @@ import type { StockItemStatus } from "./stock-items-type";
 export const STOCK_ITEMS_RESOURCE = "stock-items";
 export const STOCK_PURCHASES_RESOURCE = "stock-purchases";
 export const STOCK_TRANSFER_TARGETS_RESOURCE = "stock-transfer-targets";
+/** The active items of a campus, as a purchase order line's picker reads them. */
+export const ORDERABLE_STOCK_RESOURCE = "orderable-stock-items";
 
 /** Every status, keyed so the compiler checks the set against the generated enum. */
 const STOCK_ITEM_STATUS_SET: Record<StockItemStatus, true> = { active: true, inactive: true };

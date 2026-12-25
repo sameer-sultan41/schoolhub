@@ -102,8 +102,6 @@ export const inventoryEndpoints = {
     receive: (id: string) => `${purchaseOrders}/${id}:receive`,
     close: (id: string) => `${purchaseOrders}/${id}:close`,
     cancel: (id: string) => `${purchaseOrders}/${id}:cancel`,
-    /** The stock items an order's lines pick from. */
-    stockItems: "/stock-items",
   },
   purchaseInvoices: {
     list: purchaseInvoices,

@@ -15,9 +15,6 @@ export type PurchaseReceiptRecord = ApiSchemas["PurchaseReceipt"];
 export type PurchaseReceiveInput = ApiSchemas["PurchaseReceive"];
 export type PurchaseOrderMatch = ApiSchemas["OrderMatch"];
 
-/** What an order line needs of a stock item. */
-export type OrderableStockItem = Pick<ApiSchemas["StockItem"], "id" | "name" | "unit">;
-
 /** `GET /purchase-orders` filters (`PurchaseOrderFilterSet`). */
 export interface PurchaseOrderQuery extends InventoryListQuery {
   status?: PurchaseOrderStatus;

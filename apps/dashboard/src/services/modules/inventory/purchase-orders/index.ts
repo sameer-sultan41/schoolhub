@@ -4,7 +4,6 @@ import {
   closePurchaseOrder,
   createPurchaseOrder,
   downloadPurchaseOrder,
-  fetchOrderableStockItems,
   fetchPurchaseOrder,
   fetchPurchaseOrderMatch,
   fetchPurchaseOrderPage,
@@ -31,10 +30,8 @@ export const PurchaseOrdersService = {
   fetchReceiptPage,
   fetchPurchaseOrderMatch,
   downloadPurchaseOrder,
-  fetchOrderableStockItems,
 };
 export type {
-  OrderableStockItem,
   PurchaseOrderInput,
   PurchaseOrderItemType,
   PurchaseOrderLineInput,

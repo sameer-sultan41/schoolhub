@@ -17,6 +17,7 @@ import {
   receiptRecord,
   STOCK_ITEM_ID,
 } from "@/services/modules/inventory/purchase-orders/__tests__/purchase-orders-fixtures";
+import { stockItemRecord } from "@/services/modules/inventory/stock-items/__tests__/stock-items-fixtures";
 import { supplierRecord } from "@/services/modules/inventory/suppliers/__tests__/suppliers-fixtures";
 import { buildUser } from "@/test-utils";
 
@@ -73,10 +74,10 @@ export function stubOrderReads(permissions: PermissionKey[]) {
   services.purchaseOrders.fetchPurchaseOrder.mockResolvedValue(orderRecord());
   services.purchaseOrders.fetchReceiptPage.mockResolvedValue(onePage([receiptRecord()]));
   services.purchaseOrders.fetchPurchaseOrderMatch.mockResolvedValue(matchRecord());
-  services.purchaseOrders.fetchOrderableStockItems.mockResolvedValue({
+  services.stockItems.fetchOrderableStockItems.mockResolvedValue({
     items: [
-      { id: STOCK_ITEM_ID, name: "A4 paper", unit: "ream" },
-      { id: OTHER_STOCK_ITEM_ID, name: "Chalk", unit: "box" },
+      stockItemRecord({ id: STOCK_ITEM_ID, name: "A4 paper", unit: "ream" }),
+      stockItemRecord({ id: OTHER_STOCK_ITEM_ID, name: "Chalk", unit: "box" }),
     ],
     isTruncated: false,
   });

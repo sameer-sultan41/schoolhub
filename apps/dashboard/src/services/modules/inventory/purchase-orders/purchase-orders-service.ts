@@ -4,14 +4,9 @@ import type { Page } from "@schoolhub/types";
 import { apiClient } from "@/lib/auth";
 import { postApprovalDecision } from "@/services/approval-queue";
 import { endpoints } from "@/services/endpoints";
-import {
-  fetchWholeList,
-  toInventoryQueryParams,
-  type WholeList,
-} from "@/services/shared/inventory";
+import { toInventoryQueryParams } from "@/services/shared/inventory";
 import { toPurchaseOrderQueryParams } from "./purchase-orders-helper";
 import type {
-  OrderableStockItem,
   PurchaseOrderInput,
   PurchaseOrderListRecord,
   PurchaseOrderMatch,
@@ -131,14 +126,4 @@ export async function fetchPurchaseOrderMatch(id: string): Promise<PurchaseOrder
 
 export async function downloadPurchaseOrder(id: string): Promise<Blob> {
   return apiClient.downloadBlob(paths.pdf(id));
-}
-
-/** The active stock items of one campus, which its orders can name. */
-export async function fetchOrderableStockItems(
-  campusId: string,
-): Promise<WholeList<OrderableStockItem>> {
-  return fetchWholeList<OrderableStockItem>(apiClient, paths.stockItems, "name", {
-    campus_id: campusId,
-    status: "active",
-  });
 }

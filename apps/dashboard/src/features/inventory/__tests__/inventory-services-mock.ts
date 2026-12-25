@@ -47,6 +47,7 @@ export function inventoryServicesMock() {
       "updateStockItem",
       "setStockItemStatus",
       "fetchStockPurchasePage",
+      "fetchOrderableStockItems",
       "fetchTransferTargets",
     ],
     stockMovements: ["fetchStockMovementPage", "recordStockMovement", "transferStock"],
@@ -92,7 +93,6 @@ export function inventoryServicesMock() {
       "fetchReceiptPage",
       "fetchPurchaseOrderMatch",
       "downloadPurchaseOrder",
-      "fetchOrderableStockItems",
     ],
     purchaseInvoices: [
       "fetchInvoicePage",

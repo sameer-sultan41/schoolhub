@@ -94,7 +94,6 @@ export type {
   StockCountLine,
 } from "./modules/inventory/stock-audits";
 export type {
-  OrderableStockItem,
   PurchaseOrderInput,
   PurchaseOrderItemType,
   PurchaseOrderLineInput,

@@ -53,6 +53,7 @@ jest.mock("@/services", () =>
 );
 
 const orders = jest.mocked(Services.purchaseOrders);
+const stockItems = jest.mocked(Services.stockItems);
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -237,7 +238,7 @@ describe("writing an order", () => {
     expect(screen.getByText("Choose a campus to add its stock items.")).toBeInTheDocument();
     await pickSupplierAndCampus(user);
     await addPaper(user);
-    expect(orders.fetchOrderableStockItems).toHaveBeenCalledWith(CAMPUS_ID);
+    expect(stockItems.fetchOrderableStockItems).toHaveBeenCalledWith(CAMPUS_ID);
 
     await user.click(button("Add stock item"));
     await user.click(await lineOf(2, "stock item").findByRole("combobox", { name: "Stock item" }));
@@ -347,7 +348,7 @@ describe("editing a draft", () => {
         items: [supplierRecord({ id: "other", name: "Closed Co", status: "inactive" })],
         isTruncated: true,
       });
-      orders.fetchOrderableStockItems.mockResolvedValue({ items: [], isTruncated: true });
+      stockItems.fetchOrderableStockItems.mockResolvedValue({ items: [], isTruncated: true });
       jest
         .mocked(Services.assetCategories.fetchAssetCategories)
         .mockResolvedValue({ items: [], isTruncated: false });
@@ -371,7 +372,7 @@ describe("editing a draft", () => {
       await lineOf(1, "stock item").findByText("You do not have access to stock items."),
     ).toBeInTheDocument();
     expect(button("Add stock item")).toBeDisabled();
-    expect(orders.fetchOrderableStockItems).not.toHaveBeenCalled();
+    expect(stockItems.fetchOrderableStockItems).not.toHaveBeenCalled();
   });
 });
 
