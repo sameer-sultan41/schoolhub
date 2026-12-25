@@ -6,6 +6,8 @@ import datetime
 from unittest import mock
 
 from django.conf import settings
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from apps.staff_management.models import EmploymentStatus
 from apps.transport import reminders
@@ -25,6 +27,7 @@ from apps.transport.tests.factories import (
 from core.notifications.models import Notification
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
+from core.tenancy.models import TenantSettings
 
 EXPIRY = "transport.compliance-expiry"
 DUE = "transport.vehicle-maintenance-due"
@@ -226,6 +229,15 @@ class UncoveredRouteTests(ReminderTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.manager = self.holder(ROUTE_VIEW, ROUTE_UPDATE)
+        # Whatever day the tests run on is a school day.
+        self.calendar()
+
+    def calendar(self, *holidays: dict, working_days=range(7)) -> None:
+        academic = {"working_days": list(working_days), "holidays": list(holidays)}
+        with tenant_context(self.tenant.id):
+            TenantSettings.objects.update_or_create(
+                tenant=self.tenant, defaults={"academic": academic}
+            )
 
     def test_an_uncovered_route_is_told_once_a_day(self) -> None:
         self.ride()
@@ -256,6 +268,45 @@ class UncoveredRouteTests(ReminderTestCase):
         self.sweep()
 
         self.assertEqual(self.told(UNCOVERED), [self.manager.pk])
+
+    def test_nothing_is_uncovered_on_a_day_off(self) -> None:
+        self.ride()
+        today = self.today.isoformat()
+
+        self.calendar(working_days={*range(7)} - {self.today.weekday()})
+        self.assertEqual(self.sweep(), 0)
+        self.calendar({"name": "Founders Day", "start_date": today})
+        self.assertEqual(self.sweep(), 0)
+
+        self.calendar()
+        self.assertEqual(self.sweep(), 1)
+
+    def test_a_campus_holiday_silences_only_the_routes_of_that_campus(self) -> None:
+        with tenant_context(self.tenant.id):
+            open_campus = CampusFactory(tenant=self.tenant)
+        closed, running = self.route(campus=self.campus), self.route(campus=open_campus)
+        for route in (closed, running, self.line):
+            self.ride(route=route)
+        self.calendar({"start_date": self.today.isoformat(), "campus_id": str(self.campus.pk)})
+
+        self.sweep()
+
+        # `line` has no campus, so only a holiday of the whole school stops it.
+        self.assertCountEqual(
+            [notice.source_id for notice in self.notices(UNCOVERED)], [running.pk, self.line.pk]
+        )
+
+    def test_a_second_sweep_reads_no_more_for_more_routes(self) -> None:
+        self.ride()
+        self.sweep()
+        with CaptureQueriesContext(connection) as one:
+            self.assertEqual(self.sweep(), 0)
+        for _ in range(3):
+            self.ride(route=self.route())
+        self.assertEqual(self.sweep(), 3)
+
+        with self.assertNumQueries(len(one)):
+            self.assertEqual(self.sweep(), 0)
 
 
 class DailySweepTests(ReminderTestCase):
