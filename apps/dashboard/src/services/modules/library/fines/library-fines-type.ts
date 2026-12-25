@@ -1,14 +1,18 @@
 import type { ApiSchemas } from "@schoolhub/api-client";
+import type { LibraryListQuery } from "@/services/shared/library";
 
-/** The generated wire shapes (ADR-0017): staff read more fields than a family does. */
+/** A fine as either reader gets it (ADR-0017): a family sees fewer fields than staff do. */
 export type LibraryFineRecord = ApiSchemas["LibraryFineRead"];
+/** A fine as staff read it, with who set the amount and where its loan stands. */
+export type StaffLibraryFineRecord = ApiSchemas["LibraryFine"];
 export type LibraryFineStatus = ApiSchemas["LibraryFineStatusEnum"];
 export type LibraryFineType = ApiSchemas["LibraryFineTypeEnum"];
 
-export interface LibraryFinesQuery {
+export type LibraryFinesQuery = Omit<LibraryListQuery, "search"> & {
   studentId?: string;
+  memberId?: string;
+  fineType?: LibraryFineType;
   status?: LibraryFineStatus;
-  ordering?: string;
-  page?: number;
-  pageSize?: number;
-}
+};
+
+export type AssessFineInput = ApiSchemas["AssessFine"];

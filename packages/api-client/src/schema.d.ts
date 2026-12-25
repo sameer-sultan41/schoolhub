@@ -17218,6 +17218,7 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+            readonly loan_status: components["schemas"]["BookIssueStatusEnum"];
             /** Format: uuid */
             readonly assessed_by_id: string | null;
             /** Format: uuid */
@@ -26690,6 +26691,8 @@ export interface operations {
             query?: {
                 book_title_id?: string;
                 campus_id?: string;
+                /** @description A scanned code: an exact barcode, or else an exact accession number. */
+                code?: string;
                 /** @description Which field to use when ordering the results. */
                 ordering?: string;
                 /** @description A page number within the paginated result set. */
@@ -26853,6 +26856,7 @@ export interface operations {
     book_issues_list: {
         parameters: {
             query?: {
+                book_copy_id?: string;
                 book_title_id?: string;
                 due_before?: string;
                 member_id?: string;
@@ -33345,6 +33349,8 @@ export interface operations {
     library_members_list: {
         parameters: {
             query?: {
+                /** @description The exact member number, in any case. */
+                member_no?: string;
                 /**
                  * @description * `student` - Student
                  *     * `staff` - Staff

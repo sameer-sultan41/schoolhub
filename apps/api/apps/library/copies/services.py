@@ -9,10 +9,23 @@ from django.db import IntegrityError, transaction
 from apps.library.duplicates import duplicates_as_field_errors, violated_constraint
 from apps.library.models import COPY_ACCESSION_UNIQUE, BookCopy, BookTitle, CopyStatus
 from apps.library.numbering import next_accession_no
+from apps.library.serializers import collapse_whitespace
 from apps.library.titles.services import lock_title, recount_title
 from core.api.exceptions import DomainRuleViolation
 
 ISSUED_BY_LOAN = "A copy becomes issued only through a loan."
+
+
+def find_copy(code: str) -> BookCopy | None:
+    """The school's copy with this barcode, or else with this accession number.
+
+    Not limited to the caller's campuses: a filter on the lookup would let another copy's number
+    match instead, so the caller checks the scope of the copy it gets.
+    """
+    code = collapse_whitespace(code)
+    copies = BookCopy.objects.alive().select_related("book_title")
+    by_barcode = copies.filter(barcode__iexact=code).first()
+    return by_barcode or copies.filter(accession_no__iexact=code).first()
 
 
 def create_copy(*, book_title: BookTitle, accession_no: str | None = None, **fields) -> BookCopy:

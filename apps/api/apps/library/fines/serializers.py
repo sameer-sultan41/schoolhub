@@ -1,8 +1,16 @@
 from __future__ import annotations
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from apps.library.models import CHARGEABLE_FINE_TYPES, BookIssue, LibraryFine, ShownFineStatus
+from apps.library.circulation.serializers import shown_loan_status
+from apps.library.models import (
+    CHARGEABLE_FINE_TYPES,
+    BookIssue,
+    LibraryFine,
+    LoanStatus,
+    ShownFineStatus,
+)
 from apps.library.scoping import may_reach_campus
 from apps.library.serializers import _fk
 from apps.library.settings.services import MIN_LIMIT, MONEY_DIGITS, MONEY_PLACES
@@ -64,17 +72,23 @@ class PortalLibraryFineSerializer(serializers.ModelSerializer):
 class LibraryFineSerializer(PortalLibraryFineSerializer):
     """A fine as staff see it."""
 
+    loan_status = serializers.SerializerMethodField()
     assessed_by_id = serializers.UUIDField(read_only=True, allow_null=True)
     waived_by_id = serializers.UUIDField(read_only=True, allow_null=True)
 
     class Meta(PortalLibraryFineSerializer.Meta):
         fields = [
             *PortalLibraryFineSerializer.Meta.fields,
+            "loan_status",
             "assessed_by_id",
             "waived_by_id",
             "waived_reason",
         ]
         read_only_fields = fields
+
+    @extend_schema_field(serializers.ChoiceField(choices=LoanStatus.choices))
+    def get_loan_status(self, fine: LibraryFine) -> str:
+        return shown_loan_status(fine.book_issue, self.context)
 
 
 class AssessFineSerializer(serializers.Serializer):

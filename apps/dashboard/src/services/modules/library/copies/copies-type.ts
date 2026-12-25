@@ -11,6 +11,8 @@ export type ManualCopyStatus = Exclude<BookCopyStatus, "issued">;
 export type BookCopyQuery = LibraryListQuery & {
   bookTitleId?: string;
   status?: BookCopyStatus;
+  /** A scanned accession number or barcode, matched whole. */
+  code?: string;
 };
 
 type ReadOnlyCopyField = "id" | "title" | "campus_name" | "created_at" | "updated_at";

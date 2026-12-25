@@ -1,6 +1,25 @@
-import { fetchBookIssuePage } from "./book-issues-service";
+import {
+  fetchBookIssuePage,
+  fetchOpenLoan,
+  issueCopy,
+  markLoanLost,
+  renewLoan,
+  returnLoan,
+} from "./book-issues-service";
 
 export const BookIssuesService = {
   fetchBookIssuePage,
+  fetchOpenLoan,
+  issueCopy,
+  returnLoan,
+  renewLoan,
+  markLoanLost,
 };
-export type { BookIssueRecord, BookIssueStatus, BookIssuesQuery } from "./book-issues-type";
+export type {
+  BookIssueRecord,
+  BookIssuesQuery,
+  BookIssueStatus,
+  DueDateOverride,
+  IssueCopyInput,
+  ReturnCondition,
+} from "./book-issues-type";

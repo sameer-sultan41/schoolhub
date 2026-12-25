@@ -85,6 +85,7 @@ describe("Services", () => {
       "ledgerEntries",
       "libraryCatalogue",
       "libraryFines",
+      "libraryMembers",
       "librarySettings",
       "marks",
       "messageThreads",
@@ -134,6 +135,9 @@ describe("Services", () => {
     expect(typeof Services.bookCopies.fetchCopyPage).toBe("function");
     expect(typeof Services.bookTitles.fetchTitlePage).toBe("function");
     expect(typeof Services.librarySettings.updateSettings).toBe("function");
+    expect(typeof Services.libraryMembers.findMemberByNumber).toBe("function");
+    expect(typeof Services.bookIssues.issueCopy).toBe("function");
+    expect(typeof Services.libraryFines.postFine).toBe("function");
     expect(typeof Services.auth.logout).toBe("function");
     expect(typeof Services.auth.fetchCurrentUser).toBe("function");
     expect(typeof Services.auth.restoreSession).toBe("function");

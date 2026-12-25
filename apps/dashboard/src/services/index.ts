@@ -62,6 +62,7 @@ import { LibrarySettingsService } from "./modules/library/settings";
 import { BookTitlesService } from "./modules/library/titles";
 import { LibraryCatalogueService } from "./modules/library/portal-catalogue";
 import { LibraryFinesService } from "./modules/library/fines";
+import { LibraryMembersService } from "./modules/library/members";
 import { StaffLeaveRequestsService } from "./modules/staff-leave-requests";
 import { MarksService } from "./modules/marks";
 import { PeriodsService } from "./modules/periods";
@@ -198,6 +199,7 @@ export const Services = {
   results: ResultsService,
   bookIssues: BookIssuesService,
   libraryFines: LibraryFinesService,
+  libraryMembers: LibraryMembersService,
   libraryCatalogue: LibraryCatalogueService,
   websiteSettings: WebsiteSettingsService,
   themes: ThemesService,

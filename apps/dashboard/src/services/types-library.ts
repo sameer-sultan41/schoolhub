@@ -25,12 +25,29 @@ export type {
   LibrarySettingsInput,
   LibrarySettingsRecord,
 } from "./modules/library/settings";
-export type { BookIssueRecord, BookIssueStatus, BookIssuesQuery } from "./modules/library/issues";
 export type {
+  LibraryMemberInput,
+  LibraryMemberQuery,
+  LibraryMemberRecord,
+  LibraryMemberStatus,
+  LibraryMemberType,
+  LibraryMemberUpdateInput,
+} from "./modules/library/members";
+export type {
+  BookIssueRecord,
+  BookIssuesQuery,
+  BookIssueStatus,
+  DueDateOverride,
+  IssueCopyInput,
+  ReturnCondition,
+} from "./modules/library/issues";
+export type {
+  AssessFineInput,
   LibraryFineRecord,
   LibraryFinesQuery,
   LibraryFineStatus,
   LibraryFineType,
+  StaffLibraryFineRecord,
 } from "./modules/library/fines";
 export type {
   LibraryCatalogueQuery,

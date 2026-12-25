@@ -5,8 +5,10 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchAllNumberedPages } from "@/features/portal/fetch-all-pages";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type BookIssueRecord, type BookIssueStatus } from "@/services";
-import { BOOK_ISSUES_QUERY_MODULE } from "@/services/modules/library/issues/book-issues-constant";
-import { LIBRARY_FINES_QUERY_MODULE } from "@/services/modules/library/fines/library-fines-constant";
+import {
+  LIBRARY_QUERY_MODULE as BOOK_ISSUES_QUERY_MODULE,
+  LIBRARY_QUERY_MODULE as LIBRARY_FINES_QUERY_MODULE,
+} from "@/services/shared/library";
 
 const PAGE_SIZE = 100;
 

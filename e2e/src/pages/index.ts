@@ -48,6 +48,7 @@ export * from "./dashboard/hr/config.page";
 export * from "./dashboard/hr/reports.page";
 export * from "./dashboard/library/library.page";
 export * from "./dashboard/library/library-settings.page";
+export * from "./dashboard/library/library-circulation.page";
 export * from "./dashboard/website/website-content.page";
 export * from "./dashboard/login.page";
 export * from "./dashboard/platform/platform-console.page";

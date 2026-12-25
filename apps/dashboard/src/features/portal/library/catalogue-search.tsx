@@ -11,11 +11,9 @@ import { useDataGridUrlState } from "@/hooks/use-data-grid-url-state";
 import { usePageClamp } from "@/hooks/use-page-clamp";
 import { queryKeys } from "@/lib/query-client";
 import { Services } from "@/services";
-import {
-  LIBRARY_CATALOGUE_LIST_RESOURCE,
-  LIBRARY_CATALOGUE_QUERY_MODULE,
-  LIBRARY_CATALOGUE_SEARCH_MAX,
-} from "@/services/modules/library/portal-catalogue/library-catalogue-constant";
+import { LIBRARY_CATALOGUE_LIST_RESOURCE } from "@/services/modules/library/portal-catalogue/library-catalogue-constant";
+import { TITLE_TEXT_MAX as LIBRARY_CATALOGUE_SEARCH_MAX } from "@/services/modules/library/titles/titles-constant";
+import { LIBRARY_QUERY_MODULE as LIBRARY_CATALOGUE_QUERY_MODULE } from "@/services/shared/library";
 import { LibrarySection } from "./library-section";
 
 /** The search and its page are all this list keeps in the URL. */

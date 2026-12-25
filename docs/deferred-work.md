@@ -2059,13 +2059,6 @@ first_name, id) > (<previous chunk's last row>) ORDER BY last_name, first_name, 
   `docs/superpowers/plans/2026-09-30-students-dashboard-phase-1.md`'s Phases 2-4 Roadmap — its
   own small follow-up (a backend field plus a client "create anyway" affordance).
 
-- **`waive_clearance` has no UI control on `/students`' withdraw dialog.**
-  An unreturned library book or an unsettled library fine blocks a withdrawal, and the API accepts `waive_clearance` from
-  a caller holding `students.withdrawal.approve`, but `withdrawStudent`
-  (`students-dashboard-phase1` Task 3) always sends `waiveClearance: false`. Until the checkbox
-  exists, the book must be returned or marked lost, and its fines paid or waived, first. It ships with the library dashboard
-  (PR G of `docs/superpowers/plans/2026-12-22-library.md`).
-
 - ~~**`/students`' directory filters stop at search/status/campus/house**~~ **Closed by students
   Phase 3.** `academic_session_id`/`class_id`/`section_id` are now live `Select`s in
   `student-directory-filters.tsx`, showing every option regardless of status (a historical

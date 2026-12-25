@@ -134,9 +134,32 @@ class StudentLeavingTests(LeavingTestCase):
             "Cannot withdraw: 2 library books not returned: Atlas (ACC-1), Botany (ACC-2).",
             response.content.decode(),
         )
+        self.assertEqual(response.json()["error"]["meta"], {"reason": "clearance_blocked"})
         with tenant_context(self.tenant.id):
             self.assertEqual(Student.objects.get(pk=self.student.pk).status, StudentStatus.ACTIVE)
         self.assert_member_status(self.member, MemberStatus.ACTIVE)
+
+    def test_other_withdrawal_refusals_are_not_marked_as_clearance(self) -> None:
+        self.assertEqual(self.withdraw().status_code, 200)
+
+        response = self.withdraw()
+
+        self.assertEqual(response.status_code, 422, response.json())
+        self.assertNotIn("meta", response.json()["error"])
+
+    def test_a_principal_can_waive_clearance_and_a_school_admin_cannot(self) -> None:
+        self.lend(self.member, "Atlas", "ACC-1")
+
+        self.client = self.client_as("school_admin")
+        refused = self.withdraw(waive=True)
+        self.assertEqual(refused.status_code, 422, refused.json())
+        self.assertEqual(self.field_errors(refused), {"waive_clearance"})
+        with tenant_context(self.tenant.id):
+            self.assertEqual(Student.objects.get(pk=self.student.pk).status, StudentStatus.ACTIVE)
+
+        self.client = self.client_as("principal")
+        self.assertEqual(self.withdraw().status_code, 422)
+        self.assertEqual(self.withdraw(waive=True).status_code, 200)
 
     def test_blocker_names_a_few_books_and_counts_the_rest(self) -> None:
         for number in range(1, MAX_BOOKS_NAMED + 3):

@@ -47,6 +47,7 @@ import {
   HrSettingsPage,
   ImpersonationPage,
   LedgerPage,
+  LibraryCirculationPage,
   LibraryPage,
   LibrarySettingsPage,
   LoginPage,
@@ -141,6 +142,7 @@ export interface E2EFixtures {
   promotionsPage: PromotionsPage;
   enquiriesPage: EnquiriesPage;
   libraryPage: LibraryPage;
+  libraryCirculationPage: LibraryCirculationPage;
   librarySettingsPage: LibrarySettingsPage;
   leadsPage: LeadsPage;
   curriculumPage: CurriculumPage;
@@ -341,6 +343,10 @@ export const test = base.extend<E2EOptions & E2EFixtures, E2EWorkerFixtures>({
 
   libraryPage: async ({ page }, use) => {
     await use(new LibraryPage(page));
+  },
+
+  libraryCirculationPage: async ({ page }, use) => {
+    await use(new LibraryCirculationPage(page));
   },
 
   librarySettingsPage: async ({ page }, use) => {

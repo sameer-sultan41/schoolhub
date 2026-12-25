@@ -118,6 +118,10 @@ class CrossTenantCatalogueTests(LibraryAPITestCase):
         for path, query in filters.items():
             with self.subTest(path=path, query=query):
                 self.assertEqual(self.client.get(path, query).json()["data"], [])
+        for code in (self.copy.accession_no, self.copy.barcode):
+            with self.subTest(code=code):
+                rows = self.client.get("/api/v1/book-copies", {"code": code}).json()["data"]
+                self.assertEqual(rows, [])
 
     def test_asking_neither_sends_nor_finds_another_schools_catalogue(self) -> None:
         enable_feature(self.tenant, CATALOGUE_SEARCH_FEATURE)
@@ -291,7 +295,7 @@ class CrossTenantMemberTests(LibraryAPITestCase):
         )
 
     def test_list_detail_and_edit_reach_nothing(self) -> None:
-        for query in ({}, {"search": "FOREIGN"}):
+        for query in ({}, {"search": "FOREIGN"}, {"member_no": "FOREIGN-S"}):
             with self.subTest(query=query):
                 self.assertEqual(
                     self.client.get("/api/v1/library-members", query).json()["data"], []
@@ -352,6 +356,7 @@ class CrossTenantCirculationTests(LibraryAPITestCase):
             {"member_id": self.foreign_member.pk},
             {"student_id": self.foreign_member.student_id},
             {"book_title_id": self.foreign_title.pk},
+            {"book_copy_id": self.foreign_loan.book_copy_id},
         ):
             with self.subTest(query=query):
                 response = self.client.get("/api/v1/book-issues", query)

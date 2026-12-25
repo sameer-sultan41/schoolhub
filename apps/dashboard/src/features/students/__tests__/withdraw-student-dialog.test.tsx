@@ -4,17 +4,21 @@ import userEvent from "@testing-library/user-event";
 
 import { Services } from "@/services";
 import type { StudentRecord } from "@/services";
-import { renderWithProviders, setMatchesMobile } from "@/test-utils";
+import { mocked } from "@/test-fixtures/list-screen";
+import { USER_LOADED, UserLoaded } from "@/test-fixtures/user-loaded";
+import { buildUser, renderWithProviders, setMatchesMobile } from "@/test-utils";
 
 import { WithdrawStudentDialog } from "../withdraw-student-dialog";
 
-jest.mock("@/services", () => ({
-  Services: {
-    students: {
-      withdrawStudent: jest.fn(),
-    },
-  },
-}));
+jest.mock("@/services", () => {
+  const fixtures = jest.requireActual<{
+    servicesMock: (domains: Record<string, readonly string[]>) => unknown;
+  }>("@/test-fixtures/services-mock");
+  return fixtures.servicesMock({
+    auth: ["fetchCurrentUser"],
+    students: ["withdrawStudent"],
+  });
+});
 
 const mockWithdrawStudent = Services.students.withdrawStudent as jest.MockedFunction<
   typeof Services.students.withdrawStudent
@@ -65,6 +69,12 @@ async function fillReason(user: ReturnType<typeof userEvent.setup>) {
     target: { value: "2026-09-15" },
   });
 }
+
+beforeEach(() => {
+  mocked(Services.auth.fetchCurrentUser).mockResolvedValue(
+    buildUser(["students.student.withdraw"]),
+  );
+});
 
 describe("WithdrawStudentDialog", () => {
   beforeEach(() => {
@@ -165,6 +175,141 @@ describe("WithdrawStudentDialog", () => {
     });
 
     resolveWithdraw(studentRecord({ id: "s1", status: "withdrawn" }));
+  });
+});
+
+describe("WithdrawStudentDialog — clearance waiver", () => {
+  const WAIVER = "Waive the clearance check";
+  const BLOCKER = "Cannot withdraw: 1 library book not returned: Emma (ACC-000001).";
+
+  // As `withdraw_student` refuses it: the blockers in one `non_field` detail, the reason in `meta`.
+  const clearanceRefusal = () =>
+    new ApiError({
+      code: "domain_rule_violation",
+      status: 422,
+      url: "",
+      message: "Validation failed.",
+      details: [{ field: "non_field", issue: BLOCKER }],
+      meta: { reason: "clearance_blocked" },
+    });
+
+  function renderFor(...names: string[]) {
+    renderWithProviders(
+      <>
+        <WithdrawStudentDialog
+          open
+          onOpenChange={jest.fn()}
+          studentIds={names.map((name) => name.toLowerCase())}
+          studentNames={names}
+        />
+        <UserLoaded />
+      </>,
+    );
+    return userEvent.setup();
+  }
+
+  const signInApprover = () => {
+    mocked(Services.auth.fetchCurrentUser).mockResolvedValue(
+      buildUser(["students.student.withdraw", "students.withdrawal.approve"]),
+    );
+  };
+
+  beforeEach(() => {
+    mockWithdrawStudent.mockReset();
+  });
+
+  it("offers the waiver only after a clearance refusal, not ticked, and sends it under a new key", async () => {
+    signInApprover();
+    mockWithdrawStudent.mockRejectedValueOnce(clearanceRefusal());
+    const user = renderFor("Ali");
+    await screen.findByText(USER_LOADED);
+    expect(screen.queryByRole("checkbox", { name: WAIVER })).not.toBeInTheDocument();
+
+    await fillReason(user);
+    await user.click(screen.getByRole("button", { name: /^withdraw$/i }));
+
+    expect(await screen.findByText(BLOCKER, { exact: false })).toBeInTheDocument();
+    const waiver = await screen.findByRole("checkbox", { name: WAIVER });
+    expect(waiver).not.toBeChecked();
+
+    mockWithdrawStudent.mockResolvedValueOnce(studentRecord({ id: "ali" }));
+    await user.click(waiver);
+    await user.click(screen.getByRole("button", { name: /retry failed/i }));
+
+    await waitFor(() => {
+      expect(mockWithdrawStudent).toHaveBeenCalledTimes(2);
+    });
+    const [first, second] = mockWithdrawStudent.mock.calls;
+    expect(first?.[1]).toMatchObject({ waiveClearance: false });
+    expect(second?.[1]).toMatchObject({
+      waiveClearance: true,
+      reason: "Moved to another city",
+    });
+    expect(second?.[2]).not.toBe(first?.[2]);
+  });
+
+  it("sends the waiver only for the students refused for clearance", async () => {
+    signInApprover();
+    mockWithdrawStudent.mockImplementation((id) =>
+      Promise.reject(
+        id === "ali"
+          ? clearanceRefusal()
+          : new ApiError({
+              code: "domain_rule_violation",
+              status: 422,
+              url: "",
+              message: "Validation failed.",
+              details: [{ field: "non_field", issue: "Student is suspended, not active." }],
+            }),
+      ),
+    );
+    const user = renderFor("Ali", "Sara");
+    await fillReason(user);
+    await user.click(screen.getByRole("button", { name: /withdraw 2/i }));
+    await user.click(await screen.findByRole("checkbox", { name: WAIVER }));
+    await user.click(screen.getByRole("button", { name: /retry failed/i }));
+
+    await waitFor(() => {
+      expect(mockWithdrawStudent).toHaveBeenCalledTimes(4);
+    });
+    const retried = mockWithdrawStudent.mock.calls
+      .slice(2)
+      .map(([id, input]) => [id, input.waiveClearance]);
+    expect(retried).toEqual([
+      ["ali", true],
+      ["sara", false],
+    ]);
+  });
+
+  it("shows the blockers but no waiver to someone who may not approve one", async () => {
+    mockWithdrawStudent.mockRejectedValueOnce(clearanceRefusal());
+    const user = renderFor("Ali");
+    await screen.findByText(USER_LOADED);
+    await fillReason(user);
+    await user.click(screen.getByRole("button", { name: /^withdraw$/i }));
+
+    expect(await screen.findByText(BLOCKER, { exact: false })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: WAIVER })).not.toBeInTheDocument();
+  });
+
+  it("offers no waiver for another refusal", async () => {
+    signInApprover();
+    mockWithdrawStudent.mockRejectedValueOnce(
+      new ApiError({
+        code: "domain_rule_violation",
+        status: 422,
+        url: "",
+        message: "Validation failed.",
+        details: [{ field: "non_field", issue: "Student is suspended, not active." }],
+      }),
+    );
+    const user = renderFor("Ali");
+    await screen.findByText(USER_LOADED);
+    await fillReason(user);
+    await user.click(screen.getByRole("button", { name: /^withdraw$/i }));
+
+    expect(await screen.findByText(/suspended, not active/)).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: WAIVER })).not.toBeInTheDocument();
   });
 });
 
