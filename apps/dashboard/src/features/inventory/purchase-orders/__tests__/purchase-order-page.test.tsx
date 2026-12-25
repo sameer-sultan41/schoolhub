@@ -245,6 +245,26 @@ describe("the steps that need a yes", () => {
   });
 });
 
+describe("a step the server refused for the order's status", () => {
+  it.each([
+    ["Submit for approval", "Submit", orders.submitPurchaseOrder],
+    ["Cancel order", "Cancel order", orders.cancelPurchaseOrder],
+  ] as const)("%s shows the status the order has now", async (action, confirm, call) => {
+    const user = renderPage(orderRecord());
+    call.mockRejectedValue(refusal("status", "This order is pending approval."));
+    await user.click(await screen.findByRole("button", { name: action }));
+    orders.fetchPurchaseOrder.mockResolvedValue(pending);
+    const role = action === "Cancel order" ? "dialog" : "alertdialog";
+    const dialog = within(await screen.findByRole(role));
+    const reason = dialog.queryByRole("textbox");
+    if (reason) await user.type(reason, "Too dear");
+    await user.click(dialog.getByRole("button", { name: confirm }));
+
+    expect(await dialog.findByText("This order is pending approval.")).toBeInTheDocument();
+    expect(await screen.findByText("Waiting for approval")).toBeInTheDocument();
+  });
+});
+
 describe("the steps that ask why", () => {
   it.each([
     ["Reject", "Note", pending, orders.rejectPurchaseOrder],

@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
+import { isOutcomeUnknown } from "@/features/inventory/shared/is-outcome-unknown";
 import { useFreshForm } from "@/features/inventory/shared/use-fresh-form";
 import { useExpenseCategories } from "@/features/inventory/shared/use-expense-categories";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
@@ -96,6 +97,10 @@ export function OrderFormDialog({ onOpenChange, record, onSaved }: OrderFormDial
       onOpenChange(false);
       onSaved?.(saved);
     },
+    // The API has no idempotency key for a draft, so a second Save could write a second order.
+    describeError: (error) =>
+      !record && isOutcomeUnknown(error) ? t("purchaseOrders.form.outcomeUnknown") : undefined,
+    onError: invalidateInventory,
     fallbackMessage: tCommon("submitFailed"),
   });
 

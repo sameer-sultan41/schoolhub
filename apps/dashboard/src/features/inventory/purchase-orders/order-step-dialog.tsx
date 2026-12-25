@@ -50,6 +50,8 @@ export function OrderStepDialog({ step, order, onOpenChange }: OrderStepDialogPr
       toast.success(t(isAutoApproved ? "submit.doneApproved" : `${step}.done`, { number }));
       onOpenChange(false);
     },
+    // The step may have been taken, or refused for a status this page does not show yet.
+    onError: invalidateInventory,
     fallbackMessage: tCommon("submitFailed"),
   });
   const hasNoApprover = failure instanceof ApiError && "approval_tier" in failure.fieldErrors();
