@@ -79,7 +79,7 @@ export function OrderStepDialog({ step, order, onOpenChange }: OrderStepDialogPr
       confirmLabel={t(`${step}.submit`)}
       onConfirm={confirm}
       isPending={isPending}
-      confirmDisabled={isReading || isOver}
+      isConfirmDisabled={isReading || isOver}
       error={error ?? undefined}
     >
       {wasRefused && (
