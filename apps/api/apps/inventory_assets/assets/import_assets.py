@@ -39,6 +39,10 @@ PLAIN_COLUMNS = (
     "purchase_cost",
     "warranty_expiry",
 )
+COLUMNS = (*PLAIN_COLUMNS, "category", "campus_code")
+# PostgreSQL stores it in neither text nor jsonb, so no issue may repeat a cell that holds one.
+NUL = "\x00"
+UNREADABLE_CELL = "This cell holds a character that cannot be saved. Type the value again."
 # The columns a refusal names, where the serializer's or a rule's field is called otherwise.
 COLUMN_OF = {"asset_category_id": "category", "campus_id": "campus_code"}
 
@@ -81,6 +85,8 @@ class _Importer:
     user: User
     categories: CategoryLookup
     campus_ids: Mapping[str, uuid.UUID]
+    # Every tag the file gives, in upper case, whether or not its row is saved.
+    typed_tags: frozenset[str]
 
     def create(self, row: Row) -> Issues:
         """Create the row's asset, or say what is wrong with each column.
@@ -102,6 +108,7 @@ class _Importer:
                     tenant_id=self.tenant_id,
                     user=self.user,
                     permission=IMPORT_KEY,
+                    reserved_tags=self.typed_tags,
                 )
                 with refuse_duplicate_tag(message):
                     asset = serializer.save(
@@ -121,16 +128,20 @@ class _Importer:
         return {}
 
     def _read(self, row: Row) -> tuple[dict[str, Any], Issues]:
-        issues = {column: "Enter a value." for column in REQUIRED_COLUMNS if not _cell(row, column)}
+        cells = {column: _cell(row, column) for column in COLUMNS}
+        issues = {column: "Enter a value." for column in REQUIRED_COLUMNS if not cells[column]}
+        unreadable = [column for column, value in cells.items() if NUL in value]
+        issues |= dict.fromkeys(unreadable, UNREADABLE_CELL)
+        cells |= dict.fromkeys(unreadable, "")
         fields: dict[str, Any] = {
-            column: value for column in PLAIN_COLUMNS if (value := _cell(row, column))
+            column: value for column in PLAIN_COLUMNS if (value := cells[column])
         }
-        if category := _cell(row, "category"):
+        if category := cells["category"]:
             try:
                 fields["asset_category_id"] = self.categories.resolve(category)
             except ValueError as exc:
                 issues["category"] = str(exc)
-        if campus_code := _cell(row, "campus_code"):
+        if campus_code := cells["campus_code"]:
             if campus_id := self.campus_ids.get(campus_code):
                 fields["campus_id"] = campus_id
             else:
@@ -140,6 +151,11 @@ class _Importer:
 
 def _cell(row: Row, column: str) -> str:
     return row.get(column, "").strip()
+
+
+def _tag_key(row: Row) -> str:
+    """The row's tag as the unique constraint compares it."""
+    return _cell(row, "asset_tag").upper()
 
 
 def _rule_issues(exc: DomainRuleViolation) -> Issues:
@@ -156,7 +172,7 @@ def _split_repeated_tags(rows: Iterable[Row]) -> tuple[list[Row], list[Row]]:
     kept: list[Row] = []
     repeated: list[Row] = []
     for row in rows:
-        tag = _cell(row, "asset_tag").upper()
+        tag = _tag_key(row)
         if tag and tag in seen:
             repeated.append(row)
             continue
@@ -181,7 +197,7 @@ def import_rows(
     on_row: Callable[[int], None],
 ) -> dict[str, Any]:
     """Create an asset for each good row; the result lists what is wrong with the others."""
-    codes = {code for row in rows if (code := _cell(row, "campus_code"))}
+    codes = {code for row in rows if (code := _cell(row, "campus_code")) and NUL not in code}
     with tenant_atomic(tenant_id):
         user = User.objects.get(pk=actor_id)
         importer = _Importer(
@@ -189,13 +205,12 @@ def import_rows(
             user=user,
             categories=CategoryLookup(),
             campus_ids=_campus_ids(codes, tenant_id=tenant_id, user=user),
+            typed_tags=frozenset(tag for row in rows if (tag := _tag_key(row))),
         )
     kept, repeated = _split_repeated_tags(rows)
     refused = [
         (row, {"asset_tag": "An earlier row of this file has the same tag."}) for row in repeated
     ]
-    # Rows with a tag go first, so an allocated tag never takes one the file lists later.
-    kept.sort(key=lambda row: not _cell(row, "asset_tag"))
     for done, row in enumerate(kept, start=len(repeated) + 1):
         if issues := importer.create(row):
             refused.append((row, issues))

@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import uuid
 from decimal import Decimal
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from apps.inventory_assets.models import StockItem, StockItemStatus
 from apps.inventory_assets.stock_items.services import UNIT_ON_ORDER
-from apps.inventory_assets.tests.base import STOCK_ITEMS_URL, StockTestCase
+from apps.inventory_assets.tests.base import CAMPUSES_URL, STOCK_ITEMS_URL, StockTestCase
 from apps.inventory_assets.tests.factories import (
     UserFactory,
     asset_category,
@@ -19,7 +21,10 @@ from apps.inventory_assets.tests.factories import (
     grant,
     grant_default_role,
     purchase_order,
+    stock_adjustment,
+    stock_audit,
     stock_item,
+    stock_request,
 )
 from core.audit.models import AuditLog
 from core.rbac.models import RecordScope
@@ -300,6 +305,62 @@ class UpdateStockItemTests(StockItemTestCase):
                 self.assertEqual(self.stored(item).unit, "box" if allowed else "ream")
                 self.assertEqual(self.patch(item, name="Renamed").status_code, 200)
 
+    def assert_unit_edit(self, item: StockItem, refusal: str | None) -> None:
+        response = self.patch(item, unit="box")
+        if refusal is None:
+            self.assertEqual(response.status_code, 200, response.content)
+        else:
+            self.assert_says(response, unit=refusal)
+        self.assertEqual(self.stored(item).unit, "pcs" if refusal else "box")
+
+    def test_the_unit_is_fixed_while_the_item_is_on_an_open_request(self) -> None:
+        on_request = "The unit is fixed while the item is on an open stock request."
+        cases = {
+            "submitted": on_request,
+            "approved": on_request,
+            "partially_issued": on_request,
+            "rejected": None,
+            "issued": None,
+            "canceled": None,
+        }
+        for status, refusal in cases.items():
+            with self.subTest(status):
+                item = stock_item(self.tenant, campus=self.campus)
+                stock_request(self.tenant, lines=[(item, 4)], status=status)
+                self.assert_unit_edit(item, refusal)
+
+    def test_the_unit_is_fixed_while_an_adjustment_is_pending(self) -> None:
+        rejected = {
+            "status": "rejected",
+            "decided_by": uuid.uuid4(),
+            "decided_at": timezone.now(),
+            "decision_note": "No",
+        }
+        cases = (
+            ({}, "The unit is fixed while the item has a pending adjustment."),
+            (rejected, None),
+        )
+        for fields, refusal in cases:
+            with self.subTest(refusal=refusal):
+                item = stock_item(self.tenant, campus=self.campus)
+                stock_adjustment(self.tenant, stock_item=item, quantity_delta=10, **fields)
+                self.assert_unit_edit(item, refusal)
+
+    def test_the_unit_is_fixed_while_the_item_is_counted_on_an_open_audit(self) -> None:
+        counted = "The unit is fixed while the item is counted on an open stock audit."
+        cases = (
+            ("counting", 8, counted),
+            ("counting", 0, counted),
+            ("counting", None, None),
+            ("closed", 8, None),
+            ("canceled", 8, None),
+        )
+        for status, quantity, refusal in cases:
+            with self.subTest(status, quantity=quantity):
+                item = stock_item(self.tenant)
+                stock_audit(self.tenant, lines=[(item, quantity)], status=status)
+                self.assert_unit_edit(item, refusal)
+
     def test_an_edit_to_a_taken_sku_is_refused(self) -> None:
         stock_item(self.tenant, campus=self.campus, sku="TAKEN")
 
@@ -311,6 +372,18 @@ class UpdateStockItemTests(StockItemTestCase):
 
         with tenant_context(self.tenant.id):
             self.assertFalse(AuditLog.objects.filter(action="update").exists())
+
+
+class StockItemCampusTests(StockItemTestCase):
+    def test_a_campus_with_a_stock_item_cannot_be_deleted(self) -> None:
+        for status in StockItemStatus.values:
+            with self.subTest(status):
+                item = stock_item(self.tenant, status=status)
+                self.assert_campus_kept(item.campus, by="stock items")
+
+        gone = stock_item(self.tenant, deleted_at=timezone.now())
+        response = self.client.delete(f"{CAMPUSES_URL}/{gone.campus_id}")
+        self.assertEqual(response.status_code, 204, response.content)
 
 
 class StockItemListTests(StockItemTestCase):

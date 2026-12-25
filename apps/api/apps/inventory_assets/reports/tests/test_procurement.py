@@ -93,12 +93,25 @@ class ProcurementReportTests(ProcurementTestCase):
         self.assertEqual(
             body["meta"]["totals"],
             {
-                "ordered_value": "240.00",
+                # Without the draft, the approved and the canceled order.
+                "ordered_value": "113.00",
                 "received_value": "83.00",
                 "outstanding_value": "26.00",
                 "received_not_billed": "33.00",
             },
         )
+
+    def test_both_procurement_reports_total_the_same_ordered_value(self) -> None:
+        for price, status in enumerate(PurchaseOrderStatus, start=1):
+            self.order(1, str(price), status=status)
+
+        totals = {
+            kind: self.report(kind, **JUNE)["meta"]["totals"]["ordered_value"]
+            for kind in (PROCUREMENT, PROCUREMENT_SPEND)
+        }
+
+        self.assertEqual(totals[PROCUREMENT], totals[PROCUREMENT_SPEND])
+        self.assertNotEqual(totals[PROCUREMENT], "0.00")
 
     def test_lead_time_runs_from_ordered_to_first_receipt(self) -> None:
         ordered_on = datetime.date(2026, 6, 1)

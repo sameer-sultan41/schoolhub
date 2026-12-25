@@ -659,6 +659,7 @@ class StockCrossTenantTests(StockTestCase):
 
         def receive(row, line):
             body = {
+                "updated_at": self.order_version(row),
                 "received_on": str(self.tenant.local_date()),
                 "lines": [{"id": str(line.pk), "quantity": "1"}],
             }
