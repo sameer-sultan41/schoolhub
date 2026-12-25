@@ -30,7 +30,7 @@ This module runs everything on wheels: the vehicle fleet (registration, capacity
 
 ## 4. Permissions
 
-Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/auth-and-rbac.md). Module-specific action verb declared here: `assign`. `transport_staff` carries record scope `own` (own route/vehicle only).
+Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/auth-and-rbac.md). Module-specific action verb declared here: `assign`. `transport_staff` sees only the routes they run; the queryset narrows this, not a record scope (§20).
 
 | Permission key | Description | Default roles |
 | -------------- | ----------- | ------------- |
@@ -217,15 +217,17 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
   - Activation needs a licence that expires after today and a staff member who has not left. A lapsed active record can still be corrected or deactivated.
   - Campus scope follows the staff record's campus, and `staff_id` accepts only staff the caller may read (`staff.staff.view`).
   - A deleted staff record counts as having left. The licence number is redacted in the audit log.
-  - `drivers.services.unavailable_reasons` answers `inactive`, `staff_exited`, `license_expired` or `on_leave` for a date. Route allocation (PR B) will use it.
+  - `drivers.services.unavailable_reasons` answers `inactive`, `staff_exited`, `license_expired` or `on_leave` for a date. Route allocation (PR B) uses it.
 - **Alert stages.** `insurance_alert_stage`, `fitness_alert_stage` and `license_alert_stage` record the reminder already sent for the current date and clear when the date changes. The reminders arrive with the daily sweep (PR E).
 
 ### Built (PR B: routes)
 
-- **Who sees which route** (`transport/scope.py`). A holder of `transport.route.update` sees every route within that key's scope. Anyone else holding `transport.route.view` sees only the routes they drive or attend. This is narrowed in the queryset, because the `own` role scope is never assigned in production. Guardians and students have no route access; their assignment will carry the route and stop.
+- **Who sees which route** (`transport/scope.py`). A holder of `transport.route.update` sees every route within that key's scope. Anyone else holding `transport.route.view` sees only the routes they drive or attend, while their driver record is active. This is narrowed in the queryset, because the `own` role scope is never assigned in production. Guardians and students have no route access; their assignment will carry the route and stop.
+- **`school_admin` and `school_owner`** get route access in PR E, together with `transport.report.view`. Until that key exists they would see an empty list.
+- **Writes lock the route first** and check its campus again on the locked row, so a route moved to another campus meanwhile is a 404. `:allocate` then locks the vehicle and the crew.
 - **Shared routes.** A route with no campus is visible to campus-scoped roles, which cannot change it, its stops or its crew (403).
 - **Stops** are added at the end and moved with `:reorder-stops`, which takes every stop of the route exactly once.
-  - Times out of order come back as `warnings` on the stop (`pickup_out_of_order`, `drop_out_of_order`) and never block a save. Drop times may run in the same order as the pickups or in reverse.
+  - Times out of order come back as `warnings` on the stop (`pickup_out_of_order`, `drop_out_of_order`) and never block a save. Drop times may run in the same order as the pickups or in reverse; the direction with fewer breaks is assumed.
 - **Fees** (`default_fee_amount`, a stop's `fee_amount`) are per month. The stop's amount wins.
 - **`:allocate`** sets the vehicle, driver and attendant. A null clears a slot, and one left out stays as it is.
   - Only a slot that changes is checked: the vehicle must be active, the driver must have the `driver` role, and both people must be available today.

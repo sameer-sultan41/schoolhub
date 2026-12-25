@@ -5,14 +5,17 @@ from __future__ import annotations
 import datetime
 from decimal import Decimal
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 
 from apps.attendance.models import LeaveRequest, LeaveStatus, RequesterType
 from apps.hr_leave.tests.factories import LeaveTypeFactory
-from apps.transport.models import DriverStatus, Route, RouteStatus, VehicleStatus
-from apps.transport.routes.allocation import uncovered_reasons
+from apps.transport.models import DriverStatus, Route, RouteStatus, TransportRole, VehicleStatus
+from apps.transport.routes.allocation import allocate_route, uncovered_reasons
 from apps.transport.tests.factories import CampusFactory, TenantFactory, VehicleFactory, grant
-from apps.transport.tests.route_base import ALL_KEYS, ROUTES, RouteTestCase
+from apps.transport.tests.route_base import ALL_KEYS, ROUTES, RouteTestCase, locked_tables
+from core.api.exceptions import DomainRuleViolation
 from core.audit.models import AuditLog
 from core.rbac.models import RecordScope
 from core.tenancy.context import tenant_context
@@ -137,6 +140,44 @@ class AllocateTests(AllocationTestCase):
         self.assertEqual(self.field_errors(response), {"vehicle_id"})
 
 
+class AllocationLockTests(AllocationTestCase):
+    """What changed between the caller's read and the lock decides (L52)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow(*ALL_KEYS)
+
+    def allocate_stale(self, field: str, row, **changes) -> None:
+        route = self.route()
+        with tenant_context(self.tenant.id):
+            type(row).objects.filter(pk=row.pk).update(**changes)
+            with self.assertRaises(DomainRuleViolation) as refused:
+                allocate_route(
+                    route=route,
+                    changes={field: row},
+                    actor_id=self.user.pk,
+                    today=self.today,
+                )
+        self.assertIn(f"{field}_id", refused.exception.detail)
+
+    def test_a_row_changed_since_it_was_read_is_refused(self) -> None:
+        self.allocate_stale("vehicle", self.vehicle(), status=VehicleStatus.RETIRED)
+        self.allocate_stale("driver", self.driver(), status=DriverStatus.INACTIVE)
+        self.allocate_stale("driver", self.driver(), transport_role=TransportRole.ATTENDANT)
+        self.allocate_stale("attendant", self.attendant(), status=DriverStatus.INACTIVE)
+
+    def test_allocate_locks_the_route_then_the_vehicle_then_the_crew(self) -> None:
+        route = self.route()
+
+        with CaptureQueriesContext(connection) as captured:
+            response = self.allocate(
+                route, vehicle=self.vehicle(), driver=self.driver(), attendant=self.attendant()
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.json())
+        self.assertEqual(locked_tables(captured), ["routes", "vehicles", "drivers"])
+
+
 class AllocationReachTests(AllocationTestCase):
     def test_out_of_scope_vehicle_id_in_allocate_is_refused(self) -> None:
         with tenant_context(self.tenant.id):
@@ -183,6 +224,7 @@ class UncoveredReasonsTests(AllocationTestCase):
                 {**good, "driver": self.driver(license_expiry=self.today - DAY)},
                 ["driver_license_expired"],
             ),
+            ({**good, "driver": self.attendant()}, ["driver_wrong_role"]),
             ({**good, "driver": away}, ["driver_on_leave"]),
             ({"status": RouteStatus.INACTIVE}, []),
         ]

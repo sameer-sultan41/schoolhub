@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
-from django.db import IntegrityError, transaction
+from unittest import mock
+
+from django.db import IntegrityError, connection, transaction
+from django.test.utils import CaptureQueriesContext
 from rest_framework import status
 
-from apps.transport.models import Route, RouteStop
+from apps.transport.models import DriverStatus, Route, RouteStop
+from apps.transport.route_stops.services import lock_route
 from apps.transport.tests.factories import (
     CampusFactory,
     TenantFactory,
@@ -20,6 +24,7 @@ from apps.transport.tests.route_base import (
     ROUTES,
     UPDATE,
     RouteTestCase,
+    locked_tables,
 )
 from core.audit.models import AuditLog
 from core.rbac.models import RecordScope
@@ -164,6 +169,65 @@ class RouteScopeTests(RouteTestCase):
         ):
             with self.subTest(path=response.request["PATH_INFO"]):
                 self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_a_deactivated_driver_loses_sight_of_the_route(self) -> None:
+        grant(self.driver_user, "transport.route.view")
+        self.route(driver=self.driver(user=self.driver_user, status=DriverStatus.INACTIVE))
+        authenticate(self.client, self.driver_user)
+
+        self.assertEqual(self.listed(), [])
+
+    def test_a_route_moved_out_of_reach_meanwhile_is_404(self) -> None:
+        with tenant_context(self.tenant.id):
+            elsewhere = CampusFactory(tenant=self.tenant)
+        grant(self.user, *ALL_KEYS, scope=RecordScope.CAMPUS, scope_ref=self.campus.pk)
+        moved = self.route(campus=self.campus)
+        stop = self.stop(moved)
+        url = f"{ROUTES}/{moved.pk}"
+        writes = [
+            ("patch", url, {"code": "X"}),
+            ("delete", url, None),
+            ("post", f"{url}:allocate", {"vehicle_id": None}),
+            ("post", f"{url}:reorder-stops", {"stop_ids": [str(stop.pk)]}),
+            ("post", f"{url}/route-stops", {"name": "New"}),
+            ("patch", f"{url}/route-stops/{stop.pk}", {"name": "New"}),
+            ("delete", f"{url}/route-stops/{stop.pk}", None),
+        ]
+
+        def then_moved(route_id, assert_reach):
+            Route.objects.filter(pk=route_id).update(campus=elsewhere)
+            return lock_route(route_id, assert_reach)
+
+        for method, path, body in writes:
+            with (
+                self.subTest(method=method, path=path),
+                mock.patch("apps.transport.routes.viewset.lock_route", then_moved),
+                mock.patch("apps.transport.route_stops.services.lock_route", then_moved),
+            ):
+                with tenant_context(self.tenant.id):
+                    Route.objects.filter(pk=moved.pk).update(campus=self.campus)
+                response = getattr(self.client, method)(path, body, format="json")
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_every_write_locks_the_route_first(self) -> None:
+        self.allow(*ALL_KEYS)
+        route = self.route()
+        stop = self.stop(route)
+        url = f"{ROUTES}/{route.pk}"
+        writes = [
+            ("patch", url, {"code": "X"}),
+            ("post", f"{url}/route-stops", {"name": "New"}),
+            ("patch", f"{url}/route-stops/{stop.pk}", {"name": "Renamed"}),
+            ("delete", f"{url}/route-stops/{stop.pk}", None),
+            ("delete", url, None),
+        ]
+
+        for method, path, body in writes:
+            with self.subTest(method=method, path=path):
+                with CaptureQueriesContext(connection) as captured:
+                    response = getattr(self.client, method)(path, body, format="json")
+                self.assertIn(response.status_code, (200, 201, 204))
+                self.assertEqual(locked_tables(captured)[:1], ["routes"])
 
     def test_portal_users_get_no_routes(self) -> None:
         grant(self.user, *ALL_KEYS, is_restricted_principal=True)

@@ -19458,24 +19458,12 @@ paths:
         ``required_permission`` unless ``scope_read_permission`` names another, and
         ``scope_read_exempt_actions`` lists any action with no read requirement.
       parameters:
-      - name: ordering
-        required: false
-        in: query
-        description: Which field to use when ordering the results.
-        schema:
-          type: string
       - in: path
         name: route_pk
         schema:
           type: string
           format: uuid
         required: true
-      - name: search
-        required: false
-        in: query
-        description: A search term.
-        schema:
-          type: string
       tags:
       - routes
       security:
@@ -19787,24 +19775,12 @@ paths:
         ``scope_read_exempt_actions`` lists any action with no read requirement.
       summary: Put a route's stops in a new order
       parameters:
-      - name: ordering
-        required: false
-        in: query
-        description: Which field to use when ordering the results.
-        schema:
-          type: string
       - in: path
         name: route_pk
         schema:
           type: string
           format: uuid
         required: true
-      - name: search
-        required: false
-        in: query
-        description: A search term.
-        schema:
-          type: string
       tags:
       - routes
       requestBody:
@@ -45258,6 +45234,7 @@ components:
       - vehicle_in_maintenance
       - vehicle_retired
       - no_driver
+      - driver_wrong_role
       - driver_inactive
       - driver_staff_exited
       - driver_license_expired
@@ -45268,6 +45245,7 @@ components:
         * `vehicle_in_maintenance` - Vehicle in maintenance
         * `vehicle_retired` - Vehicle retired
         * `no_driver` - No driver
+        * `driver_wrong_role` - Not registered as a driver
         * `driver_inactive` - Driver inactive
         * `driver_staff_exited` - Driver has left
         * `driver_license_expired` - Driver's licence expired

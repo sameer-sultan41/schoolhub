@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from apps.transport.models import Driver, Route, RouteStop, TransportRole, Vehicle
 from apps.transport.tests.base import TransportAPITestCase
 from apps.transport.tests.factories import (
@@ -22,6 +24,15 @@ DELETE = "transport.route.delete"
 VEHICLE_VIEW = "transport.vehicle.view"
 DRIVER_VIEW = "transport.driver.view"
 ALL_KEYS = (VIEW, CREATE, UPDATE, DELETE, VEHICLE_VIEW, DRIVER_VIEW)
+
+
+def locked_tables(captured) -> list[str]:
+    """The tables whose rows a request locked, in the order it locked them."""
+    return [
+        re.search(r'FROM "(\w+)"', query["sql"])[1]
+        for query in captured.captured_queries
+        if "FOR UPDATE" in query["sql"]
+    ]
 
 
 class RouteTestCase(TransportAPITestCase):

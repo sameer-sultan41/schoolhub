@@ -7,13 +7,14 @@ The `own` role scope is never assigned in production, so a driver's role arrives
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from django.db.models import Q
 from django.http import Http404
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
-from apps.transport.models import Driver, Route, Vehicle
+from apps.transport.models import Driver, DriverStatus, Route, Vehicle
 from core.rbac.permissions import RbacUser, ScopeKwargs, assert_campus_in_reach, scope_queryset
 
 if TYPE_CHECKING:
@@ -36,11 +37,17 @@ DRIVER_SCOPE: ScopeKwargs = {
     "campus_allows_null": False,
 }
 
+#: Raises when the caller may not write a row on this campus (None: a shared row).
+type CampusCheck = Callable[[uuid.UUID | None], None]
+
 SHARED_ROW = "Only a role covering every campus can change a record shared by all campuses."
 
 
 def narrow_routes(queryset: QuerySet[Route], user: RbacUser) -> QuerySet[Route]:
-    """What a route manager reaches under that key, plus the routes the caller runs."""
+    """What a route manager reaches under that key, plus the routes the caller runs.
+
+    A deactivated driver or attendant no longer sees the route they are still allocated to.
+    """
     if user is None or user.pk is None:
         # Filtering on a null user id would match crew who have no login.
         return queryset.none()
@@ -49,8 +56,8 @@ def narrow_routes(queryset: QuerySet[Route], user: RbacUser) -> QuerySet[Route]:
     )
     return queryset.filter(
         Q(pk__in=managed.values("pk"))
-        | Q(driver__staff__user_id=user.pk)
-        | Q(attendant__staff__user_id=user.pk)
+        | Q(driver__status=DriverStatus.ACTIVE, driver__staff__user_id=user.pk)
+        | Q(attendant__status=DriverStatus.ACTIVE, attendant__staff__user_id=user.pk)
     )
 
 

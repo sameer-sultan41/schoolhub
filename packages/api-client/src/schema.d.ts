@@ -21558,13 +21558,14 @@ export interface components {
          *     * `vehicle_in_maintenance` - Vehicle in maintenance
          *     * `vehicle_retired` - Vehicle retired
          *     * `no_driver` - No driver
+         *     * `driver_wrong_role` - Not registered as a driver
          *     * `driver_inactive` - Driver inactive
          *     * `driver_staff_exited` - Driver has left
          *     * `driver_license_expired` - Driver's licence expired
          *     * `driver_on_leave` - Driver on leave
          * @enum {string}
          */
-        RouteUncoveredReasonEnum: "no_vehicle" | "vehicle_in_maintenance" | "vehicle_retired" | "no_driver" | "driver_inactive" | "driver_staff_exited" | "driver_license_expired" | "driver_on_leave";
+        RouteUncoveredReasonEnum: "no_vehicle" | "vehicle_in_maintenance" | "vehicle_retired" | "no_driver" | "driver_wrong_role" | "driver_inactive" | "driver_staff_exited" | "driver_license_expired" | "driver_on_leave";
         /**
          * @description `PUT /payment-gateway-accounts/current`. Credentials are write-only.
          *
@@ -37326,12 +37327,7 @@ export interface operations {
     };
     routes_route_stops_list: {
         parameters: {
-            query?: {
-                /** @description Which field to use when ordering the results. */
-                ordering?: string;
-                /** @description A search term. */
-                search?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 route_pk: string;
@@ -37450,12 +37446,7 @@ export interface operations {
     };
     "routes_:reorder_stops_create": {
         parameters: {
-            query?: {
-                /** @description Which field to use when ordering the results. */
-                ordering?: string;
-                /** @description A search term. */
-                search?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 route_pk: string;

@@ -10,6 +10,7 @@ from rest_framework import viewsets
 from rest_framework.response import Response
 
 from apps.transport.models import Route
+from apps.transport.route_stops.services import lock_route
 from apps.transport.routes import services
 from apps.transport.routes.allocation import allocate_route, uncovered_reasons
 from apps.transport.routes.filters import RouteFilterSet
@@ -69,6 +70,9 @@ class RouteViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     def _assert_row_in_reach(self, campus_id) -> None:
         assert_row_in_reach(self.request.user, self.required_permission_map[self.action], campus_id)
 
+    def _locked(self, route: Route) -> Route:
+        return lock_route(route.pk, self._assert_row_in_reach)
+
     def _assert_campus_in_reach(self, campus) -> None:
         key = self.required_permission_map[self.action]
         campus_id = campus.pk if campus else None
@@ -93,31 +97,25 @@ class RouteViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         return Response({"data": after}, status=201)
 
     def partial_update(self, request: Request, *args, **kwargs) -> Response:
-        route = self.get_object()
+        route = self._locked(self.get_object())
         body = self.get_serializer(route, data=request.data, partial=True)
         body.is_valid(raise_exception=True)
-        # The campus it moves to; the service checks the one it is on.
+        # The campus it moves to; the lock checked the one it is on.
         if "campus" in body.validated_data:
             self._assert_campus_in_reach(body.validated_data["campus"])
-        before = self._bodies([route])[0]
+        before = self._body(route)
         route = services.update_route(
-            route=route,
-            data=body.validated_data,
-            actor_id=request.user.pk,
-            assert_reach=self._assert_row_in_reach,
+            route=route, data=body.validated_data, actor_id=request.user.pk
         )
         after = self._body(route)
         record_audit(request, "update", route, before=before, after=after)
         return Response({"data": after})
 
     def perform_destroy(self, instance: Route) -> None:
-        before = self._bodies([instance])[0]
-        services.delete_route(
-            route=instance,
-            actor_id=self.request.user.pk,
-            assert_reach=self._assert_row_in_reach,
-        )
-        record_audit(self.request, "delete", instance, before=before)
+        route = self._locked(instance)
+        before = self._body(route)
+        services.delete_route(route=route, actor_id=self.request.user.pk)
+        record_audit(self.request, "delete", route, before=before)
 
     @extend_schema(
         summary="Set a route's vehicle, driver and attendant",
@@ -125,11 +123,10 @@ class RouteViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
         responses={200: RouteSerializer},
     )
     def allocate(self, request: Request, pk=None) -> Response:
-        route = self.get_object()
-        self._assert_row_in_reach(route.campus_id)
+        route = self._locked(self.get_object())
         body = AllocateRouteSerializer(data=request.data, context=self.get_serializer_context())
         body.is_valid(raise_exception=True)
-        before = self._bodies([route])[0]
+        before = self._body(route)
         route = allocate_route(
             route=route,
             changes=body.validated_data,

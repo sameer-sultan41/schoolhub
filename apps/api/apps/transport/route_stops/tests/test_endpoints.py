@@ -95,6 +95,14 @@ class RouteStopTests(RouteTestCase):
         self.assertEqual(self.names(), ["One", "Three"])
         self.assertEqual(self.reorder(one.pk).status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
 
+    def test_the_list_offers_no_search_or_sort(self) -> None:
+        self.stop(self.line, name="One")
+        self.stop(self.line, name="Two")
+
+        listed = self.client.get(self.url, {"search": "One", "ordering": "-sequence"})
+
+        self.assertEqual([stop["name"] for stop in listed.json()["data"]], ["One", "Two"])
+
     def test_unordered_times_save_with_warning(self) -> None:
         self.add("One", pickup_time="07:30")
 
@@ -134,3 +142,6 @@ class StopTimeWarningTests(SimpleTestCase):
         self.assertEqual(self.warnings(13, 14, 15), [[], [], []])
         self.assertEqual(self.warnings(15, None, 14, 13), [[], [], [], []])
         self.assertEqual(self.warnings(13, 15, 14), [[], [], ["drop_out_of_order"]])
+
+    def test_a_mostly_reversed_run_is_judged_in_reverse(self) -> None:
+        self.assertEqual(self.warnings(17, 14, 15, 13), [[], ["drop_out_of_order"], [], []])

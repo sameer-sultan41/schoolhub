@@ -12,6 +12,7 @@ from django.http import Http404
 from django.utils import timezone
 
 from apps.transport.models import Route, RouteStop
+from apps.transport.scope import CampusCheck
 from core.api.exceptions import DomainRuleViolation
 
 WRONG_STOP_LIST = "List every stop of this route exactly once."
@@ -33,13 +34,12 @@ def _out_of_order(times: Sequence[tuple[uuid.UUID, datetime.time | None]]) -> se
 def stop_time_warnings(stops: Sequence[RouteStop]) -> dict[uuid.UUID, list[StopWarning]]:
     """Per stop, for one route's stops in sequence order.
 
-    The afternoon run may drop in the same order or in reverse, so drop times that only ever
-    go backwards are in order too.
+    The afternoon run may drop in the same order or in reverse. The direction with fewer
+    breaks is taken as the intended one.
     """
     pickups = _out_of_order([(stop.pk, stop.pickup_time) for stop in stops])
-    drops = _out_of_order([(stop.pk, stop.drop_time) for stop in stops])
-    if not _out_of_order([(stop.pk, stop.drop_time) for stop in reversed(stops)]):
-        drops = set()
+    drop_times = [(stop.pk, stop.drop_time) for stop in stops]
+    drops = min(_out_of_order(drop_times), _out_of_order(drop_times[::-1]), key=len)
     return {
         stop.pk: [
             *([StopWarning.PICKUP_OUT_OF_ORDER] if stop.pk in pickups else []),
@@ -49,11 +49,16 @@ def stop_time_warnings(stops: Sequence[RouteStop]) -> dict[uuid.UUID, list[StopW
     }
 
 
-def lock_route(route_id: uuid.UUID) -> Route:
-    """The route row, which every change to its stops, crew or riders is serialised on."""
+def lock_route(route_id: uuid.UUID, assert_reach: CampusCheck) -> Route:
+    """The live route under a lock, checked on the campus it is on now.
+
+    Every change to a route, its stops, crew or riders takes this lock first. The services
+    below expect the route it returns.
+    """
     route = Route.objects.select_for_update().alive().filter(pk=route_id).first()
     if route is None:
         raise Http404("No such route.")
+    assert_reach(route.campus_id)
     return route
 
 
@@ -61,10 +66,8 @@ def live_stops(route_id: uuid.UUID) -> list[RouteStop]:
     return list(RouteStop.objects.alive().filter(route_id=route_id).order_by("sequence"))
 
 
-@transaction.atomic
 def add_stop(*, route: Route, data: dict, actor_id: uuid.UUID) -> RouteStop:
     """Append a stop; `:reorder-stops` moves it."""
-    lock_route(route.pk)
     last = RouteStop.objects.alive().filter(route=route).aggregate(last=models.Max("sequence"))
     return RouteStop.objects.create(
         **data,
@@ -76,17 +79,7 @@ def add_stop(*, route: Route, data: dict, actor_id: uuid.UUID) -> RouteStop:
     )
 
 
-def _lock_stop(stop: RouteStop) -> RouteStop:
-    lock_route(stop.route_id)
-    locked = RouteStop.objects.alive().filter(pk=stop.pk).first()
-    if locked is None:
-        raise Http404("No such stop.")
-    return locked
-
-
-@transaction.atomic
 def update_stop(*, stop: RouteStop, data: dict, actor_id: uuid.UUID) -> RouteStop:
-    stop = _lock_stop(stop)
     for field, value in data.items():
         setattr(stop, field, value)
     stop.updated_by = actor_id
@@ -94,9 +87,7 @@ def update_stop(*, stop: RouteStop, data: dict, actor_id: uuid.UUID) -> RouteSto
     return stop
 
 
-@transaction.atomic
 def delete_stop(*, stop: RouteStop, actor_id: uuid.UUID) -> None:
-    stop = _lock_stop(stop)
     stop.deleted_at = timezone.now()
     stop.updated_by = actor_id
     stop.save(update_fields=["deleted_at", "updated_by", "updated_at"])
@@ -107,7 +98,6 @@ def reorder_stops(
     *, route: Route, stop_ids: list[uuid.UUID], actor_id: uuid.UUID
 ) -> list[RouteStop]:
     """Make the route's stops exactly ``stop_ids``, in that order."""
-    lock_route(route.pk)
     live = {stop.pk: stop for stop in live_stops(route.pk)}
     if len(stop_ids) != len(live) or set(stop_ids) != live.keys():
         raise DomainRuleViolation({"stop_ids": WRONG_STOP_LIST})

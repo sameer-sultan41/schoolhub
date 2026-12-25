@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from functools import partial
 from typing import TYPE_CHECKING
 
 from django.shortcuts import get_object_or_404
@@ -28,6 +29,7 @@ class RouteStopViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     serializer_class = RouteStopSerializer
     # One route's stops are a short, whole list: the editor needs every one, in order.
     pagination_class = None
+    filter_backends = ()
     ordering_fields = ["sequence"]
     ordering = ["sequence"]
     scope_campus_field = "route__campus_id"
@@ -43,12 +45,13 @@ class RouteStopViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet):
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def _route(self) -> Route:
+        """The route in the URL; locked and checked again when the action writes."""
         key = self.required_permission_map.get(self.action)
         routes = reachable_routes(self.request.user, *([key] if key else []))
         route = get_object_or_404(routes, pk=self.kwargs["route_pk"])
-        if key:
-            assert_row_in_reach(self.request.user, key, route.campus_id)
-        return route
+        if key is None:
+            return route
+        return services.lock_route(route.pk, partial(assert_row_in_reach, self.request.user, key))
 
     def get_queryset(self):
         return super().get_queryset().filter(route=self._route())

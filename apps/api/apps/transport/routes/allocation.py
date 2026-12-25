@@ -17,7 +17,6 @@ from apps.transport.models import (
     Vehicle,
     VehicleStatus,
 )
-from apps.transport.route_stops.services import lock_route
 from core.api.exceptions import DomainRuleViolation
 
 VEHICLE_NOT_ACTIVE = "Only an active vehicle can run a route."
@@ -38,6 +37,7 @@ class UncoveredReason(models.TextChoices):
     VEHICLE_IN_MAINTENANCE = "vehicle_in_maintenance", "Vehicle in maintenance"
     VEHICLE_RETIRED = "vehicle_retired", "Vehicle retired"
     NO_DRIVER = "no_driver", "No driver"
+    DRIVER_WRONG_ROLE = "driver_wrong_role", "Not registered as a driver"
     DRIVER_INACTIVE = "driver_inactive", "Driver inactive"
     DRIVER_STAFF_EXITED = "driver_staff_exited", "Driver has left"
     DRIVER_LICENSE_EXPIRED = "driver_license_expired", "Driver's licence expired"
@@ -58,41 +58,48 @@ def allocate_route(
     actor_id: uuid.UUID,
     today: datetime.date,
 ) -> Route:
-    """Set the named slots (`vehicle`, `driver`, `attendant`); None clears one.
+    """Set the named slots (`vehicle`, `driver`, `attendant`) of a route locked by `lock_route`.
 
-    Only a slot that changes is checked, so replacing the bus still works while the standing
-    driver is on leave. The caller resolved each row within its own reach.
+    None clears a slot. Only a slot that changes is checked, so replacing the bus still works
+    while the standing driver is on leave. The caller resolved each row within its own reach;
+    the row is read again under a lock, so one retired or deactivated meanwhile is refused.
     """
-    locked = lock_route(route.pk)
     changed = {
         slot: row
         for slot, row in changes.items()
-        if getattr(locked, f"{slot}_id") != (row.pk if row else None)
+        if getattr(route, f"{slot}_id") != (row.pk if row else None)
     }
 
     vehicle = changed.get("vehicle")
     if vehicle is not None:
-        # Locked, so it cannot be retired while it is being allocated.
         current = Vehicle.objects.select_for_update().get(pk=vehicle.pk)
         if current.status != VehicleStatus.ACTIVE:
             raise DomainRuleViolation({"vehicle_id": VEHICLE_NOT_ACTIVE})
 
-    for slot in ("driver", "attendant"):
-        person = changed.get(slot)
-        if not isinstance(person, Driver):
-            continue
+    chosen = {
+        slot: row.pk for slot in ("driver", "attendant") if (row := changed.get(slot)) is not None
+    }
+    people = {
+        person.pk: person
+        for person in Driver.objects.select_for_update(of=("self",))
+        .select_related("staff")
+        .filter(pk__in=chosen.values())
+        .order_by("pk")
+    }
+    for slot, person_id in chosen.items():
+        person = people[person_id]
         if slot == "driver" and person.transport_role != TransportRole.DRIVER:
             raise DomainRuleViolation({"driver_id": NEEDS_DRIVER_ROLE})
         _assert_available(person, on=today, field=f"{slot}_id")
 
     for slot, row in changed.items():
-        setattr(locked, slot, row)
-    if locked.driver_id is not None and locked.driver_id == locked.attendant_id:
+        setattr(route, slot, row)
+    if route.driver_id is not None and route.driver_id == route.attendant_id:
         slot = "attendant_id" if "attendant" in changed else "driver_id"
         raise DomainRuleViolation({slot: SAME_PERSON})
-    locked.updated_by = actor_id
-    locked.save(update_fields=[*changed, "updated_by", "updated_at"])
-    return locked
+    route.updated_by = actor_id
+    route.save(update_fields=[*changed, "updated_by", "updated_at"])
+    return route
 
 
 def uncovered_reasons(
@@ -116,5 +123,7 @@ def uncovered_reasons(
         if route.driver is None:
             reasons.append(UncoveredReason.NO_DRIVER)
         else:
+            if route.driver.transport_role != TransportRole.DRIVER:
+                reasons.append(UncoveredReason.DRIVER_WRONG_ROLE)
             reasons.extend(UncoveredReason(f"driver_{why}") for why in away[route.driver.pk])
     return found
