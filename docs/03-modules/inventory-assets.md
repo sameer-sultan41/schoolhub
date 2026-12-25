@@ -598,6 +598,8 @@ shows the API's refusal.
   as adding an item has no `Idempotency-Key`.
 - **A transfer** goes to an active item with the same SKU and unit on another active campus. The dialog
   offers only those the user can see, and says why when there is none or the item has no SKU.
+- **A campus filter from a link** stays visible and can be cleared, even when the user cannot see that
+  campus or the campus list. This covers requests, adjustments and stock counts.
 - **The stock ledger** needs `inventory.stock-movement.view`; without it the item page leaves it out.
   A reference that is a record's id is never shown: an issue says "Stock request", a purchase says
   "Delivery", and an adjustment or write-off shows none.

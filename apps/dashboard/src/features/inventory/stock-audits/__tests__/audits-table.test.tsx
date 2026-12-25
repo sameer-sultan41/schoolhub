@@ -122,6 +122,34 @@ describe("stock count list", () => {
     expect(await screen.findByText("No matching stock counts")).toBeInTheDocument();
   });
 
+  it.each<[string, PermissionKey[], () => void]>([
+    ["is not in the viewer's list", KEEPER, () => undefined],
+    ["cannot be looked up by the viewer", ["inventory.stock-audit.view"], () => undefined],
+    [
+      "is in a list that fails to load",
+      KEEPER,
+      () => {
+        jest.mocked(Services.dashboard.fetchCampuses).mockRejectedValue(new Error("offline"));
+      },
+    ],
+  ])("shows a campus from the link that %s, and lets it be cleared", async (_why, keys, stub) => {
+    // Any id that is no campus here.
+    setUrl(`/inventory/stock-counts?campus=${CATEGORY_ID}`);
+    const user = await renderScreen(keys, stub);
+
+    expect(await screen.findByRole("combobox", { name: "Campus" })).toHaveTextContent(
+      "Unavailable",
+    );
+    await pick(user, "Campus", "All campuses");
+
+    expect(urlParam("campus")).toBeNull();
+    await waitFor(() => {
+      expect(lastArg(audits.fetchAuditPage)).toEqual(
+        expect.objectContaining({ campusId: undefined }),
+      );
+    });
+  });
+
   it("offers no start without its key", async () => {
     await renderScreen(["inventory.stock-audit.view"]);
 
