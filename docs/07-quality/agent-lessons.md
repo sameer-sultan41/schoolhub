@@ -1233,7 +1233,7 @@
 - **Mistake.** Inventory and library both registered `/stock-audits`. Django serves the first match, so one module's list would have answered for the other. Only the equal schema name `StockAudit` stopped the OpenAPI generator; two paths alone raise nothing (inventory's merge of `main`).
 - **Check.** Search `router.register("<path>"` in all of `apps/api/apps`, and in the open pull requests of parallel modules. Put the module's name in front of a general word: `library-members`, `inventory-stock-audits`.
 
-### L217. A new file purpose is closed, and a key granted to everyone for their own record is checked against the record
+### L253. A new file purpose is closed, and a key granted to everyone for their own record is checked against the record
 
 - **Mistake.** `/files` hid only the purposes whose module set `module_gated=True`, and three job files had no registered purpose. Any staff login could download exam papers and whole rosters. `staff.document.view` was given to all staff "for their own", with nothing limiting it to their own (audit C1 and C2, open for three months while new modules copied the default).
 - **Check.** Register each purpose with `module_gated=True` and a `:download` in its module, unless every staff member may read the files: then add it to the list in `core/files/tests/test_upload_purposes.py` and say why. For a key that all staff hold for their own record, test a second staff member's record and expect 404, at scope `all`. Before you gate a purpose that was open, search for stored references to its files, such as expense receipts, and keep them opening.
