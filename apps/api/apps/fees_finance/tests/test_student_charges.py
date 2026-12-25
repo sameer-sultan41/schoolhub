@@ -800,7 +800,10 @@ class ChargeQueryCountTests(ChargeTestCase):
         turns = [i for i, sql in enumerate(statements) if "pg_advisory_xact_lock" in sql]
         self.assertLess(turns[0], locks[0])
         self.assertLess(locks[0], writes[0])
-        self.assertIn('ORDER BY "students"."id"', statements[locks[0]])
+        # Django orders a lone selected column by its position, so the column is checked too.
+        lock = statements[locks[0]]
+        self.assertTrue(lock.startswith('SELECT "students"."id" AS "pk" FROM'), lock)
+        self.assertIn("ORDER BY 1 ASC", lock)
 
 
 class RaiseManyChargesTests(ChargeTestCase):
