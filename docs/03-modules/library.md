@@ -3,7 +3,7 @@
 > **Agent Context** — Load this block first.
 > **Summary:** Full library operations: catalog of titles vs. physical copies, authors/categories, member management (students and staff), issue/return/renew with due dates, overdue and loss fines (posted into the finance ledger), and real-time availability tracking. Used daily by the `librarian`; students and guardians see own loans via the portal. Business value: zero lost-book ambiguity and automated fine collection through the existing fee rails.
 > **Co-load with:** `../02-architecture/auth-and-rbac.md` · `../05-database/entities/library-transport-inventory.md` · `fees-finance.md`
-> **Owns entities:** book_titles, book_copies, book_categories, library_members, book_issues, library_fines
+> **Owns entities:** book_titles, book_copies, book_categories, library_members, book_issues, library_fines, library_stock_audits, library_stock_audit_scans
 > **Depends on modules:** student-management, staff-management, fees-finance, communication, school-organization
 
 ## 1. Purpose
@@ -35,8 +35,8 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | Permission key | Description | Default roles |
 | -------------- | ----------- | ------------- |
 | `library.book.view` | Search catalog & availability; students and guardians through `/library-catalogue` only | all tenant roles |
-| `library.book.create/update/delete` | Manage titles, copies, categories | `librarian` |
-| `library.book.import/export` | Bulk catalog import/export (CSV) | `librarian`, `it_admin` |
+| `library.book.create/update/delete` | Manage titles, copies, categories; `update` also merges two titles | `librarian` |
+| `library.book.import/export` | Bulk catalogue import (CSV, XLSX) and export (CSV, XLSX); `export` also prints copy labels and downloads the finished files | `librarian`, `it_admin` |
 | `library.member.view/create/update` | Manage library members | `librarian` |
 | `library.book.issue` / `library.book.return` / `library.book.renew` | Circulation desk actions | `librarian` |
 | `library.issue.view` | See loans: a student sees their own, a guardian their children's, and staff without `library.member.view` only their own. One account that is both staff and guardian sees both sets | all tenant roles |
@@ -44,10 +44,10 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `library.fine.create/update` | Charge a damaged or lost book, change a pending amount; `create` also posts to fees | `librarian` |
 | `library.fine.waive` | Waive a pending fine; refused to whoever set its amount, and for an overdue fine while the book is out (§11) | `school_admin`, `principal` |
 | `library.settings.view/update` | Read and change the library policy (§5.8) | `librarian`, `school_admin` |
-| `library.stock-audit.view` | See stock audits | `librarian`, `school_admin`, `principal` |
+| `library.stock-audit.view` | See stock audits and their differences | `librarian`, `school_admin`, `principal` |
 | `library.stock-audit.create/update` | Start, scan into and close a stock audit | `librarian` |
-| `library.report.view/export` | Library reports (§13) | `librarian`, `school_admin`, `principal` |
-| `library.fine-report.view/export` | Fine reports (§13) | `librarian`, `school_admin`, `principal`, `accountant` |
+| `library.report.view/export` | Circulation, utilization and stock audit reports (§13) | `librarian`, `school_admin`, `principal` |
+| `library.fine-report.view/export` | Overdue & fines report (§13) | `librarian`, `school_admin`, `principal`, `accountant` |
 | `library.catalogue.query` | Natural-language catalog search (`AI-LIB-02`) | all staff roles |
 
 The module is gated by the `module.library` feature flag, off by default.
@@ -60,7 +60,7 @@ The module is gated by the `module.library` feature flag, off by default.
 4. **Circulation** — barcode-driven issue with computed due date, renew (limit-checked), return with condition check; reservation queue (recommendation, phase 2).
 5. **Fines** — auto-assessed overdue fines (per-day rate, cap), lost/damage charges (cost-based); posted into fees-finance `fines` for collection; waivable by someone other than the assessor.
 6. **Availability tracking** — live available/total counts per title; copy states `available/issued/reserved/lost/damaged/withdrawn`.
-7. **Inventory / stock audit** — periodic shelf audit by barcode scan; discrepancy list drives `lost`/`withdrawn` updates.
+7. **Inventory / stock audit** — a shelf check of a campus, a category (with its subcategories), both, or the whole school. Staff scan what is on the shelves, compare it with the catalogue at any time, and mark missing copies `lost` or `withdrawn` when they close the audit (§11).
 8. **Library policy** — one policy per school in `tenant_settings.library`, read and changed at `/library-settings`:
 
 | Key | Default | Accepted | Meaning |
@@ -81,11 +81,14 @@ The module is gated by the `module.library` feature flag, off by default.
 - `PATCH` changes only the keys it is sent, and is audited with the policy before and after.
 - A stored value that is malformed or out of range is read as that key's default.
 
+9. **Bulk catalogue work** — import from a CSV or XLSX file, export to either, print QR labels for up to 200 copies as one PDF, and merge a duplicate title into the one to keep (§11).
+
 ## 6. Sub-features
 
-- **Catalog:** ISBN lookup autofill (via `AI-LIB-03`/external ISBN API), cover images via `files`, duplicate-ISBN merge tool, bulk CSV import with per-row error report.
-- **Copies:** accession-number sequences per tenant, printable barcode/spine labels (PDF), campus-level location.
+- **Catalog:** ISBN lookup autofill (via `AI-LIB-03`/external ISBN API), cover images via `files`, merge tool for duplicate titles, bulk import with per-row error report.
+- **Copies:** accession-number sequences per tenant, printable QR labels (PDF), campus-level location.
 - **Circulation desk:** member lookup by card/ID scan; block issue when member is at quota, suspended, or has unpaid fines at or above the school's limit (§5.8); due-date override with reason (audited).
+- **Stock audits:** scan by barcode or accession number; live lists of missing, unexpected and on-loan copies; the audit stays open across days and devices until it is closed; closing keeps the counts and the lists.
 - **Fines:** grace days, one overdue rate charged to students only, automatic stop at cap; replacement-cost charge for `lost`.
 - **Member self-service:** loan history, due dates, renew-online where allowed (recommendation).
 
@@ -115,7 +118,7 @@ flowchart TD
 
 Actors: `librarian` (issue/return/assess), nightly Celery job (overdue detection), `school_admin`/`principal` (waiver — never by the person who set the amount). Fine **collection** always happens in fees-finance; the library only originates the charge.
 
-**Stock audit:** librarian starts audit session → scans shelves → system diffs scans vs. expected copies → discrepancy report → librarian marks copies `lost`/`withdrawn` (bulk, audited) → summary report to `school_admin`.
+**Stock audit:** librarian starts an audit for a campus, a category or the whole school → scans the shelves, in one sitting or several → reviews the missing, unexpected and on-loan lists → closes the audit, choosing which missing copies to mark `lost` or `withdrawn` (each audited) → `school_admin` and `principal` read the stored counts and lists. The stock audit report (§13) compares closed audits over time.
 
 ## 8. User Journeys
 
@@ -126,7 +129,7 @@ Actors: `librarian` (issue/return/assess), nightly Celery job (overdue detection
 
 ## 9. Inputs
 
-- Title/copy forms; bulk catalog CSV imports; cover-image uploads.
+- Title/copy forms; bulk catalogue imports (CSV, XLSX); cover-image uploads.
 - Barcode/member-card scans at the circulation desk.
 - Library policy configuration: quotas, loan days, fine rates, grace days, caps, blocking threshold.
 - Audit scan sessions; waiver requests with reasons.
@@ -134,7 +137,7 @@ Actors: `librarian` (issue/return/assess), nightly Celery job (overdue detection
 ## 10. Outputs
 
 - Records: `book_titles`, `book_copies`, `book_issues`, `library_fines` (+ posted `fines` in finance).
-- Documents: barcode/spine labels (PDF), issue slips (optional), audit discrepancy reports, catalog exports (CSV/XLSX).
+- Documents: copy labels with a QR code (PDF), issue slips (optional), audit discrepancy reports, catalog and report exports (CSV/XLSX).
 - Events: `library.book.issued`, `library.book.overdue` and `library.fine.posted` (webhook-eligible) are planned but not built, because the repository has no event bus. Notifications (§12) and audit rows cover today's consumers ([deferred-work.md](../deferred-work.md)).
 - Availability data consumed by portal search.
 
@@ -146,9 +149,36 @@ Actors: `librarian` (issue/return/assess), nightly Celery job (overdue detection
 - Optional text (`description`, `subtitle`, `isbn`, `publisher`, `edition`, `language`, `barcode`, `shelf_location`) is `""` when unset, never null. Blank input clears it, and a null is a 400 on the field.
 - A copy added without an `accession_no` gets the next number of the school's `accession_pattern` (§5.8). Numbers already typed by hand are skipped.
 - A category cannot be placed under itself or one of its descendants, and its name is unique among the categories with the same parent.
-- Deleting a title that has any copy, or a category that has titles or child categories, returns 409. A copy cannot be deleted; its status becomes `withdrawn`.
+- Deleting a title that has any copy, or a category that has titles, child categories or an open stock audit, returns 409. A copy cannot be deleted; its status becomes `withdrawn`.
 - `issued` is never set or cleared by editing a copy; only a loan and its return do that. `total_copies` counts copies that are not `lost` or `withdrawn`; `available_copies` counts copies that are `available`.
 - A copy with no campus is shared by every campus. A campus-scoped user sees and edits copies of their own campuses and shared copies, and cannot put a copy in another campus. A copy cannot be added to or moved to a deleted campus; a copy already there can still be edited.
+- **Import.** The file needs the columns `title` and `authors`; without them the job fails. The optional columns are `subtitle`, `isbn`, `publisher`, `edition`, `publication_year`, `language`, `description`, `category`, `copies`, `accession_no`, `barcode`, `campus_code`, `shelf_location`, `purchase_date`, `purchase_price` and `condition`. Other columns are ignored. Values are checked as in the forms above. A file is at most 5 MB and can ask for at most 10,000 copies; over either limit nothing is imported. An export with more copies than that must be split before it is imported again.
+  - Each row is saved on its own, title and copies together or neither, and a refused row does not stop the others. The job's result has `total`, `succeeded`, `skipped` and `failed`, with the row, field and reason of each refused row in `errors` and of each skipped row in `skipped_rows`.
+  - A title already in the catalogue is found by its ISBN or, when the row has none, by title, authors and edition without regard to case. It is never edited. When no title matches, the import looks for a title of that name or ISBN that was merged away, and uses the title it was merged into. If that title was deleted since, the row is a new title.
+  - A row with an `accession_no` adds that one copy to the title, creating the title if needed. If any copy, a deleted one included, has that number, the row is skipped.
+  - A row without one adds `copies` copies (1 when blank, 100 at most) with generated numbers, but only when the title is new; otherwise it is skipped. A generated number is never one typed anywhere in the same file, on a refused row included. Importing the same file twice therefore adds nothing the second time, even while the first import is still running: rows of one school are saved one at a time. The same holds after some of its titles were merged: a row that names a merged title and has no `accession_no` is skipped, because the title it was merged into already exists, and a row with one is skipped because the moved copy kept its number.
+  - `barcode` and `accession_no` are allowed only on a row that adds one copy.
+  - `category` is matched by name. An unknown name, or one that several categories share, is an error; the import never creates a category. `category` and `campus_code` are checked only on a row that adds something, so an unchanged export is skipped even where two categories share a name or a copy's campus was deleted. A blank `campus_code` makes shared copies. A campus-scoped user can import into their own campuses and shared copies only.
+- **Export.** It takes the title list's filters and gives one row per copy, under the import's column names plus `status`; a title without copies has one row. A campus-scoped user gets the copies of their own campuses and shared copies, and a title whose copies are all elsewhere has one row with blank copy columns. Cells that a spreadsheet would run as a formula are written as text, with a leading apostrophe that the import removes again.
+- **Labels.** One request prints 1 to 200 copies. The QR code holds the barcode, or the accession number when there is no barcode. If any copy is unknown or outside the user's campuses, the whole request is a 400 that does not say which copy or why. A scan tries barcodes first, so if a copy without a barcode has an accession number that is another copy's barcode, its label is read as that other copy. Give such a copy its own barcode and print the label again.
+- **Generated files.** An export or label file can be downloaded only by the user who asked for it, through `/library-exports/{job_id}:download`; `/files` neither lists nor signs it.
+- **Merge.** Every copy of the source title, withdrawn and lost ones included, moves to the target, and the source is deleted. The source keeps a link to the target that only the import uses; titles merged into the source earlier are linked to the new target. Loans and fines stay with their copy. The target's own fields do not change. Merging a title into itself is a 422; a title or copy that changed at the same moment is a 409, and nothing is merged. Titles belong to the whole school, so a campus-scoped user who may edit titles can merge them, which moves other campuses' copies to the kept title but not to another campus.
+- **Stock audit.**
+  - An audit expects every copy that matches its campus and category and is not `withdrawn` or `lost`. A category includes its subcategories. With no campus and no category it covers the whole school. One audit can be open per campus and category at a time; starting a second is a 409.
+  - A scan takes one `code`, matched without regard to case on the barcode first, then on the accession number. An unknown code, or a copy outside the user's campuses, is a 400 on `code`. Scanning a copy again returns the first scan with 200 and counts once, even when two scans arrive together.
+  - While the audit is open its lists are worked out from the copies as they are now:
+
+    | List | Copies |
+    | ---- | ------ |
+    | `missing` | Expected, not scanned, not on loan |
+    | `on_loan` | Expected, not scanned, with status `issued` |
+    | `unexpected` | Scanned, but of another campus or category, `withdrawn`, `lost`, or still `issued` (the book is on the shelf, so its return was never recorded) |
+
+  - A campus audit does not expect the copies every campus shares, and finding one there is not unexpected for its campus.
+  - Closing can mark up to 200 missing copies `lost` and 200 `withdrawn`. An id in both lists is a 400. If any listed copy is no longer missing, because it was issued, scanned or changed since the list was read, the close is refused with 422 naming it, and nothing changes. Copies beyond the limit, or found later, are changed one at a time with `PATCH /book-copies/{id}`.
+  - Closing stores the counts and the three lists, so they stay as they were when copies change later. A closed audit takes no scans and cannot be closed again (409). An audit is never edited or deleted.
+  - An audit never creates a fine, because a missing copy has no borrower.
+  - A campus-scoped user works on audits of their own campuses. They can open a whole-school audit but cannot start, scan into or close one (400 on `campus_id`, or 403), its lists show them only copies of their own campuses and shared copies, and its `summary` is null for them. In their own campus's audit, a copy of another campus that someone else scanned is neither listed nor counted for them: `scanned`, `missing`, `unexpected` and `on_loan` in `summary` cover only copies they may read. The stored result and the audit trail keep the full counts.
 - A copy can be in at most one open `book_issues` row (partial unique on open status).
 - Issuing is refused with 422 when the member is not `active`, the person has left the school, the member already has `max_books` open loans (overdue ones count), or the copy is not `available`. Two requests for one copy give one loan and one refusal. It is also refused when `blocking_threshold` is set and the member's unpaid fines total that much or more. Unpaid means `pending`, or `posted` and neither paid nor waived in finance. When such a fine is on an invoice, the message gives the invoice number and balance, because the fine stays unpaid until the whole invoice is paid.
 - `due_on` defaults to the issue date plus the member's `max_loan_days`. Any other date needs an `override_reason` and is audited as `due_date_overridden`; a date before today is refused.
@@ -200,11 +230,25 @@ Channels and delivery behavior follow [`notifications.md`](../02-architecture/no
 
 ## 13. Reports
 
-- **Circulation report:** issues/returns/renewals by period, class, member type; filters: date range, category, campus; export CSV/XLSX.
-- **Overdue & fines report:** outstanding items, aging, fine realization vs. waived (visibility: `librarian`, `accountant`, `school_admin`).
-- **Utilization report:** most/least issued titles, idle stock, issues per student per term.
-- **Stock audit report:** expected vs. scanned, loss rate trend.
-- Role visibility per RBAC; guardian/student see only own history.
+All four are built, as is the catalogue export (§11). Each answers one page of `rows` and the `totals` over every row the filters match. An export holds the same rows as CSV or XLSX, without the totals, and its requester downloads it through `/library-exports/{job_id}:download`.
+
+| Report | Rows | Totals | Filters |
+| ------ | ---- | ------ | ------- |
+| Circulation | one per month, member type and class: issues, returns, losses, renewals | the same four counts | dates, campus, category, class, member type |
+| Overdue & fines | one per loan overdue today, oldest first: borrower, book, days late, ageing bucket (1–7, 8–30, 31 or more days), pending fines | overdue loans, loans per bucket, count and amount of fines per status | campus, category, class, member type |
+| Utilization | titles by `view`: `most_issued` (default), `least_issued` (at least one issue) or `idle` (in stock, no issue) | issues, titles issued, idle titles, titles and copies in stock, issues per active student | dates, campus, category, `view` |
+| Stock audit | one per closed audit, oldest first: expected, scanned, missing, marked lost, marked withdrawn, loss rate | the same counts, the number of audits, the loss rate over all of them | dates (of closing), campus, category |
+
+- **Dates** are the school's, and both ends count. Without dates, circulation and utilization cover the last 30 days and stock audit the last 365, today included. The stock audit report goes by the day an audit was closed. The overdue report takes no dates: it shows loans overdue now and every fine ever recorded. An unknown value, one date without the other, a period that ends before it starts, or a parameter the report does not take, a misspelt filter included, is a 400.
+- **Class** is the class a student is in now, not when the book was borrowed: student-management offers no lookup by past date. Staff, and students in no class, have none. A category includes its subcategories.
+- **Renewals** are counted on the loan, not per date, so the report gives the renewals so far of the loans issued in the period.
+- **A loss** counts on the day the loan was last changed, which is the day it was marked lost ([deferred-work.md](../deferred-work.md)).
+- **Fines** use the status the fines screen shows, so paid and waived come from finance (§11). A loan with several fines is one row.
+- **Stock** leaves out lost and withdrawn copies. An active student is one whose record is active and who is in a class; issues per active student counts only the loans issued to them.
+- **Loss rate** is missing copies divided by expected copies, and null when none were expected. It can read low for a reader without access to every campus if copies moved to another campus after the audit: expected copies stay as counted at close, while missing copies cover only those the reader can still read.
+- **Stock audit totals add up audits, not distinct copies.** A copy covered by two audits in the period, such as a campus audit and a whole-school one, counts in both, so the totals can be higher than the number of copies the school has.
+- **Campus scope** narrows rows, totals and exports to the reader's campuses and the copies every campus shares. Another campus's id gives an empty report, not an error. Choosing a campus leaves out shared copies. A reader without access to every campus does not see whole-school audits here, because their counts cover other campuses. An export needs only the export key, but holds only rows the view key also lets its requester read.
+- Role visibility is in §4. The accountant reads the overdue report, borrower names included, and no other. Guardians and students have no reports; they see their own loans and fines.
 
 ## 14. AI Capabilities
 
@@ -223,6 +267,8 @@ Owned tables (tenant-scoped, RLS; column specs in [`entities/library-transport-i
 - `book_categories` — hierarchical category tree.
 - `library_members` — membership + quota state for students/staff.
 - `book_issues` — circulation transactions (issue/renew/return lifecycle).
+- `library_stock_audits` — shelf checks, with the counts and lists stored at close.
+- `library_stock_audit_scans` — the copies found in each audit.
 - `library_fines` — assessed fines; posting reference into finance's `fines` ([`entities/finance.md`](../05-database/entities/finance.md)); collection via `fee_invoices`/`payments`/`ledger_entries` there.
 
 ## 16. API Requirements
@@ -243,7 +289,17 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `POST /api/v1/library-fines` (`damage` or `lost` only) · `PATCH /api/v1/library-fines/{id}` (`amount` only)
 - `POST /api/v1/library-fines/{id}:waive` (`reason`; 409 for an overdue fine while the book is out) · `POST /api/v1/library-fines/{id}:post` (creates the finance `fines` row; idempotent via `Idempotency-Key`)
 - `GET/PATCH /api/v1/library-settings` — the library policy (§5.8)
-- `POST /api/v1/book-titles:import` — 202 + job resource (bulk CSV, api-architecture §2.7)
+- `POST /api/v1/book-titles:import` — multipart `file`; 202 + job resource (api-architecture §2.7). Needs `library.book.import`
+- `POST /api/v1/book-titles:export` — `{search?, category_id?, language?, available?, format?}`, `format` being `csv` (default) or `xlsx`; 202 + job
+- `POST /api/v1/book-copies:labels` — `{copy_ids}`; 202 + job for one PDF. Needs `library.book.export` and `library.book.view`
+- `POST /api/v1/library-exports/{job_id}:download` — a signed link to the file of the caller's own finished catalogue export, label or report export job. Needs the key that queued the job. 404 for anyone else's job, 409 before it has succeeded
+- `POST /api/v1/book-titles/{id}:merge` — `{source_id}`; returns the kept title. Needs `library.book.update`
+- `GET/POST /api/v1/stock-audits` (`{campus_id?, book_category_id?}`; filters `status`, `campus_id`, `category_id`) · `GET /api/v1/stock-audits/{id}`
+- `POST /api/v1/stock-audits/{id}:scan` — `{code}`; 201 for a new scan, 200 for a repeated one. Needs `library.stock-audit.update`
+- `GET /api/v1/stock-audits/{id}/differences` — `kind` is `missing` (default), `unexpected` or `on_loan`; one page of copies by accession number, with the size of all three lists in `meta.counts`
+- `POST /api/v1/stock-audits/{id}:close` — `{mark_lost_ids?, mark_withdrawn_ids?}`; returns the audit with its `summary`. Needs `library.stock-audit.update`
+- `GET /api/v1/library-reports/{kind}` — `kind` is `circulation`, `overdue`, `utilization` or `stock-audit`; `{rows, totals}` with `meta.pagination`. Filters (§13): `start_date`, `end_date`, `campus_id`, `category_id`, `class_id`, `member_type`, `view`. `overdue` needs `library.fine-report.view`, the others `library.report.view`
+- `POST /api/v1/library-reports/{kind}:export` — the same filters and `format` (`csv` by default, or `xlsx`); 202 + job. `overdue` needs `library.fine-report.export`, the others `library.report.export`
 
 ## 17. Integration Requirements
 

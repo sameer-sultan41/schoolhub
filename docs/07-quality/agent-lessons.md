@@ -938,6 +938,16 @@
 - **Mistake.** HR PR F's leave-policy applicability field drew a checkbox only for departments, campuses and designations that still exist. A deleted one stayed in the form value with nothing to untick, the server refused it, and no edit to that policy could be saved (review of PR #224).
 - **Check.** For each multi-select over references, render a selected id that has no option as a visible, removable entry, including when the option list is empty. Never drop it silently: removing the last value of an applicability list widens it to everyone. On the server, accept ids the record already stores; refuse only newly added unknown ones.
 
+### L180. A skip-if-exists check with no unique index behind it needs a lock taken before the check
+
+- **Mistake.** The catalogue import looked for a title by name, authors and edition and created it when absent. No unique index covers those columns, so two imports running at once each found nothing and created the title twice (library PR D, review of the import task).
+- **Check.** For every "look it up, else create it", name the unique index that refuses the second insert. If there is none, lock a row both callers share before the lookup, as `import_title_row` does with the school's `tenants` row, and add a two-connection test in the module's `test_concurrency.py`.
+
+### L181. A permission key in a loop is bound by a `for` statement, never by a comprehension
+
+- **Mistake.** `reaches_whole_school` in `apps/library/scoping.py` called `scopes_for(user, key) for key in keys` inside `all(...)`. `_bindings` in `apps/api/tests/test_endpoint_contracts.py` reads `for` statements and assignments only, so `test_every_inline_permission_key_can_be_read` could not resolve `key` (library PR D review).
+- **Check.** Where the key given to `scopes_for`, `scope_queryset`, `holds_key_for` or `holds_key_for_row` is a loop variable, write `for key in keys:`, as `readable_under` does. Do not add a `DATA_KEY_SITES` entry for it.
+
 ### L191. Optional text is `NOT NULL DEFAULT ''`, and a unique index on it excludes `''`
 
 - **Mistake.** `apps/library/models.py` declared nine optional text columns with `null=True`. A blank barcode saved as `""` then clashed with the next blank one, because the unique index skipped only NULL. Turning blanks into NULL hid that until ruff's `DJ001` refused the commit (library PR A).
@@ -957,6 +967,11 @@
 
 - **Mistake.** `book-copies/<uuid:pk>:issue` was declared in `apps/library/circulation/urls.py`, which `apps/library/urls.py` includes after `copies/urls.py`. The `book-copies` router's detail pattern `[^/.]+` accepts a colon, so it matched first and every issue request would have returned 405. The path still appeared in `openapi.yaml` (library PR B review).
 - **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash.
+
+### L196. An index on a function is not used under forced row-level security unless the function is leakproof
+
+- **Mistake.** The catalogue import looked titles up with `iexact`, which had no index. The index first proposed for it, on `upper(title)`, would not have been used: PostgreSQL applies the tenant policy before a condition on a function that is not leakproof, as `upper` is not. A `models.GeneratedField` for the upper-cased title then made every management command need a database, because its system check connects, and the OpenAPI job in `api.yml` has none (library PR D, second review).
+- **Check.** Index a stored generated column created with `RunSQL`, as `library/migrations/0006_title_upper.py` does, and compare against that column. Add a test that reads the query's `EXPLAIN` as the app role. After a model change, run `apps/api/scripts/generate-openapi.sh` with no database running.
 
 ## 4. Adding a lesson
 

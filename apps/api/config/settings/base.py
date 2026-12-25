@@ -443,8 +443,15 @@ SPECTACULAR_SETTINGS = {
         "LibraryFineTypeEnum": "apps.library.models.LibraryFineType",
         "ChargeableFineTypeEnum": "apps.library.models.CHARGEABLE_FINE_TYPES",
         "LibraryFineStatusEnum": "apps.library.models.ShownFineStatus",
+        "StockAuditStatusEnum": "apps.library.models.StockAuditStatus",
+        "BookCopyStatusEnum": "apps.library.models.CopyStatus",
         "BookCopyConditionEnum": "apps.library.models.CopyCondition",
         "ReturnConditionEnum": "apps.library.models.ReturnCondition",
+        # `view` is too generic a field name to own `ViewEnum`.
+        "LibraryUtilizationViewEnum": "apps.library.reports.services.utilization.UtilizationView",
+        # Every module's report export; pinned because the catalogue's `format` has no PDF.
+        "FormatEnum": [("csv", "csv"), ("xlsx", "xlsx"), ("pdf", "pdf")],
+        "CatalogueExportFormatEnum": "apps.library.titles.serializers.EXPORT_FORMATS",
         "AttendanceCorrectionStatusEnum": "apps.attendance.models.CorrectionStatus",
         "AttendanceSourceEnum": "apps.attendance.models.AttendanceSource",
         # Student or staff: attendance corrections and library members share the choice set.
@@ -661,7 +668,8 @@ CELERY_TASK_ROUTES = {
     "apps.fees_finance.tasks.export_finance_report_task": {"queue": "bulk"},
     "apps.fees_finance.tasks.expire_pending_online_payments": {"queue": "bulk"},
     "apps.fees_finance.tasks.reconcile_gateway_payments": {"queue": "bulk"},
-    "apps.library.tasks.run_library_overdue": {"queue": "bulk"},
+    # The nightly overdue run, catalogue import and export, and label sheets.
+    "apps.library.tasks.*": {"queue": "bulk"},
     # The custom-domain sweeps look DNS up for every claim; nobody waits on them.
     "website_cms.reverify_custom_domains": {"queue": "bulk"},
     "website_cms.recheck_active_custom_domains": {"queue": "bulk"},

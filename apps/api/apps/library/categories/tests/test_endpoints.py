@@ -3,7 +3,7 @@ from __future__ import annotations
 from apps.library.categories.viewset import BookCategoryViewSet
 from apps.library.models import BookCategory
 from apps.library.tests.base import LibraryAPITestCase
-from apps.library.tests.factories import make_category, make_title
+from apps.library.tests.factories import make_audit, make_category, make_title
 from core.audit.models import AuditLog
 from core.tenancy.context import tenant_context
 
@@ -92,6 +92,16 @@ class BookCategoryTests(LibraryAPITestCase):
         for response in (self.post(name="New", parent_id=str(parent.pk)), self.move(child, parent)):
             self.assertEqual(response.status_code, 400)
             self.assertEqual(self.field_errors(response), {"parent_id"})
+
+    def test_category_of_an_open_stock_audit_cannot_be_deleted(self) -> None:
+        category = make_category(self.tenant)
+        audit = make_audit(self.tenant, book_category=category)
+
+        self.assertEqual(self.client.delete(detail(category)).status_code, 409)
+
+        response = self.client.post(f"/api/v1/stock-audits/{audit.pk}:close", {}, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(self.client.delete(detail(category)).status_code, 204)
 
     def test_delete_category_in_use_returns_409(self) -> None:
         parent = make_category(self.tenant)

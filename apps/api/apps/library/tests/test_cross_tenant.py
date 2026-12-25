@@ -4,6 +4,11 @@ from __future__ import annotations
 
 import datetime
 
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.library.exports.jobs import DOWNLOAD_KEYS
 from apps.library.models import (
     BookCategory,
     BookCopy,
@@ -14,13 +19,21 @@ from apps.library.models import (
     LibraryFineStatus,
     LibraryMember,
     LoanStatus,
+    StockAudit,
+    StockAuditScan,
+    StockAuditStatus,
 )
+from apps.library.reports.definitions import REPORTS
 from apps.library.tests.base import LibraryAPITestCase
 from apps.library.tests.factories import (
     FileFactory,
     TenantFactory,
+    UserFactory,
+    authenticate,
     configure_library,
     enable_feature,
+    grant,
+    make_audit,
     make_campus,
     make_category,
     make_copy,
@@ -34,6 +47,8 @@ from apps.library.tests.factories import (
     stored_library,
 )
 from apps.library.uploads import BOOK_COVER
+from core.jobs.models import BackgroundJob, JobStatus
+from core.jobs.tests.factories import BackgroundJobFactory
 from core.tenancy.context import tenant_context
 
 SETTINGS = "/api/v1/library-settings"
@@ -144,6 +159,83 @@ class CrossTenantCatalogueTests(LibraryAPITestCase):
                 response = self.client.post(path, {**body, field: str(foreign.pk)}, format="json")
                 self.assertEqual(response.status_code, 400)
                 self.assertEqual(self.field_errors(response), {field})
+
+    def test_merge_reaches_neither_side_of_another_schools_title(self) -> None:
+        own = make_title(self.tenant)
+        for target, source in ((own, self.title), (self.title, own)):
+            with self.subTest(target=target.title):
+                response = self.client.post(
+                    f"/api/v1/book-titles/{target.pk}:merge",
+                    {"source_id": str(source.pk)},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 404)
+
+        with tenant_context(self.other.id):
+            self.assertEqual(BookCopy.objects.get().book_title_id, self.title.pk)
+            self.assertIsNone(BookTitle.objects.get().deleted_at)
+
+    def test_labels_refuse_another_schools_copy(self) -> None:
+        own = make_copy(make_title(self.tenant))
+
+        response = self.client.post(
+            "/api/v1/book-copies:labels",
+            {"copy_ids": [str(own.pk), str(self.copy.pk)]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.field_errors(response), {"copy_ids"})
+
+    def test_export_holds_only_the_callers_school(self) -> None:
+        make_copy(make_title(self.tenant, title="Own"), accession_no="OWN-1")
+        storage = self.capture_storage()
+
+        self.finished_job(lambda: self.client.post("/api/v1/book-titles:export", {}, format="json"))
+
+        text = storage.put.call_args.kwargs["data"].decode()
+        self.assertIn("OWN-1", text)
+        self.assertNotIn("Foreign", text)
+        self.assertNotIn("FOREIGN", text)
+
+    def test_import_matches_nothing_of_another_school(self) -> None:
+        campus = make_campus(self.other, code="FAR")
+        lines = (
+            "title,authors,accession_no,category,campus_code",
+            "Foreign,A. Author,FOREIGN-1,,",
+            "Refused,A. Author,,Foreign,",
+            f"Refused,A. Author,,,{campus.code}",
+        )
+        upload = SimpleUploadedFile("books.csv", "\n".join(lines).encode())
+
+        job = self.finished_job(
+            lambda: self.client.post(
+                "/api/v1/book-titles:import", {"file": upload}, format="multipart"
+            )
+        )
+
+        self.assertEqual((job.result["succeeded"], job.result["skipped"]), (1, 0))
+        self.assertEqual(
+            [error["field"] for error in job.result["errors"]], ["category", "campus_code"]
+        )
+        with tenant_context(self.other.id):
+            self.assertEqual(BookCopy.objects.count(), 1)
+
+    def test_another_schools_export_is_not_found(self) -> None:
+        for job_type in DOWNLOAD_KEYS:
+            with self.subTest(job_type=job_type):
+                with tenant_context(self.other.id):
+                    job = BackgroundJobFactory(
+                        tenant=self.other,
+                        job_type=job_type,
+                        status=JobStatus.SUCCEEDED,
+                        created_by=self.user.pk,
+                        result={"result_file_id": str(FileFactory(tenant=self.other).pk)},
+                    )
+
+                response = self.client.post(f"/api/v1/library-exports/{job.pk}:download")
+
+                self.assertEqual(response.status_code, 404)
 
     def test_numbering_and_uniqueness_are_per_school(self) -> None:
         own_title = make_title(self.tenant)
@@ -310,3 +402,140 @@ class CrossTenantFineTests(LibraryAPITestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.field_errors(response), {"book_issue_id"})
+
+
+class CrossTenantStockAuditTests(LibraryAPITestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        self.other = TenantFactory()
+        enable_feature(self.other, "module.library")
+        self.foreign_copy = make_copy(make_title(self.other), accession_no="FOREIGN-1")
+        self.foreign_audit = make_audit(self.other)
+
+    def test_every_route_of_another_schools_audit_is_not_found(self) -> None:
+        url = f"/api/v1/stock-audits/{self.foreign_audit.pk}"
+
+        self.assertEqual(self.client.get("/api/v1/stock-audits").json()["data"], [])
+        for path in (url, f"{url}/differences"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 404)
+        for action, body in (
+            ("scan", {"code": "FOREIGN-1"}),
+            ("close", {"mark_lost_ids": [str(self.foreign_copy.pk)]}),
+        ):
+            with self.subTest(action=action):
+                response = self.client.post(f"{url}:{action}", body, format="json")
+                self.assertEqual(response.status_code, 404)
+
+        with tenant_context(self.other.id):
+            self.assertEqual(StockAudit.objects.get().status, "open")
+            self.assertEqual(StockAuditScan.objects.count(), 0)
+            self.assertEqual(BookCopy.objects.get().status, CopyStatus.AVAILABLE)
+
+    def test_an_audit_cannot_cover_another_schools_campus_or_category(self) -> None:
+        for field, foreign in (
+            ("campus_id", make_campus(self.other)),
+            ("book_category_id", make_category(self.other)),
+        ):
+            with self.subTest(field=field):
+                response = self.client.post(
+                    "/api/v1/stock-audits", {field: str(foreign.pk)}, format="json"
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(self.field_errors(response), {field})
+
+    def test_another_schools_copy_is_neither_expected_nor_scanned_nor_marked(self) -> None:
+        url = f"/api/v1/stock-audits/{make_audit(self.tenant).pk}"
+
+        response = self.client.get(f"{url}/differences")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["data"], [])
+        response = self.client.post(f"{url}:scan", {"code": "FOREIGN-1"}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.field_errors(response), {"code"})
+        response = self.client.post(
+            f"{url}:close", {"mark_lost_ids": [str(self.foreign_copy.pk)]}, format="json"
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertNotIn("FOREIGN-1", response.content.decode())
+
+        with tenant_context(self.other.id):
+            self.assertEqual(BookCopy.objects.get().status, CopyStatus.AVAILABLE)
+
+
+class CrossTenantReportTests(LibraryAPITestCase):
+    """Another school's loans, fines and audits are in no report, whatever the filters name."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        self.other = TenantFactory()
+        enable_feature(self.other, "module.library")
+        today = self.other.local_date()
+        self.campus, self.category = make_campus(self.other), make_category(self.other)
+        title = make_title(self.other, book_category=self.category)
+        member = make_member(self.other, student=make_student(self.other, campus=self.campus))
+        copy = make_copy(title, campus=self.campus, status=CopyStatus.ISSUED)
+        loan = make_loan(
+            member,
+            copy,
+            issued_on=today - datetime.timedelta(days=20),
+            due_on=today - datetime.timedelta(days=6),
+        )
+        make_fine(loan)
+        make_audit(
+            self.other,
+            campus=self.campus,
+            book_category=self.category,
+            status=StockAuditStatus.CLOSED,
+            closed_at=timezone.now(),
+            summary=dict.fromkeys(
+                ("expected", "scanned", "missing", "marked_lost", "marked_withdrawn"), 1
+            ),
+        )
+        self.filters: tuple[dict[str, str], ...] = (
+            {},
+            {"campus_id": str(self.campus.pk)},
+            {"category_id": str(self.category.pk)},
+        )
+
+    def rows(self, client: APIClient, kind: str, filters: dict[str, str]) -> list[dict]:
+        response = client.get(f"/api/v1/library-reports/{kind}", filters)
+        self.assertEqual(response.status_code, 200, response.content)
+        return response.json()["data"]["rows"]
+
+    def exported(self, kind: str, filters: dict[str, str]) -> BackgroundJob:
+        url = f"/api/v1/library-reports/{kind}:export"
+        return self.finished_job(lambda: self.client.post(url, filters, format="json"))
+
+    def test_no_report_shows_another_schools_data(self) -> None:
+        owner = UserFactory(tenant=self.other)
+        grant(owner, "library.report.view", "library.fine-report.view")
+        owner_client = APIClient()
+        authenticate(owner_client, owner)
+
+        for kind in REPORTS:
+            for filters in self.filters:
+                with self.subTest(kind=kind, filters=filters):
+                    self.assertEqual(len(self.rows(owner_client, kind, filters)), 1)
+                    self.assertEqual(self.rows(self.client, kind, filters), [])
+
+    def test_no_total_counts_another_schools_data(self) -> None:
+        def totals(kind: str) -> dict:
+            return self.client.get(f"/api/v1/library-reports/{kind}").json()["data"]["totals"]
+
+        self.assertEqual(set(totals("circulation").values()), {0})
+        overdue = totals("overdue")
+        self.assertEqual((overdue["overdue_loans"], overdue["fines"]["pending"]["count"]), (0, 0))
+        self.assertEqual(set(totals("utilization").values()), {0, None})
+        self.assertEqual(set(totals("stock-audit").values()), {0, None})
+
+    def test_no_export_holds_another_schools_data(self) -> None:
+        self.capture_storage()
+
+        for kind in REPORTS:
+            for filters in self.filters:
+                with self.subTest(kind=kind, filters=filters):
+                    job = self.exported(kind, filters)
+                    self.assertEqual((job.status, job.result["rows"]), (JobStatus.SUCCEEDED, 0))

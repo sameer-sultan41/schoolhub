@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Set as AbstractSet
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
@@ -15,8 +16,17 @@ from core.api.exceptions import DomainRuleViolation
 ISSUED_BY_LOAN = "A copy becomes issued only through a loan."
 
 
-def create_copy(*, book_title: BookTitle, accession_no: str | None = None, **fields) -> BookCopy:
-    """Add a copy, numbering it when the caller typed no accession number."""
+def create_copy(
+    *,
+    book_title: BookTitle,
+    accession_no: str | None = None,
+    reserved_numbers: AbstractSet[str] = frozenset(),
+    **fields,
+) -> BookCopy:
+    """Add a copy, numbering it when the caller typed no accession number.
+
+    A generated number is never one of `reserved_numbers`, which are upper case.
+    """
     if fields.get("status") == CopyStatus.ISSUED:
         raise DomainRuleViolation({"status": ISSUED_BY_LOAN})
     lock_title(book_title.pk)
@@ -26,16 +36,16 @@ def create_copy(*, book_title: BookTitle, accession_no: str | None = None, **fie
                 book_title=book_title, accession_no=accession_no, **fields
             )
     else:
-        copy = _create_numbered_copy(book_title=book_title, **fields)
+        copy = _create_numbered_copy(reserved_numbers, book_title=book_title, **fields)
     recount_title(title_id=book_title.pk)
     return copy
 
 
-def _create_numbered_copy(**fields) -> BookCopy:
+def _create_numbered_copy(reserved_numbers: AbstractSet[str], /, **fields) -> BookCopy:
     """Insert under the next free number. A concurrent request may type that same number first;
     each repeat needs one more such request, so this ends."""
     while True:
-        accession_no = next_accession_no(tenant_id=fields["tenant"].pk)
+        accession_no = next_accession_no(tenant_id=fields["tenant"].pk, reserved=reserved_numbers)
         try:
             with duplicates_as_field_errors(unless=COPY_ACCESSION_UNIQUE):
                 return BookCopy.objects.create(accession_no=accession_no, **fields)
@@ -45,6 +55,8 @@ def _create_numbered_copy(**fields) -> BookCopy:
 
 
 def update_copy(copy: BookCopy, *, status: str | None = None, **fields) -> BookCopy:
+    # Only a merge moves a copy: an edit read before one would write the old title back.
+    fields.pop("book_title", None)
     # Status first: it locks the title, which `create_copy` also locks before writing a number.
     if status is not None and status != copy.status:
         set_copy_status(copy=copy, status=status, actor_id=fields["updated_by"])
@@ -59,7 +71,10 @@ def update_copy(copy: BookCopy, *, status: str | None = None, **fields) -> BookC
 @transaction.atomic
 def set_copy_status(*, copy: BookCopy, status: str, actor_id: UUID) -> BookCopy:
     """Change a copy's status by hand. `issued` is circulation's: refused both ways here."""
-    current = BookCopy.objects.select_for_update().values_list("status", flat=True).get(pk=copy.pk)
+    # The title too: a merge may have moved the copy since the caller read it.
+    current, title_id = (
+        BookCopy.objects.select_for_update().values_list("status", "book_title_id").get(pk=copy.pk)
+    )
     if status == CopyStatus.ISSUED:
         raise DomainRuleViolation({"status": ISSUED_BY_LOAN})
     if current == CopyStatus.ISSUED:
@@ -67,5 +82,5 @@ def set_copy_status(*, copy: BookCopy, status: str, actor_id: UUID) -> BookCopy:
     copy.status = status
     copy.updated_by = actor_id
     copy.save(update_fields=["status", "updated_by", "updated_at"])
-    recount_title(title_id=copy.book_title_id)
+    recount_title(title_id=title_id)
     return copy

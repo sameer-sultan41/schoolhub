@@ -13,6 +13,8 @@ CATALOGUE_VIEW = "library.book.view"
 CATALOGUE_CREATE = "library.book.create"
 CATALOGUE_UPDATE = "library.book.update"
 CATALOGUE_DELETE = "library.book.delete"
+CATALOGUE_IMPORT = "library.book.import"
+CATALOGUE_EXPORT = "library.book.export"
 
 MEMBER_VIEW = "library.member.view"
 MEMBER_CREATE = "library.member.create"
@@ -27,6 +29,15 @@ FINE_VIEW = "library.fine.view"
 FINE_CREATE = "library.fine.create"
 FINE_UPDATE = "library.fine.update"
 FINE_WAIVE = "library.fine.waive"
+
+STOCK_AUDIT_VIEW = "library.stock-audit.view"
+STOCK_AUDIT_CREATE = "library.stock-audit.create"
+STOCK_AUDIT_UPDATE = "library.stock-audit.update"
+
+REPORT_VIEW = "library.report.view"
+REPORT_EXPORT = "library.report.export"
+FINE_REPORT_VIEW = "library.fine-report.view"
+FINE_REPORT_EXPORT = "library.fine-report.export"
 
 # Reads students and guardians share; the viewset narrows the rows or the fields.
 PORTAL_PERMISSIONS = [IsAuthenticated, RequiresModuleFeature, HasPermissionKey]

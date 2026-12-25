@@ -99,6 +99,14 @@ class CeleryRoutingTests(SimpleTestCase):
         self.assertEqual(entry["task"], task)
         self.assertEqual((entry["schedule"].hour, entry["schedule"].minute), ({7}, {20}))
 
+    def test_the_library_file_jobs_run_on_the_bulk_lane(self) -> None:
+        app.loader.import_default_modules()
+        for name in ("import_titles_task", "export_titles_task", "print_labels_task"):
+            task = f"apps.library.tasks.{name}"
+            with self.subTest(task=task):
+                self.assertIn(task, app.tasks)
+                self.assertEqual(routed_queue(task), "bulk")
+
     def test_every_platform_sweep_is_on_the_beat_schedule(self) -> None:
         from django.conf import settings
 

@@ -13,9 +13,10 @@ import hashlib
 import uuid
 from collections.abc import Iterable, Mapping
 from datetime import date
+from typing import Any
 
 from django.db import DataError, IntegrityError, connection, transaction
-from django.db.models import F, Field, OrderBy
+from django.db.models import F, Field, OrderBy, OuterRef, QuerySet, Subquery
 from django.db.models.functions import Length
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
@@ -529,6 +530,34 @@ def active_enrollment(student: Student) -> StudentEnrollment | None:
         .filter(student=student, status=EnrollmentStatus.ACTIVE)
         .first()
     )
+
+
+def with_active_class(queryset: QuerySet[Any], *, student_ref: str) -> QuerySet[Any]:
+    """Annotate `active_class_id` and `active_class_name`, the class each row's student is in now.
+
+    `student_ref` is the path to the student's id. Both are null for a row with no student, or
+    one with no active enrollment.
+    """
+    # The enrollment `active_enrollment` returns.
+    enrollments = (
+        StudentEnrollment.objects.alive()
+        .filter(student_id=OuterRef(student_ref), status=EnrollmentStatus.ACTIVE)
+        .order_by("-enrollment_date", "pk")
+    )
+    return queryset.annotate(
+        active_class_id=Subquery(enrollments.values("school_class_id")[:1]),
+        active_class_name=Subquery(enrollments.values("school_class__name")[:1]),
+    )
+
+
+def active_students() -> QuerySet[Any]:
+    """Students in a class now, with `with_active_class`'s annotations.
+
+    A graduate's own status stays `active`, so the status alone is not enough. The caller
+    applies record scope.
+    """
+    students = Student.objects.alive().filter(status=StudentStatus.ACTIVE)
+    return with_active_class(students, student_ref="pk").filter(active_class_id__isnull=False)
 
 
 def _assert_capacity(
