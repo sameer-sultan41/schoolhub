@@ -7174,6 +7174,7 @@
       "review": {
         "title": "Adjustment to {name}",
         "current": "In stock now",
+        "currentUnknown": "Could not be checked",
         "after": "After this adjustment",
         "afterAll": "After all pending adjustments",
         "note": "Note on the decision",

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { isOffsetPagination } from "@schoolhub/types";
-import { Alert, AlertDescription, Button } from "@schoolhub/ui";
+import { Alert, AlertDescription, Button, Skeleton } from "@schoolhub/ui";
 
 import {
   ResponsiveDialog,
@@ -83,10 +83,14 @@ export function ReviewAdjustmentDialog({
   const pagination = pending.data?.pagination;
   const isTruncated =
     pagination !== undefined && isOffsetPagination(pagination) && pagination.total_pages > 1;
-  // The list's row may be old: the read just made carries the balance of now.
-  const live = pending.data?.items.find((row) => row.id === adjustment.id) ?? adjustment;
-  const balances = resultingBalances(live, others ?? []);
-  const isShort = (toHundredths(balances.after) ?? 0) < 0;
+  // Only this open's own read says what is in stock now: the list's row may be old. Every row is of
+  // the same item, so each carries its balance.
+  const isChecking = !pending.isFetchedAfterMount;
+  const inStock = isChecking || pending.isError ? undefined : pending.data?.items[0];
+  const balances =
+    inStock &&
+    resultingBalances({ ...adjustment, current_quantity: inStock.current_quantity }, others ?? []);
+  const isShort = balances !== undefined && (toHundredths(balances.after) ?? 0) < 0;
 
   const { error, isPending, confirm } = useConfirmAction({
     mutationFn: () => Services.stockAdjustments.approveAdjustment(adjustment.id),
@@ -129,7 +133,19 @@ export function ReviewAdjustmentDialog({
               value={formatDateTime(adjustment.created_at, locale)}
             />
             <Fact label={t("stockAdjustments.columns.reason")} value={adjustment.reason} />
-            {isPendingStatus && (
+            {isPendingStatus && balances === undefined && (
+              <Fact
+                label={t("stockAdjustments.review.current")}
+                value={
+                  isChecking ? (
+                    <Skeleton className="h-5 w-24" />
+                  ) : (
+                    t("stockAdjustments.review.currentUnknown")
+                  )
+                }
+              />
+            )}
+            {isPendingStatus && balances !== undefined && (
               <>
                 <Fact
                   label={t("stockAdjustments.review.current")}

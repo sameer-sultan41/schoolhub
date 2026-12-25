@@ -227,9 +227,13 @@ describe("adjustment review", () => {
     expect(
       await screen.findByText("The other pending adjustments could not be loaded."),
     ).toBeInTheDocument();
+    // Not the list's balance, which may be old.
+    expect(fact("In stock now")).toHaveTextContent("Could not be checked");
+    expect(screen.queryByText("After this adjustment")).not.toBeInTheDocument();
 
     await press(user, "Try again");
     expect(await screen.findByText("Term sale")).toBeInTheDocument();
+    expect(fact("In stock now")).toHaveTextContent("20 box");
   });
 
   it("approves, and stays open with the reason when the server refuses", async () => {
