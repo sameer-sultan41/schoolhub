@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { isOutcomeUnknown } from "@/features/inventory/shared/outcome-unknown";
-import { useFreshForm } from "@/features/inventory/shared/use-fresh-form";
+import { useGuardedList } from "@/features/inventory/shared/use-guarded-list";
 import { useExpenseCategories } from "@/features/inventory/shared/use-expense-categories";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
@@ -18,9 +18,11 @@ import {
   buildOrderInput,
   buildOrderUpdateInput,
   defaultOrderFormValues,
+  hasSameLines,
   orderErrorFields,
   orderToFormValues,
   withLineTotalErrors,
+  withSavedLines,
 } from "@/services/modules/inventory/purchase-orders/purchase-orders-helper";
 import {
   createPurchaseOrderFormSchema,
@@ -38,7 +40,8 @@ export interface OrderFormDialogProps {
 
 /**
  * Writes a draft order, or edits one and sends only what was changed here. A refetch while it is
- * open updates an untouched form and leaves a touched one alone.
+ * open updates an untouched form and leaves a touched one alone. When it brings other lines or
+ * another campus to a touched form, Save waits until those are loaded.
  *
  * Mounting contract: the caller mounts this only while it is open, so every open is a fresh form.
  */
@@ -67,7 +70,14 @@ export function OrderFormDialog({ onOpenChange, record, onSaved }: OrderFormDial
     resolver: zodResolver(schema),
     defaultValues: record ? orderToFormValues(record) : defaultOrderFormValues(),
   });
-  useFreshForm({ form, record, toValues: orderToFormValues });
+  const { loadSavedList } = useGuardedList({
+    form,
+    record,
+    toValues: orderToFormValues,
+    listFields: ["campus_id", "lines"],
+    hasSameList: hasSameLines,
+    withSavedList: withSavedLines,
+  });
   const { isDirty, defaultValues } = form.formState;
 
   const { handleSubmit, formError, isPending } = useFormDialogSubmit({
@@ -77,7 +87,8 @@ export function OrderFormDialog({ onOpenChange, record, onSaved }: OrderFormDial
         return await (record
           ? Services.purchaseOrders.updatePurchaseOrder(
               record.id,
-              // Against what the form started from, so another user's edit since is not undone.
+              // Against what the form started from, so another user's edit of another field is not
+              // undone. `lines` goes out whole: `loadSavedList` guards it.
               buildOrderUpdateInput(values, defaultValues as PurchaseOrderFormValues),
             )
           : Services.purchaseOrders.createPurchaseOrder(buildOrderInput(values)));
@@ -118,9 +129,9 @@ export function OrderFormDialog({ onOpenChange, record, onSaved }: OrderFormDial
       formError={formError}
       isPending={isPending}
       submittingLabel={tCommon("saving")}
-      submitDisabled={record !== undefined && !isDirty}
+      submitDisabled={record !== undefined && (!isDirty || loadSavedList !== undefined)}
     >
-      <OrderFormFields form={form} record={record} />
+      <OrderFormFields form={form} record={record} onLoadSavedLines={loadSavedList} />
     </FormDialogLayout>
   );
 }

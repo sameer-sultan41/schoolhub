@@ -973,7 +973,7 @@
 ### L170. An edit form follows the live record, and a list it sends whole needs its own guard
 
 - **Mistake.** The inventory settings form started from the cached settings, which another screen had read, and ignored the refetch that followed. The approval tiers go out as one list, so ticking one role would have put back tiers a colleague had just changed. The module doc promised the opposite, because "send only what changed" holds between fields and not inside a list (inventory PR G, caught in review). Its action dialogs also refreshed on success only, so a refusal left the page offering the same action.
-- **Check.** Pass the live record to every edit form, and test two refetches: one into an untouched form, one into an edited form. For each field sent as a whole list, say what happens when the server's copy changes during the edit. Give each action dialog an `onError` that reads the record again, and test what the page offers after a refusal.
+- **Check.** Pass the live record to every edit form, and test two refetches: one into an untouched form, one into an edited form. For each field sent as a whole list, say what happens when the server's copy changes during the edit. Give each action dialog an `onError` that reads the record again, and test what the page offers after a refusal. In the inventory module, `useGuardedList` guards such a list. The purchase order draft's `lines` repeated this mistake in PR I, because its test refetched only `notes`: refetch the list itself.
 
 ### L171. A form's picker must list something for every role that may submit it
 

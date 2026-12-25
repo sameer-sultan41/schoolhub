@@ -627,6 +627,9 @@ shows the API's refusal.
   when there may be more.
 - **Order totals** in the form are worked out in hundredths for display and are not sent. An edit
   sends `lines` only when they changed. Changing the campus asks before it removes the stock lines.
+- **Order lines are saved as one list.** If the form reads lines or a campus that another user changed
+  during an edit, it says so and holds Save until they are loaded. The other edits are kept. A change
+  the page has not read yet is still replaced, because the API has no version check on a draft.
 - **Order actions** show only to their key and from a status that allows them. Approve and reject are
   hidden from whoever wrote or submitted the order. When nobody can approve, the refusal is shown in
   full with a pointer to the approval settings.

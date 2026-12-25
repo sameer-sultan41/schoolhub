@@ -149,6 +149,24 @@ export function orderToFormValues(order: PurchaseOrderRecord): PurchaseOrderForm
   };
 }
 
+/** Whether two readings of a draft hold the same lines and campus: stock lines name items of the
+ * campus, so the two are read and loaded together. */
+export function hasSameLines(before: PurchaseOrderRecord, now: PurchaseOrderRecord): boolean {
+  const linesOf = (order: PurchaseOrderRecord) => {
+    const { campus_id, lines } = orderToFormValues(order);
+    return { campus_id, lines };
+  };
+  return Object.keys(changedFields(linesOf(now), linesOf(before))).length === 0;
+}
+
+/** `started` with the lines and the campus of `saved`. */
+export function withSavedLines(
+  started: PurchaseOrderRecord,
+  saved: PurchaseOrderRecord,
+): PurchaseOrderRecord {
+  return { ...started, campus_id: saved.campus_id, lines: saved.lines };
+}
+
 /** A line's body, with only the keys of its own type: the API refuses the other's. */
 function buildLineInput(line: PurchaseOrderLineFormValues): PurchaseOrderLineInput {
   const amounts = {

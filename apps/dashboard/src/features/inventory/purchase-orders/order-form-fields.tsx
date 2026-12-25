@@ -10,6 +10,7 @@ import { FormTextField } from "@/components/form-text-field";
 import { ResponsiveAlertDialog } from "@/components/responsive-alert-dialog";
 import { useAssetLookups } from "@/features/inventory/assets/use-asset-lookups";
 import { LookupGate } from "@/features/inventory/shared/lookup-gate";
+import { OutdatedListNotice } from "@/features/inventory/shared/outdated-list-notice";
 import { withStoredOption } from "@/features/inventory/shared/stored-option";
 import { useAllSuppliers } from "@/features/inventory/suppliers/use-all-suppliers";
 import { useCampuses } from "@/hooks/use-reference-data";
@@ -22,10 +23,12 @@ import { OrderLinesField } from "./order-lines-field";
 export interface OrderFormFieldsProps {
   form: UseFormReturn<PurchaseOrderFormValues>;
   record?: PurchaseOrderRecord;
+  /** Set while the saved lines are no longer the ones this form started from: loads them. */
+  onLoadSavedLines?: () => void;
 }
 
 /** The order form's fields: the supplier and campus, the lines and the totals they make. */
-export function OrderFormFields({ form, record }: OrderFormFieldsProps) {
+export function OrderFormFields({ form, record, onLoadSavedLines }: OrderFormFieldsProps) {
   const t = useTranslations("inventory");
   const { campuses, suppliers } = useAssetLookups();
   // The API refuses a closed campus, so only the live ones are offered.
@@ -118,6 +121,11 @@ export function OrderFormFields({ form, record }: OrderFormFieldsProps) {
         name="expense_category_id"
         savedId={record?.expense_category_id ?? null}
         hint={t("purchaseOrders.category.orderHint")}
+      />
+      <OutdatedListNotice
+        message={t("purchaseOrders.lines.outdated")}
+        loadLabel={t("purchaseOrders.lines.loadSaved")}
+        onLoad={onLoadSavedLines}
       />
       <OrderLinesField
         form={form}

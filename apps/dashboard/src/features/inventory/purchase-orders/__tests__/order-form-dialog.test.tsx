@@ -52,6 +52,9 @@ jest.mock("@/services", () =>
     .inventoryServicesMock(),
 );
 
+const OUTDATED =
+  "The lines or the campus of this order were changed while you were editing. Load the saved ones to save; your other changes are kept.";
+
 const orders = jest.mocked(Services.purchaseOrders);
 const stockItems = jest.mocked(Services.stockItems);
 
@@ -340,6 +343,81 @@ describe("editing a draft", () => {
     await user.type(notes(), ", then here");
     refetch(orderRecord({ notes: "Changed again" }));
     expect(notes()).toHaveValue("Written elsewhere, then here");
+  });
+
+  it("holds an edited form until lines saved elsewhere are loaded, and keeps the other edits", async () => {
+    orders.updatePurchaseOrder.mockResolvedValue(orderRecord());
+    const { user, refetch } = await renderForm(orderRecord());
+    await user.type(notes(), "Soon");
+    await user.click(button("Remove line 2"));
+    refetch(orderRecord({ lines: [stockLine({ quantity: "50.00" }), assetLine()] }));
+
+    expect(await screen.findByText(OUTDATED)).toBeInTheDocument();
+    expect(lineOf(1, "stock item").getByRole("textbox", { name: "Quantity" })).toHaveValue("10.00");
+    expect(save()).toBeDisabled();
+
+    await user.click(button("Load the saved lines"));
+    expect(screen.queryByText(OUTDATED)).not.toBeInTheDocument();
+    expect(lineOf(1, "stock item").getByRole("textbox", { name: "Quantity" })).toHaveValue("50.00");
+    await user.click(button("Remove line 2"));
+    await user.click(save());
+
+    await waitFor(() => {
+      expect(orders.updatePurchaseOrder.mock.calls).toEqual([
+        [
+          ORDER_ID,
+          {
+            notes: "Soon",
+            lines: [
+              {
+                item_type: "stock_item",
+                stock_item_id: STOCK_ITEM_ID,
+                quantity: "50.00",
+                unit_price: "450.50",
+              },
+            ],
+          },
+        ],
+      ]);
+    });
+  });
+
+  it("loads a campus saved elsewhere with its lines, and does not send either back", async () => {
+    orders.updatePurchaseOrder.mockResolvedValue(orderRecord());
+    const { user, refetch } = await renderForm(orderRecord());
+    await user.type(notes(), "Soon");
+    refetch(
+      orderRecord({
+        campus_id: OTHER_CAMPUS_ID,
+        campus_name: "City Campus",
+        lines: [assetLine({ line_no: 1 })],
+      }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Load the saved lines" }));
+
+    expect(screen.getByRole("combobox", { name: "Campus" })).toHaveTextContent("City Campus");
+    expect(screen.queryByRole("group", { name: /stock item/ })).not.toBeInTheDocument();
+    await user.click(save());
+    await waitFor(() => {
+      expect(orders.updatePurchaseOrder.mock.calls).toEqual([[ORDER_ID, { notes: "Soon" }]]);
+    });
+  });
+
+  it("lets an edited form save when only another field changed", async () => {
+    orders.updatePurchaseOrder.mockResolvedValue(orderRecord());
+    const { user, refetch } = await renderForm(orderRecord());
+    await user.click(button("Remove line 1"));
+    refetch(
+      orderRecord({ notes: "Written elsewhere", lines: [stockLine({ id: "new" }), assetLine()] }),
+    );
+
+    expect(screen.queryByText(OUTDATED)).not.toBeInTheDocument();
+    await user.click(save());
+    await waitFor(() => {
+      expect(orders.updatePurchaseOrder).toHaveBeenCalledWith(ORDER_ID, {
+        lines: [expect.objectContaining({ item_type: "asset" })],
+      });
+    });
   });
 
   it("keeps the names of a supplier, an item and a category no list offers any more", async () => {

@@ -7977,6 +7977,8 @@
         "title": "Lines",
         "hint": "Up to {max} lines. Each stock item can be listed once.",
         "empty": "No lines yet. An order needs at least one before it can be submitted.",
+        "outdated": "The lines or the campus of this order were changed while you were editing. Load the saved ones to save; your other changes are kept.",
+        "loadSaved": "Load the saved lines",
         "row": {
           "stock_item": "Line {index}: stock item",
           "asset": "Line {index}: asset"
