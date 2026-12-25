@@ -192,6 +192,62 @@ class ReconciliationTests(RiderBillingTestCase):
 
         self.assert_state("billed", invoiced=MONTHLY)
 
+    def change_route(self, ride, *, fee: Decimal | None):
+        """From the 16th, on a route with its own fee."""
+        self.end(ride, MID_SEP)
+        return self.ride(route=self.route(fee), start=MID_SEP + datetime.timedelta(days=1))
+
+    def test_a_covered_ride_belongs_to_a_billed_month(self) -> None:
+        first = self.ride()
+        self.generate(self.structure)
+        second = self.change_route(first, fee=MONTHLY)
+        lab, _, _ = self.active_structure(name="Lab")
+        self.generate(lab)
+        (covered,) = self.charges(status=StudentChargeStatus.COVERED)
+        self.assertEqual(covered.source_reference, second.pk)
+
+        self.assert_state("billed", invoiced=MONTHLY)
+
+    def test_a_ride_unpriced_at_its_invoice_is_not_owed_once_priced(self) -> None:
+        second = self.change_route(self.ride(), fee=None)
+        self.generate(self.structure)
+        self.change(second.route, default_fee_amount=MONTHLY)
+
+        self.assert_state("no_fee_set", expected=HALF, invoiced=HALF)
+
+        self.generate(self.structure, OCT)
+        self.assertNotIn(SEP, self.lines_on(OCT))
+
+    def test_the_unbilled_amount_is_what_the_next_run_charges(self) -> None:
+        first = self.ride()
+        self.generate(self.structure)
+        self.change_route(first, fee=2 * MONTHLY)
+        owed, unbilled = Decimal("4500.00"), Decimal("1500.00")
+        self.assert_state(
+            "not_yet_invoiced", expected=owed, invoiced=MONTHLY, unbilled_amount=unbilled
+        )
+
+        self.generate(self.structure, OCT)
+
+        self.assertEqual(self.lines_on(OCT)[SEP], unbilled)
+        self.assert_state("billed", expected=owed, invoiced=owed)
+
+    def test_one_priced_ride_pays_for_a_full_month(self) -> None:
+        self.configure(part_month="full_month")
+        self.change_route(self.ride(), fee=MONTHLY)
+        self.generate(self.structure)
+
+        self.assert_state("billed", invoiced=MONTHLY)
+
+    def test_a_free_ride_has_no_row_before_or_after_its_invoice(self) -> None:
+        self.reprice(Decimal("0.00"))
+        self.ride()
+        self.assertEqual(self.rows(), [])
+
+        self.generate(self.structure)
+
+        self.assertEqual(self.rows(), [])
+
     def test_an_approval_that_moved_the_start_owes_only_the_days_ridden(self) -> None:
         ride = self.request_ride(start=SEP)
         self.assertEqual(self.rows(), [])
