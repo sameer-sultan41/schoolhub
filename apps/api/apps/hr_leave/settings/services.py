@@ -13,31 +13,39 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass, field
 
-from django.db import models
 from rest_framework.exceptions import PermissionDenied
 
 from apps.attendance.models import LeaveBalance
 from apps.school_organization.tenant_settings import lock_settings_row
 from core.api.exceptions import DomainRuleViolation
+from core.approvals.chain import (
+    DEFAULT_CHAIN,
+    MAX_CHAIN_STEPS,
+    MIN_CHAIN_STEPS,
+    STEP_ANY,
+    STEP_KINDS,
+    STEP_REPORTS_TO,
+    STEP_ROLE,
+    StepKind,
+    stored_chain,
+)
 from core.tenancy.models import TenantSettings
+
+# Moved to `core.approvals.chain`; the rest of hr_leave still reads them from here.
+__all__ = [
+    "DEFAULT_CHAIN",
+    "MAX_CHAIN_STEPS",
+    "MIN_CHAIN_STEPS",
+    "STEP_ANY",
+    "STEP_KINDS",
+    "STEP_REPORTS_TO",
+    "STEP_ROLE",
+    "StepKind",
+]
 
 BASIS_SESSION = "session"
 BASIS_FISCAL = "fiscal"
 LEAVE_YEAR_BASES = (BASIS_SESSION, BASIS_FISCAL)
-
-
-class StepKind(models.TextChoices):
-    """The kinds of approval step (hr-leave.md §7, decision 2)."""
-
-    REPORTS_TO = "reports_to", "The subject's manager"
-    ROLE = "role", "A holder of a role"
-    ANY = "any", "Any holder of the approve key"
-
-
-STEP_REPORTS_TO = StepKind.REPORTS_TO.value
-STEP_ROLE = StepKind.ROLE.value
-STEP_ANY = StepKind.ANY.value
-STEP_KINDS = tuple(StepKind.values)
 
 LEAVE_YEAR_NEEDS_SCHOOL_KEY = (
     "Changing the leave year needs the school settings permission (school.settings.update)."
@@ -50,11 +58,6 @@ DEFAULT_LEAVE_YEAR_BASIS = BASIS_SESSION
 DEFAULT_FISCAL_START_MONTH = 7
 DEFAULT_ESCALATION_DAYS = 3
 DEFAULT_COVERAGE_MIN_RATIO = 0.7
-# The chain a policy without one falls back to when the school sets no default: any holder
-# of `hr.leave-request.approve`.
-DEFAULT_CHAIN: tuple[dict, ...] = ({"kind": STEP_ANY},)
-MIN_CHAIN_STEPS = 1
-MAX_CHAIN_STEPS = 5
 
 # AI-HRL-01's threshold bounds (`anomaly_rules`), declared once: the PATCH serializer refuses
 # a value outside them, and `analytics.anomalies.anomaly_config` reads one as the default.
@@ -111,25 +114,13 @@ def ratio_or_none(value: object) -> float | None:
     return float(value) if 0 < value <= 1 else None
 
 
-def _valid_step(step: object) -> bool:
-    if not isinstance(step, dict) or step.get("kind") not in STEP_KINDS:
-        return False
-    return (step["kind"] == STEP_ROLE) == bool(step.get("role_id"))
-
-
-def _valid_chain(chain: object) -> tuple[dict, ...] | None:
-    if not isinstance(chain, list) or not MIN_CHAIN_STEPS <= len(chain) <= MAX_CHAIN_STEPS:
-        return None
-    return tuple(chain) if all(_valid_step(step) for step in chain) else None
-
-
 def hr_settings_from(hr: dict) -> HrSettings:
     """The effective settings of an `hr` JSON dict, defaults applied."""
     stored_year = hr.get(LEAVE_YEAR_KEY)
     leave_year = stored_year if isinstance(stored_year, dict) else {}
     basis = leave_year.get("basis")
     start_month = bounded_int(leave_year.get("start_month"), low=1, high=12)
-    chain = _valid_chain(hr.get(CHAIN_KEY))
+    chain = stored_chain(hr.get(CHAIN_KEY))
     escalation = bounded_int(hr.get(ESCALATION_KEY), low=1)
     ratio = ratio_or_none(hr.get(COVERAGE_KEY))
     anomaly = hr.get(ANOMALY_KEY)

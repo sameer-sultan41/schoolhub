@@ -14,7 +14,7 @@ import {
 import { Sparkles } from "lucide-react";
 
 import { HrAiLabel } from "@/features/hr/shared/hr-ai-label";
-import { isModuleDisabled } from "@/features/hr/shared/is-module-disabled";
+import { isModuleDisabled } from "@/lib/is-module-disabled";
 import { foldUnknownFieldErrors, NON_FIELD, resolveErrorMessage } from "@/lib/error-message";
 import { formatDecimal } from "@/lib/format-decimal";
 import { formatDate } from "@/lib/helpers";

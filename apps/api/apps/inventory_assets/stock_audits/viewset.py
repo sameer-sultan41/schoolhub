@@ -1,4 +1,4 @@
-"""`/stock-audits`: start a count of the stock, enter the counts, close or cancel it."""
+"""`/inventory-stock-audits`: start a count of the stock, enter the counts, close or cancel it."""
 
 from __future__ import annotations
 

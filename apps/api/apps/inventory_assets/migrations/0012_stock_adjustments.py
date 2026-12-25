@@ -9,7 +9,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('inventory_assets', '0011_stock_rls_policies'),
-        ('tenancy', '0012_tenantsettings_inventory'),
+        ('tenancy', '0014_tenantsettings_inventory'),
     ]
 
     operations = [

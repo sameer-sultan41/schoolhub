@@ -338,10 +338,10 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST /api/v1/stock-requests` — `campus_id`, `needed_by`, `purpose`, `items` (`[{item_id, quantity}]`); filters: `status`, `campus_id`; ordering: `created_at`, `needed_by`
 - `POST /api/v1/stock-requests/{id}:approve` · `:reject` (with a `decision_note`) · `:cancel` — a repeat is refused with 422
 - `POST /api/v1/stock-requests/{id}:issue` — `updated_at` of the request as the user saw it, `items` (`[{item_id, quantity}]`); every line is issued or none is; 409 when the request changed since ([ADR-0051](../decisions/0051-stale-action-version-conflict.md))
-- `GET/POST /api/v1/stock-audits` · `GET /api/v1/stock-audits/{id}` — `campus_id`, optional `asset_category_id`; each audit carries `item_count`, `counted_count` and `variance_count`; filters: `status`, `campus_id`; ordering: `started_at`, `closed_at`
-- `GET /api/v1/stock-audits/{id}/items` — the count sheet by item name; `counted=false` lists what was not counted
-- `PATCH /api/v1/stock-audits/{id}/items` — `items` (`[{stock_item_id, counted_quantity, note?}]`), all or none; a null `counted_quantity` clears the count; answers with the audit
-- `POST /api/v1/stock-audits/{id}:close` · `:cancel` — a repeat is refused with 422
+- `GET/POST /api/v1/inventory-stock-audits` · `GET /api/v1/inventory-stock-audits/{id}` — `campus_id`, optional `asset_category_id`; each audit carries `item_count`, `counted_count` and `variance_count`; filters: `status`, `campus_id`; ordering: `started_at`, `closed_at`
+- `GET /api/v1/inventory-stock-audits/{id}/items` — the count sheet by item name; `counted=false` lists what was not counted
+- `PATCH /api/v1/inventory-stock-audits/{id}/items` — `items` (`[{stock_item_id, counted_quantity, note?}]`), all or none; a null `counted_quantity` clears the count; answers with the audit
+- `POST /api/v1/inventory-stock-audits/{id}:close` · `:cancel` — a repeat is refused with 422
 
 Both stock movement `POST` routes and `:issue` require an `Idempotency-Key` of up to 64 characters.
 A repeat answers with the first result (201 for a movement, 200 for an issue) and posts nothing; the

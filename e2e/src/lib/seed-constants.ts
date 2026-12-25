@@ -7,6 +7,9 @@ import type { PermissionKey } from "@schoolhub/types";
  * a second TS consumer greps to this file instead of hardcoding a second copy.
  */
 
+/** Mirrors the name seed_e2e_data.py gives the `e2e-school` tenant. */
+export const E2E_SCHOOL_NAME = "E2E School";
+
 /** Mirrors seed_e2e_data.py's E2E_OTHER_ADMIN_EMAIL. */
 export const E2E_OTHER_ADMIN_EMAIL = "e2e-admin-other@schoolhub.test";
 
@@ -90,6 +93,7 @@ export const E2E_PRINCIPAL_PERMISSIONS: PermissionKey[] = [
   "communication.notice.publish",
   "admissions.decision.view",
   "admissions.decision.approve",
+  "certificates.certificate.approve",
 ];
 
 /**
@@ -200,6 +204,9 @@ export const E2E_PORTAL_EXAM_NAME = "E2E Midterm";
 export const E2E_PORTAL_RESULT_PERCENTAGE = "78.00";
 export const E2E_PORTAL_RESULT_GRADE = "B";
 export const E2E_PORTAL_NOTICE_TITLE = "E2E Sports Day";
+/** The book the comms student holds late, on two copies: each run of the library journey returns
+ * one, and a re-seed lends it again. */
+export const E2E_LATE_BOOK_TITLE = "E2E Overdue Atlas";
 /** The seeded baseline student nobody is linked to: a guardian naming it gets a 404. */
 export const E2E_UNLINKED_STUDENT_ADMISSION_NUMBER = "E2E-STUDENT-B";
 

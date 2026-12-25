@@ -1,15 +1,18 @@
-"""Serializers for `/stock-audits`."""
+"""Serializers for `/inventory-stock-audits`."""
 
 from __future__ import annotations
 
 from decimal import Decimal
 
+from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from apps.inventory_assets.models import StockAudit, StockAuditItem
 from apps.inventory_assets.stock_audits.services import MAX_LINES
 
 
+# The library has a `StockAudit` too, and a schema name must be unique.
+@extend_schema_serializer(component_name="InventoryStockAudit")
 class StockAuditSerializer(serializers.ModelSerializer):
     """Reads the counts `services.with_progress` adds."""
 

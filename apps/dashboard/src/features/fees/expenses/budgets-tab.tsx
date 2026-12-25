@@ -23,7 +23,7 @@ import {
 import { budgetStatusFilter } from "@/services/modules/budgets/budgets-helper";
 import { BUDGET_STATUS_LABEL_KEY } from "@/features/fees/shared/expense-labels";
 import { FeesTabHeader } from "@/features/fees/shared/fees-tab-header";
-import { filterToPick, pickToFilter } from "@/features/fees/shared/filter-values";
+import { filterToPick, pickToFilter } from "@/lib/filter-values";
 import { NameLookupProvider, type NameLookups } from "@/features/fees/shared/name-lookup";
 import { useCollectionList } from "@/hooks/use-collection-list";
 import {
