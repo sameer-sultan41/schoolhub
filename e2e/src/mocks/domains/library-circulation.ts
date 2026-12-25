@@ -39,7 +39,7 @@ export function buildLibraryLoan(
   return {
     id: uuid(),
     book_copy_id: copy.id,
-    accession_no: copy.accession_no,
+    accession_no: copy.accession_no ?? "",
     book_title_id: copy.book_title_id,
     book_title: copy.title,
     member_id: member.id,

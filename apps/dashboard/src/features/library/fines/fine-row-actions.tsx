@@ -17,11 +17,11 @@ export interface FineActionsOptions {
   onWaive: (fine: StaffLibraryFineRecord) => void;
 }
 
-/** The id of the note saying why a still-growing fine's actions are disabled. */
+/** The id of the note saying why an unfinished overdue fine's actions are disabled. */
 export const accruingNoteId = (fineId: string) => `fine-${fineId}-accruing`;
 
-/** A pending fine's actions; any other status has none here. All wait while an overdue fine still
- * grows. The API enforces every rule again. */
+/** A pending fine's actions; any other status has none here. All wait while an overdue fine is not
+ * final. The API enforces every rule again. */
 export function FineRowActions({
   fine,
   viewerId,

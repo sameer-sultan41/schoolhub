@@ -6433,7 +6433,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Waive a pending fine. Whoever set its amount may not. */
+        /**
+         * @description Waive a pending fine. Whoever set its amount may not. An overdue fine only once its
+         *     book is returned or marked lost.
+         */
         post: operations["library_fines_:waive_create"];
         delete?: never;
         options?: never;

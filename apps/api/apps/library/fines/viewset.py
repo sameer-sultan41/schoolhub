@@ -152,7 +152,8 @@ class LibraryFineViewSet(
 
     @extend_schema(request=WaiveFineSerializer, responses={200: LibraryFineSerializer})
     def waive(self, request: Request, pk: UUID | None = None) -> Response:
-        """Waive a pending fine. Whoever set its amount may not."""
+        """Waive a pending fine. Whoever set its amount may not. An overdue fine only once its
+        book is returned or marked lost."""
         fine = self.get_object()
         serializer = WaiveFineSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

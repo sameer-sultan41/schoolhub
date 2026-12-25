@@ -231,7 +231,7 @@ def _refuse_unless_pending(fine: LibraryFine) -> None:
 def _refuse_while_accruing(fine: LibraryFine) -> None:
     if fine.fine_type == LibraryFineType.OVERDUE and fine.book_issue.status in OPEN_LOAN_STATUSES:
         raise Conflict(
-            "This fine still grows each day. Wait until the book is returned or marked lost."
+            "This fine is not final yet. Wait until the book is returned or marked lost."
         )
 
 

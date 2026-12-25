@@ -1,4 +1,4 @@
-/** The type re-exports of the library domains, behind `@/services` (through `./types`). */
+/** The type re-exports of the library domains, behind `@/services`. */
 
 export type { LibraryListQuery } from "./shared/library";
 export type {

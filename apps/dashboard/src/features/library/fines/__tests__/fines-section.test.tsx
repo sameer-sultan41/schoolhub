@@ -143,7 +143,7 @@ describe("library fines", () => {
     renderSection(<FinesSection />);
 
     expect(await screen.findByRole("button", { name: POST })).toBeEnabled();
-    expect(screen.queryByText(/Still growing each day/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Not final yet/)).not.toBeInTheDocument();
   });
 
   it("hides Post without library.fine.create and Edit without library.fine.update", async () => {
@@ -217,9 +217,7 @@ describe("waiving a library fine", () => {
     ],
     [
       "the book is still out",
-      conflictError(
-        "This fine still grows each day. Wait until the book is returned or marked lost.",
-      ),
+      conflictError("This fine is not final yet. Wait until the book is returned or marked lost."),
     ],
   ])("shows the server's own refusal when %s, keeping the reason", async (_case, refusal) => {
     mocked(fines.waiveFine).mockRejectedValue(refusal);

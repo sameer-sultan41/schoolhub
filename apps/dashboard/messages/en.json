@@ -6954,7 +6954,7 @@
       "title": "Library fines",
       "summary": "Overdue, damage and lost-book fines, before and after they go to Fees & Finance.",
       "saved": "Fine saved.",
-      "accruing": "Still growing each day. It can be changed, posted or waived once the book is returned or marked lost.",
+      "accruing": "Not final yet. It can be changed, posted or waived once the book is returned or marked lost.",
       "viewInFees": "View in fees",
       "viewInFeesRow": "View in fees: {name}",
       "type": {

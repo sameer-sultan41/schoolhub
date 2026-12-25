@@ -5,10 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchAllNumberedPages } from "@/features/portal/fetch-all-pages";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type BookIssueRecord, type BookIssueStatus } from "@/services";
-import {
-  LIBRARY_QUERY_MODULE as BOOK_ISSUES_QUERY_MODULE,
-  LIBRARY_QUERY_MODULE as LIBRARY_FINES_QUERY_MODULE,
-} from "@/services/shared/library";
+import { LIBRARY_QUERY_MODULE } from "@/services/shared/library";
 
 const PAGE_SIZE = 100;
 
@@ -30,7 +27,7 @@ function compareLoans(kind: LoanListKind, a: BookIssueRecord, b: BookIssueRecord
 /** One child's loans: the books still out, or the ones that came back or were lost. */
 export function useChildLoans(studentId: string, kind: LoanListKind) {
   return useQuery({
-    queryKey: queryKeys.list(BOOK_ISSUES_QUERY_MODULE, "child-loans", { studentId, kind }),
+    queryKey: queryKeys.list(LIBRARY_QUERY_MODULE, "child-loans", { studentId, kind }),
     queryFn: async () => {
       const lists = await Promise.all(
         LOAN_STATUSES[kind].map((status) =>
@@ -52,7 +49,7 @@ export function useChildLoans(studentId: string, kind: LoanListKind) {
 /** One child's library fines. The server decides which a family may see. */
 export function useChildLibraryFines(studentId: string) {
   return useQuery({
-    queryKey: queryKeys.list(LIBRARY_FINES_QUERY_MODULE, "child-fines", { studentId }),
+    queryKey: queryKeys.list(LIBRARY_QUERY_MODULE, "child-fines", { studentId }),
     queryFn: () =>
       fetchAllNumberedPages((page) =>
         Services.libraryFines.fetchLibraryFinePage({ studentId, page, pageSize: PAGE_SIZE }),

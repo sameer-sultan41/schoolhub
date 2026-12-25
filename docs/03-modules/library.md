@@ -352,7 +352,7 @@ The staff dashboard has a **Library** group, shown while the viewer holds a key 
 - **Desk: returning.** Scan the copy, choose the condition it came back in and confirm. No condition is chosen beforehand.
 - **Desk: refusals.** The dashboard decides nothing about who may borrow. The API's reason shows beside the box and is read out, the member stays, and the refused code is selected so the next scan replaces it. A code that matches nothing says so.
 - **One request per scan.** A second Enter while a request runs is ignored. Issue, return, renew and post send an `Idempotency-Key`, and only a retry of the same attempt after no answer reuses it.
-- **An overdue fine waits for its book.** While the loan is open, the fine still grows, so its amount, Post and Waive are disabled and the row says why.
+- **An overdue fine waits for its book.** While the loan is open, the fine is not final, so its amount, Post and Waive are disabled and the row says why.
 - **Waiving.** Waive is not offered to the person who set the amount. The API's refusal still shows in the dialog.
 - **A posted fine links to fees**: to the student's fines for a holder of `fees.fine.view`, to the student's statement for a holder of `fees.invoice.view`, and to neither for anyone else.
 - **Closing a membership has no screen.** Suspend and Reinstate are offered; Reinstate also reopens a closed membership.

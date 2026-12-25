@@ -13054,7 +13054,9 @@ paths:
   /api/v1/library-fines/{id}:waive:
     post:
       operationId: library_fines_:waive_create
-      description: Waive a pending fine. Whoever set its amount may not.
+      description: |-
+        Waive a pending fine. Whoever set its amount may not. An overdue fine only once its
+        book is returned or marked lost.
       parameters:
       - in: path
         name: id

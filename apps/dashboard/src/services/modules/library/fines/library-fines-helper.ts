@@ -16,8 +16,8 @@ export function parseLibraryFineType(value: string): LibraryFineType | undefined
   return LIBRARY_FINE_TYPES.find((type) => type === value);
 }
 
-/** An overdue fine grows each day while its book is out, so the API refuses to post, waive or
- * edit it until the book is returned or marked lost. */
+/** An overdue fine is not final while its book is out, so the API refuses to post, waive or edit
+ * it until the book is returned or marked lost. */
 export function isAccruing(
   fine: Pick<StaffLibraryFineRecord, "fine_type" | "status" | "loan_status">,
 ): boolean {
