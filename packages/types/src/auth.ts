@@ -85,7 +85,7 @@ export interface AuthenticatedUser {
 }
 
 export interface LoginCredentials {
-  /** Email, phone, or a school-issued username (`{tenant-slug}\{admission-no}`). */
+  /** Email, or a school-issued username (`{tenant-slug}\{admission-no}`). */
   identifier: string;
   password: string;
   /** Tenant slug. Only needed when `identifier` matches accounts at more than one school. */

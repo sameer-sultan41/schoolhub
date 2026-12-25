@@ -51,8 +51,8 @@ def build_staff_export_csv(*, tenant_id: uuid.UUID) -> bytes:
             .iterator()
         )
         for staff in staff_rows:
-            # Every cell: names are user-typed, and the file opens in Excel
-            # (deferred-work "CSV formula injection").
+            # Every cell: names are user-typed, and Excel runs a cell that starts
+            # with `=` as a formula.
             writer.writerow(
                 spreadsheet_safe_row(
                     (

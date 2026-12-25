@@ -94,7 +94,7 @@
     "login": {
       "title": "Sign in",
       "subtitle": "Use the account your school issued you.",
-      "identifier": "Email, phone, or username",
+      "identifier": "Email or username",
       "identifierHint": "Use the email address your school invited you with, or your username if you were given one.",
       "password": "Password",
       "submit": "Sign in",

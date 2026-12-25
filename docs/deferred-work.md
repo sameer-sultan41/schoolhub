@@ -614,8 +614,8 @@ either this file or `project-status.md`.
     `inactive` cases apart, so the dialog's hint names both; a status that did would let the
     dialog skip the field for the second.
   - **SSO** (Google or Microsoft sign-in for a school). Accounts sign in with a password only.
-  - **Nothing issues or resets a username-based login.** An invited student signs in with their
-    email address; only seeded accounts have a username.
+  - **Nothing issues or resets a username-based login.** No code sets a username, so every
+    account signs in with its email address.
   - **A staff member who is also a parent needs two accounts.** A guardian invite on a staff
     email is a 409 `email_in_use` (the user's decision, plan "Shared email"), so the parent uses
     a second address. Merging the two into one login with both role sets is not built.
