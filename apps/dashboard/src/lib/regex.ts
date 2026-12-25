@@ -18,6 +18,8 @@ export const Regex = {
   UUID: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
   /** A whole number from 1 up, with no sign, decimals or leading zeros — e.g. a page number. */
   POSITIVE_INTEGER: /^[1-9]\d*$/,
+  /** Digits only: a whole number from 0, with no sign or decimals. */
+  WHOLE_NUMBER: /^\d+$/,
   /** A calendar date as the API and a date input write it, `YYYY-MM-DD`. */
   ISO_DATE: /^\d{4}-\d{2}-\d{2}$/,
   /** A website page's address: lowercase segments of letters, digits and single hyphens, joined
@@ -47,4 +49,9 @@ export const Regex = {
   HALF_DAYS: /^\d+(?:\.[05])?$/,
   /** Days in whole or half steps, optionally negative (`-1.5`) — a balance adjustment. */
   SIGNED_HALF_DAYS: /^-?\d+(?:\.[05])?$/,
+  /** What separates numbers typed in one box: Latin or Urdu commas, and spaces. */
+  NUMBER_LIST_SEPARATOR: /[,،\s]+/,
+  /** A library number pattern: one `{seq:0Nd}` token, N from 1 to 9, and no other braces
+   * (mirrors `is_valid_pattern`, `apps/api/apps/library/numbering.py`). */
+  LIBRARY_NUMBER_PATTERN: /^[^{}]*\{seq:0[1-9]d\}[^{}]*$/,
 } as const;

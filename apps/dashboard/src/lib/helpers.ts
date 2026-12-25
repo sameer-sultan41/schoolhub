@@ -234,6 +234,14 @@ export function copyMappedFields<T extends object>(
   }
 }
 
+/** Whether `value` is a whole number (digits only, no sign or decimals) from `min` to `max`. */
+export function isWholeNumberInRange(value: string, min: number, max: number): boolean {
+  const trimmed = value.trim();
+  if (!Regex.WHOLE_NUMBER.test(trimmed)) return false;
+  const number = Number(trimmed);
+  return number >= min && number <= max;
+}
+
 /** A `PATCH` body: `input`'s fields minus the `undefined` ones (`null` stays, to clear a column). */
 export function withoutUndefined(input: object): Record<string, unknown> {
   const entries: [string, unknown][] = Object.entries(input);

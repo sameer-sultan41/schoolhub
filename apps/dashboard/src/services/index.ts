@@ -55,6 +55,10 @@ import { LeaveBalancesService } from "./modules/leave-balances";
 import { LeavePoliciesService } from "./modules/leave-policies";
 import { LeaveTypesService } from "./modules/leave-types";
 import { LeaveRequestsService } from "./modules/leave-requests";
+import { BookCategoriesService } from "./modules/library/categories";
+import { BookCopiesService } from "./modules/library/copies";
+import { LibrarySettingsService } from "./modules/library/settings";
+import { BookTitlesService } from "./modules/library/titles";
 import { StaffLeaveRequestsService } from "./modules/staff-leave-requests";
 import { MarksService } from "./modules/marks";
 import { PeriodsService } from "./modules/periods";
@@ -206,4 +210,8 @@ export const Services = {
   interviews: InterviewsService,
   admissionDecisions: AdmissionDecisionsService,
   admissionReports: AdmissionReportsService,
+  bookCategories: BookCategoriesService,
+  bookTitles: BookTitlesService,
+  bookCopies: BookCopiesService,
+  librarySettings: LibrarySettingsService,
 } as const;

@@ -1,0 +1,177 @@
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { asUser, LIBRARIAN_KEYS } from "@/features/library/__tests__/library-test-support";
+import { Services } from "@/services";
+import {
+  FINE_HEAD_ID,
+  fieldError,
+  librarySettings,
+  OLD_HEAD_ID,
+  serverError,
+} from "@/services/modules/library/__tests__/library-fixtures";
+import { mocked, pick } from "@/test-fixtures/list-screen";
+import { renderWithProviders, setUrl } from "@/test-utils";
+
+import { LibrarySettingsForm } from "../library-settings-form";
+
+jest.mock("next/navigation", () => {
+  const testUtils = jest.requireActual<{ createNavigationMock: () => unknown }>("@/test-utils");
+  return testUtils.createNavigationMock();
+});
+
+jest.mock("sonner", () => ({
+  toast: { success: jest.fn(), error: jest.fn(), warning: jest.fn() },
+}));
+
+jest.mock("@/services", () => {
+  const mocks = jest.requireActual<{ libraryServicesMock: () => unknown }>(
+    "@/features/library/__tests__/library-services-mock",
+  );
+  return mocks.libraryServicesMock();
+});
+
+const settings = Services.librarySettings;
+const NO_HEAD_WARNING = /can't be sent to Fees & Finance until you choose a fee head/;
+const UNAVAILABLE_WARNING = /The saved fee head is no longer available/;
+const rate = () => screen.getByLabelText("Fine per day");
+const feeHead = () => screen.getByRole("combobox", { name: "Fee head for fines" });
+const saveButton = () => screen.getByRole("button", { name: "Save" });
+
+/** Renders the form once the settings and the viewer's permissions have both loaded. */
+async function renderForm() {
+  renderWithProviders(<LibrarySettingsForm />);
+  await screen.findByRole("button", { name: "Save" });
+  return userEvent.setup();
+}
+
+describe("library settings form", () => {
+  beforeEach(() => {
+    setUrl("/library/settings");
+    asUser(...LIBRARIAN_KEYS);
+    mocked(settings.fetchSettings).mockResolvedValue(librarySettings());
+  });
+
+  it("test settings warns when a rate is set without a fee head", async () => {
+    const saved = librarySettings({ overdue_rate_per_day: "5.00" });
+    mocked(settings.updateSettings).mockResolvedValue(saved);
+    const user = await renderForm();
+    expect(screen.queryByText(NO_HEAD_WARNING)).not.toBeInTheDocument();
+
+    await user.clear(rate());
+    await user.type(rate(), "5.00");
+    expect(await screen.findByText(NO_HEAD_WARNING)).toBeInTheDocument();
+
+    // A warning only: the save still goes out, as the text that was typed.
+    await user.click(saveButton());
+    await waitFor(() => {
+      expect(settings.updateSettings).toHaveBeenCalledWith({ overdue_rate_per_day: "5.00" });
+    });
+  });
+
+  it("test librarian can choose a fine fee head", async () => {
+    const saved = librarySettings({ fine_fee_head_id: FINE_HEAD_ID });
+    mocked(settings.updateSettings).mockResolvedValue(saved);
+    const user = await renderForm();
+
+    await pick(user, "Fee head for fines", "Library fines (LIBFINE)");
+    await user.click(saveButton());
+
+    await waitFor(() => {
+      expect(settings.updateSettings).toHaveBeenCalledWith({ fine_fee_head_id: FINE_HEAD_ID });
+    });
+    await waitFor(() => {
+      expect(saveButton()).toBeDisabled();
+    });
+    expect(feeHead()).toHaveTextContent("Library fines (LIBFINE)");
+  });
+
+  it("shows a stored fee head that is no longer offered, and saves around it", async () => {
+    const stored = librarySettings({ fine_fee_head_id: OLD_HEAD_ID, overdue_rate_per_day: "5.00" });
+    mocked(settings.fetchSettings).mockResolvedValue(stored);
+    mocked(settings.updateSettings).mockResolvedValue({ ...stored, grace_days: 2 });
+    const user = await renderForm();
+
+    expect(feeHead()).toHaveTextContent("Current fee head (unavailable)");
+    expect(screen.getByText(UNAVAILABLE_WARNING)).toBeInTheDocument();
+    expect(screen.queryByText(NO_HEAD_WARNING)).not.toBeInTheDocument();
+
+    const grace = screen.getByLabelText("Grace period (days)");
+    await user.clear(grace);
+    await user.type(grace, "2");
+    await user.click(saveButton());
+    await waitFor(() => {
+      expect(settings.updateSettings).toHaveBeenCalledWith({ grace_days: 2 });
+    });
+  });
+
+  it("is read-only without the update key", async () => {
+    asUser("library.settings.view");
+    renderWithProviders(<LibrarySettingsForm />);
+
+    expect(
+      await screen.findByText("You can view these settings but not change them."),
+    ).toBeInTheDocument();
+    for (const input of screen.getAllByRole("textbox")) expect(input).toBeDisabled();
+    expect(feeHead()).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  });
+
+  it("puts a server error on its field and keeps the typed value", async () => {
+    const issue = "Choose an active fee head in the fine category.";
+    mocked(settings.updateSettings).mockRejectedValue(fieldError("fine_fee_head_id", issue));
+    const user = await renderForm();
+
+    await pick(user, "Fee head for fines", "Library fines (LIBFINE)");
+    await user.click(saveButton());
+
+    await waitFor(() => {
+      expect(feeHead()).toHaveAccessibleDescription(issue);
+    });
+    expect(feeHead()).toHaveTextContent("Library fines (LIBFINE)");
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it("refuses a value outside the server's bounds before sending", async () => {
+    const user = await renderForm();
+    const books = screen.getByLabelText("Books per student");
+
+    await user.clear(books);
+    await user.type(books, "101");
+    await user.click(saveButton());
+
+    expect(await screen.findByText("Enter a whole number from 1 to 100.")).toBeInTheDocument();
+    expect(settings.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it("sends one request for a double click", async () => {
+    mocked(settings.updateSettings).mockReturnValue(new Promise(() => undefined));
+    const user = await renderForm();
+
+    await user.clear(rate());
+    await user.type(rate(), "2");
+    await user.dblClick(saveButton());
+
+    await waitFor(() => {
+      expect(screen.getByText("Saving").closest("button")).toBeDisabled();
+    });
+    expect(settings.updateSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a loading state, then the reason and a retry when the read fails", async () => {
+    let fail: (error: unknown) => void = () => undefined;
+    mocked(settings.fetchSettings).mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    renderWithProviders(<LibrarySettingsForm />);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading");
+
+    fail(serverError());
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(screen.getByText(/Something went wrong on our side/)).toBeInTheDocument();
+    await userEvent.setup().click(retry);
+    expect(await screen.findByLabelText("Fine per day")).toBeInTheDocument();
+  });
+});

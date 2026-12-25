@@ -1,19 +1,11 @@
-import { copyMappedFields } from "@/lib/helpers";
+import { copyMappedFields, isWholeNumberInRange } from "@/lib/helpers";
 import { ATTENDANCE_SETTINGS_BODY_FIELDS } from "./attendance-settings-constant";
 import type { AttendanceSettingsFormValues } from "./attendance-settings.schema";
 import type { AttendanceSettings, AttendanceSettingsInput } from "./attendance-settings-type";
 
 /** The attendance settings' pure helpers: plain data in, plain data out. */
 
-const WHOLE_NUMBER = /^\d+$/;
-
-/** Whether `value` is a whole number (digits only, no sign or decimals) from `min` to `max`. */
-export function isWholeNumberInRange(value: string, min: number, max: number): boolean {
-  const trimmed = value.trim();
-  if (!WHOLE_NUMBER.test(trimmed)) return false;
-  const number = Number(trimmed);
-  return number >= min && number <= max;
-}
+export { isWholeNumberInRange };
 
 export function toSettingsBody(input: AttendanceSettingsInput): Record<string, unknown> {
   const body: Record<string, unknown> = {};

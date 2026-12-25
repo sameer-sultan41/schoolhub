@@ -16,6 +16,9 @@ export interface SectionToolbarProps {
   addLabel: string;
   /** The key the Add button needs. */
   createKey: PermissionKey;
+  /** The section's read key, when Add must also wait on it: a viewer who can create but not
+   * read would never see what they added. */
+  readKey?: PermissionKey;
   /** The create dialog, mounted only while open, closing through `onOpenChange(false)`. */
   renderAddDialog: (onOpenChange: (open: boolean) => void) => ReactNode;
 }
@@ -28,6 +31,7 @@ export function SectionToolbar({
   description,
   addLabel,
   createKey,
+  readKey,
   renderAddDialog,
 }: SectionToolbarProps) {
   const [addOpen, setAddOpen] = useState(false);
@@ -35,7 +39,9 @@ export function SectionToolbar({
 
   const { data: currentUser, isError: isCurrentUserError } = useCurrentUser();
   const permissionsKnown = currentUser !== undefined;
-  const canCreate = hasPermission(currentUser, createKey);
+  const canCreate =
+    hasPermission(currentUser, createKey) &&
+    (readKey === undefined || hasPermission(currentUser, readKey));
   const permissionsUnknownTitle = permissionsKnown
     ? undefined
     : isCurrentUserError

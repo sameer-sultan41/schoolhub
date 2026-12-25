@@ -1,0 +1,17 @@
+import type { ApiSchemas } from "@schoolhub/api-client";
+import type { LibraryListQuery } from "@/services/shared/library";
+
+/** A catalogue title as the API returns it. */
+export type BookTitleRecord = ApiSchemas["BookTitle"];
+
+export type BookTitleQuery = LibraryListQuery & {
+  categoryId?: string;
+  /** True for titles with a copy on the shelf, false for those with none. */
+  available?: boolean;
+};
+
+type ReadOnlyTitleField =
+  "id" | "cover_url" | "total_copies" | "available_copies" | "created_at" | "updated_at";
+
+export type BookTitleInput = Omit<BookTitleRecord, ReadOnlyTitleField>;
+export type BookTitleUpdateInput = Partial<BookTitleInput>;

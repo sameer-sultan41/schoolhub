@@ -6661,6 +6661,219 @@
       }
     }
   },
+  "library": {
+    "nav": {
+      "label": "Library sections",
+      "catalogue": "Catalogue",
+      "categories": "Categories",
+      "settings": "Settings"
+    },
+    "filters": {
+      "search": "Search",
+      "clearSearch": "Clear search"
+    },
+    "list": {
+      "noMatches": "Nothing matches these filters",
+      "noMatchesDescription": "Try another search, or clear the filters."
+    },
+    "actions": {
+      "editRow": "Edit {name}",
+      "deleteRow": "Delete {name}"
+    },
+    "delete": {
+      "title": "Delete {name}?",
+      "confirm": "Delete",
+      "deleted": "{name} deleted."
+    },
+    "condition": {
+      "new": "New",
+      "good": "Good",
+      "fair": "Fair",
+      "damaged": "Damaged"
+    },
+    "copyStatus": {
+      "available": "Available",
+      "issued": "Issued",
+      "reserved": "Reserved",
+      "lost": "Lost",
+      "damaged": "Damaged",
+      "withdrawn": "Withdrawn"
+    },
+    "catalogue": {
+      "title": "Catalogue",
+      "summary": "Every title in the library, with its copies and how many are available.",
+      "actions": {
+        "create": "Add title"
+      },
+      "saved": "Title saved.",
+      "deleteDescription": "The title leaves the catalogue. A title that has copies can't be deleted.",
+      "noCopies": "No copies",
+      "availability": "{available, number} of {total, number} available",
+      "columns": {
+        "title": "Title",
+        "authors": "Authors",
+        "category": "Category",
+        "isbn": "ISBN",
+        "year": "Year",
+        "availability": "Availability"
+      },
+      "filters": {
+        "category": "Category",
+        "allCategories": "All categories",
+        "availability": "Availability",
+        "anyAvailability": "Any availability",
+        "available": "Has an available copy",
+        "unavailable": "No available copy"
+      },
+      "list": {
+        "caption": "Library titles",
+        "searchPlaceholder": "Search title, author or ISBN",
+        "loadError": "The catalogue couldn't be loaded.",
+        "emptyTitle": "No titles yet",
+        "emptyDescription": "Titles added to the library appear here."
+      },
+      "detail": {
+        "title": "Title details",
+        "notFound": "This title no longer exists.",
+        "loadError": "The title couldn't be loaded."
+      },
+      "form": {
+        "createTitle": "Add title",
+        "editTitle": "Edit title",
+        "title": "Title",
+        "subtitle": "Subtitle",
+        "authors": "Authors",
+        "authorsHint": "Separate several authors with commas.",
+        "cover": "Cover",
+        "removeCover": "Remove cover",
+        "category": "Category",
+        "noCategory": "No category",
+        "isbn": "ISBN",
+        "year": "Publication year",
+        "yearInvalid": "Enter the year in digits, such as 2024.",
+        "publisher": "Publisher",
+        "edition": "Edition",
+        "language": "Language",
+        "description": "Description"
+      }
+    },
+    "copies": {
+      "title": "Copies",
+      "saved": "Copy saved.",
+      "sharedCampus": "Shared by all campuses",
+      "actions": {
+        "create": "Add copy",
+        "editRow": "Edit copy {number}"
+      },
+      "filters": {
+        "status": "Copy status",
+        "anyStatus": "Any status"
+      },
+      "list": {
+        "loadError": "The copies couldn't be loaded.",
+        "noMatches": "No copies with this status",
+        "emptyTitle": "No copies to show",
+        "emptyDescription": "Copies on your campuses, and those all campuses share, appear here."
+      },
+      "form": {
+        "createTitle": "Add copy",
+        "editTitle": "Edit copy",
+        "accessionNo": "Accession number",
+        "accessionHint": "Leave blank to use the next number.",
+        "barcode": "Barcode",
+        "campus": "Campus",
+        "campusesLoadError": "The campuses couldn't be loaded.",
+        "shelf": "Shelf",
+        "condition": "Condition",
+        "status": "Status",
+        "issuedHint": "This copy is on loan. Its status changes when it is returned.",
+        "purchaseDate": "Purchase date",
+        "purchasePrice": "Purchase price",
+        "priceInvalid": "Enter an amount with up to two decimal places."
+      }
+    },
+    "categories": {
+      "title": "Categories",
+      "summary": "The subjects and genres titles are grouped under.",
+      "saved": "Category saved.",
+      "deleteDescription": "A category that has subcategories or titles can't be deleted.",
+      "optionsLoadError": "The categories couldn't be loaded.",
+      "actions": {
+        "create": "Add category"
+      },
+      "columns": {
+        "name": "Name",
+        "parent": "Parent category",
+        "description": "Description"
+      },
+      "filters": {
+        "parent": "Parent category",
+        "anyParent": "Any parent"
+      },
+      "list": {
+        "caption": "Book categories",
+        "searchPlaceholder": "Search categories",
+        "loadError": "The categories couldn't be loaded.",
+        "emptyTitle": "No categories yet",
+        "emptyDescription": "Categories added to the library appear here."
+      },
+      "form": {
+        "createTitle": "Add category",
+        "editTitle": "Edit category",
+        "name": "Name",
+        "parent": "Parent category",
+        "noParent": "None (top level)",
+        "description": "Description"
+      }
+    },
+    "settings": {
+      "title": "Library settings",
+      "summary": "Loan limits, overdue fines, reminders and numbering for the whole school.",
+      "readOnly": "You can view these settings but not change them.",
+      "loadError": "The library settings couldn't be loaded.",
+      "saved": "Library settings saved.",
+      "loans": {
+        "title": "Loans",
+        "studentMaxBooks": "Books per student",
+        "staffMaxBooks": "Books per staff member",
+        "studentLoanDays": "Student loan period (days)",
+        "staffLoanDays": "Staff loan period (days)",
+        "maxRenewals": "Renewals allowed",
+        "reminders": "Reminders (days before due)",
+        "remindersHint": "Up to {max, number} numbers separated by commas; 0 is the due date. Leave blank for none."
+      },
+      "fines": {
+        "title": "Overdue fines",
+        "rate": "Fine per day",
+        "rateHint": "Charged to students only. 0 charges nobody.",
+        "graceDays": "Grace period (days)",
+        "cap": "Highest overdue fine",
+        "capHint": "Leave blank for no limit.",
+        "threshold": "Stop borrowing at unpaid fines of",
+        "thresholdHint": "Leave blank to never stop borrowing.",
+        "feeHead": "Fee head for fines",
+        "feeHeadOption": "{name} ({code})",
+        "noFeeHead": "None",
+        "noFeeHeadsHint": "No active fee head in the fine category is available.",
+        "feeHeadUnavailable": "Current fee head (unavailable)",
+        "noFeeHeadWarning": "Fines will be recorded, but they can't be sent to Fees & Finance until you choose a fee head.",
+        "unavailableWarning": "The saved fee head is no longer available, so fines can't be sent to Fees & Finance. Saving keeps it unless you choose another."
+      },
+      "numbers": {
+        "title": "Numbering",
+        "accession": "Accession number pattern",
+        "member": "Member number pattern",
+        "hint": "Text around one {token}, such as {example}. Numbers already given don't change."
+      },
+      "validation": {
+        "wholeNumber": "Enter a whole number from {min, number} to {max, number}.",
+        "rate": "Enter 0 or an amount with up to two decimal places.",
+        "limit": "Leave blank, or enter an amount above 0 with up to two decimal places.",
+        "reminders": "Enter up to five whole numbers from 0 to 30, separated by commas.",
+        "pattern": "Use one {token} and no other braces, in up to 40 characters, such as {example}."
+      }
+    }
+  },
   "website": {
     "nav": {
       "label": "Website sections",
