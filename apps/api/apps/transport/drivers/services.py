@@ -35,9 +35,22 @@ def _has_left(staff: Staff) -> bool:
     return staff.deleted_at is not None or staff.employment_status in EXITED_EMPLOYMENT_STATUSES
 
 
-def still_drives(driver: Driver) -> bool:
-    """An active record of someone who has not left. Leave and licence dates are not looked at."""
-    return driver.status == DriverStatus.ACTIVE and not _has_left(driver.staff)
+def _licence_expired(driver: Driver, *, on: datetime.date) -> bool:
+    return (
+        driver.transport_role == TransportRole.DRIVER
+        and driver.license_expiry is not None
+        and driver.license_expiry < on
+    )
+
+
+def still_drives(driver: Driver, *, on: datetime.date) -> bool:
+    """An active, licensed driver who has not left. Leave is not looked at: it is private."""
+    return (
+        driver.status == DriverStatus.ACTIVE
+        and driver.transport_role == TransportRole.DRIVER
+        and not _has_left(driver.staff)
+        and not _licence_expired(driver, on=on)
+    )
 
 
 def _assert_rules(driver: Driver, *, today: datetime.date, activating: bool) -> None:
@@ -121,11 +134,7 @@ def unavailable_reasons(
             found.append(Unavailable.INACTIVE)
         if _has_left(driver.staff):
             found.append(Unavailable.STAFF_EXITED)
-        if (
-            driver.transport_role == TransportRole.DRIVER
-            and driver.license_expiry is not None
-            and driver.license_expiry < on
-        ):
+        if _licence_expired(driver, on=on):
             found.append(Unavailable.LICENSE_EXPIRED)
         if driver.staff_id in away:
             found.append(Unavailable.ON_LEAVE)

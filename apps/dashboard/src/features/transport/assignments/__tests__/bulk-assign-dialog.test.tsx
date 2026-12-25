@@ -231,6 +231,28 @@ describe("bulk assignment", () => {
     expect(within(results).getByText(/^These are requests/)).toBeInTheDocument();
   });
 
+  it.each([
+    [
+      "ends the day before when rides need no approval",
+      false,
+      "Current rides end the day before the new ones start. Any request still waiting for approval is rejected.",
+    ],
+    [
+      "continues while rides are approved",
+      true,
+      "A current ride continues until its replacement is approved. Any request still waiting for approval is rejected.",
+    ],
+  ])("says a replaced ride %s", async (_case, requireApproval, description) => {
+    stub({ requireApproval });
+    const { dialog } = await openBulk();
+
+    await waitFor(() => {
+      expect(
+        within(dialog).getByRole("switch", { name: "Replace current rides" }),
+      ).toHaveAccessibleDescription(description);
+    });
+  });
+
   it("says the rides may be requests when the setting cannot be read", async () => {
     stub(
       undefined,

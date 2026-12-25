@@ -12,12 +12,17 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 export type RideRecord = Mutable<ApiSchemas["TransportAssignment"]>;
 type AssignBody = ApiSchemas["AssignTransport"];
-type Refusal = Extract<ApiSchemas["TransportRefusalEnum"], "already_riding" | "route_full">;
+type Refusal = Extract<
+  ApiSchemas["TransportRefusalEnum"],
+  "already_riding" | "replaced_too_early" | "route_full"
+>;
 
 /** The assignment services' own sentences, copied verbatim (L5). */
 export const RIDE_MESSAGES = {
   already_riding:
     "This student already has a ride or a request for this session. Replace or end it first.",
+  replaced_too_early:
+    "The new ride must start after the current one did. Delete the current one if it is wrong.",
   route_full: "Every seat on this route is taken.",
   notPending: "This request has already been decided.",
   ownRequest: "Someone other than the person who asked must decide this request.",
@@ -145,10 +150,11 @@ export function transportRidersModule(options: RidersOptions): MockModule {
     if (!route || !stop || !drop) throw new Error("The mock has no such route or stop.");
     const open = openRides(student.id, body.academic_session_id);
     if (open.length > 0 && !body.replace) return "already_riding";
+    const current = open.find((ride) => ride.status === "active");
+    if (current && current.start_date >= body.start_date) return "replaced_too_early";
     const from = body.start_date > isoDay() ? body.start_date : isoDay();
     const taken = seatsTaken(route.id, from, student.id);
     if (route.vehicle_capacity !== null && taken >= route.vehicle_capacity) return "route_full";
-    const current = open.find((ride) => ride.status === "active");
     for (const ride of open) if (ride.status === "pending") ride.status = "rejected";
     if (current && !requireApproval) {
       Object.assign(current, { status: "ended", end_date: dayBefore(body.start_date) });
@@ -176,6 +182,7 @@ export function transportRidersModule(options: RidersOptions): MockModule {
     if (placed === "already_riding") {
       return fail(409, RIDE_MESSAGES[placed], { code: "conflict" });
     }
+    if (placed === "replaced_too_early") return refusal("start_date", RIDE_MESSAGES[placed]);
     if (placed === "route_full") return refusal("route_id", RIDE_MESSAGES[placed]);
     return ok(placed, { status: 201 });
   }

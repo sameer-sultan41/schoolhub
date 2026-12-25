@@ -56,13 +56,6 @@ export class PortalPage extends BasePage {
     return this.page.getByText(/^\d+ unread notifications?$/);
   }
 
-  /** How many pixels the page scrolls sideways; 0 when everything fits. */
-  async sidewaysOverflow(): Promise<number> {
-    return this.page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-  }
-
   get signOut(): Locator {
     return this.page.getByRole("button", { name: "Sign out", exact: true });
   }

@@ -407,7 +407,7 @@ The first state that applies is shown:
 
 A guardian or student reads the child's transport at `/portal/{studentId}/transport`, from the parent portal's summary (`transport/services.py`, `family_rides`). The access rule is `narrow_assignments`, as for `/student-transport-assignments`.
 
-Each ride shows the route, stops and times, vehicle registration, driver's name, monthly fee, and first and last day. It carries no phone number, `decision_note` or `created_by`.
+Each ride shows the route, stops and times, vehicle registration, usual driver's name, monthly fee, and first and last day. It carries no phone number, `decision_note` or `created_by`.
 
 | Case | What the family sees |
 | ---- | -------------------- |
@@ -415,10 +415,12 @@ Each ride shows the route, stops and times, vehicle registration, driver's name,
 | A last day before the session ends | "Ending", with the date, through that day |
 | Approved, first day still to come | "Starts later", with the date |
 | Pending request | "Waiting for approval", the first day asked for, and that the ride cannot start before the school approves. No vehicle or driver is named yet |
-| Pending replacement | The current ride stays first. The request follows it and says that the current ride continues until it is approved |
+| Pending replacement | The current ride stays first. The request follows it and says that until it is approved, the current ride stays as it is. When that ride has an early last day, has not started or is on a switched-off route, the request reads as any other |
+| Route switched off (`route_running` false) | "This route is not running. Ask the school office.", on the page and the home tile. No vehicle, driver or "Riding" |
 | Rejected, or over | Nothing. With no other ride, "No school transport" |
-| No vehicle or driver on the route | "Not confirmed. Ask the school office." The same when the vehicle is in maintenance or retired, or the driver's record is inactive or they have left. A driver on leave is still named, because leave is private |
+| No vehicle or driver on the route | "Not confirmed. Ask the school office." The same when the vehicle is in maintenance or retired, or the driver's record is inactive or no longer a driver's, their licence has expired, or they have left. The home tile says "Vehicle or driver not confirmed" |
+| Driver on leave | Still named, as "Usual driver": that is true every day, and leave is private |
 | No fee on the stop or the route | "Not set. Ask the school office." A fee of zero is "No charge" |
 | A stop with no time | "time not set" |
-| A morning or afternoon route | Only the pickup or only the drop |
+| A morning or afternoon route | Only the pickup or only the drop, on the home tile too |
 | Module off, or no key | No tab and no tile. A kept link says that transport is not available |

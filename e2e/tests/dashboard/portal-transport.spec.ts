@@ -55,20 +55,46 @@ test.describe("a guardian's transport page", () => {
     await expect(ride).toContainText("Riding");
     await expect(ride).toContainText("Main Market, 07:10");
     await expect(ride).toContainText("LEA 1234");
+    await expect(ride.getByText("Usual driver", { exact: true })).toBeVisible();
     await expect(ride).toContainText("Imran Butt");
     await expect(ride).toContainText("3,500.00");
 
     const request = portalChildPage.ride("Model Town Extension via Main Boulevard");
     await expect(request).toContainText("Waiting for approval");
-    await expect(request).toContainText("The current ride continues until it does.");
+    await expect(request).toContainText("Until it is approved, the current ride stays as it is.");
     await expect(request).toContainText("Not set. Ask the school office.");
-    await expect(request.getByText("Driver", { exact: true })).toHaveCount(0);
+    await expect(request.getByText("Usual driver", { exact: true })).toHaveCount(0);
 
     await portalPage.chooseChild("Bilal Khan");
 
     await expect(page).toHaveURL(`/portal/${PORTAL_IDS.bilal}/transport`);
     await expect(page.getByText("No school transport", { exact: true })).toBeVisible();
     await expect(portalChildPage.ride("Gulberg")).toHaveCount(0);
+  });
+
+  test("says a switched-off route is not running, at home and on the page", async ({
+    page,
+    mockApi,
+    portalPage,
+    portalChildPage,
+    signedIn: _signedIn,
+  }) => {
+    const ride = buildPortalRide({
+      route_running: false,
+      vehicle_registration_no: null,
+      driver_name: null,
+    });
+    const child = buildPortalChild(AYESHA.student, { transport: { rides: [ride] } });
+    mockApi.use(portalModule(new PortalStore({ children: [child] })));
+    await portalPage.goto();
+    const note = "This route is not running. Ask the school office.";
+    const tile = page.getByRole("main").getByRole("link", { name: /^Transport/ });
+    await expect(tile).toContainText(note);
+
+    await tile.click();
+
+    await expect(portalChildPage.ride("Gulberg")).toContainText(note);
+    await expect(portalChildPage.ride("Gulberg")).not.toContainText("Riding");
   });
 
   test("has no tab, and a kept link says so, while the module is off", async ({

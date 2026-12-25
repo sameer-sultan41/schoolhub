@@ -18,6 +18,8 @@ export function RideCard({ ride }: { ride: PortalRide }) {
   const locale = useLocale();
   const titleId = useId();
   const isRequest = ride.state === "pending";
+  // "Riding" would contradict the note below it.
+  const showsState = ride.route_running || ride.state !== "active";
 
   const stopAt = (stop: string, time: string | null) =>
     time ? t("stopAt", { stop, time: toTimeInput(time) }) : t("timeNotSet", { stop });
@@ -38,8 +40,9 @@ export function RideCard({ ride }: { ride: PortalRide }) {
             >
               {ride.route_name}
             </h2>
-            <RideStateBadge state={ride.state} />
+            {showsState ? <RideStateBadge state={ride.state} /> : null}
           </div>
+          {ride.route_running ? null : <p className="text-sm">{t("notRunning")}</p>}
           {isRequest ? (
             <p className="text-sm text-muted-foreground">
               {ride.replaces_current ? t("changeNote") : t("requestNote")}
@@ -52,7 +55,7 @@ export function RideCard({ ride }: { ride: PortalRide }) {
             {ride.route_shift === "morning" ? null : (
               <Detail label={t("drop")}>{stopAt(ride.drop_stop_name, ride.drop_time)}</Detail>
             )}
-            {isRequest ? null : (
+            {isRequest || !ride.route_running ? null : (
               <>
                 <Detail label={t("vehicle")}>
                   {ride.vehicle_registration_no ?? t("notConfirmed")}

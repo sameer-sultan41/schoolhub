@@ -220,9 +220,10 @@ def _latest_results(user, ids: list[uuid.UUID]) -> dict[uuid.UUID, dict]:
 
 
 def _transport_cards(user, ids: list[uuid.UUID], *, today: datetime.date) -> dict[uuid.UUID, dict]:
-    """Each child's rides and requests that are not over, as transport shows them. One query.
+    """Each child's rides and requests that are not over, as transport shows them.
 
-    No ride is an empty list; `None` is kept for a module the school has off.
+    A fixed number of queries. No ride is an empty list; `None` is kept for a module the
+    school has off.
     """
     rides = transport_services.family_rides(user, student_ids=ids, on=today)
     return {student_id: {"rides": rides[student_id]} for student_id in ids}

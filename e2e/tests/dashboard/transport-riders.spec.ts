@@ -169,7 +169,10 @@ test.describe("a transport manager", () => {
     await dialog.getByRole("button", { name: "Assign", exact: true }).click();
 
     await expect(transportRidersPage.row("Ayesha Khan")).toContainText("Gulberg");
-    await dashboardPage.sectionTab("Routes", "Transport").click();
+    const routesTab = dashboardPage.sectionTab("Routes", "Transport");
+    await routesTab.click();
+    // Riders' rows name the route too, so wait until that page is gone.
+    await expect(routesTab).toHaveAttribute("aria-current", "page");
     await expect(transportRoutesPage.row("Gulberg")).toContainText("2 of 40");
   });
 
@@ -200,10 +203,11 @@ test.describe("a transport manager", () => {
     signedIn: _signedIn,
   }) => {
     const fleet = buildFleet();
+    const current = buildRide(ayesha, fleet.gulberg, fleet.market);
     const rides = stubRiders(mockApi, fleet, {
       actorId: manager.id,
       requireApproval: true,
-      rides: [buildRide(ayesha, fleet.gulberg, fleet.market)],
+      rides: [current],
     });
 
     await transportRidersPage.goto();
@@ -214,6 +218,11 @@ test.describe("a transport manager", () => {
     ).toBeVisible();
     await transportRidersPage.pick("Route", "Johar Town (1 seat left)", dialog);
     await transportRidersPage.pick("Pickup stop", "Doctors Hospital", dialog);
+    await dialog.getByLabel("First day").fill(current.start_date);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog.getByText(RIDE_MESSAGES.replaced_too_early)).toBeVisible();
+
+    await dialog.getByLabel("First day").fill(isoDay());
     const request = page.waitForRequest((r) => isApiCall(r, "POST", ASSIGN_PATH));
     await dialog.getByRole("button", { name: "Save" }).click();
 
@@ -286,7 +295,6 @@ test.describe("a transport manager", () => {
     test.use({ viewport: PHONE });
 
     test("fits the list and the assign form at 360 px", async ({
-      page,
       mockApi,
       transportRidersPage,
       signedIn: _signedIn,
@@ -299,10 +307,7 @@ test.describe("a transport manager", () => {
 
       await transportRidersPage.goto();
       await expect(transportRidersPage.row("Ayesha Khan")).toBeVisible();
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(overflow).toBeLessThanOrEqual(0);
+      expect(await transportRidersPage.sidewaysOverflow()).toBeLessThanOrEqual(0);
 
       await transportRidersPage.button("Assign student").click();
       const dialog = transportRidersPage.dialog("Assign student");

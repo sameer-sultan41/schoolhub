@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import datetime
 from decimal import Decimal
+from unittest import mock
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from apps.parent_portal.tests.base import (
     GUARDIAN_KEYS,
@@ -21,7 +23,9 @@ from apps.student_management.tests.factories import StudentFactory
 from apps.transport.models import (
     AssignmentStatus,
     DriverStatus,
+    RouteStatus,
     StudentTransportAssignment,
+    TransportRole,
     VehicleStatus,
 )
 from apps.transport.tests.factories import (
@@ -44,6 +48,7 @@ from core.tenancy.context import tenant_context
 RIDES = "/api/v1/student-transport-assignments"
 RIDE_VIEW = "transport.assignment.view"
 DAY = datetime.timedelta(days=1)
+FAMILY_RIDES = "apps.parent_portal.services.transport_services.family_rides"
 
 
 class TransportCardTestCase(ParentPortalTestCase):
@@ -115,6 +120,7 @@ class WhoseRidesTests(TransportCardTestCase):
                     "replaces_current": False,
                     "route_name": "Gulberg",
                     "route_shift": "both",
+                    "route_running": True,
                     "pickup_stop_name": "Main Market",
                     "pickup_time": "07:10:00",
                     "drop_stop_name": "Main Market",
@@ -238,6 +244,32 @@ class WhichRidesTests(TransportCardTestCase):
         self.change(running, status=AssignmentStatus.ENDED, end_date=TODAY - DAY)
         self.assertEqual([row["replaces_current"] for row in self.rides()], [False])
 
+    def test_a_ride_that_will_not_run_on_until_the_approval_is_not_called_current(self) -> None:
+        with tenant_context(self.tenant.id):
+            closed = RouteFactory(tenant=self.tenant, status=RouteStatus.INACTIVE)
+            stop = RouteStopFactory(tenant=self.tenant, route=closed)
+        cases = {
+            "ended for a later day": {
+                "status": AssignmentStatus.ENDED,
+                "end_date": TODAY + 5 * DAY,
+            },
+            "not started yet": {"start_date": TODAY + DAY},
+            "route switched off": {"route": closed, "pickup_stop": stop},
+        }
+        for case, fields in cases.items():
+            with self.subTest(case=case):
+                replaced = self.ride(self.students[0], **fields)
+                asked = self.ride(
+                    status=AssignmentStatus.PENDING, start_date=TODAY + 9 * DAY, replaces=replaced
+                )
+
+                rides = self.rides()
+
+                self.assertEqual([row["id"] for row in rides], [str(replaced.pk), str(asked.pk)])
+                self.assertEqual([row["replaces_current"] for row in rides], [False, False])
+                for row in (asked, replaced):
+                    self.change(row, deleted_at=timezone.now())
+
 
 class RideDetailTests(TransportCardTestCase):
     def test_a_route_without_a_bus_or_driver_says_so(self) -> None:
@@ -248,6 +280,17 @@ class RideDetailTests(TransportCardTestCase):
 
         self.assertIsNone(ride["vehicle_registration_no"])
         self.assertIsNone(ride["driver_name"])
+
+    def test_a_route_that_is_switched_off_names_no_bus_or_driver(self) -> None:
+        ride = self.ride()
+        self.change(self.line, status=RouteStatus.INACTIVE)
+
+        (row,) = self.rides()
+
+        self.assertEqual((row["id"], row["state"]), (str(ride.pk), "active"))
+        self.assertIs(row["route_running"], False)
+        self.assertIsNone(row["vehicle_registration_no"])
+        self.assertIsNone(row["driver_name"])
 
     def test_a_bus_off_the_road_is_not_named(self) -> None:
         self.ride()
@@ -264,6 +307,20 @@ class RideDetailTests(TransportCardTestCase):
         self.change(self.driver, status=DriverStatus.ACTIVE)
         self.assertEqual(self.rides()[0]["driver_name"], "Imran Butt")
         self.change(self.staff, employment_status=EmploymentStatus.RESIGNED)
+        self.assertIsNone(self.rides()[0]["driver_name"])
+
+    def test_someone_no_longer_registered_as_a_driver_is_not_named(self) -> None:
+        self.ride()
+        self.change(self.driver, transport_role=TransportRole.ATTENDANT)
+
+        self.assertIsNone(self.rides()[0]["driver_name"])
+
+    def test_a_driver_is_named_through_the_licences_last_day(self) -> None:
+        self.ride()
+        self.change(self.driver, license_expiry=TODAY)
+        self.assertEqual(self.rides()[0]["driver_name"], "Imran Butt")
+
+        self.change(self.driver, license_expiry=TODAY - DAY)
         self.assertIsNone(self.rides()[0]["driver_name"])
 
     def test_the_drop_stop_can_differ_from_the_pickup_stop(self) -> None:
@@ -297,8 +354,10 @@ class CardAccessTests(TransportCardTestCase):
         self.ride()
         disable_feature(self.tenant, "module.transport")
 
-        data = self.dashboard()
+        with mock.patch(FAMILY_RIDES) as family_rides:
+            data = self.dashboard()
 
+        family_rides.assert_not_called()
         self.assertIs(data["modules"]["transport"], False)
         self.assertEqual([child["transport"] for child in data["children"]], [None, None])
         self.assertIsNotNone(data["children"][0]["fees"])
@@ -309,8 +368,10 @@ class CardAccessTests(TransportCardTestCase):
             self.students[0], keys=[key for key in GUARDIAN_KEYS if key != RIDE_VIEW]
         )
 
-        data = self.dashboard(user)
+        with mock.patch(FAMILY_RIDES) as family_rides:
+            data = self.dashboard(user)
 
+        family_rides.assert_not_called()
         self.assertIs(data["modules"]["transport"], False)
         self.assertIsNone(data["children"][0]["transport"])
 

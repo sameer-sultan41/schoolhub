@@ -81,6 +81,49 @@ describe("PortalHome", () => {
     expect(tiles[1]).toHaveTextContent("Waiting for approval");
   });
 
+  it.each([
+    ["the drop stop of an afternoon route", { route_shift: "afternoon" }, "Park", "Main Market"],
+    ["the pickup stop of a morning route", { route_shift: "morning" }, "Main Market", "Park"],
+    ["the pickup stop of a route both ways", {}, "Main Market", "Park"],
+    [
+      "that the bus is not confirmed",
+      { vehicle_registration_no: null },
+      "Vehicle or driver not confirmed",
+      "not running",
+    ],
+    [
+      "that the driver is not confirmed",
+      { driver_name: null },
+      "Vehicle or driver not confirmed",
+      "not running",
+    ],
+    [
+      "nothing to confirm on a request",
+      { state: "pending", vehicle_registration_no: null, driver_name: null },
+      "Waiting for approval",
+      "not confirmed",
+    ],
+    [
+      "that a switched-off route is not running",
+      { route_running: false, vehicle_registration_no: null, driver_name: null },
+      "This route is not running. Ask the school office.",
+      "not confirmed",
+    ],
+  ] as const)("shows %s on the transport tile", async (_case, overrides, shown, hidden) => {
+    const ride = portalRide({ drop_stop_name: "Park", ...overrides });
+    mockFetchDashboard.mockResolvedValue(
+      portalDashboard({
+        children: [portalChild(AYESHA_ID, "Ayesha", "Khan", { transport: { rides: [ride] } })],
+      }),
+    );
+
+    renderWithProviders(<PortalHome />);
+
+    const tile = await screen.findByRole("link", { name: /^Transport/ });
+    expect(tile).toHaveTextContent(shown);
+    expect(tile).not.toHaveTextContent(hidden);
+  });
+
   it("says so when no child is linked", async () => {
     mockFetchDashboard.mockResolvedValue(portalDashboard({ children: [] }));
 

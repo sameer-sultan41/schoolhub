@@ -26,4 +26,11 @@ export abstract class BasePage {
   get heading(): Locator {
     return this.page.getByRole("heading", { level: 1 });
   }
+
+  /** How many pixels the page scrolls sideways; 0 when everything fits. */
+  async sidewaysOverflow(): Promise<number> {
+    return this.page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+  }
 }

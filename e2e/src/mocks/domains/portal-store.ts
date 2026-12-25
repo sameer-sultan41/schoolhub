@@ -121,6 +121,7 @@ export function buildPortalRide(overrides: Partial<PortalRide> = {}): PortalRide
     replaces_current: false,
     route_name: "Gulberg",
     route_shift: "both",
+    route_running: true,
     pickup_stop_name: "Main Market",
     pickup_time: "07:10:00",
     drop_stop_name: "Main Market",
