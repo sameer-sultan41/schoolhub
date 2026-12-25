@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { Regex } from "@/lib/regex";
+import { isWholeNumberInRange } from "@/lib/helpers";
 import { TRANSPORT_ACTIVE_STATUSES } from "@/services/modules/transport/drivers/drivers-constant";
 import type { TransportActiveStatus } from "@/services/modules/transport/drivers/drivers-type";
 import { isBlankOrMoney } from "@/services/shared/transport";
@@ -52,10 +52,7 @@ export function createReportDelaySchema(messages: ReportDelayMessages) {
       .string()
       .trim()
       .refine(
-        (value) =>
-          Regex.POSITIVE_INTEGER.test(value) &&
-          Number(value) >= DELAY_MINUTES_MIN &&
-          Number(value) <= DELAY_MINUTES_MAX,
+        (value) => isWholeNumberInRange(value, DELAY_MINUTES_MIN, DELAY_MINUTES_MAX),
         messages.minutesInvalid,
       ),
     reason: z

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { isWholeNumberInRange } from "@/lib/helpers";
 import { Regex } from "@/lib/regex";
 import { EXPENSE_PAYMENT_METHODS } from "@/services/modules/expenses/expenses-constant";
 import { isBlankOrDate, isBlankOrMoney } from "@/services/shared/transport";
@@ -25,9 +26,7 @@ export function createMaintenanceFormSchema(messages: MaintenanceFormMessages) {
       .string()
       .trim()
       .refine(
-        (value) =>
-          value === "" ||
-          (Regex.POSITIVE_INTEGER.test(value) && Number(value) <= REPEAT_MONTHS_MAX),
+        (value) => value === "" || isWholeNumberInRange(value, 1, REPEAT_MONTHS_MAX),
         messages.monthsInvalid,
       ),
   });
@@ -39,8 +38,7 @@ export function createStartMaintenanceSchema(messages: { dateInvalid: string }) 
 }
 export type StartMaintenanceFormValues = z.infer<ReturnType<typeof createStartMaintenanceSchema>>;
 
-const isOdometer = (value: string) =>
-  Regex.NON_NEGATIVE_INTEGER.test(value) && Number(value) <= ODOMETER_KM_MAX;
+const isOdometer = (value: string) => isWholeNumberInRange(value, 0, ODOMETER_KM_MAX);
 
 export type CompleteMaintenanceMessages = Record<
   "dateInvalid" | "amountInvalid" | "odometerInvalid",
