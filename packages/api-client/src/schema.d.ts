@@ -24640,7 +24640,7 @@ export interface components {
             readonly unit_amount: string;
             /**
              * Format: decimal
-             * @description What is billed.
+             * @description What is billed. Zero when covered.
              */
             readonly amount: string;
             /**
@@ -24674,9 +24674,10 @@ export interface components {
          *     * `invoiced` - Invoiced
          *     * `canceled` - Canceled
          *     * `waived` - Waived
+         *     * `covered` - Covered by another charge
          * @enum {string}
          */
-        StudentChargeStatusEnum: "pending" | "invoiced" | "canceled" | "waived";
+        StudentChargeStatusEnum: "pending" | "invoiced" | "canceled" | "waived" | "covered";
         StudentDocument: {
             /** Format: uuid */
             readonly id: string;

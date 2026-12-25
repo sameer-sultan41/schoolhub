@@ -172,14 +172,15 @@ One month's charge another module raises for one student, billed on the student'
 | fee_head_id | uuid | no | — | FK → `fee_heads.id`; decides the income account |
 | description | varchar(255) | no | — | The invoice line's text |
 | unit_amount | numeric(12,2) | no | — | Full-month price when raised (> 0) |
-| amount | numeric(12,2) | no | — | What is billed (> 0) |
+| amount | numeric(12,2) | no | — | What is billed (> 0; 0 when `covered`) |
 | period_start | date | no | — | First day of the month charged |
 | period_end | date | no | — | Last day charged, in the same month (≥ `period_start`) |
 | source_module | varchar(30) | no | — | Module that raised it, e.g. `transport` |
 | source_reference | uuid | no | — | Id of the originating record in that module |
-| status | varchar(15) | no | `'pending'` | Enum: `pending`, `invoiced`, `canceled`, `waived` |
+| status | varchar(15) | no | `'pending'` | Enum: `pending`, `invoiced`, `canceled`, `waived`, `covered` (owed, but the month's other charges pay for it) |
 | waived_by | uuid | yes | null | FK → `users.id`; required when `waived` |
 | waived_reason | text | yes | null | Required and not empty when `waived` |
+| fixed_discount_given | boolean | no | `false` | Its invoice line took a fixed discount on its own fee head; cleared when the invoice is canceled |
 
 Indexes: unique partial `(tenant_id, source_module, source_reference, period_start)` where not deleted and status ≠ `canceled`; `(tenant_id, student_id, status)`.
 An invoiced charge is never edited. Cancelling its invoice returns it to `pending`.

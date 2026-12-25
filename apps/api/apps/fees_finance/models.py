@@ -185,6 +185,8 @@ class StudentChargeStatus(models.TextChoices):
     INVOICED = "invoiced", "Invoiced"
     CANCELED = "canceled", "Canceled"
     WAIVED = "waived", "Waived"
+    # Owed, but the month's other charges already pay for it.
+    COVERED = "covered", "Covered by another charge"
 
 
 class PaymentMethod(models.TextChoices):
@@ -912,7 +914,9 @@ class StudentCharge(TenantOwnedModel):
     unit_amount = models.DecimalField(
         max_digits=12, decimal_places=2, help_text="The full-month price when it was raised."
     )
-    amount = models.DecimalField(max_digits=12, decimal_places=2, help_text="What is billed.")
+    amount = models.DecimalField(
+        max_digits=12, decimal_places=2, help_text="What is billed. Zero when covered."
+    )
     period_start = models.DateField(help_text="First day of the month charged.")
     period_end = models.DateField(help_text="Last day charged, in the same month.")
     source_module = models.CharField(
@@ -924,13 +928,24 @@ class StudentCharge(TenantOwnedModel):
     )
     waived_by = models.UUIDField(null=True, blank=True)
     waived_reason = models.TextField(null=True, blank=True)
+    # Whether its invoice line took a fixed discount on its own fee head. Cleared on release.
+    fixed_discount_given = models.BooleanField(default=False)
 
     class Meta:
         db_table = "student_charges"
         ordering = ["-period_start", "-created_at"]
         constraints = [
             models.CheckConstraint(
-                condition=models.Q(amount__gt=0) & models.Q(unit_amount__gt=0),
+                condition=(
+                    models.Q(unit_amount__gt=0)
+                    & (
+                        (models.Q(amount__gt=0) & ~models.Q(status=StudentChargeStatus.COVERED))
+                        | models.Q(
+                            amount=0,
+                            status__in=[StudentChargeStatus.COVERED, StudentChargeStatus.CANCELED],
+                        )
+                    )
+                ),
                 name="student_charges_amounts_positive",
             ),
             models.CheckConstraint(
