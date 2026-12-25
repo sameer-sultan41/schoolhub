@@ -170,6 +170,15 @@ class ReassignTests(ReassignTestCase):
         self.assert_refused_because(response, "assignee_user_id", NEEDS_SCOPE)
         self.assert_not_reassigned(document)
 
+    def test_a_step_the_document_has_left_cannot_be_reassigned(self) -> None:
+        first, chosen = self.approver(), self.approver()
+        document = self.pending(ANY, ANY)
+        self.assert_ok(self.approve(document, first))
+
+        self.assert_moved_on(self.reassign(document, chosen, level=1))
+
+        self.assertEqual([step.assignee_user_id for step in self.steps(document)], [None, None])
+
     def test_only_a_waiting_document_can_be_reassigned(self) -> None:
         approver = self.approver()
         for state in set(DocumentStatus.values) - {DocumentStatus.PENDING_APPROVAL}:

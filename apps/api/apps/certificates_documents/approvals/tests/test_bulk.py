@@ -10,7 +10,7 @@ from django.test.utils import CaptureQueriesContext
 
 from apps.certificates_documents.approvals import services, steps
 from apps.certificates_documents.approvals.eligibility import APPROVE_KEY, PREPARED_IT
-from apps.certificates_documents.approvals.services import NOT_DECIDED
+from apps.certificates_documents.approvals.services import MOVED_ON, NOT_DECIDED
 from apps.certificates_documents.approvals.tests.base import ANY, ApprovalAPITestCase
 from apps.certificates_documents.bulk.outcomes import BULK_MAX
 from apps.certificates_documents.documents import viewset
@@ -22,6 +22,7 @@ from core.rbac.models import UserRole
 from core.tenancy.context import tenant_context
 
 MARKER = "Ayesha Khan 42101"
+APPROVED = ApprovalStepDecision.APPROVED
 
 
 def fail_in_the_database() -> None:
@@ -43,8 +44,12 @@ def failing_for(bad, real):
 
 class BulkApproveTests(ApprovalAPITestCase):
     def bulk(self, user, *ids, **body):
+        items = [{"id": str(pk), "level": 1} for pk in ids]
+        return self.bulk_items(user, items, **body)
+
+    def bulk_items(self, user, items: list[dict], **body):
         return self.bearer_client(user).post(
-            f"{DOCUMENTS}:bulk-approve", {"ids": [str(pk) for pk in ids], **body}, format="json"
+            f"{DOCUMENTS}:bulk-approve", {"items": items, **body}, format="json"
         )
 
     def results(self, user, *ids, **body) -> list[dict]:
@@ -97,6 +102,27 @@ class BulkApproveTests(ApprovalAPITestCase):
         with tenant_context(self.tenant.id):
             logs = AuditLog.objects.filter(action="approve", resource_id=document.pk)
             self.assertEqual(logs.count(), 1)
+
+    def test_a_stale_step_is_refused_on_its_own(self) -> None:
+        approver, first = self.approver(), self.approver()
+        moved, fresh = self.pending(ANY, ANY), self.pending()
+        self.assert_ok(self.approve(moved, first))
+
+        stale, approved = self.results(approver, moved.pk, fresh.pk)
+
+        self.assertEqual((stale["outcome"], stale["code"]), ("refused", "conflict"))
+        self.assertEqual(stale["message"], MOVED_ON)
+        self.assertEqual(approved["outcome"], DocumentStatus.APPROVED)
+        self.assertEqual(self.decisions(moved), [APPROVED, ApprovalStepDecision.PENDING])
+
+    def test_every_item_needs_its_step(self) -> None:
+        approver = self.approver()
+        document = self.pending()
+
+        response = self.bulk_items(approver, [{"id": str(document.pk)}])
+
+        self.assertEqual(response.status_code, 400, response.json())
+        self.assertEqual(self.decisions(document), [ApprovalStepDecision.PENDING])
 
     def test_a_failure_undoes_its_own_document_only(self) -> None:
         approver = self.approver()
