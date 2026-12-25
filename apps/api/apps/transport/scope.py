@@ -61,12 +61,17 @@ def narrow_routes(queryset: QuerySet[Route], user: RbacUser) -> QuerySet[Route]:
     )
 
 
-def reachable_routes(user: RbacUser, *permissions: str) -> QuerySet[Route]:
-    """The live routes the caller reaches under `transport.route.view` and each other key."""
-    routes = narrow_routes(Route.objects.alive(), user)
-    for permission in dict.fromkeys((ROUTE_VIEW, *permissions)):
-        routes = scope_queryset(routes, user, permission=permission, **SHARED_CAMPUS_SCOPE)
-    return routes
+def reachable_routes(user: RbacUser, permission: str | None = None) -> QuerySet[Route]:
+    """The live routes the caller reads and, when given, also reaches under ``permission``."""
+    routes = scope_queryset(
+        narrow_routes(Route.objects.alive(), user),
+        user,
+        permission=ROUTE_VIEW,
+        **SHARED_CAMPUS_SCOPE,
+    )
+    if permission is None:
+        return routes
+    return scope_queryset(routes, user, permission=permission, **SHARED_CAMPUS_SCOPE)
 
 
 def reachable_vehicles(user: RbacUser) -> QuerySet[Vehicle]:
