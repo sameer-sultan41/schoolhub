@@ -48,6 +48,8 @@ jest.mock("@/services", () =>
 
 const maintenance = jest.mocked(Services.assetMaintenance);
 const onOpenChange = jest.fn();
+const MAY_EXIST = /^No answer came back, so this may already have been added\./;
+const UNREACHABLE = "We could not reach the server. Check your connection.";
 const MORE_MATCHES = "There may be more matches. Type more to find them.";
 
 function renderDialog(record?: AssetMaintenanceRecord, permissions: PermissionKey[] = KEEPER) {
@@ -113,11 +115,22 @@ describe("scheduling maintenance", () => {
     await user.click(await screen.findByRole("button", { name: /Dell Latitude/ }));
     await user.click(save());
 
-    expect(
-      await screen.findByText(/^No answer came back, so this may already have been added\./),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(MAY_EXIST)).toBeInTheDocument();
     expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
     expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("does not say that a refused record may exist", async () => {
+    maintenance.createMaintenance.mockRejectedValueOnce(
+      refusal("asset_id", "This asset is already under maintenance."),
+    );
+    const { user } = renderDialog();
+    await user.click(await screen.findByRole("button", { name: "Choose an asset" }));
+    await user.click(await screen.findByRole("button", { name: /Dell Latitude/ }));
+    await user.click(save());
+
+    expect(await screen.findByText("This asset is already under maintenance.")).toBeInTheDocument();
+    expect(screen.queryByText(MAY_EXIST)).not.toBeInTheDocument();
   });
 
   it("leaves a lost asset out of the picker", async () => {
@@ -204,6 +217,17 @@ describe("editing maintenance", () => {
       });
     });
     expect(toast.success).toHaveBeenCalledWith("Maintenance of AST-2026-00001 saved.");
+  });
+
+  it("does not say after a lost answer that the edited record may exist", async () => {
+    maintenance.updateMaintenance.mockRejectedValueOnce(lostAnswer());
+    const { user } = renderDialog(inProgressRecord());
+    await supplier();
+    await user.type(cost(), "10");
+    await user.click(save());
+
+    expect(await screen.findByText(UNREACHABLE)).toBeInTheDocument();
+    expect(screen.queryByText(MAY_EXIST)).not.toBeInTheDocument();
   });
 
   it("asks for the day of the work only once it is completed", async () => {

@@ -38,6 +38,8 @@ jest.mock("@/services", () =>
 
 const assets = jest.mocked(Services.assets);
 const onOpenChange = jest.fn();
+const MAY_EXIST = /^No answer came back, so this may already have been added\./;
+const UNREACHABLE = "We could not reach the server. Check your connection.";
 
 function dialog(record?: ReturnType<typeof assetRecord>) {
   return <AssetFormDialog open onOpenChange={onOpenChange} record={record} />;
@@ -118,6 +120,7 @@ describe("a new asset", () => {
     });
     expect(textbox("Name")).toHaveValue("Projector");
     expect(textbox("Asset tag")).toHaveValue("TAG-1");
+    expect(screen.queryByText(MAY_EXIST)).not.toBeInTheDocument();
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
@@ -131,9 +134,7 @@ describe("a new asset", () => {
     await pick(user, "Campus", "Main Campus");
     await user.click(save());
 
-    expect(
-      await screen.findByText(/^No answer came back, so this may already have been added\./),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(MAY_EXIST)).toBeInTheDocument();
     expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true);
     expect(textbox("Name")).toHaveValue("Projector");
     expect(onOpenChange).not.toHaveBeenCalled();
@@ -200,6 +201,16 @@ describe("editing an asset", () => {
     await waitFor(() => {
       expect(assets.updateAsset).toHaveBeenCalledWith(ASSET_ID, { serial_no: "SN-200" });
     });
+  });
+
+  it("does not say after a lost answer that the edited asset may exist", async () => {
+    assets.updateAsset.mockRejectedValueOnce(lostAnswer());
+    const { user } = renderDialog(assetRecord());
+    await user.type(textbox("Serial number"), "9");
+    await user.click(save());
+
+    expect(await screen.findByText(UNREACHABLE)).toBeInTheDocument();
+    expect(screen.queryByText(MAY_EXIST)).not.toBeInTheDocument();
   });
 
   it("takes a refetched record into an untouched form", async () => {

@@ -49,6 +49,9 @@ const OTHER_MODULES = [
   "staff",
 ];
 
+/** The lists that filters read. They answer, so only the screen's own list can say what is wrong. */
+const FILTER_LISTS = ["assetCategories", "suppliers"];
+
 const VIEWER: PermissionKey[] = [
   "inventory.asset.view",
   "inventory.asset-category.view",
@@ -66,10 +69,10 @@ const VIEWER: PermissionKey[] = [
   "school.campus.view",
 ];
 
-function turnModuleOff() {
+function turnModuleOff(answering: string[]) {
   const domains = Services as unknown as Record<string, Record<string, jest.Mock>>;
   for (const [name, functions] of Object.entries(domains)) {
-    if (OTHER_MODULES.includes(name)) continue;
+    if (OTHER_MODULES.includes(name) || answering.includes(name)) continue;
     for (const read of Object.values(functions)) {
       read.mockRejectedValue(
         new ApiError({
@@ -86,7 +89,6 @@ function turnModuleOff() {
 const SCREENS: [string, ReactElement][] = [
   ["assets", <AssetsTable key="assets" />],
   ["an asset", <AssetPage key="asset" assetId={ASSET_ID} />],
-  ["asset categories", <CategoriesScreen key="categories" />],
   ["maintenance", <MaintenanceTable key="maintenance" />],
   ["a maintenance record", <MaintenancePage key="maintenance-record" recordId={ASSET_ID} />],
   ["stock", <StockTable key="stock" />],
@@ -103,14 +105,22 @@ const SCREENS: [string, ReactElement][] = [
   ["reports", <ReportsHome key="reports" />],
 ];
 
-it.each(SCREENS)("says that the module is off: %s", async (_name, view) => {
+async function expectModuleOff(view: ReactElement, answering: string[]) {
   setUrl("/inventory");
   stubAssetReads(VIEWER);
-  turnModuleOff();
+  turnModuleOff(answering);
   renderWithProviders(view);
 
-  // A filter that reads the module says so as well.
+  // A page of several lists says so for each.
   const messages = await screen.findAllByText("This feature is not enabled for your school.");
   expect(messages.length).toBeGreaterThan(0);
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
+}
+
+it.each(SCREENS)("says that the module is off: %s", async (_name, view) => {
+  await expectModuleOff(view, FILTER_LISTS);
+});
+
+it("says that the module is off: asset categories", async () => {
+  await expectModuleOff(<CategoriesScreen />, []);
 });
