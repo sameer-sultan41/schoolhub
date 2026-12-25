@@ -251,6 +251,9 @@ describe("issuing a duplicate", () => {
   it("sends a new key for another duplicate after the first was made", async () => {
     issueDuplicate.mockResolvedValue({ certificate: DUPLICATE, jobId: JOB_ID });
     const opened = await openDuplicate();
+    fetchCertificate.mockImplementation((id) =>
+      Promise.resolve(id === DUPLICATE_ID ? DUPLICATE : issuedCertificate()),
+    );
     await opened.user.click(opened.dialog.getByRole("button", { name: "Issue duplicate" }));
     await screen.findByRole("dialog", { name: "Duplicate issued" });
 
