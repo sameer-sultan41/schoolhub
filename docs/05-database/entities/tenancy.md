@@ -66,6 +66,8 @@ refuses the key.
 computed from the school's rows (platform-admin §5.6). It has two writers: `PATCH /onboarding`,
 which merges `profile_confirmed_at` and `skipped` under the row lock, and `GET /onboarding`, which
 stamps `completed_at` once with a conditional `UPDATE … WHERE onboarding->>'completed_at' IS NULL`.
+`transport` (jsonb, not null, database default `'{}'`) holds `part_month`, `require_approval` and
+`fee_head_id`; its one writer is `PATCH /transport-settings` ([`transport.md`](../../03-modules/transport.md) §20).
 
 ### plans
 **Platform scope — no `tenant_id`.** Subscription tier catalog controlling modules and limits (multi-tenancy §6).

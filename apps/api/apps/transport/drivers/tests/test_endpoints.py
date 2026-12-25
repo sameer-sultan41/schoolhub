@@ -107,7 +107,7 @@ class DriverTests(DriverTestCase):
 
     def test_driver_role_requires_licence_attendant_does_not(self) -> None:
         self.allow(*ALL_KEYS)
-        without = {"license_no": None, "license_expiry": None}
+        without = {"license_no": "", "license_expiry": None}
 
         refused = self.create(self.staff(), **without)
         attendant = self.create(self.staff(), transport_role="attendant", **without)

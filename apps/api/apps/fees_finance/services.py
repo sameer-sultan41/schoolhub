@@ -43,6 +43,7 @@ from apps.fees_finance.models import (
     ExpenseCategory,
     ExpenseStatus,
     FeeHead,
+    FeeHeadCategory,
     FeeInvoice,
     FeeInvoiceLine,
     FeeSchedule,
@@ -87,7 +88,8 @@ from core.integrations.payments.base import (
 )
 from core.integrations.payments.registry import adapter_for
 from core.money import ZERO, quantize_money
-from core.tenancy.context import tenant_atomic
+from core.tenancy.context import require_current_tenant_id, tenant_atomic
+from core.tenancy.features import is_feature_enabled
 from core.tenancy.urls import tenant_app_url
 
 if TYPE_CHECKING:
@@ -95,6 +97,8 @@ if TYPE_CHECKING:
     from core.tenancy.models import Tenant
 
 logger = logging.getLogger(__name__)
+
+FEATURE = "module.fees_finance"
 
 #: The chart of accounts a tenant cannot operate without — §6's "system accounts
 #: seeded at provisioning". Deliberately minimal: these are the accounts this
@@ -410,6 +414,24 @@ def assert_fee_head_is_unused(*, fee_head: FeeHead) -> None:
                 )
             }
         )
+
+
+@dataclass(frozen=True)
+class FeeHeadOption:
+    id: uuid.UUID
+    code: str
+    name: str
+
+
+def fee_heads_in_category(category: FeeHeadCategory) -> list[FeeHeadOption]:
+    """The current tenant's active heads in one category, for modules whose users cannot list heads.
+
+    Empty while the finance module is off: nothing could be billed to them.
+    """
+    if not is_feature_enabled(FEATURE, tenant_id=require_current_tenant_id()):
+        return []
+    heads = FeeHead.objects.alive().filter(category=category, is_active=True)
+    return [FeeHeadOption(id=head.pk, code=head.code, name=head.name) for head in heads]
 
 
 @transaction.atomic

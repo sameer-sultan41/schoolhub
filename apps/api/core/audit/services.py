@@ -33,6 +33,7 @@ _REDACTED_FIELDS = frozenset(
         "api_key",
         "otp",
         "national_id",
+        "license_no",
         "bank_account",
         "iban",
         "cvv",

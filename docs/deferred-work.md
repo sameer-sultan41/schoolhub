@@ -2916,3 +2916,18 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 
 - **Student leave decisions send no step level.** Student `:approve` and `:reject` use the same step engine (`attendance.services.decide_leave_step`), and the student chain escalates to level 2, so an approver with an out-of-date list can decide the next step. The server parameter (`expected_level`) is in place; the student serializers and the dashboard's student decision call should send `level` the way the staff ones do (ADR-0051). Revisit before student leave goes to a school with two-step escalation.
 - **Policy applicability options are one page of 100.** The leave-policy editor reads campuses, departments and designations with a single `MAX_PAGE_SIZE` page (`services/modules/dashboard/dashboard-service.ts`), so a stored id past the first 100 shows as "Not found (deleted, or not in the first 100)". Fetch every page, or switch these three lists to a searchable picker, when a school has more than 100 of any of them.
+
+## transport
+
+Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`), none of it started:
+
+- **AI-TRN-01, 02 and 03.** Route optimisation, predictive maintenance and delay notices need months of route and service history first.
+- **GPS and RFID tracking.** `vehicles.gps_device_id` reserves the slot. Revisit when a school names a device.
+- **Waitlist for a full route.** Capacity is a hard block. Revisit when a school asks to queue riders.
+- **Dated driver substitutions and the duty roster.** Allocation will change the standing driver only.
+- **Automatic credit when a ride stops after invoicing.** Invoice lines cannot be negative, so the reconciliation report will show the amount instead.
+- **Assignment `suspended` status, bulk assign by area, sibling grouping, printable route sheet and km-based service schedules.**
+- **Ending a ride automatically on an inter-campus transfer.**
+- **Webhooks for the §10 events.** There is no event bus yet; notices carry them.
+- **A stale transport fee head in `/transport-settings`.** The head is checked when it is chosen. If finance deactivates or deletes it later, the settings still return its id. PR D must treat a stale head as unset when billing and refuse deleting a head that transport uses.
+- **`/transport-settings` checks the key, not its scope.** A manager whose role covers one campus can change the school-wide settings, as `/hr-settings` allows today. Revisit both together.

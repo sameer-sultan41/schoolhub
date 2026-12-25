@@ -63,7 +63,7 @@ from core.tenancy.models import TenantSettings
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Collection, Sequence
 
     from django.db.models import QuerySet
 
@@ -2247,6 +2247,25 @@ REPORT_KINDS = (
 )
 
 
+def staff_on_leave_between(
+    *,
+    staff_ids: Collection[uuid.UUID] | None = None,
+    start_date: datetime.date,
+    end_date: datetime.date,
+) -> set[uuid.UUID]:
+    """The staff with approved leave on any day of the range, both ends included; limited to
+    `staff_ids` when given. One query, for modules that plan around leave."""
+    on_leave = LeaveRequest.objects.alive().filter(
+        requester_type=RequesterType.STAFF,
+        status=LeaveStatus.APPROVED,
+        start_date__lte=end_date,
+        end_date__gte=start_date,
+    )
+    if staff_ids is not None:
+        on_leave = on_leave.filter(staff_id__in=staff_ids)
+    return {staff_id for staff_id in on_leave.values_list("staff_id", flat=True) if staff_id}
+
+
 def staff_away_on(*, on_date: datetime.date) -> set[uuid.UUID]:
     """The staff who are not in school on `on_date`: on approved leave covering it, or
     marked absent or on leave in the staff register.
@@ -2254,16 +2273,7 @@ def staff_away_on(*, on_date: datetime.date) -> set[uuid.UUID]:
     Read-only, for another module that has to plan around them (timetable picks cover
     from everyone else). Two queries, whatever the size of the school.
     """
-    on_leave = (
-        LeaveRequest.objects.alive()
-        .filter(
-            requester_type=RequesterType.STAFF,
-            status=LeaveStatus.APPROVED,
-            start_date__lte=on_date,
-            end_date__gte=on_date,
-        )
-        .values_list("staff_id", flat=True)
-    )
+    on_leave = staff_on_leave_between(start_date=on_date, end_date=on_date)
     marked_away = (
         StaffAttendance.objects.alive()
         .filter(
@@ -2272,7 +2282,7 @@ def staff_away_on(*, on_date: datetime.date) -> set[uuid.UUID]:
         )
         .values_list("staff_id", flat=True)
     )
-    return {staff_id for staff_id in on_leave if staff_id} | set(marked_away)
+    return on_leave | set(marked_away)
 
 
 def assert_report_range(*, start_date: datetime.date, end_date: datetime.date) -> None:
