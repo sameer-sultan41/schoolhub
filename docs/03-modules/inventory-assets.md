@@ -231,6 +231,8 @@ them: it is `GET /stock-movements`.
   reported, to its finish, or to now while it is open. Only the part inside the period counts, and
   overlapping repairs count once. Canceled work is left out: no end is stored for it.
 - **Totals.** `meta` holds `kind`, `row_count` and `totals`, the sums of the money columns.
+  The totals of `procurement` count only orders sent to the supplier, as `procurement-spend` does, so
+  both give the same ordered value; the rows still list every status.
 - **Rows.** Limited by the campus scope of the key the route needs. A `campus_id` out of scope answers
   as an unknown one, with no rows. Over 1,000 rows, `GET` is refused with 422 and asks for an export.
 - **Export.** CSV, XLSX or PDF (up to 2,000 rows), made by a job under the scope the request was

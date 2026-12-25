@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from apps.inventory_assets.models import ORDERED_STATUSES
 from apps.inventory_assets.reports import (
     audit_variance,
     consumption,
@@ -51,6 +52,13 @@ class Report:
     build: Builder
     filters: frozenset[str]
     money_columns: tuple[str, ...]
+    # The rows the totals count, all of them when None, and how the contract says so.
+    is_totaled: Callable[[Mapping[str, Any]], bool] | None = None
+    totals_note: str = ""
+
+
+def _is_placed(row: Mapping[str, Any]) -> bool:
+    return row["status"] in ORDERED_STATUSES
 
 
 REPORTS: dict[str, Report] = {
@@ -65,6 +73,8 @@ REPORTS: dict[str, Report] = {
         procurement.build,
         PERIOD_FILTERS,
         ("ordered_value", "received_value", "outstanding_value", "received_not_billed"),
+        is_totaled=_is_placed,
+        totals_note="The totals count only orders sent to the supplier.",
     ),
     PROCUREMENT_SPEND: Report(
         procurement.build_spend,
@@ -90,7 +100,8 @@ def build_report_rows(
 
 def report_totals(kind: str, rows: Iterable[Mapping[str, Any]]) -> dict[str, str]:
     """The sum of each money column; a row without a value adds nothing."""
-    listed = list(rows)
+    is_totaled = REPORTS[kind].is_totaled
+    listed = [row for row in rows if is_totaled is None or is_totaled(row)]
     return {
         column: str(sum((row[column] for row in listed if row[column] is not None), ZERO))
         for column in REPORTS[kind].money_columns

@@ -33553,7 +33553,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of ordered_value, received_value, outstanding_value, received_not_billed as decimal strings. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
+            /** @description The report's rows; `meta` carries `kind`, `row_count` and `totals`, the sums of ordered_value, received_value, outstanding_value, received_not_billed as decimal strings. The totals count only orders sent to the supplier. Over 1000 rows the response is a 422 carrying `meta.row_limit`; export instead. */
             200: {
                 headers: {
                     [name: string]: unknown;
