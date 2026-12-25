@@ -1233,6 +1233,11 @@
 - **Mistake.** Inventory and library both registered `/stock-audits`. Django serves the first match, so one module's list would have answered for the other. Only the equal schema name `StockAudit` stopped the OpenAPI generator; two paths alone raise nothing (inventory's merge of `main`).
 - **Check.** Search `router.register("<path>"` in all of `apps/api/apps`, and in the open pull requests of parallel modules. Put the module's name in front of a general word: `library-members`, `inventory-stock-audits`.
 
+### L217. Every assignment of a restricted role names its scope
+
+- **Mistake.** The portal invite called `UserRole.objects.create` without a `scope`. The column defaults to `all`, so an invited parent could read the whole school's records through the API. Seeded accounts had `own`, so every test looked right (Phase 2 exit audit, B1).
+- **Check.** Pass `scope=` whenever you create a `UserRole`. Test the endpoint with an account made by the real flow, not one from a factory or a seed. After narrowing a scope, list every key the role holds and check that each model says what `own` means: one that does not returns an empty list, not an error.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

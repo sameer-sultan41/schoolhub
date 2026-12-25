@@ -138,6 +138,21 @@ class PortalInviteTests(StudentManagementAPITestCase):
 
         self.assertEqual(self.visible_students(self.student), [str(self.student.pk)])
 
+    def test_resending_an_invite_narrows_a_school_wide_assignment(self) -> None:
+        """A server still on the old code can write one after the migration has run."""
+        self.allow(INVITE_KEY)
+        self.assertEqual(self.invite_guardian().status_code, status.HTTP_200_OK)
+        with tenant_context(self.tenant.id):
+            self.guardian.refresh_from_db()
+        assignment = UserRole.objects.get(user_id=self.guardian.user_id)
+        assignment.scope = RecordScope.ALL
+        assignment.save()
+
+        self.assertEqual(self.invite_guardian().status_code, status.HTTP_200_OK)
+
+        assignment.refresh_from_db()
+        self.assertEqual(assignment.scope, RecordScope.OWN)
+
     def test_student_invite_without_email_is_400_on_email(self) -> None:
         self.allow(INVITE_KEY, STUDENT_VIEW)
 

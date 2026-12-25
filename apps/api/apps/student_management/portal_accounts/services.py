@@ -284,9 +284,15 @@ def _portal_role(*, tenant_id: uuid.UUID, slug: str) -> Role:
 
 def _assign_portal_role(*, user: User, slug: str, tenant_id: uuid.UUID) -> None:
     role = _portal_role(tenant_id=tenant_id, slug=slug)
-    if not UserRole.objects.filter(user=user, role=role).exists():
+    assignments = list(UserRole.objects.filter(user=user, role=role))
+    if not assignments:
         # Never the model's default, `all`: the scope alone keeps a family to its own records.
         UserRole.objects.create(user=user, role=role, tenant_id=tenant_id, scope=RecordScope.OWN)
+    for assignment in assignments:
+        if assignment.scope != RecordScope.OWN:
+            assignment.scope = RecordScope.OWN
+            assignment.scope_ref = None
+            assignment.save()
 
 
 # ---------------------------------------------------------------------------

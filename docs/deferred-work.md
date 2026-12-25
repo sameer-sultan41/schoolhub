@@ -10,6 +10,10 @@ either this file or `project-status.md`.
 
 ## Deliberately NOT done
 
+- **`/student-transfers` is empty for families.** It reads with `students.student.view`, which parents and
+  students hold, but `StudentTransfer` does not say what `own` means, so their list is always empty. No
+  screen shows it and the module doc promises families nothing here. Add the hook if a family should
+  follow a transfer.
 - **Library, what the catalogue (PR A) and the plan leave out** ([ADR-0045](decisions/0045-library-fines-and-clearance.md), plan `docs/superpowers/plans/2026-12-22-library.md`).
   - **`book_copies.supplier_id`.** The entity spec has it, but the `suppliers` table belongs to inventory-assets and does not exist. Add the nullable foreign key in a library migration once that table is on `main`.
   - **An invoice for a single fine.** A fine posted to finance is billed on the student's next invoice run, and invoice generation reads only active enrolments. A student who leaves first is never billed for it. This needs a finance feature that invoices one fine.
