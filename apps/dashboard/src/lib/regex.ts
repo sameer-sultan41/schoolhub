@@ -47,4 +47,6 @@ export const Regex = {
   HALF_DAYS: /^\d+(?:\.[05])?$/,
   /** Days in whole or half steps, optionally negative (`-1.5`) — a balance adjustment. */
   SIGNED_HALF_DAYS: /^-?\d+(?:\.[05])?$/,
+  /** A latitude or longitude as a `numeric(9,6)` column takes it: signed, up to 6 decimals. */
+  COORDINATE: /^-?\d{1,3}(?:\.\d{1,6})?$/,
 } as const;

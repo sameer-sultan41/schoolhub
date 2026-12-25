@@ -77,6 +77,11 @@ import { StudentTransfersService } from "./modules/student-transfers";
 import { TeacherAllocationsService } from "./modules/teacher-allocations";
 import { TeacherSubstitutionsService } from "./modules/teacher-substitutions";
 import { TimetableSlotsService } from "./modules/timetable-slots";
+import { DriversService } from "./modules/transport/drivers";
+import { RouteStopsService } from "./modules/transport/route-stops";
+import { TransportRoutesService } from "./modules/transport/routes";
+import { TransportSettingsService } from "./modules/transport/transport-settings";
+import { VehiclesService } from "./modules/transport/vehicles";
 import { ContactSubmissionsService } from "./modules/website/contact-submissions";
 import { CustomDomainsService } from "./modules/website/custom-domains";
 import { GalleryAlbumsService } from "./modules/website/gallery-albums";
@@ -100,11 +105,12 @@ export { ApiError } from "@schoolhub/api-client";
 /** A failed upload, by the step that failed, for the same `instanceof` checks. */
 export { FileUploadError } from "./modules/files/files-errors";
 
-/** Every module's public types live in `./types`, `./types-communication` and `./types-hr`
- * (this file stays under the 400-line cap). */
+/** Every module's public types live in `./types`, `./types-communication`, `./types-hr` and
+ * `./types-transport` (each file stays under the 400-line cap). */
 export * from "./types";
 export * from "./types-communication";
 export * from "./types-hr";
+export * from "./types-transport";
 
 /**
  * Every domain's API calls, aggregated behind one object. A component imports `Services`
@@ -188,6 +194,11 @@ export const Services = {
   settlementImports: SettlementImportsService,
   vouchers: VouchersService,
   results: ResultsService,
+  transportSettings: TransportSettingsService,
+  vehicles: VehiclesService,
+  drivers: DriversService,
+  transportRoutes: TransportRoutesService,
+  routeStops: RouteStopsService,
   websiteSettings: WebsiteSettingsService,
   themes: ThemesService,
   websitePages: WebsitePagesService,
