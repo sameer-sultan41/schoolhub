@@ -10,7 +10,7 @@ from rest_framework import serializers
 from apps.school_organization.models import Campus
 from apps.staff_management.serializers import _fk
 from core.rbac.models import RecordScope, Role, UserRole
-from core.rbac.role_assignments import AssignableScope, grantable_scopes, suggested_scope
+from core.rbac.role_assignments import AssignableScope, grantable_scopes
 
 
 class RoleScopeSerializer(serializers.Serializer):
@@ -41,7 +41,6 @@ class StaffRoleGrantSerializer(RoleScopeSerializer):
 class AssignableRoleSerializer(serializers.ModelSerializer):
     """A role this school may give its staff, and what this caller may do with it."""
 
-    suggested_scope = serializers.SerializerMethodField()
     grantable_scopes = serializers.SerializerMethodField(
         help_text="The scopes the caller may give this role at; empty when they lack one of its "
         "permissions."
@@ -49,12 +48,8 @@ class AssignableRoleSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Role
-        fields = ("id", "slug", "name", "description", "suggested_scope", "grantable_scopes")
+        fields = ("id", "slug", "name", "description", "grantable_scopes")
         read_only_fields = fields
-
-    @extend_schema_field(serializers.ChoiceField(choices=AssignableScope.choices))
-    def get_suggested_scope(self, role: Role) -> str:
-        return suggested_scope(role).value
 
     @extend_schema_field(
         serializers.ListField(child=serializers.ChoiceField(choices=AssignableScope.choices))

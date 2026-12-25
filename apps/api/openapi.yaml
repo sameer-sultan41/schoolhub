@@ -35558,10 +35558,6 @@ components:
         description:
           type: string
           readOnly: true
-        suggested_scope:
-          allOf:
-          - $ref: '#/components/schemas/AssignableScopeEnum'
-          readOnly: true
         grantable_scopes:
           type: array
           items:
@@ -35575,7 +35571,6 @@ components:
       - id
       - name
       - slug
-      - suggested_scope
     AssignableScopeEnum:
       enum:
       - all

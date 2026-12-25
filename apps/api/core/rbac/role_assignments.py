@@ -28,13 +28,6 @@ class AssignableScope(models.TextChoices):
     ASSIGNED = "assigned", "Assigned classes and people"
 
 
-# What a role picker pre-selects; a role not named here suggests `all`.
-_SUGGESTED_SCOPES = {
-    "teacher": AssignableScope.ASSIGNED,
-    "class_teacher": AssignableScope.ASSIGNED,
-}
-
-
 class RoleAlreadyAssigned(Conflict):
     default_detail = "This person already holds this role with this scope."
     default_code = "role_already_assigned"
@@ -50,10 +43,6 @@ class LastSchoolOwner(Conflict):
         "A school needs at least one active owner. Give the role to someone else first."
     )
     default_code = "last_school_owner"
-
-
-def suggested_scope(role: Role) -> AssignableScope:
-    return _SUGGESTED_SCOPES.get(role.slug, AssignableScope.ALL)
 
 
 def assignable_roles(tenant_id: uuid.UUID) -> QuerySet[Role]:

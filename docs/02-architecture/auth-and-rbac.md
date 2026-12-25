@@ -61,6 +61,11 @@ erDiagram
    - `campus:<id>` — staff restricted to one campus;
    - `all` — whole tenant (default for admin-type roles).
 
+   **Giving a staff role** ([ADR-0061](../decisions/0061-staff-role-assignment.md)). Every assignment
+   names its scope (`all`, `campus` or `assigned`). `core.rbac.role_assignments` is the only writer:
+   the caller must hold every key of the role at least as widely as the assignment gives it, also to
+   change or remove one, and a school's last active owner cannot be removed or narrowed.
+
    **Scope is evaluated per role assignment** ([ADR-0031](../decisions/0031-record-scope-per-role-assignment.md)).
    Effective *keys* are the union of every role (§2.2), but a scope narrows only the keys its own
    role grants. A user with `students.student.view` at `campus:A` and an unrelated role at `all`

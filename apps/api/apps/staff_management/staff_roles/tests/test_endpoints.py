@@ -12,6 +12,7 @@ from apps.school_organization.tests.factories import (
     CampusFactory,
     TenantFactory,
     UserFactory,
+    authenticate,
     grant,
     grant_default_role,
 )
@@ -23,6 +24,7 @@ from core.audit.models import AuditLog
 from core.rbac.models import RecordScope, Role, User, UserRole
 from core.rbac.permissions import scope_grants
 from core.rbac.roles import PLATFORM_SUPER_ADMIN, SCHOOL_OWNER
+from core.rbac.seeding import ensure_school_owner_role
 from core.tenancy.context import tenant_context
 
 MANAGE = ("staff.staff.update", "staff.staff.view")
@@ -104,14 +106,23 @@ class AssignableRoleTests(StaffRolesTestCase):
         slugs = {row["slug"] for row in rows.values()}
         self.assertTrue(slugs.isdisjoint({"student", "guardian", PLATFORM_SUPER_ADMIN}))
 
-    def test_suggests_assigned_for_teachers_and_all_for_the_rest(self) -> None:
-        self.allow(*MANAGE)
-
-        suggested = {row["slug"]: row["suggested_scope"] for row in self.rows().values()}
-
-        self.assertEqual(suggested["teacher"], "assigned")
-        self.assertEqual(suggested["class_teacher"], "assigned")
-        self.assertEqual(suggested["principal"], "all")
+    def test_only_an_owner_may_give_the_teacher_role(self) -> None:
+        """ADR-0061: an admin can't mark a register or enter marks, so can't hand that out."""
+        users = {slug: UserFactory(tenant=self.tenant) for slug in ("school_admin", "hr_staff")}
+        for slug, user in users.items():
+            grant_default_role(user, slug)
+        users[SCHOOL_OWNER] = UserFactory(tenant=self.tenant)
+        UserRole.objects.create(
+            user=users[SCHOOL_OWNER],
+            role=ensure_school_owner_role(),
+            tenant=self.tenant,
+        )
+        teacher = Role.objects.get(slug="teacher", tenant=None)
+        for slug, user in users.items():
+            with self.subTest(slug=slug):
+                authenticate(self.client, user)
+                offered = self.rows()[str(teacher.pk)]["grantable_scopes"]
+                self.assertEqual(bool(offered), slug == SCHOOL_OWNER)
 
     def test_says_which_scopes_the_caller_may_give_each_role_at(self) -> None:
         grant(self.user, *MANAGE)

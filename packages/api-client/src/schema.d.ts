@@ -16959,7 +16959,6 @@ export interface components {
             readonly slug: string;
             readonly name: string;
             readonly description: string;
-            readonly suggested_scope: components["schemas"]["AssignableScopeEnum"];
             /** @description The scopes the caller may give this role at; empty when they lack one of its permissions. */
             readonly grantable_scopes: components["schemas"]["AssignableScopeEnum"][];
         };
