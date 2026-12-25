@@ -15,7 +15,7 @@ import { STUDENTS_QUERY_MODULE } from "@/services/modules/students/students-cons
 import { PickerPopover } from "@/features/communication/messages/picker-popover";
 import { RemovableChip } from "@/features/communication/messages/removable-chip";
 
-/** The student a guardian thread is about; `name` is kept for the chip, `id` is what is sent. */
+/** The student picked; `name` is kept for the chip, `id` is what is sent. */
 export interface PickedStudent {
   id: string;
   name: string;
@@ -24,10 +24,23 @@ export interface PickedStudent {
 export interface StudentPickerProps {
   value: PickedStudent | null;
   onChange: (value: PickedStudent | null) => void;
+  /** Set by a surrounding `FormControl` (`Slot`): ties the field's label and error to the trigger. */
+  id?: string;
+  /** The field label's id: the trigger is then named by the label and its own text. */
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
 }
 
-/** One student, searched through the students list (`?search=`), for a guardian thread. */
-export function StudentPicker({ value, onChange }: StudentPickerProps) {
+/** One student, searched through the students list (`?search=`). */
+export function StudentPicker({
+  value,
+  onChange,
+  id,
+  "aria-labelledby": labelId,
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
+}: StudentPickerProps) {
   const t = useTranslations("communication.messages.picker");
   const tErrors = useTranslations("errors");
   const [open, setOpen] = useState(false);
@@ -54,6 +67,10 @@ export function StudentPicker({ value, onChange }: StudentPickerProps) {
 
   return (
     <PickerPopover
+      id={id}
+      aria-labelledby={labelId}
+      aria-describedby={ariaDescribedBy}
+      aria-invalid={ariaInvalid}
       triggerLabel={t("chooseStudent")}
       open={open}
       onOpenChange={setOpen}

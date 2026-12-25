@@ -1,4 +1,7 @@
 import type {
+  BulkAssignOutcome,
+  BulkAssignRefusal,
+  RideState,
   RouteShift,
   RouteStopWarning,
   RouteUncoveredReason,
@@ -73,6 +76,45 @@ export const UNCOVERED_REASON_KEYS: Record<RouteUncoveredReason, string> = {
 export const STOP_WARNING_KEYS: Record<RouteStopWarning, string> = {
   pickup_out_of_order: "stopWarning.pickup_out_of_order",
   drop_out_of_order: "stopWarning.drop_out_of_order",
+};
+
+export const RIDE_STATE_KEYS: Record<RideState, string> = {
+  pending: "assignmentStatus.pending",
+  active: "assignmentStatus.active",
+  upcoming: "assignmentStatus.upcoming",
+  ending: "assignmentStatus.ending",
+  ended: "assignmentStatus.ended",
+  rejected: "assignmentStatus.rejected",
+};
+export const RIDE_STATE_BADGE: Record<
+  RideState,
+  "success" | "warning" | "info" | "secondary" | "destructive"
+> = {
+  pending: "warning",
+  active: "success",
+  upcoming: "info",
+  ending: "warning",
+  ended: "secondary",
+  rejected: "destructive",
+};
+
+export const BULK_OUTCOME_KEYS: Record<BulkAssignOutcome, string> = {
+  assigned: "bulkOutcome.assigned",
+  refused: "bulkOutcome.refused",
+  not_found: "bulkOutcome.not_found",
+};
+export const BULK_OUTCOME_BADGE: Record<BulkAssignOutcome, "success" | "destructive" | "warning"> =
+  { assigned: "success", refused: "destructive", not_found: "warning" };
+
+export const REFUSAL_KEYS: Record<BulkAssignRefusal, string> = {
+  student_not_active: "refusal.student_not_active",
+  not_enrolled: "refusal.not_enrolled",
+  other_campus: "refusal.other_campus",
+  already_riding: "refusal.already_riding",
+  current_ride_out_of_reach: "refusal.current_ride_out_of_reach",
+  replaced_too_early: "refusal.replaced_too_early",
+  overlaps: "refusal.overlaps",
+  route_full: "refusal.route_full",
 };
 
 export const PART_MONTH_KEYS: Record<TransportPartMonth, string> = {

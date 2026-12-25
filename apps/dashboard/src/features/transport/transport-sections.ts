@@ -1,6 +1,7 @@
 import type { ModuleSection } from "@/components/module-sections/module-sections";
 import { Paths } from "@/config/paths";
 import {
+  ASSIGNMENT_KEYS,
   DRIVER_KEYS,
   ROUTE_KEYS,
   TRANSPORT_SETTINGS_KEYS,
@@ -18,6 +19,12 @@ export const TRANSPORT_SECTIONS = [
     labelKey: "nav.routes",
     menuTitle: "Routes",
     permission: ROUTE_KEYS.view,
+  },
+  {
+    href: Paths.TRANSPORT_ASSIGNMENTS,
+    labelKey: "nav.assignments",
+    menuTitle: "Riders",
+    permission: ASSIGNMENT_KEYS.view,
   },
   {
     href: Paths.TRANSPORT_VEHICLES,

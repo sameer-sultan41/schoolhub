@@ -18,6 +18,8 @@ export interface SectionToolbarProps {
   createKey: PermissionKey;
   /** The create dialog, mounted only while open, closing through `onOpenChange(false)`. */
   renderAddDialog: (onOpenChange: (open: boolean) => void) => ReactNode;
+  /** More buttons beside Add, shown once the viewer is known to hold `createKey`. */
+  moreActions?: ReactNode;
 }
 
 /** A section's title and its Add button (the School structure sections, the platform console's
@@ -29,6 +31,7 @@ export function SectionToolbar({
   addLabel,
   createKey,
   renderAddDialog,
+  moreActions,
 }: SectionToolbarProps) {
   const [addOpen, setAddOpen] = useState(false);
   const tCommon = useTranslations("common");
@@ -48,6 +51,7 @@ export function SectionToolbar({
         <ToolbarHeading title={title} description={description} />
         {(!permissionsKnown || canCreate) && (
           <ToolbarActions>
+            {canCreate && moreActions}
             {/* On a wrapping `<span>`: a disabled button never shows its own `title`. */}
             <span title={permissionsUnknownTitle}>
               <Button

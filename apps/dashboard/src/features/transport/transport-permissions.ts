@@ -23,6 +23,15 @@ export const ROUTE_KEYS = {
   delete: "transport.route.delete",
 } as const;
 
+export const ASSIGNMENT_KEYS = {
+  /** A viewer with neither key below nor `transport.route.update` sees only their own riders. */
+  view: "transport.assignment.view",
+  /** Assigns, changes, ends and deletes. */
+  assign: "transport.assignment.assign",
+  /** Decides requests, never the holder's own. Its default roles hold no route key. */
+  approve: "transport.assignment.approve",
+} as const;
+
 export const TRANSPORT_SETTINGS_KEYS = {
   view: "transport.settings.view",
   update: "transport.settings.update",
