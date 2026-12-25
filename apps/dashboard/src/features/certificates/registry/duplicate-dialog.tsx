@@ -13,6 +13,17 @@ import { IssuedDialog } from "./issued-dialog";
 import type { DuplicateKeys } from "./use-duplicate-keys";
 import { useRenderJobs } from "./use-render-jobs";
 
+/** Whether the server looked at this request and refused it, so that nothing was made. A lost
+ * answer leaves that open, and a 401 or 403 comes before the server looks at the key. */
+function isRefusal(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    !error.isTransient &&
+    !error.isUnauthenticated &&
+    !error.isPermissionDenied
+  );
+}
+
 /** Issues another copy of a certificate, then shows it. Mounted only while open. */
 export function DuplicateDialog({
   certificate,
@@ -38,8 +49,7 @@ export function DuplicateDialog({
       setDuplicate(issued);
     },
     onError: (failure) => {
-      // Only a real refusal says that nothing was made; a lost answer leaves that open.
-      if (failure instanceof ApiError && !failure.isTransient) keys.forget(certificate.id);
+      if (isRefusal(failure)) keys.forget(certificate.id);
       invalidate();
     },
     fallbackMessage: tCommon("submitFailed"),
