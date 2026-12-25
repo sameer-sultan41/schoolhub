@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Button, Card, CardContent } from "@schoolhub/ui";
 import { Pencil, UserCog } from "lucide-react";
 
 import { Toolbar, ToolbarActions, ToolbarHeading } from "@/app/(app)/shell/toolbar";
+import { Detail } from "@/features/transport/shared/detail";
 import { ROUTE_SHIFT_KEYS } from "@/features/transport/shared/transport-labels";
 import { ActiveStatusBadge } from "@/features/transport/shared/transport-status-badge";
 import { useCampusOptions } from "@/features/transport/shared/use-campus-options";
@@ -19,15 +20,6 @@ import { AllocateRouteDialog } from "./allocate-route-dialog";
 import { CoverStatus } from "./cover-status";
 import { RouteFormDialog } from "./route-form-dialog";
 import { SeatsTaken } from "./seats-taken";
-
-function Detail({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm text-foreground">{children}</dd>
-    </div>
-  );
-}
 
 /** A route's name and status, its vehicle and crew, and whether it can run today. Edit and
  * Allocate need `transport.route.update`. */

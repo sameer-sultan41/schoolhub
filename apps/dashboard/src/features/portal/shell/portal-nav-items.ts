@@ -27,6 +27,7 @@ export interface PortalNavItem {
     | "fees"
     | "results"
     | "timetable"
+    | "transport"
     | "messages"
     | "notices"
     | "notifications"
@@ -58,6 +59,9 @@ export function portalNavItems(
     }
     if (modules.timetable) {
       items.push({ labelKey: "timetable", href: Paths.PORTAL_TIMETABLE(studentId) });
+    }
+    if (modules.transport) {
+      items.push({ labelKey: "transport", href: Paths.PORTAL_TRANSPORT(studentId) });
     }
   }
   if (modules.communication) {
