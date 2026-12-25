@@ -14046,6 +14046,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/vehicle-maintenance/{id}:correct-odometer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct the odometer reading of completed work
+         * @description Applies tenant + record-scope narrowing and writes audit entries.
+         *
+         *     Subclasses declare::
+         *
+         *         required_feature = "module.students"   # optional; None means "core, ungated"
+         *         required_permission = "students.student.view"
+         *         required_permission_map = {"create": "students.student.create", ...}
+         *         scope_own_field = "user_id"      # optional, the simple `own` record scope
+         *         scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+         *
+         *     ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+         *     docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+         *     ahead of the feature-level (permission-key) check, and DRF evaluates
+         *     ``permission_classes`` in list order.
+         *
+         *     ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+         *     means more than one column — a guardian's own children, say — the model
+         *     declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+         *     it, the same way ``filter_assigned_to_user`` already works for
+         *     ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+         *
+         *     ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+         *     resource in a module tends to have — a child table (a student's guardians,
+         *     documents, …) has no such column of its own. Getting this wrong is not a
+         *     narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+         *     whatever this names, so a table without that column raises ``FieldError``
+         *     for every campus-scoped user the moment they hit the endpoint — override it
+         *     per child viewset rather than leaving the default.
+         *
+         *     A route whose declaration is not the read key (an update, a delete, a colon
+         *     action) is scoped by the read key and then by its own, so its target must be
+         *     one the caller may read as well as act on. The read key is
+         *     ``required_permission`` unless ``scope_read_permission`` names another, and
+         *     ``scope_read_exempt_actions`` lists any action with no read requirement.
+         */
+        post: operations["vehicle_maintenance_:correct_odometer_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/vehicle-maintenance/{id}:start": {
         parameters: {
             query?: never;
@@ -16246,6 +16299,10 @@ export interface components {
             readonly submitted_via: components["schemas"]["SubmittedViaEnum"];
             /** Format: date-time */
             readonly created_at: string;
+        };
+        /** @description `POST /vehicle-maintenance/{id}:correct-odometer`. */
+        CorrectOdometer: {
+            odometer_km: number;
         };
         /**
          * @description Body for `:approve` / `:reject` — an optional note, nothing else.
@@ -46149,6 +46206,33 @@ export interface operations {
                 "application/json": components["schemas"]["CompleteMaintenance"];
                 "application/x-www-form-urlencoded": components["schemas"]["CompleteMaintenance"];
                 "multipart/form-data": components["schemas"]["CompleteMaintenance"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMaintenance"];
+                };
+            };
+        };
+    };
+    "vehicle_maintenance_:correct_odometer_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectOdometer"];
+                "application/x-www-form-urlencoded": components["schemas"]["CorrectOdometer"];
+                "multipart/form-data": components["schemas"]["CorrectOdometer"];
             };
         };
         responses: {

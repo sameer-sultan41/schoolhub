@@ -14,6 +14,7 @@ from apps.transport.maintenance import services
 from apps.transport.maintenance.filters import VehicleMaintenanceFilterSet
 from apps.transport.maintenance.serializers import (
     CompleteMaintenanceSerializer,
+    CorrectOdometerSerializer,
     StartMaintenanceSerializer,
     VehicleMaintenanceSerializer,
 )
@@ -66,6 +67,7 @@ class VehicleMaintenanceViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet)
         "start": MAINTENANCE_UPDATE,
         "complete": MAINTENANCE_UPDATE,
         "cancel": MAINTENANCE_UPDATE,
+        "correct_odometer": MAINTENANCE_UPDATE,
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
 
@@ -171,6 +173,24 @@ class VehicleMaintenanceViewSet(TenantScopedViewSetMixin, viewsets.ModelViewSet)
             assert_reach=self._assert_row_in_reach,
         )
         return self._changed(before, canceled, "Maintenance canceled.")
+
+    @extend_schema(
+        summary="Correct the odometer reading of completed work",
+        request=CorrectOdometerSerializer,
+        responses={200: VehicleMaintenanceSerializer},
+    )
+    def correct_odometer(self, request: Request, pk=None) -> Response:
+        job = self.get_object()
+        body = CorrectOdometerSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        before = self.get_serializer(job).data
+        corrected = services.correct_odometer(
+            job=job,
+            odometer_km=body.validated_data["odometer_km"],
+            actor_id=request.user.pk,
+            assert_reach=self._assert_row_in_reach,
+        )
+        return self._changed(before, corrected, "Odometer reading corrected.")
 
 
 class MaintenanceExpenseCategoriesView(TenantScopedViewSetMixin, APIView):

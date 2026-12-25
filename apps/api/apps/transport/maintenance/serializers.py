@@ -128,3 +128,9 @@ class CompleteMaintenanceSerializer(serializers.Serializer):
         required=False,
     )
     payment_method = serializers.ChoiceField(choices=PaymentMethod.choices, required=False)
+
+
+class CorrectOdometerSerializer(serializers.Serializer):
+    """`POST /vehicle-maintenance/{id}:correct-odometer`."""
+
+    odometer_km = serializers.IntegerField(min_value=0, max_value=MAX_ODOMETER_KM)

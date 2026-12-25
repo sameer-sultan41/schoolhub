@@ -31,5 +31,10 @@ urlpatterns = [
         VehicleMaintenanceViewSet.as_view({"post": "cancel"}),
         name="vehicle-maintenance-cancel",
     ),
+    path(
+        "vehicle-maintenance/<uuid:pk>:correct-odometer",
+        VehicleMaintenanceViewSet.as_view({"post": "correct_odometer"}),
+        name="vehicle-maintenance-correct-odometer",
+    ),
     *router.urls,
 ]

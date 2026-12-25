@@ -41,7 +41,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `transport.assignment.assign` | Assign students to routes, end their rides, delete mistakes. Also needs `students.student.view` | `transport_manager` |
 | `transport.assignment.approve` | Approve or reject a requested ride, never one's own request | `school_admin`, `school_owner` |
 | `transport.assignment.view` | View rides, narrowed by who is asking (§20) | `transport_manager`, `transport_staff` (own routes), `school_admin`, `school_owner`, `guardian` (own children), `student` (own) |
-| `transport.maintenance.view/create/update` | Maintenance scheduling and logging; `:start`, `:complete` and `:cancel` need `update` | `transport_manager` |
+| `transport.maintenance.view/create/update` | Maintenance scheduling and logging; `:start`, `:complete`, `:cancel` and `:correct-odometer` need `update` | `transport_manager` |
 | `transport.report.view/export` | Transport reports; `view` also opens every route in its scope to a holder of `transport.route.view` | `transport_manager`, `school_admin`, `school_owner`; view also `accountant` |
 | `transport.settings.view/update` | Transport settings (part-month rule, assignment approval, fee head). Changing the approval switch also needs `school.settings.update` | `transport_manager`, `school_admin` |
 
@@ -171,7 +171,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/POST/PATCH /api/v1/drivers` — filters: `status`, `transport_role`, `campus_id`, `license_expiry__lte`
 - `GET/POST/PATCH/DELETE /api/v1/routes` · `GET/POST /api/v1/routes/{id}/route-stops` · `GET/PATCH/DELETE /api/v1/routes/{id}/route-stops/{stop_id}` · `POST /api/v1/routes/{id}:reorder-stops` · `POST /api/v1/routes/{id}:allocate` (vehicle, driver and attendant; audited) · `POST /api/v1/routes/{id}:report-delay` (`Idempotency-Key` required) — route filters: `status`, `shift`, `campus_id`, `vehicle_id`
 - `POST /api/v1/students/{id}:assign-transport` · `POST /api/v1/student-transport-assignments:bulk-assign` · `GET /api/v1/student-transport-assignments` · `GET/DELETE /api/v1/student-transport-assignments/{id}` · `POST /api/v1/student-transport-assignments/{id}:end` · `:approve` · `:reject` — filters: `riding_on` (a date), `route_id`, `stop_id`, `student_id`, `academic_session_id`, `status`
-- `GET/POST/PATCH /api/v1/vehicle-maintenance` · `POST /api/v1/vehicle-maintenance/{id}:start` · `POST /api/v1/vehicle-maintenance/{id}:complete` (submits the expense; `Idempotency-Key` required) · `POST /api/v1/vehicle-maintenance/{id}:cancel` · `GET /api/v1/vehicle-maintenance/expense-categories` — filters: `status`, `maintenance_type`, `vehicle_id`, `campus_id`, `next_due_on__lte`, `performed_on__gte`, `performed_on__lte`
+- `GET/POST/PATCH /api/v1/vehicle-maintenance` · `POST /api/v1/vehicle-maintenance/{id}:start` · `POST /api/v1/vehicle-maintenance/{id}:complete` (submits the expense; `Idempotency-Key` required) · `POST /api/v1/vehicle-maintenance/{id}:cancel` · `POST /api/v1/vehicle-maintenance/{id}:correct-odometer` · `GET /api/v1/vehicle-maintenance/expense-categories` — filters: `status`, `maintenance_type`, `vehicle_id`, `campus_id`, `next_due_on__lte`, `performed_on__gte`, `performed_on__lte`
 - `GET/PATCH /api/v1/transport-settings` · `GET /api/v1/transport-settings/fee-heads` and `/expense-categories` (the active transport heads and expense categories the settings form offers)
 - `GET /api/v1/routes/{id}/manifest?shift=&date=&format=json|pdf` (drivers and attendants: own route only)
 - `GET /api/v1/transport-reports/{kind}` · `POST /api/v1/transport-reports/{kind}:export` (CSV, XLSX or PDF; 202 + job) · `POST /api/v1/transport-reports/exports/{job_id}:download` (the requester only) — kinds: `fleet-register`, `route-utilization`, `maintenance-cost`, `billing-reconciliation`; filters: `campus`, `status`, `on`, `start_date`, `end_date`
@@ -304,13 +304,14 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 
 ### Built (PR E: maintenance)
 
-- **`/vehicle-maintenance`** holds one row per service or repair: `scheduled`, `in_progress`, `completed` or `canceled`. Completed and canceled work is final. A job never moves to another vehicle.
+- **`/vehicle-maintenance`** holds one row per service or repair: `scheduled`, `in_progress`, `completed` or `canceled`. Completed and canceled work is final, apart from a wrong odometer reading. A job never moves to another vehicle.
 - **The vehicle's status follows its jobs.** It is `in_maintenance` while any job is `in_progress`, else `active`, so its routes report `vehicle_in_maintenance` and `:allocate` refuses it. Every write locks the vehicle first.
 - **Retiring a vehicle** is refused while work on it is in progress, because that work has a cost still to record. Work only scheduled is canceled and audited. A retired vehicle takes no new jobs.
 - **`:start`** takes the vehicle off the road from `down_from` (today when left out).
 - **`:complete`** needs an `Idempotency-Key`. Work never started can be completed, because a repair is often written up afterwards.
   - `performed_on` defaults to today. For started work `down_until` defaults to the day of the work.
   - An odometer reading must fit the vehicle's other readings by date, so a late entry fits between its neighbours.
+  - **`:correct-odometer`** changes the reading of completed work and nothing else, because a mistyped one would refuse every true reading after it. The new reading must fit those of the days before and after; readings of the same day are not compared. It is audited with the old and new values, and the expense stays as it was.
   - With `repeat_months`, `next_due_on` is that many months after `performed_on`, or the last day of a shorter month. No new job is created.
 - **The expense** ([ADR-0046](../decisions/0046-module-expenses.md)). A cost above zero is submitted to finance, never approved, with the job as its source. The category, payment method and tax are then required; the category defaults to `default_expense_category_id` in `/transport-settings`. `cost` is net of tax. A finance refusal is reported on this form's fields and leaves the job open.
   - While fees-finance is off the job keeps its cost, `expense_id` stays null and the response says the cost was not sent.

@@ -36,6 +36,8 @@ ENDS_BEFORE_START = "The last day off the road cannot be before the first."
 NEEDS_DOWN_FROM = "Give the first day off the road as well."
 TAX_WITHOUT_COST = "Enter the cost this tax belongs to."
 
+ONLY_COMPLETED_CORRECTED = "Only completed maintenance has a reading to correct."
+
 OPEN = (MaintenanceStatus.SCHEDULED, MaintenanceStatus.IN_PROGRESS)
 
 
@@ -75,18 +77,25 @@ def _assert_supplier(data: dict, *, tenant_id: uuid.UUID, current: uuid.UUID | N
     resolve_supplier(tenant_id=tenant_id, supplier_id=supplier_id)
 
 
-def _assert_odometer(job: VehicleMaintenance) -> None:
-    """Readings rise with the work's date; one entered late fits between its neighbours."""
+def _assert_odometer(job: VehicleMaintenance, *, is_correction: bool = False) -> None:
+    """Readings rise with the work's date; one entered late fits between its neighbours.
+
+    New work comes after the rest of its day. A correction may be to any job of the day.
+    """
     if job.odometer_km is None:
         return
     readings = (
         VehicleMaintenance.objects.alive()
         .filter(vehicle_id=job.vehicle_id, status=MaintenanceStatus.COMPLETED)
         .exclude(odometer_km=None)
+        .exclude(pk=job.pk)
     )
+    earlier = Q(performed_on__lt=job.performed_on)
+    if not is_correction:
+        earlier |= Q(performed_on=job.performed_on)
     clash = (
         readings.filter(
-            Q(performed_on__lte=job.performed_on, odometer_km__gt=job.odometer_km)
+            (earlier & Q(odometer_km__gt=job.odometer_km))
             | Q(performed_on__gt=job.performed_on, odometer_km__lt=job.odometer_km)
         )
         .order_by("performed_on")
@@ -220,6 +229,26 @@ def complete_maintenance(
 
     current.expense = record_cost(current, actor_id=actor_id)
     return _save(current, actor_id=actor_id)
+
+
+@transaction.atomic
+def correct_odometer(
+    *, job: VehicleMaintenance, odometer_km: int, actor_id: uuid.UUID, assert_reach: CampusCheck
+) -> VehicleMaintenance:
+    """Fix the reading of completed work, the one thing on it that can change.
+
+    A mistyped one would otherwise refuse every true reading after it.
+    """
+    vehicle = _lock_vehicle(job.vehicle_id, assert_reach)
+    current = VehicleMaintenance.objects.alive().select_related("supplier").get(pk=job.pk)
+    if current.status != MaintenanceStatus.COMPLETED:
+        raise DomainRuleViolation({"status": ONLY_COMPLETED_CORRECTED})
+    current.vehicle = vehicle
+    current.odometer_km = odometer_km
+    _assert_odometer(current, is_correction=True)
+    current.updated_by = actor_id
+    current.save(update_fields=["odometer_km", "updated_by", "updated_at"])
+    return current
 
 
 def _cancel(
