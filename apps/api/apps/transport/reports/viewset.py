@@ -175,7 +175,7 @@ class TransportReportDownloadView(TenantScopedViewSetMixin, APIView):
     permission_classes = STAFF_PERMISSIONS
     required_feature = FEATURE
     # Not the export key: a read too long to show inline queues a job for a view-only holder.
-    required_permission = REPORT_VIEW
+    required_permission_map = {"post": REPORT_VIEW}
 
     @extend_schema(
         summary="A signed link to your finished report export",

@@ -993,6 +993,11 @@
 - **Mistake.** The uncovered-route sweep told managers about routes on weekends and holidays, and its tests would have changed result by weekday (transport PR E, caught in review).
 - **Check.** A scheduled notice about today's work skips closed days with one `working_day_map` call, by campus. Its tests set the working week, plus a holiday case and a campus-holiday case.
 
+### L177. A detail route's query parameter must not share a list filter's name
+
+- **Mistake.** `GET /routes/{id}/manifest?shift=morning` answered 404 for every route that runs both shifts. `get_object()` applies the viewset's list filters, and the routes list also filters by `shift` (transport PR E, caught by CI).
+- **Check.** For a detail `GET` with query parameters, compare their names with the viewset's `filterset_class`, `search` and `ordering`. Route it with `filter_backends=[]` when one matches; the tenant and role scope is in `get_queryset()`.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

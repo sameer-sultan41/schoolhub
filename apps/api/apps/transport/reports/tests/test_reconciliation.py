@@ -136,7 +136,7 @@ class ReconciliationTests(RiderBillingTestCase):
         self.reprice(None)
         self.ride()
 
-        self.assert_state("no_fee_set", expected=Decimal("0.00"))
+        self.assert_state("no_fee_set", expected=Decimal("0.00"), over_billed_amount=None)
 
     def test_a_fee_set_after_the_invoice_is_not_owed_for_that_month(self) -> None:
         self.reprice(None)
