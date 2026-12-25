@@ -277,4 +277,4 @@ Guardian uploads, leave, vouchers and change password, on PR 2's shell (the dash
 | Access | Another family's ride, another school's, and a child whose portal access was revoked are absent from the summary and `404` on `/student-transport-assignments/{id}` |
 | Screen | `/portal/{studentId}/transport` and a "Transport" tab behind `summary.modules.transport` (`features/portal/transport/`). The home shows a tile only for a child with a ride or a request |
 | What a family sees | The rules are in [`transport.md`](transport.md) §20, "Built (PR H: family portal)" |
-| Tests | `parent_portal/tests/test_transport.py`; Jest `features/portal/transport/__tests__` and the home and tab tests; mocked `e2e/tests/dashboard/portal-transport.spec.ts`, also at 360 px |
+| Tests | `parent_portal/tests/test_transport.py`; Jest `features/portal/transport/__tests__` and the home and tab tests; mocked `e2e/tests/dashboard/portal-transport.spec.ts`, also at 360 px; live `e2e/tests/live/transport-billing-journey.spec.ts`, not run yet |

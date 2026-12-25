@@ -74,7 +74,9 @@ person by design. The timetable lane adds `module.timetable` (again on both tena
 §11's non-overlap rule, and a campus-bound one would be `period_wrong_campus` against a
 section on any other campus — three rooms, a published week for the baseline section
 with the teacher allocation that makes it publishable, a second teaching staff member,
-and one substitution left in `proposed` so an approval has something to act on. Set
+and one substitution left in `proposed` so an approval has something to act on. The
+transport lane adds `module.transport` on both tenants, a vehicle, two routes, a driver
+login, a transport manager login and a transport fee head (`seed_e2e_transport`). Set
 `E2E_LIVE_ADMIN_PASSWORD` before running the script if you want a non-default password;
 it must then match what you export for `pnpm e2e:live` too.
 
@@ -128,6 +130,7 @@ e2e/
 │       ├── live-crud-lifecycle.ts  the create/list/patch/delete shape every resource shares
 │       ├── live-promotion-batch.ts the prerequisite chain a promotion batch needs
 │       ├── live-timetable-grid.ts the prerequisite chain a publishable week grid needs
+│       ├── live-transport.ts       finds the seeded routes and puts a student on one
 │       ├── live-jobs.ts          polls GET /jobs/{id} for any 202 endpoint's result
 │       └── seed-constants.ts       identifiers mirrored from seed_e2e_data.py
 └── tests/{dashboard,website,live}/
