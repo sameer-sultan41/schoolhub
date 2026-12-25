@@ -961,7 +961,7 @@
 ### L168. A row lock on a parent uses `no_key=True` unless its key changes
 
 - **Mistake.** Changing a category's parent locked the school's `asset_categories` rows with a plain `select_for_update()`, and a supplier PATCH locked its row the same way (inventory PR A, caught in review). PostgreSQL checks a foreign key by taking `FOR KEY SHARE` on the referenced row, and `FOR UPDATE` conflicts with it. An ordinary insert that references the row then waits, and with deferred foreign keys the wait comes at commit, where two transactions can deadlock.
-- **Check.** For each `select_for_update()` on a table other tables reference, use `select_for_update(no_key=True)` unless the transaction deletes the row or changes its key. It still conflicts with itself, so two writers still take turns. L52 states the same rule for jobs.
+- **Check.** For each `select_for_update()` on a table other tables reference, use `select_for_update(no_key=True)` unless the transaction deletes the row or changes its key. It still conflicts with itself, so two writers still take turns. L52 states the same rule for jobs. A shared lock helper counts too: `lock_student` locked with a plain `FOR UPDATE` until transport PR C.
 
 ### L169. An audit row that names a user also names the operator impersonating them
 
@@ -972,6 +972,11 @@
 
 - **Mistake.** The inventory settings service built `po_approval_tiers[0].role_ids` by hand, while the serializer's own errors for the same list come out as `po_approval_tiers.0.role_ids`. A form would have had to map two spellings of one field (inventory PR A, caught by CI).
 - **Check.** An error path into a nested list uses dots: `field.0.sub`. Test one serializer refusal and one service refusal on the same row and expect the same path.
+
+### L171. A change that waits for approval leaves the present state running
+
+- **Mistake.** With approval on, asking to move a student to another route ended their current ride at once. A late or rejected request left the child with no transport (transport PR C, caught in review). The same PR approved requests without checking again that the route, campus and enrollment still allowed them.
+- **Check.** For each request that replaces something, test the state between the request and the decision, then the rejection. Test that approving re-checks every rule the request was admitted on, and that rejecting still works when one now fails.
 
 ## 4. Adding a lesson
 

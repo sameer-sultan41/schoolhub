@@ -223,6 +223,26 @@ Add to `attendance/services.py`: `staff_on_leave_between(*, staff_ids: Collectio
 
 ## PR C: assignments (needs #234)
 
+**Amended while building:**
+
+- **Decision 11 changes for replacements under approval.** A running ride stays `active` until its replacement is approved, because ending it at once left the child with no ride when the request was late or rejected.
+  - Two partial unique indexes, one for `active` and one for `pending`. A plain new ride is still refused (409) while either exists.
+  - `replaces` (nullable self FK) records the ride a request takes over from.
+  - Both hold a seat; on one route the student counts once.
+  - `:approve` ends the old ride the day before the new one starts, or yesterday if that start has passed, and the new ride then starts today. `:reject` leaves the old ride alone. Approval works if the old ride was ended or deleted meanwhile.
+- `:approve` checks the route, the campus and the enrollment again. `:reject` does not.
+- `route_rider_counts` is the route's busiest day, not its number of rides: this session's riders and the next one's never share the bus. Pending requests count.
+- A start date in the past is checked for seats only from today.
+- The services also take `assert_reach`, the campus check `lock_route` needs. A campus-scoped manager cannot fill a shared route (403).
+- Replacing a ride on a route the caller cannot change is refused (409), for a manager and for an approver.
+- Nobody decides their own request: the creator can neither approve nor reject it.
+- An ended ride can only be cut shorter. A replaced request is rejected.
+- `narrow_assignments` also covers holders of the assign and approve keys, so approvers see their queue before PR E.
+- Families do not see `decision_note` or `created_by`. They get no notice of a request, a rejection, a delete or an exit.
+- `:bulk-assign` refuses the whole request for a fault every student shares, and reads the batch once.
+- Ride confirmations are sent from a Celery task. A route change also reaches riders who start later.
+- `lock_student` and `lock_loaded_student` take `FOR NO KEY UPDATE`, so rows that reference a student can be inserted meanwhile.
+
 ### Task C1: Assign, end, delete, capacity
 
 **Files:** create `transport/assignments/{models,serializers,filters,services,viewset}.py`, migration + RLS, tests; modify `scope.py`, `routes/allocation.py`, `vehicles/services.py`.
@@ -276,7 +296,7 @@ Lock order everywhere: student row, route rows by id, vehicle, assignment row. E
 **Interfaces — produces:**
 - `end_on_exit(*, student_id, actor_id)`: sets `end_date` to today on every ride whose end is null or later, whatever its status; rejects pending ones; soft-deletes one that has not started.
 - `rider_recipients(*, student_ids) -> dict[UUID, list[Recipient]]`: the student's own account plus guardians with portal access, an active user and `receives_communications`. Same rule as `communication/threads/services/create.py:127`, in one query.
-- Templates `transport.assignment-confirmed`, `transport.assignment-ended` and `transport.route-changed`. The last is sent when a stop time, the stop list or the route's shift changes, to that route's current riders only.
+- Templates `transport.assignment-confirmed`, `transport.assignment-ended` and `transport.route-changed`. The last is sent when a stop time, the stop list or the route's shift changes, to that route's riders only: today's and those starting later.
 
 - [ ] RED:
   - `test_withdrawal_ends_ride_without_waiver`, `test_outgoing_transfer_ends_ride`, `test_graduation_ends_ride`.
