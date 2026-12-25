@@ -166,7 +166,7 @@ class StockRequestPermissionTests(StockRequestTestCase):
         self.assertEqual([send().status_code for send in sends], [200, 200, 200, 201])
         disable_feature(self.tenant, "module.inventory")
 
-        self.assertEqual([send().status_code for send in sends], [403, 403, 403])
+        self.assertEqual([send().status_code for send in sends], [403, 403, 403, 403])
         self.assertEqual(self.row_counts(), (1, 1))
 
 
