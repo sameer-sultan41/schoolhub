@@ -378,7 +378,10 @@ describe("student charges", () => {
 
       await user.click(await screen.findByRole("button", { name: "Bill now" }));
       const dialog = await screen.findByRole("dialog", { name: "Bill a student now" });
-      await within(dialog).findByText("2026-27");
+      const session = within(dialog).getByRole("combobox", { name: "Academic session" });
+      await waitFor(() => {
+        expect(session).toHaveTextContent("2026-27");
+      });
       await user.click(within(dialog).getByRole("button", { name: "Issue invoice" }));
       expect(await within(dialog).findByText("This field is required.")).toBeInTheDocument();
       expect(invoiceStudentCharges).not.toHaveBeenCalled();
