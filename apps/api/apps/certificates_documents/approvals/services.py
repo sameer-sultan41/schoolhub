@@ -51,7 +51,7 @@ from apps.certificates_documents.tasks import (
     notify_certificate_rejected,
 )
 from apps.certificates_documents.templates.services import AUTO_APPROVABLE_CATEGORIES
-from core.api.exceptions import DomainRuleViolation
+from core.api.exceptions import Conflict, DomainRuleViolation
 from core.approvals.chain import stored_chain
 from core.rbac.models import User
 from core.rbac.permissions import effective_permission_keys, scope_queryset
@@ -148,15 +148,16 @@ def decide(
     document: GeneratedDocument,
     *,
     actor_id: uuid.UUID,
+    level: int,
     approve: bool,
     note: str = "",
     directory: ApproverDirectory | None = None,
 ) -> StepChange:
     """Decide the current step. Approving the last one approves the document; a rejection is final.
 
-    The step must still be the one the caller saw, so of two decisions made at once one is refused.
+    ``level`` is the step the caller saw; a document that has moved on is a 409 (ADR-0051).
     """
-    row, step = _lock_step(document)
+    row, step = _lock_step(document, level)
     before = copy.copy(row)
     directory = directory or ApproverDirectory(row.tenant_id)
     refusal = step_refusal(step, row, actor_id, approver=directory.approver(actor_id))
@@ -202,14 +203,16 @@ def reassign(
     *,
     assignee_user_id: uuid.UUID,
     actor_id: uuid.UUID,
+    level: int,
     reason: str = "",
 ) -> StepChange:
     """Give the current step to one person, who must be able to decide it.
 
+    ``level`` is the step the caller saw, as in `decide`.
     A preparer may only free a stuck step: they must not pick who approves their own work.
     The step's note holds the reason until the decision's own note replaces it.
     """
-    row, step = _lock_step(document)
+    row, step = _lock_step(document, level)
     before = copy.copy(row)
     subject = row.student or row.staff
     if subject is not None and subject.user_id == actor_id:
@@ -239,18 +242,27 @@ def bulk_approve(
     documents: Iterable[GeneratedDocument],
     *,
     actor_id: uuid.UUID,
+    levels: dict[uuid.UUID, int],
     note: str,
     on_approved: Callable[[StepChange], None],
     directory: ApproverDirectory,
 ) -> dict[uuid.UUID, dict[str, Any]]:
     """Approve each document's current step in its own savepoint; one result per document.
 
+    ``levels`` holds the step the caller saw on each document; a stale one is refused on its own.
     ``on_approved`` runs in the savepoint, so an error it raises undoes the approval. `record_audit`
     raises none: when its row cannot be written, the approval stays.
     """
 
     def approve(document: GeneratedDocument) -> str:
-        change = decide(document, actor_id=actor_id, approve=True, note=note, directory=directory)
+        change = decide(
+            document,
+            actor_id=actor_id,
+            level=levels[document.pk],
+            approve=True,
+            note=note,
+            directory=directory,
+        )
         on_approved(change)
         return change.after.status
 
@@ -259,16 +271,17 @@ def bulk_approve(
     )
 
 
-def _lock_step(document: GeneratedDocument) -> tuple[GeneratedDocument, CertificateApproval]:
-    """Lock the document; its current step must still be the one ``document`` shows."""
-    seen = current_step(document)
+def _lock_step(
+    document: GeneratedDocument, level: int
+) -> tuple[GeneratedDocument, CertificateApproval]:
+    """Lock the document; its current step must still be at ``level``."""
     row = lock_document(document)
     prefetch_related_objects([row], alive_approvals())
     step = current_step(row)
     if step is None:
         raise DomainRuleViolation({"status": NOT_PENDING})
-    if seen is None or seen.pk != step.pk:
-        raise DomainRuleViolation({"status": MOVED_ON})
+    if step.level != level:
+        raise Conflict(MOVED_ON)
     return row, step
 
 
