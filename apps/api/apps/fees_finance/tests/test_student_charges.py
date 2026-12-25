@@ -857,8 +857,6 @@ class RaiseManyChargesTests(ChargeTestCase):
             self.raise_all(self.draft(self.student, covered=True))
         (charge,) = self.raise_all(self.draft(self.student, amount=ZERO, covered=True))
         self.assertEqual((charge.status, charge.amount), (StudentChargeStatus.COVERED, ZERO))
-        with tenant_context(self.tenant.id), self.assertRaises(DomainRuleViolation):
-            services.waive_student_charge(charge=charge, reason="x", actor_id=self.user.pk)
 
         (again,) = self.raise_all(self.draft(self.student))
 
@@ -868,6 +866,17 @@ class RaiseManyChargesTests(ChargeTestCase):
         )
         (stored,) = self.charges()
         self.assertEqual((stored.status, stored.amount), (again.status, again.amount))
+
+    def test_waiving_a_covered_charge_says_another_charge_pays_for_it(self) -> None:
+        (charge,) = self.raise_all(self.draft(self.student, amount=ZERO, covered=True))
+
+        with (
+            tenant_context(self.tenant.id),
+            self.assertRaisesMessage(DomainRuleViolation, "already pays for this one"),
+        ):
+            services.waive_student_charge(charge=charge, reason="x", actor_id=self.user.pk)
+
+        self.assertEqual(self.charges()[0].status, StudentChargeStatus.COVERED)
 
     def test_the_query_count_does_not_grow_with_the_charges(self) -> None:
         with CaptureQueriesContext(connection) as one:

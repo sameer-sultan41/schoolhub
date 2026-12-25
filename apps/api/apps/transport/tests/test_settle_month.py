@@ -27,7 +27,7 @@ ROUTES = {"up": 200, "down": 50, "same": 100, "unpriced": None}
 SEPTEMBER_RUNS = ("first", "second")
 RUNS = (*SEPTEMBER_RUNS, "october")
 CANCELS = {f"cancel {run}": run for run in RUNS}
-EVENTS = (*RUNS, *CANCELS, *ROUTES, "assign", "price", "waive")
+EVENTS = (*RUNS, *CANCELS, *ROUTES, "assign", "stop", "price", "waive")
 
 
 @dataclass
@@ -50,7 +50,13 @@ class SimRide:
 
 
 class SimMonth:
-    def __init__(self, *events: str, change_days: tuple[int, ...] = (11, 21)) -> None:
+    def __init__(
+        self,
+        *events: str,
+        change_days: tuple[int, ...] = (11, 21),
+        part_month: PartMonth = PartMonth.DAILY,
+    ) -> None:
+        self.part_month = part_month
         self.rides: list[SimRide] = []
         self.invoices: dict[str, int] = {}
         self.clock = 0
@@ -60,7 +66,7 @@ class SimMonth:
             self.play(event)
 
     def copy(self) -> SimMonth:
-        twin = SimMonth(change_days=self.change_days)
+        twin = SimMonth(change_days=self.change_days, part_month=self.part_month)
         twin.rides = [replace(ride) for ride in self.rides]
         twin.invoices = dict(self.invoices)
         twin.clock = self.clock
@@ -71,7 +77,7 @@ class SimMonth:
             return event not in self.invoices
         if event in CANCELS:
             return CANCELS[event] in self.invoices
-        if event in ROUTES:
+        if event in ROUTES or event == "stop":
             return bool(self.rides and self.change_days)
         if event == "assign":
             return not self.rides
@@ -91,6 +97,9 @@ class SimMonth:
             self.change_days = tuple(rest)
             self.rides[-1].end = day - 1
             self.rides.append(SimRide(start=day, daily=ROUTES[event], born=self.clock))
+        elif event == "stop":
+            self.rides[-1].end = self.change_days[0] - 1
+            self.change_days = ()
         elif event == "assign":
             start = 1 if self.change_days[0] == 11 else 16
             self.rides.append(SimRide(start=start, daily=100, born=self.clock))
@@ -129,8 +138,15 @@ class SimMonth:
                 for ride in self.rides
             ],
             window=WINDOW,
-            part_month=PartMonth.DAILY,
+            part_month=self.part_month,
         )
+
+    def owed_by(self, rides: list[SimRide]) -> int:
+        """The month's debt for ``rides``: by days ridden, or the earliest one's full price."""
+        if self.part_month == PartMonth.DAILY:
+            return sum(ride.owes for ride in rides)
+        priced = [ride for ride in rides if ride.daily is not None]
+        return min(priced, key=lambda ride: ride.start).daily * LAST_DAY if priced else 0
 
     def reaches(self, run: str) -> bool:
         """October's run looks at September only while an invoice of September stands."""
@@ -143,7 +159,7 @@ class SimMonth:
         for ride in self.rides:
             is_new = run in SEPTEMBER_RUNS or ride.born > self.last_seen()
             ride.counts = ride.counts or (ride.daily is not None and is_new)
-        return max(sum(ride.owes for ride in self.rides if ride.counts), self.settled())
+        return max(self.owed_by([ride for ride in self.rides if ride.counts]), self.settled())
 
     def bill(self, run: str) -> int:
         before = self.settled()
@@ -178,7 +194,8 @@ OPENINGS = (
     (("assign", "first", "same", "second", "up", "october"), (11, 21)),
     (("first", "assign", "october"), (21, 26)),
 )
-DEPTH = 4
+# A full month has fewer outcomes, so a shorter walk keeps the file quick.
+DEPTHS = {PartMonth.DAILY: 4, PartMonth.FULL_MONTH: 3}
 
 
 def runs_reached(month: SimMonth, depth: int, path: tuple[str, ...] = ()) -> Iterator:
@@ -197,18 +214,19 @@ def runs_reached(month: SimMonth, depth: int, path: tuple[str, ...] = ()) -> Ite
 
 class EverySequenceTests(SimpleTestCase):
     def test_each_run_keeps_the_rules_of_a_month(self) -> None:
-        checked = 0
-        for events, change_days in OPENINGS:
-            opening = SimMonth(*events, change_days=change_days)
-            for path, month in runs_reached(opening, DEPTH):
-                checked += 1
-                where = f"{events} then {path}"
-                if month.settled() != month.expected:
-                    self.fail(f"{where}: settled {month.settled()}, expected {month.expected}")
-                self.check_a_repeat_changes_nothing(month, path[-1], where)
-                self.check_starting_over_bills_what_is_owed(month, where)
-        # Guards the walk itself: a mistake in `can` would leave nothing to check.
-        self.assertGreater(checked, 500)
+        for part_month, depth in DEPTHS.items():
+            checked = 0
+            for events, change_days in OPENINGS:
+                opening = SimMonth(*events, change_days=change_days, part_month=part_month)
+                for path, month in runs_reached(opening, depth):
+                    checked += 1
+                    where = f"{part_month}: {events} then {path}"
+                    if month.settled() != month.expected:
+                        self.fail(f"{where}: settled {month.settled()}, expected {month.expected}")
+                    self.check_a_repeat_changes_nothing(month, path[-1], where)
+                    self.check_starting_over_bills_what_is_owed(month, where)
+            # Guards the walk itself: a mistake in `can` would leave nothing to check.
+            self.assertGreater(checked, 100)
 
     def check_a_repeat_changes_nothing(self, month: SimMonth, run: str, where: str) -> None:
         if month.reaches(run) and any(new.amount for new in month.decide(run).values()):
@@ -217,7 +235,7 @@ class EverySequenceTests(SimpleTestCase):
     def check_starting_over_bills_what_is_owed(self, month: SimMonth, where: str) -> None:
         again = month.copy()
         again.cancel_everything()
-        owed = max(sum(ride.owes for ride in again.rides), again.waived())
+        owed = max(again.owed_by(again.rides), again.waived())
         again.play("first")
         if again.settled() != owed:
             self.fail(f"{where}: starting over settles {again.settled()}, owed {owed}")
