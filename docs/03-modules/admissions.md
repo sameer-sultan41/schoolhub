@@ -164,6 +164,8 @@ Filters: campaign, session, campus, class, source, stage, date range; exports CS
 4. **Application status register** — document/interview/decision state per application; **interview schedule & outcomes** per interviewer and date.
 5. **Waitlist report** — ordered waitlist per class with offer-lapse history.
 
+**In the reporting catalog** ([reporting-analytics](reporting-analytics.md) §20) the six kinds of `GET /reports/admissions-<kind>` hold the same rows, by the same keys, filters and record scope. The application register also needs `admissions.application.view` there. Every report except the waitlist needs a period, in the school's own days.
+
 ## 14. AI Capabilities
 
 Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md). All AI outputs are advisory; admission decisions always require human approval.

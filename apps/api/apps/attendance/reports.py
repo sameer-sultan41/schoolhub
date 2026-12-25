@@ -101,6 +101,12 @@ _ROW_COLUMNS = {
     "row_admission": F("student__admission_number"),
     "row_section": F("section__name"),
 }
+# The class of the section the row was marked in, for the per-class report only.
+_ROW_CLASS_COLUMNS = {
+    "row_class": F("section__school_class_id"),
+    "row_class_name": F("section__school_class__name"),
+    "row_class_level": F("section__school_class__level"),
+}
 
 _DAILY = "BOOL_OR(row_period IS NULL)"
 _DAILY_ONLY = "FILTER (WHERE row_period IS NULL)"
@@ -111,6 +117,14 @@ def _earliest_period(column: str) -> str:
     return (
         f"(ARRAY_AGG({column} ORDER BY row_start, row_sequence) "
         "FILTER (WHERE row_period IS NOT NULL))[1]"
+    )
+
+
+def _of_the_day(column: str) -> str:
+    """`column` of the daily row, else of the date's earliest marked period."""
+    return (
+        f"CASE WHEN {_DAILY} THEN (ARRAY_AGG({column}) {_DAILY_ONLY})[1] "
+        f"ELSE {_earliest_period(column)} END"
     )
 
 
@@ -166,6 +180,11 @@ _DAY_DETAIL = (
     _DERIVED_LATE[1],
 )
 
+# One class per day, so a day marked in two classes is still counted once.
+_DAY_CLASS = f"""{_of_the_day("row_class")} AS class_id,
+    {_of_the_day("row_class_name")} AS class_name,
+    {_of_the_day("row_class_level")} AS class_level"""
+
 
 # The `days` CTE over `day_rows`, the scoped queryset's own compiled SQL. Composed
 # with psycopg's `sql` module, never string formatting: every value is a bound
@@ -187,7 +206,9 @@ days AS (
 )
 
 
-def _days_cte(queryset: QuerySet[StudentAttendance], *, detail: bool = False):
+def _days_cte(
+    queryset: QuerySet[StudentAttendance], *, detail: bool = False, by_class: bool = False
+):
     """`WITH day_rows AS (...), days AS (...)`: one row per (student, date), its day derived.
 
     Returns `(query, params)`, a `psycopg.sql.Composed` and its params in the
@@ -195,18 +216,26 @@ def _days_cte(queryset: QuerySet[StudentAttendance], *, detail: bool = False):
     (``_over_days`` uses `queryset.db` too). Raises `EmptyResultSet` for a
     queryset that can match nothing.
     """
-    rows = queryset.order_by().values(**_ROW_COLUMNS).query
+    columns = {**_ROW_COLUMNS, **_ROW_CLASS_COLUMNS} if by_class else _ROW_COLUMNS
+    rows = queryset.order_by().values(**columns).query
     rows_sql, rows_params = rows.get_compiler(using=queryset.db).as_sql()
     selected: list[tuple[str, tuple[str, ...]]] = [_DAY_STATUS, _DAY_LATE]
     if detail:
         selected.append(_DAY_DETAIL)
+    if by_class:
+        selected.append((_DAY_CLASS, ()))
     derived = sql.SQL(",\n        ").join(sql.SQL(fragment) for fragment, _ in selected)
     query = _DAYS_CTE.format(rows=sql.SQL(rows_sql), derived=derived)
     return query, [*rows_params, *(param for _, params in selected for param in params)]
 
 
 def _over_days(
-    queryset: QuerySet[StudentAttendance], tail: sql.Composable, params: list, *, detail=False
+    queryset: QuerySet[StudentAttendance],
+    tail: sql.Composable,
+    params: list,
+    *,
+    detail: bool = False,
+    by_class: bool = False,
 ) -> list[dict]:
     """Run `tail` (more CTEs and the final `SELECT`) over the `days` CTE; one dict per row.
 
@@ -217,7 +246,7 @@ def _over_days(
     the `Composed` query to psycopg, which renders it and binds the params.
     """
     try:
-        cte, cte_params = _days_cte(queryset, detail=detail)
+        cte, cte_params = _days_cte(queryset, detail=detail, by_class=by_class)
     except EmptyResultSet:
         return []
     with connections[queryset.db].cursor() as cursor:
@@ -247,7 +276,7 @@ ORDER BY section_name, first_name, last_name, student_id
 LIMIT %s"""
 )
 
-# `..., rated AS (...)`: §13's per-student day counts and rate, over derived days.
+# `..., rated AS (...)`: §13's day counts and rate per `{key}`, over derived days.
 # `attendance_rate` is the percentage of counted days present, to one decimal
 # place (rounded half up), and 0.0 when nothing was counted; the denominator
 # leaves out approved leave and excused days.
@@ -255,17 +284,15 @@ _RATED = sql.SQL(
     """,
 summary AS (
     SELECT
-        student_id,
-        MIN(first_name) AS first_name,
-        MIN(last_name) AS last_name,
-        MIN(admission_number) AS admission_number,
+        {key},
+        {labels},
         COUNT(*) FILTER (WHERE status = ANY(%s)) AS present_days,
         COUNT(*) FILTER (WHERE NOT status = ANY(%s)) AS counted_days,
         COUNT(*) FILTER (WHERE status = %s) AS absent_days,
         COUNT(*) FILTER (WHERE status = %s) AS late_days,
         COUNT(*) FILTER (WHERE status = %s) AS leave_days
     FROM days
-    GROUP BY student_id
+    GROUP BY {key}
 ),
 rated AS (
     SELECT
@@ -283,18 +310,38 @@ _RATED_PARAMS = (
     AttendanceStatus.ON_LEAVE.value,
 )
 
-_SUMMARY_TAIL = _RATED + sql.SQL(
+_RATED_STUDENTS = _RATED.format(
+    key=sql.SQL("student_id"),
+    labels=sql.SQL(
+        "MIN(first_name) AS first_name, MIN(last_name) AS last_name, "
+        "MIN(admission_number) AS admission_number"
+    ),
+)
+_RATED_CLASSES = _RATED.format(
+    key=sql.SQL("class_id"),
+    labels=sql.SQL("MIN(class_name) AS class_name, MIN(class_level) AS class_level"),
+)
+
+_SUMMARY_TAIL = _RATED_STUDENTS + sql.SQL(
     """
 SELECT * FROM rated
 ORDER BY last_name, first_name, student_id
 LIMIT %s"""
 )
 
-_DEFAULTERS_TAIL = _RATED + sql.SQL(
+_DEFAULTERS_TAIL = _RATED_STUDENTS + sql.SQL(
     """
 SELECT * FROM rated
 WHERE counted_days > 0 AND attendance_rate < %s
 ORDER BY last_name, first_name, student_id
+LIMIT %s"""
+)
+
+_CLASS_SUMMARY_TAIL = _RATED_CLASSES + sql.SQL(
+    """
+SELECT class_id, class_name, present_days, absent_days, late_days, attendance_rate
+FROM rated
+ORDER BY class_level, class_name, class_id
 LIMIT %s"""
 )
 
@@ -384,6 +431,24 @@ def student_summary(
     """
     in_range = _in_range(queryset, start_date=start_date, end_date=end_date)
     return _over_days(in_range, _SUMMARY_TAIL, [*_RATED_PARAMS, limit])
+
+
+def class_summary(
+    queryset: QuerySet[StudentAttendance],
+    *,
+    start_date: datetime.date,
+    end_date: datetime.date,
+    limit: int | None = None,
+) -> list[dict]:
+    """Attendance per class over a range, lowest class first, counted in student days.
+
+    One query, with ``student_summary``'s counts and rate: `attendance_rate` is the
+    percentage of the class's counted days present, not an average of its students' rates.
+    A day belongs to the class of the section it was marked in, so a student who moved
+    class counts in each for their days there.
+    """
+    in_range = _in_range(queryset, start_date=start_date, end_date=end_date)
+    return _over_days(in_range, _CLASS_SUMMARY_TAIL, [*_RATED_PARAMS, limit], by_class=True)
 
 
 def defaulters(

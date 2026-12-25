@@ -211,6 +211,8 @@ The `exams.marks-entry-reminder` template's `class.name` variable carries the cl
 
 Role visibility per RBAC: teachers see assigned sections; students/guardians see own; leadership sees all.
 
+**In the reporting catalog** ([reporting-analytics](reporting-analytics.md) §20) the six kinds of `GET /reports/exam-summary` hold the same rows, by the same keys and record scope. Each needs an exam, except question-bank usage. Exams are picked under `exams.result.view`, so a reader without `exams.exam.view` can still choose one. The rows include unpublished results, so students and guardians cannot run these reports, although they hold `exams.result.view`.
+
 ## 14. AI Capabilities
 
 Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md). All AI outputs require human approval before becoming records visible to students or guardians.

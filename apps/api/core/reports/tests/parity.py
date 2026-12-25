@@ -55,7 +55,10 @@ def fits(kind: ColumnKind, value: Any) -> bool:
     if value is None:
         return True
     if kind == "integer":
+        # Not isinstance: a bool is an int too.
         return type(value) is int
+    if kind == "boolean":
+        return isinstance(value, bool)
     if kind in PARSERS:
         return _parses(PARSERS[kind], str(value))
     # An id in a text column would reach the reader as it is: only ``user`` becomes a name.
