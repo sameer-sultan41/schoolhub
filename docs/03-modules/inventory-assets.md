@@ -1,9 +1,9 @@
 # Module: Inventory & Asset Management
 
 > **Agent Context** — Load this block first.
-> **Summary:** Tracks everything the school owns and consumes: fixed **assets** (tagged equipment with assignment and maintenance history), consumable **stock** (quantities via an auditable movement ledger), **suppliers**, and **purchase orders** with approval and receiving. Assets can be assigned to staff or rooms; purchases and maintenance costs post into finance expenses/budgets. Business value: no untracked school property, no stock-outs, and procurement with a paper trail.
+> **Summary:** Tracks everything the school owns and consumes: fixed **assets** (tagged equipment with assignment and maintenance history), consumable **stock** (quantities via an auditable movement ledger), **suppliers**, and **purchase orders** with approval and receiving. Assets can be assigned to staff or rooms; supplier invoices and maintenance costs go to finance as submitted expenses. **Built so far: settings, suppliers and asset categories (§20); everything else here is planned.** Business value: no untracked school property, no stock-outs, and procurement with a paper trail.
 > **Co-load with:** `../02-architecture/auth-and-rbac.md` · `../05-database/entities/library-transport-inventory.md` · `fees-finance.md`
-> **Owns entities:** suppliers, asset_categories, assets, asset_assignments, asset_maintenance, stock_items, stock_movements, purchase_orders, purchase_order_items
+> **Owns entities:** suppliers, asset_categories, assets, asset_assignments, asset_maintenance, stock_items, stock_movements, purchase_orders, purchase_order_items (planned additions: stock_adjustments, stock_requests, stock_request_items, stock_audits, stock_audit_items, purchase_receipts, purchase_receipt_items, purchase_invoices)
 > **Depends on modules:** fees-finance, staff-management, school-organization, communication
 
 ## 1. Purpose
@@ -40,11 +40,29 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 | `inventory.stock-item.view/create/update` | Stock catalog & reorder levels | `store_keeper` |
 | `inventory.stock-movement.create` | Issue/receive/transfer stock | `store_keeper` |
 | `inventory.stock-movement.adjust` | Adjustment/write-off movements (audited, reason required) | `store_keeper` + approval by `school_admin` |
-| `inventory.supplier.view/create/update` | Supplier register | `store_keeper`, `school_admin` |
+| `inventory.setting.view/update` | Number patterns, approval limits and tiers, stock request approval, default expense category | `school_admin` (view also `store_keeper`) |
+| `inventory.supplier.view/create/update` | Supplier register | `store_keeper`, `school_admin` (view also `librarian`, `transport_manager`) |
+| `inventory.asset-category.view/create/update` | Asset category tree | `store_keeper`, `school_admin` (view also `it_admin`) |
+| `inventory.custody.view` | Assets assigned to me | all staff (own only) |
+| `inventory.custody.report-fault` | Report a fault on an asset assigned to me | all staff (own only) |
+| `inventory.stock-movement.view` | Stock ledger | `store_keeper`, `school_admin` |
+| `inventory.stock-adjustment.view/approve` | Adjustments and write-offs awaiting a decision | view: `store_keeper`, `school_admin`, `school_owner`; approve: `school_admin`, `school_owner` |
+| `inventory.stock-request.view/create` | Consumable requests and the item list they are made from | all staff (own only) |
+| `inventory.stock-request.fulfil` | Issue against a request | `store_keeper` |
+| `inventory.stock-request.approve` | Approve a request, when the school requires it | `school_admin` |
+| `inventory.stock-audit.view/create/update` | Physical count sessions | `store_keeper` (view also `school_admin`) |
+| `inventory.insight.view` | Reorder and repair insights | `store_keeper`, `school_admin` |
 | `inventory.purchase-order.view/create/update` | Draft and manage POs | `store_keeper` |
 | `inventory.purchase-order.approve` | Approve POs (threshold-tiered) | `school_admin`, `school_owner` |
 | `inventory.purchase-order.receive` | Record goods receipt against a PO | `store_keeper` |
 | `inventory.report.view/export` · `inventory.asset.import` | Reports; bulk import | `store_keeper`, `school_admin`, `it_admin` |
+
+`inventory.asset.view`, `inventory.stock-item.view` and `inventory.purchase-order.view` also go to
+every role that approves or disposes, so an approver can open what they decide on.
+
+**Registered today:** `inventory.setting.*`, `inventory.supplier.*` and
+`inventory.asset-category.*`. Each other key is registered in the pull request that adds its first
+endpoint.
 
 ## 5. Main Features
 
@@ -54,7 +72,7 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 4. **Stock management** — consumable catalog with units, reorder levels, locations; balances derived from the movement ledger and denormalized for reads.
 5. **Stock movements** — typed ledger: `purchase_in`, `issue_out`, `return_in`, `adjustment`, `transfer_in/out`, `write_off`; every quantity change is a row.
 6. **Suppliers** — vendor register shared with transport (workshops) and library (book vendors).
-7. **Purchases** — purchase orders with line items (stock or asset lines), threshold-based approval, partial receiving, and expense/budget posting to fees-finance.
+7. **Purchases** — purchase orders with line items (stock or asset lines), threshold-based approval, partial receiving, and one submitted finance expense per supplier invoice (R1).
 8. **Stock audit** — periodic physical count sessions producing reconciliation adjustments (approved, audited).
 
 ## 6. Sub-features
@@ -62,8 +80,8 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 - **Assets:** auto asset-tag sequences; QR/barcode label printing (PDF); photo/document attachments via `files`; warranty-expiry alerts; depreciation rate per category (financial depreciation computation is a fees-finance concern — recommendation, phase 2).
 - **Assignments:** bulk assign (e.g. 30 tablets to a lab room); overdue-return chase list; fault report by holder flips asset to `under_maintenance` request.
 - **Stock:** minimum/reorder level alerts; consumption trends per item; expiry dates for perishables (recommendation).
-- **POs:** request-to-PO conversion from staff consumable requests (recommendation); supplier price history; PO PDF for the vendor; three-way check (ordered vs. received vs. billed).
-- **Receiving:** partial receipts advance PO status `ordered → partially_received → received`; asset lines spawn draft `assets` rows on receipt.
+- **POs:** request-to-PO conversion from staff consumable requests (deferred); supplier price history; PO PDF for the vendor; three-way check (ordered vs. received vs. billed).
+- **Receiving:** partial receipts advance PO status `ordered → partially_received → received`; asset lines create `assets` rows with status `in_store` on receipt, listed under "needs details" until the serial number is entered (R9).
 
 ## 7. Workflows
 
@@ -77,16 +95,16 @@ flowchart TD
     D --> E{school_admin / school_owner approves?}
     E -- no --> F[Returned to draft with comments]
     E -- yes --> C
-    C --> G[Status ordered; PO PDF sent to supplier]
+    C --> G[Status ordered; PO PDF downloaded for the supplier]
     G --> H[Goods arrive: receiving against lines]
     H --> I{All quantities received?}
     I -- no --> J[Status partially_received; reminder to chase]
     I -- yes --> K[Status received]
-    K --> L[stock_movements purchase_in / draft assets created]
-    L --> M[Expense posted to fees-finance expenses vs. budget]
+    H --> L[Each receipt: stock_movements purchase_in / assets created in_store]
+    L --> M[Supplier invoice recorded: one submitted finance expense per invoice]
 ```
 
-Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval gates by amount tier; approver ≠ initiator per RBAC §2.4). States: `draft → pending_approval → approved → ordered → partially_received → received` (or `canceled`).
+Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval gates by amount tier; approver ≠ initiator per RBAC §2.4). States: `draft → pending_approval → approved → ordered → partially_received → received` (or `canceled`, or `closed_short` with a reason when the rest will not arrive).
 
 **Asset assignment/return:** staff/room selected → open `asset_assignments` row, asset `assigned` → on return: condition check → damaged items branch to maintenance or write-off approval → asset `in_store`.
 
@@ -96,7 +114,7 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 
 - **Store keeper (daily):** morning reorder digest shows chalk and A4 paper below level → drafts one PO for the stationery supplier (auto-approved under threshold) → issues lab supplies against a teacher request → receives last week's furniture PO partially (8 of 10 desks) → prints asset tags for the 8 desks.
 - **School admin:** approves a projector PO above threshold; reviews the quarterly audit variance report; approves one write-off with reason.
-- **Teacher:** requests markers via the portal form; reports the classroom projector faulty — asset flips to maintenance queue and she sees status updates.
+- **Teacher:** requests markers via the portal form; reports the projector assigned to her faulty — asset flips to maintenance queue and she sees status updates.
 
 ## 9. Inputs
 
@@ -109,16 +127,16 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 
 - Records: `assets`, `asset_assignments`, `asset_maintenance`, `stock_items`, `stock_movements`, `suppliers`, `purchase_orders`, `purchase_order_items` (+ posted `expenses` in finance).
 - Documents: PO PDFs, asset tag labels, handover/receipt slips, audit variance reports, register exports (CSV/XLSX).
-- Events emitted: `inventory.stock.low`, `inventory.po.approved`, `inventory.asset.assigned` (webhook-eligible).
+- Events emitted: `inventory.stock.low`, `inventory.po.approved`, `inventory.asset.assigned`. They are sent as notifications; outgoing webhooks are deferred (R13).
 
 ## 11. Validations
 
-- `asset_tag` and `po_no` unique per tenant; `stock_items.sku` unique per tenant where set; supplier name unique per tenant.
+- `asset_tag` and `po_no` unique per tenant; `stock_items.sku` unique per campus where set (R3). Supplier names are unique per tenant, and asset category names unique under one parent; both ignore case and deleted rows.
 - An asset has at most one **active** assignment; assignment must target exactly one of staff/room; disposed/lost assets cannot be assigned.
 - Stock issue cannot drive balance negative (hard block); adjustments/write-offs require reason + approval; every movement row is immutable once posted (corrections are counter-movements).
-- PO approval tiers by amount are tenant-configured; receiving quantity per line ≤ ordered quantity; expense posting per PO is idempotent.
+- PO approval tiers by amount are tenant-configured; receiving quantity per line ≤ ordered quantity; each supplier invoice has at most one live finance expense ([ADR-0046](../decisions/0046-module-expenses.md)).
 - Amounts are in the tenant's configured currency ([`multi-tenancy.md`](../02-architecture/multi-tenancy.md) §5); no currency assumed.
-- Cross-module references (staff, rooms, budgets) re-validated against the tenant.
+- Cross-module references (staff, rooms, expense categories) re-validated against the tenant.
 
 ## 12. Notifications
 
@@ -144,6 +162,9 @@ Channels and delivery behavior follow [`notifications.md`](../02-architecture/no
 
 Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md).
 
+Planned: `AI-INV-01` and `AI-INV-03` are calculated from history with no model call, behind their
+`ai.*` flags. `AI-INV-02` is deferred (R2).
+
 - **`AI-INV-01` Reorder & demand prediction** — forecasts consumable demand from movement history and the academic calendar (e.g. exam-season paper spikes); proposes reorder quantities; `store_keeper` confirms every PO (human approval required).
 - **`AI-INV-02` Document extraction for procurement** — OCR extraction of supplier invoices/quotes into PO/receiving fields; all extracted values reviewed before save.
 - **`AI-INV-03` Asset anomaly insights** — flags assets with outlier maintenance cost/frequency and suggests repair-vs-replace based on cost history; advisory only.
@@ -160,6 +181,13 @@ Owned tables (tenant-scoped, RLS; column specs in [`entities/library-transport-i
 - `stock_items` — consumable catalog with reorder levels and denormalized balance.
 - `stock_movements` — immutable quantity ledger (all movement types).
 - `purchase_orders` / `purchase_order_items` — procurement headers and lines (stock or asset lines).
+- `purchase_receipts` / `purchase_receipt_items` — one goods receipt and its quantities.
+- `purchase_invoices` — supplier bills, each linked to one finance expense.
+- `stock_adjustments` — adjustments and write-offs awaiting approval.
+- `stock_requests` / `stock_request_items` — staff requests for consumables.
+- `stock_audits` / `stock_audit_items` — physical count sessions and counted quantities.
+
+Only `suppliers` and `asset_categories` exist today; the others arrive with their pull requests (§20).
 
 Related but not owned: `expenses`, `expense_categories`, `budgets` ([`entities/finance.md`](../05-database/entities/finance.md)); `rooms` ([`entities/academics.md`](../05-database/entities/academics.md)); `staff` ([`entities/people.md`](../05-database/entities/people.md)).
 
@@ -167,17 +195,24 @@ Related but not owned: `expenses`, `expense_categories`, `budgets` ([`entities/f
 
 Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
+**Built:**
+
+- `GET/PATCH /api/v1/inventory/settings`
+- `GET/POST/PATCH /api/v1/suppliers`
+- `GET/POST/PATCH /api/v1/asset-categories`
+
+**Planned:**
+
 - `GET/POST/PATCH /api/v1/assets` · `POST /api/v1/assets/{id}:assign` · `POST /api/v1/asset-assignments/{id}:return` · `POST /api/v1/assets/{id}:dispose` — filters: `status`, `asset_category_id`, `campus_id`, `holder`
 - `GET/POST/PATCH /api/v1/asset-maintenance` · `POST /api/v1/asset-maintenance/{id}:complete` (`Idempotency-Key` for expense posting)
 - `GET/POST/PATCH /api/v1/stock-items` — filters: `below_reorder=true`, `asset_category_id`, `campus_id`
 - `GET/POST /api/v1/stock-movements` — immutable; filters: `stock_item_id`, `movement_type`, date range
-- `GET/POST/PATCH /api/v1/suppliers`
-- `GET/POST/PATCH /api/v1/purchase-orders` · `POST /api/v1/purchase-orders/{id}:submit` · `POST /api/v1/purchase-orders/{id}:approve` · `POST /api/v1/purchase-orders/{id}:receive` · sub-resource `GET/POST/PATCH /api/v1/purchase-orders/{id}/purchase-order-items`
+- `GET/POST/PATCH /api/v1/purchase-orders` · `POST /api/v1/purchase-orders/{id}:submit` · `POST /api/v1/purchase-orders/{id}:approve` · `POST /api/v1/purchase-orders/{id}:receive` · lines are nested in the purchase order body (R12)
 - `POST /api/v1/assets:import` — 202 + job resource (bulk CSV per api-architecture §2.7)
 
 ## 17. Integration Requirements
 
-- **fees-finance** (internal): expense and budget posting for POs and maintenance; expense-category mapping.
+- **fees-finance** (internal): supplier invoices and maintenance costs are recorded through `record_module_expense` ([ADR-0046](../decisions/0046-module-expenses.md)); expense-category mapping.
 - **Notification service** for alerts; **object storage** for photos/invoices; **WeasyPrint** for PO PDFs and labels; AI gateway for `AI-INV-*` per [`ai-architecture.md`](../02-architecture/ai-architecture.md).
 - Barcode/QR scanners as keyboard-wedge input; no vendor EDI in v1 (future enhancement, scope §21).
 
@@ -185,7 +220,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
 | Module | Direction | What is shared |
 | ------ | --------- | -------------- |
-| fees-finance | writes/reads | `expenses`, `expense_categories`, `budgets` postings and reconciliation |
+| fees-finance | writes/reads | submitted `expenses` through its service; `expense_categories` for the mapping |
 | staff-management | reads | `staff` as asset holders and requesters |
 | school-organization | reads | campuses, `rooms` as assignment targets |
 | transport | serves | shared `suppliers`; vehicle spares as stock items |
@@ -195,6 +230,73 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 ## 19. Open Questions / Recommendations
 
 - Financial depreciation schedules: category `depreciation_rate` is captured now; computation/ledger posting deferred to fees-finance phase 2 (recommendation).
-- Valuation method for stock: **moving average cost** proposed (recommendation); FIFO configurable later.
-- Whether staff consumable requests need a lightweight approval before issue: default no (store keeper's discretion); tenant-configurable (recommendation).
-- Multi-store support (separate stores per campus) is modeled via `campus_id` + locations; formal store entities deferred until needed.
+- Valuation method for stock: **moving average cost** (decided); FIFO is not planned.
+- Whether staff consumable requests need a lightweight approval before issue: decided: default no, and each school can turn it on (`stock_requests_need_approval`).
+- Multi-store support is modeled as one stock row per item per campus plus a storage location (R3); formal store entities deferred until needed.
+
+## 20. Implementation notes
+
+Plan: [`2026-12-22-inventory-assets.md`](../superpowers/plans/2026-12-22-inventory-assets.md).
+
+### Built (foundation)
+
+The app is `apps/api/apps/inventory_assets`, with one package per resource
+([ADR-0010](../decisions/0010-backend-module-layout.md)). Every route needs the
+`module.inventory` flag, which is off by default.
+
+| Part | What it does |
+| ---- | ------------ |
+| Settings (`settings/`) | `GET/PATCH /inventory/settings` reads and writes `tenant_settings.inventory`: asset tag and PO number patterns, auto-approve limit, approval tiers, whether stock requests need approval, default expense category. A malformed stored value falls back to its default |
+| Suppliers (`suppliers/`) | Register with contact details, tags and an active/inactive status. No delete: a supplier is made inactive. `resolve_supplier` is how other modules accept a supplier id; a missing, foreign, deleted or inactive one gets the same 422. `supplier_summaries` names suppliers on existing rows, inactive ones included |
+| Asset categories (`asset_categories/`) | Tree with an optional yearly depreciation rate (0–100). A category cannot sit under itself or its own subcategories |
+| Finance link | `record_module_expense` and `GET /expenses/{id}/receipt` in fees-finance. No inventory code calls them yet |
+
+Number allocation for asset tags and purchase orders is ready (`numbering.py`), but nothing uses it yet.
+
+### Amendments to the original specification
+
+These rulings were agreed with the plan. The sections above already reflect them. Apart from R8,
+which holds for `/suppliers` today, they describe planned behaviour.
+
+| # | Ruling | Reason |
+| - | ------ | ------ |
+| R1 | One submitted finance expense per supplier invoice, recorded by the store keeper; nothing is posted on receipt. A PO may have several invoices, from its first receipt on, and shows "received, not billed" | Finance approves the billed amount with the bill attached |
+| R2 | Reading invoices by OCR (`AI-INV-02`) is deferred | The AI gateway accepts text only |
+| R3 | One stock row per item per campus, with campus required. SKU is unique per tenant and campus. A transfer needs the same SKU and unit at both campuses | Balances and reorder levels belong to a campus |
+| R4 | PO approval is one step: an auto-approve limit (default 0) plus amount tiers that name the roles allowed to decide | Covers the thresholds without a chain of approvals |
+| R5 | Eight extra tables: adjustments, requests and audits for stock, receipts and invoices for purchasing | Each holds a state the original nine tables could not |
+| R6 | A PO carries `expense_category_id`, not `budget_id` | Budget variance is computed from posted ledger entries |
+| R7 | `campus_id` is required on a PO | Received stock needs a campus |
+| R8 | `/suppliers` needs `module.inventory`. Library and transport treat the supplier as optional and hide the field when the module is off | A school may use either module without inventory |
+| R9 | Received assets are created `in_store` with a blank serial number and a "needs details" filter | A separate draft status would add nothing |
+| R10 | PO status `closed_short`, with a reason | An order that will never be completed must be closable |
+| R11 | Opening quantity and unit cost are entered with a new stock item, without approval, and audited | A school starts with stock on its shelves |
+| R12 | PO lines are nested in the PO body | An order is edited as one document |
+| R13 | Deferred: printed handover and receipt slips, more than one document per asset, outgoing webhooks, the academic calendar in `AI-INV-01` | Not needed for the first release |
+
+### Planned rules
+
+- **Stock.** One function posts movements and is the only writer of `current_quantity`. Purchases,
+  incoming transfers and opening stock change the moving average cost; issues do not.
+- **Transfers** write two movements joined by `transfer_id`.
+- **Adjustments and write-offs** are requested by one user and approved by another. The movement is
+  posted on approval.
+- **PO approval** uses the tier copied onto the order when it was submitted. Neither the creator nor
+  the submitter can decide.
+- **A lost asset** that turns up returns to `in_store` through `:recover`.
+- **Notices** go to holders of the relevant key whose scope reaches the campus. The low-stock notice
+  is sent only when a movement crosses the reorder level.
+
+### Pull requests
+
+| PR | Content | State |
+| -- | ------- | ----- |
+| A | App, settings, suppliers, asset categories, finance service | In progress |
+| B | Asset register, custody, disposal, staff exit check | Planned |
+| C | Maintenance, my items, fault reports, import, labels | Planned |
+| D | Stock items, movements, adjustments, requests, audits | Planned |
+| E | Purchase orders, receipts, invoices | Planned |
+| F | Reports and insights | Planned |
+| G–I | Dashboard screens | Planned |
+
+What is left out on purpose is in [`deferred-work.md`](../deferred-work.md), "Inventory & assets".

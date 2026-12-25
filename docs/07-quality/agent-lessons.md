@@ -958,6 +958,21 @@
 - **Mistake.** `book-copies/<uuid:pk>:issue` was declared in `apps/library/circulation/urls.py`, which `apps/library/urls.py` includes after `copies/urls.py`. The `book-copies` router's detail pattern `[^/.]+` accepts a colon, so it matched first and every issue request would have returned 405. The path still appeared in `openapi.yaml` (library PR B review).
 - **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash.
 
+### L168. A row lock on a parent uses `no_key=True` unless its key changes
+
+- **Mistake.** Changing a category's parent locked the school's `asset_categories` rows with a plain `select_for_update()`, and a supplier PATCH locked its row the same way (inventory PR A, caught in review). PostgreSQL checks a foreign key by taking `FOR KEY SHARE` on the referenced row, and `FOR UPDATE` conflicts with it. An ordinary insert that references the row then waits, and with deferred foreign keys the wait comes at commit, where two transactions can deadlock.
+- **Check.** For each `select_for_update()` on a table other tables reference, use `select_for_update(no_key=True)` unless the transaction deletes the row or changes its key. It still conflicts with itself, so two writers still take turns. L52 states the same rule for jobs.
+
+### L169. An audit row that names a user also names the operator impersonating them
+
+- **Mistake.** `record_system_audit` gained an `actor_id` parameter, so its rows named a user, but it left `impersonated_by` empty. A module expense recorded during an impersonation session looked like the user's own act ([ADR-0037](../decisions/0037-impersonation-grants.md); inventory PR A, caught in review).
+- **Check.** When a helper writes an audit row with an actor and has no request, set `impersonated_by` from the current grant, as `record_system_audit` does in `core/audit/services.py`. Test it with a grant bound, and assert `None` without one.
+
+### L170. A service names a nested list field the way DRF does
+
+- **Mistake.** The inventory settings service built `po_approval_tiers[0].role_ids` by hand, while the serializer's own errors for the same list come out as `po_approval_tiers.0.role_ids`. A form would have had to map two spellings of one field (inventory PR A, caught by CI).
+- **Check.** An error path into a nested list uses dots: `field.0.sub`. Test one serializer refusal and one service refusal on the same row and expect the same path.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

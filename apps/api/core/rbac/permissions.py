@@ -76,6 +76,13 @@ def scope_grants(user: RbacUser) -> ScopeGrants:
     return grants
 
 
+def _live_assignments_granting(key: str) -> QuerySet[UserRole]:
+    """Live assignments of live roles that grant ``key``, in every tenant."""
+    return UserRole.objects.filter(
+        deleted_at__isnull=True, role__deleted_at__isnull=True, role__permissions__key=key
+    )
+
+
 def holders_of_permission(key: str, *, tenant_id: uuid.UUID | None) -> QuerySet[User]:
     """Active users of ``tenant_id`` who hold ``key`` through a live role assignment.
 
@@ -91,14 +98,45 @@ def holders_of_permission(key: str, *, tenant_id: uuid.UUID | None) -> QuerySet[
     """
     if tenant_id is None:
         return User.objects.none()
-    holding = UserRole.objects.filter(
-        deleted_at__isnull=True,
-        role__deleted_at__isnull=True,
-        role__permissions__key=key,
-    ).values("user_id")
+    holding = _live_assignments_granting(key).values("user_id")
     return User.objects.filter(
         tenant_id=tenant_id, is_active=True, deleted_at__isnull=True, pk__in=holding
     )
+
+
+def scope_reaches_campus(
+    scopes: dict[str, list[uuid.UUID | None]], campus_id: uuid.UUID | None
+) -> bool:
+    """Whether ``scopes`` (one key's, as `scopes_for` returns them) cover ``campus_id``.
+
+    A row with no campus belongs to the whole school, so only an `all` scope covers it.
+    """
+    if RecordScope.ALL in scopes:
+        return True
+    return campus_id is not None and campus_id in scopes.get(RecordScope.CAMPUS, ())
+
+
+def holders_reaching_campus(
+    key: str, *, tenant_id: uuid.UUID | None, campus_id: uuid.UUID | None
+) -> list[uuid.UUID]:
+    """The `holders_of_permission` whose scope for ``key`` reaches ``campus_id``.
+
+    One query however many holders there are, and none on a missing tenant.
+    """
+    rows = (
+        _live_assignments_granting(key)
+        .filter(user__in=holders_of_permission(key, tenant_id=tenant_id))
+        .order_by("user_id")
+        .values_list("user_id", "scope", "scope_ref")
+    )
+    scopes_by_user: dict[uuid.UUID, dict[str, list[uuid.UUID | None]]] = {}
+    for user_id, scope, ref in rows:
+        scopes_by_user.setdefault(user_id, {}).setdefault(scope, []).append(ref)
+    return [
+        user_id
+        for user_id, scopes in scopes_by_user.items()
+        if scope_reaches_campus(scopes, campus_id)
+    ]
 
 
 def effective_permission_keys(user: RbacUser) -> frozenset[str]:

@@ -266,6 +266,17 @@ def servable_file(file: File | None) -> File | None:
     return file
 
 
+def openly_servable_file(file: File | None) -> File | None:
+    """``servable_file``, minus module-gated purposes: the files ``/files`` itself would sign.
+
+    For a route that signs a file whose id a client chose (lesson L29).
+    """
+    file = servable_file(file)
+    if file is None or file.purpose in upload_purposes.module_gated_keys():
+        return None
+    return file
+
+
 def get_display_url(file: File) -> str | None:
     """A link for rendering the file inline (an avatar), or ``None`` if it must not show."""
     if servable_file(file) is None:

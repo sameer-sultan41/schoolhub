@@ -17,6 +17,7 @@ from django.db.models import QuerySet
 
 from core.api.client_ip import client_ip
 from core.audit.models import AuditLog
+from core.rbac.impersonation import get_current_impersonation
 
 logger = logging.getLogger(__name__)
 
@@ -126,17 +127,20 @@ def audit_trail(*, tenant_id, instance, action: str) -> QuerySet[AuditLog]:
 def record_system_audit(
     tenant_id, action: str, instance, *, context: dict | None = None, actor_id=None
 ) -> AuditLog | None:
-    """``record_audit`` with no request: a gateway callback, a sweep, a service hook.
+    """``record_audit`` for code that holds no request: a gateway callback, a sweep, a service.
 
-    No IP or request id. ``actor_id`` is the user a service ran for, None for work no user
-    performed. ``context`` says what happened and is stored as ``after``. Never raises, for
-    ``record_audit``'s reason.
+    No request, so no IP or request id; ``context`` says what happened (e.g. the
+    provider reference) and is stored as ``after``. ``actor_id`` names the user who asked, if
+    one did; the operator impersonating them is then recorded too (ADR-0037). Never raises,
+    for ``record_audit``'s reason.
     """
     try:
+        impersonation = get_current_impersonation() if actor_id is not None else None
         with transaction.atomic():
             return AuditLog.objects.create(
                 tenant_id=tenant_id,
                 actor_id=actor_id,
+                impersonated_by=impersonation.operator_id if impersonation else None,
                 action=action,
                 resource_type=instance._meta.label_lower,
                 resource_id=getattr(instance, "pk", None),

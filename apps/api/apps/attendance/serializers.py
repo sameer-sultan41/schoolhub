@@ -500,13 +500,16 @@ class LeaveRequestSerializer(UserNamesModelSerializer):
 
 
 class LeaveDecisionSerializer(serializers.Serializer):
-    """Body for `:approve` / `:reject` — an optional note, nothing else.
+    """Body for `:approve` / `:reject` — the step level the user saw, and an optional note.
 
     The decision is the route rather than a field, for the reason
     `CorrectionDecisionSerializer` gives: one endpoint taking `{"approve": bool}`
-    could not be permission-gated differently for the two outcomes.
+    could not be permission-gated differently for the two outcomes. `level` is the
+    request's `current_approval_level` as shown; a request that has moved on is a 409
+    (ADR-0051).
     """
 
+    level = serializers.IntegerField(min_value=1)
     note = serializers.CharField(max_length=500, required=False, allow_null=True)
 
 

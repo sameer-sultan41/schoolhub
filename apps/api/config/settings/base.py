@@ -176,6 +176,7 @@ MODULE_APPS = [
     "apps.platform_admin",
     "apps.admissions",
     "apps.transport",
+    "apps.inventory_assets",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + CORE_APPS + MODULE_APPS
@@ -462,8 +463,9 @@ SPECTACULAR_SETTINGS = {
         # generation rather than deferring gracefully.
         "VehicleOwnershipEnum": "apps.transport.models.VehicleOwnership",
         "VehicleStatusEnum": "apps.transport.models.VehicleStatus",
-        # A driver's and a route's status have the same choices, so they share one component.
-        "TransportActiveStatusEnum": "apps.transport.models.RouteStatus",
+        # A driver's, a route's and a supplier's status have the same choices, and one choice set
+        # can carry only one name.
+        "ActiveStatusEnum": "apps.transport.models.RouteStatus",
         "RouteShiftEnum": "apps.transport.models.RouteShift",
         "RouteUncoveredReasonEnum": "apps.transport.routes.allocation.UncoveredReason",
         "RouteStopWarningEnum": "apps.transport.route_stops.services.StopWarning",
@@ -565,6 +567,7 @@ SPECTACULAR_SETTINGS = {
         "CustomDomainStatusEnum": "apps.website_cms.models.CustomDomainStatus",
         "CustomDomainTlsStatusEnum": "apps.website_cms.models.TlsStatus",
         "CustomDomainErrorCodeEnum": "apps.website_cms.models.DomainErrorCode",
+        "SupplierTagEnum": "apps.inventory_assets.models.SupplierTag",
         # The platform console: a school's `status` (the tenant row) and `tenant_status` (its
         # billing state) are one choice set, and a subscription's `status` is another. The public
         # content API's tenant `status` is the same set, beside pages' `status`.

@@ -2775,7 +2775,8 @@ or subject)."` in English, with no plural form, so a count of one is ungrammatic
 - **An expense's receipt attachment has no screen.** `Expense.receipt_file` is on the wire, but
   the Expenses form takes no file: attaching one needs the generic `/files` upload wired into the
   form (and a download link on the row), as the student documents do. Expenses are recorded
-  without a receipt until then.
+  without a receipt until then. The server half of the link exists: `GET /expenses/{id}/receipt`
+  returns the download URL, for receipts another module attached too (ADR-0046).
 - **An approved budget is not editable from the dashboard.** The server allows it; the screen offers
   Edit only on a draft (ruling in the module doc §20), so a change to an approved figure has no
   path. A "revise" flow (a new draft that supersedes the approved one) would be the follow-up.
@@ -2922,7 +2923,6 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 
 ### Review follow-ups (PR #224, ADR-0051)
 
-- **Student leave decisions send no step level.** Student `:approve` and `:reject` use the same step engine (`attendance.services.decide_leave_step`), and the student chain escalates to level 2, so an approver with an out-of-date list can decide the next step. The server parameter (`expected_level`) is in place; the student serializers and the dashboard's student decision call should send `level` the way the staff ones do (ADR-0051). Revisit before student leave goes to a school with two-step escalation.
 - **Policy applicability options are one page of 100.** The leave-policy editor reads campuses, departments and designations with a single `MAX_PAGE_SIZE` page (`services/modules/dashboard/dashboard-service.ts`), so a stored id past the first 100 shows as "Not found (deleted, or not in the first 100)". Fetch every page, or switch these three lists to a searchable picker, when a school has more than 100 of any of them.
 
 ## transport
@@ -2939,3 +2939,25 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`), none of 
 - **Webhooks for the §10 events.** There is no event bus yet; notices carry them.
 - **A stale transport fee head in `/transport-settings`.** The head is checked when it is chosen. If finance deactivates or deletes it later, the settings still return its id. PR D must treat a stale head as unset when billing and refuse deleting a head that transport uses.
 - **`/transport-settings` checks the key, not its scope.** A manager whose role covers one campus can change the school-wide settings, as `/hr-settings` allows today. Revisit both together.
+
+## Inventory & assets
+
+- **Invoice OCR (`AI-INV-02`).** The AI gateway accepts text only. Reading a supplier invoice needs
+  a document-intake path that other modules can share, so it gets its own pull request.
+- **Emailing purchase orders to suppliers.** The PDF will be downloadable; the school sends it.
+- **Depreciation.** `asset_categories.depreciation_rate` is stored, but nothing computes or posts it.
+  The specification puts this in fees-finance phase 2.
+- **Stock expiry dates.** Quantities are tracked per item, not per batch, so there is no date to warn on.
+- **Turning a stock request into a purchase order.** The store keeper drafts the order by hand.
+- **Barcodes.** Asset labels will carry a QR code only.
+- **Printed handover and receipt slips.** The assignment and receipt records hold the same facts.
+- **More than one document per asset.** An asset will hold one photo.
+- **Outgoing webhooks for inventory events.** `inventory.stock.low`, `inventory.po.approved` and
+  `inventory.asset.assigned` will be sent as notifications only.
+- **The academic calendar in the reorder insight.** `AI-INV-01` will use movement history alone.
+- **Blocking a room's removal while assets are assigned to it.** Needs a check in the timetable
+  module, which owns room deletion.
+- **Moving HR's callers to the shared scope helper.** `scope_reaches_campus` in
+  `core/rbac/permissions.py` follows the rule in HR leave's `leave_requests/eligibility.py`. HR's
+  own copy moves over once both are on `main`.
+- **Removing the "Store - Admin" demo menu.** It goes when the inventory screens replace it.
