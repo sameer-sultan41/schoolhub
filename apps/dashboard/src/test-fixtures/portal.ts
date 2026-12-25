@@ -1,6 +1,9 @@
 import type {
   AdmitCardRecord,
+  BookIssueRecord,
   FeeInvoiceRecord,
+  LibraryCatalogueRecord,
+  LibraryFineRecord,
   NotificationRecord,
   PortalNoticeRecord,
   PortalChild,
@@ -22,6 +25,7 @@ export const ALL_MODULES_ON: PortalModules = {
   examinations: true,
   communication: true,
   timetable: true,
+  library: true,
 };
 
 export function portalChild(
@@ -200,6 +204,67 @@ export function portalAdmitCard(overrides: Partial<AdmitCardRecord> = {}): Admit
     revoked_reason: null,
     created_at: "2026-11-20T08:59:00Z",
     updated_at: "2026-11-20T09:00:00Z",
+    ...overrides,
+  };
+}
+
+/** Ayesha's book, on loan and not yet due. */
+export function portalLoan(overrides: Partial<BookIssueRecord> = {}): BookIssueRecord {
+  return {
+    id: "12121212-1212-4212-8212-000000000001",
+    book_copy_id: "13131313-1313-4313-8313-000000000001",
+    accession_no: "ACC-000001",
+    book_title_id: "14141414-1414-4414-8414-000000000001",
+    book_title: "The Secret Garden",
+    member_id: "15151515-1515-4515-8515-000000000001",
+    member_no: "LIB-00001",
+    member_name: "Ayesha Khan",
+    student_id: AYESHA_ID,
+    issued_on: "2026-11-10",
+    due_on: "2026-11-24",
+    returned_on: null,
+    renewals_count: 0,
+    status: "issued",
+    condition_on_return: "",
+    created_at: "2026-11-10T08:00:00Z",
+    updated_at: "2026-11-10T08:00:00Z",
+    ...overrides,
+  };
+}
+
+/** Ayesha's overdue fine, not yet added to her fees. */
+export function portalLibraryFine(overrides: Partial<LibraryFineRecord> = {}): LibraryFineRecord {
+  return {
+    id: "16161616-1616-4616-8616-000000000001",
+    book_issue_id: "12121212-1212-4212-8212-000000000001",
+    accession_no: "ACC-000001",
+    book_title: "The Secret Garden",
+    member_id: "15151515-1515-4515-8515-000000000001",
+    member_no: "LIB-00001",
+    member_name: "Ayesha Khan",
+    student_id: AYESHA_ID,
+    fine_type: "overdue",
+    amount: "60.00",
+    status: "pending",
+    posted_fine_id: null,
+    created_at: "2026-11-12T08:00:00Z",
+    updated_at: "2026-11-12T08:00:00Z",
+    ...overrides,
+  };
+}
+
+export function portalCatalogueTitle(
+  overrides: Partial<LibraryCatalogueRecord> = {},
+): LibraryCatalogueRecord {
+  return {
+    id: "14141414-1414-4414-8414-000000000002",
+    title: "Atlas of the World",
+    subtitle: "",
+    authors: "M. Rahman",
+    category_name: "Geography",
+    language: "English",
+    cover_url: null,
+    available_copies: 2,
     ...overrides,
   };
 }

@@ -201,6 +201,52 @@ describe("BulkImportDialog", () => {
     expect(screen.getByText("1 failed")).toBeInTheDocument();
   });
 
+  it("says a reason about the whole row is about the whole row", async () => {
+    mockStart.mockResolvedValue({ jobId: "job-import-row" });
+    mockFetchJob.mockResolvedValue(
+      importJob("job-import-row", "succeeded", {
+        result: {
+          total: 1,
+          succeeded: 0,
+          failed: 1,
+          errors: [{ row: "2", field: "non_field", issue: "This row can't be saved." }],
+        },
+      }),
+    );
+
+    renderWithProviders(importDialog());
+    await uploadCsv(userEvent.setup());
+
+    const table = within(await screen.findByRole("table"));
+    expect(table.getByText("Whole row")).toBeInTheDocument();
+    expect(table.queryByText("non_field")).not.toBeInTheDocument();
+  });
+
+  it("lists skipped rows apart from the failed ones, and only when there are any", async () => {
+    mockStart.mockResolvedValue({ jobId: "job-import-skipped" });
+    mockFetchJob.mockResolvedValue(
+      importJob("job-import-skipped", "succeeded", {
+        result: {
+          total: 2,
+          succeeded: 1,
+          failed: 0,
+          errors: [],
+          skipped: 1,
+          skipped_rows: [{ row: "3", field: "code", issue: "Already there." }],
+        },
+      }),
+    );
+
+    renderWithProviders(importDialog());
+    const user = userEvent.setup();
+    await uploadCsv(user);
+
+    expect(await screen.findByText("1 skipped")).toBeInTheDocument();
+    expect(screen.getByText("Rows skipped")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByText("Already there.")).toBeInTheDocument();
+    expect(screen.queryByText("0 failed")).not.toBeInTheDocument();
+  });
+
   it("shows the server's real per-field validation message when the import file is rejected synchronously (over the size cap)", async () => {
     // `domain_rule_violation` is the REAL code the server's size-cap check raises — not
     // `validation_error`. Its mapped `errors.domain_rule_violation` message ("That action

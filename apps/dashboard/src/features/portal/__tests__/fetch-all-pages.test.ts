@@ -1,6 +1,6 @@
 import type { Page } from "@schoolhub/types";
 
-import { fetchAllPages, MAX_PAGES } from "../fetch-all-pages";
+import { fetchAllNumberedPages, fetchAllPages, MAX_PAGES } from "../fetch-all-pages";
 
 function page(items: number[], next: string | null): Page<number> {
   return { items, pagination: { next_cursor: next, previous_cursor: null, page_size: 1 } };
@@ -34,5 +34,37 @@ describe("fetchAllPages", () => {
     fetchPage.mockResolvedValueOnce(page([MAX_PAGES], null));
 
     await expect(fetchAllPages(fetchPage)).resolves.toHaveLength(MAX_PAGES);
+  });
+});
+
+describe("fetchAllNumberedPages", () => {
+  function numbered(items: number[], page: number, totalPages: number): Page<number> {
+    return {
+      items,
+      pagination: { page, page_size: 1, total_count: totalPages, total_pages: totalPages },
+    };
+  }
+
+  it("reads every page the server reports and returns every row", async () => {
+    const fetchPage = jest.fn((page: number) => Promise.resolve(numbered([page * 10], page, 3)));
+
+    await expect(fetchAllNumberedPages(fetchPage)).resolves.toEqual([10, 20, 30]);
+    expect(fetchPage.mock.calls).toEqual([[1], [2], [3]]);
+  });
+
+  it("asks once for an empty list", async () => {
+    const fetchPage = jest.fn(() => Promise.resolve(numbered([], 1, 0)));
+
+    await expect(fetchAllNumberedPages(fetchPage)).resolves.toEqual([]);
+    expect(fetchPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws, rather than cutting rows off, when the list is longer than the cap", async () => {
+    const fetchPage = jest.fn((page: number) =>
+      Promise.resolve(numbered([page], page, MAX_PAGES + 1)),
+    );
+
+    await expect(fetchAllNumberedPages(fetchPage)).rejects.toThrow(/more than 20 pages/);
+    expect(fetchPage).toHaveBeenCalledTimes(MAX_PAGES);
   });
 });

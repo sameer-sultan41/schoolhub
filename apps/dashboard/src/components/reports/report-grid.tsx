@@ -17,6 +17,7 @@ import {
   CardTable,
   CardTitle,
   CardToolbar,
+  cn,
   DATA_GRID_CARD_CLASSNAME,
   DataGrid,
   DataGridPagination,
@@ -45,13 +46,15 @@ export interface ReportGridProps<TRow extends object> extends ReportGridPaging {
   emptyDescription: string;
   rows: TRow[];
   columns: ColumnDef<TRow>[];
+  /** Set when the API pages the report: `rows` is then the page shown, of `totalCount`. */
+  serverPages?: { totalCount: number; pageCount: number; isFetching: boolean };
 }
 
 /**
  * One inline report's grid: its name and row count, its export buttons, the rows and the pager.
- * Paged in the browser (an inline report is at most 1000 rows), in the server's order. The
- * attendance and exam reports narrow their rows on `row.kind` and pass that kind's columns. Its
- * copy is the shared `reports` namespace.
+ * Paged in the browser (an inline report is at most 1000 rows), or by the server with
+ * `serverPages`; always in the server's order. The attendance and exam reports narrow their rows
+ * on `row.kind` and pass that kind's columns. Its copy is the shared `reports` namespace.
  */
 export function ReportGrid<TRow extends object>({
   title,
@@ -61,14 +64,18 @@ export function ReportGrid<TRow extends object>({
   pagination,
   onPaginationChange,
   actions,
+  serverPages,
 }: ReportGridProps<TRow>) {
   const t = useTranslations("reports");
+  const rowCount = serverPages?.totalCount ?? rows.length;
 
   const table = useReactTable({
     data: rows,
     columns,
     state: { pagination },
     onPaginationChange,
+    manualPagination: serverPages !== undefined,
+    pageCount: serverPages?.pageCount,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
   });
@@ -76,7 +83,7 @@ export function ReportGrid<TRow extends object>({
   return (
     <DataGrid
       table={table}
-      recordCount={rows.length}
+      recordCount={rowCount}
       caption={t("caption", { report: title })}
       tableLayout={{ cellBorder: true }}
       labels={DASHBOARD_DATA_GRID_LABELS}
@@ -88,16 +95,23 @@ export function ReportGrid<TRow extends object>({
         <CardHeader className="flex flex-wrap items-center gap-2.5 py-3.5">
           <CardHeading>
             <CardTitle>{title}</CardTitle>
-            <p className="text-sm text-muted-foreground">{t("rowCount", { count: rows.length })}</p>
+            <p className="text-sm text-muted-foreground">{t("rowCount", { count: rowCount })}</p>
           </CardHeading>
           {actions && <CardToolbar>{actions}</CardToolbar>}
         </CardHeader>
-        <ScrollArea>
-          <CardTable>
-            <DataGridTable />
-          </CardTable>
-          <ScrollBar orientation="horizontal" />
-        </ScrollArea>
+        <div
+          className={cn(
+            "min-w-0 transition-opacity",
+            serverPages?.isFetching === true && "opacity-50",
+          )}
+        >
+          <ScrollArea>
+            <CardTable>
+              <DataGridTable />
+            </CardTable>
+            <ScrollBar orientation="horizontal" />
+          </ScrollArea>
+        </div>
         <CardFooter className="border-t-0">
           <DataGridPagination />
         </CardFooter>

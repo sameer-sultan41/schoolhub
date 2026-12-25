@@ -34,6 +34,8 @@ export interface FormDialogLayoutProps<TValues extends FieldValues> {
   submitDisabled?: boolean;
   /** Refuses to close while `isPending`, for a write whose answer must not be lost. */
   holdOpenWhilePending?: boolean;
+  /** True for a form opened from inside an open sheet (see `ResponsiveDialog`). */
+  nested?: boolean;
   children: ReactNode;
 }
 
@@ -55,6 +57,7 @@ export function FormDialogLayout<TValues extends FieldValues>({
   submitLabel,
   submitDisabled,
   holdOpenWhilePending = false,
+  nested,
   children,
 }: FormDialogLayoutProps<TValues>) {
   const tCommon = useTranslations("common");
@@ -67,7 +70,7 @@ export function FormDialogLayout<TValues extends FieldValues>({
   }
 
   return (
-    <ResponsiveDialog open={open} onOpenChange={handleOpenChange}>
+    <ResponsiveDialog open={open} onOpenChange={handleOpenChange} nested={nested}>
       <ResponsiveDialogContent
         className="max-w-lg"
         closeLabel={tCommon("close")}

@@ -38,6 +38,7 @@ _REDACTED_FIELDS = frozenset(
         "cvv",
         "medical_notes",
         "photo_url",
+        "cover_url",
     }
 )
 
@@ -124,11 +125,11 @@ def audit_trail(*, tenant_id, instance, action: str) -> QuerySet[AuditLog]:
 def record_system_audit(
     tenant_id, action: str, instance, *, context: dict | None = None, actor_id=None
 ) -> AuditLog | None:
-    """``record_audit`` for work done outside a request: a gateway callback, a sweep, a bulk job.
+    """``record_audit`` with no request: a gateway callback, a sweep, a service hook.
 
-    No request, so no IP or request id, and no actor unless ``actor_id`` names the user who queued
-    the work; ``context`` says what happened (e.g. the provider reference) and is stored as
-    ``after``. Never raises, for ``record_audit``'s reason.
+    No IP or request id. ``actor_id`` is the user a service ran for, None for work no user
+    performed. ``context`` says what happened and is stored as ``after``. Never raises, for
+    ``record_audit``'s reason.
     """
     try:
         with transaction.atomic():
