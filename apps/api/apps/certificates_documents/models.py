@@ -19,6 +19,8 @@ VERIFICATION_CODE_LENGTH = 43
 TEMPLATE_CODE_LENGTH = 60
 # `create_template` tells a code race from any other integrity error by this name.
 TEMPLATE_VERSION_CONSTRAINT = "document_templates_unique_version"
+# `request_certificate` tells a second open request from any other integrity error by this name.
+ONE_OPEN_REQUEST_CONSTRAINT = "generated_documents_one_open_request"
 
 
 class TemplateCategory(models.TextChoices):
@@ -61,6 +63,14 @@ class DocumentStatus(models.TextChoices):
     REJECTED = "rejected", "Rejected"
     CANCELLED = "cancelled", "Cancelled"
     ISSUED = "issued", "Issued"
+
+
+# Not decided, dropped or issued yet.
+OPEN_DOCUMENT_STATUSES = (
+    DocumentStatus.DRAFT,
+    DocumentStatus.PENDING_APPROVAL,
+    DocumentStatus.APPROVED,
+)
 
 
 class ApprovalStepDecision(models.TextChoices):
@@ -207,6 +217,10 @@ class GeneratedDocument(SubjectScopedModel):
     status = models.CharField(
         max_length=30, choices=DocumentStatus.choices, default=DocumentStatus.DRAFT
     )
+    requested_in_portal = models.BooleanField(
+        default=False,
+        help_text="A student or guardian (`created_by`) asked for it through the portal.",
+    )
     preparer_ids = ArrayField(
         models.UUIDField(),
         default=list,
@@ -261,6 +275,15 @@ class GeneratedDocument(SubjectScopedModel):
                     )
                 ),
                 name="generated_documents_subject_matches",
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "student", "document_template"],
+                name=ONE_OPEN_REQUEST_CONSTRAINT,
+                condition=Q(
+                    requested_in_portal=True,
+                    status__in=OPEN_DOCUMENT_STATUSES,
+                    deleted_at__isnull=True,
+                ),
             ),
         ]
         indexes = [
@@ -320,7 +343,7 @@ class CertificateApproval(TenantOwnedModel):
 
 
 # The certificates that hold a student's one place per session.
-_HOLDS_THE_SESSION = Q(
+HOLDS_THE_SESSION = Q(
     one_per_session=True,
     student__isnull=False,
     status=CertificateStatus.ISSUED,
@@ -417,14 +440,14 @@ class IssuedCertificate(SubjectScopedModel):
             models.UniqueConstraint(
                 fields=["tenant", "student", "certificate_type", "academic_session"],
                 name="issued_certificates_one_active",
-                condition=_HOLDS_THE_SESSION & ~Q(certificate_type=TemplateCategory.CUSTOM),
+                condition=HOLDS_THE_SESSION & ~Q(certificate_type=TemplateCategory.CUSTOM),
                 nulls_distinct=False,
             ),
             # A school's custom templates share one type, so their code tells them apart.
             models.UniqueConstraint(
                 fields=["tenant", "student", "template_code", "academic_session"],
                 name="issued_certificates_one_active_custom",
-                condition=_HOLDS_THE_SESSION & Q(certificate_type=TemplateCategory.CUSTOM),
+                condition=HOLDS_THE_SESSION & Q(certificate_type=TemplateCategory.CUSTOM),
                 nulls_distinct=False,
             ),
         ]

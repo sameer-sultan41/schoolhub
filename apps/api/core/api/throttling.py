@@ -155,6 +155,16 @@ class AIRequestThrottle(UserRateThrottle):
     scope = "ai"
 
 
+class CertificateRequestThrottle(UserRateThrottle):
+    """Per-user bucket for asking for a certificate (scope ``certificate_request``).
+
+    Stacked on the default throttles. Each request can notify the whole school office, and one
+    that is cancelled can be made again.
+    """
+
+    scope = "certificate_request"
+
+
 class PublicFileThrottle(SimpleRateThrottle):
     """The anonymous public file redirect, per (client IP, file).
 

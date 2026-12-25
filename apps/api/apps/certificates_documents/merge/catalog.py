@@ -9,6 +9,7 @@ from django.db import models
 from apps.certificates_documents.models import SubjectType
 
 DOCUMENT_DATE = "document.date"
+DOCUMENT_PURPOSE = "document.purpose"
 TENANT_NAME = "tenant.name"
 
 
@@ -53,7 +54,7 @@ _FIELDS = (
     MergeField("campus.name", "Campus", None, "Main Campus"),
     MergeField(TENANT_NAME, "School name", None, "Sample School"),
     MergeField(DOCUMENT_DATE, "Date on the document", None, "2026-01-01"),
-    MergeField("document.purpose", "Purpose", None, "Scholarship application"),
+    MergeField(DOCUMENT_PURPOSE, "Purpose", None, "Scholarship application"),
 )
 
 MERGE_FIELDS: dict[str, MergeField] = {field.key: field for field in _FIELDS}

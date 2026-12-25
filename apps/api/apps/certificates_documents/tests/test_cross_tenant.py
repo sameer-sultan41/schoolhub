@@ -14,10 +14,22 @@ import uuid
 
 from rest_framework import status
 
-from apps.certificates_documents.models import DocumentTemplate, TemplateStatus
+from apps.certificates_documents.models import (
+    DocumentTemplate,
+    GeneratedDocument,
+    SubjectType,
+    TemplateCategory,
+    TemplateStatus,
+)
 from apps.certificates_documents.tests.base import CertificatesAPITestCase
 from apps.certificates_documents.tests.factories import (
+    CampusFactory,
     DocumentTemplateFactory,
+    GeneratedDocumentFactory,
+    GuardianFactory,
+    StaffFactory,
+    StudentFactory,
+    StudentGuardianFactory,
     TenantFactory,
     configure_certificates,
     enable_feature,
@@ -29,6 +41,8 @@ from core.tenancy.models import TenantSettings
 
 SETTINGS = "/api/v1/certificate-settings"
 TEMPLATES = "/api/v1/document-templates"
+DOCUMENTS = "/api/v1/generated-documents"
+MY_CERTIFICATES = "/api/v1/my-certificates"
 
 
 class CertificateSettingsCrossTenantTests(CertificatesAPITestCase):
@@ -171,3 +185,152 @@ class DocumentTemplateCrossTenantTests(CertificatesAPITestCase):
         self.assertNotIn(str(self.other_role.pk), [role["id"] for role in offered.json()["data"]])
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST, response.json())
         self.assertIn("this role does not exist", str(response.json()["error"]["details"]))
+
+
+class GeneratedDocumentCrossTenantTests(CertificatesAPITestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        self.allow("students.student.view", "staff.staff.view")
+        self.other = TenantFactory()
+        enable_feature(self.other, "module.certificates")
+        with tenant_context(self.other.id):
+            campus = CampusFactory(tenant=self.other)
+            self.other_student = StudentFactory(tenant=self.other, campus=campus)
+            self.other_staff = StaffFactory(tenant=self.other, campus=campus)
+            self.other_template = DocumentTemplateFactory(tenant=self.other)
+            # A draft, so that only the tenant can be the reason a write is refused.
+            self.other_document = GeneratedDocumentFactory(
+                tenant=self.other,
+                document_template=self.other_template,
+                student=self.other_student,
+            )
+        with tenant_context(self.tenant.id):
+            self.student = StudentFactory(tenant=self.tenant, campus=self.campus)
+            self.template = DocumentTemplateFactory(tenant=self.tenant)
+            self.staff_template = DocumentTemplateFactory(
+                tenant=self.tenant,
+                category=TemplateCategory.STAFF_NOC,
+                subject_type=SubjectType.STAFF,
+                body_html="<p>Hello</p>",
+                merge_fields=[],
+            )
+
+    def other_rows(self) -> list[dict]:
+        with tenant_context(self.other.id):
+            return list(GeneratedDocument.objects.values())
+
+    def test_every_detail_route_answers_404(self) -> None:
+        before = self.other_rows()
+        detail = f"{DOCUMENTS}/{self.other_document.pk}"
+
+        for method, path, body in (
+            ("get", detail, {}),
+            ("patch", detail, {"data": {"purpose": "Taken"}, "format": "json"}),
+            ("get", f"{detail}:preview", {}),
+            ("post", f"{detail}:cancel", {}),
+        ):
+            with self.subTest(method=method, path=path):
+                response = getattr(self.client, method)(path, **body)
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.other_rows(), before)
+
+    def test_the_list_its_search_and_its_filters_leave_out_the_other_school(self) -> None:
+        for query in (
+            {},
+            {"search": self.other_student.first_name},
+            {"student_id": self.other_student.pk},
+            {"document_template_id": self.other_template.pk},
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.get(DOCUMENTS, query).json()["data"], [])
+
+    def test_a_draft_cannot_name_another_schools_template_or_person(self) -> None:
+        for name, template, person in (
+            ("template", self.other_template, {"student_id": self.student.pk}),
+            ("student", self.template, {"student_id": self.other_student.pk}),
+            ("staff", self.staff_template, {"staff_id": self.other_staff.pk}),
+        ):
+            with self.subTest(name):
+                response = self.client.post(
+                    DOCUMENTS, {"document_template_id": template.pk, **person}, format="json"
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND, response.json())
+        with tenant_context(self.tenant.id):
+            self.assertEqual(GeneratedDocument.objects.count(), 0)
+
+
+class MyCertificateCrossTenantTests(CertificatesAPITestCase):
+    """The caller is a guardian here, and the other school linked a guardian to the same login."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        self.other = TenantFactory()
+        enable_feature(self.other, "module.certificates")
+        with tenant_context(self.other.id):
+            self.other_student = StudentFactory(
+                tenant=self.other, campus=CampusFactory(tenant=self.other)
+            )
+            self.link(self.other, self.other_student)
+            self.other_template = DocumentTemplateFactory(
+                tenant=self.other, requestable_in_portal=True
+            )
+            # The caller's own draft request, so that only the tenant can hide it.
+            self.other_document = GeneratedDocumentFactory(
+                tenant=self.other,
+                document_template=self.other_template,
+                student=self.other_student,
+                requested_in_portal=True,
+                created_by=self.user.pk,
+            )
+        with tenant_context(self.tenant.id):
+            self.student = StudentFactory(tenant=self.tenant, campus=self.campus)
+            self.link(self.tenant, self.student)
+            self.template = DocumentTemplateFactory(tenant=self.tenant, requestable_in_portal=True)
+
+    def link(self, tenant, student) -> None:
+        guardian = GuardianFactory(tenant=tenant, user_id=self.user.pk)
+        StudentGuardianFactory(
+            tenant=tenant, student=student, guardian=guardian, has_portal_access=True
+        )
+
+    def other_rows(self) -> list[dict]:
+        with tenant_context(self.other.id):
+            return list(GeneratedDocument.objects.values())
+
+    def test_every_route_naming_the_other_school_answers_404(self) -> None:
+        before = self.other_rows()
+        detail = f"{MY_CERTIFICATES}/{self.other_document.pk}"
+
+        for name, response in (
+            ("read", self.client.get(detail)),
+            ("cancel", self.client.post(f"{detail}:cancel")),
+            (
+                "options",
+                self.client.get(f"{MY_CERTIFICATES}:options", {"student": self.other_student.pk}),
+            ),
+            ("student", self.ask(self.other_student, self.template)),
+            ("template", self.ask(self.student, self.other_template)),
+        ):
+            with self.subTest(name):
+                self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(self.other_rows(), before)
+
+    def test_the_lists_leave_out_the_other_school(self) -> None:
+        listed = self.client.get(MY_CERTIFICATES)
+        filtered = self.client.get(MY_CERTIFICATES, {"student": self.other_student.pk})
+        offered = self.client.get(f"{MY_CERTIFICATES}:options", {"student": self.student.pk})
+
+        self.assertEqual(listed.json()["data"], [])
+        self.assertEqual(filtered.json()["data"], [])
+        self.assertEqual([row["id"] for row in offered.json()["data"]], [str(self.template.pk)])
+
+    def ask(self, student, template):
+        return self.client.post(
+            MY_CERTIFICATES,
+            {"student_id": str(student.pk), "template_id": str(template.pk)},
+            format="json",
+        )

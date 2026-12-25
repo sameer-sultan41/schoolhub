@@ -9925,6 +9925,245 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewayReconciliationIssue'
           description: ''
+  /api/v1/generated-documents:
+    get:
+      operationId: generated_documents_list
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          enum:
+          - bonafide
+          - character_certificate
+          - custom
+          - staff_appointment_letter
+          - staff_experience_letter
+          - staff_noc
+          - transfer_certificate
+        description: |-
+          * `bonafide` - Bonafide certificate
+          * `transfer_certificate` - Transfer certificate
+          * `character_certificate` - Character certificate
+          * `staff_experience_letter` - Experience letter
+          * `staff_appointment_letter` - Appointment letter
+          * `staff_noc` - No objection certificate
+          * `custom` - Custom
+      - in: query
+        name: document_template_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: requested_in_portal
+        schema:
+          type: boolean
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: staff_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - approved
+          - cancelled
+          - draft
+          - issued
+          - pending_approval
+          - rejected
+        description: |-
+          * `draft` - Draft
+          * `pending_approval` - Pending approval
+          * `approved` - Approved
+          * `rejected` - Rejected
+          * `cancelled` - Cancelled
+          * `issued` - Issued
+      - in: query
+        name: student_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: subject_type
+        schema:
+          type: string
+          enum:
+          - other
+          - staff
+          - student
+        description: |-
+          * `student` - Student
+          * `staff` - Staff
+          * `other` - Other
+      tags:
+      - generated-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedGeneratedDocumentListList'
+          description: ''
+    post:
+      operationId: generated_documents_create
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      summary: Prepare a document from the live record
+      tags:
+      - generated-documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeneratedDocumentCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
+  /api/v1/generated-documents/{id}:
+    get:
+      operationId: generated_documents_retrieve
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this generated document.
+        required: true
+      tags:
+      - generated-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
+    patch:
+      operationId: generated_documents_partial_update
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      summary: Edit a draft and read its record again
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this generated document.
+        required: true
+      tags:
+      - generated-documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedGeneratedDocumentUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
+  /api/v1/generated-documents/{id}:cancel:
+    post:
+      operationId: generated_documents_:cancel_create
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      summary: Cancel a document that is not issued yet
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - generated-documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeneratedDocumentCancel'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
+  /api/v1/generated-documents/{id}:preview:
+    get:
+      operationId: generated_documents_:preview_retrieve
+      description: Whatever its status, this copy is marked as a draft and carries
+        no serial number.
+      summary: Render a document as a PDF marked as a draft
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - generated-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/grading-scales:
     get:
       operationId: grading_scales_list
@@ -14839,6 +15078,158 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ThreadRecipientListResponse'
+          description: ''
+  /api/v1/my-certificates:
+    get:
+      operationId: my_certificates_list
+      description: Always the caller's own students, however wide the scope their
+        key was granted at.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: student
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - my-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMyCertificateList'
+          description: ''
+    post:
+      operationId: my_certificates_create
+      description: Always the caller's own students, however wide the scope their
+        key was granted at.
+      summary: Ask the school for a certificate
+      tags:
+      - my-certificates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MyCertificateCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyCertificate'
+          description: ''
+  /api/v1/my-certificates/{id}:
+    get:
+      operationId: my_certificates_retrieve
+      description: Always the caller's own students, however wide the scope their
+        key was granted at.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this generated document.
+        required: true
+      tags:
+      - my-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyCertificate'
+          description: ''
+  /api/v1/my-certificates/{id}:cancel:
+    post:
+      operationId: my_certificates_:cancel_create
+      description: Always the caller's own students, however wide the scope their
+        key was granted at.
+      summary: Cancel an own request the office has not sent for approval
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - my-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyCertificate'
+          description: ''
+  /api/v1/my-certificates:options:
+    get:
+      operationId: my_certificates:options_list
+      description: Only for a student the caller may ask for, paged like every list.
+      summary: The certificates that can be asked for
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: student
+        schema:
+          type: string
+          format: uuid
+        description: The caller's own record, or their child's.
+        required: true
+      tags:
+      - my-certificates:options
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMyCertificateOptionList'
           description: ''
   /api/v1/navigation-menus:
     get:
@@ -34307,6 +34698,261 @@ components:
           nullable: true
       required:
       - fee_structure
+    GeneratedDocument:
+      type: object
+      description: One document. The queryset joins its template, student and staff
+        member.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        document_template_id:
+          type: string
+          format: uuid
+          readOnly: true
+        template_name:
+          type: string
+          readOnly: true
+        template_code:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CertificateCategoryEnum'
+          readOnly: true
+        subject_type:
+          allOf:
+          - $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+          readOnly: true
+        student_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        subject_name:
+          type: string
+          readOnly: true
+          description: Blank for a document about neither a student nor a staff member.
+        purpose:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/GeneratedDocumentStatusEnum'
+          readOnly: true
+        requested_in_portal:
+          type: boolean
+          readOnly: true
+          description: A student or guardian (`created_by`) asked for it through the
+            portal.
+        missing_fields:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: Keys of the required fields that are still blank, as on a new
+            portal request.
+        rejection_reason:
+          type: string
+          readOnly: true
+        cancel_reason:
+          type: string
+          readOnly: true
+          description: Required once the document was submitted.
+        merge_data:
+          type: object
+          additionalProperties:
+            type: string
+          readOnly: true
+          description: The value of each merge field. The document's date is set when
+            it is issued.
+        preparer_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          readOnly: true
+          description: users(id) of everyone who created or edited it; append-only.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - cancel_reason
+      - category
+      - created_at
+      - document_template_id
+      - id
+      - merge_data
+      - missing_fields
+      - preparer_ids
+      - purpose
+      - rejection_reason
+      - requested_in_portal
+      - staff_id
+      - status
+      - student_id
+      - subject_name
+      - subject_type
+      - template_code
+      - template_name
+      - updated_at
+    GeneratedDocumentCancel:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+          description: Required once the document was sent for approval, and for a
+            portal request that someone other than its requester cancels, whose family
+            sees it.
+          maxLength: 1000
+    GeneratedDocumentCreate:
+      type: object
+      description: '`student_id` for a student template, `staff_id` for a staff one,
+        neither for any other.'
+      properties:
+        purpose:
+          type: string
+          maxLength: 300
+        manual:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 500
+          description: Values of the template's manual fields, by key, such as manual.conduct.
+        document_template_id:
+          type: string
+          format: uuid
+        student_id:
+          type: string
+          format: uuid
+          nullable: true
+        staff_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - document_template_id
+    GeneratedDocumentList:
+      type: object
+      description: 'A list row: everything but the printed values, which hold personal
+        details.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        document_template_id:
+          type: string
+          format: uuid
+          readOnly: true
+        template_name:
+          type: string
+          readOnly: true
+        template_code:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CertificateCategoryEnum'
+          readOnly: true
+        subject_type:
+          allOf:
+          - $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+          readOnly: true
+        student_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        subject_name:
+          type: string
+          readOnly: true
+          description: Blank for a document about neither a student nor a staff member.
+        purpose:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/GeneratedDocumentStatusEnum'
+          readOnly: true
+        requested_in_portal:
+          type: boolean
+          readOnly: true
+          description: A student or guardian (`created_by`) asked for it through the
+            portal.
+        missing_fields:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: Keys of the required fields that are still blank, as on a new
+            portal request.
+        rejection_reason:
+          type: string
+          readOnly: true
+        cancel_reason:
+          type: string
+          readOnly: true
+          description: Required once the document was submitted.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - cancel_reason
+      - category
+      - created_at
+      - document_template_id
+      - id
+      - missing_fields
+      - purpose
+      - rejection_reason
+      - requested_in_portal
+      - staff_id
+      - status
+      - student_id
+      - subject_name
+      - subject_type
+      - template_code
+      - template_name
+      - updated_at
+    GeneratedDocumentStatusEnum:
+      enum:
+      - draft
+      - pending_approval
+      - approved
+      - rejected
+      - cancelled
+      - issued
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `pending_approval` - Pending approval
+        * `approved` - Approved
+        * `rejected` - Rejected
+        * `cancelled` - Cancelled
+        * `issued` - Issued
     GradeBand:
       type: object
       description: |-
@@ -38003,6 +38649,125 @@ components:
       description: |-
         * `in_person` - In person
         * `online` - Online
+    MyCertificate:
+      type: object
+      description: Leaves out the printed values, who prepared it and who approved
+        it.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        template_id:
+          type: string
+          format: uuid
+          readOnly: true
+        template_name:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CertificateCategoryEnum'
+          readOnly: true
+        student_id:
+          type: string
+          format: uuid
+          readOnly: true
+        student_name:
+          type: string
+          readOnly: true
+        purpose:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/GeneratedDocumentStatusEnum'
+          readOnly: true
+        rejection_reason:
+          type: string
+          readOnly: true
+        cancel_reason:
+          type: string
+          readOnly: true
+          description: What the office wrote when it cancelled the request.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - cancel_reason
+      - category
+      - created_at
+      - id
+      - purpose
+      - rejection_reason
+      - status
+      - student_id
+      - student_name
+      - template_id
+      - template_name
+      - updated_at
+    MyCertificateCreate:
+      type: object
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        template_id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+          default: ''
+          maxLength: 300
+        manual:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 500
+          description: Values of the fields the option lists, by key, such as manual.address.
+      required:
+      - student_id
+      - template_id
+    MyCertificateOption:
+      type: object
+      description: One certificate that can be asked for, with the fields the requester
+        fills in.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CertificateCategoryEnum'
+          readOnly: true
+        locale:
+          type: string
+          readOnly: true
+          description: 'Blank: the school''s default language.'
+        fields_to_fill:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequesterField'
+          readOnly: true
+        purpose_required:
+          type: boolean
+          readOnly: true
+      required:
+      - category
+      - fields_to_fill
+      - id
+      - locale
+      - name
+      - purpose_required
     MyRegister:
       type: object
       description: One register the caller marks on a date. The period fields are
@@ -39774,6 +40539,27 @@ components:
                   nullable: true
                 page_size:
                   type: integer
+    PaginatedGeneratedDocumentListList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/GeneratedDocumentList'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedGradingScaleList:
       type: object
       properties:
@@ -40151,6 +40937,48 @@ components:
                   type: string
                   nullable: true
                 page_size:
+                  type: integer
+    PaginatedMyCertificateList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyCertificate'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedMyCertificateOptionList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyCertificateOption'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
                   type: integer
     PaginatedNewsPostListList:
       type: object
@@ -42731,6 +43559,20 @@ components:
         alt_text:
           type: string
           maxLength: 300
+    PatchedGeneratedDocumentUpdate:
+      type: object
+      description: '`manual` changes only the fields it names; a blank value clears
+        one.'
+      properties:
+        purpose:
+          type: string
+          maxLength: 300
+        manual:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 500
+          description: Values of the template's manual fields, by key, such as manual.conduct.
     PatchedGradeBand:
       type: object
       description: |-
@@ -47622,6 +48464,19 @@ components:
       - amount
       - payment
       - reason
+    RequesterField:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        required:
+          type: boolean
+      required:
+      - key
+      - label
+      - required
     RescheduleInterview:
       type: object
       description: '`POST /interviews/{id}:reschedule`: a new time; anything left
