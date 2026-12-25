@@ -71,6 +71,19 @@ class ExportFormatTests(SimpleTestCase):
         self.assertLessEqual(len(sheet.title), 31)
         self.assertNotIn(":", sheet.title)
 
+    def test_a_sheet_name_does_not_start_or_end_with_an_apostrophe(self) -> None:
+        import openpyxl
+
+        for title, expected in (
+            ("Inventory asset register, King's Campus", "Inventory asset register, King"),
+            ("'Aisha's register'", "Aisha's register"),
+        ):
+            with self.subTest(title):
+                data, _, _ = tabular.render(ROWS, fmt="xlsx", title=title)
+
+                sheet = openpyxl.load_workbook(io.BytesIO(data)).active
+                self.assertEqual(sheet.title, expected)
+
     def test_pdf_renders_and_escapes_its_values(self) -> None:
         data, mime_type, extension = tabular.render(ROWS, fmt="pdf", title="Summary")
 

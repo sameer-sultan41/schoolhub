@@ -2959,6 +2959,15 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
   right with a stock adjustment or an asset disposal, and the order keeps the quantity as received.
 - **Removing a supplier invoice.** No route deletes one entered by mistake. It can be corrected while
   finance has no live expense for it, but its order stays as it is and its amount still counts as billed.
+- **A rename behind an open order page.** Renaming a supplier or a stock item does not change the
+  version of an order that names it, so a user with an old page is not told: an approver for the
+  supplier, a keeper for an item of a draft. A submitted order keeps its own copy of the item names.
+- **Two keepers editing one draft order.** The edit sends no version, so the last save wins. It can
+  follow ADR-0051 as the order's actions do.
+- **An expense category only a purchase order names.** Finance can delete it, because
+  `assert_expense_category_may_be_deleted` (`fees_finance/services.py`) looks at expenses and budgets
+  only. A draft then needs another category before it is submitted, and a later order
+  one on each of its invoices.
 - **Invoice lines.** A supplier invoice bills an order as a whole. The three-way match shows billing as
   a total, not per order line.
 - **The audit variance report.** `GET /stock-audits` and its items carry the differences; the
