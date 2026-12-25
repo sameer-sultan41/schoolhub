@@ -158,6 +158,7 @@ CORE_APPS = [
     "core.jobs",
     "core.notifications",
     "core.ai",
+    "core.reports",
 ]
 
 # One app per module doc in docs/03-modules/.
@@ -179,6 +180,7 @@ MODULE_APPS = [
     "apps.platform_admin",
     "apps.admissions",
     "apps.inventory_assets",
+    "apps.reporting_analytics",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + CORE_APPS + MODULE_APPS
@@ -497,6 +499,13 @@ SPECTACULAR_SETTINGS = {
         "HrReportCalendarViewEnum": "apps.hr_leave.reports.serializers.CALENDAR_VIEW_CHOICES",
         "HrReportExceptionEnum": "apps.hr_leave.reports.serializers.EXCEPTION_CHOICES",
         "HrReportHistoryEventEnum": "apps.hr_leave.reports.serializers.HISTORY_EVENT_CHOICES",
+        # The report catalog's generic field names (`kind`, `period`, `name`, `compare`).
+        "ReportColumnKindEnum": "core.reports.types.COLUMN_KINDS",
+        "ReportFilterKindEnum": "core.reports.types.FILTER_KINDS",
+        "ReportPeriodKindEnum": "core.reports.types.PERIOD_KINDS",
+        "ReportChartKindEnum": "core.reports.types.CHART_KINDS",
+        "ReportPeriodNameEnum": "apps.reporting_analytics.catalog.periods.PERIOD_NAMES",
+        "ReportComparisonEnum": "apps.reporting_analytics.catalog.periods.COMPARISONS",
         "ReportCardStatusEnum": "apps.examinations.models.ReportCardStatus",
         "QuestionBankStatusEnum": "apps.examinations.models.QuestionBankStatus",
         "QuestionTypeEnum": "apps.examinations.models.QuestionType",

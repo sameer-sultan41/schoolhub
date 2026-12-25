@@ -6,7 +6,17 @@ import datetime
 
 from apps.library.models import BookIssue, CopyStatus, LoanStatus, StockAudit, StockAuditStatus
 from apps.library.tests.base import LibraryAPITestCase
-from apps.library.tests.factories import make_audit, make_copy, make_loan, make_member, make_student
+from apps.library.tests.factories import (
+    make_audit,
+    make_campus,
+    make_category,
+    make_copy,
+    make_fine,
+    make_loan,
+    make_member,
+    make_student,
+    make_title,
+)
 from apps.school_organization.tests.factories import (
     AcademicSessionFactory,
     ClassFactory,
@@ -116,6 +126,33 @@ class ReportTestCase(LibraryAPITestCase):
             summary=summary,
             **{"findings": {"missing": [], "unexpected": [], "on_loan": []}, **fields},
         )
+
+    def add_rows_of_two_campuses(self) -> None:
+        """One row per campus in every report; only `here`'s has `category` and `school_class`."""
+        self.here, self.there = make_campus(self.tenant), make_campus(self.tenant)
+        self.category = make_category(self.tenant)
+        self.school_class = self.make_class()
+        for campus, category, school_class in (
+            (self.here, self.category, self.school_class),
+            (self.there, None, self.make_class()),
+        ):
+            title = make_title(self.tenant, book_category=category)
+            member = self.member_in(school_class, campus=campus)
+            self.returned_loan(member, make_copy(title, campus=campus))
+            make_fine(self.overdue_loan(title, days_late=9, member=member, campus=campus))
+            self.closed_audit(campus=campus, book_category=category)
+
+    def add_rows(self, count: int = 2) -> None:
+        """That many more rows in every report, all of `self.category`; at most 27."""
+        member = self.member_in(self.make_class())
+        for number in range(count):
+            # A month each, from January 2024, because circulation has a row per month.
+            issued_on = datetime.date(2024 + number // 12, number % 12 + 1, 10)
+            closed_at = datetime.datetime.combine(issued_on, datetime.time(9), tzinfo=datetime.UTC)
+            title = make_title(self.tenant, book_category=self.category)
+            self.returned_loan(member, make_copy(title), issued_on=issued_on, returned_on=issued_on)
+            self.overdue_loan(title, days_late=number + 1, member=member)
+            self.closed_audit(book_category=self.category, closed_at=closed_at)
 
     def set_timezone(self, name: str) -> None:
         with tenant_context(self.tenant.id):

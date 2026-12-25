@@ -24468,6 +24468,116 @@ paths:
           description: ''
         '404':
           description: Not this caller's card, not published to them, or not rendered.
+  /api/v1/reports:
+    get:
+      operationId: reports_catalog_list
+      description: Every report whose modules are on and whose source keys the caller
+        holds.
+      summary: List the reports you can run
+      tags:
+      - reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReportDefinition'
+          description: ''
+  /api/v1/reports/{key}:
+    get:
+      operationId: reports_catalog_retrieve
+      description: The report's filters, columns, formats and periods.
+      summary: Read one report's definition
+      parameters:
+      - in: path
+        name: key
+        schema:
+          type: string
+          pattern: ^[a-z-]+\.[a-z-]+$
+        required: true
+      tags:
+      - reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDefinition'
+          description: ''
+  /api/v1/reports/{key}/filter-options:
+    get:
+      operationId: reports_catalog_filter_options
+      description: The first choices the caller reaches under the report's view key,
+        by search.
+      summary: List the choices of a report's reference filter
+      parameters:
+      - in: query
+        name: filter
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 1
+        required: true
+      - in: path
+        name: key
+        schema:
+          type: string
+          pattern: ^[a-z-]+\.[a-z-]+$
+        required: true
+      - in: query
+        name: search
+        schema:
+          type: string
+          default: ''
+          maxLength: 100
+      tags:
+      - reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReportOption'
+          description: ''
+  /api/v1/reports/{key}:run:
+    post:
+      operationId: reports_catalog_run
+      description: The report's rows for the caller's own access, at most 1,000 of
+        them.
+      summary: Run a report
+      parameters:
+      - in: path
+        name: key
+        schema:
+          type: string
+          pattern: ^[a-z-]+\.[a-z-]+$
+        required: true
+      tags:
+      - reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportConfig'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportRun'
+          description: ''
   /api/v1/reports/admissions-application-register:
     get:
       operationId: reports_admissions_application_register_retrieve
@@ -57578,6 +57688,242 @@ components:
       required:
       - published
       - published_ids
+    ReportChart:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/ReportChartKindEnum'
+        x:
+          $ref: '#/components/schemas/ReportColumnKeyEnum'
+        series:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportColumnKeyEnum'
+      required:
+      - kind
+      - series
+      - x
+    ReportChartKindEnum:
+      enum:
+      - bar
+      - line
+      type: string
+      description: |-
+        * `bar` - bar
+        * `line` - line
+    ReportColumn:
+      type: object
+      properties:
+        key:
+          $ref: '#/components/schemas/ReportColumnKeyEnum'
+        kind:
+          $ref: '#/components/schemas/ReportColumnKindEnum'
+      required:
+      - key
+      - kind
+    ReportColumnKeyEnum:
+      type: string
+      enum:
+      - accession_no
+      - account_type
+      - actual
+      - admission_number
+      - ageing_bucket
+      - amount
+      - approved_by
+      - authors
+      - balance
+      - book_category_name
+      - book_title
+      - bucket_0_30
+      - bucket_31_60
+      - bucket_61_90
+      - bucket_90_plus
+      - budgeted
+      - campus_name
+      - category_code
+      - category_name
+      - class_name
+      - closed_on
+      - code
+      - copies_held
+      - count
+      - day
+      - days_late
+      - description
+      - due_on
+      - expected
+      - expense_date
+      - expense_no
+      - first_name
+      - grant_type
+      - granted_at
+      - invoice_count
+      - issued_on
+      - issues
+      - last_name
+      - loss_rate
+      - lost
+      - marked_lost
+      - marked_withdrawn
+      - member_name
+      - member_no
+      - member_type
+      - method
+      - missing
+      - month
+      - name
+      - net
+      - not_yet_due
+      - pending_fines
+      - period_end
+      - period_start
+      - received_by
+      - renewals_of_issued_loans
+      - returns
+      - scanned
+      - status
+      - tax_amount
+      - title
+      - total
+      - total_credit
+      - total_debit
+      - total_outstanding
+      - utilisation_percent
+      - value
+      - value_type
+      - variance
+      - vendor_name
+    ReportColumnKindEnum:
+      enum:
+      - text
+      - date
+      - datetime
+      - integer
+      - decimal
+      - money
+      - percent
+      - enum
+      - user
+      type: string
+      description: |-
+        * `text` - text
+        * `date` - date
+        * `datetime` - datetime
+        * `integer` - integer
+        * `decimal` - decimal
+        * `money` - money
+        * `percent` - percent
+        * `enum` - enum
+        * `user` - user
+    ReportComparison:
+      type: object
+      properties:
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        totals:
+          type: object
+          additionalProperties: {}
+          nullable: true
+      required:
+      - end_date
+      - rows
+      - start_date
+      - totals
+    ReportComparisonEnum:
+      enum:
+      - previous_period
+      - previous_year
+      type: string
+      description: |-
+        * `previous_period` - previous_period
+        * `previous_year` - previous_year
+    ReportConfig:
+      type: object
+      properties:
+        filters:
+          type: object
+          additionalProperties:
+            type: string
+            nullable: true
+            maxLength: 100
+          description: Values by filter name; null is the same as not sent.
+        period:
+          allOf:
+          - $ref: '#/components/schemas/ReportPeriod'
+          nullable: true
+        compare:
+          allOf:
+          - $ref: '#/components/schemas/ReportComparisonEnum'
+          nullable: true
+    ReportDefinition:
+      type: object
+      description: A report's filters, columns, formats and periods.
+      properties:
+        key:
+          $ref: '#/components/schemas/ReportKeyEnum'
+        title:
+          type: string
+        description:
+          type: string
+        period:
+          $ref: '#/components/schemas/ReportPeriodKindEnum'
+        max_days:
+          type: integer
+          description: The longest date range, in days.
+        filters:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportFilter'
+        columns:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportColumn'
+        formats:
+          type: array
+          items:
+            $ref: '#/components/schemas/FormatEnum'
+        chart:
+          allOf:
+          - $ref: '#/components/schemas/ReportChart'
+          nullable: true
+        compare_on:
+          allOf:
+          - $ref: '#/components/schemas/ReportColumnKeyEnum'
+          nullable: true
+          description: Pairs the rows of two compared periods; null when it cannot
+            compare.
+        required_permissions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: The source module's keys that running it needs.
+        can_export:
+          type: boolean
+          readOnly: true
+      required:
+      - can_export
+      - chart
+      - columns
+      - compare_on
+      - description
+      - filters
+      - formats
+      - key
+      - max_days
+      - period
+      - required_permissions
+      - title
     ReportExport:
       type: object
       description: A report with no filters.
@@ -57586,6 +57932,150 @@ components:
           allOf:
           - $ref: '#/components/schemas/FormatEnum'
           default: csv
+    ReportFilter:
+      type: object
+      description: The choices of a ``reference`` filter come from `/reports/{key}/filter-options`.
+      properties:
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/ReportFilterKindEnum'
+        required:
+          type: boolean
+        choices:
+          type: array
+          items:
+            type: string
+      required:
+      - choices
+      - kind
+      - name
+      - required
+    ReportFilterKindEnum:
+      enum:
+      - reference
+      - enum
+      - date
+      - decimal
+      type: string
+      description: |-
+        * `reference` - reference
+        * `enum` - enum
+        * `date` - date
+        * `decimal` - decimal
+    ReportKeyEnum:
+      type: string
+      enum:
+      - fees.budget-variance
+      - fees.collection-by-cashier
+      - fees.collection-by-day
+      - fees.collection-by-method
+      - fees.expense-register
+      - fees.grant-register
+      - fees.income-vs-expense
+      - fees.outstanding-aging
+      - fees.trial-balance
+      - library.circulation
+      - library.overdue
+      - library.stock-audit
+      - library.utilization
+    ReportOption:
+      type: object
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+      required:
+      - id
+      - label
+    ReportPeriod:
+      type: object
+      description: '``custom`` takes ``start_date`` and ``end_date``, or ``date``
+        for an as-of report.'
+      properties:
+        name:
+          $ref: '#/components/schemas/ReportPeriodNameEnum'
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        date:
+          type: string
+          format: date
+      required:
+      - name
+    ReportPeriodKindEnum:
+      enum:
+      - range
+      - as_of
+      - none
+      type: string
+      description: |-
+        * `range` - range
+        * `as_of` - as_of
+        * `none` - none
+    ReportPeriodNameEnum:
+      enum:
+      - today
+      - yesterday
+      - last_7_days
+      - last_30_days
+      - this_month
+      - last_month
+      - this_term
+      - last_term
+      - this_session
+      - custom
+      type: string
+      description: |-
+        * `today` - today
+        * `yesterday` - yesterday
+        * `last_7_days` - last_7_days
+        * `last_30_days` - last_30_days
+        * `this_month` - this_month
+        * `last_month` - last_month
+        * `this_term` - this_term
+        * `last_term` - last_term
+        * `this_session` - this_session
+        * `custom` - custom
+    ReportRun:
+      type: object
+      description: Each row is keyed by column key. Totals are null when the run was
+        ``truncated``.
+      properties:
+        columns:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportColumn'
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        totals:
+          type: object
+          additionalProperties: {}
+          nullable: true
+        filters:
+          type: object
+          additionalProperties: {}
+          description: What was applied, with the resolved dates of the period.
+        comparison:
+          allOf:
+          - $ref: '#/components/schemas/ReportComparison'
+          nullable: true
+        truncated:
+          type: boolean
+      required:
+      - columns
+      - comparison
+      - filters
+      - rows
+      - totals
+      - truncated
     RequestRefund:
       type: object
       description: ⚿ `POST /refunds` — §7.3 step one.

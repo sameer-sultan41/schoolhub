@@ -234,6 +234,9 @@ export const API_ERROR_CODES = [
   // Another module recorded an expense while the school's fees and finance module is off (422;
   // apps/api/apps/fees_finance/services.py).
   "finance_disabled",
+  // A report over "this term", "last term" or "this session" when the school calendar has none
+  // (422; apps/api/apps/reporting_analytics/catalog/periods.py `NoMatchingTerm`).
+  "no_matching_term",
   // Synthesised by this client when the request never produced an envelope.
   "network_error",
   "server_error",
