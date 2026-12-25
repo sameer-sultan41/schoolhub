@@ -1,166 +1,108 @@
-import type { ApiSchemas } from "@schoolhub/api-client";
-import { ORG_IDS, uuid } from "@/data/factories";
+import { ORG_IDS } from "@/data/factories";
 import { fail, harnessError, noContent, ok, pagedList } from "../envelope";
 import { ordered, pageOf } from "../list";
 import type { MockModule, MockRequest } from "../router";
 import { colonAction, fieldError, REQUIRED } from "./attendance-mock-utils";
 import { refusal } from "./attendance-register";
-
-type Mutable<T> = { -readonly [K in keyof T]: T[K] };
-
-export type VehicleRecord = Mutable<ApiSchemas["Vehicle"]>;
-export type DriverRecord = Mutable<ApiSchemas["Driver"]>;
-export type RouteRecord = Mutable<ApiSchemas["Route"]>;
-export type RouteStopRecord = Mutable<ApiSchemas["RouteStop"]>;
-
-/** The transport services' own sentences, copied verbatim (L5). */
-export const TRANSPORT_MESSAGES = {
-  duplicateRegistration: "Another vehicle in the fleet already has this registration number.",
-  retiredIsFinal: "A retired vehicle cannot be changed.",
-  duplicateDriver: "This staff member already has a transport record.",
-  sharedRecord: "Only a role covering every campus can change a record shared by all campuses.",
-  driverRole: "Only someone registered as a driver can drive a route.",
-  driverOnLeave: "This staff member is on leave today.",
-  wrongStopList: "List every stop of this route exactly once.",
-} as const;
-
-const STAMPS = { created_at: "2026-12-01T08:00:00Z", updated_at: "2026-12-01T08:00:00Z" };
-
-export function buildVehicle(overrides: Partial<VehicleRecord> = {}): VehicleRecord {
-  return {
-    id: uuid(),
-    registration_no: "LEB-1234",
-    vehicle_type: "bus",
-    make_model: "Hino AK",
-    capacity: 40,
-    campus_id: ORG_IDS.mainCampus,
-    ownership: "owned",
-    insurance_expiry: null,
-    fitness_expiry: null,
-    registration_file_id: null,
-    insurance_file_id: null,
-    gps_device_id: "",
-    status: "active",
-    ...STAMPS,
-    ...overrides,
-  };
-}
-
-export function buildDriver(overrides: Partial<DriverRecord> = {}): DriverRecord {
-  return {
-    id: uuid(),
-    staff_id: uuid(),
-    staff_name: "Aslam Khan",
-    employee_number: "EMP-0007",
-    campus_id: ORG_IDS.mainCampus,
-    transport_role: "driver",
-    license_no: "LHR-778",
-    license_type: "HTV",
-    license_expiry: "2099-01-31",
-    verification_date: null,
-    status: "active",
-    ...STAMPS,
-    ...overrides,
-  };
-}
-
-/** A route with nothing allocated. */
-export function buildRoute(overrides: Partial<RouteRecord> = {}): RouteRecord {
-  return {
-    id: uuid(),
-    name: "Gulberg",
-    code: "R-1",
-    campus_id: ORG_IDS.mainCampus,
-    shift: "both",
-    default_fee_amount: "3500.00",
-    status: "active",
-    vehicle_id: null,
-    vehicle_registration_no: null,
-    vehicle_capacity: null,
-    driver_id: null,
-    driver_name: null,
-    attendant_id: null,
-    attendant_name: null,
-    uncovered_reasons: ["no_vehicle", "no_driver"],
-    ...STAMPS,
-    ...overrides,
-  };
-}
-
-export function buildRouteStop(
-  route: RouteRecord,
-  overrides: Partial<RouteStopRecord> = {},
-): RouteStopRecord {
-  return {
-    id: uuid(),
-    route_id: route.id,
-    name: "Main Market",
-    sequence: 1,
-    pickup_time: "07:30:00",
-    drop_time: null,
-    latitude: null,
-    longitude: null,
-    fee_amount: null,
-    warnings: [],
-    ...STAMPS,
-    ...overrides,
-  };
-}
-
-export interface TransportOptions {
-  vehicles?: VehicleRecord[];
-  drivers?: DriverRecord[];
-  routes?: RouteRecord[];
-  stops?: RouteStopRecord[];
-  /** The driver ids on approved leave today. */
-  onLeave?: string[];
-  /** The caller's role covers one campus only, so a write to a shared record is a 403. */
-  campusScoped?: boolean;
-  /** The staff member behind each `staff_id` a create may name. */
-  staffNames?: Record<string, string>;
-}
-
-export class TransportStore {
-  vehicles: VehicleRecord[];
-  drivers: DriverRecord[];
-  routes: RouteRecord[];
-  stops: RouteStopRecord[];
-  readonly onLeave: string[];
-  readonly campusScoped: boolean;
-  readonly staffNames: Record<string, string>;
-
-  constructor(options: TransportOptions = {}) {
-    this.vehicles = options.vehicles ?? [];
-    this.drivers = options.drivers ?? [];
-    this.routes = options.routes ?? [];
-    this.stops = options.stops ?? [];
-    this.onLeave = options.onLeave ?? [];
-    this.campusScoped = options.campusScoped ?? false;
-    this.staffNames = options.staffNames ?? {};
-  }
-
-  /** The route's stops in order, each with the warning its pickup time earns. */
-  stopsOf(routeId: string): RouteStopRecord[] {
-    const stops = this.stops
-      .filter((stop) => stop.route_id === routeId)
-      .sort((a, b) => a.sequence - b.sequence);
-    let before = "";
-    for (const stop of stops) {
-      const pickup = stop.pickup_time ?? "";
-      stop.warnings = pickup !== "" && pickup < before ? ["pickup_out_of_order"] : [];
-      if (pickup !== "") before = pickup;
-    }
-    return stops;
-  }
-
-  refusesShared(record: { campus_id?: string | null }) {
-    return this.campusScoped && !record.campus_id;
-  }
-}
+import {
+  buildDriver,
+  buildRoute,
+  buildRouteStop,
+  buildVehicle,
+  type DriverRecord,
+  type RouteRecord,
+  type RouteStopRecord,
+  TRANSPORT_MESSAGES,
+  type TransportStore,
+  UNAVAILABLE_MESSAGES,
+  type VehicleRecord,
+} from "./transport-store";
 
 const bodyOf = (request: MockRequest) => (request.json() as Record<string, unknown> | null) ?? {};
 const sharedRefusal = () => fail(403, TRANSPORT_MESSAGES.sharedRecord);
 const gone = () => fail(404, "Not found.");
+
+interface ListRules<T> {
+  /** Query parameter to column: equality, or "on or before" for a `__lte` one (null never is). */
+  filters: Record<string, keyof T>;
+  /** The columns `?search=` reads; every word must be in one of them. */
+  search: readonly (keyof T)[];
+  orderings: readonly (keyof T)[];
+  /** Left out: the order the store holds, as `created_at` would give. */
+  defaultOrdering?: string;
+}
+
+const PAGE_PARAMS = ["page", "page_size", "search", "ordering"];
+
+const VEHICLE_LIST: ListRules<VehicleRecord> = {
+  filters: {
+    status: "status",
+    vehicle_type: "vehicle_type",
+    campus_id: "campus_id",
+    insurance_expiry__lte: "insurance_expiry",
+    fitness_expiry__lte: "fitness_expiry",
+  },
+  search: ["registration_no", "make_model"],
+  orderings: [
+    "registration_no",
+    "capacity",
+    "insurance_expiry",
+    "fitness_expiry",
+    "status",
+    "created_at",
+  ],
+  defaultOrdering: "registration_no",
+};
+
+const DRIVER_LIST: ListRules<DriverRecord> = {
+  filters: {
+    status: "status",
+    transport_role: "transport_role",
+    campus_id: "campus_id",
+    license_expiry__lte: "license_expiry",
+  },
+  search: ["staff_name", "employee_number", "license_no"],
+  orderings: ["license_expiry", "status", "transport_role", "created_at"],
+};
+
+const ROUTE_LIST: ListRules<RouteRecord> = {
+  filters: { status: "status", shift: "shift", campus_id: "campus_id", vehicle_id: "vehicle_id" },
+  search: ["name", "code"],
+  orderings: ["name", "code", "shift", "status", "created_at"],
+  defaultOrdering: "name",
+};
+
+/** One page of `rows` as the viewset filters, searches and orders them. A parameter the API does
+ * not have is a harness error: Django would ignore it and hide the mistake. */
+function listPage<T>(rows: readonly T[], params: URLSearchParams, rules: ListRules<T>) {
+  const unknown = [...params.keys()].find(
+    (key) => !PAGE_PARAMS.includes(key) && !(key in rules.filters),
+  );
+  if (unknown) return harnessError(`No mock for the list parameter ${unknown}`);
+  const ordering = params.get("ordering") ?? rules.defaultOrdering;
+  if (ordering && !rules.orderings.some((column) => column === ordering.replace(/^-/, ""))) {
+    return harnessError(`No mock for ordering by ${ordering}`);
+  }
+
+  const text = (row: T, column: keyof T) => {
+    const value = row[column];
+    return typeof value === "string" ? value : "";
+  };
+  const words = (params.get("search") ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  const matching = rows.filter(
+    (row) =>
+      Object.entries(rules.filters).every(([param, column]) => {
+        const wanted = params.get(param);
+        if (!wanted) return true;
+        const value = text(row, column);
+        return param.endsWith("__lte") ? value !== "" && value <= wanted : value === wanted;
+      }) &&
+      words.every((word) =>
+        rules.search.some((column) => text(row, column).toLowerCase().includes(word)),
+      ),
+  );
+  return pageOf(ordering ? ordered(matching, ordering) : matching, params);
+}
 
 /**
  * The fleet and routes: `/vehicles` (with `:retire`), `/drivers`, `/routes` (with `:allocate` and
@@ -192,19 +134,9 @@ function vehicleRoutes(store: TransportStore): MockModule {
     );
 
   return (api) => {
-    api.get("/vehicles", ({ searchParams }) => {
-      const status = searchParams.get("status");
-      const insuranceBy = searchParams.get("insurance_expiry__lte");
-      const matching = store.vehicles.filter(
-        (row) =>
-          (!status || row.status === status) &&
-          (!insuranceBy || (!!row.insurance_expiry && row.insurance_expiry <= insuranceBy)),
-      );
-      return pageOf(
-        ordered(matching, searchParams.get("ordering") ?? "registration_no"),
-        searchParams,
-      );
-    });
+    api.get("/vehicles", ({ searchParams }) =>
+      listPage(store.vehicles, searchParams, VEHICLE_LIST),
+    );
 
     api.post("/vehicles", (request) => {
       const body = bodyOf(request);
@@ -242,13 +174,7 @@ function vehicleRoutes(store: TransportStore): MockModule {
 
 function driverRoutes(store: TransportStore): MockModule {
   return (api) => {
-    api.get("/drivers", ({ searchParams }) => {
-      const status = searchParams.get("status");
-      return pageOf(
-        store.drivers.filter((row) => !status || row.status === status),
-        searchParams,
-      );
-    });
+    api.get("/drivers", ({ searchParams }) => listPage(store.drivers, searchParams, DRIVER_LIST));
 
     api.post("/drivers", (request) => {
       const body = bodyOf(request);
@@ -268,31 +194,52 @@ function driverRoutes(store: TransportStore): MockModule {
 }
 
 function routeRoutes(store: TransportStore): MockModule {
-  const find = (id: string | undefined) => store.routes.find((row) => row.id === id);
+  const find = (id: string | undefined) => store.readableRoutes().find((row) => row.id === id);
 
-  /** `:allocate`: only the slots sent change; null clears one. */
+  /** `:allocate`: only the slots sent change, null clears one, and only a slot that changes is
+   * checked: the vehicle, the driver, the attendant, then that they are two people. */
   function allocate(route: RouteRecord, body: Record<string, unknown>) {
-    const driver = store.drivers.find((row) => row.id === body["driver_id"]);
-    if (driver && driver.transport_role !== "driver") {
-      return refusal("driver_id", TRANSPORT_MESSAGES.driverRole);
+    const changes = (field: "vehicle_id" | "driver_id" | "attendant_id") =>
+      field in body && body[field] !== route[field];
+
+    const vehicle = store.vehicles.find((row) => row.id === body["vehicle_id"]);
+    if (body["vehicle_id"] && !vehicle) return harnessError("No such vehicle in the store");
+    if (changes("vehicle_id") && vehicle && vehicle.status !== "active") {
+      return refusal("vehicle_id", TRANSPORT_MESSAGES.vehicleNotActive);
     }
-    if (driver && store.onLeave.includes(driver.id)) {
-      return refusal("driver_id", TRANSPORT_MESSAGES.driverOnLeave);
+
+    const people: Record<string, DriverRecord | undefined> = {};
+    for (const field of ["driver_id", "attendant_id"] as const) {
+      const person = store.drivers.find((row) => row.id === body[field]);
+      if (body[field] && !person) return harnessError(`No such ${field} in the store`);
+      people[field] = person;
+      if (!person || !changes(field)) continue;
+      if (field === "driver_id" && person.transport_role !== "driver") {
+        return refusal(field, TRANSPORT_MESSAGES.driverRole);
+      }
+      const [reason] = store.unavailable(person);
+      if (reason) return refusal(field, UNAVAILABLE_MESSAGES[reason]);
     }
+
+    const next = { ...route };
     if ("vehicle_id" in body) {
-      const vehicle = store.vehicles.find((row) => row.id === body["vehicle_id"]);
-      route.vehicle_id = vehicle?.id ?? null;
-      route.vehicle_registration_no = vehicle?.registration_no ?? null;
-      route.vehicle_capacity = vehicle?.capacity ?? null;
+      next.vehicle_id = vehicle?.id ?? null;
+      next.vehicle_registration_no = vehicle?.registration_no ?? null;
+      next.vehicle_capacity = vehicle?.capacity ?? null;
     }
     if ("driver_id" in body) {
-      route.driver_id = driver?.id ?? null;
-      route.driver_name = driver?.staff_name ?? null;
+      next.driver_id = people["driver_id"]?.id ?? null;
+      next.driver_name = people["driver_id"]?.staff_name ?? null;
     }
-    route.uncovered_reasons = [
-      ...(route.vehicle_id ? [] : (["no_vehicle"] as const)),
-      ...(route.driver_id ? [] : (["no_driver"] as const)),
-    ];
+    if ("attendant_id" in body) {
+      next.attendant_id = people["attendant_id"]?.id ?? null;
+      next.attendant_name = people["attendant_id"]?.staff_name ?? null;
+    }
+    if (next.driver_id && next.driver_id === next.attendant_id) {
+      const field = changes("attendant_id") ? "attendant_id" : "driver_id";
+      return refusal(field, TRANSPORT_MESSAGES.samePerson);
+    }
+    Object.assign(route, next, { uncovered_reasons: store.uncoveredReasons(next) });
     return ok(route);
   }
 
@@ -308,7 +255,7 @@ function routeRoutes(store: TransportStore): MockModule {
 
   return (api) => {
     api.get("/routes", ({ searchParams }) =>
-      pageOf(ordered(store.routes, searchParams.get("ordering") ?? "name"), searchParams),
+      listPage(store.readableRoutes(), searchParams, ROUTE_LIST),
     );
     api.get("/routes/:id", (request) => {
       const route = find(request.params["id"]);
@@ -332,11 +279,16 @@ function routeRoutes(store: TransportStore): MockModule {
 }
 
 function stopRoutes(store: TransportStore): MockModule {
+  const find = (id: string | undefined) => store.readableRoutes().find((row) => row.id === id);
+
   return (api) => {
-    api.get("/routes/:id/route-stops", (request) => ok(store.stopsOf(request.params["id"] ?? "")));
+    api.get("/routes/:id/route-stops", (request) => {
+      const route = find(request.params["id"]);
+      return route ? ok(store.stopsOf(route.id)) : gone();
+    });
 
     api.post("/routes/:id/route-stops", (request) => {
-      const route = store.routes.find((row) => row.id === request.params["id"]);
+      const route = find(request.params["id"]);
       if (!route) return gone();
       const body = bodyOf(request);
       if (!body["name"]) return fieldError("name", REQUIRED);

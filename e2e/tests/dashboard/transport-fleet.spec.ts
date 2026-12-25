@@ -16,6 +16,7 @@ import {
   transportModule,
   type TransportOptions,
   TransportStore,
+  UNAVAILABLE_MESSAGES,
 } from "@/mocks";
 
 /**
@@ -162,7 +163,7 @@ test.describe("a transport manager", () => {
     expect(store.drivers[0]).toMatchObject({ staff_id: staff.id, transport_role: "driver" });
   });
 
-  test("allocates a route: a refusal shows under the driver, then the route is covered", async ({
+  test("allocates a route: a refusal shows under the person it is about, then it is covered", async ({
     page,
     mockApi,
     transportRoutesPage,
@@ -171,10 +172,15 @@ test.describe("a transport manager", () => {
     const vehicle = buildVehicle();
     const away = buildDriver({ staff_name: "Imran Ali", employee_number: "EMP-0001" });
     const driver = buildDriver();
+    const attendant = buildDriver({
+      staff_name: "Nadia Bibi",
+      employee_number: "EMP-0009",
+      transport_role: "attendant",
+    });
     const route = buildRoute();
     stubTransport(mockApi, {
       vehicles: [vehicle],
-      drivers: [away, driver],
+      drivers: [away, driver, attendant],
       routes: [route],
       onLeave: [away.id],
     });
@@ -188,16 +194,24 @@ test.describe("a transport manager", () => {
     await transportRoutesPage.pick("Driver", "Imran Ali (EMP-0001)", dialog);
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(transportRoutesPage.select("Driver", dialog)).toHaveAccessibleDescription(
-      TRANSPORT_MESSAGES.driverOnLeave,
+      UNAVAILABLE_MESSAGES.on_leave,
     );
 
     await transportRoutesPage.pick("Driver", "Aslam Khan (EMP-0007)", dialog);
+    await transportRoutesPage.pick("Attendant", "Aslam Khan (EMP-0007)", dialog);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(transportRoutesPage.select("Attendant", dialog)).toHaveAccessibleDescription(
+      TRANSPORT_MESSAGES.samePerson,
+    );
+
+    await transportRoutesPage.pick("Attendant", "Nadia Bibi (EMP-0009)", dialog);
     const request = page.waitForRequest((r) => isApiCall(r, "POST", ALLOCATE_PATH));
     await dialog.getByRole("button", { name: "Save" }).click();
 
     expect((await request).postDataJSON()).toEqual({
       vehicle_id: vehicle.id,
       driver_id: driver.id,
+      attendant_id: attendant.id,
     });
     await expect(page.getByText("Covered", { exact: true })).toBeVisible();
   });
@@ -249,6 +263,8 @@ test.describe("a transport manager", () => {
     ).toBeVisible();
     await expect(transportRoutesPage.stops).toHaveCount(4);
     await expect(transportRoutesPage.stops.first()).toContainText("Main Market");
+    // Only a real browser drops focus from a button that becomes `disabled`.
+    await expect(transportRoutesPage.button("Move Main Market down")).toBeFocused();
   });
 });
 
@@ -299,10 +315,18 @@ test.describe("a driver", () => {
     signedIn: _signedIn,
   }) => {
     const { route, stops } = routeWithStops();
-    stubTransport(mockApi, { routes: [route], stops });
+    const self = buildDriver();
+    route.driver_id = self.id;
+    stubTransport(mockApi, {
+      routes: [route, buildRoute({ name: "Johar Town" })],
+      stops,
+      drivers: [self],
+      crewStaffId: self.staff_id,
+    });
 
     await transportRoutesPage.goto();
     await expect(transportRoutesPage.row("Gulberg")).toBeVisible();
+    await expect(transportRoutesPage.row("Johar Town")).toHaveCount(0);
     await expect(transportRoutesPage.button("Edit Gulberg")).toHaveCount(0);
     await expect(transportRoutesPage.button("Add route")).toHaveCount(0);
     await page.getByRole("link", { name: "Gulberg", exact: true }).click();
