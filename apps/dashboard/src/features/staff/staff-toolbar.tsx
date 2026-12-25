@@ -97,7 +97,7 @@ export function StaffToolbar() {
   const exportJob = useJobFileDownload({
     module: "staff",
     start: () => Services.staff.triggerStaffExport(),
-    filename: () => STAFF_EXPORT_FILENAME,
+    filename: STAFF_EXPORT_FILENAME,
     messages: {
       startFailed: t("export.startFailed"),
       downloadFailed: t("export.downloadFailed"),
