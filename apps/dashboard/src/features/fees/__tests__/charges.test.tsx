@@ -86,7 +86,7 @@ function chargeRecord(overrides: Partial<StudentChargeRecord> = {}): StudentChar
     period_start: "2026-10-01",
     period_end: "2026-10-31",
     source_module: "transport",
-    source_reference: null,
+    source_reference: "ride-1",
     status: "pending",
     waived_by: null,
     waived_reason: null,
