@@ -20,6 +20,8 @@ export interface StaffPickerProps {
   onChange: (staffId: string) => void;
   /** Set by a surrounding `FormControl` (`Slot`): ties the field's label and error to the trigger. */
   id?: string;
+  /** The field label's id: the trigger is then named by the label and its own text. */
+  "aria-labelledby"?: string;
   "aria-describedby"?: string;
   "aria-invalid"?: boolean;
 }
@@ -35,6 +37,7 @@ export function StaffPicker({
   value,
   onChange,
   id,
+  "aria-labelledby": labelId,
   "aria-describedby": ariaDescribedBy,
   "aria-invalid": ariaInvalid,
 }: StaffPickerProps) {
@@ -68,6 +71,7 @@ export function StaffPicker({
   return (
     <PickerPopover
       id={id}
+      aria-labelledby={labelId}
       aria-describedby={ariaDescribedBy}
       aria-invalid={ariaInvalid}
       triggerLabel={t("choose")}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
@@ -46,6 +46,7 @@ export interface DriverFormDialogProps {
  * member never changes once registered. Mounted only while open. */
 export function DriverFormDialog({ open, onOpenChange, record }: DriverFormDialogProps) {
   const t = useTranslations("transport");
+  const staffLabelId = useId();
   const tCommon = useTranslations("common");
   const invalidate = useInvalidateModule(TRANSPORT_QUERY_MODULE);
 
@@ -100,9 +101,13 @@ export function DriverFormDialog({ open, onOpenChange, record }: DriverFormDialo
           name="staff_id"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>{t("fields.staffName")}</FormLabel>
+              <FormLabel id={staffLabelId}>{t("fields.staffName")}</FormLabel>
               <FormControl>
-                <StaffPicker value={field.value} onChange={field.onChange} />
+                <StaffPicker
+                  value={field.value}
+                  onChange={field.onChange}
+                  aria-labelledby={staffLabelId}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>

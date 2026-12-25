@@ -44,7 +44,7 @@ export class TransportDriversPage extends TransportPage {
 
   /** Picks a staff member in the register dialog's search popover. */
   async pickStaff(name: string): Promise<void> {
-    await this.button("Staff member").click();
+    await this.button("Staff member Choose staff member").click();
     await this.page.getByRole("button", { name }).last().click();
   }
 }

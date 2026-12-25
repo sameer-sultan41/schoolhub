@@ -32,6 +32,8 @@ export interface PickerPopoverProps {
   children?: ReactNode;
   /** Set by a surrounding `FormControl` (`Slot`): ties the field's label and error to the trigger. */
   id?: string;
+  /** The field label's id: the trigger is then named by the label and its own text. */
+  "aria-labelledby"?: string;
   "aria-describedby"?: string;
   "aria-invalid"?: boolean;
 }
@@ -55,6 +57,7 @@ export function PickerPopover({
   closeOnPick,
   children,
   id,
+  "aria-labelledby": labelId,
   "aria-describedby": ariaDescribedBy,
   "aria-invalid": ariaInvalid,
 }: PickerPopoverProps) {
@@ -67,6 +70,7 @@ export function PickerPopover({
         <PopoverTrigger asChild>
           <Button
             id={id}
+            aria-labelledby={labelId && id ? `${labelId} ${id}` : undefined}
             aria-describedby={ariaDescribedBy}
             aria-invalid={ariaInvalid}
             type="button"
