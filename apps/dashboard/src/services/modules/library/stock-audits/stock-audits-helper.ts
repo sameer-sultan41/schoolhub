@@ -1,5 +1,3 @@
-import { ApiError } from "@schoolhub/api-client";
-import { conflictMessage } from "@/lib/conflict-message";
 import {
   MISSING_COPY_MARKS,
   STOCK_AUDIT_DIFFERENCES,
@@ -76,11 +74,4 @@ export function buildStockAuditClose(marks: MissingCopyMarks): StockAuditCloseIn
     mark_lost_ids: markedIds(marks, "lost"),
     mark_withdrawn_ids: markedIds(marks, "withdrawn"),
   };
-}
-
-/** The server's own sentence for a closed or already open audit (409), and for a whole-school
- * audit the viewer may not change (403): the shared text for both codes says less. */
-export function stockAuditRefusal(error: unknown): string | undefined {
-  if (error instanceof ApiError && error.code === "permission_denied") return error.message;
-  return conflictMessage(error);
 }

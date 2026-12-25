@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
@@ -150,6 +150,32 @@ describe("catalogue import and export", () => {
       });
       expect(mocked(titles.fetchExportUrl)).toHaveBeenCalledWith(JOB_ID);
       expect(mocked(Services.jobs.fetchFileDownloadUrl)).not.toHaveBeenCalled();
+    });
+
+    it("an export still downloads after switching to a question", async () => {
+      let accept: (job: { jobId: string }) => void = () => {};
+      mocked(titles.triggerTitleExport).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            accept = resolve;
+          }),
+      );
+      mocked(titles.fetchExportUrl).mockResolvedValue(FILE_URL);
+      mocked(Services.jobs.fetchJob).mockResolvedValue(finishedJob());
+      const { downloads, stop } = watchDownloads();
+      const user = await renderCatalogue();
+      await user.click(screen.getByRole("button", { name: "Export CSV" }));
+
+      await user.click(screen.getByRole("tab", { name: "Ask a question" }));
+      expect(screen.queryByRole("button", { name: "Export XLSX" })).not.toBeInTheDocument();
+      act(() => {
+        accept({ jobId: JOB_ID });
+      });
+
+      await waitFor(() => {
+        expect(downloads()).toEqual([{ href: FILE_URL, name: "library-catalogue.csv" }]);
+      });
+      stop();
     });
 
     it("a failed export says so and can be started again", async () => {

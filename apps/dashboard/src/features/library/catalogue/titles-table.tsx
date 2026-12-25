@@ -145,10 +145,13 @@ export function TitlesTable() {
               </TabsList>
             </Tabs>
           )}
-          {canExport && !isAsking && (
-            <TitleExportButtons
-              filters={{ search: list.search || undefined, ...toFilterQuery(list.filters) }}
-            />
+          {canExport && (
+            // Hidden, not unmounted: an export that is running still downloads.
+            <div hidden={isAsking}>
+              <TitleExportButtons
+                filters={{ search: list.search || undefined, ...toFilterQuery(list.filters) }}
+              />
+            </div>
           )}
         </div>
       )}

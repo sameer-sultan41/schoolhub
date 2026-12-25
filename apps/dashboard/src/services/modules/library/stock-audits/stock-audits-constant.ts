@@ -1,3 +1,4 @@
+import { MAX_PAGE_SIZE } from "@schoolhub/api-client";
 import { FILTER_ALL } from "@/lib/constants";
 import { isUuid } from "@/lib/helpers";
 import type {
@@ -18,6 +19,9 @@ export const STOCK_AUDIT_SCAN_RESOURCE = "stock-audit-scan";
 export const STOCK_AUDIT_CODE_MAX = 100;
 /** The most copies one close may mark with each status (`CloseStockAuditSerializer`). */
 export const STOCK_AUDIT_MARKS_MAX = 200;
+/** The pages of missing copies read to find the marked ones before a close. */
+export const STOCK_AUDIT_CHECK_PAGES_MAX = 20;
+export const STOCK_AUDIT_CHECK_PAGE_SIZE = MAX_PAGE_SIZE;
 /** The scans of this visit that stay on screen. */
 export const STOCK_AUDIT_RECENT_SCANS = 8;
 

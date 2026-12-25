@@ -35,6 +35,8 @@ export function useAuditDifferences(auditId: string) {
     }),
     queryFn: () => Services.stockAudits.fetchDifferences(auditId, pageQuery),
     placeholderData: keepPreviousData,
+    // Another librarian may be scanning the same shelves.
+    staleTime: 0,
   });
   const { pageCount, isStalePage } = usePageClamp({
     pageMeta: query.data?.pagination,

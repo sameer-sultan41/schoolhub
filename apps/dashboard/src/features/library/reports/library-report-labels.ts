@@ -1,9 +1,4 @@
-import type {
-  LibraryAgeingBucket,
-  LibraryPersonType,
-  LibraryReportKind,
-  LibraryUtilizationView,
-} from "@/services";
+import type { LibraryAgeingBucket, LibraryReportKind, LibraryUtilizationView } from "@/services";
 
 /** Message keys in the `library` namespace. Exhaustive records: a value the API gains fails to
  * compile here until it is labelled. */
@@ -12,11 +7,6 @@ export const REPORT_KIND_LABEL_KEY: Readonly<Record<LibraryReportKind, string>> 
   overdue: "reports.kinds.overdue",
   utilization: "reports.kinds.utilization",
   "stock-audit": "reports.kinds.stockAudit",
-};
-
-export const MEMBER_TYPE_LABEL_KEY: Readonly<Record<LibraryPersonType, string>> = {
-  student: "reports.memberTypes.student",
-  staff: "reports.memberTypes.staff",
 };
 
 export const UTILIZATION_VIEW_LABEL_KEY: Readonly<Record<LibraryUtilizationView, string>> = {

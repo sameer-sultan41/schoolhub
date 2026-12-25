@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   Badge,
@@ -12,40 +12,36 @@ import {
   Input,
   Label,
 } from "@schoolhub/ui";
-import { ScanBarcode } from "lucide-react";
+import { ScanBarcode, X } from "lucide-react";
 
+import type { StockAuditScanResult } from "@/services";
 import { STOCK_AUDIT_CODE_MAX } from "@/services/modules/library/stock-audits/stock-audits-constant";
-import { useScanCopies, type ScanOutcome } from "./use-scan-copies";
+import type { CodeField } from "./use-code-field";
+import type { ScanCopies, UnrecordedScan } from "./use-scan-copies";
 
 export interface ScanPanelProps {
-  auditId: string;
-  onScanned: (copyId: string) => void;
+  scans: ScanCopies;
+  codeField: CodeField;
 }
 
 /** The scan field of an open audit, for a barcode scanner that types a code and presses Enter.
  * The field keeps the focus and is never disabled, so the next book can be scanned at once. */
-export function ScanPanel({ auditId, onScanned }: ScanPanelProps) {
+export function ScanPanel({ scans, codeField }: ScanPanelProps) {
   const t = useTranslations("library.stockAudits.scan");
   const inputId = useId();
   const hintId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  const { scan, last, recordedCount, recent } = useScanCopies({
-    auditId,
-    onScanned,
-    onRefused: (code) => {
-      const input = inputRef.current;
-      // A code typed since then is not written over.
-      if (!input || input.value !== "") return;
-      input.value = code;
-      input.select();
-    },
-  });
+  const [isFocused, setIsFocused] = useState(true);
+  const { inputRef, focusField } = codeField;
+  const { last, waitingCount, unrecorded, recordedCount, recent } = scans;
 
   return (
     <Card>
-      <CardHeader className="py-4">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-2.5 py-4">
         <CardTitle>{t("title")}</CardTitle>
+        {/* Always one of the two: a line that came and went would move the page under a click. */}
+        <Badge variant={isFocused ? "success" : "warning"} appearance="light">
+          {t(isFocused ? "ready" : "notReady")}
+        </Badge>
       </CardHeader>
       <CardContent className="space-y-4">
         <form
@@ -58,7 +54,7 @@ export function ScanPanel({ auditId, onScanned }: ScanPanelProps) {
             const code = input.value.trim();
             input.value = "";
             input.focus();
-            if (code !== "") scan(code);
+            if (code !== "") scans.scan(code);
           }}
         >
           <Label htmlFor={inputId}>{t("label")}</Label>
@@ -72,7 +68,13 @@ export function ScanPanel({ auditId, onScanned }: ScanPanelProps) {
               autoComplete="off"
               autoFocus
               aria-describedby={hintId}
-              aria-invalid={last?.outcome.kind === "error" || undefined}
+              aria-invalid={last?.result === null || undefined}
+              onFocus={() => {
+                setIsFocused(true);
+              }}
+              onBlur={() => {
+                setIsFocused(false);
+              }}
             />
             <Button type="submit">
               <ScanBarcode aria-hidden="true" />
@@ -84,7 +86,22 @@ export function ScanPanel({ auditId, onScanned }: ScanPanelProps) {
           </p>
         </form>
         <div role="status" className="min-h-6">
-          {last && <ScanMessage key={last.id} outcome={last.outcome} />}
+          {last?.result && <ScanMessage key={last.id} result={last.result} />}
+        </div>
+        <p className="min-h-5 text-sm text-muted-foreground">
+          {waitingCount > 0 && t("waiting", { count: waitingCount })}
+        </p>
+        {/* A log reads out each scan added, and stays silent when one is removed. */}
+        <div role="log" aria-label={t("unrecorded.label")}>
+          {unrecorded.length > 0 && (
+            <UnrecordedScans
+              scans={unrecorded}
+              onDismiss={(id) => {
+                scans.dismiss(id);
+                focusField();
+              }}
+            />
+          )}
         </div>
         {recordedCount > 0 && (
           <div className="flex flex-col gap-2">
@@ -105,17 +122,52 @@ export function ScanPanel({ auditId, onScanned }: ScanPanelProps) {
   );
 }
 
-const OUTCOME_VARIANT = { new: "success", repeat: "warning", error: "destructive" } as const;
-
-function ScanMessage({ outcome }: { outcome: ScanOutcome }) {
-  const t = useTranslations("library.stockAudits.scan");
+function ScanMessage({ result }: { result: StockAuditScanResult }) {
+  const t = useTranslations("library.stockAudits.scan.outcomes");
+  const { scan, isRepeat } = result;
   return (
     <p className="flex flex-wrap items-center gap-2 text-sm break-words text-foreground">
-      <Badge variant={OUTCOME_VARIANT[outcome.kind]} appearance="light">
-        {t(`outcomes.${outcome.kind}`)}
+      <Badge variant={isRepeat ? "warning" : "success"} appearance="light">
+        {t(isRepeat ? "repeat" : "new")}
       </Badge>
-      <bdi>{outcome.kind === "error" ? outcome.code : outcome.scan.accession_no}</bdi>
-      <bdi>{outcome.kind === "error" ? outcome.message : outcome.scan.book_title}</bdi>
+      <bdi>{scan.accession_no}</bdi>
+      <bdi>{scan.book_title}</bdi>
     </p>
+  );
+}
+
+interface UnrecordedScansProps {
+  scans: UnrecordedScan[];
+  onDismiss: (id: number) => void;
+}
+
+function UnrecordedScans({ scans, onDismiss }: UnrecordedScansProps) {
+  const t = useTranslations("library.stockAudits.scan.unrecorded");
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-destructive p-4">
+      <p className="text-sm font-medium text-foreground">{t("label")}</p>
+      <p className="text-sm text-muted-foreground">{t("hint")}</p>
+      <ul className="flex flex-col gap-1">
+        {scans.map(({ id, code, message }) => (
+          <li key={id} className="flex items-center justify-between gap-2.5 text-sm">
+            <span className="min-w-0 break-words text-foreground">
+              <bdi className="font-medium">{code}</bdi> <bdi>{message}</bdi>
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              mode="icon"
+              size="sm"
+              aria-label={t("dismiss", { code })}
+              onClick={() => {
+                onDismiss(id);
+              }}
+            >
+              <X aria-hidden="true" />
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

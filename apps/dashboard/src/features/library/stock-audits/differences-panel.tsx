@@ -31,10 +31,12 @@ export interface DifferencesPanelProps {
   differences: AuditDifferences;
   /** The choice for each missing copy, while the viewer may close the audit. */
   marks?: MissingMarks;
+  /** After a choice: gives the scan field the focus back. */
+  onMarked?: () => void;
 }
 
 /** The copies an audit found missing, out of place or on loan, one list at a time. */
-export function DifferencesPanel({ differences, marks }: DifferencesPanelProps) {
+export function DifferencesPanel({ differences, marks, onMarked }: DifferencesPanelProps) {
   const t = useTranslations("library");
   const tCommon = useTranslations("common");
   const tErrors = useTranslations("errors");
@@ -60,6 +62,7 @@ export function DifferencesPanel({ differences, marks }: DifferencesPanelProps) 
             key={copy.id}
             copy={copy}
             marks={kind === "missing" ? marks : undefined}
+            onMarked={onMarked}
           />
         ))}
       </ul>

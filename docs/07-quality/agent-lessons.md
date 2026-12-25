@@ -951,6 +951,11 @@
 - **Mistake.** The catalogue import looked for a title by name, authors and edition and created it when absent. No unique index covers those columns, so two imports running at once each found nothing and created the title twice (library PR D, review of the import task).
 - **Check.** For every "look it up, else create it", name the unique index that refuses the second insert. If there is none, lock a row both callers share before the lookup, as `import_title_row` does with the school's `tenants` row, and add a two-connection test in the module's `test_concurrency.py`.
 
+### L195. A queue of writes keeps every failure on screen until it is resolved
+
+- **Mistake.** The stock audit's scan panel kept only the latest result. When one scan failed and the next succeeded, the failure vanished, so a book on the shelf counted as missing and could be closed as lost (PR #264, review).
+- **Check.** Where writes can queue, list each failure until it is retried or dismissed, count the ones still waiting, and block any step that cannot be undone while either is open. Test a failure followed by a success.
+
 ## 4. Adding a lesson
 
 1. Number it next (`L14`) and give it a short title that states the rule.

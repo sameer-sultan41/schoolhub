@@ -10,24 +10,24 @@ const NO_MARKS: MissingCopyMarks = new Map();
 export function useMissingMarks() {
   const [marks, setMarks] = useState(NO_MARKS);
 
-  const clearMark = useCallback((copyId: string) => {
+  const clearMarks = useCallback((copyIds: readonly string[]) => {
     setMarks((current) => {
-      if (!current.has(copyId)) return current;
+      if (!copyIds.some((copyId) => current.has(copyId))) return current;
       const next = new Map(current);
-      next.delete(copyId);
+      for (const copyId of copyIds) next.delete(copyId);
       return next;
     });
   }, []);
 
   function setMark(copy: StockAuditCopyRecord, mark: MissingCopyMark | undefined) {
     if (mark === undefined) {
-      clearMark(copy.id);
+      clearMarks([copy.id]);
       return;
     }
     setMarks((current) => new Map(current).set(copy.id, { mark, accessionNo: copy.accession_no }));
   }
 
-  return { marks, setMark, clearMark };
+  return { marks, setMark, clearMarks };
 }
 
 export type MissingMarks = ReturnType<typeof useMissingMarks>;

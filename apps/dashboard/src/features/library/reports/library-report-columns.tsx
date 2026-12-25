@@ -5,13 +5,14 @@ import { useLocale, useTranslations } from "next-intl";
 import type { ColumnDef } from "@tanstack/react-table";
 
 import { reportColumn as column } from "@/components/reports/report-column";
+import { MEMBER_TYPE_LABEL_KEY } from "@/features/library/shared/circulation-labels";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
 import { formatMoney } from "@/lib/format-decimal";
 import { formatDate } from "@/lib/helpers";
 import type { LibraryReportKind, LibraryReportRowOf } from "@/services";
 import { formatShare } from "@/services/modules/library/reports/reports-helper";
-import { AGEING_LABEL_KEY, MEMBER_TYPE_LABEL_KEY } from "./library-report-labels";
+import { AGEING_LABEL_KEY } from "./library-report-labels";
 
 /** Each kind's columns, typed on its own row. */
 export type LibraryReportColumns = {

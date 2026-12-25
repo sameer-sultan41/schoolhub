@@ -4,13 +4,14 @@ import { useTranslations } from "next-intl";
 
 import { DateRangeInputs } from "@/components/date-range-inputs";
 import { FilterSelect } from "@/components/filter-select";
+import { MEMBER_TYPE_LABEL_KEY } from "@/features/library/shared/circulation-labels";
 import { enumLabel } from "@/lib/enum-label";
 import type { LibraryReportFormValues, LibraryReportKindFields } from "@/services";
 import {
   LIBRARY_MEMBER_TYPES,
   LIBRARY_UTILIZATION_VIEWS,
 } from "@/services/modules/library/reports/reports-constant";
-import { MEMBER_TYPE_LABEL_KEY, UTILIZATION_VIEW_LABEL_KEY } from "./library-report-labels";
+import { UTILIZATION_VIEW_LABEL_KEY } from "./library-report-labels";
 
 type NamedOptions = readonly { id: string; name: string }[];
 

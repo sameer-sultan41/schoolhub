@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
-import { toast } from "sonner";
 import {
   Alert,
   AlertDescription,
@@ -13,59 +12,49 @@ import {
   CardTitle,
 } from "@schoolhub/ui";
 
-import { ResponsiveAlertDialog } from "@/components/responsive-alert-dialog";
 import { RemovableChip } from "@/features/communication/messages/removable-chip";
-import { useConfirmAction } from "@/hooks/use-confirm-action";
-import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { enumLabel } from "@/lib/enum-label";
-import { Services } from "@/services";
 import { STOCK_AUDIT_MARKS_MAX } from "@/services/modules/library/stock-audits/stock-audits-constant";
 import {
-  buildStockAuditClose,
   countMarks,
   marksOverLimit,
-  stockAuditRefusal,
 } from "@/services/modules/library/stock-audits/stock-audits-helper";
-import { LIBRARY_QUERY_MODULE } from "@/services/shared/library";
+import { CloseAuditDialog } from "./close-audit-dialog";
+import { OutdatedMarksNote } from "./outdated-marks-note";
 import { MISSING_MARK_LABEL_KEY } from "./stock-audit-labels";
+import { useCloseCheck } from "./use-close-check";
 import type { MissingMarks } from "./use-missing-marks";
 
 export interface CloseAuditCardProps {
   auditId: string;
-  /** How many copies are missing, or `null` until that is known: the audit can't close then. */
-  missingCount: number | null;
   missingMarks: MissingMarks;
+  /** Scans with no answer yet. */
+  waitingCount: number;
+  /** Scans that failed and were neither repeated nor dismissed. */
+  unrecordedCount: number;
+  /** Gives the scan field the focus back, after a cancel or a removed choice. */
+  focusCodeField: () => void;
 }
 
 /** Closes an audit with the choice made for each missing copy, after a confirmation that counts
- * them. More copies than one close takes is held back here. */
-export function CloseAuditCard({ auditId, missingCount, missingMarks }: CloseAuditCardProps) {
+ * them. Held back while a scan is not recorded, because its copy would count as missing, and
+ * when more copies are marked than one close takes. */
+export function CloseAuditCard({
+  auditId,
+  missingMarks,
+  waitingCount,
+  unrecordedCount,
+  focusCodeField,
+}: CloseAuditCardProps) {
   const t = useTranslations("library");
-  const tCommon = useTranslations("common");
-  const invalidate = useInvalidateModule(LIBRARY_QUERY_MODULE);
+  const blockedId = useId();
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const { marks, clearMark } = missingMarks;
+  const check = useCloseCheck(auditId, missingMarks);
+  const { marks, clearMarks } = missingMarks;
 
   const counts = countMarks(marks);
-  const left = Math.max(0, (missingCount ?? 0) - counts.lost - counts.withdrawn);
   const overLimit = marksOverLimit(marks);
-
-  const close = useConfirmAction({
-    mutationFn: async () => {
-      try {
-        return await Services.stockAudits.closeAudit(auditId, buildStockAuditClose(marks));
-      } finally {
-        // A refusal means the audit or its copies changed, so both outcomes read them again.
-        invalidate();
-      }
-    },
-    onSuccess: () => {
-      toast.success(t("stockAudits.close.closed"));
-      setConfirmOpen(false);
-    },
-    fallbackMessage: tCommon("submitFailed"),
-    describeError: stockAuditRefusal,
-  });
+  const isScanOpen = waitingCount > 0 || unrecordedCount > 0;
 
   return (
     <Card>
@@ -84,13 +73,15 @@ export function CloseAuditCard({ auditId, missingCount, missingMarks }: CloseAud
                     mark: enumLabel(t, MISSING_MARK_LABEL_KEY, mark),
                   })}
                   onRemove={() => {
-                    clearMark(copyId);
+                    clearMarks([copyId]);
+                    focusCodeField();
                   }}
                 />
               </li>
             ))}
           </ul>
         )}
+        <OutdatedMarksNote check={check} />
         {overLimit.map((mark) => (
           <Alert key={mark} variant="warning">
             <AlertDescription>
@@ -103,30 +94,36 @@ export function CloseAuditCard({ auditId, missingCount, missingMarks }: CloseAud
         ))}
         <Button
           variant="destructive"
-          disabled={missingCount === null || overLimit.length > 0}
+          disabled={isScanOpen || overLimit.length > 0}
+          aria-describedby={isScanOpen ? blockedId : undefined}
           onClick={() => {
+            check.mutate();
             setConfirmOpen(true);
           }}
         >
           {t("stockAudits.close.action")}
         </Button>
-        <ResponsiveAlertDialog
-          open={confirmOpen}
-          onOpenChange={setConfirmOpen}
-          title={t("stockAudits.close.confirmTitle")}
-          description={t("stockAudits.close.confirmDescription")}
-          confirmLabel={t("stockAudits.close.action")}
-          onConfirm={close.confirm}
-          isPending={close.isPending}
-          error={close.error ?? undefined}
-          variant="destructive"
-        >
-          <ul className="list-disc space-y-1 ps-5 text-sm text-foreground">
-            <li>{t("stockAudits.close.counts.lost", { count: counts.lost })}</li>
-            <li>{t("stockAudits.close.counts.withdrawn", { count: counts.withdrawn })}</li>
-            <li>{t("stockAudits.close.counts.left", { count: left })}</li>
-          </ul>
-        </ResponsiveAlertDialog>
+        {isScanOpen && (
+          <div id={blockedId} className="space-y-1 text-sm text-foreground">
+            {waitingCount > 0 && (
+              <p>{t("stockAudits.close.blocked.waiting", { count: waitingCount })}</p>
+            )}
+            {unrecordedCount > 0 && (
+              <p>{t("stockAudits.close.blocked.unrecorded", { count: unrecordedCount })}</p>
+            )}
+          </div>
+        )}
+        {confirmOpen && (
+          <CloseAuditDialog
+            auditId={auditId}
+            missingMarks={missingMarks}
+            check={check}
+            onClose={() => {
+              setConfirmOpen(false);
+            }}
+            onCloseFocus={focusCodeField}
+          />
+        )}
       </CardContent>
     </Card>
   );

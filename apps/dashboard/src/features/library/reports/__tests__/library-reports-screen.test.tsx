@@ -210,6 +210,21 @@ describe("library reports", () => {
       expect(screen.queryByText("December 2026")).not.toBeInTheDocument();
     });
 
+    it("the totals are marked as out of date while new filters load", async () => {
+      const user = await renderReports();
+      await screen.findByText("December 2026");
+      const totals = factOf("Returned")?.closest("[aria-busy]");
+      expect(totals).toHaveAttribute("aria-busy", "false");
+      mocked(reports.fetchReport).mockImplementation(() => new Promise(() => {}));
+
+      await pick(user, "Borrower type", "Staff");
+
+      await waitFor(() => {
+        expect(totals).toHaveAttribute("aria-busy", "true");
+      });
+      expect(screen.getByText("December 2026")).toBeInTheDocument();
+    });
+
     it("tells a report with no rows from one that failed", async () => {
       mocked(reports.fetchReport).mockResolvedValue({
         ...REPORT_RUNS.circulation,

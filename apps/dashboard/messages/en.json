@@ -7187,13 +7187,20 @@
       "scan": {
         "title": "Scan copies",
         "label": "Barcode or accession number",
-        "hint": "Scan a copy, or type its number and press Enter. Every scan is saved at once.",
+        "hint": "Select the field, then scan a copy or type its number and press Enter. Scans are saved one at a time, and any that are waiting or weren't recorded are listed below.",
+        "ready": "Ready to scan",
+        "notReady": "Not ready to scan",
+        "waiting": "{count, plural, one {# scan is waiting to be saved. Keep this page open.} other {# scans are waiting to be saved. Keep this page open.}}",
         "submit": "Record",
         "failed": "The scan wasn't saved. Scan the copy again.",
         "outcomes": {
           "new": "Recorded",
-          "repeat": "Already scanned",
-          "error": "Not recorded"
+          "repeat": "Already scanned"
+        },
+        "unrecorded": {
+          "label": "Not recorded",
+          "hint": "These scans don't count yet. Scan each copy again, or dismiss it.",
+          "dismiss": "Dismiss {code}"
         },
         "recorded": "{count, plural, one {# copy recorded since you opened this page} other {# copies recorded since you opened this page}}",
         "recentLabel": "Latest copies recorded"
@@ -7234,7 +7241,14 @@
         },
         "action": "Close audit",
         "confirmTitle": "Close this stock audit?",
+        "blocked": {
+          "waiting": "{count, plural, one {# scan is waiting to be saved.} other {# scans are waiting to be saved.}} You can close the audit once none are.",
+          "unrecorded": "{count, plural, one {# scan wasn't recorded, so its copy counts as missing.} other {# scans weren't recorded, so their copies count as missing.}} Scan each one again or dismiss it before you close the audit."
+        },
         "confirmDescription": "A closed audit can't be opened again. For the missing copies:",
+        "checking": "Reading the missing copies…",
+        "checkFailed": "The missing copies couldn't be read, so the audit can't be closed yet.",
+        "outdated": "{count, plural, one {# choice was removed, because its copy is} other {# choices were removed, because their copies are}} no longer missing: {numbers}. Your other choices are kept, so there's no need to reload.",
         "counts": {
           "lost": "{count, plural, one {# copy is marked lost} other {# copies are marked lost}}",
           "withdrawn": "{count, plural, one {# copy is marked withdrawn} other {# copies are marked withdrawn}}",
@@ -7289,10 +7303,6 @@
         "class": "Class",
         "anyClass": "Any class",
         "defaultPeriod": "With no dates, the report covers the last {days, number} days, today included."
-      },
-      "memberTypes": {
-        "student": "Student",
-        "staff": "Staff"
       },
       "views": {
         "mostIssued": "Most borrowed first",

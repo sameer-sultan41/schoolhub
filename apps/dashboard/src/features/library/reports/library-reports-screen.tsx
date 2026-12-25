@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import {
   Card,
   CardContent,
+  cn,
   EmptyState,
   Skeleton,
   Tabs,
@@ -104,7 +105,12 @@ export function LibraryReportsScreen() {
     if (report.data === undefined) return loading();
     return (
       <>
-        <LibraryReportTotals report={report.data} />
+        <div
+          aria-busy={report.isFetching}
+          className={cn("transition-opacity", report.isFetching && "opacity-50")}
+        >
+          <LibraryReportTotals report={report.data} />
+        </div>
         <LibraryReportTable
           report={report.data}
           pagination={pagination}

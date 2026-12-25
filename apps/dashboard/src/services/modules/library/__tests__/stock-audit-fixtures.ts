@@ -16,6 +16,8 @@ const LIBRARIAN_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 /** The API's own sentences (`apps/api/apps/library/stock_audits/`). */
 export const UNKNOWN_CODE = "No copy has this barcode or accession number.";
 export const AUDIT_CLOSED = "This stock audit is closed. Reload to see its result.";
+export const WHOLE_SCHOOL_ONLY =
+  "Only someone with access to every campus can change a whole-school audit.";
 export const ALREADY_OPEN =
   "A stock audit of this campus and category is already open. Continue that one.";
 export const NO_LONGER_MISSING = "No longer missing: ACC-000001. Reload the audit and try again.";

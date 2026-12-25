@@ -21,7 +21,9 @@ import { DifferencesPanel } from "./differences-panel";
 import { ScanPanel } from "./scan-panel";
 import { StockAuditStatusBadge } from "./stock-audit-status-badge";
 import { useAuditDifferences } from "./use-audit-differences";
+import { useCodeField } from "./use-code-field";
 import { useMissingMarks } from "./use-missing-marks";
+import { useScanCopies } from "./use-scan-copies";
 import { useStockAuditPermissions } from "./use-stock-audit-permissions";
 
 /** One stock audit, always as the server has it, so an open one resumes where it was left. An open
@@ -34,6 +36,7 @@ export function StockAuditPage({ auditId }: { auditId: string }) {
   const query = useQuery({
     queryKey: queryKeys.detail(LIBRARY_QUERY_MODULE, STOCK_AUDITS_RESOURCE, auditId),
     queryFn: () => Services.stockAudits.fetchAudit(auditId),
+    staleTime: 0,
   });
   const { data: audit, error, isPending } = query;
 
@@ -82,6 +85,14 @@ function AuditDetail({ audit }: { audit: StockAuditRecord }) {
   const { canUpdate } = useStockAuditPermissions();
   const differences = useAuditDifferences(audit.id);
   const missingMarks = useMissingMarks();
+  const codeField = useCodeField();
+  const scans = useScanCopies({
+    auditId: audit.id,
+    onScanned: (copyId) => {
+      missingMarks.clearMarks([copyId]);
+    },
+    onRefused: codeField.returnCode,
+  });
 
   const isOpen = audit.status === "open";
   const canWork = isOpen && canUpdate;
@@ -108,13 +119,19 @@ function AuditDetail({ audit }: { audit: StockAuditRecord }) {
         </ToolbarActions>
       </Toolbar>
       {!isOpen && <AuditSummaryCard summary={audit.summary} />}
-      {canWork && <ScanPanel auditId={audit.id} onScanned={missingMarks.clearMark} />}
-      <DifferencesPanel differences={differences} marks={canWork ? missingMarks : undefined} />
+      {canWork && <ScanPanel scans={scans} codeField={codeField} />}
+      <DifferencesPanel
+        differences={differences}
+        marks={canWork ? missingMarks : undefined}
+        onMarked={codeField.focusField}
+      />
       {canWork && (
         <CloseAuditCard
           auditId={audit.id}
-          missingCount={differences.counts?.missing ?? null}
           missingMarks={missingMarks}
+          waitingCount={scans.waitingCount}
+          unrecordedCount={scans.unrecorded.length}
+          focusCodeField={codeField.focusField}
         />
       )}
     </div>

@@ -97,7 +97,15 @@ test.describe("library operations for a librarian", () => {
       ...modules({ titles: [title], copies: [copy] }),
       copyLabelsModule({ jobId, downloadUrl, requests }),
       jobsModule({
-        jobs: { [jobId]: [{ status: "succeeded", progress: 100, result: { count: 1 } }] },
+        jobs: {
+          [jobId]: [
+            {
+              status: "succeeded",
+              progress: 100,
+              result: { result_file_id: "file-labels", count: 1 },
+            },
+          ],
+        },
       }),
     );
     await page.route(downloadUrl, (route) =>
@@ -192,6 +200,10 @@ test.describe("library operations for a librarian", () => {
     await stockAuditsPage.scan("LIB-1");
     await expect(page.getByText("Recorded", { exact: true })).toBeVisible();
     await expect(stockAuditsPage.missingCopy("ACC-000001")).toHaveCount(0);
+    // Until it is dismissed, the refused scan holds the close back.
+    await expect(stockAuditsPage.button("Close audit")).toBeDisabled();
+    await stockAuditsPage.button("Dismiss NOPE").click();
+    await expect(stockAuditsPage.button("Close audit")).toBeEnabled();
     await stockAuditsPage.scan("LIB-1");
     await expect(page.getByText("Already scanned", { exact: true })).toBeVisible();
 
@@ -203,6 +215,8 @@ test.describe("library operations for a librarian", () => {
       stockAuditsPage.missingCopy("ACC-000002").getByRole("combobox"),
       "Mark lost",
     );
+    // The choice gives the focus back, so the next scan goes to the field and not to the select.
+    await expect(stockAuditsPage.codeField).toBeFocused();
     await stockAuditsPage.button("Close audit").click();
     await expect(stockAuditsPage.closeConfirm.getByText("1 copy is marked lost")).toBeVisible();
     await stockAuditsPage.closeConfirm

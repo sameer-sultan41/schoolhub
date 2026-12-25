@@ -15,11 +15,12 @@ import type { MissingMarks } from "./use-missing-marks";
 export interface DifferenceItemProps {
   copy: StockAuditCopyRecord;
   marks?: MissingMarks;
+  onMarked?: () => void;
 }
 
 /** One copy in an audit's list: what it is, where it belongs and its status now; a missing one
  * also with what closing the audit does to it. */
-export function DifferenceItem({ copy, marks }: DifferenceItemProps) {
+export function DifferenceItem({ copy, marks, onMarked }: DifferenceItemProps) {
   const t = useTranslations("library");
 
   return (
@@ -48,6 +49,7 @@ export function DifferenceItem({ copy, marks }: DifferenceItemProps) {
               id: mark,
               name: enumLabel(t, MISSING_MARK_LABEL_KEY, mark),
             }))}
+            onCloseFocus={onMarked}
           />
         )}
       </div>
