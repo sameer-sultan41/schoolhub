@@ -22974,6 +22974,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/StockRequest'
           description: ''
+        '409':
+          description: The request changed since the user opened it.
         '422':
           description: Not ready to issue, more than remains or is in stock, or a
             key already used for another issue.
@@ -49166,6 +49168,10 @@ components:
           type: string
           format: date-time
           readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
       required:
       - campus_id
       - campus_name
@@ -49180,6 +49186,7 @@ components:
       - requested_by_staff_id
       - requested_by_staff_name
       - status
+      - updated_at
     StockRequestCreate:
       type: object
       properties:
@@ -49203,12 +49210,17 @@ components:
     StockRequestIssue:
       type: object
       properties:
+        updated_at:
+          type: string
+          format: date-time
+          description: The `updated_at` of the request as the user saw it.
         items:
           type: array
           items:
             $ref: '#/components/schemas/StockRequestLine'
       required:
       - items
+      - updated_at
     StockRequestItem:
       type: object
       properties:

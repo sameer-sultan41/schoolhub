@@ -260,10 +260,16 @@ class StockTestCase(InventoryAPITestCase):
         url = f"{STOCK_REQUESTS_URL}/{row.pk}:{action}"
         return self.client.post(url, body, format="json")
 
-    def issue(self, row: StockRequest, lines, *, key: str | None = None):
-        """`POST /stock-requests/{id}:issue`."""
+    def issue(self, row: StockRequest, lines, *, key: str | None = None, seen: str | None = None):
+        """`POST /stock-requests/{id}:issue` by a user who saw ``seen``, or the row of now."""
         url = f"{STOCK_REQUESTS_URL}/{row.pk}:issue"
-        return self.send(url, {"items": self.line_bodies(lines)}, key=key)
+        body = {"updated_at": seen or self.version(row), "items": self.line_bodies(lines)}
+        return self.send(url, body, key=key)
+
+    def version(self, row: StockRequest) -> str:
+        """The stored `updated_at`, also of another school's row."""
+        with tenant_context(row.tenant_id):
+            return StockRequest.objects.get(pk=row.pk).updated_at.isoformat()
 
     def line_bodies(self, lines) -> list[dict]:
         return [{"item_id": str(item.pk), "quantity": str(quantity)} for item, quantity in lines]

@@ -43,6 +43,7 @@ from apps.inventory_assets.stock_movements.services import (
     lock_items,
     record_posting,
 )
+from apps.inventory_assets.versions import assert_version
 from apps.school_organization.models import Campus
 from apps.staff_management.models import Staff
 from core.api.exceptions import DomainRuleViolation
@@ -180,17 +181,24 @@ def cancel_request(request: StockRequest, *, actor_id: uuid.UUID) -> StockReques
 
 @transaction.atomic
 def issue_request(
-    request: StockRequest, *, lines: Sequence[Line], actor_id: uuid.UUID, request_key: str
+    request: StockRequest,
+    *,
+    lines: Sequence[Line],
+    seen: datetime.datetime,
+    actor_id: uuid.UUID,
+    request_key: str,
 ) -> list[StockMovement]:
     """Hand over some or all of a request locked by `lock_request_to_issue`.
 
-    Every line is issued or none is. Returns the movements it posted: none when
+    ``seen`` is the request's ``updated_at`` as the user saw it; a request that changed since is
+    a conflict. Every line is issued or none is. Returns the movements it posted: none when
     ``request_key`` already issued these lines, and the request is then unchanged.
     """
     # First: a movement posting now with this key on one of these items must be seen below.
     lock_items(*(line.item_id for line in lines))
     if _was_issued(request, lines, request_key=request_key):
         return []
+    assert_version(seen, request)
     _assert_issuable(request)
     requested = {line.stock_item_id: line for line in request.items.all()}
     _assert_remaining(lines, requested)
