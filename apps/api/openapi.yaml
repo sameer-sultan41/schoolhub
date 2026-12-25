@@ -10805,6 +10805,7 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/LeaveDecision'
+        required: true
       security:
       - jwtAuth: []
       responses:
@@ -10898,6 +10899,7 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/LeaveDecision'
+        required: true
       security:
       - jwtAuth: []
       responses:
@@ -32243,16 +32245,23 @@ components:
     LeaveDecision:
       type: object
       description: |-
-        Body for `:approve` / `:reject` — an optional note, nothing else.
+        Body for `:approve` / `:reject` — the step level the user saw, and an optional note.
 
         The decision is the route rather than a field, for the reason
         `CorrectionDecisionSerializer` gives: one endpoint taking `{"approve": bool}`
-        could not be permission-gated differently for the two outcomes.
+        could not be permission-gated differently for the two outcomes. `level` is the
+        request's `current_approval_level` as shown; a request that has moved on is a 409
+        (ADR-0051).
       properties:
+        level:
+          type: integer
+          minimum: 1
         note:
           type: string
           nullable: true
           maxLength: 500
+      required:
+      - level
     LeaveDetail:
       type: object
       properties:
