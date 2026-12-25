@@ -1,4 +1,5 @@
 import { ApiError } from "@schoolhub/api-client";
+import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -125,6 +126,29 @@ describe("WithdrawStudentDialog", () => {
 
     expect(mockWithdrawStudent).toHaveBeenCalledTimes(1);
     expect(mockWithdrawStudent).toHaveBeenCalledWith("s2", expect.anything(), s2Key);
+  });
+
+  it("refreshes the library too, whose membership the withdrawal suspends", async () => {
+    const invalidate = jest.spyOn(QueryClient.prototype, "invalidateQueries");
+    mockWithdrawStudent.mockResolvedValue(studentRecord({ id: "s1" }));
+    const onOpenChange = jest.fn();
+    renderWithProviders(
+      <WithdrawStudentDialog
+        open
+        onOpenChange={onOpenChange}
+        studentIds={["s1"]}
+        studentNames={["Ali"]}
+      />,
+    );
+    const user = userEvent.setup();
+    await fillReason(user);
+
+    await user.click(screen.getByRole("button", { name: /^withdraw$/i }));
+
+    await waitFor(() => {
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["library"] });
   });
 
   it("does not double-submit when the form is submitted again while the mutation is still pending", async () => {

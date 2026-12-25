@@ -19,14 +19,13 @@ export function isOpenLoan(status: BookIssueStatus): boolean {
   return OPEN_LOAN_STATUSES.includes(status);
 }
 
-/** The charge a loan can take: damage once its copy is back, the price once it is lost. Staff
- * loans are never fined, and an open one is charged only by the overdue rate. */
-export function chargeableFineType(
-  loan: Pick<BookIssueRecord, "status" | "student_id">,
-): "damage" | "lost" | undefined {
-  if (loan.student_id === null) return undefined;
-  if (loan.status === "returned") return "damage";
-  return loan.status === "lost" ? "lost" : undefined;
+/** Whether an ended loan's fine is still to `"add"` or was `"drafted"` by the server, which drafts
+ * one for a lost or damaged book and allows one of each type per loan. Staff are never fined. */
+export function endedLoanFine(
+  loan: Pick<BookIssueRecord, "status" | "student_id" | "condition_on_return">,
+): "add" | "drafted" | undefined {
+  if (loan.student_id === null || isOpenLoan(loan.status)) return undefined;
+  return loan.status === "lost" || loan.condition_on_return === "damaged" ? "drafted" : "add";
 }
 
 /** The desk form's own due date, or `undefined` for the member's usual one. */

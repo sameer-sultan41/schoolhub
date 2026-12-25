@@ -10,6 +10,7 @@ import { useConfirmAction } from "@/hooks/use-confirm-action";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { formatMoney } from "@/lib/format-decimal";
 import { Services, type StaffLibraryFineRecord } from "@/services";
+import { FINANCE_REPORTS_QUERY_MODULE } from "@/services/modules/finance-reports/finance-reports-constant";
 import { FINES_QUERY_MODULE } from "@/services/modules/fines/fines-constant";
 import { LIBRARY_QUERY_MODULE } from "@/services/shared/library";
 
@@ -26,6 +27,7 @@ export function PostFineDialog({ fine, onOpenChange }: PostFineDialogProps) {
   const locale = useLocale();
   const invalidateLibrary = useInvalidateModule(LIBRARY_QUERY_MODULE);
   const invalidateFees = useInvalidateModule(FINES_QUERY_MODULE);
+  const invalidateStatement = useInvalidateModule(FINANCE_REPORTS_QUERY_MODULE);
   const send = useAttemptKey();
 
   const { error, isPending, confirm } = useConfirmAction({
@@ -33,6 +35,7 @@ export function PostFineDialog({ fine, onOpenChange }: PostFineDialogProps) {
     onSuccess: () => {
       invalidateLibrary();
       invalidateFees();
+      invalidateStatement();
       toast.success(t("fines.post.done"));
       onOpenChange(false);
     },

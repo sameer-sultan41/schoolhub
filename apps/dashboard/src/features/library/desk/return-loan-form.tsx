@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import {
   Alert,
@@ -17,18 +17,11 @@ import {
   RadioGroupItem,
 } from "@schoolhub/ui";
 
-import {
-  LOAN_STATUS_LABEL_KEY,
-  LOAN_STATUS_VARIANT,
-} from "@/features/library/shared/circulation-labels";
 import { COPY_CONDITION_LABEL_KEY } from "@/features/library/shared/copy-labels";
-import { EnumBadge } from "@/features/library/shared/enum-badge";
-import { NameWithNumber } from "@/features/library/shared/name-with-number";
 import { useAttemptKey } from "@/features/library/shared/use-attempt-key";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { conflictMessage } from "@/lib/conflict-message";
-import { formatDate } from "@/lib/helpers";
 import { Services, type BookIssueRecord } from "@/services";
 import {
   RETURN_CONDITIONS,
@@ -44,15 +37,16 @@ import { LIBRARY_QUERY_MODULE } from "@/services/shared/library";
 export interface ReturnLoanFormProps {
   loan: BookIssueRecord;
   onReturned: (loan: BookIssueRecord) => void;
+  /** Called once a return was sent, whatever came back: the loan may have ended. */
+  onSent: () => void;
   onCancel: () => void;
 }
 
 /** The second step of a return: check the book, choose its condition and confirm. No condition is
  * chosen beforehand, so nobody records one they did not look at. */
-export function ReturnLoanForm({ loan, onReturned, onCancel }: ReturnLoanFormProps) {
+export function ReturnLoanForm({ loan, onReturned, onSent, onCancel }: ReturnLoanFormProps) {
   const t = useTranslations("library");
   const tCommon = useTranslations("common");
-  const locale = useLocale();
   const conditionLabelId = useId();
   const invalidate = useInvalidateModule(LIBRARY_QUERY_MODULE);
   const send = useAttemptKey();
@@ -70,9 +64,13 @@ export function ReturnLoanForm({ loan, onReturned, onCancel }: ReturnLoanFormPro
     form,
     mutationFn: async (values: ReturnFormValues) => {
       const condition = toReturnCondition(values.condition);
-      return send(JSON.stringify([loan.id, condition]), (key) =>
-        Services.bookIssues.returnLoan(loan.id, condition, key),
-      );
+      try {
+        return await send(JSON.stringify([loan.id, condition]), (key) =>
+          Services.bookIssues.returnLoan(loan.id, condition, key),
+        );
+      } finally {
+        onSent();
+      }
     },
     knownFields: RETURN_ERROR_FIELDS,
     onSuccess: (returned) => {
@@ -90,20 +88,6 @@ export function ReturnLoanForm({ loan, onReturned, onCancel }: ReturnLoanFormPro
   return (
     <Form {...form}>
       <form noValidate onSubmit={handleSubmit} className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <NameWithNumber name={loan.book_title} number={loan.accession_no} />
-          <EnumBadge
-            value={loan.status}
-            labels={LOAN_STATUS_LABEL_KEY}
-            variants={LOAN_STATUS_VARIANT}
-          />
-        </div>
-        <div className="text-sm">
-          <NameWithNumber name={loan.member_name} number={loan.member_no} />
-          <p className="text-muted-foreground">
-            {t("desk.return.due", { due: formatDate(loan.due_on, locale) })}
-          </p>
-        </div>
         {formError && <Alert variant="destructive">{formError}</Alert>}
         <FormField
           control={form.control}

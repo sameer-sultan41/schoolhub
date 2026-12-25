@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormSelectField } from "@/components/form-select-field";
+import { FormStudentField } from "@/components/form-student-field";
 import { FormTextField } from "@/components/form-text-field";
 import { MEMBER_TYPE_LABEL_KEY } from "@/features/library/shared/circulation-labels";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
@@ -27,7 +28,7 @@ import {
   type MemberFormValues,
 } from "@/services/modules/library/members/members.schema";
 import { LIBRARY_QUERY_MODULE } from "@/services/shared/library";
-import { MemberStaffField, MemberStudentField } from "./member-person-field";
+import { MemberStaffField } from "./member-staff-field";
 
 /** Opens a membership for a student or a staff member. The API gives the member number. Mounted by
  * the caller only while open, so every open is a fresh form. */
@@ -88,7 +89,7 @@ export function MemberFormDialog({ onOpenChange }: { onOpenChange: (open: boolea
         }}
       />
       {memberType === "student" ? (
-        <MemberStudentField form={form} />
+        <FormStudentField form={form} name="student_id" label={t("members.type.student")} />
       ) : (
         <MemberStaffField form={form} />
       )}

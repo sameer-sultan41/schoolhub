@@ -15,8 +15,18 @@ import {
   MEMBER_ID,
   memberRecord,
   serverError,
+  STUDENT_ID,
 } from "@/services/modules/library/__tests__/library-fixtures";
-import { lastArg, mocked, numberedPage, pick, urlParam } from "@/test-fixtures/list-screen";
+import { studentRecord } from "@/test-fixtures/communication";
+import {
+  cursorPage,
+  lastArg,
+  mocked,
+  numberedPage,
+  pick,
+  urlParam,
+} from "@/test-fixtures/list-screen";
+import { USER_LOADED } from "@/test-fixtures/user-loaded";
 import { setUrl } from "@/test-utils";
 
 import { MembersSection } from "../members-section";
@@ -89,6 +99,29 @@ describe("library members", () => {
     });
   });
 
+  it("adds a student member with the limit typed for them", async () => {
+    mocked(Services.students.fetchStudentsPage).mockResolvedValue(
+      cursorPage([studentRecord({ id: STUDENT_ID })]),
+    );
+    mocked(members.createMember).mockResolvedValue(memberRecord());
+    const user = renderSection(<MembersSection />);
+    await user.click(await screen.findByRole("button", { name: "Add member" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add member" });
+
+    await user.click(within(dialog).getByRole("button", { name: "Choose a student" }));
+    await user.click(await screen.findByRole("button", { name: /ADM-1042/ }));
+    await fill(user, dialog, "Books allowed at once", "5");
+    await save(user, dialog);
+
+    await waitFor(() => {
+      expect(members.createMember).toHaveBeenCalledWith({
+        member_type: "student",
+        student_id: STUDENT_ID,
+        max_books: 5,
+      });
+    });
+  });
+
   it("asks who the member is before sending anything", async () => {
     const user = renderSection(<MembersSection />);
     await user.click(await screen.findByRole("button", { name: "Add member" }));
@@ -97,6 +130,9 @@ describe("library members", () => {
     await save(user, dialog);
 
     expect(await within(dialog).findByText("This field is required.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("group", { name: "Student" })).toHaveAccessibleDescription(
+      "This field is required.",
+    );
     expect(members.createMember).not.toHaveBeenCalled();
   });
 
@@ -170,6 +206,18 @@ describe("library members", () => {
       "href",
       `/library/fines?member=${MEMBER_ID}`,
     );
+  });
+
+  it.each([
+    ["library.issue.view", "Loans of Ayesha Khan", "Fines of Ayesha Khan"],
+    ["library.fine.view", "Fines of Ayesha Khan", "Loans of Ayesha Khan"],
+  ] as const)("without %s hides only its link", async (missing, hidden, shown) => {
+    asUser(...LIBRARIAN_KEYS.filter((key) => key !== missing));
+    renderSection(<MembersSection />);
+
+    await screen.findByText(USER_LOADED);
+    expect(await screen.findByRole("link", { name: shown })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: hidden })).not.toBeInTheDocument();
   });
 
   it("without the create and update keys offers neither", async () => {

@@ -12,12 +12,18 @@ import { EnumBadge } from "@/features/library/shared/enum-badge";
 import { NameWithNumber } from "@/features/library/shared/name-with-number";
 import { formatDate } from "@/lib/helpers";
 import type { BookIssueRecord, LibraryMemberRecord } from "@/services";
+import { DeskFound } from "./desk-found";
 import { DeskResult } from "./desk-result";
 import { IssueCopyForm } from "./issue-copy-form";
 import { MemberScanForm } from "./member-scan-form";
 
+export interface IssueCardProps {
+  /** How many returns were sent from the card beside this one. */
+  returnsSent: number;
+}
+
 /** Issue: scan the member once, then each of their books. The member stays until "Next member". */
-export function IssueCard() {
+export function IssueCard({ returnsSent }: IssueCardProps) {
   const t = useTranslations("library");
   const locale = useLocale();
   const [member, setMember] = useState<LibraryMemberRecord | null>(null);
@@ -31,30 +37,35 @@ export function IssueCard() {
         </CardHeading>
       </CardHeader>
       <CardContent className="space-y-4">
-        {member === null ? (
-          <MemberScanForm onFound={setMember} />
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <NameWithNumber name={member.member_name} number={member.member_no} />
-              {member.status && (
-                <EnumBadge
-                  value={member.status}
-                  labels={MEMBER_STATUS_LABEL_KEY}
-                  variants={MEMBER_STATUS_VARIANT}
-                />
-              )}
-            </div>
+        <div>
+          <DeskFound>
+            {member && (
+              <div className="flex flex-wrap items-center gap-2.5">
+                <NameWithNumber name={member.member_name} number={member.member_no} />
+                {member.status && (
+                  <EnumBadge
+                    value={member.status}
+                    labels={MEMBER_STATUS_LABEL_KEY}
+                    variants={MEMBER_STATUS_VARIANT}
+                  />
+                )}
+              </div>
+            )}
+          </DeskFound>
+          {member === null ? (
+            <MemberScanForm onFound={setMember} />
+          ) : (
             <IssueCopyForm
               member={member}
+              returnsSent={returnsSent}
               onIssued={setLastLoan}
               onNextMember={() => {
                 setMember(null);
                 setLastLoan(null);
               }}
             />
-          </>
-        )}
+          )}
+        </div>
         <DeskResult title={lastLoan?.book_title}>
           {lastLoan &&
             t("desk.issue.done", {

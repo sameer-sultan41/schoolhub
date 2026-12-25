@@ -27,13 +27,15 @@ import { useScanForm } from "./use-scan-form";
 
 export interface IssueCopyFormProps {
   member: LibraryMemberRecord;
+  /** Part of each attempt: a copy issued again after a return is a new loan, not a retry. */
+  returnsSent: number;
   onIssued: (loan: BookIssueRecord) => void;
   onNextMember: () => void;
 }
 
 /** Each scan of a copy issues it to the member. A due date set here stays for the member's next
  * books. The API decides whether the member may borrow; its refusal shows beside the box. */
-export function IssueCopyForm({ member, onIssued, onNextMember }: IssueCopyFormProps) {
+export function IssueCopyForm({ member, returnsSent, onIssued, onNextMember }: IssueCopyFormProps) {
   const t = useTranslations("library");
   const invalidate = useInvalidateModule(LIBRARY_QUERY_MODULE);
   const send = useAttemptKey();
@@ -57,7 +59,7 @@ export function IssueCopyForm({ member, onIssued, onNextMember }: IssueCopyFormP
     run: async (values: IssueCopyFormValues) => {
       const copy = await findScannedCopy(values.code, t("desk.noCopy"));
       const input = { memberId: member.id, override: toDueDateOverride(values) };
-      return send(JSON.stringify([copy.id, input]), (key) =>
+      return send(JSON.stringify([copy.id, input, returnsSent]), (key) =>
         Services.bookIssues.issueCopy(copy.id, input, key),
       );
     },

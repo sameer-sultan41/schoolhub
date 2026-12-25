@@ -35,18 +35,19 @@ import {
 } from "@schoolhub/ui";
 import { LogOut, X } from "lucide-react";
 
-import { refusalReason } from "@/features/website/shared/reason-message";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useIsDesktopShell } from "@/hooks/use-is-desktop-shell";
 import { foldUnknownFieldErrors, resolveErrorMessage } from "@/lib/error-message";
 import { hasPermission } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-client";
+import { refusalReason } from "@/lib/refusal-reason";
 import { Services } from "@/services";
 import { CLEARANCE_BLOCKED_REASON } from "@/services/modules/students/students-constant";
 import {
   withdrawFormSchema,
   type WithdrawFormValues,
 } from "@/services/modules/students/students.schema";
+import { LIBRARY_QUERY_MODULE } from "@/services/shared/library";
 
 export interface WithdrawStudentDialogProps {
   open: boolean;
@@ -195,6 +196,8 @@ export function WithdrawStudentDialog({
         // ["dashboard", ...] prefix — see exit-staff-dialog.tsx's own mutation for the
         // same split.
         void queryClient.invalidateQueries({ queryKey: queryKeys.module("dashboard") });
+        // A withdrawal also suspends the student's library membership.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.module(LIBRARY_QUERY_MODULE) });
       }
       setResult({ succeeded, failed });
       // Narrow to only the ids that still need attention — a retry re-submits just

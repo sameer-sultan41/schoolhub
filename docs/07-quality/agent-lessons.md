@@ -624,6 +624,7 @@
 
 - **Mistake.** Platform-admin PR D's export panel (`tenant-export-panel.tsx`) kept one key for the dialog's life. `:export` runs under `run_idempotent`, which replays a key's first 202, so after the job failed, "Export first" got the failed job back and the operator was stuck until they reopened Delete (review, Important 1).
 - **Check.** For any `Idempotency-Key` held across clicks, ask what the server replays for it. Mint a new key once the attempt it covered has ended, in success or in a failed job, and pin it with a test that the retry's key differs.
+- **Again.** The library desk kept an unanswered issue's key through the return of that same copy, so issuing it again replayed the first "Issued" with no open loan (PR #262, review). Another action on the page can end the attempt too: drop the key there as well.
 
 ### L82. A redirect target is safe only if the value you return resolves to your own origin
 
@@ -950,6 +951,11 @@
 
 - **Mistake.** The catalogue import looked for a title by name, authors and edition and created it when absent. No unique index covers those columns, so two imports running at once each found nothing and created the title twice (library PR D, review of the import task).
 - **Check.** For every "look it up, else create it", name the unique index that refuses the second insert. If there is none, lock a row both callers share before the lookup, as `import_title_row` does with the school's `tenants` row, and add a two-connection test in the module's `test_concurrency.py`.
+
+### L190. Offer a row action only in the states where the server can accept it
+
+- **Mistake.** The loans list offered "Add fine" on every ended student loan. Marking a book lost, or returning it damaged, already drafts that fine, and a loan holds one per type, so the button always ended in a 409 (PR #262, review).
+- **Check.** For each row action, read the service it calls and list the states it refuses. Hide or disable the action in each one the row's data can show, and test one refused state per action.
 
 ## 4. Adding a lesson
 

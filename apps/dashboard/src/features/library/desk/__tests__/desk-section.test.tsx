@@ -45,6 +45,12 @@ const COPY_LABEL = "Copy barcode or accession number";
 const NOT_AVAILABLE = "This copy is lost, not available.";
 const SUSPENDED = "This membership is suspended.";
 
+const RETURNED = {
+  status: "returned",
+  returned_on: "2026-12-20",
+  condition_on_return: "fair",
+} as const;
+
 /** The desk's two halves by their titles: both have a copy box. */
 function half(title: "Issue" | "Return") {
   const card = screen.getByText(title, { selector: "[data-slot=card-title]" });
@@ -191,6 +197,41 @@ describe("lending desk: issue", () => {
     expect(third).not.toBe(first);
   });
 
+  it.each([
+    ["went through", () => mocked(loans.returnLoan).mockResolvedValue(loanRecord(RETURNED))],
+    ["got no answer", () => mocked(loans.returnLoan).mockRejectedValue(networkError())],
+  ])("a copy issued again after its return %s takes a new key", async (_case, stubReturn) => {
+    stubReturn();
+    mocked(loans.issueCopy).mockRejectedValueOnce(networkError());
+    const user = await scanMember();
+    await user.type(issueCopyBox(), "ACC-000001{Enter}");
+    await half("Issue").findByText(/could not reach the server/);
+
+    await user.type(returnCopyBox(), "ACC-000001{Enter}");
+    await user.click(await half("Return").findByRole("radio", { name: "Good" }));
+    await user.click(half("Return").getByRole("button", { name: "Return book" }));
+    await half("Return").findByText(/^Returned ACC-000001|could not reach the server/);
+    await user.click(half("Issue").getByRole("button", { name: "Issue" }));
+    await screen.findByText(/^Issued ACC-000001/);
+
+    const [first, second] = issueCalls();
+    expect(second?.slice(0, 2)).toEqual(first?.slice(0, 2));
+    expect(second?.[2]).not.toBe(first?.[2]);
+  });
+
+  it("reads out the member it found, with their status", async () => {
+    const user = renderSection(<DeskSection />);
+    const memberBox = await screen.findByLabelText("Member number");
+    const [region] = half("Issue").getAllByRole("status");
+    expect(region).toBeEmptyDOMElement();
+
+    await user.type(memberBox, "MEM-000001{Enter}");
+
+    await waitFor(() => {
+      expect(region).toHaveTextContent(/Ayesha Khan.*MEM-000001.*Active/);
+    });
+  });
+
   it("an unknown member or copy is said to be unknown, and nothing is issued", async () => {
     mocked(Services.libraryMembers.findMemberByNumber).mockResolvedValueOnce(null);
     mocked(Services.bookCopies.findCopyByCode).mockResolvedValue(null);
@@ -258,9 +299,7 @@ describe("lending desk: return", () => {
     setUrl("/library/desk");
     asUser(...LIBRARIAN_KEYS);
     stubCirculationReads();
-    mocked(loans.returnLoan).mockResolvedValue(
-      loanRecord({ status: "returned", returned_on: "2026-12-20", condition_on_return: "fair" }),
-    );
+    mocked(loans.returnLoan).mockResolvedValue(loanRecord(RETURNED));
   });
 
   it("asks for the condition, choosing none itself, then returns and readies the next scan", async () => {
@@ -280,6 +319,19 @@ describe("lending desk: return", () => {
     expect(loans.returnLoan).toHaveBeenCalledWith(LOAN_ID, "fair", expect.any(String));
     await waitFor(() => {
       expect(returnCopyBox()).toHaveFocus();
+    });
+  });
+
+  it("reads out the loan it found", async () => {
+    const user = renderSection(<DeskSection />);
+    await screen.findByLabelText("Member number");
+    const [region] = half("Return").getAllByRole("status");
+    expect(region).toBeEmptyDOMElement();
+
+    await user.type(returnCopyBox(), "ACC-000001{Enter}");
+
+    await waitFor(() => {
+      expect(region).toHaveTextContent(/Pride and Prejudice.*ACC-000001.*Ayesha Khan/);
     });
   });
 
@@ -343,6 +395,25 @@ describe("lending desk: who may do what", () => {
 
     expect(await screen.findByText("The desk is not open to you")).toBeInTheDocument();
     expect(screen.queryByLabelText("Member number")).not.toBeInTheDocument();
+  });
+
+  it("says it is checking until the viewer has loaded", async () => {
+    mocked(Services.auth.fetchCurrentUser).mockReturnValue(new Promise(() => undefined));
+    renderSection(<DeskSection />);
+
+    expect(await screen.findByText("Checking your permissions…")).toBeInTheDocument();
+    expect(screen.queryByText("The desk is not open to you")).not.toBeInTheDocument();
+  });
+
+  it("says when the viewer could not be loaded, and opens after a retry", async () => {
+    mocked(Services.auth.fetchCurrentUser).mockRejectedValueOnce(networkError());
+    const user = renderSection(<DeskSection />);
+    expect(await screen.findByText(/^Your permissions couldn't be loaded/)).toBeInTheDocument();
+
+    asUser(...LIBRARIAN_KEYS);
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByLabelText("Member number")).toBeInTheDocument();
   });
 
   it("issues on a phone too", async () => {

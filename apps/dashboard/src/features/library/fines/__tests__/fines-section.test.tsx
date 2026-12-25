@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 
 import {
@@ -125,6 +126,24 @@ describe("library fines", () => {
     const [first, second] = mocked(fines.postFine).mock.calls;
     expect(first?.[0]).toBe(FINE_ID);
     expect(second).toEqual(first);
+  });
+
+  it("a posted fine refreshes the fees fines and the student's statement", async () => {
+    const invalidate = jest.spyOn(QueryClient.prototype, "invalidateQueries");
+    mocked(fines.postFine).mockResolvedValue(fineRecord({ status: "posted" }));
+    const user = renderSection(<FinesSection />);
+    await user.click(await screen.findByRole("button", { name: POST }));
+
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Post" }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+    for (const queryModule of ["library", "fines", "finance-reports"]) {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: [queryModule] });
+    }
   });
 
   it("an overdue fine can't be changed or posted while its book is out, and says why", async () => {

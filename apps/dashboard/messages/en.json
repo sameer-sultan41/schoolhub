@@ -7003,7 +7003,6 @@
       "assess": {
         "title": "Add a fine for {title}",
         "damage": "{name} returned this copy. Charge them for the damage.",
-        "lost": "{name} lost this copy. Charge them for it.",
         "submit": "Add fine"
       },
       "edit": {
