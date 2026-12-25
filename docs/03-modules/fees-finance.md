@@ -216,6 +216,7 @@ flowchart TD
 - A payment *taken* (at the counter, or a new online checkout) ≤ the invoice's **available balance**, i.e. the balance due less any online checkout still pending (unless advance-payment feature enabled); money already received (a gateway confirmation, a settled voucher, a booked gateway issue) posts and raises an `overpaid` issue when it overpays ([ADR-0034](../decisions/0034-online-fee-payments.md)). Refund amount ≤ refundable paid amount of the referenced payment.
 - A settlement-file row can post at most once, keyed on `(provider, consumer_number, transaction_reference)`; a voucher past its due date is void and must be re-issued, never edited (mirrors BR-03's append-only money rule).
 - Discounts/scholarships cannot reduce a line below zero; percent values 0–100.
+- A fine is a positive amount on a fee head in the `fine` category. Only a pending fine raised by hand can be edited; a billed or waived fine, or one another module raised, answers 409. A source record in another module has at most one fine.
 - Ledger postings must balance (Σ debit = Σ credit per transaction); posting to archived accounts rejected; entries are append-only.
 - Payroll: one payslip per staff per run; run periods cannot overlap for the same campus scope; structures must have exactly one active version per staff member at a time.
 - Cross-tenant references re-validated per [`multi-tenancy.md`](../02-architecture/multi-tenancy.md) §3; money mutations require an `Idempotency-Key`.
@@ -303,7 +304,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md):
 - ⚿ `POST /api/v1/payments:record` · `GET /api/v1/payments?invoice=&method=` (each row carries its `receipt` id, null until issued) · `GET /api/v1/receipts?student=&payment=` · `GET /api/v1/receipts/{id}/download?format=pdf|thermal`
 - `POST /api/v1/fee-invoices/{id}/vouchers` — generate a voucher; `GET /api/v1/vouchers/{id}/download?format=pdf|thermal`; ⚿ `POST /api/v1/voucher-collection-imports` — upload a provider settlement file (`multipart/form-data`: `file` + `provider`; 202 + job; matched/exception counts on completion)
 - ⚿ `POST /api/v1/refunds` · `POST /api/v1/refunds/{id}:approve` · `POST /api/v1/refunds/{id}:reject` · ⚿ `POST /api/v1/refunds/{id}:process`
-- `GET/POST /api/v1/discounts` · `GET/POST /api/v1/scholarships` · `GET/POST /api/v1/fines` · `POST /api/v1/fines/{id}:waive`
+- `GET/POST /api/v1/discounts` · `GET/POST /api/v1/scholarships` · `GET/POST /api/v1/fines` · `PATCH /api/v1/fines/{id}` (pending, hand-raised fines only, else 409; `source_module` and `source_reference` are read-only) · `POST /api/v1/fines/{id}:waive`
 - `GET /api/v1/students/{id}/ledger` — student ledger statement: the lines (`date`, `kind` invoice, payment or refund, `reference`, `description`, `debit`, `credit` and the running `balance`) and `meta.closing_balance`, the server's last balance; a student in another school or outside the caller's record scope is a 404, never an empty statement
 - `GET /api/v1/reports/finance-summary?kind=&date_from=&date_to=&student=&group_by=&campus_id=&academic_session_id=&class_id=` — §13's eight reports as typed rows (one serializer per `kind`, a `oneOf` discriminated by `kind` in the contract, ADR-0022); `POST` the same parameters with `format=csv|xlsx|pdf` for a `202` + job (`fees.report.export`)
 - `GET/POST /api/v1/ledger-accounts` · `GET /api/v1/ledger-entries?account=&date__gte=`
@@ -329,7 +330,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md):
 | staff-management    | inbound   | `staff`, `designations` for payroll                                                   |
 | hr-leave            | inbound   | approved leave / LOP days → payroll deductions                                        |
 | admissions          | inbound   | application-fee invoices raised on submission                                         |
-| library / transport | inbound   | fines and transport fees as invoice lines                                             |
+| library / transport | inbound   | fines (`services.raise_fine`) and transport fees as invoice lines                     |
 | parent-portal       | outbound  | fee visibility and online payment for guardians                                       |
 | communication       | outbound  | reminder/receipt/payslip notifications                                                |
 | reporting-analytics | outbound  | financial KPIs for dashboards                                                         |
@@ -382,7 +383,7 @@ portal Pay button and the staff gateway and issues screens.
 | Entities (PR B)            | `fee_invoices`, `fee_invoice_lines`, `discounts`, `scholarships`, `fines` — 10 of §15's 22 tables now built                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Invoicing                  | `POST /fee-invoices:generate` (202 + job, `Idempotency-Key`), ad-hoc invoices, `:cancel` with a required reason, gapless numbering via `core.tenancy.sequences`, proration on mid-term enrollment, and a duplicate guard that makes a re-run skip rather than double-bill                                                                                                                                                                                                                                                                                                                                                                                |
 | Grants                     | Discounts scoped to a session and optionally one head, scholarships with their five-state lifecycle, both attributable to a granter by CHECK; `:revoke` is forward-looking. The scholarship lifecycle is one table, `SCHOLARSHIP_TRANSITIONS` (`models.py`): applied → approved or revoked, approved → active or revoked, active → ended or revoked, and ended and revoked are final. A PATCH naming any other move is a 422 under `status` (`services.assert_scholarship_transition`); a PATCH that repeats the current status is not a move. Ending or revoking still needs `notes` (400). Each row carries a read-only `student_name`, as invoices do |
-| Fines                      | Raised by hand or by a source module (idempotent on `(source_module, source_reference)`), folded onto the next invoice, `:waive` behind `fees.fine.waive` with actor and reason by CHECK                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Fines                      | Raised by hand or by a source module through `services.raise_fine` (idempotent on `(source_module, source_reference)`), folded onto the next invoice, `:waive` behind `fees.fine.waive` with actor and reason by CHECK                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Notifications              | §12's `fees.invoice-issued`, `fees.due-reminder` and `fees.overdue`, one `notify()` per trigger with the whole recipient list, plus the nightly `send-fee-reminders` sweep                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Entities (PR C)            | `payments`, `receipts`, `refunds`, `fee_vouchers`, `voucher_collection_imports` and `voucher_settlement_rows` — 16 of §15's 22 tables now built, plus one addition explained below                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Collection                 | ⚿ `POST /payments:record` — the invoice locked `FOR UPDATE`, balance checked, gapless receipt allocated, ledger posted and the five money columns recomputed, all in one transaction                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -571,6 +572,31 @@ attendance's review found.
 quietly forgive a library charge. And a part-paid invoice cannot be cancelled at
 all: money already received cannot be un-received, so §7.3's refund workflow is
 the route, and cancelling would leave the payment pointing at a void charge.
+
+**Another module charges a student through three services.** It may not import
+finance models ([ADR-0045](../decisions/0045-library-fines-and-clearance.md)), so
+`services.raise_fine`, `services.with_fine_state` and
+`services.open_fine_invoices` are the whole interface.
+`raise_fine` posts a pending fine for one source record. Calling it again returns
+the same fine whatever its status, so a waived fine stays waived. Calling it with
+a different student, fee head or amount is a 409. The fine type must be a
+`FineKind`, and `source_module` must be 1 to 30 characters; anything else is a
+422. It does not check `module.fees_finance`; `fine_fee_heads` returns no heads
+when that is off.
+
+**Whether a fine is paid is computed, never stored.** `with_fine_state` adds
+`finance_state` to the caller's queryset in the same query: `pending` and
+`waived` come from the fine; a billed fine is `paid` when the invoice carrying it
+is `paid`, and `invoiced` otherwise. A part-paid invoice therefore leaves its
+fines `invoiced`, a refund returns them from `paid` to `invoiced`, and cancelling
+the invoice returns them to `pending`. The value is null when there is no fine.
+`open_fine_invoices` gives the number and balance of the unsettled invoice that
+carries each fine, so another module can say what must be paid.
+
+**Billing locks the pending fines it reads.** A waiver or an edit made during a
+run waits for the run, and is then refused only if the run billed that fine. A
+run that starts during a waiver waits for it and leaves the fine out. Without
+the lock, a run could bill the old amount or overwrite the waiver.
 
 **`due_day` is capped at 28.** Day 29-31 is not a rule February can honour. The
 generator clamps to the month's last day, and the constraint keeps that clamp a

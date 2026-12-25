@@ -234,10 +234,29 @@ export function copyMappedFields<T extends object>(
   }
 }
 
+/** Whether `value` is a whole number (digits only, no sign or decimals) from `min` to `max`. */
+export function isWholeNumberInRange(value: string, min: number, max: number): boolean {
+  const trimmed = value.trim();
+  if (!Regex.NON_NEGATIVE_INTEGER.test(trimmed)) return false;
+  const number = Number(trimmed);
+  return number >= min && number <= max;
+}
+
 /** A `PATCH` body: `input`'s fields minus the `undefined` ones (`null` stays, to clear a column). */
 export function withoutUndefined(input: object): Record<string, unknown> {
   const entries: [string, unknown][] = Object.entries(input);
   return Object.fromEntries(entries.filter(([, value]) => value !== undefined));
+}
+
+/** An edit's `PATCH` body: the fields of `next` whose value differs from the one in `before`, so
+ * the save can't undo someone else's change to another field. Build both the same way, as the API
+ * takes them. Values are compared with `===`: not for arrays or objects. */
+export function changedFields<T extends object>(next: T, before: T): Partial<T> {
+  const changes: Partial<T> = {};
+  for (const field of Object.keys(next) as (keyof T)[]) {
+    if (next[field] !== before[field]) changes[field] = next[field];
+  }
+  return changes;
 }
 
 /**
