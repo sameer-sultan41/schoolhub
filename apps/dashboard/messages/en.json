@@ -8106,7 +8106,7 @@
         "beforeOrdered": "This is before the order was placed.",
         "quantityInvalid": "Enter a quantity of 0 or more, with up to 2 decimals.",
         "assetQuantityInvalid": "Enter a whole number.",
-        "overRemaining": "This is more than is still to come.",
+        "overRemaining": "Only {quantity} still to come.",
         "nothingReceived": "Enter a quantity on at least one line.",
         "tooManyAssets": "One receipt registers at most {max} assets. Receive the rest in another receipt.",
         "submit": "Receive",

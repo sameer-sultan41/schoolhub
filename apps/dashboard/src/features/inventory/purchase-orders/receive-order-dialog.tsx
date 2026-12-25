@@ -68,13 +68,19 @@ export function ReceiveOrderDialog({ order, outcome, onOpenChange }: ReceiveOrde
           beforeOrdered: t("purchaseOrders.receive.beforeOrdered"),
           quantityInvalid: t("purchaseOrders.receive.quantityInvalid"),
           assetQuantityInvalid: t("purchaseOrders.receive.assetQuantityInvalid"),
-          overRemaining: t("purchaseOrders.receive.overRemaining"),
+          overRemaining: ({ line_id, remaining }) => {
+            const unit = order.lines.find((line) => line.id === line_id)?.unit;
+            const quantity = formatDecimal(locale, remaining);
+            return t("purchaseOrders.receive.overRemaining", {
+              quantity: unit ? `${quantity} ${unit}` : quantity,
+            });
+          },
           nothingReceived: t("purchaseOrders.receive.nothingReceived"),
           tooManyAssets: t("purchaseOrders.receive.tooManyAssets", { max: RECEIPT_ASSETS_MAX }),
         },
         { today, orderDate: order.order_date },
       ),
-    [t, today, order.order_date],
+    [t, locale, today, order.order_date, order.lines],
   );
   const form = useForm<ReceiveFormValues>({
     resolver: zodResolver(schema),

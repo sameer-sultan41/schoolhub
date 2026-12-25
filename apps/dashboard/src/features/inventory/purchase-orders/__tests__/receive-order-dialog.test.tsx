@@ -142,7 +142,7 @@ describe("receiving goods", () => {
     await user.type(field("Dell Latitude"), "1.5");
     await user.click(receive());
 
-    expect(await screen.findByText("This is more than is still to come.")).toBeInTheDocument();
+    expect(await screen.findByText("Only 2 ream still to come.")).toBeInTheDocument();
     expect(screen.getByText("Enter a whole number.")).toBeInTheDocument();
     expect(orders.receivePurchaseOrder).not.toHaveBeenCalled();
   });
