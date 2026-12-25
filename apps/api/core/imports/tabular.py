@@ -73,16 +73,24 @@ def _parse_csv(data: bytes) -> tuple[list[str] | None, list[dict[str, str]]]:
         raise ImportFileError(
             'The file is not UTF-8 text. In Excel, save it as "CSV UTF-8" or as .xlsx.'
         ) from exc
-    reader = csv.DictReader(io.StringIO(text))
-    if reader.fieldnames is None:
-        return None, []
-    reader.fieldnames = [name.strip() for name in reader.fieldnames]
+    # newline="" is what the csv docs ask for; it also reads CR-only files ("CSV (Macintosh)").
+    reader = csv.DictReader(io.StringIO(text, newline=""))
     rows: list[dict[str, str]] = []
-    for row in reader:
-        entry = {k: (v or "") for k, v in row.items() if k is not None}
-        # DictReader skips a fully blank line; line_num still counts it.
-        entry[ROW_NUMBER_KEY] = str(reader.line_num)
-        rows.append(entry)
+    try:
+        if reader.fieldnames is None:
+            return None, []
+        reader.fieldnames = [name.strip() for name in reader.fieldnames]
+        for row in reader:
+            entry = {k: (v or "") for k, v in row.items() if k is not None}
+            # DictReader skips a fully blank line; line_num still counts it.
+            entry[ROW_NUMBER_KEY] = str(reader.line_num)
+            rows.append(entry)
+    except csv.Error as exc:
+        # In practice a cell over csv.field_size_limit(), often from an unclosed quote.
+        raise ImportFileError(
+            "The file could not be read as CSV: a cell is too long, or a quotation mark is not "
+            'closed. Correct it, or save the file as "CSV UTF-8" or as .xlsx.'
+        ) from exc
     return list(reader.fieldnames), rows
 
 

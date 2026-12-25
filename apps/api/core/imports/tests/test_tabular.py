@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import datetime
 import io
 
@@ -34,6 +35,25 @@ class ParseCsvTests(SimpleTestCase):
     def test_non_utf8_csv_raises_a_readable_error(self) -> None:
         with self.assertRaisesMessage(ImportFileError, "CSV UTF-8"):
             parse_rows(filename="s.csv", data="first_name\nZoë\n".encode("cp1252"))
+
+    def test_every_line_ending_is_read_alike(self) -> None:
+        for ending in ("\n", "\r\n", "\r"):
+            with self.subTest(ending=ending):
+                text = ending.join(["first_name,last_name", "Amina,Khan", "Bilal,Raza", ""])
+                rows = parse_rows(filename="s.csv", data=text.encode())
+                self.assertEqual(
+                    [(r["first_name"], r["last_name"], r[ROW_NUMBER_KEY]) for r in rows],
+                    [("Amina", "Khan", "2"), ("Bilal", "Raza", "3")],
+                )
+
+    def test_a_cell_too_long_for_csv_raises_a_readable_error(self) -> None:
+        long_cell = "x" * (csv.field_size_limit() + 1)
+        for text in (f"first_name\n{long_cell}\n", f"{long_cell}\nAmina\n"):
+            with (
+                self.subTest(start=text[:12]),
+                self.assertRaisesMessage(ImportFileError, "could not be read as CSV"),
+            ):
+                parse_rows(filename="s.csv", data=text.encode())
 
     def test_header_names_are_whitespace_stripped(self) -> None:
         rows = parse_rows(filename="s.csv", data=b" first_name ,last_name\nAmina,Khan\n")
