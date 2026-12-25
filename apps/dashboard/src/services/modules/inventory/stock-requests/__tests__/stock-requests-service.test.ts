@@ -55,7 +55,9 @@ describe("stock-requests-service", () => {
 
     await fetchRequestPage({ campusId: OTHER_ID });
 
-    expect(mockGet).toHaveBeenCalledWith("/stock-requests", { query: { campus_id: OTHER_ID } });
+    expect(mockGet).toHaveBeenCalledWith("/stock-requests", {
+      query: { campus_id: OTHER_ID, page_size: 25 },
+    });
   });
 
   it("searches one campus's catalog", async () => {
@@ -64,7 +66,7 @@ describe("stock-requests-service", () => {
     await fetchCatalogPage({ search: "chalk", campusId: OTHER_ID, ordering: "name" });
 
     expect(mockGet).toHaveBeenCalledWith("/stock-catalog", {
-      query: { search: "chalk", campus_id: OTHER_ID, ordering: "name" },
+      query: { search: "chalk", campus_id: OTHER_ID, ordering: "name", page_size: 25 },
     });
   });
 

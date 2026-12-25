@@ -40,7 +40,7 @@ describe("stock-audits-service", () => {
     await fetchAuditPage({ status: "counting", campusId: OTHER_ID });
 
     expect(mockGet).toHaveBeenCalledWith("/stock-audits", {
-      query: { status: "counting", campus_id: OTHER_ID },
+      query: { status: "counting", campus_id: OTHER_ID, page_size: 25 },
     });
   });
 

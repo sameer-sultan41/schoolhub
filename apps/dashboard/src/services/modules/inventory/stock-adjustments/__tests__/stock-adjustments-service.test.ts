@@ -39,7 +39,7 @@ describe("stock-adjustments-service", () => {
     await fetchAdjustmentPage({ stockItemId: OTHER_ID, status: "pending", kind: "write_off" });
 
     expect(mockGet).toHaveBeenCalledWith("/stock-adjustments", {
-      query: { stock_item_id: OTHER_ID, status: "pending", kind: "write_off" },
+      query: { stock_item_id: OTHER_ID, status: "pending", kind: "write_off", page_size: 25 },
     });
   });
 
