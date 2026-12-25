@@ -29,6 +29,7 @@ const mockFetchCurrentUser = Services.auth.fetchCurrentUser as jest.MockedFuncti
 const INVOICE_VIEW: PermissionKey = "fees.invoice.view";
 const DISCOUNT_VIEW: PermissionKey = "fees.discount.view";
 const FINE_VIEW: PermissionKey = "fees.fine.view";
+const CHARGE_VIEW: PermissionKey = "fees.charge.view";
 const STRUCTURE_VIEW: PermissionKey = "fees.fee-structure.view";
 const EXPENSE_VIEW: PermissionKey = "fees.expense.view";
 const LEDGER_VIEW: PermissionKey = "fees.ledger.view";
@@ -41,12 +42,13 @@ describe("fees sections", () => {
     mockReplace.mockReset();
   });
 
-  it("lists Invoices, Counter, Payments, Grants, Structures, Expenses, Ledger then Reports, each on its own view key (Grants on either of two)", () => {
+  it("lists Invoices, Counter, Payments, Grants, Student charges, Structures, Expenses, Ledger then Reports, each on its own view key (Grants on either of two)", () => {
     expect(FEES_SECTIONS.map((section) => [section.href, section.permission])).toEqual([
       ["/fees/invoices", INVOICE_VIEW],
       ["/fees/counter", PAYMENT_COLLECT],
       ["/fees/payments", PAYMENT_VIEW],
       ["/fees/grants", [DISCOUNT_VIEW, FINE_VIEW]],
+      ["/fees/charges", CHARGE_VIEW],
       ["/fees/structures", STRUCTURE_VIEW],
       ["/fees/expenses", EXPENSE_VIEW],
       ["/fees/ledger", LEDGER_VIEW],
@@ -61,6 +63,7 @@ describe("fees sections", () => {
         PAYMENT_COLLECT,
         PAYMENT_VIEW,
         DISCOUNT_VIEW,
+        CHARGE_VIEW,
         STRUCTURE_VIEW,
         EXPENSE_VIEW,
         LEDGER_VIEW,
@@ -71,6 +74,7 @@ describe("fees sections", () => {
         "/fees/counter",
         "/fees/payments",
         "/fees/grants",
+        "/fees/charges",
         "/fees/structures",
         "/fees/expenses",
         "/fees/ledger",
@@ -82,6 +86,7 @@ describe("fees sections", () => {
     [[PAYMENT_VIEW], ["/fees/payments"]],
     [[DISCOUNT_VIEW], ["/fees/grants"]],
     [[FINE_VIEW], ["/fees/grants"]],
+    [[CHARGE_VIEW], ["/fees/charges"]],
     [[STRUCTURE_VIEW], ["/fees/structures"]],
     [[EXPENSE_VIEW], ["/fees/expenses"]],
     [[LEDGER_VIEW], ["/fees/ledger"]],
@@ -133,6 +138,7 @@ describe("fees sections", () => {
       "Counter",
       "Payments",
       "Grants",
+      "Student charges",
       "Structures",
       "Expenses",
       "Ledger",

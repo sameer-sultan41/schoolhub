@@ -5,6 +5,7 @@ import { Paths } from "@/config/paths";
 import { ApiError, Services } from "@/services";
 import { mocked } from "@/test-fixtures/list-screen";
 import { ROUTE_ID, routeManifest, routeRecord } from "@/test-fixtures/transport";
+import { stubObjectUrls } from "@/test-utils";
 
 import { heldReply, OTHER_ROUTE_ID, pickIn } from "../../__tests__/rides-test-support";
 import {
@@ -184,12 +185,11 @@ describe("my route", () => {
   });
 
   it("saves the run's PDF, and says when it cannot", async () => {
-    // jsdom has neither of the object URL calls a saved file needs.
-    const createObjectURL = jest.fn(() => "blob:riders");
-    Object.assign(URL, { createObjectURL, revokeObjectURL: jest.fn() });
+    const restoreUrls = stubObjectUrls("blob:riders");
     const click = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-    const file = new Blob(["pdf"]);
-    downloadManifest.mockResolvedValueOnce(file).mockRejectedValueOnce(new Error("down"));
+    downloadManifest
+      .mockResolvedValueOnce(new Blob(["pdf"]))
+      .mockRejectedValueOnce(new Error("down"));
     const user = await openMyRoute();
     const download = await screen.findByRole("button", { name: "Riders PDF: Morning" });
 
@@ -197,7 +197,7 @@ describe("my route", () => {
     await waitFor(() => {
       expect(click).toHaveBeenCalledTimes(1);
     });
-    expect(createObjectURL).toHaveBeenCalledWith(file);
+    expect(click.mock.contexts[0]).toHaveProperty("download", "Gulberg-morning.pdf");
     expect(downloadManifest).toHaveBeenCalledWith(ROUTE_ID, "morning");
     await user.click(await screen.findByRole("button", { name: "Riders PDF: Morning" }));
 
@@ -206,6 +206,7 @@ describe("my route", () => {
     });
     expect(click).toHaveBeenCalledTimes(1);
     click.mockRestore();
+    restoreUrls();
   });
 
   describe("reporting a delay", () => {

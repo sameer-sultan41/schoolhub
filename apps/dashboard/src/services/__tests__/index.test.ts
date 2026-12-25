@@ -114,6 +114,7 @@ describe("Services", () => {
       "studentAttendance",
       "studentTransfers",
       "students",
+      "studentCharges",
       "suppliers",
       "teacherAllocations",
       "teacherSubstitutions",
