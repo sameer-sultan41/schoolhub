@@ -192,6 +192,7 @@ test.describe("transport (live API)", () => {
     // The owner holds every key, `platform.file.view` among them.
     expect((await refusal(liveApiClient.get(`/files/${fileId}`))).status).toBe(404);
     expect((await refusal(liveApiClient.post(`/files/${fileId}:download`))).status).toBe(404);
+    // Proves only that an export is its requester's; it would be refused inside the school too.
     const elsewhere = await refusal(
       liveOtherTenantApiClient.post(`/transport-reports/exports/${jobId}:download`),
     );
