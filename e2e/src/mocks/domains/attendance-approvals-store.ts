@@ -29,6 +29,7 @@ export const APPROVAL_MESSAGES = {
   leaveDecided: (status: string) => `This request was already ${status}.`,
   noPendingStep: "This request has no pending approval step.",
   ownLeave: "An approver cannot decide a request they submitted (§11).",
+  moved: (level: number) => `This request has moved to step ${level}; reload it.`,
   secondLevel:
     "You have already decided a step of this request; an escalation needs a second person.",
   escalationScope:

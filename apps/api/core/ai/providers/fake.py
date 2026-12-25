@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from core.ai.providers.base import ProviderResult, ProviderUnavailable
+from core.ai.providers.base import Effort, ProviderResult, ProviderUnavailable
 
 
 @dataclass(frozen=True)
@@ -19,6 +19,7 @@ class FakeCall:
     user: str
     max_output_tokens: int
     deadline: float
+    effort: Effort | None = None
 
 
 def ok_result(
@@ -74,8 +75,9 @@ class FakeProvider:
         user: str,
         max_output_tokens: int,
         deadline: float,
+        effort: Effort | None = None,
     ) -> ProviderResult:
-        self.calls.append(FakeCall(model, system, user, max_output_tokens, deadline))
+        self.calls.append(FakeCall(model, system, user, max_output_tokens, deadline, effort))
         if not self._script:
             raise AssertionError("FakeProvider was called with nothing scripted")
         outcome = self._script.pop(0)

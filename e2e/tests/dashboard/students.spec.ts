@@ -109,6 +109,51 @@ test.describe("students directory", () => {
   });
 });
 
+test.describe("withdrawing a student with library books, for a withdrawal approver", () => {
+  test.use({
+    authUser: buildUser({
+      permissions: [
+        ...SCHOOL_ADMIN_PERMISSIONS,
+        "students.student.withdraw",
+        "students.withdrawal.approve",
+      ],
+    }),
+  });
+
+  test("shows what is owed, then withdraws once clearance is waived", async ({
+    page,
+    signedIn: _signedIn,
+    mockApi,
+    studentsPage,
+  }) => {
+    const blocker = "Cannot withdraw: 1 library book not returned: Emma (ACC-000001).";
+    mockApi.use(
+      schoolOrganizationModule({ campuses, houses: [] }),
+      studentsModule({
+        students: [buildStudent({ id: "student-0001", first_name: "Ayesha", last_name: "Khan" })],
+        clearanceBlocker: blocker,
+      }),
+    );
+    await studentsPage.goto();
+    await studentsPage.rowAction("Ayesha Khan", "Withdraw").click();
+    await page.getByLabel(/reason/i).fill("Relocated to another city");
+    await page.getByLabel(/effective date/i).fill("2026-03-15");
+    const waiver = page.getByRole("checkbox", { name: "Waive the clearance check" });
+    await expect(waiver).toHaveCount(0);
+
+    await page.getByRole("button", { name: /^withdraw$/i }).click();
+    await expect(page.getByText(blocker)).toBeVisible();
+    await expect(waiver).not.toBeChecked();
+
+    const request = page.waitForRequest((r) => r.url().includes("student-0001:withdraw"));
+    await waiver.check();
+    await page.getByRole("button", { name: "Retry failed" }).click();
+
+    expect((await request).postDataJSON()).toMatchObject({ waive_clearance: true });
+    await expect(studentsPage.row("Ayesha Khan")).toHaveCount(0);
+  });
+});
+
 test.describe("students directory, view-only permissions", () => {
   // SCHOOL_ADMIN_PERMISSIONS holds only `students.student.view` by default — confirmed
   // against e2e/src/data/factories.ts before writing this.

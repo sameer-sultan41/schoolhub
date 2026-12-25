@@ -21,8 +21,11 @@ import uuid
 from django.db import IntegrityError, transaction
 
 
-def allocate_number(*, scope: str, series: str, tenant_id: uuid.UUID) -> int:
+def allocate_number(*, scope: str, series: str, tenant_id: uuid.UUID, at_least: int = 1) -> int:
     """Return the next value for (tenant, scope, series), starting at 1.
+
+    ``at_least`` skips the counter forward to that value when it is behind it, for a series
+    whose numbers people may also type by hand. It never moves the counter back.
 
     Must run inside an existing transaction: that is what makes the counter
     increment and the caller's INSERT atomic together. Calling this outside one
@@ -42,7 +45,7 @@ def allocate_number(*, scope: str, series: str, tenant_id: uuid.UUID) -> int:
     if counter is None:
         counter = _create_counter(tenant_id=tenant_id, scope=scope, series=series)
 
-    value = counter.next_value
+    value = max(counter.next_value, at_least)
     counter.next_value = value + 1
     counter.save(update_fields=["next_value", "updated_at"])
     return value

@@ -32,6 +32,8 @@ export interface FormDialogLayoutProps<TValues extends FieldValues> {
   submitLabel?: string;
   /** Holds the submit back, e.g. until a value differs from the record it would change. */
   submitDisabled?: boolean;
+  /** True for a form opened from inside an open sheet (see `ResponsiveDialog`). */
+  nested?: boolean;
   children: ReactNode;
 }
 
@@ -52,13 +54,14 @@ export function FormDialogLayout<TValues extends FieldValues>({
   submittingLabel,
   submitLabel,
   submitDisabled,
+  nested,
   children,
 }: FormDialogLayoutProps<TValues>) {
   const tCommon = useTranslations("common");
   const isMobile = !useIsDesktopShell();
 
   return (
-    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange} nested={nested}>
       <ResponsiveDialogContent className="max-w-lg" closeLabel={tCommon("close")}>
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
