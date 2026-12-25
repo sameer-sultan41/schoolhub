@@ -33,5 +33,7 @@ export function isAwaitingRead(
   liveVersion: string,
   query: Pick<UseQueryResult, "fetchStatus" | "isError">,
 ): boolean {
-  return refused === liveVersion && (query.fetchStatus !== "idle" || query.isError);
+  // Read on every render: TanStack Query re-renders only for the fields a render has read.
+  const { fetchStatus, isError } = query;
+  return refused === liveVersion && (fetchStatus !== "idle" || isError);
 }
