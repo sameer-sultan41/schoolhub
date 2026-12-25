@@ -41,6 +41,7 @@ export type { LeaveAppliesTo, LeaveTypeInput, LeaveTypePageQuery } from "./modul
 export type {
   StaffLeaveAdminDecisionInput,
   StaffLeaveApprovalRecord,
+  StaffLeaveBulkItem,
   StaffLeaveBulkOutcome,
   StaffLeaveBulkOutcomeRecord,
   StaffLeaveCoverageRisk,

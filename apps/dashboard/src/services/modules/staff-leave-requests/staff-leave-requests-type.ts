@@ -5,6 +5,8 @@ export type StaffLeaveRequestRecord = ApiSchemas["StaffLeaveRequest"];
 export type StaffLeaveApprovalRecord = ApiSchemas["StaffLeaveApproval"];
 export type StaffLeaveBulkOutcomeRecord = ApiSchemas["StaffLeaveBulkOutcome"];
 export type StaffLeaveBulkApproveResult = ApiSchemas["StaffLeaveBulkApproveResult"];
+/** One `:bulk-approve` item: a request and the step level the user saw. */
+export type StaffLeaveBulkItem = ApiSchemas["StaffLeaveBulkApproveItem"];
 export type StaffLeaveAttachmentDownload = ApiSchemas["AttachmentDownload"];
 
 export type StaffLeaveStatus = StaffLeaveRequestRecord["status"];
@@ -45,14 +47,16 @@ export interface StaffLeaveCreateInput {
   attachmentFileId?: string;
 }
 
-/** `:reassign`'s body: the new assignee of the current step, and why. */
+/** `:reassign`'s body: the step level HR saw, the new assignee of that step, and why. */
 export interface StaffLeaveReassignInput {
+  level: number;
   assigneeUserId: string;
   reason: string;
 }
 
-/** `:decide-as-admin`'s body: the decision, and a required note saying why. */
+/** `:decide-as-admin`'s body: the step level HR saw, the decision, and a required note. */
 export interface StaffLeaveAdminDecisionInput {
+  level: number;
   approve: boolean;
   note: string;
 }

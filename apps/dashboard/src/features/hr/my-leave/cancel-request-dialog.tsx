@@ -15,7 +15,8 @@ export interface CancelRequestDialogProps {
 
 /**
  * Withdraws a request that has not started; its held or used days go back to the balance. A
- * refusal (it started, or was decided meanwhile) shows inline and the dialog stays open.
+ * refusal (it started, or was decided meanwhile) shows inline, the dialog stays open, and the
+ * lists reload so the row shows its new status.
  *
  * Mounting contract: the table mounts this only while a request is picked, so every open starts
  * with no stale error.
@@ -30,6 +31,9 @@ export function CancelRequestDialog({ request, onOpenChange }: CancelRequestDial
       invalidate();
       toast.success(t("done"));
       onOpenChange(false);
+    },
+    onError: () => {
+      invalidate();
     },
     fallbackMessage: t("failed"),
   });

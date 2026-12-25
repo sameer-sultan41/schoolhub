@@ -45,6 +45,7 @@ from apps.attendance.services import (
     LeaveStepDef,
     RevokedLeave,
     assert_no_overlapping_leave,
+    assert_step_level,
     cancel_leave_request,
     create_leave_request,
     decide_leave_step,
@@ -326,12 +327,14 @@ def decide_staff_leave(
     actor_id: uuid.UUID,
     note: str | None,
     today: datetime.date,
+    level: int,
     as_admin=False,
 ) -> LeaveRequest:
     """Decide the current step; on the last approval or a rejection, move the counters.
 
-    ``as_admin`` is HR's `:decide-as-admin`: the step's own rule is not applied, and the
-    caller has checked `hr.leave-request.manage` for the row. ``today`` is the school's date.
+    ``level`` is the step the caller saw; a request that has moved on is a 409. ``as_admin``
+    is HR's `:decide-as-admin`: the step's own rule is not applied, and the caller has checked
+    `hr.leave-request.manage` for the row. ``today`` is the school's date.
     """
     with transaction.atomic():
         staff_leave_lock(subject_of(request).pk)
@@ -342,6 +345,7 @@ def decide_staff_leave(
             note=note,
             eligibility=_hr_override if as_admin else assert_staff_step_eligibility,
             on_step_current=steps.on_step_current,
+            expected_level=level,
         )
         _settle(decided, previous_status=LeaveStatus.PENDING, actor_id=actor_id, today=today)
         if decided.status == LeaveStatus.PENDING:
@@ -385,9 +389,11 @@ def revoke_staff_leave(
 
 
 def reassign_step(
-    *, request: LeaveRequest, actor_id: uuid.UUID, assignee_user_id: uuid.UUID
+    *, request: LeaveRequest, actor_id: uuid.UUID, assignee_user_id: uuid.UUID, level: int
 ) -> LeaveRequest:
     """HR points the current step at another person (decision 4); no counter moves.
+
+    ``level`` is the step HR saw; a request that has moved on is a 409.
 
     The way out when an assignee leaves or is deactivated mid-step. The new assignee is held
     to the step's rule (not the subject or the submitter, no second step, and for a `role` or
@@ -400,6 +406,7 @@ def reassign_step(
         request = LeaveRequest.objects.select_for_update().get(pk=request.pk)
         if request.status != LeaveStatus.PENDING:
             raise Conflict(f"This request was already {request.status}.")
+        assert_step_level(request=request, expected_level=level)
         if staff.user_id == actor_id:
             raise DomainRuleViolation(
                 {"assignee_user_id": "You cannot reassign your own leave request."}
@@ -437,20 +444,31 @@ def reassign_step(
 
 
 def bulk_approve(
-    *, requests: list[LeaveRequest], actor_id: uuid.UUID, note: str | None, today: datetime.date
+    *,
+    requests: list[LeaveRequest],
+    levels: dict[uuid.UUID, int],
+    actor_id: uuid.UUID,
+    note: str | None,
+    today: datetime.date,
 ) -> list[dict]:
     """Approve each request's current step, one savepoint each, in `staff_id` order.
 
     Sorted before any lock is taken, so two bulk approvals over overlapping staff cannot
-    deadlock (decision 7). Each item is decided by the step rule; a refusal or a failure is
-    that item's outcome and the rest still run.
+    deadlock (decision 7). Each item is decided by the step rule at the level in ``levels``
+    (the step the user saw); a refusal, a stale level or a failure is that item's outcome and
+    the rest still run.
     """
     outcomes = []
     for request in sorted(requests, key=lambda row: (row.staff_id, row.pk)):
         try:
             with transaction.atomic():
                 decided = decide_staff_leave(
-                    request=request, approve=True, actor_id=actor_id, note=note, today=today
+                    request=request,
+                    approve=True,
+                    actor_id=actor_id,
+                    note=note,
+                    today=today,
+                    level=levels[request.pk],
                 )
         except APIException as exc:
             outcomes.append(_outcome(request.pk, "refused", exc.default_code, _message(exc)))
