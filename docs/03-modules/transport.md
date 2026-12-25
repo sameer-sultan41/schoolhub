@@ -399,3 +399,22 @@ The first state that applies is shown:
   - The viewer's own request has no Approve or Reject button.
   - When the first day asked for has passed, the confirm says that the ride starts today.
   - School admins and owners hold no route key, so the page never asks the API for routes on their behalf.
+
+### Built (PR G: dashboard operations)
+
+- **`/transport/my-route`** ("My route") is where a driver or attendant lands. It shows to a holder of `transport.route.view` who holds neither `transport.route.update` nor `transport.report.view`, because those see every route.
+  - Each route they run has its cover, its vehicle and today's riders in stop order, with a link that dials the emergency contact. A route with two runs has a Morning/Afternoon choice; it opens on the next one.
+  - The date is left out of the request, so the server uses the school's own today. The run and the phone numbers are never put in the URL.
+  - When a refresh loses the connection, the riders already on screen stay.
+- **Report delay** (`transport.trip-alert.create`) asks the run, the minutes and the reason. One `Idempotency-Key` covers double taps and retries. When nobody rides, it says that no message was sent.
+- **The route page** has a riders PDF for each run, for anyone who may open the route, and Report delay for a holder of its key. A transport manager reports a delay from here.
+- **`/transport/maintenance`** (`transport.maintenance.view`) lists the work on every vehicle, by vehicle, campus, type, status, due date and the dates it was done.
+  - An open job can be edited, started, completed or cancelled. Completed work allows one change: its odometer reading.
+  - Complete asks for the tax, payment method and expense category only when there is a cost and finance is on. It then says whether the cost went to finance.
+  - The API lists no expense category while finance is off, and also when finance has no active one, so the message names both cases.
+  - The workshop field shows to a holder of `inventory.supplier.view` while inventory is on.
+- **`/transport/reports/{kind}`** (`transport.report.view`) has the four reports of §13. The fleet register and route use run at once; the two with dates wait for Run report. Exports need `transport.report.export` and download through their own route.
+  - Billing reconciliation explains each state on the page, including the three causes of "No fee set".
+- **`/transport/settings`** also takes the first month transport is billed and the default expense category for maintenance.
+- **Student charges** are under Fees: [`fees-finance.md`](fees-finance.md) §20 "Built (staff dashboard: student charges)".
+- **Tests.** Jest beside each feature; mocked `e2e/tests/dashboard/transport-operations.spec.ts`, with My route at 360 px.

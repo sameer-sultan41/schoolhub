@@ -2929,7 +2929,7 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 
 ## transport
 
-Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`), none of it started:
+Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`):
 
 - **AI-TRN-01, 02 and 03.** Route optimisation, predictive maintenance and delay notices need months of route and service history first.
 - **GPS and RFID tracking.** `vehicles.gps_device_id` reserves the slot. Revisit when a school names a device.
@@ -2947,7 +2947,7 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`), none of 
 - **Moving `billing_starts_on` back does not catch up every ride.** The next run bills the earlier months only for rides newer than those months' invoices. Workaround: `POST /students/{id}:invoice-charges` with `through` in each month bills the rest.
 - **An old export keeps the scope it was made with.** Someone whose role was later narrowed to one campus can still download a wider transport report they exported before, while they hold `transport.report.view`. Admissions exports behave the same way. Checking the scope again at download would fix both.
 - **A deleted student's unbilled ride cannot be billed.** The reconciliation report shows a student who was withdrawn and then deleted as `needs_bill_now`, but `POST /students/{id}:invoice-charges` answers 404, because it finds only students who are not deleted. Bill a leaver before deleting the record.
-- **Student charges have no dashboard screen.** The list, Waive and Bill now are API-only until PR G (task G2).
+- **Finance staff cannot open Student charges.** They hold `fees.invoice.create` but not `fees.charge.view`, so only accountants and owners bill a student now from the dashboard. Revisit if a school wants its cashiers to.
 - **`:invoice-charges` leaves pending fines out.** It bills charges only, so a leaver's fine is still never billed (see the library entry on invoicing a single fine).
 - **`/transport-settings` checks the key, not its scope.** A manager whose role covers one campus can change the school-wide settings, as `/hr-settings` allows today. Revisit both together.
 - **A vehicle document's file name.** `/vehicles` returns the file ids only, so the form shows "Document on file" and not the name. Needs a field on the serializer.
@@ -2956,7 +2956,6 @@ Decided in the plan (`docs/superpowers/plans/2026-12-25-transport.md`), none of 
 - **"Today" in the dashboard is the UTC date.** Expiry badges, due filters, the riders list and the late-approval message use `todayIsoDate()`, while transport's API uses the school's local date (L158), so the two can differ by a day for some hours. Put the school's timezone on `TenantSummary` (`/auth/me`) and work the date out in one shared helper. Attendance, teacher allocations, fees and timetable still compare against the UTC date on the server: move each to `Tenant.local_date()` before its screens switch, or they would send a date the server reads as the future.
 - **The website gallery's move buttons lose the keyboard focus.** `gallery-item-tile.tsx` sets `disabled` on the button that made the move, so the browser drops focus. Use `aria-disabled` with a guard, as `transport/routes/route-stop-row.tsx` does.
 - **A disabled Edit on a record shared by every campus.** `/auth/me` does not expose a role's campuses, so a campus-scoped manager learns of the rule from the 403.
-
 - **A maintenance cost cannot be sent to finance again.** If finance rejects the expense, or was off when the work was completed, an accountant enters the expense by hand, because completed work is final. Revisit when a school asks to correct a completed job.
 - **No bill attached to a maintenance cost.** The expense reaches finance without a receipt file. Add an upload to the completion form when approvers ask to see the workshop's bill.
 
