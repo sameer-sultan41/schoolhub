@@ -1,4 +1,4 @@
-# 0045. An action on a record that moves through steps sends the version the user saw, and a stale one gets 409
+# 0051. An action on a record that moves through steps sends the version the user saw, and a stale one gets 409
 
 - **Status:** Accepted
 - **Date:** 2026-12-25

@@ -174,7 +174,7 @@ campus, department and designation filters, which the Staff history tab hides bu
 
 - `docs/03-modules/hr-leave.md` §16 and the bulk paragraph (~line 283): the `level` body field and
   the 409; the bulk `items` shape.
-- New ADR `docs/decisions/0045-stale-action-version-conflict.md`: an action on a multi-step or
+- New ADR `docs/decisions/0051-stale-action-version-conflict.md`: an action on a multi-step or
   versioned record sends the domain version the user saw and gets 409 when it is stale; a domain
   field (here the step level) when one exists, `updated_at` otherwise; why not RFC 9110
   `If-Match`/412 (no ETags in this API yet; the version rides in the body for mobile clients too).
@@ -200,5 +200,5 @@ campus, department and designation filters, which the Staff history tab hides bu
 
 - **Reviewer:** plan-reviewer agent, 2026-12-25
 - **Verdict:** REVISE — the approach is sound (a required step `level` answered with 409, per-item levels on bulk, the server keeping already-stored deleted ids), but the mocked E2E lane is missing and the stale-approve test would pass without the fix.
-- **Findings addressed:** all 10 in v2. (1) The mocked E2E mock, spec and fixture were added to Task 1. (2) The stale test now uses a different eligible user; the level check runs before rule 3; the same-user double submit gets 409. (3) Student leave is deferred in `deferred-work.md`. (4) The applicability field shows orphaned ids when `options` is empty. (5) The dialogs pass `level` only; reassign uses `onError`; the bulk dialog was added. (6) ADR-0045 was added. (7) Facts are limited to the emitted keys, using `formatDate`/`formatDecimal`. (8) A tabs test was added and the `SHARED_KEYS` comment fixed. (9) API tests for the deleted-id safety claims were added. (10) The bulk paragraph in the module doc was added to Task 9.
-- **Unresolved:** none. Student leave is deferred (the user approved v2 with it in `deferred-work.md`), and ADR-0045 is added.
+- **Findings addressed:** all 10 in v2. (1) The mocked E2E mock, spec and fixture were added to Task 1. (2) The stale test now uses a different eligible user; the level check runs before rule 3; the same-user double submit gets 409. (3) Student leave is deferred in `deferred-work.md`. (4) The applicability field shows orphaned ids when `options` is empty. (5) The dialogs pass `level` only; reassign uses `onError`; the bulk dialog was added. (6) ADR-0051 was added. (7) Facts are limited to the emitted keys, using `formatDate`/`formatDecimal`. (8) A tabs test was added and the `SHARED_KEYS` comment fixed. (9) API tests for the deleted-id safety claims were added. (10) The bulk paragraph in the module doc was added to Task 9.
+- **Unresolved:** none. Student leave is deferred (the user approved v2 with it in `deferred-work.md`), and ADR-0051 is added.
