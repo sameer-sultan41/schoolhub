@@ -116,7 +116,10 @@ describe("stock-requests-service", () => {
 
   it("issues under the key it is given", async () => {
     const { issueRequest } = await import("../stock-requests-service");
-    const input = { items: [{ item_id: OTHER_ID, quantity: "1" }] };
+    const input = {
+      updated_at: "2026-12-20T09:00:00.123456Z",
+      items: [{ item_id: OTHER_ID, quantity: "1" }],
+    };
 
     await issueRequest(ID, input, "key-1");
 

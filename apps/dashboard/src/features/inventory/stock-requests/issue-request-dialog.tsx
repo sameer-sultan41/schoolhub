@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
@@ -15,10 +15,15 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from "@/components/responsive-dialog";
+import {
+  ChangedRecordNote,
+  type ChangedRecordNoteProps,
+} from "@/features/inventory/shared/changed-record-note";
 import { LedgerFormLayout } from "@/features/inventory/shared/ledger-form-layout";
 import { LookupStandIn } from "@/features/inventory/shared/lookup-stand-in";
 import { useLedgerSubmit } from "@/features/inventory/shared/use-ledger-submit";
 import { useQuantity } from "@/features/inventory/shared/use-quantity";
+import { useRefusedVersion } from "@/features/inventory/shared/use-refused-version";
 import { queryKeys } from "@/lib/query-client";
 import { Services, type StockRequestRecord } from "@/services";
 import { STOCK_REQUESTS_RESOURCE } from "@/services/modules/inventory/stock-requests/stock-requests-constant";
@@ -44,6 +49,8 @@ export interface IssueRequestDialogProps {
 /**
  * Hands over all or part of what a request is still owed. What is owed is read on every open, never
  * taken from the row: after a lost answer the row may still show stock that was already issued.
+ * An issue names the version it was typed over; when another keeper changed the request since, the
+ * server refuses it, and the form shows what is owed now and keeps the quantities.
  *
  * Mounting contract: mounted only while open.
  */
@@ -64,7 +71,12 @@ export function IssueRequestDialog({ request, onOpenChange }: IssueRequestDialog
   const [isSending, setIsSending] = useState(false);
   if (live.data && (isSending || issueFormValues(live.data).items.length > 0)) {
     return (
-      <IssueForm request={live.data} onSendingChange={setIsSending} onOpenChange={onOpenChange} />
+      <IssueForm
+        request={live.data}
+        query={live}
+        onSendingChange={setIsSending}
+        onOpenChange={onOpenChange}
+      />
     );
   }
 
@@ -95,9 +107,11 @@ export function IssueRequestDialog({ request, onOpenChange }: IssueRequestDialog
 interface IssueFormProps extends IssueRequestDialogProps {
   /** `true` from a send until it fails; a success closes the dialog. */
   onSendingChange: (isSending: boolean) => void;
+  /** The read of `request`. */
+  query: ChangedRecordNoteProps["query"];
 }
 
-function IssueForm({ request, onSendingChange, onOpenChange }: IssueFormProps) {
+function IssueForm({ request, query, onSendingChange, onOpenChange }: IssueFormProps) {
   const t = useTranslations("inventory.stockRequests");
   const quantity = useQuantity();
 
@@ -116,7 +130,22 @@ function IssueForm({ request, onSendingChange, onOpenChange }: IssueFormProps) {
     defaultValues: startValues,
   });
   const [isUnknown, setIsUnknown] = useState(false);
-  const owedNow = new Map(request.items.map((line) => [line.item_id, owedQuantity(line)]));
+  const owedNow = useMemo(
+    () => new Map(request.items.map((line) => [line.item_id, owedQuantity(line)])),
+    [request.items],
+  );
+  const { refused, isReading, noteFailure } = useRefusedVersion(request.updated_at);
+
+  const { getValues, setValue, trigger } = form;
+  // Only a refused version is replaced: any other change must be refused by the server first.
+  useEffect(() => {
+    if (refused === null || isReading || getValues("updated_at") !== refused) return;
+    setValue("updated_at", request.updated_at);
+    for (const [index, line] of getValues("items").entries()) {
+      setValue(`items.${index}.owed`, owedNow.get(line.item_id) ?? line.owed);
+    }
+    void trigger("items");
+  }, [refused, isReading, request.updated_at, owedNow, getValues, setValue, trigger]);
 
   const submit = useLedgerSubmit({
     form,
@@ -129,6 +158,7 @@ function IssueForm({ request, onSendingChange, onOpenChange }: IssueFormProps) {
         return await Services.stockRequests.issueRequest(request.id, input, key);
       } catch (error) {
         onSendingChange(false);
+        noteFailure(error, values.updated_at);
         throw mapRequestLineErrors(error, input.items, values.items);
       }
     },
@@ -151,7 +181,11 @@ function IssueForm({ request, onSendingChange, onOpenChange }: IssueFormProps) {
       description={t("issue.intro")}
       submitLabel={t("issue.submit")}
       submittingLabel={t("issue.submitting")}
+      submitDisabled={isReading}
     >
+      {refused !== null && (
+        <ChangedRecordNote isReading={isReading} query={query} message={t("issue.changed")} />
+      )}
       <ItemsGroup form={form} label={t("lines.title")}>
         {startValues.items.map((line, index) => (
           <FormTextField

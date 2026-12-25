@@ -616,6 +616,10 @@ shows the API's refusal.
   offline a send ends the same way at once; it never waits to go out later. The user can also
   close it. That re-reads the balance and the ledger, and the next open waits for its own read. If the
   read fails, the page and the dialog say so.
+- **Issuing a request** sends the version (`updated_at`) of the request that the dialog showed. When
+  someone else changed the request since, nothing is issued. The dialog stays open with the
+  quantities as typed, reads the request again, and offers Issue once what is still owed is up to
+  date. "Try again" after a lost answer sends the version of the first send.
 - **A new stock item, asset or maintenance record whose answer was lost** may already exist. The form
   says so and the lists are read again, as adding one has no `Idempotency-Key`.
 - **A transfer** goes to an active item with the same SKU and unit on another active campus. The dialog

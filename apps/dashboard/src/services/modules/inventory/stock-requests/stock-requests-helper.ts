@@ -81,8 +81,11 @@ export function buildStockRequestInput(values: StockRequestFormValues): StockReq
 }
 
 /** The issue form's lines: whatever is still owed, each starting from all of it. */
-export function issueFormValues(request: Pick<StockRequestRecord, "items">): IssueFormValues {
+export function issueFormValues(
+  request: Pick<StockRequestRecord, "items" | "updated_at">,
+): IssueFormValues {
   return {
+    updated_at: request.updated_at,
     items: request.items
       .map((line) => ({ line, owed: owedQuantity(line) }))
       .filter(({ owed }) => (toHundredths(owed) ?? 0) > 0)
@@ -99,6 +102,7 @@ export function issueFormValues(request: Pick<StockRequestRecord, "items">): Iss
 /** The lines handed over now: a blank or zero one waits for another issue. */
 export function buildIssueInput(values: IssueFormValues): StockRequestIssueInput {
   return {
+    updated_at: values.updated_at,
     items: values.items
       .filter((line) => isPositiveQuantity(line.quantity))
       .map(({ item_id, quantity }) => ({ item_id, quantity: quantity.trim() })),

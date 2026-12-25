@@ -6751,6 +6751,10 @@
       "calibration": "Calibration"
     },
     "form": {
+      "changed": {
+        "reading": "Reading the latest version. Wait before you send this again.",
+        "readFailed": "The latest version could not be read. Nothing can be sent until it is."
+      },
       "tooLong": "This is too long.",
       "amountInvalid": "Enter an amount of 0 or more, with up to 2 decimals.",
       "dateInvalid": "Enter a date.",
@@ -7102,7 +7106,8 @@
         "done": "All items issued.",
         "donePart": "Items issued. The rest is still owed.",
         "nothingOwed": "Nothing is still owed on this request: everything has been issued.",
-        "owedLoadError": "What is still owed could not be loaded."
+        "owedLoadError": "What is still owed could not be loaded.",
+        "changed": "What is still owed is up to date now. Someone else may have issued these items already, so check your quantities before you issue."
       }
     },
     "stockAdjustments": {
