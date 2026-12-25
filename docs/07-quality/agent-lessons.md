@@ -847,8 +847,8 @@
   gateway checked `ai.hr-report-summaries`, so a school with the feature off still paid for
   a full report read (hr-leave PR D, task D1, fixed in `d4dc0ee7`).
 - **Check.** Read the flag (and `ai.gateway` for an AI feature, through
-  `features.detector_enabled`) first, in the same transaction, and skip every query when it
-  is off. Test it by asserting the row builder is not called with the flag off.
+  `core.ai.features.ai_feature_enabled`) first, in the same transaction, and skip every
+  query when it is off. Test it by asserting the row builder is not called with the flag off.
 
 ### L147. A "fails when" line names a mutation its test actually catches
 
@@ -942,11 +942,6 @@
 
 - **Mistake.** The catalogue import looked for a title by name, authors and edition and created it when absent. No unique index covers those columns, so two imports running at once each found nothing and created the title twice (library PR D, review of the import task).
 - **Check.** For every "look it up, else create it", name the unique index that refuses the second insert. If there is none, lock a row both callers share before the lookup, as `import_title_row` does with the school's `tenants` row, and add a two-connection test in the module's `test_concurrency.py`.
-
-### L181. A permission key in a loop is bound by a `for` statement, never by a comprehension
-
-- **Mistake.** `reaches_whole_school` in `apps/library/scoping.py` called `scopes_for(user, key) for key in keys` inside `all(...)`. `_bindings` in `apps/api/tests/test_endpoint_contracts.py` reads `for` statements and assignments only, so `test_every_inline_permission_key_can_be_read` could not resolve `key` (library PR D review).
-- **Check.** Where the key given to `scopes_for`, `scope_queryset`, `holds_key_for` or `holds_key_for_row` is a loop variable, write `for key in keys:`, as `readable_under` does. Do not add a `DATA_KEY_SITES` entry for it.
 
 ### L191. Optional text is `NOT NULL DEFAULT ''`, and a unique index on it excludes `''`
 

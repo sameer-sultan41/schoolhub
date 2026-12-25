@@ -2550,6 +2550,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/book-titles:ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search the catalogue with a question
+         * @description The first page of titles for the filters AI read in the question.
+         *
+         *     When AI cannot answer, or is unsure, the question itself is the search text and
+         *     `used_fallback` is true. 403 when the feature is off for the school.
+         */
+        post: operations["book_titles:ask_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/book-titles:export": {
         parameters: {
             query?: never;
@@ -14002,6 +14025,32 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        BookTitleAnswer: {
+            /** @description The filters `results` came from; send them to GET /book-titles for more pages. */
+            interpreted_filters: components["schemas"]["InterpretedFilters"];
+            /** @description The first page of matching titles. */
+            results: components["schemas"]["BookTitle"][];
+            /** @description True when AI did not interpret the question and its words were searched for. */
+            used_fallback: boolean;
+        };
+        BookTitleAnswerMeta: {
+            /** @description Matching titles on every page. */
+            total_count: number;
+            /**
+             * Format: uuid
+             * @description For feedback on the interpretation; null when AI gave none.
+             */
+            ai_request_id: string | null;
+            budget_warning: boolean;
+        };
+        BookTitleAsk: {
+            /** @description What to look for, in everyday words. */
+            question: string;
+        };
+        BookTitleAskResponse: {
+            data: components["schemas"]["BookTitleAnswer"];
+            meta: components["schemas"]["BookTitleAnswerMeta"];
+        };
         /** @description The title list's own filters, and the file format. */
         BookTitleExport: {
             search?: string;
@@ -16456,6 +16505,14 @@ export interface components {
             payment_id: string;
             /** Format: uri */
             redirect_url: string;
+        };
+        /** @description The title list's own filters; null means the filter was not applied. */
+        InterpretedFilters: {
+            search: string | null;
+            /** Format: uuid */
+            category_id: string | null;
+            language: string | null;
+            available: boolean | null;
         };
         Interview: {
             /** Format: uuid */
@@ -27088,6 +27145,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BookTitle"];
+                };
+            };
+        };
+    };
+    "book_titles:ask_create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookTitleAsk"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookTitleAskResponse"];
                 };
             };
         };

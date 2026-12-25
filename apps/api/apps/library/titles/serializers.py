@@ -6,7 +6,7 @@ from rest_framework import serializers
 
 from apps.library import uploads
 from apps.library.isbn import is_valid_isbn, normalise_isbn
-from apps.library.models import BookCategory, BookTitle
+from apps.library.models import TITLE_MAX_LENGTH, BookCategory, BookTitle
 from apps.library.serializers import READ_ONLY_FIELDS, _fk
 from apps.library.titles import services
 from core.files.models import File
@@ -100,3 +100,41 @@ class BookTitleExportSerializer(serializers.Serializer):
     language = serializers.CharField(required=False, allow_blank=True)
     available = serializers.BooleanField(required=False)
     format = serializers.ChoiceField(choices=EXPORT_FORMATS, required=False, default="csv")
+
+
+class BookTitleAskSerializer(serializers.Serializer):
+    question = serializers.CharField(
+        max_length=TITLE_MAX_LENGTH, help_text="What to look for, in everyday words."
+    )
+
+
+class InterpretedFiltersSerializer(serializers.Serializer):
+    """The title list's own filters; null means the filter was not applied."""
+
+    search = serializers.CharField(allow_null=True)
+    category_id = serializers.UUIDField(allow_null=True)
+    language = serializers.CharField(allow_null=True)
+    available = serializers.BooleanField(allow_null=True)
+
+
+class BookTitleAnswerSerializer(serializers.Serializer):
+    interpreted_filters = InterpretedFiltersSerializer(
+        help_text="The filters `results` came from; send them to GET /book-titles for more pages."
+    )
+    results = BookTitleSerializer(many=True, help_text="The first page of matching titles.")
+    used_fallback = serializers.BooleanField(
+        help_text="True when AI did not interpret the question and its words were searched for."
+    )
+
+
+class BookTitleAnswerMetaSerializer(serializers.Serializer):
+    total_count = serializers.IntegerField(help_text="Matching titles on every page.")
+    ai_request_id = serializers.UUIDField(
+        allow_null=True, help_text="For feedback on the interpretation; null when AI gave none."
+    )
+    budget_warning = serializers.BooleanField()
+
+
+class BookTitleAskResponseSerializer(serializers.Serializer):
+    data = BookTitleAnswerSerializer()
+    meta = BookTitleAnswerMetaSerializer()
