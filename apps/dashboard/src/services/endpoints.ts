@@ -1,6 +1,8 @@
 import { admissionsEndpoints } from "./endpoints-admissions";
 import { communicationEndpoints } from "./endpoints-communication";
+import { certificatesEndpoints } from "./endpoints-certificates";
 import { hrEndpoints } from "./endpoints-hr";
+import { libraryEndpoints } from "./endpoints-library";
 import { websiteEndpoints } from "./endpoints-website";
 
 /**
@@ -500,6 +502,8 @@ export const endpoints = {
   },
   /** Admissions (`endpoints-admissions.ts`): campaigns through enrollment. */
   admissions: admissionsEndpoints,
+  /** The library (`endpoints-library.ts`): the catalogue, loans, fines and settings. */
+  library: libraryEndpoints,
   /** The website CMS (`endpoints-website.ts`): pages, news, events, gallery, settings, menus,
    * SEO and the contact inbox. */
   website: websiteEndpoints,
@@ -529,4 +533,5 @@ export const endpoints = {
   },
   ...communicationEndpoints,
   ...hrEndpoints,
+  ...certificatesEndpoints,
 } as const;

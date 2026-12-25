@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { Container } from "@/app/(app)/shell/partials/common/container";
+import { StaffCertificatesExtension } from "@/features/certificates/profile/staff-certificates-extension";
 import { StaffHistoryExtension } from "@/features/hr/staff-history/staff-history-extension";
 import { StaffDirectoryTable } from "@/features/staff/staff-directory-table";
 import { StaffToolbar } from "@/features/staff/staff-toolbar";
@@ -27,10 +28,12 @@ export default function StaffPage() {
         {/* The table reads the URL (`useSearchParams`); Next asks for a Suspense boundary
             around that so the route never depends on the layout opting out of prerendering. */}
         <Suspense>
-          {/* The detail sheet's History tab comes from hr-leave, plugged in here so the staff
-              feature imports nothing from it. */}
+          {/* The detail sheet's History and Certificates tabs come from their own modules, plugged
+              in here so the staff feature imports nothing from them. */}
           <StaffHistoryExtension>
-            <StaffDirectoryTable />
+            <StaffCertificatesExtension>
+              <StaffDirectoryTable />
+            </StaffCertificatesExtension>
           </StaffHistoryExtension>
         </Suspense>
       </Container>

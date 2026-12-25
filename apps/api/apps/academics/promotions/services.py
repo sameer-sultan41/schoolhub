@@ -443,9 +443,8 @@ def revert_batch(*, batch_id: uuid.UUID, actor_id: uuid.UUID) -> int:
 
     "Downstream" can only mean the enrollments this batch created, because no
     other module that could reference them exists yet. That is a real limit, not
-    a complete check — the same shape as student-management's clearance checks,
-    which always return "clear" for the same reason. When attendance and
-    examinations land, this predicate must grow to consult them.
+    a complete check. When attendance and examinations land, this predicate must
+    grow to consult them.
     """
     rows = list(batch_queryset(batch_id, for_update=True))
     if not rows:
@@ -534,7 +533,11 @@ def execute_batch(
     with tenant_atomic(tenant_id):
         rows = list(
             batch_queryset(batch_id).select_related(
-                "student", "from_enrollment", "to_academic_session", "to_class"
+                "student",
+                "from_enrollment",
+                "from_academic_session",
+                "to_academic_session",
+                "to_class",
             )
         )
     _assert_executable({row.status for row in rows})
@@ -590,6 +593,7 @@ def _execute_one(*, row: StudentPromotion, tenant_id: uuid.UUID, actor_id: uuid.
     from apps.student_management.services import (
         close_graduated_portal_accounts,
         enroll_student,
+        lock_student,
     )
     from core.tenancy.context import tenant_atomic
 
@@ -618,6 +622,9 @@ def _execute_one(*, row: StudentPromotion, tenant_id: uuid.UUID, actor_id: uuid.
             )
             return
 
+        # Student before enrollment, the order a withdrawal takes them in.
+        if lock_student(row.student_id) is None:
+            raise DomainRuleViolation({"student_id": "This student's record no longer exists."})
         # The enrollment can end after the batch was approved (a withdrawal or transfer);
         # closing it would then match nothing, and the student would still be enrolled onward.
         source_status = (
@@ -670,9 +677,15 @@ def _execute_one(*, row: StudentPromotion, tenant_id: uuid.UUID, actor_id: uuid.
 
 
 def _close_source_enrollment(row: StudentPromotion, status: str, actor_id: uuid.UUID) -> None:
+    """The enrollment ends with its session, whenever the batch runs."""
     StudentEnrollment.objects.alive().filter(
         pk=row.from_enrollment_id, status=EnrollmentStatus.ACTIVE
-    ).update(status=status, updated_by=actor_id, updated_at=timezone.now())
+    ).update(
+        status=status,
+        end_date=row.from_academic_session.end_date,
+        updated_by=actor_id,
+        updated_at=timezone.now(),
+    )
 
 
 def _mark_executed(row: StudentPromotion, actor_id: uuid.UUID) -> None:

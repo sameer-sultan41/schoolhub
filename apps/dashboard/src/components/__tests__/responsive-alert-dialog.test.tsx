@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ResponsiveAlertDialog } from "@/components/responsive-alert-dialog";
@@ -88,6 +88,58 @@ describe("ResponsiveAlertDialog", () => {
 
     expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  });
+
+  it.each([false, true])("stays open on Escape when isPending is %s", async (isPending) => {
+    const onOpenChange = jest.fn();
+    renderWithProviders(
+      <ResponsiveAlertDialog {...baseProps()} isPending={isPending} onOpenChange={onOpenChange} />,
+    );
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("closes without confirming when Cancel is clicked on desktop", async () => {
+    const props = baseProps();
+    renderWithProviders(<ResponsiveAlertDialog {...props} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(props.onOpenChange).toHaveBeenCalledWith(false);
+    expect(props.onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("offers no way out of the mobile Drawer while isPending", () => {
+    setMatchesMobile(true);
+    renderWithProviders(<ResponsiveAlertDialog {...baseProps()} isPending />);
+
+    expect(screen.queryByLabelText("Close")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  });
+
+  it.each([false, true])("holds only the confirm back (mobile: %s)", (isMobile) => {
+    setMatchesMobile(isMobile);
+    renderWithProviders(<ResponsiveAlertDialog {...baseProps()} isConfirmDisabled />);
+
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+  });
+
+  it.each([false, true])("moves the focus once it is gone (mobile: %s)", async (isMobile) => {
+    setMatchesMobile(isMobile);
+    const onCloseFocus = jest.fn();
+    const { unmount } = renderWithProviders(
+      <ResponsiveAlertDialog {...baseProps()} onCloseFocus={onCloseFocus} />,
+    );
+    expect(onCloseFocus).not.toHaveBeenCalled();
+
+    unmount();
+
+    await waitFor(() => {
+      expect(onCloseFocus).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("closes without confirming when Cancel is clicked on the mobile Drawer", async () => {

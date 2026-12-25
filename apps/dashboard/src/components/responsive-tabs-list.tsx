@@ -41,7 +41,8 @@ export interface ResponsiveTabsListProps {
  * same markup, same classes, so its widths are the real rendered widths, not an
  * estimate — positioned off-screen (`invisible absolute`, inert, `tabIndex={-1}`) purely
  * so a `ResizeObserver` on the visible container can read each trigger's `offsetWidth`
- * and decide how many fit before the next resize.
+ * and decide how many fit before the next resize. That row clips its own overflow: an invisible
+ * box still widens the page it is on.
  */
 export function ResponsiveTabsList({
   items,
@@ -109,7 +110,7 @@ export function ResponsiveTabsList({
     <div ref={containerRef} className={className}>
       <div
         aria-hidden="true"
-        className="pointer-events-none invisible absolute start-0 top-0 flex w-full gap-4 px-4"
+        className="pointer-events-none invisible absolute start-0 top-0 flex w-full gap-4 overflow-hidden px-4"
       >
         <Tabs value={value}>
           <TabsList variant="line" className="gap-4 border-b-0">

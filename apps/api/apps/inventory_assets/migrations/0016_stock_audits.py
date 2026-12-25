@@ -11,7 +11,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ('inventory_assets', '0015_stock_requests_rls_policies'),
         ('school_organization', '0003_show_on_website'),
-        ('tenancy', '0012_tenantsettings_inventory'),
+        ('tenancy', '0014_tenantsettings_inventory'),
     ]
 
     operations = [
