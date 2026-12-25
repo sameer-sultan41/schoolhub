@@ -1,0 +1,42 @@
+"""Who hears about a student's transport: the people who can open that ride in the portal."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Collection
+
+from apps.student_management.models import Student, StudentGuardian
+from core.notifications.services import Recipient
+from core.rbac.models import User
+from core.tenancy.context import require_current_tenant_id
+
+
+def rider_recipients(*, student_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, list[Recipient]]:
+    """Per student, their own account and each guardian's who has portal access and receives
+    communications for them. Active accounts only, each once. One query.
+    """
+    active_users = User.objects.filter(
+        tenant_id=require_current_tenant_id(), is_active=True, deleted_at__isnull=True
+    ).values("pk")
+    own = (
+        Student.objects.alive()
+        .filter(pk__in=student_ids, user_id__in=active_users)
+        .order_by()
+        .values_list("pk", "user_id")
+    )
+    guardians = (
+        StudentGuardian.objects.alive()
+        .filter(
+            student_id__in=student_ids,
+            has_portal_access=True,
+            receives_communications=True,
+            guardian__deleted_at__isnull=True,
+            guardian__user_id__in=active_users,
+        )
+        .order_by()
+        .values_list("student_id", "guardian__user_id")
+    )
+    found: dict[uuid.UUID, list[Recipient]] = {student_id: [] for student_id in student_ids}
+    for student_id, user_id in sorted(own.union(guardians)):
+        found[student_id].append(Recipient(user_id=user_id))
+    return found
