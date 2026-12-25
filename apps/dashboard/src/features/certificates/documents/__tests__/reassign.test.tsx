@@ -44,6 +44,7 @@ jest.mock("@/services", () =>
 
 const OMAR = "0a2b3c4d-0000-4000-8000-000000000001";
 const NAMELESS = "0a2b3c4d-0000-4000-8000-000000000002";
+const MOVED_ON = "This document changed since you opened it. Load it again.";
 
 async function openReassign(
   overrides: Parameters<typeof certificateDocument>[0] = {},
@@ -169,19 +170,29 @@ describe("reassigning a step", () => {
     expect(dialog.getByRole("button", { name: "Reassign" })).toBeDisabled();
   });
 
-  it("says when the document moved to another step, then sends the new one", async () => {
+  it("says when the document moved to another step, and holds the button", async () => {
     reassignDocument.mockRejectedValue(
-      new ApiError({
-        code: "conflict",
-        message: "This document changed since you opened it. Load it again.",
-        status: 409,
-        url: "/x",
-      }),
+      new ApiError({ code: "conflict", message: MOVED_ON, status: 409, url: "/x" }),
     );
     const { user, dialog } = await openReassign();
     await waitFor(() => {
       expect(dialog.getByRole("combobox", { name: "New approver" })).toBeEnabled();
     });
+    await pick(user, "New approver", "Omar Farooq");
+    const reads = fetchDocument.mock.calls.length;
+    await user.click(dialog.getByRole("button", { name: "Reassign" }));
+
+    expect(await dialog.findByText(MOVED_ON)).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Reassign" })).toBeDisabled();
+    await waitFor(() => {
+      expect(fetchDocument.mock.calls.length).toBeGreaterThan(reads);
+    });
+  });
+
+  it("keeps to the step it names when a reload finds a later one", async () => {
+    reassignDocument.mockRejectedValue(refusal("assignee_user_id", "Not this person."));
+    const { user, dialog } = await openReassign();
+    expect(await dialog.findByText(/can then decide step 2 of 2\./)).toBeInTheDocument();
     await pick(user, "New approver", "Omar Farooq");
     fetchDocument.mockResolvedValue(
       certificateDocument({
@@ -191,19 +202,49 @@ describe("reassigning a step", () => {
       }),
     );
     await user.click(dialog.getByRole("button", { name: "Reassign" }));
+    // Shown only once the reload, which names the viewer as a preparer, has arrived.
+    expect(await dialog.findByText(/You prepared this document/)).toBeInTheDocument();
 
-    expect(await dialog.findByText(/changed since you opened it/)).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Reassign" }));
+
+    await waitFor(() => {
+      expect(reassignDocument).toHaveBeenCalledTimes(2);
+    });
     expect(reassignDocument).toHaveBeenLastCalledWith(
       DOCUMENT_ID,
       expect.objectContaining({ level: 2 }),
     );
-    // The reloaded document names the viewer as a preparer, which the dialog shows.
+  });
+
+  it("reassigns the step the sheet showed, though the document has moved since", async () => {
+    const second = approvalStep({ id: "a1a2b3c4-0000-4000-8000-000000000002", level: 2 });
+    const { user, sheet } = await openSheet({
+      status: "pending_approval",
+      preparer_ids: ["user-9"],
+      approvals: [approvalStep(), second],
+    });
+    fetchDocument.mockResolvedValue(
+      certificateDocument({
+        status: "pending_approval",
+        approvals: [approvalStep({ decision: "approved" }), second],
+      }),
+    );
+    await user.click(sheet.getByRole("button", { name: "Reassign step" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Reassign this step" }));
+    // The dialog's own read has arrived: it names the viewer as a preparer.
     expect(await dialog.findByText(/You prepared this document/)).toBeInTheDocument();
-    await user.click(dialog.getByRole("button", { name: "Reassign" }));
+    expect(dialog.getByText(/can then decide step 1 of 2\./)).toBeInTheDocument();
     await waitFor(() => {
-      expect(reassignDocument).toHaveBeenLastCalledWith(
+      expect(dialog.getByRole("combobox", { name: "New approver" })).toBeEnabled();
+    });
+
+    await pick(user, "New approver", "Omar Farooq");
+    await user.click(dialog.getByRole("button", { name: "Reassign" }));
+
+    await waitFor(() => {
+      expect(reassignDocument).toHaveBeenCalledWith(
         DOCUMENT_ID,
-        expect.objectContaining({ level: 3 }),
+        expect.objectContaining({ level: 1 }),
       );
     });
   });
