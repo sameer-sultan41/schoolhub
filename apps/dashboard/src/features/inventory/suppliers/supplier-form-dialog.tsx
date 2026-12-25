@@ -95,6 +95,7 @@ export function SupplierFormDialog({ open, onOpenChange, record }: SupplierFormD
     close: () => {
       onOpenChange(false);
     },
+    onError: invalidateInventory,
     fallbackMessage: tCommon("submitFailed"),
   });
 

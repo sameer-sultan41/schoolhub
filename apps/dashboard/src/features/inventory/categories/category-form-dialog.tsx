@@ -103,6 +103,7 @@ export function CategoryFormDialog({
     close: () => {
       onOpenChange(false);
     },
+    onError: invalidateInventory,
     fallbackMessage: tCommon("submitFailed"),
   });
 

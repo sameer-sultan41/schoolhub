@@ -34,12 +34,14 @@ export function StockItemActions({ item }: { item: StockItemRecord }) {
   const [dialog, setDialog] = useState<DialogKind | null>(null);
 
   const canUpdate = hasPermission(user, "inventory.stock-item.update");
-  // The API checks both keys on the item before it moves its stock.
+  // The API checks both keys of a pair on the item before it moves or adjusts its stock.
   const canMove =
     hasPermission(user, "inventory.stock-movement.view") &&
     hasPermission(user, "inventory.stock-movement.create");
   const canTakeOut = canMove && hasStock(item);
-  const canAdjust = hasPermission(user, "inventory.stock-movement.adjust");
+  const canAdjust =
+    hasPermission(user, "inventory.stock-adjustment.view") &&
+    hasPermission(user, "inventory.stock-movement.adjust");
   const isInactive = item.status === "inactive";
 
   const onOpenChange = (open: boolean) => {

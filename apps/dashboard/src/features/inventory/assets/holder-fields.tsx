@@ -9,6 +9,7 @@ import { FieldGroup } from "@/features/inventory/shared/field-group";
 import { LookupGate } from "@/features/inventory/shared/lookup-gate";
 import { useActiveRooms } from "@/features/timetable/use-active-rooms";
 import type { AssignFormValues } from "@/services/modules/inventory/assets/assets.schema";
+import { roomOptions } from "@/services/modules/rooms/rooms-helper";
 import { StaffPicker, type PickedStaff } from "./staff-picker";
 
 interface HolderFieldProps {
@@ -103,7 +104,7 @@ export function RoomField({ form, canRead, campusId }: RoomFieldProps) {
         label={t("assign.room")}
         placeholder={t("assign.chooseRoom")}
         description={t("assign.roomHint")}
-        options={(rooms.data ?? []).map((room) => ({ id: room.id, name: room.name }))}
+        options={roomOptions(rooms.data ?? [])}
       />
     </LookupGate>
   );

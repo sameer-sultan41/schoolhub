@@ -36,6 +36,7 @@ export function SupplierStatusDialog({ open, onOpenChange, record }: SupplierSta
     close: () => {
       onOpenChange(false);
     },
+    onError: invalidateInventory,
     fallbackMessage: tCommon("submitFailed"),
   });
 

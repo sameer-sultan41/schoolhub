@@ -547,6 +547,7 @@ shows the API's refusal.
   are assigned at once, and up to 500 labels are printed.
 - **A bulk assignment that is refused** assigns none, names the asset by its tag and keeps the
   selection. Assets on two campuses can go to a staff member but not to a room.
+- **Rooms** are listed with their code first, because two rooms of a campus can share a name.
 - **Custody dates** start at today in the school's time zone (`GET /school-settings`), and a later
   date is refused. While that date is unknown the field starts blank and the API alone checks it.
 - **The asset form** follows a refetch while it is untouched. Once touched it keeps what was typed,
@@ -604,7 +605,11 @@ shows the API's refusal.
   says so and the lists are read again, as adding one has no `Idempotency-Key`.
 - **A transfer** goes to an active item with the same SKU and unit on another active campus. The dialog
   offers only those the user can see, and says why when there is none or the item has no SKU.
+- **A campus filter from a link** stays visible and can be cleared, even when the user cannot see that
+  campus or the campus list. This covers requests, adjustments and stock counts.
 - **The stock ledger** needs `inventory.stock-movement.view`; without it the item page leaves it out.
+  A reference that is a record's id is never shown: an issue says "Stock request", a purchase says
+  "Delivery", and an adjustment or write-off shows none.
 - **My items** shows the tag, the name, the two dates and "In repair" while a repair is open. A fault
   can be reported on an item with no open repair. It shows no cost, supplier or keeper.
 - **A reported fault** shows its description but not who reported it: the API gives only an id.
