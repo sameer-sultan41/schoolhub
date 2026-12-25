@@ -84,6 +84,8 @@ class _Importer:
     user: User
     categories: CategoryLookup
     campus_ids: Mapping[str, uuid.UUID]
+    # Every tag the file gives, in upper case, whether or not its row is saved.
+    typed_tags: frozenset[str]
 
     def create(self, row: Row) -> Issues:
         """Create the row's asset, or say what is wrong with each column.
@@ -105,6 +107,7 @@ class _Importer:
                     tenant_id=self.tenant_id,
                     user=self.user,
                     permission=IMPORT_KEY,
+                    reserved_tags=self.typed_tags,
                 )
                 with refuse_duplicate_tag(message):
                     asset = serializer.save(
@@ -145,6 +148,11 @@ def _cell(row: Row, column: str) -> str:
     return row.get(column, "").strip()
 
 
+def _tag_key(row: Row) -> str:
+    """The row's tag as the unique constraint compares it."""
+    return _cell(row, "asset_tag").upper()
+
+
 def _rule_issues(exc: DomainRuleViolation) -> Issues:
     if not isinstance(exc.detail, dict):
         return {"non_field": str(exc.detail)}
@@ -159,7 +167,7 @@ def _split_repeated_tags(rows: Iterable[Row]) -> tuple[list[Row], list[Row]]:
     kept: list[Row] = []
     repeated: list[Row] = []
     for row in rows:
-        tag = _cell(row, "asset_tag").upper()
+        tag = _tag_key(row)
         if tag and tag in seen:
             repeated.append(row)
             continue
@@ -192,13 +200,12 @@ def import_rows(
             user=user,
             categories=CategoryLookup(),
             campus_ids=_campus_ids(codes, tenant_id=tenant_id, user=user),
+            typed_tags=frozenset(tag for row in rows if (tag := _tag_key(row))),
         )
     kept, repeated = _split_repeated_tags(rows)
     refused = [
         (row, {"asset_tag": "An earlier row of this file has the same tag."}) for row in repeated
     ]
-    # Rows with a tag go first, so an allocated tag never takes one the file lists later.
-    kept.sort(key=lambda row: not _cell(row, "asset_tag"))
     for done, row in enumerate(kept, start=len(repeated) + 1):
         if issues := importer.create(row):
             refused.append((row, issues))

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from contextlib import AbstractContextManager
 from typing import Any
 
@@ -32,11 +32,14 @@ ALLOCATED_TAG_TAKEN = "The next tag was just taken by another asset. Try again."
 UNKNOWN_CAMPUS = "Choose a campus you can manage."
 
 
-def allocate_asset_tags(*, tenant_id: uuid.UUID, count: int) -> list[str]:
+def allocate_asset_tags(
+    *, tenant_id: uuid.UUID, count: int, reserved: Collection[str] = ()
+) -> list[str]:
     """``count`` unused tags of the school's pattern; the caller holds the transaction.
 
-    A tag entered by hand or by import is skipped. The batch grows with the collisions, so a
-    long run of taken tags costs few queries but may leave a gap in the numbers.
+    A tag entered by hand or by import is skipped, and so is one in ``reserved``, given in upper
+    case. The batch grows with the collisions, so a long run of taken tags costs few queries but
+    may leave a gap in the numbers.
     """
     pattern = inventory_settings().asset_tag_pattern
     on_date = Tenant.objects.get(pk=tenant_id).local_date()
@@ -54,6 +57,7 @@ def allocate_asset_tags(*, tenant_id: uuid.UUID, count: int) -> list[str]:
             .values_list("asset_tag", flat=True)
         )
         taken = {tag.upper() for tag in used}
+        taken |= {tag.upper() for tag in candidates if tag.upper() in reserved}
         tags.extend(tag for tag in candidates if tag.upper() not in taken)
         batch = count - len(tags) + min(2 * len(taken), MAX_EXTRA_TAGS)
     return tags[:count]
@@ -64,9 +68,14 @@ def refuse_duplicate_tag(message: str = TAG_EXISTS) -> AbstractContextManager[No
 
 
 def prepare_new_asset(
-    fields: dict[str, Any], *, tenant_id: uuid.UUID, user: RbacUser, permission: str
+    fields: dict[str, Any],
+    *,
+    tenant_id: uuid.UUID,
+    user: RbacUser,
+    permission: str,
+    reserved_tags: Collection[str] = (),
 ) -> str:
-    """Check what a new asset names and give it a tag if it has none.
+    """Check what a new asset names and give it a tag, not a reserved one, if it has none.
 
     Returns the refusal for `refuse_duplicate_tag`, which the caller wraps around its insert.
     """
@@ -75,7 +84,9 @@ def prepare_new_asset(
     )
     if fields.get("asset_tag"):
         return TAG_EXISTS
-    (fields["asset_tag"],) = allocate_asset_tags(tenant_id=tenant_id, count=1)
+    (fields["asset_tag"],) = allocate_asset_tags(
+        tenant_id=tenant_id, count=1, reserved=reserved_tags
+    )
     return ALLOCATED_TAG_TAKEN
 
 

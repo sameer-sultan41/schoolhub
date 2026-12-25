@@ -121,6 +121,18 @@ class AssetImportTests(AssetImportTestCase):
             tags = dict(Asset.objects.values_list("name", "asset_tag"))
         self.assertEqual(tags, {"Blank": "AST-00002", "Given": "AST-00001"})
 
+    def test_a_refused_row_keeps_its_tag_for_the_corrected_upload(self) -> None:
+        refused = {"name": "Refused", "asset_tag": "ast-00001", "category": "Boats"}
+        result = self.import_rows(refused, {"name": "Blank", "asset_tag": ""})
+        self.assertEqual(self.refused(result), [("2", "category")])
+
+        result = self.import_rows(refused | {"category": "Laptops"})
+
+        self.assertEqual(result["errors"], [])
+        with tenant_context(self.tenant.id):
+            tags = dict(Asset.objects.values_list("name", "asset_tag"))
+        self.assertEqual(tags, {"Blank": "AST-00002", "Refused": "ast-00001"})
+
     def test_import_rejects_an_unknown_category_or_campus(self) -> None:
         result = self.import_rows({"category": "Boats"}, {"campus_code": "NOWHERE"}, {})
 
