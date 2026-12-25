@@ -5,37 +5,39 @@ import { useLocale, useTranslations } from "next-intl";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataGridColumnHeader, Skeleton } from "@schoolhub/ui";
 
+import { Paths } from "@/config/paths";
 import {
   LOAN_STATUS_LABEL_KEY,
   LOAN_STATUS_VARIANT,
 } from "@/features/library/shared/circulation-labels";
 import { EnumBadge } from "@/features/library/shared/enum-badge";
+import { MemberListLink } from "@/features/library/shared/member-list-link";
 import { NameWithNumber } from "@/features/library/shared/name-with-number";
 import { RowTextAction } from "@/features/library/shared/row-text-action";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { formatDate } from "@/lib/helpers";
 import type { BookIssueRecord } from "@/services";
 import { LOANS_ACTIONS_COLUMN_ID } from "@/services/modules/library/issues/book-issues-constant";
-import {
-  chargeableFineType,
-  isOpenLoan,
-} from "@/services/modules/library/issues/book-issues-helper";
+import { endedLoanFine, isOpenLoan } from "@/services/modules/library/issues/book-issues-helper";
 
 export interface LoanColumnsOptions {
   canRenew: boolean;
   canMarkLost: boolean;
   canAssess: boolean;
+  /** Whether to link a loan whose fine the server drafted to its member's fines. */
+  canReadFines: boolean;
   onRenew: (loan: BookIssueRecord) => void;
   onMarkLost: (loan: BookIssueRecord) => void;
   onAssess: (loan: BookIssueRecord) => void;
 }
 
-/** The loans table's columns; sortable ids are the keys of `LOANS_SORT_FIELD`. An overdue loan
- * offers no renewal: the API refuses one. Memoized on its inputs, so callers pass stable handlers. */
+/** The loans table's columns; sortable ids are the keys of `LOANS_SORT_FIELD`. An action the API
+ * always refuses is not offered. Memoized on its inputs, so callers pass stable handlers. */
 export function useLoanColumns({
   canRenew,
   canMarkLost,
   canAssess,
+  canReadFines,
   onRenew,
   onMarkLost,
   onAssess,
@@ -162,7 +164,7 @@ export function useLoanColumns({
                   }}
                 />
               )}
-              {canAssess && chargeableFineType(loan) && (
+              {canAssess && endedLoanFine(loan) === "add" && (
                 <RowTextAction
                   text={t("loans.actions.assess")}
                   label={t("loans.actions.assessRow", names)}
@@ -171,12 +173,20 @@ export function useLoanColumns({
                   }}
                 />
               )}
+              {canReadFines && endedLoanFine(loan) === "drafted" && (
+                <MemberListLink
+                  path={Paths.LIBRARY_FINES}
+                  memberId={loan.member_id}
+                  text={t("nav.fines")}
+                  label={t("members.actions.finesRow", { name: loan.member_name })}
+                />
+              )}
             </div>
           );
         },
         meta: { skeleton: <Skeleton className="h-7 w-28" /> },
       },
     ],
-    [t, locale, canRenew, canMarkLost, canAssess, onRenew, onMarkLost, onAssess],
+    [t, locale, canRenew, canMarkLost, canAssess, canReadFines, onRenew, onMarkLost, onAssess],
   );
 }

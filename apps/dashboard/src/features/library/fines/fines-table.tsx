@@ -18,6 +18,7 @@ import { useCirculationPermissions } from "@/features/library/shared/use-circula
 import { usePagedList } from "@/hooks/use-paged-list";
 import { FILTER_ALL } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
+import { filterToPick, pickToFilter } from "@/lib/filter-values";
 import { Services, type LibraryFinesQuery, type StaffLibraryFineRecord } from "@/services";
 import {
   LIBRARY_FINE_STATUSES,
@@ -50,8 +51,6 @@ function toFilterQuery(filters: { status: string; type: string; member: string }
     memberId: filters.member || undefined,
   };
 }
-
-const toPick = (filter: string) => (filter === FILTER_ALL ? "" : filter);
 
 /** The library fines, server paginated and sorted, with the view state in the URL. Each dialog is
  * mounted only while open. */
@@ -119,9 +118,9 @@ export function FinesTable() {
             <FilterSelect
               label={t("fines.filters.status")}
               allLabel={t("fines.filters.anyStatus")}
-              value={toPick(status)}
+              value={filterToPick(status)}
               onChange={(value) => {
-                list.setFilters({ status: value || FILTER_ALL });
+                list.setFilters({ status: pickToFilter(value) });
               }}
               options={LIBRARY_FINE_STATUSES.map((value) => ({
                 id: value,
@@ -131,9 +130,9 @@ export function FinesTable() {
             <FilterSelect
               label={t("fines.filters.type")}
               allLabel={t("fines.filters.anyType")}
-              value={toPick(type)}
+              value={filterToPick(type)}
               onChange={(value) => {
-                list.setFilters({ type: value || FILTER_ALL });
+                list.setFilters({ type: pickToFilter(value) });
               }}
               options={LIBRARY_FINE_TYPES.map((value) => ({
                 id: value,

@@ -1,6 +1,7 @@
 import {
   bulkOutcome,
   SECOND_STAFF_LEAVE_ID,
+  STAFF_LEAVE_ID,
   staffLeaveRecord,
   staffStep,
 } from "@/test-fixtures/hr-leave";
@@ -14,6 +15,7 @@ import {
   isOwnStaffLeave,
   isStaffApplicable,
   statusFilterToStaffStatus,
+  toStaffLeaveBulkItems,
 } from "../staff-leave-requests-helper";
 
 const hr = buildUser(["hr.leave-request.manage"]);
@@ -53,6 +55,20 @@ describe("staff-leave-requests-helper", () => {
 });
 
 const TODAY = "2099-03-09";
+
+describe("toStaffLeaveBulkItems", () => {
+  it("pairs each request with the step level its row showed", () => {
+    const rows = [
+      staffLeaveRecord(),
+      staffLeaveRecord({ id: SECOND_STAFF_LEAVE_ID, current_approval_level: 2 }),
+    ];
+
+    expect(toStaffLeaveBulkItems(rows)).toEqual([
+      { id: STAFF_LEAVE_ID, level: 1 },
+      { id: SECOND_STAFF_LEAVE_ID, level: 2 },
+    ]);
+  });
+});
 
 describe("isCancellable", () => {
   it.each(["pending", "approved"] as const)("offers a %s request before its start", (status) => {

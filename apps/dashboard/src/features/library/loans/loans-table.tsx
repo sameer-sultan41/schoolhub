@@ -14,6 +14,7 @@ import { useCirculationPermissions } from "@/features/library/shared/use-circula
 import { usePagedList } from "@/hooks/use-paged-list";
 import { FILTER_ALL } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
+import { filterToPick, pickToFilter } from "@/lib/filter-values";
 import { Services, type BookIssueRecord, type BookIssuesQuery } from "@/services";
 import {
   LOAN_STATUSES,
@@ -41,7 +42,7 @@ function toFilterQuery(filters: { status: string; member: string }) {
 export function LoansTable() {
   const t = useTranslations("library");
   const [open, setOpen] = useState<{ action: LoanAction; loan: BookIssueRecord } | null>(null);
-  const { canRenew, canMarkLost, canAssessFines } = useCirculationPermissions();
+  const { canRenew, canMarkLost, canAssessFines, canReadFines } = useCirculationPermissions();
 
   const handleRenew = useCallback((loan: BookIssueRecord) => {
     setOpen({ action: "renew", loan });
@@ -56,6 +57,7 @@ export function LoansTable() {
     canRenew,
     canMarkLost,
     canAssess: canAssessFines,
+    canReadFines,
     onRenew: handleRenew,
     onMarkLost: handleMarkLost,
     onAssess: handleAssess,
@@ -70,7 +72,7 @@ export function LoansTable() {
     sortableIds: LOANS_SORTABLE_IDS,
     defaultSorting: LOANS_DEFAULT_SORTING,
     actionsColumnId: LOANS_ACTIONS_COLUMN_ID,
-    showActions: canRenew || canMarkLost || canAssessFines,
+    showActions: canRenew || canMarkLost || canReadFines,
     toFilterQuery,
     fetchPage: Services.bookIssues.fetchBookIssuePage,
   });
@@ -95,9 +97,9 @@ export function LoansTable() {
             <FilterSelect
               label={t("loans.filters.status")}
               allLabel={t("loans.filters.anyStatus")}
-              value={status === FILTER_ALL ? "" : status}
+              value={filterToPick(status)}
               onChange={(value) => {
-                list.setFilters({ status: value || FILTER_ALL });
+                list.setFilters({ status: pickToFilter(value) });
               }}
               options={LOAN_STATUSES.map((value) => ({
                 id: value,

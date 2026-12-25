@@ -16,6 +16,7 @@ import { useCirculationPermissions } from "@/features/library/shared/use-circula
 import { usePagedList } from "@/hooks/use-paged-list";
 import { FILTER_ALL } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
+import { filterToPick, pickToFilter } from "@/lib/filter-values";
 import { Services, type LibraryMemberQuery, type LibraryMemberRecord } from "@/services";
 import {
   MEMBER_STATUSES,
@@ -39,8 +40,6 @@ import { MemberStatusDialog } from "./member-status-dialog";
 function toFilterQuery(filters: { type: string; status: string }) {
   return { memberType: parseMemberType(filters.type), status: parseMemberStatus(filters.status) };
 }
-
-const toPick = (filter: string) => (filter === FILTER_ALL ? "" : filter);
 
 /** The library members, server paginated, sorted and searched, with the view state in the URL.
  * Each dialog is mounted only while open. */
@@ -101,9 +100,9 @@ export function MembersTable() {
             <FilterSelect
               label={t("members.filters.type")}
               allLabel={t("members.filters.anyType")}
-              value={toPick(type)}
+              value={filterToPick(type)}
               onChange={(value) => {
-                list.setFilters({ type: value || FILTER_ALL });
+                list.setFilters({ type: pickToFilter(value) });
               }}
               options={MEMBER_TYPES.map((value) => ({
                 id: value,
@@ -113,9 +112,9 @@ export function MembersTable() {
             <FilterSelect
               label={t("members.filters.status")}
               allLabel={t("members.filters.anyStatus")}
-              value={toPick(status)}
+              value={filterToPick(status)}
               onChange={(value) => {
-                list.setFilters({ status: value || FILTER_ALL });
+                list.setFilters({ status: pickToFilter(value) });
               }}
               options={MEMBER_STATUSES.map((value) => ({
                 id: value,

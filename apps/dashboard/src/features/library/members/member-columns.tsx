@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataGridColumnHeader, Skeleton } from "@schoolhub/ui";
@@ -13,12 +12,12 @@ import {
   MEMBER_TYPE_LABEL_KEY,
 } from "@/features/library/shared/circulation-labels";
 import { EnumBadge } from "@/features/library/shared/enum-badge";
+import { MemberListLink } from "@/features/library/shared/member-list-link";
 import { RowTextAction } from "@/features/library/shared/row-text-action";
 import { EMPTY_VALUE } from "@/lib/constants";
 import { enumLabel } from "@/lib/enum-label";
 import { formatDate } from "@/lib/helpers";
 import type { LibraryMemberRecord } from "@/services";
-import { MEMBER_URL_KEY } from "@/services/modules/library/issues/book-issues-constant";
 import { MEMBERS_ACTIONS_COLUMN_ID } from "@/services/modules/library/members/members-constant";
 
 export interface MemberColumnsOptions {
@@ -29,9 +28,6 @@ export interface MemberColumnsOptions {
   onEdit: (member: LibraryMemberRecord) => void;
   onChangeStatus: (member: LibraryMemberRecord) => void;
 }
-
-const memberListPath = (path: string, memberId: string) =>
-  `${path}?${new URLSearchParams({ [MEMBER_URL_KEY]: memberId }).toString()}`;
 
 /** The members table's columns; sortable ids are the keys of `MEMBERS_SORT_FIELD`. Memoized on its
  * inputs, so callers pass stable handlers. */
@@ -169,22 +165,20 @@ export function useMemberColumns({
                 </>
               )}
               {canReadLoans && (
-                <Link
-                  href={memberListPath(Paths.LIBRARY_LOANS, member.id)}
-                  className="px-2 text-sm text-primary hover:underline"
-                  aria-label={t("members.actions.loansRow", names)}
-                >
-                  {t("nav.loans")}
-                </Link>
+                <MemberListLink
+                  path={Paths.LIBRARY_LOANS}
+                  memberId={member.id}
+                  text={t("nav.loans")}
+                  label={t("members.actions.loansRow", names)}
+                />
               )}
               {canReadFines && (
-                <Link
-                  href={memberListPath(Paths.LIBRARY_FINES, member.id)}
-                  className="px-2 text-sm text-primary hover:underline"
-                  aria-label={t("members.actions.finesRow", names)}
-                >
-                  {t("nav.fines")}
-                </Link>
+                <MemberListLink
+                  path={Paths.LIBRARY_FINES}
+                  memberId={member.id}
+                  text={t("nav.fines")}
+                  label={t("members.actions.finesRow", names)}
+                />
               )}
             </div>
           );

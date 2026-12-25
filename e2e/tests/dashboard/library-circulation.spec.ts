@@ -167,4 +167,29 @@ test.describe("library fines for a principal", () => {
     await expect(desk.button("Waive fine for Emma, Ayesha Khan")).toHaveCount(0);
     expect(received.waivers).toEqual([{ reason: "First offence" }]);
   });
+
+  test("waives a fine from its row on a phone", async ({
+    page,
+    mockApi,
+    signedIn: _signedIn,
+    libraryCirculationPage: desk,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    const returned = buildLibraryLoan(member, emma, {
+      status: "returned",
+      condition_on_return: "damaged",
+    });
+    const received = emptyCirculationRequests();
+    mockApi.use(...modules({ fines: [buildStaffLibraryFine(returned)], received }));
+    await desk.goto({ path: "/library/fines" });
+
+    // The actions are the table's last column, past the screen's edge until scrolled to.
+    await desk.button("Waive fine for Emma, Ayesha Khan").click();
+    const dialog = desk.dialog("Waive the fine for Ayesha Khan");
+    await dialog.getByLabel("Reason", { exact: true }).fill("First offence");
+    await dialog.getByRole("button", { name: "Waive", exact: true }).click();
+
+    await expect(dialog).toBeHidden();
+    expect(received.waivers).toEqual([{ reason: "First offence" }]);
+  });
 });

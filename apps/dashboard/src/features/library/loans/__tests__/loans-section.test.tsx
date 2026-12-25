@@ -6,7 +6,7 @@ import {
   stubCirculationReads,
 } from "@/features/library/__tests__/library-test-support";
 import { renderSection } from "@/features/library/__tests__/library-section-render";
-import { Services } from "@/services";
+import { Services, type BookIssueRecord } from "@/services";
 import {
   fieldError,
   LOAN_ID,
@@ -40,6 +40,18 @@ const loans = Services.bookIssues;
 const RENEW = "Renew Pride and Prejudice, ACC-000001";
 const MARK_LOST = "Mark lost Pride and Prejudice, ACC-000001";
 const ADD_FINE = "Add fine for Pride and Prejudice, ACC-000001";
+const MEMBER_FINES = "Fines of Ayesha Khan";
+
+const listed = (overrides: Partial<BookIssueRecord>) => {
+  mocked(loans.fetchBookIssuePage).mockResolvedValue(numberedPage([loanRecord(overrides)]));
+};
+
+const RETURNED = {
+  status: "returned",
+  returned_on: "2026-12-20",
+  condition_on_return: "fair",
+} as const;
+const DAMAGED = { ...RETURNED, condition_on_return: "damaged" } as const;
 
 describe("loans", () => {
   beforeEach(() => {
@@ -130,9 +142,7 @@ describe("loans", () => {
   });
 
   it("adds a damage fine to a returned student loan, the amount as typed", async () => {
-    mocked(loans.fetchBookIssuePage).mockResolvedValue(
-      numberedPage([loanRecord({ status: "returned", returned_on: "2026-12-20" })]),
-    );
+    listed(RETURNED);
     const user = renderSection(<LoansSection />);
     await user.click(await screen.findByRole("button", { name: ADD_FINE }));
     const dialog = await screen.findByRole("dialog");
@@ -149,15 +159,43 @@ describe("loans", () => {
     });
   });
 
-  it("offers no fine on a staff loan", async () => {
-    mocked(loans.fetchBookIssuePage).mockResolvedValue(
-      numberedPage([loanRecord({ status: "lost", student_id: null })]),
+  it.each([
+    ["lost", { status: "lost" }],
+    ["returned damaged", DAMAGED],
+  ] as const)("links a %s loan to its member's fines, one being drafted", async (_case, loan) => {
+    listed(loan);
+    renderSection(<LoansSection />);
+
+    expect(await screen.findByRole("link", { name: MEMBER_FINES })).toHaveAttribute(
+      "href",
+      `/library/fines?member=${MEMBER_ID}`,
     );
+    expect(screen.queryByRole("button", { name: ADD_FINE })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a returned staff loan", { ...RETURNED, student_id: null }, LIBRARIAN_KEYS],
+    ["a lost staff loan", { status: "lost", student_id: null }, LIBRARIAN_KEYS],
+    ["a loan still out", { status: "issued" }, LIBRARIAN_KEYS],
+    [
+      "a returned loan without library.fine.create",
+      RETURNED,
+      LIBRARIAN_KEYS.filter((key) => key !== "library.fine.create"),
+    ],
+    [
+      "a lost loan without library.fine.view",
+      { status: "lost" },
+      LIBRARIAN_KEYS.filter((key) => key !== "library.fine.view"),
+    ],
+  ] as const)("offers no fine on %s", async (_case, loan, keys) => {
+    asUser(...keys);
+    listed(loan);
     renderSection(<LoansSection />);
 
     await screen.findByText("Pride and Prejudice");
     await screen.findByText(USER_LOADED);
     expect(screen.queryByRole("button", { name: ADD_FINE })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: MEMBER_FINES })).not.toBeInTheDocument();
   });
 
   it.each([

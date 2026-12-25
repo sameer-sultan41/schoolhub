@@ -3895,7 +3895,9 @@
         "departments": "شعبے",
         "designations": "عہدے",
         "staffTypes": "عملے کی قسم",
-        "none": "ابھی کچھ موجود نہیں۔"
+        "none": "ابھی کچھ موجود نہیں۔",
+        "deleted": "نہیں ملا (حذف شدہ، یا پہلے 100 میں شامل نہیں)",
+        "loadFailed": "یہ فہرست لوڈ نہیں ہو سکی۔ محفوظ انتخاب برقرار ہیں۔"
       },
       "list": {
         "caption": "چھٹی کی پالیسیاں",
@@ -4290,7 +4292,34 @@
       "running": "خلاصہ بن رہا ہے",
       "hint": "اسکرین پر موجود رپورٹ کا مختصر خلاصہ مانگیں۔ یہ صرف پڑھنے کے لیے ہے۔",
       "failed": "ہم اس رپورٹ کا خلاصہ نہیں بنا سکے۔",
-      "budgetWarning": "اسکول اس مہینے کی اے آئی استعمال کی حد کے قریب ہے۔"
+      "budgetWarning": "اسکول اس مہینے کی اے آئی استعمال کی حد کے قریب ہے۔",
+      "facts": {
+        "period_start": "مدت کا آغاز",
+        "period_end": "مدت کا اختتام",
+        "row_count": "رپورٹ کی قطاریں",
+        "staff_count": "عملہ",
+        "balance_count": "بیلنس",
+        "total_entitled_days": "حق کے دن",
+        "total_carried_forward_days": "آگے منتقل شدہ دن",
+        "total_used_days": "استعمال شدہ دن",
+        "total_pending_days": "زیر التوا دن",
+        "total_available_days": "دستیاب دن",
+        "overdrawn_count": "حد سے زیادہ استعمال شدہ بیلنس",
+        "request_count": "درخواستیں",
+        "requested_days": "درخواست کردہ دن",
+        "approved_count": "منظور شدہ درخواستیں",
+        "approved_days": "منظور شدہ دن",
+        "pending_count": "زیر التوا درخواستیں",
+        "rejected_count": "مسترد شدہ درخواستیں",
+        "cancelled_count": "منسوخ شدہ درخواستیں",
+        "total_days_out": "غیر حاضری کے دن",
+        "exception_count": "بے قاعدگیاں",
+        "late_count": "دیر سے آمد",
+        "early_departure_count": "جلد روانگی",
+        "uninformed_absence_count": "بلا اطلاع غیر حاضریاں",
+        "total_late_minutes": "تاخیر کے منٹ",
+        "total_unpaid_days": "بلا تنخواہ دن"
+      }
     }
   },
   "exams": {
@@ -7005,7 +7034,6 @@
       "assess": {
         "title": "{title} پر جرمانہ لگائیں",
         "damage": "{name} نے یہ نسخہ واپس کیا۔ نقصان کی رقم لگائیں۔",
-        "lost": "{name} سے یہ نسخہ گم ہو گیا۔ اس کی رقم لگائیں۔",
         "submit": "جرمانہ لگائیں"
       },
       "edit": {
