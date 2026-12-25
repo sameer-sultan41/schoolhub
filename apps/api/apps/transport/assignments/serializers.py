@@ -59,6 +59,7 @@ class TransportAssignmentSerializer(serializers.ModelSerializer):
             "start_date",
             "end_date",
             "status",
+            "replaces_id",
             "activated_at",
             "decided_at",
             "decision_note",

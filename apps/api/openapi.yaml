@@ -53090,6 +53090,13 @@ components:
           allOf:
           - $ref: '#/components/schemas/TransportAssignmentStatusEnum'
           readOnly: true
+        replaces_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The ride a request takes over from; it runs until the request
+            is approved.
+          readOnly: true
         activated_at:
           type: string
           format: date-time
@@ -53135,6 +53142,7 @@ components:
       - pickup_stop_id
       - pickup_stop_name
       - pickup_time
+      - replaces_id
       - route_id
       - route_name
       - route_shift

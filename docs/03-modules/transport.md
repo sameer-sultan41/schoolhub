@@ -111,7 +111,7 @@ Actors: `transport_manager` (assign), fees-finance (billing, proration policy). 
 
 - `registration_no` unique per tenant; `drivers.staff_id` unique per tenant (one driver record per staff member); license expiry must be future-dated on activation.
 - Route stop `sequence` unique within a route; pickup/drop times must be ordered along the sequence (warning, not hard block — recommendation).
-- One pending or active assignment per student and session; its stops must belong to the assigned route; riders on any one day ≤ vehicle capacity (hard block; no waitlist).
+- One active assignment, and one pending request, per student and session; an assignment's stops must belong to the assigned route; riders on any one day ≤ vehicle capacity (hard block; no waitlist).
 - A vehicle `in_maintenance`/`retired` cannot be a route's current vehicle; a driver on approved leave cannot be the route's driver for those dates.
 - Assignments are session-bound (`academic_sessions`); ending an assignment requires an end date ≥ start date; billing proration delegated to fees-finance rules.
 - Maintenance cost posting is idempotent (one finance expense per maintenance row).
@@ -122,7 +122,7 @@ Actors: `transport_manager` (assign), fees-finance (billing, proration policy). 
 | ----- | ---------- | -------- | ------------ |
 | Ride confirmed (assigned, or approved when the school approves rides) | Guardian, student | in-app, email | `transport.assignment-confirmed` |
 | Ride ended | Guardian, student | in-app, email | `transport.assignment-ended` |
-| A stop time, the stop list or the shift changed | That route's riders today: guardian, student | in-app, email | `transport.route-changed` |
+| A stop time, the stop list or the shift changed | That route's riders, today's and those starting later: guardian, student | in-app, email | `transport.route-changed` |
 | Insurance/fitness/license expiring (T-30/T-7) | `transport_manager`, `school_admin` | in-app, email | `transport.compliance-expiry` |
 | Maintenance due / vehicle down | `transport_manager` | in-app, email | `transport.vehicle-maintenance-due` |
 | Trip delay/incident report | Affected guardians | push, SMS | `transport.trip-alert` |
@@ -241,15 +241,22 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 
 - **Who rides is decided by dates, not `status`** (`assignments/riders.py`). A ride runs from `start_date` to the earlier of `end_date` and the session's last day. `:end` sets `ended` at once, but the student rides, and holds the seat, until `end_date`. Use `?riding_on=<date>` for a day's riders.
 - **Assigning** needs an active student, enrolled in that session, and an active route. A route with a campus takes only that campus's students; one without takes anyone.
-  - One pending or active ride per student and session (409). `replace: true` ends the current ride the day before the new one starts, so the new start must be later than the old one. A replaced request is rejected.
+  - A new ride is refused (409) while the student has an active ride or a pending request in that session. `replace: true` ends the current ride the day before the new one starts, so the new start must be later than the old one. A replaced request is rejected.
   - A replacement is refused (409) when the current ride is on a route the caller may not change.
 - **Seats** are a hard block. Pending requests hold one. The count is the route's busiest day over the new ride's dates, shown as `rider_count` on the route from today on. A route with no vehicle has no cap.
+  - A start date in the past is checked for seats only from today: nobody can take back the seats of days already ridden.
+  - A ride and its pending replacement each hold a seat. On the same route the student counts once.
   - A vehicle's `capacity` cannot drop below the riders of any route it runs, and `:allocate` refuses a vehicle too small for the route.
 - **`:bulk-assign`** takes up to 100 students for one route and stop, in id order, each on its own. Every student gets `assigned`, `refused` with a `code`, or `not_found`. A fault they all share, such as an inactive route, refuses the request.
 - **Approval** applies while `require_approval` is on: a new ride is `pending` until someone else holding `transport.assignment.approve` decides it. The person who asked gets 403. Switching the setting off leaves pending requests to be decided.
+  - **A replacement waits.** The running ride stays `active` until its replacement (`replaces_id`) is approved, so a late or rejected request never leaves a child without transport. Approving ends the old ride the day before the new one starts. If that start has passed, the new ride starts today. Rejecting leaves the old ride untouched, and approving still works if it was ended or deleted meanwhile.
+  - **Approving checks again** that the route is active and serves the student's campus, and that the student is still enrolled (422). Rejecting is always possible.
+  - An approver who may not change the old ride's route cannot approve the replacement (409).
 - **`:end`** sets the last day. An ended ride can only be cut shorter. **`DELETE`** removes a ride entered by mistake and tells nobody.
 - **In use.** A stop or route with a ride or request that is not over cannot be deleted (409).
 - **Who sees which ride** (`narrow_assignments`). Families see their own, by the portal-access rules of student-management, without `decision_note` or `created_by`. A driver or attendant sees their own routes' riders. Holders of `transport.route.update`, `transport.assignment.assign` or `transport.assignment.approve` see every ride within that key's scope.
 - **Leaving the school** (withdrawal, outgoing transfer, graduation or deletion) makes today the last day, even of a ride already ended for a later date. A ride that has not started is removed and a pending request is rejected. Transport never blocks a withdrawal, and an inter-campus transfer keeps the ride.
 - **Notices** go out after the change commits, so a failed one never undoes it. Guardians need portal access and `receives_communications`. Renaming a route or stop, or changing a fee, sends nothing.
+  - Ride confirmations are sent by a worker (`transport/tasks.py`); a retry skips the rides already announced.
+  - A route change is told to today's riders and to those whose active ride starts later.
 - **Lock order** for every write: student, routes by id, vehicle, assignment.

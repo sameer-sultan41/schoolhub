@@ -284,6 +284,14 @@ class StudentTransportAssignment(TenantOwnedModel):
     activated_at = models.DateTimeField(
         null=True, blank=True, help_text="When it was approved, or created if no approval applied."
     )
+    replaces = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        related_name="replacements",
+        null=True,
+        blank=True,
+        help_text="The ride a request takes over from; it runs until the request is approved.",
+    )
     decided_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
     decided_at = models.DateTimeField(null=True, blank=True)
     decision_note = models.CharField(max_length=300, blank=True, default="")
@@ -295,8 +303,14 @@ class StudentTransportAssignment(TenantOwnedModel):
             models.UniqueConstraint(
                 fields=["tenant", "student", "academic_session"],
                 condition=models.Q(deleted_at__isnull=True)
-                & models.Q(status__in=[AssignmentStatus.PENDING, AssignmentStatus.ACTIVE]),
-                name="transport_assignments_one_open_uniq",
+                & models.Q(status=AssignmentStatus.ACTIVE),
+                name="transport_rides_one_active_uniq",
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "student", "academic_session"],
+                condition=models.Q(deleted_at__isnull=True)
+                & models.Q(status=AssignmentStatus.PENDING),
+                name="transport_rides_one_pending_uniq",
             ),
             models.CheckConstraint(
                 condition=models.Q(end_date__isnull=True)
