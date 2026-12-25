@@ -32,6 +32,16 @@ export const ASSIGNMENT_KEYS = {
   approve: "transport.assignment.approve",
 } as const;
 
+export const MAINTENANCE_KEYS = {
+  view: "transport.maintenance.view",
+  create: "transport.maintenance.create",
+  /** Starts, completes, cancels and corrects a reading too. */
+  update: "transport.maintenance.update",
+} as const;
+
+/** Inventory's key: a job names its workshop from the suppliers. */
+export const SUPPLIER_VIEW_KEY = "inventory.supplier.view";
+
 export const TRANSPORT_SETTINGS_KEYS = {
   view: "transport.settings.view",
   update: "transport.settings.update",

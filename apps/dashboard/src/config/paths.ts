@@ -83,6 +83,7 @@ export const Paths = {
   TRANSPORT_VEHICLES: "/transport/vehicles",
   TRANSPORT_DRIVERS: "/transport/drivers",
   TRANSPORT_ASSIGNMENTS: "/transport/assignments",
+  TRANSPORT_MAINTENANCE: "/transport/maintenance",
   TRANSPORT_SETTINGS: "/transport/settings",
   COMMUNICATION: "/communication",
   COMMUNICATION_MESSAGES: "/communication/messages",

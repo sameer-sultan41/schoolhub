@@ -26,6 +26,14 @@ export async function fetchActiveVehicles(): Promise<VehicleRecord[]> {
   });
 }
 
+/** Every vehicle, retired ones too: a filter over past work still names them. */
+export async function fetchAllVehicles(): Promise<VehicleRecord[]> {
+  return collectNumberedPages<VehicleRecord>(apiClient, endpoints.vehicles.list, {
+    query: toVehiclesQueryParams({ pageSize: MAX_PAGE_SIZE }),
+    maxPages: TRANSPORT_OPTIONS_MAX_PAGES,
+  });
+}
+
 export async function createVehicle(input: VehicleInput): Promise<VehicleRecord> {
   const { data } = await apiClient.post<VehicleRecord>(endpoints.vehicles.list, input);
   return data;

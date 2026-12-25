@@ -74,11 +74,13 @@ import { StudentAttendanceService } from "./modules/student-attendance";
 import { ThreadOversightService } from "./modules/thread-oversight";
 import { StudentsService } from "./modules/students";
 import { StudentTransfersService } from "./modules/student-transfers";
+import { SuppliersService } from "./modules/suppliers";
 import { TeacherAllocationsService } from "./modules/teacher-allocations";
 import { TeacherSubstitutionsService } from "./modules/teacher-substitutions";
 import { TimetableSlotsService } from "./modules/timetable-slots";
 import { TransportAssignmentsService } from "./modules/transport/assignments";
 import { DriversService } from "./modules/transport/drivers";
+import { VehicleMaintenanceService } from "./modules/transport/maintenance";
 import { RouteStopsService } from "./modules/transport/route-stops";
 import { TransportRoutesService } from "./modules/transport/routes";
 import { TransportSettingsService } from "./modules/transport/transport-settings";
@@ -197,6 +199,8 @@ export const Services = {
   results: ResultsService,
   transportSettings: TransportSettingsService,
   vehicles: VehiclesService,
+  vehicleMaintenance: VehicleMaintenanceService,
+  suppliers: SuppliersService,
   drivers: DriversService,
   transportRoutes: TransportRoutesService,
   transportAssignments: TransportAssignmentsService,

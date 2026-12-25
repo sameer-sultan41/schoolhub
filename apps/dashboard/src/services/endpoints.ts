@@ -413,6 +413,8 @@ export const endpoints = {
     detail: (id: string) => `/fines/${id}`,
     waive: (id: string) => `/fines/${id}:waive`,
   },
+  /** Inventory's suppliers: a transport manager picks a workshop from them. */
+  suppliers: { list: "/suppliers" },
   /** `/payments`: read with `fees.payment.view` (also the key for receipts and vouchers). */
   payments: {
     list: "/payments",

@@ -1,4 +1,6 @@
 import type {
+  MaintenanceStatus,
+  MaintenanceType,
   BulkAssignOutcome,
   BulkAssignRefusal,
   RideState,
@@ -38,6 +40,30 @@ export const VEHICLE_STATUS_BADGE: Record<VehicleStatus, "success" | "warning" |
   active: "success",
   in_maintenance: "warning",
   retired: "secondary",
+};
+
+export const MAINTENANCE_TYPE_KEYS: Record<MaintenanceType, string> = {
+  service: "maintenanceType.service",
+  repair: "maintenanceType.repair",
+  inspection: "maintenanceType.inspection",
+  tires: "maintenanceType.tires",
+  other: "maintenanceType.other",
+};
+
+export const MAINTENANCE_STATUS_KEYS: Record<MaintenanceStatus, string> = {
+  scheduled: "maintenanceStatus.scheduled",
+  in_progress: "maintenanceStatus.in_progress",
+  completed: "maintenanceStatus.completed",
+  canceled: "maintenanceStatus.canceled",
+};
+export const MAINTENANCE_STATUS_BADGE: Record<
+  MaintenanceStatus,
+  "info" | "warning" | "success" | "secondary"
+> = {
+  scheduled: "info",
+  in_progress: "warning",
+  completed: "success",
+  canceled: "secondary",
 };
 
 export const TRANSPORT_ROLE_KEYS: Record<TransportRole, string> = {

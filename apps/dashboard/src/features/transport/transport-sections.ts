@@ -3,6 +3,7 @@ import { Paths } from "@/config/paths";
 import {
   ASSIGNMENT_KEYS,
   DRIVER_KEYS,
+  MAINTENANCE_KEYS,
   ROUTE_KEYS,
   TRANSPORT_SETTINGS_KEYS,
   VEHICLE_KEYS,
@@ -37,6 +38,12 @@ export const TRANSPORT_SECTIONS = [
     labelKey: "nav.drivers",
     menuTitle: "Drivers and attendants",
     permission: DRIVER_KEYS.view,
+  },
+  {
+    href: Paths.TRANSPORT_MAINTENANCE,
+    labelKey: "nav.maintenance",
+    menuTitle: "Vehicle maintenance",
+    permission: MAINTENANCE_KEYS.view,
   },
   {
     href: Paths.TRANSPORT_SETTINGS,

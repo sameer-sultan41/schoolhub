@@ -24,6 +24,17 @@ export const transportEndpoints = {
     list: "/drivers",
     detail: (id: string) => `/drivers/${id}`,
   },
+  /** `/vehicle-maintenance`: a job is changed through its colon-actions. */
+  vehicleMaintenance: {
+    list: "/vehicle-maintenance",
+    detail: (id: string) => `/vehicle-maintenance/${id}`,
+    start: (id: string) => `/vehicle-maintenance/${id}:start`,
+    complete: (id: string) => `/vehicle-maintenance/${id}:complete`,
+    cancel: (id: string) => `/vehicle-maintenance/${id}:cancel`,
+    correctOdometer: (id: string) => `/vehicle-maintenance/${id}:correct-odometer`,
+    /** The active expense categories; empty while finance is off. */
+    expenseCategories: "/vehicle-maintenance/expense-categories",
+  },
   transportRoutes: {
     list: "/routes",
     detail: (id: string) => `/routes/${id}`,
