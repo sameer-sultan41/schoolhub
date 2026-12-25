@@ -1,4 +1,4 @@
-import type { QueryClient } from "@tanstack/react-query";
+import { onlineManager, type QueryClient } from "@tanstack/react-query";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
@@ -78,6 +78,10 @@ const action = (name: string) => screen.queryByRole("button", { name });
 beforeEach(() => {
   jest.clearAllMocks();
   setUrl("/inventory/requests");
+});
+
+afterEach(() => {
+  onlineManager.setOnline(true);
 });
 
 describe("issuing", () => {
@@ -379,6 +383,28 @@ describe("issuing", () => {
       expect(screen.queryByText(/^What is still owed is up to date now/)).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Issue" })).toBeDisabled();
       expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+    });
+
+    it("waits for a read that the lost connection holds back, and can be closed", async () => {
+      const user = renderScreen(KEEPER, approved(), () => {
+        requests.issueRequest.mockImplementation(() => {
+          onlineManager.setOnline(false);
+          return Promise.reject(staleVersion());
+        });
+      });
+      await open(user, ISSUE);
+      await screen.findByRole("textbox", { name: "Marker" });
+      requests.fetchRequest.mockResolvedValue(issuedSince());
+      await open(user, "Issue");
+
+      expect(await screen.findByText(/^Reading the latest version/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Issue" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+      act(() => {
+        onlineManager.setOnline(true);
+      });
+      expect(await screen.findByText(/^What is still owed is up to date now/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Issue" })).toBeEnabled();
     });
 
     it("is settled when it refuses the retry of a lost answer", async () => {
