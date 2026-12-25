@@ -191,6 +191,22 @@ export function todayIsoDate(): string {
   return new Date().toISOString().slice(0, ISO_DATE_LENGTH);
 }
 
+/** Today's `YYYY-MM-DD` in `timeZone`, or `undefined` for a zone the browser does not know. */
+export function todayInTimeZone(timeZone: string, now: Date = new Date()): string | undefined {
+  try {
+    const parts = new Intl.DateTimeFormat("en", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(now);
+    const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  } catch {
+    return undefined;
+  }
+}
+
 const decimalFormats = new Map<string, Intl.NumberFormat>();
 
 /**

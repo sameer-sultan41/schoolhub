@@ -10,6 +10,7 @@ export const NOTIFICATION_CATEGORY_LABEL_KEY: Record<
   exams: "categories.exams",
   library: "categories.library",
   transport: "categories.transport",
+  inventory: "categories.inventory",
   academic: "categories.academic",
   hr: "categories.hr",
   general: "categories.general",

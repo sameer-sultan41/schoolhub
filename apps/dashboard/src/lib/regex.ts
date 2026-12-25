@@ -28,6 +28,10 @@ export const Regex = {
   WEBSITE_CONTENT_SLUG: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
   /** A money amount as a `numeric(12,2)` column takes it: up to 10 whole digits and 2 decimals. */
   MONEY_AMOUNT: /^\d{1,10}(\.\d{1,2})?$/,
+  /** A percentage from 0 to 100 with up to 2 decimals (`numeric(5,2)`). */
+  PERCENT: /^(?:\d{1,2}(?:\.\d{1,2})?|100(?:\.0{1,2})?)$/,
+  /** The running number in a numbering pattern, `{seq}` or zero-padded `{seq:05d}`. */
+  SEQUENCE_TOKEN: /\{seq(?::0\d+d)?\}/,
   /** A combining mark (an accent after NFKD), dropped from a slug. Global: use with `replace`. */
   COMBINING_MARKS: /\p{M}/gu,
   /** Every run of characters a slug cannot hold. Global: use with `replace`. */

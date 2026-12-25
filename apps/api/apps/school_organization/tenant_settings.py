@@ -2,8 +2,9 @@
 `holiday_calendar/` reads, which project different slices of the same one-row-per-tenant
 `TenantSettings` (branding/academic JSONB), and `lock_settings_row`, the row lock every writer
 that merges into that JSON takes — the `/school-settings` PATCH, the `/holiday-calendar` PUT,
-`attendance`'s `/attendance-settings` PATCH, `platform_admin`'s `/onboarding` PATCH and `library`'s
-`/library-settings` PATCH (the last three through `services.py`, per ADR-0013).
+`attendance`'s `/attendance-settings` PATCH, `platform_admin`'s `/onboarding` PATCH, `library`'s
+`/library-settings` PATCH and `inventory_assets`' `/inventory/settings` PATCH (the last four through
+`services.py`, per ADR-0013).
 """
 
 from __future__ import annotations

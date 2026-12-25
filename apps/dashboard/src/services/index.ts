@@ -38,6 +38,10 @@ import { AttendanceSettingsService } from "./modules/attendance-settings";
 import { AuthService } from "./modules/auth";
 import { BookIssuesService } from "./modules/library/issues";
 import { BroadcastsService } from "./modules/broadcasts";
+import { CertificateDocumentsService } from "./modules/certificate-documents";
+import { CertificateRegistryService } from "./modules/certificate-registry";
+import { CertificateReportsService } from "./modules/certificate-reports";
+import { CertificateVerificationService } from "./modules/certificate-verification";
 import { CertificatesService } from "./modules/certificates";
 import { CurriculumService } from "./modules/curriculum";
 import { DashboardService } from "./modules/dashboard";
@@ -50,6 +54,22 @@ import { ExamsService } from "./modules/exams";
 import { FilesService } from "./modules/files";
 import { GradingScalesService } from "./modules/grading-scales";
 import { GuardiansService } from "./modules/guardians";
+import { AssetAssignmentsService } from "./modules/inventory/asset-assignments";
+import { AssetCategoriesService } from "./modules/inventory/asset-categories";
+import { AssetMaintenanceService } from "./modules/inventory/asset-maintenance";
+import { AssetsService } from "./modules/inventory/assets";
+import { InventoryInsightsService } from "./modules/inventory/inventory-insights";
+import { InventoryReportsService } from "./modules/inventory/inventory-reports";
+import { InventorySettingsService } from "./modules/inventory/inventory-settings";
+import { MyAssetsService } from "./modules/inventory/my-assets";
+import { StockAdjustmentsService } from "./modules/inventory/stock-adjustments";
+import { InventoryStockAuditsService } from "./modules/inventory/stock-audits";
+import { StockItemsService } from "./modules/inventory/stock-items";
+import { StockMovementsService } from "./modules/inventory/stock-movements";
+import { StockRequestsService } from "./modules/inventory/stock-requests";
+import { PurchaseInvoicesService } from "./modules/inventory/purchase-invoices";
+import { PurchaseOrdersService } from "./modules/inventory/purchase-orders";
+import { SuppliersService } from "./modules/inventory/suppliers";
 import { JobsService } from "./modules/jobs";
 import { HrReportsService } from "./modules/hr-reports";
 import { HrSettingsService } from "./modules/hr-settings";
@@ -68,6 +88,7 @@ import { LibraryFinesService } from "./modules/library/fines";
 import { LibraryMembersService } from "./modules/library/members";
 import { StaffLeaveRequestsService } from "./modules/staff-leave-requests";
 import { MarksService } from "./modules/marks";
+import { MyCertificatesService } from "./modules/my-certificates";
 import { PeriodsService } from "./modules/periods";
 import { PromotionsService } from "./modules/promotions";
 import { QuestionBanksService } from "./modules/question-banks";
@@ -228,6 +249,11 @@ export const Services = {
   contactSubmissions: ContactSubmissionsService,
   customDomains: CustomDomainsService,
   certificates: CertificatesService,
+  certificateDocuments: CertificateDocumentsService,
+  certificateRegistry: CertificateRegistryService,
+  certificateReports: CertificateReportsService,
+  myCertificates: MyCertificatesService,
+  certificateVerification: CertificateVerificationService,
   admissionCampaigns: AdmissionCampaignsService,
   enquiries: EnquiriesService,
   leads: LeadsService,
@@ -242,4 +268,20 @@ export const Services = {
   librarySettings: LibrarySettingsService,
   stockAudits: StockAuditsService,
   libraryReports: LibraryReportsService,
+  suppliers: SuppliersService,
+  assetCategories: AssetCategoriesService,
+  inventorySettings: InventorySettingsService,
+  assets: AssetsService,
+  assetAssignments: AssetAssignmentsService,
+  assetMaintenance: AssetMaintenanceService,
+  myAssets: MyAssetsService,
+  stockItems: StockItemsService,
+  stockMovements: StockMovementsService,
+  stockRequests: StockRequestsService,
+  stockAdjustments: StockAdjustmentsService,
+  inventoryStockAudits: InventoryStockAuditsService,
+  purchaseOrders: PurchaseOrdersService,
+  purchaseInvoices: PurchaseInvoicesService,
+  inventoryReports: InventoryReportsService,
+  inventoryInsights: InventoryInsightsService,
 } as const;

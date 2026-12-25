@@ -213,3 +213,21 @@ describe("MENU_SIDEBAR's Library group", () => {
     expect(pathsFor("fees.invoice.view")).toBeUndefined();
   });
 });
+
+describe("MENU_SIDEBAR's Inventory group", () => {
+  const inventoryGroup = (menu: MenuConfig) => menu.find((item) => item.title === "Inventory");
+
+  it("shows a librarian Suppliers alone", () => {
+    const menu = filterMenuByAccess(MENU_SIDEBAR, buildUser(["inventory.supplier.view"]));
+
+    expect(inventoryGroup(menu)?.children?.map((child) => [child.title, child.path])).toEqual([
+      ["Suppliers", Paths.INVENTORY_SUPPLIERS],
+    ]);
+  });
+
+  it("shows no group to a holder of an inventory key that opens no section", () => {
+    const menu = filterMenuByAccess(MENU_SIDEBAR, buildUser(["inventory.stock-request.create"]));
+
+    expect(inventoryGroup(menu)).toBeUndefined();
+  });
+});

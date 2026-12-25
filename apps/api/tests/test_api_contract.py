@@ -68,6 +68,7 @@ CLIENT_KNOWN_SERVER_CODES = {
     "offer_already_confirmed",
     "upload_limit_reached",
     "upload_missing",
+    "finance_disabled",
 }
 
 
@@ -183,6 +184,7 @@ class ErrorCodeContractTests(APITestCase):
         from apps.admissions.application_documents.services import UploadLimitReached
         from apps.admissions.public.services import UploadMissing
         from apps.examinations.processing import MarksOutstanding
+        from apps.fees_finance.services import FinanceDisabled
         from apps.platform_admin.flags.services import ToggleRefused
         from apps.platform_admin.plans.services import PlanInUse
         from apps.platform_admin.subscriptions.services import SubscriptionExists
@@ -269,6 +271,8 @@ class ErrorCodeContractTests(APITestCase):
             # Applicant uploads (D6): the caps, and a confirm with nothing at the key.
             UploadLimitReached.default_code,
             UploadMissing.default_code,
+            # Another module's expense, for a school with finance switched off.
+            FinanceDisabled.default_code,
         }
         self.assertEqual(
             emitted - CLIENT_KNOWN_SERVER_CODES,

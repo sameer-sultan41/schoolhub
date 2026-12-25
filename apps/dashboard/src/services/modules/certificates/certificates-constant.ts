@@ -16,6 +16,8 @@ export const CERTIFICATE_TEMPLATES_RESOURCE = "templates";
 /** One template, body included, under its own key: a list row has none. */
 export const CERTIFICATE_TEMPLATE_DETAIL_RESOURCE = "template";
 export const CERTIFICATE_ACTIVE_VERSION_RESOURCE = "active-version";
+/** Every active template with its merge fields: what a document can be prepared from. */
+export const CERTIFICATE_ACTIVE_TEMPLATES_RESOURCE = "active-templates";
 export const CERTIFICATE_STARTERS_RESOURCE = "starters";
 export const CERTIFICATE_MERGE_FIELDS_RESOURCE = "merge-fields";
 export const CERTIFICATE_APPROVER_ROLES_RESOURCE = "approver-roles";

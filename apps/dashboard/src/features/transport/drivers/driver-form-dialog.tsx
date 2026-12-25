@@ -10,7 +10,7 @@ import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@schoo
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormSelectField } from "@/components/form-select-field";
 import { FormTextField } from "@/components/form-text-field";
-import { StaffPicker } from "@/components/staff-picker";
+import { StaffIdPicker } from "@/components/staff-id-picker";
 import { transportRefusal } from "@/features/transport/shared/refusal-message";
 import {
   ACTIVE_STATUS_KEYS,
@@ -103,7 +103,7 @@ export function DriverFormDialog({ open, onOpenChange, record }: DriverFormDialo
             <FormItem>
               <FormLabel id={staffLabelId}>{t("fields.staffName")}</FormLabel>
               <FormControl>
-                <StaffPicker
+                <StaffIdPicker
                   value={field.value}
                   onChange={field.onChange}
                   aria-labelledby={staffLabelId}

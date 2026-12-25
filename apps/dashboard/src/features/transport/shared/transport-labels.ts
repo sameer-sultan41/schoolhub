@@ -68,6 +68,7 @@ export const UNCOVERED_REASON_KEYS: Record<RouteUncoveredReason, string> = {
   driver_staff_exited: "uncovered.driver_staff_exited",
   driver_license_expired: "uncovered.driver_license_expired",
   driver_on_leave: "uncovered.driver_on_leave",
+  driver_unavailable: "uncovered.driver_unavailable",
 };
 
 export const STOP_WARNING_KEYS: Record<RouteStopWarning, string> = {

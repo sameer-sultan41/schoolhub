@@ -1694,6 +1694,9 @@ class ExpenseCategory(TenantOwnedModel):
         return f"{self.code} {self.name}"
 
 
+VENDOR_NAME_MAX_LENGTH = 160
+
+
 class Expense(TenantOwnedModel):
     """One outgoing payment, under an approval gate.
 
@@ -1706,9 +1709,13 @@ class Expense(TenantOwnedModel):
     income-vs-expense report, which recognises an approved cost in the period it
     was approved rather than whenever the cheque cleared.
 
-    `vendor_name` is free text on purpose — §15 says the supplier master lives in
-    inventory-assets, which is Tier 7. A nullable FK to a table that does not
-    exist would be worse than a string a school can search.
+    `vendor_name` is free text on purpose: the supplier master lives in
+    inventory-assets (§15), and finance must not depend on a module a school may
+    not have.
+
+    `source_module` and `source_reference` name the record another module raised
+    this for (ADR-0046). At most one live expense exists per source; a rejected or
+    reversed one no longer counts, so it can be replaced.
     """
 
     expense_no = models.CharField(max_length=30)
@@ -1723,7 +1730,7 @@ class Expense(TenantOwnedModel):
         related_name="expenses",
         help_text="Null means the expense is not attributable to one campus.",
     )
-    vendor_name = models.CharField(max_length=160, null=True, blank=True)
+    vendor_name = models.CharField(max_length=VENDOR_NAME_MAX_LENGTH, null=True, blank=True)
     description = models.TextField()
     amount = models.DecimalField(max_digits=12, decimal_places=2, help_text="Net of tax.")
     tax_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
@@ -1747,6 +1754,15 @@ class Expense(TenantOwnedModel):
         blank=True,
         related_name="expense_receipts",
         db_column="receipt_file_id",
+    )
+    source_module = models.CharField(
+        max_length=SOURCE_MODULE_MAX_LENGTH,
+        null=True,
+        blank=True,
+        help_text="Module that raised this, e.g. 'inventory_assets'; null when entered by hand.",
+    )
+    source_reference = models.UUIDField(
+        null=True, blank=True, help_text="Id of the originating record in that module."
     )
 
     class Meta:
@@ -1783,6 +1799,25 @@ class Expense(TenantOwnedModel):
             models.CheckConstraint(
                 condition=~models.Q(payment_method=PaymentMethod.ONLINE_GATEWAY),
                 name="expenses_no_gateway_method",
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "source_module", "source_reference"],
+                name="expenses_source_unique",
+                condition=(
+                    models.Q(
+                        deleted_at__isnull=True,
+                        source_module__isnull=False,
+                        source_reference__isnull=False,
+                    )
+                    & ~models.Q(status__in=[ExpenseStatus.REJECTED, ExpenseStatus.REVERSED])
+                ),
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(source_module__isnull=True, source_reference__isnull=True)
+                    | models.Q(source_module__isnull=False, source_reference__isnull=False)
+                ),
+                name="expenses_source_is_complete",
             ),
         ]
         indexes = [

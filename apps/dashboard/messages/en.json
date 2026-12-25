@@ -2747,7 +2747,11 @@
         "searchStudents": "Search students",
         "addRecipients": "Add recipients",
         "chooseRecipient": "Choose a colleague",
-        "searchRecipients": "Search colleagues"
+        "searchRecipients": "Search colleagues",
+        "chooseStaff": "Choose staff member",
+        "searchStaff": "Search staff",
+        "staffSearchFailed": "We couldn't search staff.",
+        "staffPicked": "Selected staff member"
       },
       "newThread": {
         "open": "New conversation",
@@ -5084,7 +5088,8 @@
         "approved": "Approved",
         "totalUses": "Used in a paper",
         "averageUses": "Average uses"
-      }
+      },
+      "exportTitle": "{report}: {exam}"
     },
     "questionBanks": {
       "title": "Question banks",
@@ -6670,6 +6675,1510 @@
       }
     }
   },
+  "inventory": {
+    "nav": {
+      "label": "Inventory sections",
+      "assets": "Assets",
+      "stock": "Stock",
+      "maintenance": "Maintenance",
+      "suppliers": "Suppliers",
+      "categories": "Asset categories",
+      "reports": "Reports",
+      "insights": "Insights",
+      "settings": "Settings",
+      "purchaseOrders": "Purchase orders",
+      "purchaseApprovals": "Approvals",
+      "myItems": "My items"
+    },
+    "status": {
+      "supplier": {
+        "active": "Active",
+        "inactive": "Inactive"
+      },
+      "asset": {
+        "in_store": "In store",
+        "assigned": "Assigned",
+        "under_maintenance": "Under maintenance",
+        "disposed": "Disposed",
+        "lost": "Lost"
+      },
+      "assignment": {
+        "active": "Held now",
+        "returned": "Returned"
+      },
+      "maintenance": {
+        "scheduled": "Scheduled",
+        "in_progress": "In progress",
+        "completed": "Completed",
+        "canceled": "Canceled"
+      }
+    },
+    "supplierTag": {
+      "stationery": "Stationery",
+      "furniture": "Furniture",
+      "electronics": "Electronics",
+      "books": "Books",
+      "vehicle_workshop": "Vehicle workshop",
+      "maintenance": "Maintenance",
+      "other": "Other"
+    },
+    "condition": {
+      "new": "New",
+      "good": "Good",
+      "fair": "Fair",
+      "poor": "Poor",
+      "broken": "Broken"
+    },
+    "maintenanceType": {
+      "repair": "Repair",
+      "service": "Service",
+      "inspection": "Inspection",
+      "calibration": "Calibration"
+    },
+    "form": {
+      "changed": {
+        "reading": "Reading the latest version. Wait before you send this again.",
+        "readFailed": "The latest version could not be read. Nothing can be sent until it is."
+      },
+      "tooLong": "This is too long.",
+      "amountInvalid": "Enter an amount of 0 or more, with up to 2 decimals.",
+      "dateInvalid": "Enter a date.",
+      "future": "This date is in the future.",
+      "moreMatches": "There may be more matches. Type more to find them.",
+      "allPicked": "Every item found is already chosen.",
+      "outcomeUnknown": "No answer came back, so this stock may already have moved. Try again to find out: it never moves twice. To send something else, close this and open it again.",
+      "mayExist": "No answer came back, so this may already have been added. Close the form and look for it in the list before you save it again."
+    },
+    "assets": {
+      "title": "Assets",
+      "summary": "Everything your school owns, where it is and who has it.",
+      "saved": "Asset {tag} saved.",
+      "unavailable": "Unavailable",
+      "reason": "Reason",
+      "serialMissing": "Serial number missing",
+      "actions": {
+        "create": "New asset",
+        "editRow": "Edit {tag}",
+        "assignRow": "Assign {tag}",
+        "assign": "Assign",
+        "return": "Return",
+        "retryReturn": "Return could not be loaded. Try again",
+        "markLost": "Mark as lost",
+        "dispose": "Dispose",
+        "recover": "Recover",
+        "printLabel": "Print label",
+        "backToList": "Back to assets"
+      },
+      "filters": {
+        "search": "Search assets",
+        "searchPlaceholder": "Tag, name or serial number",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "category": "Category",
+        "categoryAll": "All categories",
+        "campus": "Campus",
+        "campusAll": "All campuses",
+        "supplier": "Supplier",
+        "supplierAll": "All suppliers",
+        "staff": "Held by staff member",
+        "chosenStaff": "Chosen staff member",
+        "room": "Held by room",
+        "roomAll": "All rooms",
+        "roomNeedsCampus": "Choose a campus to filter by room",
+        "needsDetails": "Needs details"
+      },
+      "lookups": {
+        "category": {
+          "noAccess": "You do not have access to asset categories.",
+          "loadError": "The asset categories could not be loaded."
+        },
+        "campus": {
+          "noAccess": "You do not have access to campuses.",
+          "loadError": "The campuses could not be loaded."
+        },
+        "supplier": {
+          "noAccess": "You do not have access to suppliers.",
+          "loadError": "The suppliers could not be loaded."
+        },
+        "staff": {
+          "noAccess": "You do not have access to the staff list."
+        },
+        "room": {
+          "noAccess": "You do not have access to rooms.",
+          "loadError": "The rooms could not be loaded."
+        }
+      },
+      "staffPicker": {
+        "search": "Search staff",
+        "loadError": "The staff list could not be loaded."
+      },
+      "columns": {
+        "tag": "Tag",
+        "name": "Name",
+        "status": "Status",
+        "holder": "Held by",
+        "category": "Category",
+        "campus": "Campus",
+        "condition": "Condition",
+        "purchaseDate": "Purchase date",
+        "warrantyExpiry": "Warranty expiry"
+      },
+      "list": {
+        "caption": "Assets",
+        "loadError": "The assets could not be loaded.",
+        "emptyTitle": "No assets yet",
+        "emptyDescription": "Assets appear here once someone adds or imports them.",
+        "noMatches": "No matching assets",
+        "noMatchesDescription": "Try a different search or clear the filters."
+      },
+      "selection": {
+        "selectAll": "Select every asset on this page",
+        "select": "Select",
+        "selectRow": "Select {tag}",
+        "count": "{count, plural, one {# asset selected} other {# assets selected}}",
+        "clear": "Clear selection",
+        "assign": "Assign ({count})",
+        "printLabels": "Print labels ({count})",
+        "assignLimit": "Up to {max} assets can be assigned at once.",
+        "labelsLimit": "Up to {max} labels can be printed at once."
+      },
+      "form": {
+        "createTitle": "New asset",
+        "editTitle": "Edit asset",
+        "name": "Name",
+        "tag": "Asset tag",
+        "tagHint": "Leave blank and the next tag is allocated.",
+        "category": "Category",
+        "serialNo": "Serial number",
+        "campus": "Campus",
+        "chooseCampus": "Choose a campus",
+        "campusLocked": "The campus can change only while the asset is in store.",
+        "condition": "Condition",
+        "supplier": "Supplier",
+        "categoriesTruncated": "Only the first {count} categories are listed.",
+        "suppliersTruncated": "Only the first {count} suppliers are listed.",
+        "none": "None",
+        "purchaseCost": "Purchase cost",
+        "purchaseDate": "Purchase date",
+        "warrantyExpiry": "Warranty expiry",
+        "removePhoto": "Remove photo"
+      },
+      "assign": {
+        "title": "Assign {tag}",
+        "bulkTitle": "{count, plural, one {Assign # asset} other {Assign # assets}}",
+        "bulkIntro": "All of them are assigned, or none if one cannot be.",
+        "assigneeType": "Assign to",
+        "to": {
+          "staff": "A staff member",
+          "room": "A room"
+        },
+        "staff": "Staff member",
+        "chooseStaff": "Choose a staff member",
+        "room": "Room",
+        "chooseRoom": "Choose a room",
+        "roomHint": "Rooms on the asset's campus.",
+        "severalCampuses": "The selected assets are on more than one campus, so no single room can take them all.",
+        "assignedOn": "Assigned on",
+        "dueBackOn": "Due back on",
+        "dueBackHint": "Optional.",
+        "staffRequired": "Choose a staff member.",
+        "roomRequired": "Choose a room.",
+        "dueBeforeAssigned": "This is before the assignment date.",
+        "submit": "Assign",
+        "done": "{count, plural, one {Asset assigned.} other {# assets assigned.}}"
+      },
+      "return": {
+        "title": "Return {tag}",
+        "intro": "Held by {holder}.",
+        "returnedOn": "Returned on",
+        "condition": "Condition on return",
+        "chooseCondition": "Choose a condition",
+        "submit": "Return",
+        "done": "{tag} returned."
+      },
+      "dispose": {
+        "title": "Dispose of {tag}?",
+        "intro": "The asset leaves the register for good. This cannot be undone.",
+        "submit": "Dispose",
+        "done": "{tag} disposed."
+      },
+      "markLost": {
+        "title": "Mark {tag} as lost?",
+        "intro": "You can recover it if it turns up.",
+        "submit": "Mark as lost",
+        "done": "{tag} marked as lost."
+      },
+      "recover": {
+        "title": "Recover {tag}?",
+        "intro": "The asset goes back in store.",
+        "submit": "Recover",
+        "done": "{tag} is back in store."
+      },
+      "import": {
+        "open": "Import",
+        "title": "Import assets",
+        "description": "Add assets from a CSV or Excel file of up to {max} rows. Each row becomes one asset in store.",
+        "partialNote": "The imported rows are saved. Correct the rows below and import only those.",
+        "columns": {
+          "name": "The asset's name.",
+          "category": "An asset category's name, or Parent / Child when two share it.",
+          "campus_code": "The campus's code.",
+          "asset_tag": "Blank allocates the next tag.",
+          "serial_no": "The serial number.",
+          "condition": "One of: new, good, fair, poor, broken. Blank means good.",
+          "purchase_date": "Year-month-day, like 2026-03-31.",
+          "purchase_cost": "An amount without a currency sign.",
+          "warranty_expiry": "Year-month-day, like 2027-03-31."
+        }
+      },
+      "labels": {
+        "printing": "Printing labels: {progress}%",
+        "checkStatus": "Check the label sheet",
+        "startFailed": "The labels could not be printed.",
+        "downloadFailed": "The label sheet could not be downloaded.",
+        "timedOut": "The label sheet is still being made. Check again shortly.",
+        "failed": "The label sheet failed.",
+        "done": "{count, plural, one {# label downloaded.} other {# labels downloaded.}}",
+        "doneSkipped": "{count, plural, one {# label downloaded.} other {# labels downloaded.}} Left out because they no longer exist: {skipped}."
+      },
+      "page": {
+        "loadError": "The asset could not be loaded.",
+        "notFound": "Asset not found",
+        "notFoundDescription": "It may be on a campus you do not have access to.",
+        "serialMissing": "Serial number missing. Edit the asset to add it."
+      },
+      "facts": {
+        "title": "Asset",
+        "photoAlt": "Photo of {name}"
+      },
+      "purchase": {
+        "title": "Purchase",
+        "fromOrder": "Received on a purchase order."
+      },
+      "gone": {
+        "lost": "Lost",
+        "disposed": "Disposed",
+        "date": "Date"
+      },
+      "custody": {
+        "title": "Custody history",
+        "loadError": "The custody history could not be loaded.",
+        "empty": "No one has held this asset yet.",
+        "holder": "Held by",
+        "status": "Status",
+        "assignedOn": "Assigned on",
+        "dueBackOn": "Due back on",
+        "returnedOn": "Returned on",
+        "condition": "Condition on return"
+      },
+      "repairs": {
+        "title": "Repairs and services",
+        "loadError": "The repairs could not be loaded.",
+        "empty": "No repairs or services recorded.",
+        "type": "Type",
+        "status": "Status",
+        "date": "Date",
+        "details": "Details",
+        "supplier": "Supplier",
+        "cost": "Cost"
+      }
+    },
+    "stockRequests": {
+      "title": "Requests",
+      "summary": "What staff have asked for from the stores, and what has been issued.",
+      "status": {
+        "submitted": "Waiting for approval",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "partially_issued": "Partly issued",
+        "issued": "Issued",
+        "canceled": "Canceled"
+      },
+      "columns": {
+        "requester": "Requested by",
+        "items": "Items",
+        "campus": "Campus",
+        "neededBy": "Needed by",
+        "requestedAt": "Requested on",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "filters": {
+        "status": "Status",
+        "allStatuses": "All statuses"
+      },
+      "actions": {
+        "view": "View the request from {name}",
+        "approve": "Approve the request from {name}",
+        "reject": "Reject the request from {name}",
+        "issue": "Issue items to {name}",
+        "viewMine": "View the request of {date}",
+        "cancelMine": "Cancel the request of {date}"
+      },
+      "list": {
+        "caption": "Stock requests",
+        "loadError": "The requests could not be loaded.",
+        "emptyTitle": "No requests yet",
+        "emptyDescription": "Requests appear here once staff ask for items.",
+        "noMatches": "No matching requests",
+        "noMatchesDescription": "Try clearing the filters."
+      },
+      "mine": {
+        "title": "My requests",
+        "summary": "What you have asked for from the stores.",
+        "create": "New request",
+        "loadError": "Your requests could not be loaded.",
+        "emptyTitle": "You have not asked for anything yet",
+        "emptyDescription": "Ask for items with New request and follow them here."
+      },
+      "lines": {
+        "title": "Requested items",
+        "item": "Item",
+        "requested": "Requested",
+        "issued": "Issued"
+      },
+      "detail": {
+        "title": "Request from {name}",
+        "decisionNote": "Note on the decision"
+      },
+      "form": {
+        "title": "New request",
+        "items": "Items",
+        "addItem": "Add an item",
+        "searchItems": "Search items",
+        "itemsLoadError": "The items could not be loaded.",
+        "campusFirst": "Choose a campus to see its items.",
+        "noCampus": "There is no campus you can ask at. Ask the school office to check that your staff record has an active campus.",
+        "lineQuantity": "{name} ({unit})",
+        "removeItem": "Remove {name}",
+        "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",
+        "itemsRequired": "Add at least one item.",
+        "itemsLimit": "A request can have at most {max} items.",
+        "purpose": "What it is for",
+        "optional": "Leave blank if there is no fixed date.",
+        "submit": "Send request",
+        "done": "Request sent."
+      },
+      "approve": {
+        "title": "Approve the request from {name}?",
+        "description": "The store can then issue the items.",
+        "confirm": "Approve",
+        "done": "Request approved."
+      },
+      "cancel": {
+        "title": "Cancel this request?",
+        "description": "The store will not issue it. You can send a new request later.",
+        "confirm": "Cancel request",
+        "done": "Request canceled."
+      },
+      "reject": {
+        "title": "Reject the request from {name}?",
+        "intro": "The person who asked sees your note.",
+        "note": "Reason",
+        "submit": "Reject",
+        "done": "Request rejected."
+      },
+      "issue": {
+        "title": "Issue items to {name}",
+        "intro": "Enter what you are handing over now. Leave an item blank to issue it later.",
+        "owed": "Still owed: {quantity}",
+        "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",
+        "overOwed": "Only {quantity} is still owed.",
+        "nothingToIssue": "Enter a quantity for at least one item.",
+        "submit": "Issue",
+        "submitting": "Issuing",
+        "done": "All items issued.",
+        "donePart": "Items issued. The rest is still owed.",
+        "nothingOwed": "Nothing is still owed on this request: everything has been issued.",
+        "owedLoadError": "What is still owed could not be loaded.",
+        "over": "The request is at another step now, so nothing can be issued. Close this to see where it stands.",
+        "changed": "What is still owed is up to date now. Someone else may have issued these items already, so check your quantities before you issue."
+      }
+    },
+    "stockAdjustments": {
+      "title": "Adjustments",
+      "summary": "Changes to stock that need another person's approval.",
+      "status": {
+        "pending": "Waiting for approval",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "kind": {
+        "adjustment": "Adjustment",
+        "write_off": "Write-off"
+      },
+      "change": {
+        "increase": "Increase the stock",
+        "decrease": "Decrease the stock",
+        "write_off": "Write off"
+      },
+      "columns": {
+        "item": "Item",
+        "campus": "Campus",
+        "kind": "Type",
+        "change": "Change",
+        "reason": "Reason",
+        "status": "Status",
+        "requestedAt": "Requested on",
+        "decidedAt": "Decided on",
+        "actions": "Actions"
+      },
+      "filters": {
+        "search": "Search adjustments",
+        "searchPlaceholder": "Item or code",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "kind": "Type",
+        "allKinds": "All types",
+        "clearAudit": "From one stock count"
+      },
+      "actions": {
+        "create": "Adjust or write off",
+        "review": "Review the adjustment to {name}",
+        "view": "View the adjustment to {name}"
+      },
+      "list": {
+        "loadError": "The adjustments could not be loaded.",
+        "emptyTitle": "No adjustments yet",
+        "emptyDescription": "Adjustments, write-offs and stock count differences appear here.",
+        "noMatches": "No matching adjustments",
+        "noMatchesDescription": "Try a different search or clear the filters."
+      },
+      "form": {
+        "title": "Adjust or write off stock",
+        "titleFor": "Adjust or write off {name}",
+        "intro": "The stock changes only after another person approves.",
+        "item": "Item",
+        "itemRequired": "Choose an item.",
+        "chooseItem": "Choose an item",
+        "searchItems": "Search stock items",
+        "itemsLoadError": "The stock items could not be loaded.",
+        "itemsNoAccess": "You do not have access to stock items.",
+        "change": "What to do",
+        "chooseChange": "Choose what to do",
+        "quantity": "Quantity",
+        "quantityIn": "Quantity ({unit})",
+        "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",
+        "balance": "In stock now: {current}.",
+        "balanceAfter": "In stock now: {current}. After approval: {after}.",
+        "submit": "Send for approval",
+        "done": "Sent for approval.",
+        "itemCampus": "Kept at {campus}."
+      },
+      "review": {
+        "title": "Adjustment to {name}",
+        "current": "In stock now",
+        "currentUnknown": "Could not be checked",
+        "after": "After this adjustment",
+        "afterAll": "After all pending adjustments",
+        "note": "Note on the decision",
+        "short": "There is not enough stock for this adjustment, so it cannot be approved now.",
+        "others": "Other pending adjustments to this item",
+        "noOthers": "There are no others.",
+        "othersTruncated": "More adjustments are waiting than are listed here.",
+        "othersLoadError": "The other pending adjustments could not be loaded.",
+        "own": "You asked for this adjustment, so another person has to decide it.",
+        "approve": "Approve",
+        "reject": "Reject",
+        "approved": "Adjustment approved."
+      },
+      "reject": {
+        "title": "Reject the adjustment to {name}?",
+        "intro": "The stock stays as it is.",
+        "note": "Reason",
+        "submit": "Reject",
+        "done": "Adjustment rejected."
+      }
+    },
+    "stockAudits": {
+      "title": "Stock counts",
+      "summary": "Count what is on the shelves and compare it with the records.",
+      "status": {
+        "counting": "Counting",
+        "closed": "Closed",
+        "canceled": "Canceled"
+      },
+      "everyCategory": "Every category",
+      "progress": "{counted} of {total} counted",
+      "columns": {
+        "campus": "Campus",
+        "category": "Category",
+        "status": "Status",
+        "progress": "Progress",
+        "differences": "Differences",
+        "startedAt": "Started",
+        "closedAt": "Closed"
+      },
+      "filters": {
+        "status": "Status",
+        "allStatuses": "All statuses"
+      },
+      "actions": {
+        "start": "Start a count",
+        "open": "{campus}, count started {date}",
+        "backToList": "All stock counts",
+        "adjustments": "See its adjustments",
+        "cancel": "Cancel count",
+        "close": "Close count"
+      },
+      "list": {
+        "loadError": "The stock counts could not be loaded.",
+        "emptyTitle": "No stock counts yet",
+        "emptyDescription": "Counts appear here once someone starts one.",
+        "noMatches": "No matching stock counts",
+        "noMatchesDescription": "Try clearing the filters."
+      },
+      "start": {
+        "title": "Start a stock count",
+        "intro": "The count sheet lists every item in stock at the campus, or only those of one category.",
+        "categoriesTruncated": "Only the first {count} categories are listed.",
+        "submit": "Start counting",
+        "done": "Stock count started."
+      },
+      "page": {
+        "title": "{campus}, {date}",
+        "loadError": "The stock count could not be loaded.",
+        "notFound": "Stock count not found",
+        "notFoundDescription": "It may be at a campus you cannot see."
+      },
+      "sheet": {
+        "title": "Items to count",
+        "search": "Search the count sheet",
+        "searchPlaceholder": "Item or code",
+        "clearSearch": "Clear search",
+        "onlyUncounted": "Only uncounted",
+        "truncated": "Only the first {count} items are listed. To count them all, cancel this count and start one for each category.",
+        "noMatches": "No items match.",
+        "notCounted": "Not counted",
+        "cleared": "Count cleared, not saved yet",
+        "unsaved": "Not saved yet",
+        "expected": "Expected {quantity}",
+        "difference": "Difference",
+        "quantityInvalid": "Enter 0 or more, with up to 2 decimals.",
+        "unsavedCount": "{count, plural, =0 {All counts are saved} one {# count not saved} other {# counts not saved}}",
+        "save": "Save counts",
+        "saved": "Counts saved.",
+        "invalid": "Correct these counts, then save again: {names}.",
+        "refused": "These counts were refused: {names}. Undo them to save the others.",
+        "conflict": "A different count, {quantity}, is stored.",
+        "conflictCleared": "The stored count has been cleared since you typed yours.",
+        "conflicts": "A different count is stored for: {names}. Choose which count to keep, then save again.",
+        "keepMine": "Keep mine",
+        "keepMineOf": "Keep my count of {name}",
+        "useStored": "Use the stored one",
+        "useStoredOf": "Use the stored count of {name}",
+        "undo": "Undo",
+        "undoOf": "Undo my count of {name}",
+        "restored": "The counts you had not saved are back. Check them, then save.",
+        "lost": {
+          "title": "Counts not saved",
+          "closed": "This count was closed before these counts were saved, so they were not used. Write them down if you still need them.",
+          "canceled": "This count was canceled before these counts were saved. Write them down if you still need them."
+        }
+      },
+      "close": {
+        "title": "Close this count?",
+        "description": "Each difference becomes an adjustment that another person has to approve. The count cannot be changed afterwards.",
+        "uncounted": "{count, plural, one {# item has not been counted and stays as it is.} other {# items have not been counted and stay as they are.}}",
+        "confirm": "Close count",
+        "done": "Stock count closed.",
+        "saveFirst": "Save your counts before you close the count.",
+        "checking": "Checking what has been counted.",
+        "checkFailed": "What has been counted could not be checked, so others may have counted more since."
+      },
+      "cancel": {
+        "title": "Cancel this count?",
+        "description": "The counts entered are not used and the stock stays as it is.",
+        "confirm": "Cancel count",
+        "done": "Stock count canceled."
+      },
+      "leave": {
+        "title": "Leave without saving?",
+        "description": "The counts you have not saved are kept only in this browser tab. Come back here to save them.",
+        "confirm": "Leave"
+      }
+    },
+    "stock": {
+      "title": "Stock",
+      "summary": "Supplies your school keeps, how much of each there is and where it went.",
+      "lowStock": "Low stock",
+      "saved": "{name} saved.",
+      "status": {
+        "active": "Active",
+        "inactive": "Inactive"
+      },
+      "movementType": {
+        "purchase_in": "Purchase",
+        "issue_out": "Issue",
+        "return_in": "Return",
+        "adjustment": "Adjustment",
+        "transfer_in": "Transfer in",
+        "transfer_out": "Transfer out",
+        "write_off": "Write-off"
+      },
+      "actions": {
+        "create": "New stock item",
+        "editRow": "Edit {name}",
+        "deactivate": "Deactivate",
+        "reactivate": "Reactivate",
+        "issue": "Issue",
+        "return": "Return",
+        "transfer": "Transfer",
+        "backToList": "Back to stock"
+      },
+      "filters": {
+        "search": "Search stock",
+        "searchPlaceholder": "Name or SKU",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "category": "Category",
+        "categoryAll": "All categories",
+        "campus": "Campus",
+        "campusAll": "All campuses",
+        "lowStock": "Low stock"
+      },
+      "columns": {
+        "name": "Name",
+        "sku": "SKU",
+        "quantity": "In stock",
+        "reorderLevel": "Reorder level",
+        "averageCost": "Average cost",
+        "category": "Category",
+        "campus": "Campus",
+        "storageLocation": "Storage location",
+        "status": "Status"
+      },
+      "list": {
+        "caption": "Stock items",
+        "loadError": "The stock items could not be loaded.",
+        "emptyTitle": "No stock items yet",
+        "emptyDescription": "Stock items appear here once someone adds them.",
+        "noMatches": "No matching stock items",
+        "noMatchesDescription": "Try a different search or clear the filters."
+      },
+      "form": {
+        "createTitle": "New stock item",
+        "editTitle": "Edit stock item",
+        "name": "Name",
+        "sku": "SKU",
+        "skuHint": "Give the same item the same SKU on every campus, so its stock can be transferred between them.",
+        "category": "Category",
+        "none": "None",
+        "unit": "Unit",
+        "unitHint": "For example: piece, box or ream. It is fixed once stock has moved.",
+        "unitFixedHint": "It cannot change once stock has moved or the item is on an open purchase order.",
+        "campus": "Campus",
+        "chooseCampus": "Choose a campus",
+        "campusFixed": "A stock item stays on its campus. Transfer its stock instead.",
+        "storageLocation": "Storage location",
+        "reorderLevel": "Reorder level",
+        "reorderHint": "The item is marked as low at or below this quantity.",
+        "openingQuantity": "Opening quantity",
+        "openingHint": "What is in store now. Later changes are made by moving stock.",
+        "openingUnitCost": "Opening unit cost",
+        "quantityInvalid": "Enter a quantity of 0 or more, with up to 2 decimals.",
+        "costWithoutQuantity": "Enter the opening quantity this cost is for."
+      },
+      "facts": {
+        "balance": "Balance",
+        "title": "Details"
+      },
+      "page": {
+        "loadError": "The stock item could not be loaded.",
+        "notRefreshed": "The stock item could not be read again, so the balance shown may be out of date.",
+        "notFound": "Stock item not found",
+        "notFoundDescription": "It may be on a campus you cannot see, or the link may be wrong."
+      },
+      "move": {
+        "quantity": "Quantity",
+        "inStock": "{quantity} in stock.",
+        "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",
+        "aboveBalance": "Only {quantity} in stock.",
+        "chooseStaff": "Choose a staff member",
+        "reference": "Reference",
+        "checking": "Checking what is in stock…"
+      },
+      "issue": {
+        "title": "Issue {name}",
+        "staff": "Issued to (optional)",
+        "done": "{quantity} issued."
+      },
+      "return": {
+        "title": "Return {name}",
+        "staff": "Returned by (optional)",
+        "done": "{quantity} returned to stock."
+      },
+      "transfer": {
+        "title": "Transfer {name}",
+        "target": "Transfer to",
+        "chooseTarget": "Choose a campus",
+        "targetHint": "Campuses that keep the same SKU in the same unit.",
+        "targetRequired": "Choose a campus.",
+        "option": "{campus} ({quantity} {unit} there)",
+        "reason": "Reason",
+        "noSku": "This item has no SKU. Stock moves only between items with the same SKU, so give it one first.",
+        "noTarget": "No other campus you can see has an active item with the SKU {sku} counted in {unit}. Stock can be transferred only where such an item exists.",
+        "truncated": "Too many items match this SKU to check them all, so a campus may be missing here.",
+        "loadError": "The items on other campuses could not be loaded.",
+        "done": "{quantity} transferred."
+      },
+      "deactivate": {
+        "title": "Deactivate {name}?",
+        "description": "It can no longer be ordered or receive transfers. Its stock and history stay, and you can reactivate it later.",
+        "done": "Stock item deactivated."
+      },
+      "reactivate": {
+        "title": "Reactivate {name}?",
+        "description": "It can be ordered and receive transfers again.",
+        "done": "Stock item reactivated."
+      },
+      "ledger": {
+        "title": "Stock movements",
+        "loadError": "The stock movements could not be loaded.",
+        "empty": "No stock has moved yet.",
+        "source": { "delivery": "Delivery", "request": "Stock request" },
+        "movedAt": "Date",
+        "type": "Type",
+        "quantity": "Quantity",
+        "balance": "Balance after",
+        "staff": "Staff member",
+        "reference": "Reference",
+        "reason": "Reason"
+      },
+      "purchases": {
+        "title": "Purchase history",
+        "loadError": "The purchase history could not be loaded.",
+        "empty": "Nothing has been received on a purchase order yet.",
+        "receivedOn": "Received on",
+        "supplier": "Supplier",
+        "quantity": "Quantity",
+        "unitPrice": "Unit price",
+        "order": "Purchase order"
+      }
+    },
+    "maintenance": {
+      "title": "Maintenance",
+      "summary": "Repairs, services and inspections of the school's assets",
+      "saved": "Maintenance of {tag} saved.",
+      "scheduledDone": "Maintenance of {tag} scheduled.",
+      "actions": {
+        "schedule": "Schedule maintenance",
+        "edit": "Edit",
+        "start": "Start",
+        "complete": "Complete",
+        "cancel": "Cancel maintenance",
+        "postExpense": "Post expense",
+        "backToList": "Back to maintenance"
+      },
+      "columns": {
+        "asset": "Asset",
+        "type": "Type",
+        "status": "Status",
+        "details": "Details",
+        "scheduledOn": "Scheduled for",
+        "performedOn": "Done on",
+        "nextDueOn": "Next due",
+        "supplier": "Supplier",
+        "cost": "Cost",
+        "expense": "Finance",
+        "createdAt": "Added on"
+      },
+      "filters": {
+        "search": "Search maintenance",
+        "searchPlaceholder": "Asset tag or name",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "type": "Type",
+        "allTypes": "All types",
+        "dueBefore": "Next due before",
+        "asset": "Choose an asset",
+        "chosenAsset": "Chosen asset"
+      },
+      "assetPicker": {
+        "search": "Search by tag or name",
+        "loadError": "The assets could not be loaded.",
+        "noAccess": "You do not have access to the asset register."
+      },
+      "list": {
+        "caption": "Maintenance",
+        "loadError": "The maintenance records could not be loaded.",
+        "emptyTitle": "No maintenance yet",
+        "emptyDescription": "Scheduled work and reported faults appear here.",
+        "noMatches": "No matching maintenance",
+        "noMatchesDescription": "Try a different search or clear the filters."
+      },
+      "form": {
+        "createTitle": "Schedule maintenance",
+        "editTitle": "Edit maintenance",
+        "asset": "Asset",
+        "chooseAsset": "Choose an asset",
+        "assetRequired": "Choose an asset.",
+        "type": "Type",
+        "scheduledOn": "Scheduled for",
+        "performedOn": "Done on",
+        "nextDueOn": "Next due",
+        "nextDueTooEarly": "This must be after the day the work was done.",
+        "description": "Description",
+        "withFinance": "The cost is with finance, so the cost fields, the supplier and the date it was done cannot be changed. They open again if the expense is rejected or reversed."
+      },
+      "cost": {
+        "title": "Cost",
+        "cost": "Cost",
+        "costHint": "Without tax.",
+        "tax": "Tax",
+        "category": "Expense category",
+        "method": "Payment method",
+        "noMethod": "Not set",
+        "noCategory": "No category",
+        "defaultCategory": "The school's default category",
+        "unknownCategory": "No category chosen",
+        "categoryHidden": "Set, but not visible to you",
+        "financeOff": "Fees and finance is off for your school. The cost is kept here and can be sent later.",
+        "noAccess": {
+          "own": "You do not have access to finance's expense categories. The category already on this record is used.",
+          "unknown": "You do not have access to finance's expense categories. The default one from the inventory settings is used, if there is one.",
+          "default": "You do not have access to finance's expense categories. The default one from the inventory settings is used.",
+          "none": "You do not have access to finance's expense categories, and the inventory settings have no default one. Ask someone with access to set it before you send a cost to finance."
+        }
+      },
+      "start": {
+        "title": "Start maintenance of {tag}?",
+        "intro": "The asset is out of service until the work is completed or canceled.",
+        "done": "Maintenance of {tag} started."
+      },
+      "complete": {
+        "title": "Complete maintenance of {tag}",
+        "intro": "The asset goes back to its holder or the store.",
+        "categoryRequired": "Choose a category: a cost needs one, and the school has no default.",
+        "done": "Maintenance of {tag} completed.",
+        "doneCostSent": "Maintenance of {tag} completed. The cost was sent to finance.",
+        "doneCostKept": "Maintenance of {tag} completed. The cost was kept, and can be sent to finance later with Post expense."
+      },
+      "cancel": {
+        "title": "Cancel maintenance of {tag}?",
+        "intro": "The record is kept as canceled and cannot be opened again.",
+        "done": "Maintenance of {tag} canceled."
+      },
+      "postExpense": {
+        "title": "Post the expense for {tag}?",
+        "intro": "The cost is sent to finance for approval, and cannot be changed while finance has it.",
+        "done": "The cost of {tag} was sent to finance.",
+        "financeOff": "Fees and finance is off for your school. The cost is kept here, and you can send it once finance is on."
+      },
+      "facts": {
+        "title": "Work",
+        "fault": "Reported fault"
+      },
+      "expense": {
+        "label": {
+          "draft": "Draft in finance",
+          "submitted": "Waiting for finance",
+          "approved": "Approved",
+          "paid": "Paid",
+          "rejected": "Rejected",
+          "reversed": "Reversed"
+        },
+        "meaning": {
+          "draft": "Finance has the cost as a draft.",
+          "submitted": "Finance has the cost and has not decided yet.",
+          "approved": "Finance approved the cost.",
+          "paid": "Finance approved the cost and paid it.",
+          "rejected": "Finance rejected the cost. Change it if needed, then send it again with Post expense.",
+          "reversed": "Finance took the expense back. Change the cost if needed, then send it again with Post expense."
+        },
+        "notSent": "This cost was kept but has not been sent to finance. Send it with Post expense once Fees and finance is on for your school.",
+        "sentOnComplete": "When the work is completed, this cost is sent to finance if your school uses Fees and finance."
+      },
+      "page": {
+        "notFound": "Maintenance record not found",
+        "notFoundDescription": "It may have been removed, or you do not have access to it.",
+        "loadError": "The maintenance record could not be loaded."
+      }
+    },
+    "myItems": {
+      "title": "My items",
+      "summary": "School assets assigned to you",
+      "inRepair": "In repair",
+      "assignedOn": "Assigned on",
+      "dueBackOn": "Due back on",
+      "noDueDate": "No date set",
+      "list": {
+        "title": "Items you hold",
+        "loadError": "Your items could not be loaded.",
+        "emptyTitle": "You hold no items",
+        "emptyDescription": "School assets assigned to you appear here."
+      },
+      "report": {
+        "action": "Report a fault",
+        "actionFor": "Report a fault on {tag}",
+        "title": "Report a fault on {tag}",
+        "intro": "{name} is marked as in repair until someone has dealt with it.",
+        "description": "What is wrong?",
+        "submit": "Send report",
+        "done": "Fault on {tag} reported."
+      }
+    },
+    "suppliers": {
+      "title": "Suppliers",
+      "summary": "The businesses your school buys from.",
+      "saved": "Supplier saved.",
+      "actions": {
+        "create": "New supplier",
+        "editRow": "Edit {name}",
+        "deactivateRow": "Deactivate {name}",
+        "reactivateRow": "Reactivate {name}"
+      },
+      "filters": {
+        "search": "Search suppliers",
+        "searchPlaceholder": "Name, contact, phone or email",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "tag": "Supplies",
+        "allTags": "All supplies"
+      },
+      "columns": {
+        "name": "Name",
+        "contact": "Contact",
+        "categories": "Supplies",
+        "address": "Address",
+        "taxNo": "Tax number",
+        "status": "Status"
+      },
+      "list": {
+        "caption": "Suppliers",
+        "loadError": "The suppliers could not be loaded.",
+        "emptyTitle": "No suppliers yet",
+        "emptyDescription": "Suppliers appear here once someone adds them.",
+        "noMatches": "No matching suppliers",
+        "noMatchesDescription": "Try a different search or clear the filters."
+      },
+      "form": {
+        "createTitle": "New supplier",
+        "editTitle": "Edit supplier",
+        "name": "Name",
+        "contactPerson": "Contact person",
+        "phone": "Phone",
+        "email": "Email",
+        "emailInvalid": "Enter a valid email address.",
+        "taxNo": "Tax number",
+        "address": "Address",
+        "categories": "What they supply"
+      },
+      "deactivate": {
+        "title": "Deactivate {name}?",
+        "description": "It can no longer be chosen for new records. Existing records keep it, and you can reactivate it later.",
+        "confirm": "Deactivate",
+        "done": "Supplier deactivated."
+      },
+      "reactivate": {
+        "title": "Reactivate {name}?",
+        "description": "It can be chosen for new records again.",
+        "confirm": "Reactivate",
+        "done": "Supplier reactivated."
+      }
+    },
+    "categories": {
+      "title": "Asset categories",
+      "summary": "How your school groups its assets, and how fast each group loses value.",
+      "loading": "Loading asset categories",
+      "loadError": "The asset categories could not be loaded.",
+      "saved": "Category saved.",
+      "truncated": "This tree is incomplete: only the first {count} categories are shown.",
+      "emptyTitle": "No asset categories yet",
+      "emptyDescription": "Categories appear here once someone adds them.",
+      "actions": {
+        "create": "New category",
+        "addUnder": "Add a category under {name}",
+        "editRow": "Edit {name}"
+      },
+      "tree": {
+        "rate": "Loses {rate}% a year",
+        "childrenOf": "Categories under {name}"
+      },
+      "form": {
+        "createTitle": "New category",
+        "editTitle": "Edit category",
+        "name": "Name",
+        "parent": "Parent category",
+        "noParent": "None (top level)",
+        "unlistedParent": "Current parent (not in the list)",
+        "rate": "Depreciation rate (% a year)",
+        "rateHint": "Leave blank for no depreciation.",
+        "rateInvalid": "Enter a number from 0 to 100, with up to 2 decimals."
+      }
+    },
+    "settings": {
+      "title": "Inventory settings",
+      "summary": "Numbering, purchase order approval and stock requests.",
+      "loading": "Loading inventory settings",
+      "loadError": "The inventory settings could not be loaded.",
+      "saved": "Inventory settings saved.",
+      "readOnly": "You can view these settings but not change them.",
+      "numbering": {
+        "title": "Numbering",
+        "hint": "{year} becomes the year and {seq} the running number. {padded} pads the number with zeros to 5 digits.",
+        "assetTag": "Asset tag pattern",
+        "poNo": "Purchase order number pattern",
+        "sequenceMissing": "Include {seq}, or every record gets the same number."
+      },
+      "approval": {
+        "title": "Purchase order approval",
+        "autoLimit": "Auto-approve limit",
+        "autoLimitHint": "Orders up to this total need no approval. At 0, every order needs it."
+      },
+      "tiers": {
+        "title": "Approval tiers",
+        "hint": "Who may approve an order, by its total. Up to {max} tiers, lowest limit first.",
+        "malformed": "The saved approval tiers cannot be used. Orders above the auto-approve limit are refused until you save valid tiers.",
+        "outdated": "The approval tiers were changed while you were editing. Load the new tiers to save; your other changes are kept.",
+        "loadSaved": "Load the new tiers",
+        "dropMalformed": "Use no tiers: anyone who may approve orders can approve any total.",
+        "empty": "No tiers: anyone who may approve orders can approve any total.",
+        "add": "Add tier",
+        "row": "Tier {index}",
+        "remove": "Remove tier {index}",
+        "upTo": "Orders up to",
+        "upToName": "Orders up to, tier {index}",
+        "noLimit": "Any higher total. The last tier has no limit.",
+        "roles": "Roles that may approve",
+        "rolesName": "Tier {index} roles",
+        "unavailableRole": "Unavailable role",
+        "noRoles": "No role in your school may approve purchase orders, so no tier can be saved.",
+        "rolesLoadError": "The roles could not be loaded.",
+        "rolesTruncated": "Only the first {count} roles are listed. A role marked unavailable may just be missing from the list.",
+        "notAscending": "This limit must be above the tier before it.",
+        "belowAutoApprove": "This limit must be above the auto-approve limit.",
+        "rolesRequired": "Choose at least one role.",
+        "roleRefused": "A role ticked here can no longer approve purchase orders. Untick any unavailable role and save again.",
+        "tooManyRoles": "Choose at most {max} roles."
+      },
+      "other": {
+        "title": "Requests and costs",
+        "stockRequests": "Stock requests need approval",
+        "stockRequestsHint": "When off, the store can issue a request as soon as it is made."
+      },
+      "expenseCategory": {
+        "label": "Default expense category",
+        "hint": "Used for an inventory cost that names no category of its own.",
+        "none": "None",
+        "unavailable": "Unavailable category",
+        "noAccess": "You do not have access to finance's expense categories, so this cannot be changed here. The saved choice is kept.",
+        "financeOff": "Fees and finance is off for your school, so this cannot be changed. The saved choice is kept.",
+        "loadError": "The expense categories could not be loaded."
+      }
+    },
+    "reports": {
+      "title": "Inventory reports",
+      "summary": "Assets, stock, purchasing, stock counts and repairs, on screen or as a file.",
+      "loading": "Running the report…",
+      "loadError": "The report could not be run.",
+      "emptyDescription": "No rows match these dates and filters.",
+      "noDepartment": "No department",
+      "noCategory": "No category",
+      "form": {
+        "label": "Report options",
+        "kind": "Report",
+        "asOf": "As of",
+        "from": "From",
+        "to": "To"
+      },
+      "invalid": {
+        "title": "These dates can't run",
+        "description": "The end date comes before the start date."
+      },
+      "tooLarge": {
+        "title": "Too large to show",
+        "description": "This report has more than {limit, number} rows, which is too many to show here. Export it as a file instead.",
+        "noExport": "This report has more than {limit, number} rows, which is too many to show here. Narrow the dates or filters, or ask for export access."
+      },
+      "totals": {
+        "title": "Totals",
+        "hint": "For every row of the report. A row with no figure adds nothing."
+      },
+      "kinds": {
+        "asset-register": "Asset register",
+        "stock-valuation": "Stock valuation",
+        "stock-consumption": "Stock consumption",
+        "procurement": "Purchasing by supplier",
+        "procurement-spend": "Purchasing by category",
+        "audit-variance": "Stock count differences",
+        "maintenance-cost": "Maintenance cost"
+      },
+      "columns": {
+        "assetTag": "Tag",
+        "name": "Name",
+        "category": "Category",
+        "campus": "Campus",
+        "status": "Status",
+        "condition": "Condition",
+        "holder": "Held by",
+        "supplier": "Supplier",
+        "purchaseDate": "Purchase date",
+        "purchaseCost": "Purchase cost",
+        "value": "Value",
+        "sku": "SKU",
+        "item": "Item",
+        "quantity": "Quantity",
+        "averageCost": "Average cost",
+        "department": "Department",
+        "quantityUsed": "Quantity used",
+        "orderStatus": "Order status",
+        "orders": "Orders",
+        "orderedValue": "Ordered",
+        "receivedValue": "Received",
+        "outstandingValue": "Still to come",
+        "receivedNotBilled": "Received, not billed",
+        "averageLeadDays": "Average days to first delivery",
+        "expenseCategory": "Expense category",
+        "billedValue": "Billed",
+        "closedOn": "Closed on",
+        "expected": "Expected",
+        "counted": "Counted",
+        "variance": "Difference",
+        "unitCost": "Unit cost",
+        "varianceValue": "Value of the difference",
+        "completedWork": "Completed work",
+        "cost": "Cost",
+        "tax": "Tax",
+        "daysOut": "Days out of service"
+      }
+    },
+    "insights": {
+      "title": "Inventory insights",
+      "summary": "What may need reordering, and which assets may be worth replacing. These only advise: nothing is ordered for you.",
+      "loadError": "The insight could not be loaded.",
+      "off": {
+        "title": "Insights are turned off",
+        "description": "Inventory insights are not enabled for your school. Ask your administrator about turning them on."
+      },
+      "reorder": {
+        "title": "Stock to reorder",
+        "explanation": "Daily use is what was issued, less returns, over the last {days} days, or since the item's first movement if that is shorter. The suggested order covers {supply} days of use and the reorder level, less what is in stock and on order.",
+        "empty": "There are no active stock items here.",
+        "notEnoughHistory": "Not enough history ({days, plural, one {# day} other {# days}})",
+        "noUse": "No recent use",
+        "dailyUse": "{use} (over {days, plural, one {# day} other {# days}})",
+        "columns": {
+          "item": "Item",
+          "campus": "Campus",
+          "inStock": "In stock",
+          "reorderLevel": "Reorder level",
+          "onOrder": "On order",
+          "used": "Used in {days} days",
+          "dailyUse": "Used per day",
+          "daysLeft": "Days left",
+          "suggested": "Suggested order"
+        }
+      },
+      "maintenance": {
+        "title": "Assets to consider replacing",
+        "explanation": "An asset is listed after {repairs} or more completed repairs in the last {months} months, or when those repairs cost more than half of its purchase cost, tax left out.",
+        "empty": "No asset matches these rules.",
+        "rules": {
+          "repair_count": "Repaired often",
+          "repair_cost": "Repairs cost over half of its price"
+        },
+        "columns": {
+          "asset": "Asset",
+          "campus": "Campus",
+          "why": "Why it is listed",
+          "repairs": "Repairs in {months} months",
+          "repairCost": "Repair cost",
+          "purchaseCost": "Purchase cost",
+          "share": "Share of purchase cost"
+        }
+      }
+    },
+    "purchaseOrders": {
+      "changed": {
+        "total": "The order was read again and its total is {total}. Close this to look at its lines, or confirm again to go on.",
+        "reject": "The order was read again. Your note is kept. Close this to look at the order, or send the note as it is.",
+        "over": "The order is at another step now, so this can no longer be done. Close this to see where it stands."
+      },
+      "title": "Purchase orders",
+      "summary": "What your school orders from suppliers, from draft to delivery and bill.",
+      "approvalsTitle": "Purchase order approvals",
+      "approvalsSummary": "Orders waiting for a decision. Open one to approve or reject it.",
+      "saved": "Order {number} saved.",
+      "status": {
+        "draft": "Draft",
+        "pending_approval": "Waiting for approval",
+        "approved": "Approved",
+        "ordered": "Ordered",
+        "partially_received": "Partly received",
+        "received": "Received",
+        "closed_short": "Closed short",
+        "canceled": "Canceled"
+      },
+      "filters": {
+        "search": "Search purchase orders",
+        "searchPlaceholder": "Order number or supplier",
+        "clearSearch": "Clear search",
+        "status": "Status",
+        "allStatuses": "All statuses"
+      },
+      "columns": {
+        "number": "Order",
+        "supplier": "Supplier",
+        "campus": "Campus",
+        "status": "Status",
+        "expectedDate": "Expected",
+        "lines": "Lines",
+        "total": "Total",
+        "created": "Created"
+      },
+      "list": {
+        "caption": "Purchase orders",
+        "loadError": "The purchase orders could not be loaded.",
+        "emptyTitle": "No purchase orders yet",
+        "emptyDescription": "Orders appear here once someone drafts one.",
+        "noMatches": "No matching purchase orders",
+        "noMatchesDescription": "Try a different search or clear the filters.",
+        "nothingWaiting": "Nothing is waiting for approval",
+        "nothingWaitingDescription": "Submitted orders appear here until someone decides on them."
+      },
+      "actions": {
+        "create": "New order",
+        "backToList": "Back to purchase orders",
+        "downloadPdf": "Download PDF",
+        "pdfFailed": "The PDF could not be downloaded.",
+        "submit": "Submit for approval",
+        "approve": "Approve",
+        "reject": "Reject",
+        "order": "Mark as ordered",
+        "receive": "Receive goods",
+        "close": "Close short",
+        "cancel": "Cancel order",
+        "recordInvoice": "Record invoice"
+      },
+      "form": {
+        "createTitle": "New purchase order",
+        "editTitle": "Edit {number}",
+        "supplier": "Supplier",
+        "chooseSupplier": "Choose a supplier",
+        "campus": "Campus",
+        "chooseCampus": "Choose a campus",
+        "expectedDate": "Expected date",
+        "taxAmount": "Tax",
+        "notes": "Notes",
+        "quantityInvalid": "Enter a quantity above 0, with up to 2 decimals.",
+        "assetQuantityInvalid": "Enter a whole number from 1 to {max}.",
+        "listedTwice": "This item is already on another line.",
+        "outcomeUnknown": "The answer did not arrive, so the order may already be saved. Check the list of orders before you save again."
+      },
+      "lines": {
+        "title": "Lines",
+        "hint": "Up to {max} lines. Each stock item can be listed once.",
+        "empty": "No lines yet. An order needs at least one before it can be submitted.",
+        "outdated": "The lines or the campus of this order were changed while you were editing. Load the saved ones to save; your other changes are kept.",
+        "loadSaved": "Load the saved lines",
+        "row": {
+          "stock_item": "Line {index}: stock item",
+          "asset": "Line {index}: asset"
+        },
+        "remove": "Remove line {index}",
+        "addStock": "Add stock item",
+        "addAsset": "Add asset",
+        "chooseCampusFirst": "Choose a campus to add its stock items.",
+        "quantityUnit": "{quantity} {unit}",
+        "stockItem": "Stock item",
+        "chooseStockItem": "Choose a stock item",
+        "stockOption": "{name} ({unit})",
+        "stockNoAccess": "You do not have access to stock items.",
+        "stockLoadError": "The stock items could not be loaded.",
+        "stockTruncated": "Only the first {count} stock items of the campus are listed.",
+        "assetCategory": "Asset category",
+        "chooseCategory": "Choose a category",
+        "description": "Description",
+        "quantity": "Quantity",
+        "unitPrice": "Unit price",
+        "lineTotal": "Line total: {amount}",
+        "item": "Item",
+        "total": "Total",
+        "caption": "Order lines"
+      },
+      "totals": {
+        "title": "Totals",
+        "subtotal": "Subtotal",
+        "tax": "Tax",
+        "total": "Order total"
+      },
+      "changeCampus": {
+        "title": "Change the campus?",
+        "intro": "Stock items belong to one campus, so the order's stock lines will be removed. Its asset lines stay.",
+        "submit": "Change and remove lines"
+      },
+      "category": {
+        "label": "Expense category",
+        "orderHint": "Where finance books the order's invoices. It can be chosen later, on an invoice.",
+        "invoiceHint": "Leave it out to use the order's category, or the school's default one.",
+        "requiredHint": "Finance needs one: neither the order nor the inventory settings name a category.",
+        "none": "None",
+        "noAccess": "You do not have access to finance's expense categories, so none can be chosen here.",
+        "financeOff": "Fees and finance is off for your school, so no category is needed."
+      },
+      "page": {
+        "loadError": "The purchase order could not be loaded.",
+        "notFound": "Purchase order not found",
+        "notFoundDescription": "It does not exist, or you do not have access to its campus.",
+        "details": "Details",
+        "orderedOn": "Ordered on",
+        "submittedOn": "Submitted on",
+        "approvedOn": "Approved on",
+        "autoApproved": "Approved automatically: the total is within the school's limit.",
+        "rejected": "This order was rejected. Correct it and submit it again.",
+        "rejectionNote": "Note: {note}",
+        "ownOrder": "You wrote or submitted this order, so somebody else has to decide on it.",
+        "canceled": "This order was canceled.",
+        "closedShort": "This order was closed before everything arrived.",
+        "reasonGiven": "Reason: {reason}",
+        "notRefreshed": "The order could not be read again, so this page may be out of date."
+      },
+      "submit": {
+        "title": "Submit {number} for approval?",
+        "intro": "The order cannot be edited while it waits. An order within the school's limit is approved at once. Its total is {total}.",
+        "submit": "Submit",
+        "done": "{number} sent for approval.",
+        "doneApproved": "{number} approved automatically.",
+        "settingsPointer": "Who may approve is set in the approval settings.",
+        "settingsLink": "Open approval settings"
+      },
+      "approve": {
+        "title": "Approve {number}?",
+        "intro": "The order can then be sent to the supplier. Its total is {total}.",
+        "submit": "Approve",
+        "done": "{number} approved."
+      },
+      "reject": {
+        "title": "Reject {number}?",
+        "intro": "The order goes back to draft with your note.",
+        "reason": "Note",
+        "submit": "Reject",
+        "done": "{number} rejected."
+      },
+      "order": {
+        "title": "Mark {number} as ordered?",
+        "intro": "Do this once the order has gone to the supplier. Today becomes its order date.",
+        "submit": "Mark as ordered",
+        "done": "{number} marked as ordered."
+      },
+      "cancel": {
+        "title": "Cancel {number}?",
+        "intro": "A canceled order cannot be reopened.",
+        "reason": "Reason",
+        "submit": "Cancel order",
+        "done": "{number} canceled."
+      },
+      "close": {
+        "title": "Close {number} short?",
+        "intro": "What has not arrived is no longer expected. This cannot be undone.",
+        "reason": "Reason",
+        "submit": "Close short",
+        "done": "{number} closed short."
+      },
+      "receive": {
+        "title": "Receive goods for {number}",
+        "intro": "Stock is added and assets are registered as you save. Clear the quantity of a line that did not arrive.",
+        "receivedOn": "Received on",
+        "deliveryNoteNo": "Delivery note number",
+        "lines": "What arrived",
+        "remaining": "{quantity} still to come.",
+        "remainingUnit": "{quantity} {unit} still to come.",
+        "beforeOrdered": "This is before the order was placed.",
+        "quantityInvalid": "Enter a quantity of 0 or more, with up to 2 decimals.",
+        "assetQuantityInvalid": "Enter a whole number.",
+        "overRemaining": "Only {quantity} still to come.",
+        "nothingReceived": "Enter a quantity on at least one line.",
+        "tooManyAssets": "One receipt registers at most {max} assets. Receive the rest in another receipt.",
+        "submit": "Receive",
+        "done": "Delivery recorded for {number}.",
+        "outcome": {
+          "unanswered": "The delivery sent before has not been answered yet. Wait for it before you send another.",
+          "retry": "The answer did not arrive, so this delivery may already be recorded. You can send it again as it is: it is recorded only once.",
+          "checking": "Reading the order again before another delivery can be sent.",
+          "checkFailed": "The order could not be read again, so what is still owed may be out of date. No delivery can be sent until it is read.",
+          "recorded": "Goods were received on this order since you sent the delivery, so it was probably recorded. Close this form and check Deliveries. To record another delivery, open the form again.",
+          "unsure": "An earlier delivery was sent and its answer did not arrive. Check Deliveries before you send another.",
+          "checkAgain": "Check again",
+          "changed": "The order changed since you opened this form, and what is still to come is up to date now. This delivery, or one you sent before, may already be recorded: check Deliveries and your quantities before you send it.",
+          "recordedLate": "The delivery sent before is now recorded, so less is still to come. Check your quantities before you send this one."
+        }
+      },
+      "receipts": {
+        "title": "Deliveries",
+        "loadError": "The deliveries could not be loaded.",
+        "empty": "Nothing has arrived yet.",
+        "receivedOn": "Received on",
+        "deliveryNoteNo": "Delivery note",
+        "items": "Items",
+        "line": "{name}: {quantity}",
+        "lineUnit": "{name}: {quantity} {unit}"
+      },
+      "match": {
+        "title": "Ordered, received and billed",
+        "loadError": "The comparison could not be loaded.",
+        "item": "Item",
+        "orderedQuantity": "Ordered",
+        "receivedQuantity": "Received",
+        "remainingQuantity": "Still to come",
+        "receivedValue": "Received value",
+        "ordered": "Ordered value",
+        "received": "Received value",
+        "billed": "Billed, before tax",
+        "billedTax": "Tax billed",
+        "notBilled": "Received, not billed"
+      },
+      "invoices": {
+        "title": "Supplier invoices",
+        "loadError": "The invoices could not be loaded.",
+        "empty": "No invoice has been recorded yet.",
+        "number": "Invoice",
+        "date": "Date",
+        "amount": "Net amount",
+        "tax": "Tax",
+        "finance": "Finance",
+        "notSent": "Not sent to finance",
+        "actions": "Actions",
+        "edit": "Edit {number}",
+        "openBill": "Open bill {number}",
+        "billFailed": "The bill could not be opened.",
+        "send": "Send {number} to finance",
+        "saved": "Invoice {number} saved.",
+        "savedAndSent": "Invoice {number} saved and sent to finance.",
+        "form": {
+          "createTitle": "Record invoice for {number}",
+          "editTitle": "Edit invoice {number}",
+          "invoiceNo": "Invoice number",
+          "invoiceDate": "Invoice date",
+          "amount": "Net amount",
+          "amountHint": "Before tax.",
+          "taxAmount": "Tax",
+          "method": "Payment method",
+          "noMethod": "Not decided",
+          "bill": "Supplier's bill (PDF or image)",
+          "currentBill": "Uploaded bill",
+          "varianceNote": "Why the bills exceed what was received",
+          "varianceHint": "With this invoice, the bills pass the {received} received so far.",
+          "noteRequired": "Say why the bills exceed the value of the received goods.",
+          "netInvalid": "Enter an amount above 0, with up to 2 decimals.",
+          "locked": "Finance already has this invoice, so it cannot be changed.",
+          "ended": "Finance rejected or reversed this expense. Correct the invoice, save it, then send it to finance again.",
+          "outcomeUnknown": "The answer did not arrive, so the invoice may already be recorded. Saving again looks for it first."
+        },
+        "sendDialog": {
+          "title": "Send invoice {number} to finance?",
+          "intro": "Finance gets a new expense of {total} to approve.",
+          "submit": "Send to finance",
+          "done": "Invoice {number} sent to finance."
+        },
+        "found": "Invoice {number} was already recorded. Check its details in the list."
+      }
+    }
+  },
   "library": {
     "nav": {
       "label": "Library sections",
@@ -7423,10 +8932,279 @@
     }
   },
   "certificates": {
+    "changedElsewhere": {
+      "notice": "This draft was changed somewhere else after you opened it. Saving replaces those changes. Loading them drops yours.",
+      "load": "Load the changes"
+    },
     "nav": {
       "label": "Certificates sections",
+      "documents": "Documents",
+      "approvals": "Approvals",
       "templates": "Templates",
-      "settings": "Settings"
+      "settings": "Settings",
+      "registry": "Registry",
+      "reports": "Reports"
+    },
+    "documents": {
+      "title": "Documents",
+      "summary": "Certificates and letters being prepared, from draft to issue.",
+      "nameWithPerson": "{template} for {person}",
+      "requestedInPortal": "Requested from portal",
+      "preparedByOffice": "Prepared by the office",
+      "actions": {
+        "prepare": "Prepare document",
+        "prepareMany": "Prepare for a group",
+        "edit": "Edit",
+        "submit": "Submit for approval",
+        "reassign": "Reassign step",
+        "cancel": "Cancel document",
+        "issue": "Issue certificate"
+      },
+      "status": {
+        "draft": "Draft",
+        "pending_approval": "Waiting for approval",
+        "approved": "Approved",
+        "issued": "Issued",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled"
+      },
+      "fields": {
+        "document": "Document",
+        "person": "Person",
+        "status": "Status",
+        "createdAt": "Prepared on",
+        "updatedAt": "Last changed",
+        "category": "Category",
+        "subject": "About",
+        "source": "Source",
+        "purpose": "Purpose",
+        "approvedAt": "Approved on"
+      },
+      "list": {
+        "caption": "Prepared documents",
+        "loadError": "The documents couldn't be loaded.",
+        "allStatuses": "All",
+        "moreStatuses": "More statuses",
+        "search": "Search documents",
+        "searchPlaceholder": "Name, admission or employee number",
+        "clearSearch": "Clear search",
+        "allCategories": "All categories",
+        "allSubjects": "All subjects",
+        "allSources": "All sources",
+        "noMatches": "Nothing matches these filters",
+        "noMatchesDescription": "Change or clear the filters to see more.",
+        "emptyTitle": "No documents yet",
+        "emptyDescription": "Prepare one from an active template.",
+        "rowActions": "Actions for {document}",
+        "openRow": "Open {document}",
+        "selectAll": "Select every document on this page that can be submitted or issued",
+        "selectRow": "Select {document}",
+        "selected": "{count} selected, at most {max} at a time"
+      },
+      "missing": {
+        "badge": "{count, plural, one {# field to fill} other {# fields to fill}}",
+        "notice": "{count, plural, one {A required field is blank: {fields}.} other {Required fields are blank: {fields}.}} The document can't be submitted until they are filled.",
+        "inRecord": "Blank in the person's record: {fields}. Correct the record, then save this draft to read it again."
+      },
+      "form": {
+        "template": "Template",
+        "chooseTemplate": "Choose a template",
+        "templateInLanguage": "{name} ({language})",
+        "noTemplates": "No active template can be used here. Activate one under Templates first.",
+        "templatesFailed": "The templates couldn't be loaded.",
+        "purpose": "Purpose",
+        "purposePrinted": "Printed on the document.",
+        "purposeKept": "Kept with the document. This template doesn't print it.",
+        "purposeSeenByFamily": "The family that asked for it will see this.",
+        "stillBlank": "Still blank. The document needs this before it can be submitted."
+      },
+      "prepare": {
+        "title": "Prepare a document",
+        "description": "This saves a draft. You can preview it before you submit it.",
+        "student": "Student",
+        "staff": "Staff member",
+        "aboutNobody": "This template isn't about a student or staff member.",
+        "submit": "Save draft",
+        "submitting": "Saving the draft",
+        "done": "Draft saved.",
+        "personNotFound": "You can't prepare a document for this person, or their record is gone."
+      },
+      "edit": {
+        "title": "Edit draft",
+        "description": "Saving also reads the person's record again, so the draft has their latest details.",
+        "done": "Draft updated."
+      },
+      "submit": {
+        "title": "Submit for approval?",
+        "description": "{document} can't be edited after this.",
+        "confirm": "Submit",
+        "result": {
+          "approved": "Approved. This template needs no approval.",
+          "sent": "Sent for approval.",
+          "sentSkipping": "Sent for approval. Steps nobody could take were skipped."
+        }
+      },
+      "cancel": {
+        "title": "Cancel this document?",
+        "introDraft": "The draft can't be used after this. A reason is optional.",
+        "introSubmitted": "It can't be approved or issued after this. Say why.",
+        "introPortal": "The family that asked for it will see your reason.",
+        "reason": "Reason",
+        "confirm": "Cancel document",
+        "done": "Document cancelled."
+      },
+      "reassign": {
+        "title": "Reassign this step",
+        "description": "{document}. Only the person you choose can then decide the current step.",
+        "descriptionStep": "{document}. Only the person you choose can then decide step {level} of {total}.",
+        "assignee": "New approver",
+        "choose": "Choose a person",
+        "assigneeRequired": "Choose who will decide this step.",
+        "unnamed": "A person with no name on record",
+        "approversFailed": "The people who can decide this step couldn't be loaded.",
+        "reason": "Reason (optional)",
+        "reasonHint": "Shown with the step until it is decided.",
+        "preparer": "You prepared this document, so you can reassign it only when nobody else can decide this step.",
+        "nobody": "Nobody can be given this step. Someone else must be allowed to approve certificates first.",
+        "notWaiting": "This document is no longer waiting for approval.",
+        "submit": "Reassign",
+        "submitting": "Reassigning",
+        "done": "Step reassigned."
+      },
+      "detail": {
+        "title": "Document",
+        "loadError": "The document couldn't be loaded.",
+        "rejected": "Rejected: {reason}",
+        "cancelled": "Cancelled: {reason}",
+        "cancelledNoReason": "Cancelled. No reason was given.",
+        "printed": "What it prints",
+        "noApprovalNeeded": "Approved when it was submitted: this template needs no approval."
+      },
+      "bulkResult": {
+        "notDone": "{count, plural, one {# document was left as it was.} other {# documents were left as they were.}}",
+        "notDoneLabel": "Documents left as they were",
+        "notFound": "This document is gone, or you can no longer see it."
+      },
+      "bulkSubmit": {
+        "open": "Submit selected",
+        "title": "{count, plural, one {Submit # draft for approval?} other {Submit # drafts for approval?}}",
+        "description": "They can't be edited after this. A draft that can't be submitted stays as it is, with the reason.",
+        "confirm": "Submit",
+        "sent": "{count, plural, one {# document sent for approval.} other {# documents sent for approval.}}",
+        "approved": "{count, plural, one {# document approved: its template needs no approval.} other {# documents approved: their templates need no approval.}}",
+        "mixed": "{sent} sent for approval and {approved} approved at once, as their templates need no approval."
+      },
+      "bulkPrepare": {
+        "title": "Prepare for a group",
+        "description": "This saves one draft for each person. It runs in the background.",
+        "target": "Prepare for",
+        "targets": {
+          "section_id": "A section",
+          "class_id": "A whole class",
+          "student_ids": "Chosen students",
+          "department_id": "A department",
+          "staff_ids": "Chosen staff"
+        },
+        "class": "Class",
+        "chooseClass": "Choose a class",
+        "section": "Section",
+        "chooseSection": "Choose a section",
+        "department": "Department",
+        "chooseDepartment": "Choose a department",
+        "students": "Students",
+        "staff": "Staff",
+        "optionsFailed": "This list couldn't be loaded. Close this and try again.",
+        "submit": "Prepare drafts",
+        "starting": "Starting",
+        "nobody": "There is nobody here you can prepare a document for.",
+        "running": "Preparing drafts: {progress}% done.",
+        "progressLabel": "Drafts prepared",
+        "canClose": "You can close this. The drafts will still be prepared.",
+        "background": "Drafts are being prepared for a group.",
+        "showProgress": "Show progress",
+        "showResult": "Show result",
+        "dismiss": "Dismiss",
+        "stalled": "This is taking longer than usual. It may still be running.",
+        "checkAgain": "Check again",
+        "pollRefused": "The progress can't be shown. Check the list for the new drafts.",
+        "failed": "The drafts couldn't all be prepared. Check the list before you try again.",
+        "madeBeforeFailing": "{count, plural, one {# draft was prepared before it stopped.} other {# drafts were prepared before it stopped.}}",
+        "made": "{count, plural, =0 {No drafts were prepared.} one {# draft prepared.} other {# drafts prepared.}}",
+        "leftOut": "{count, plural, one {# person was left out.} other {# people were left out.}}",
+        "leftOutLabel": "People left out",
+        "noReason": "No reason was given.",
+        "showMore": "Show more ({count} left)",
+        "unnamedStudent": "A student whose name couldn't be loaded",
+        "unnamedStaff": "A staff member whose name couldn't be loaded"
+      },
+      "issue": {
+        "title": "Issue this certificate?",
+        "description": "{document} gets its number now and can't be edited after this.",
+        "expiresAt": "Valid until (optional)",
+        "expiresAtHint": "The last day it is valid. Leave it blank for a certificate that doesn't expire.",
+        "noTimeZone": "An expiry date can't be set: the school's time zone couldn't be read.",
+        "invalidDate": "Enter a valid date.",
+        "confirm": "Issue",
+        "submitting": "Issuing"
+      },
+      "bulkIssue": {
+        "open": "Issue selected",
+        "title": "{count, plural, one {Issue # certificate?} other {Issue # certificates?}}",
+        "documentsLabel": "Documents to issue",
+        "description": "Each gets its number now and has no expiry date. To set one, issue that document by itself. A document that can't be issued stays as it is, with the reason.",
+        "confirm": "Issue",
+        "done": "{count, plural, one {# certificate issued. Its PDF will be in the registry.} other {# certificates issued. Their PDFs will be in the registry.}}"
+      }
+    },
+    "approvals": {
+      "title": "Approvals",
+      "summary": "Certificates and letters waiting for your decision, the oldest first.",
+      "noLongerYours": "This document no longer waits for your decision. It may already have been decided.",
+      "noteTooLong": "Keep this to 500 characters or fewer.",
+      "list": {
+        "caption": "Documents waiting for your decision",
+        "emptyTitle": "Nothing is waiting for you",
+        "emptyDescription": "A document appears here when you can decide its current step.",
+        "step": "Step",
+        "stepOf": "{level} of {total}",
+        "decision": "Decision",
+        "selectAll": "Select every document on this page"
+      },
+      "approve": {
+        "row": "Approve {document}",
+        "title": "Approve this document?",
+        "description": "{document}. This approves the current step. Any later step still needs its own approval.",
+        "note": "Note (optional)",
+        "noteHint": "Shown with this step to anyone who can open the document.",
+        "submit": "Approve",
+        "submitting": "Approving",
+        "done": {
+          "nextStep": "Step approved. The document now waits for the next one.",
+          "approved": "Document approved.",
+          "issued": "Document approved and issued."
+        }
+      },
+      "reject": {
+        "row": "Reject {document}",
+        "title": "Reject this document?",
+        "description": "{document}. This is final: a rejected document can't be submitted again.",
+        "reason": "Reason",
+        "reasonHint": "Shown to anyone who can open the document.",
+        "reasonHintPortal": "The family that asked for it will see your reason.",
+        "reasonRequired": "Say why you are rejecting it.",
+        "submit": "Reject",
+        "submitting": "Rejecting",
+        "done": "Document rejected."
+      },
+      "bulk": {
+        "open": "Approve selected",
+        "title": "{count, plural, one {Approve # document?} other {Approve # documents?}}",
+        "description": "This approves the current step of each. One that can't be approved stays as it is, with the reason.",
+        "noteHint": "The same note is kept with each document.",
+        "approved": "{count, plural, one {# document approved.} other {# documents approved.}}",
+        "nextStep": "{count, plural, one {# step approved. Its document now waits for the next step.} other {# steps approved. Their documents now wait for the next step.}}",
+        "mixed": "{finished} approved, and {waiting} now waiting for the next step."
+      }
     },
     "templates": {
       "title": "Certificate templates",
@@ -7436,10 +9214,6 @@
       "identityFixed": "The code, category, subject and language can't change once a template is created.",
       "unsavedNote": "Save your changes before you preview, activate or deactivate this draft.",
       "readOnlyNote": "Only a draft can be edited, so a change needs a new version.",
-      "changedElsewhere": {
-        "notice": "This draft was changed somewhere else after you opened it. Saving replaces those changes. Loading them drops yours.",
-        "load": "Load the changes"
-      },
       "created": "Draft created.",
       "saved": "Draft saved.",
       "versionStarted": "Version {version} is ready to edit.",
@@ -7659,6 +9433,176 @@
       "chainHint": "Used by every template that doesn't have its own chain.",
       "clearDues": "Transfer certificates need clear dues",
       "clearDuesHint": "A transfer certificate can't be issued while the student owes fees."
+    },
+    "registry": {
+      "title": "Certificate registry",
+      "summary": "Every certificate the school has issued, with its PDF and verification link.",
+      "fields": {
+        "serial": "Certificate number",
+        "holder": "Issued to",
+        "status": "Status",
+        "category": "Category",
+        "session": "Academic session",
+        "issuedAt": "Issued on",
+        "expiresAt": "Valid until",
+        "approvedBy": "Approved by",
+        "pdf": "PDF",
+        "verification": "Verification link"
+      },
+      "status": {
+        "issued": "Issued",
+        "expired": "Expired",
+        "revoked": "Revoked"
+      },
+      "duplicateBadge": "Duplicate",
+      "copyLink": "Copy the verification link",
+      "copyLinkNamed": "Copy the verification link of {serial}",
+      "actions": {
+        "duplicate": "Issue duplicate",
+        "revoke": "Revoke"
+      },
+      "list": {
+        "caption": "Issued certificates",
+        "loadError": "The certificates couldn't be loaded.",
+        "search": "Search certificates",
+        "searchPlaceholder": "Certificate number, name, admission or employee number",
+        "clearSearch": "Clear search",
+        "allStatuses": "All statuses",
+        "allCategories": "All categories",
+        "allSessions": "All sessions",
+        "noMatches": "Nothing matches these filters",
+        "noMatchesDescription": "Change or clear the filters to see more.",
+        "emptyTitle": "No certificates yet",
+        "emptyDescription": "A certificate appears here once an approved document is issued.",
+        "rowActions": "Actions for {serial}",
+        "openRow": "Open {serial}"
+      },
+      "pdf": {
+        "preparing": "Preparing PDF",
+        "failed": "PDF not made",
+        "imageUnavailable": "An image in its template, such as the signature, can't be read. If Retry gives the same result, revoke this certificate and issue a new one from a corrected template.",
+        "download": "Download",
+        "downloadNamed": "Download {serial}",
+        "downloading": "Getting the PDF",
+        "downloadFailed": "The PDF couldn't be downloaded.",
+        "retry": "Retry",
+        "retryNamed": "Retry the PDF of {serial}",
+        "retrying": "Starting",
+        "retryFailed": "The PDF couldn't be started again.",
+        "checkAgain": "Check again",
+        "checkAgainNamed": "Check the PDF of {serial} again"
+      },
+      "issued": {
+        "title": "Certificate issued",
+        "duplicateTitle": "Duplicate issued",
+        "description": "The PDF is made in the background. You can close this and download it later from the registry."
+      },
+      "detail": {
+        "title": "Certificate",
+        "loadError": "The certificate couldn't be loaded.",
+        "notFound": "This certificate is gone, or you can no longer see it.",
+        "revoked": "Revoked on {date}. The verification page says it is no longer valid.",
+        "isDuplicate": "This is a duplicate of another certificate.",
+        "openOriginal": "Open the original",
+        "noExpiry": "Doesn't expire",
+        "noApprovalNeeded": "No approval needed"
+      },
+      "duplicate": {
+        "title": "Issue a duplicate?",
+        "description": "The duplicate of {serial} gets its own number and PDF, and is marked as a duplicate. The original stays valid.",
+        "descriptionExpired": "{serial} has expired, so its duplicate is expired too. It gets its own number and PDF, and is marked as a duplicate.",
+        "confirm": "Issue duplicate"
+      },
+      "revoke": {
+        "title": "Revoke {serial}?",
+        "introOriginal": "This can't be undone. Its duplicates are revoked too. Say why.",
+        "introDuplicate": "This can't be undone. Only this duplicate is revoked, not the original. Say why.",
+        "reason": "Reason",
+        "confirm": "Revoke",
+        "done": "Certificate {serial} revoked."
+      }
+    },
+    "profile": {
+      "tab": "Certificates",
+      "listLabel": "Issued certificates",
+      "loading": "Loading the certificates",
+      "loadError": "The certificates couldn't be loaded.",
+      "moduleOff": "Certificates are switched off for this school.",
+      "emptyTitle": "No certificates yet",
+      "emptyDescription": "Nothing has been issued to this person.",
+      "issuedOn": "Issued on {date}.",
+      "validUntil": "Valid until {date}.",
+      "limited": "Only the newest {max} are shown. Find the others in the registry."
+    },
+    "reports": {
+      "title": "Certificate reports",
+      "summary": "What was issued, what is waiting for approval, what was revoked, and how templates are used.",
+      "tabsLabel": "Report",
+      "kinds": {
+        "issuance": "Issued certificates",
+        "pending-ageing": "Waiting for approval",
+        "revocations": "Revoked certificates",
+        "template-usage": "Template usage"
+      },
+      "notRunTitle": "Run a report",
+      "notRunDescription": "Choose the dates and filters, then select Run report.",
+      "loadError": "The report couldn't be run.",
+      "stale": "The filters have changed. Run the report again to update the results.",
+      "empty": {
+        "issuance": "No certificate was issued that matches these filters.",
+        "pending-ageing": "No document that you can see or decide is waiting for approval.",
+        "revocations": "No certificate was revoked in this period.",
+        "template-usage": "No template was used in this period."
+      },
+      "form": {
+        "label": "Report options",
+        "from": "From",
+        "to": "To",
+        "category": "Category",
+        "allCategories": "All categories",
+        "class": "Class",
+        "allClasses": "All classes",
+        "section": "Section",
+        "allSections": "All sections",
+        "issuer": "Issued by",
+        "issuerPicked": "Selected person",
+        "searchIssuer": "Search staff by name or employee number",
+        "issuerSearchFailed": "The staff search failed.",
+        "run": "Run report",
+        "running": "Running the report",
+        "rangeHint": "Choose up to {days} days.",
+        "noRangeHint": "Shows the documents waiting now that you can see or decide.",
+        "problems": {
+          "rangeOrder": "The start date must be on or before the end date.",
+          "rangeTooLong": "Choose a period of {days} days or fewer."
+        },
+        "applied": {
+          "class": "Class filter applied",
+          "section": "Section filter applied",
+          "issued_by": "Issuer filter applied"
+        }
+      },
+      "columns": {
+        "serial": "Certificate number",
+        "category": "Category",
+        "holder": "Issued to",
+        "issuedOn": "Issued on",
+        "issuedBy": "Issued by",
+        "status": "Status",
+        "template": "Template",
+        "step": "Current step",
+        "stepOf": "{level} of {count}",
+        "submittedOn": "Submitted on",
+        "daysWaiting": "Days waiting",
+        "revokedOn": "Revoked on",
+        "revokedBy": "Revoked by",
+        "reason": "Reason",
+        "language": "Language",
+        "version": "Version",
+        "generated": "Documents prepared",
+        "issued": "Certificates issued",
+        "holderPending": "Prepared for"
+      }
     }
   },
   "website": {
@@ -8352,10 +10296,6 @@
         "confirm": "Remove"
       }
     },
-    "copy": {
-      "done": "Copied.",
-      "failed": "Couldn't copy. Select the text and copy it instead."
-    },
     "domains": {
       "title": "Custom domains",
       "summary": "Serve the website at the school's own address, such as www.yourschool.edu.pk. Its subdomain keeps working.",
@@ -8522,11 +10462,17 @@
       "exporting": "Exporting {format}…",
       "checkStatus": "Check {format} export",
       "permissionTitle": "You don't have permission to export reports.",
-      "success": "Report exported.",
+      "success": "Exported {label}.",
       "startFailed": "The export could not be started.",
-      "downloadFailed": "The export file could not be downloaded.",
-      "timedOut": "The export is taking longer than expected. Try again in a moment.",
-      "failed": "The export failed."
+      "downloadFailed": "The export of {label} could not be downloaded.",
+      "failed": "The export of {label} failed.",
+      "pdfTooLarge": "A PDF holds at most {rowLimit, number} rows. Export CSV or XLSX.",
+      "stalled": "The export of {label} couldn't be checked. It may still be running.",
+      "what": {
+        "report": "{title} ({format})",
+        "day": "{title}, {day} ({format})",
+        "range": "{title}, {from} to {to} ({format})"
+      }
     },
     "formats": {
       "csv": "CSV",
@@ -8634,11 +10580,9 @@
       "uploadFailed": "The file could not be uploaded.",
       "limitReached": "You can attach at most {max} files."
     },
-    "staffPicker": {
-      "choose": "Choose staff member",
-      "search": "Search staff",
-      "searchFailed": "We couldn't search staff.",
-      "picked": "Selected staff member"
+    "copy": {
+      "done": "Copied.",
+      "failed": "Couldn't copy. Select the text and copy it instead."
     }
   },
   "errors": {
@@ -8676,7 +10620,8 @@
     "limit_below_usage": "A limit would drop below a school's current usage.",
     "quota_exceeded": "Your school has reached its plan's limit. Ask your administrator about upgrading.",
     "impersonation_ended": "This support session has ended.",
-    "impersonation_forbidden": "This can't be done in a support session."
+    "impersonation_forbidden": "This can't be done in a support session.",
+    "finance_disabled": "Fees and finance is not enabled for your school, so this expense can't be recorded."
   },
   "portal": {
     "shell": {
@@ -8700,6 +10645,7 @@
       "results": "Results",
       "timetable": "Timetable",
       "library": "Library",
+      "certificates": "Certificates",
       "messages": "Messages",
       "notices": "Notices",
       "notifications": "Notifications",
@@ -8870,6 +10816,7 @@
         "exams": "Exams",
         "library": "Library",
         "transport": "Transport",
+        "inventory": "Inventory",
         "academic": "Academic",
         "hr": "HR",
         "general": "General",
@@ -9009,6 +10956,56 @@
         "found": "{count, plural, =0 {No books found} one {# book found} other {# books found, page {page} of {pages}}}",
         "available": "{count, plural, one {# copy available} other {# copies available}}",
         "unavailable": "Not available now"
+      }
+    },
+    "certificates": {
+      "title": "Certificates",
+      "loadError": "We couldn't load the certificates. Please try again.",
+      "emptyTitle": "No certificates yet",
+      "emptyDescription": "Certificates you request and those the school issues appear here.",
+      "requestedOn": "Requested on {date}",
+      "issuedOn": "Issued on {date}",
+      "purposeLine": "Purpose: {purpose}",
+      "rejectedBecause": "The school rejected this request: {reason}",
+      "cancelledBecause": "The school cancelled this request: {reason}",
+      "revokedNote": "The school has revoked this certificate, so it can't be downloaded.",
+      "preparing": "The certificate is issued and its PDF is being prepared. Check again in a few minutes. If it is still missing, contact the school office.",
+      "download": "Download",
+      "downloadNamed": "Download the {name} ({date})",
+      "downloadFailed": "The certificate couldn't be downloaded. Please try again.",
+      "state": {
+        "draft": "With the school office",
+        "pending_approval": "Waiting for approval",
+        "approved": "Approved",
+        "issued": "Issued",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled",
+        "revoked": "Revoked"
+      },
+      "cancel": {
+        "open": "Cancel request",
+        "openNamed": "Cancel request for {name}",
+        "title": "Cancel this certificate request?",
+        "description": "The {name} request will be withdrawn. You can ask for it again later.",
+        "confirm": "Cancel request",
+        "done": "Certificate request cancelled.",
+        "failed": "We couldn't cancel the request. Please try again."
+      },
+      "request": {
+        "open": "Request certificate",
+        "title": "Request a certificate",
+        "description": "The school office prepares the certificate and tells you when it is ready.",
+        "certificate": "Certificate",
+        "certificatePlaceholder": "Choose a certificate",
+        "inLanguage": "{name} ({language})",
+        "noOptions": "The school offers no certificates to request here. Contact the school office.",
+        "optionsFailed": "We couldn't load the certificates you can request.",
+        "purpose": "Purpose",
+        "purposeHint": "What you need the certificate for.",
+        "submit": "Send request",
+        "submitting": "Sending the request",
+        "done": "Certificate request sent.",
+        "failed": "We couldn't send the request. Please try again."
       }
     }
   },
@@ -9586,7 +11583,8 @@
       "driver_inactive": "Driver inactive",
       "driver_staff_exited": "Driver has left",
       "driver_license_expired": "Driver's licence expired",
-      "driver_on_leave": "Driver on leave"
+      "driver_on_leave": "Driver on leave",
+      "driver_unavailable": "Driver unavailable"
     },
     "stopWarning": {
       "pickup_out_of_order": "Pickup time is earlier than the stop before",
@@ -9787,6 +11785,53 @@
       "requireApproval": "Assignments need approval",
       "requireApprovalHint": "A second person approves each student's place on a route.",
       "approvalNeedsSchoolKey": "Only someone who can edit the school settings can change this."
+    }
+  },
+  "verify": {
+    "metaTitle": "Check a certificate",
+    "title": "Check a certificate",
+    "intro": "Find out whether a certificate issued through {platform} is genuine and still valid.",
+    "form": {
+      "code": "Code or link printed on the certificate",
+      "hint": "Scan the QR code, or type the code at the end of the printed link. Capital and small letters are different.",
+      "required": "Enter the code printed on the certificate.",
+      "submit": "Check certificate",
+      "submitting": "Checking"
+    },
+    "checking": "Checking the certificate…",
+    "retry": "Try again",
+    "outcome": {
+      "valid": {
+        "title": "This certificate is valid",
+        "text": "Compare the details below with the paper. If any of them is different, do not accept the paper."
+      },
+      "expired": {
+        "title": "Not valid: this certificate has expired",
+        "text": "The school issued it, but the time it was valid for has ended."
+      },
+      "revoked": {
+        "title": "Not valid: this certificate has been revoked",
+        "text": "The school issued it and later cancelled it. Ask the school if you need to know more."
+      },
+      "not_found": {
+        "title": "Not found: no certificate has this code",
+        "text": "Compare the code with the paper, letter by letter, and check again. If it is the same, ask the school before you accept the paper."
+      },
+      "too_many": {
+        "title": "Not checked: too many checks from your connection",
+        "text": "This says nothing about the certificate. Wait a minute, then try again."
+      },
+      "unavailable": {
+        "title": "Not checked: the check is not available right now",
+        "text": "This says nothing about the certificate. Check your internet connection, then try again."
+      }
+    },
+    "facts": {
+      "type": "Certificate",
+      "holder": "Made out to",
+      "noHolder": "Not made out to a person",
+      "issuedOn": "Issued on",
+      "school": "Issued by"
     }
   }
 }

@@ -51,10 +51,10 @@ export function asUser(keys: PermissionKey[]) {
   fetchCurrentUser.mockResolvedValue(buildUser(keys));
 }
 
-/** A 422 naming `field`, as the API sends one. */
+/** A 422 naming `field`, as the API refuses a broken rule. */
 export function refusal(field: string, issue: string, meta?: Record<string, unknown>) {
   return new ApiError({
-    code: "validation_error",
+    code: "domain_rule_violation",
     message: "The request could not be processed.",
     status: 422,
     url: "/document-templates",
@@ -128,4 +128,14 @@ export function wording() {
 
 export function button(name: string) {
   return screen.getByRole("button", { name });
+}
+
+/** Tries every way out of the open dialog while its request waits for an answer. */
+export async function expectHeldOpen(user: ReturnType<typeof userEvent.setup>) {
+  await waitFor(() => {
+    expect(button("Cancel")).toBeDisabled();
+  });
+  expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+  await user.keyboard("{Escape}");
+  expect(button("Cancel")).toBeInTheDocument();
 }

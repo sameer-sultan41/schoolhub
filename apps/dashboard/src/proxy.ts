@@ -35,7 +35,12 @@ const LINK_PATHS = [Paths.ACCEPT_INVITE, Paths.RESET_PASSWORD, Paths.IMPERSONATE
  */
 const MFA_PATHS = [Paths.MFA];
 
-const PUBLIC_PATHS = [Paths.LOGIN, Paths.FORGOT_PASSWORD, ...LINK_PATHS, ...MFA_PATHS];
+/** Pages for anyone, signed in or not, that need no session and no school's host. */
+const OPEN_PATHS = [Paths.VERIFY];
+
+const NEVER_REDIRECTED_PATHS = [...LINK_PATHS, ...MFA_PATHS, ...OPEN_PATHS];
+
+const PUBLIC_PATHS = [Paths.LOGIN, Paths.FORGOT_PASSWORD, ...NEVER_REDIRECTED_PATHS];
 
 function matches(paths: readonly string[], pathname: string): boolean {
   return paths.some((path) => matchesPath(path, pathname));
@@ -72,7 +77,7 @@ export function proxy(request: NextRequest): NextResponse {
     return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
   }
 
-  if (matches([...LINK_PATHS, ...MFA_PATHS], pathname)) return NextResponse.next();
+  if (matches(NEVER_REDIRECTED_PATHS, pathname)) return NextResponse.next();
 
   // Signed in and heading for the sign-in page, or the bare root (which has no page of
   // its own — only /dashboard, /staff, /students, etc. do): send them where they meant
