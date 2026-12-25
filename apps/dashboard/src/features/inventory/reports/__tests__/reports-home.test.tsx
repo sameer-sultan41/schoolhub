@@ -1,8 +1,9 @@
 import { ApiError } from "@schoolhub/api-client";
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 
 import { schoolToday } from "@/features/inventory/assets/__tests__/assets-support";
 import { Services, type InventoryReportRun } from "@/services";
+import { categoryRecord } from "@/services/modules/inventory/asset-categories/__tests__/asset-categories-fixtures";
 import { CAMPUS_ID, STAFF_ID } from "@/services/modules/inventory/assets/__tests__/assets-fixtures";
 import {
   ASSET_REGISTER_ROW,
@@ -325,6 +326,20 @@ describe("inventory reports", () => {
     expect(screen.getByText("You do not have access to the staff list.")).toBeInTheDocument();
     expect(Services.dashboard.fetchCampuses).not.toHaveBeenCalled();
     expect(Services.assetCategories.fetchAssetCategories).not.toHaveBeenCalled();
+  });
+
+  it("says so when it lists only some of the categories", async () => {
+    await renderReports("/inventory/reports", ...LOOKUPS);
+    await screen.findByRole("combobox", { name: "Category" });
+    expect(screen.queryByText(/categories are listed/)).not.toBeInTheDocument();
+    cleanup();
+
+    jest.mocked(Services.assetCategories.fetchAssetCategories).mockResolvedValueOnce({
+      items: [categoryRecord()],
+      isTruncated: true,
+    });
+    await renderReports("/inventory/reports", ...LOOKUPS);
+    expect(await screen.findByText("Only the first 1 categories are listed.")).toBeInTheDocument();
   });
 
   it("says the dates are backwards rather than asking for the report", async () => {

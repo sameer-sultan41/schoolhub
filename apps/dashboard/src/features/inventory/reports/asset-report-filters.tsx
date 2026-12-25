@@ -41,6 +41,11 @@ export function AssetReportFilters({ values, category, onChange }: AssetReportFi
         noAccess={t("assets.lookups.category.noAccess")}
         loadError={t("assets.lookups.category.loadError")}
         query={category.query}
+        note={
+          category.isTruncated
+            ? t("assets.form.categoriesTruncated", { count: category.options.length })
+            : undefined
+        }
       >
         <FilterSelect
           label={t("assets.filters.category")}

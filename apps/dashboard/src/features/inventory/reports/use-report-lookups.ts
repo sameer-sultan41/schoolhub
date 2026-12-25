@@ -23,6 +23,12 @@ export function useReportLookups({ withCategories }: { withCategories: boolean }
 
   return {
     campus: { canRead: canReadCampuses, query: campuses, options: campuses.data ?? [] },
-    category: { canRead: canReadCategories, query: categories, options: categoryOptions },
+    category: {
+      canRead: canReadCategories,
+      query: categories,
+      options: categoryOptions,
+      /** The school has more than the options hold. */
+      isTruncated: categories.data?.isTruncated ?? false,
+    },
   };
 }
