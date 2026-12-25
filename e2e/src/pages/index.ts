@@ -51,6 +51,7 @@ export * from "./dashboard/inventory/assets.page";
 export * from "./dashboard/inventory/categories.page";
 export * from "./dashboard/inventory/maintenance.page";
 export * from "./dashboard/inventory/my-items.page";
+export * from "./dashboard/inventory/purchase-orders.page";
 export * from "./dashboard/inventory/settings.page";
 export * from "./dashboard/inventory/stock-item.page";
 export * from "./dashboard/inventory/stock.page";

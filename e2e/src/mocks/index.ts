@@ -61,6 +61,7 @@ export * from "./domains/website-site";
 export * from "./domains/public-admissions";
 export * from "./domains/inventory-assets";
 export * from "./domains/inventory-maintenance";
+export * from "./domains/inventory-purchasing";
 export * from "./domains/inventory-setup";
 export * from "./domains/inventory-stock";
 export * from "./domains/inventory-stock-audits";
