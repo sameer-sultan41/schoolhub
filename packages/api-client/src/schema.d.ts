@@ -13966,6 +13966,8 @@ export interface components {
             /** Format: date-time */
             readonly decided_at: string | null;
             readonly note: string;
+            /** @description True when a rejection or a cancellation ended the step before anybody decided it. False on a step skipped because nobody could decide it. */
+            readonly is_closed: boolean;
         };
         /** @description A document waiting for the caller, and which of its steps is theirs. */
         CertificateApprovalQueue: {
