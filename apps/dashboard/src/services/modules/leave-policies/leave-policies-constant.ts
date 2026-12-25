@@ -1,7 +1,6 @@
 import { isUuid } from "@/lib/helpers";
 import type {
   AccrualFrequency,
-  ChainStepKind,
   LeavePolicyPageQuery,
   PolicyStaffType,
 } from "./leave-policies-type";
@@ -42,15 +41,6 @@ const ACCRUAL_SET: Record<AccrualFrequency, true> = { annual: true, monthly: tru
 export const ACCRUAL_FREQUENCIES = Object.keys(ACCRUAL_SET) as AccrualFrequency[];
 const STAFF_TYPE_SET: Record<PolicyStaffType, true> = { teaching: true, non_teaching: true };
 export const POLICY_STAFF_TYPES = Object.keys(STAFF_TYPE_SET) as PolicyStaffType[];
-
-/** The chain's step kinds; `reports_to` may only be the first (hr-leave §7, decision 2). */
-const STEP_KIND_SET: Record<ChainStepKind, true> = { reports_to: true, role: true, any: true };
-export const CHAIN_STEP_KINDS = Object.keys(STEP_KIND_SET) as ChainStepKind[];
-export const CHAIN_FIRST_ONLY_KIND: ChainStepKind = "reports_to";
-export const CHAIN_ROLE_KIND: ChainStepKind = "role";
-/** `MIN_CHAIN_STEPS` / `MAX_CHAIN_STEPS` (`hr_leave/settings/services.py`). */
-export const CHAIN_MIN_STEPS = 1;
-export const CHAIN_MAX_STEPS = 5;
 
 /** `LeavePolicy.name` length. */
 export const LEAVE_POLICY_NAME_MAX = 100;

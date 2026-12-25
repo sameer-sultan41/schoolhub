@@ -223,6 +223,9 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 >   report's `error` (the API error's own text, joined; an unexpected exception
 >   is logged and reported as a generic line, so database text never reaches the
 >   job result).
+> - **Executing a row ends the old enrolment on its session's last day**, whenever the job runs.
+>   For a graduate that is the leaving date a transfer certificate prints. Enrolments closed
+>   before this was added have no `end_date`.
 > - **Not built yet:** `POST /curriculum-imports`.
 > - **The promotion proposal is level-based only.** §7.2 has it read published
 >   final results and attendance percentages; the `examinations` and `attendance` modules

@@ -4700,6 +4700,827 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/certificate-approvals:
+    get:
+      operationId: certificate_approvals_list
+      description: 'Rows come from the step rule and not the record scope: a manager''s
+        staff may be anywhere.'
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          enum:
+          - bonafide
+          - character_certificate
+          - custom
+          - staff_appointment_letter
+          - staff_experience_letter
+          - staff_noc
+          - transfer_certificate
+        description: |-
+          * `bonafide` - Bonafide certificate
+          * `transfer_certificate` - Transfer certificate
+          * `character_certificate` - Character certificate
+          * `staff_experience_letter` - Experience letter
+          * `staff_appointment_letter` - Appointment letter
+          * `staff_noc` - No objection certificate
+          * `custom` - Custom
+      - in: query
+        name: document_template_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: requested_in_portal
+        schema:
+          type: boolean
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: staff_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - approved
+          - cancelled
+          - draft
+          - issued
+          - pending_approval
+          - rejected
+        description: |-
+          * `draft` - Draft
+          * `pending_approval` - Pending approval
+          * `approved` - Approved
+          * `rejected` - Rejected
+          * `cancelled` - Cancelled
+          * `issued` - Issued
+      - in: query
+        name: student_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: subject_type
+        schema:
+          type: string
+          enum:
+          - other
+          - staff
+          - student
+        description: |-
+          * `student` - Student
+          * `staff` - Staff
+          * `other` - Other
+      tags:
+      - certificate-approvals
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCertificateApprovalQueueList'
+          description: ''
+  /api/v1/certificate-approvals/{id}:
+    get:
+      operationId: certificate_approvals_retrieve
+      description: 'Rows come from the step rule and not the record scope: a manager''s
+        staff may be anywhere.'
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this generated document.
+        required: true
+      tags:
+      - certificate-approvals
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
+  /api/v1/certificate-approvals/{id}:preview:
+    get:
+      operationId: certificate_approvals_:preview_retrieve
+      description: 'Rows come from the step rule and not the record scope: a manager''s
+        staff may be anywhere.'
+      summary: Render a document waiting for the caller as a PDF marked as a draft
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - certificate-approvals
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/certificate-merge-fields:
+    get:
+      operationId: certificate_merge_fields_list
+      description: The record fields a template may print; a manual field is declared
+        by the template.
+      summary: List the merge fields
+      tags:
+      - certificate-merge-fields
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CertificateMergeField'
+          description: ''
+  /api/v1/certificate-reports/issuance:
+    get:
+      operationId: certificate_reports_issuance_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Read the issuance register
+      parameters:
+      - in: query
+        name: certificate_type
+        schema:
+          enum:
+          - bonafide
+          - transfer_certificate
+          - character_certificate
+          - staff_experience_letter
+          - staff_appointment_letter
+          - staff_noc
+          - custom
+          type: string
+          minLength: 1
+        description: |-
+          * `bonafide` - Bonafide certificate
+          * `transfer_certificate` - Transfer certificate
+          * `character_certificate` - Character certificate
+          * `staff_experience_letter` - Experience letter
+          * `staff_appointment_letter` - Appointment letter
+          * `staff_noc` - No objection certificate
+          * `custom` - Custom
+      - in: query
+        name: class_id
+        schema:
+          type: string
+          format: uuid
+        description: Holders in this class in the certificate's session.
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+        description: Last day, included.
+        required: true
+      - in: query
+        name: issued_by
+        schema:
+          type: string
+          format: uuid
+        description: The user who issued the certificate.
+      - in: query
+        name: section_id
+        schema:
+          type: string
+          format: uuid
+        description: Holders in this section in the certificate's session.
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: First day, in the school's time zone.
+        required: true
+      tags:
+      - certificate-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IssuanceReportRow'
+          description: ''
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/certificate-reports/issuance/exports/{job_id}:download:
+    get:
+      operationId: certificate_reports_issuance_exports_:download_retrieve
+      description: |-
+        Only the person who asked for an export gets its file, with the report's key and for 24
+        hours after it was made.
+      summary: Get a download link for an export of the issuance register
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - certificate-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateDownload'
+          description: ''
+  /api/v1/certificate-reports/issuance:export:
+    post:
+      operationId: certificate_reports_issuance:export_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Export the issuance register as CSV, Excel or PDF
+      tags:
+      - certificate-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssuanceExport'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/certificate-reports/pending-ageing:
+    get:
+      operationId: certificate_reports_pending_ageing_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Read the pending approvals by age
+      tags:
+      - certificate-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PendingAgeingReportRow'
+          description: ''
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/certificate-reports/pending-ageing/exports/{job_id}:download:
+    get:
+      operationId: certificate_reports_pending_ageing_exports_:download_retrieve
+      description: |-
+        Only the person who asked for an export gets its file, with the report's key and for 24
+        hours after it was made.
+      summary: Get a download link for an export of the pending approvals by age
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - certificate-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateDownload'
+          description: ''
+  /api/v1/certificate-reports/pending-ageing:export:
+    post:
+      operationId: certificate_reports_pending_ageing:export_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Export the pending approvals by age as CSV, Excel or PDF
+      tags:
+      - certificate-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportExport'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/certificate-reports/revocations:
+    get:
+      operationId: certificate_reports_revocations_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Read the revocation log
+      parameters:
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+        description: Last day, included.
+        required: true
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: First day, in the school's time zone.
+        required: true
+      tags:
+      - certificate-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RevocationReportRow'
+          description: ''
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/certificate-reports/revocations/exports/{job_id}:download:
+    get:
+      operationId: certificate_reports_revocations_exports_:download_retrieve
+      description: |-
+        Only the person who asked for an export gets its file, with the report's key and for 24
+        hours after it was made.
+      summary: Get a download link for an export of the revocation log
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - certificate-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateDownload'
+          description: ''
+  /api/v1/certificate-reports/revocations:export:
+    post:
+      operationId: certificate_reports_revocations:export_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Export the revocation log as CSV, Excel or PDF
+      tags:
+      - certificate-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RangeExport'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/certificate-reports/template-usage:
+    get:
+      operationId: certificate_reports_template_usage_list
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Read the template usage report
+      parameters:
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+        description: Last day, included.
+        required: true
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+        description: First day, in the school's time zone.
+        required: true
+      tags:
+      - certificate-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TemplateUsageReportRow'
+          description: ''
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/certificate-reports/template-usage/exports/{job_id}:download:
+    get:
+      operationId: certificate_reports_template_usage_exports_:download_retrieve
+      description: |-
+        Only the person who asked for an export gets its file, with the report's key and for 24
+        hours after it was made.
+      summary: Get a download link for an export of the template usage report
+      parameters:
+      - in: path
+        name: job_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - certificate-reports
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateDownload'
+          description: ''
+  /api/v1/certificate-reports/template-usage:export:
+    post:
+      operationId: certificate_reports_template_usage:export_create
+      description: |-
+        Applies tenant + record-scope narrowing and writes audit entries.
+
+        Subclasses declare::
+
+            required_feature = "module.students"   # optional; None means "core, ungated"
+            required_permission = "students.student.view"
+            required_permission_map = {"create": "students.student.create", ...}
+            scope_own_field = "user_id"      # optional, the simple `own` record scope
+            scope_campus_field = "student__campus_id"  # override on a table with no own campus_id
+
+        ``RequiresModuleFeature`` runs before ``HasPermissionKey`` deliberately —
+        docs/02-architecture/auth-and-rbac.md §2.3 orders the module-level check
+        ahead of the feature-level (permission-key) check, and DRF evaluates
+        ``permission_classes`` in list order.
+
+        ``scope_own_field`` is only the *fallback* for ``RecordScope.OWN``. When "own"
+        means more than one column — a guardian's own children, say — the model
+        declares a ``filter_owned_by_user`` classmethod and ``scope_queryset`` prefers
+        it, the same way ``filter_assigned_to_user`` already works for
+        ``RecordScope.ASSIGNED``. See ``apps.student_management.models.Student``.
+
+        ``scope_campus_field`` defaults to ``"campus_id"``, which only the parent
+        resource in a module tends to have — a child table (a student's guardians,
+        documents, …) has no such column of its own. Getting this wrong is not a
+        narrow leak: ``scope_queryset``'s ``RecordScope.CAMPUS`` branch filters on
+        whatever this names, so a table without that column raises ``FieldError``
+        for every campus-scoped user the moment they hit the endpoint — override it
+        per child viewset rather than leaving the default.
+
+        A route whose declaration is not the read key (an update, a delete, a colon
+        action) is scoped by the read key and then by its own, so its target must be
+        one the caller may read as well as act on. The read key is
+        ``required_permission`` unless ``scope_read_permission`` names another, and
+        ``scope_read_exempt_actions`` lists any action with no read requirement.
+      summary: Export the template usage report as CSV, Excel or PDF
+      tags:
+      - certificate-reports
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RangeExport'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          description: A job resource; poll GET /jobs/{id}.
+  /api/v1/certificate-settings:
+    get:
+      operationId: certificate_settings_retrieve
+      description: The school's default approval chain and transfer certificate rule.
+      summary: Read the certificate settings
+      tags:
+      - certificate-settings
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateSettings'
+          description: ''
+    patch:
+      operationId: certificate_settings_partial_update
+      description: The school's default approval chain and transfer certificate rule.
+      summary: Change the certificate settings
+      tags:
+      - certificate-settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCertificateSettingsUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateSettings'
+          description: ''
   /api/v1/class-subjects:
     get:
       operationId: class_subjects_list
@@ -6004,6 +6825,335 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Discount'
+          description: ''
+  /api/v1/document-template-starters:
+    get:
+      operationId: document_template_starters_list
+      description: The built-in templates a school can copy into a draft.
+      summary: List the starter templates
+      tags:
+      - document-template-starters
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TemplateStarter'
+          description: ''
+  /api/v1/document-templates:
+    get:
+      operationId: document_templates_list
+      description: Full CRUD for a tenant-owned resource.
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          enum:
+          - bonafide
+          - character_certificate
+          - custom
+          - staff_appointment_letter
+          - staff_experience_letter
+          - staff_noc
+          - transfer_certificate
+        description: |-
+          * `bonafide` - Bonafide certificate
+          * `transfer_certificate` - Transfer certificate
+          * `character_certificate` - Character certificate
+          * `staff_experience_letter` - Experience letter
+          * `staff_appointment_letter` - Appointment letter
+          * `staff_noc` - No objection certificate
+          * `custom` - Custom
+      - in: query
+        name: code
+        schema:
+          type: string
+      - in: query
+        name: locale
+        schema:
+          type: string
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: requestable_in_portal
+        schema:
+          type: boolean
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - deactivated
+          - draft
+          - superseded
+        description: |-
+          * `draft` - Draft
+          * `active` - Active
+          * `superseded` - Superseded
+          * `deactivated` - Deactivated
+      - in: query
+        name: subject_type
+        schema:
+          type: string
+          enum:
+          - other
+          - staff
+          - student
+        description: |-
+          * `student` - Student
+          * `staff` - Staff
+          * `other` - Other
+      tags:
+      - document-templates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDocumentTemplateListList'
+          description: ''
+    post:
+      operationId: document_templates_create
+      description: Full CRUD for a tenant-owned resource.
+      tags:
+      - document-templates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentTemplate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentTemplate'
+          description: ''
+  /api/v1/document-templates/{id}:
+    get:
+      operationId: document_templates_retrieve
+      description: Full CRUD for a tenant-owned resource.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this document template.
+        required: true
+      tags:
+      - document-templates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentTemplate'
+          description: ''
+    patch:
+      operationId: document_templates_partial_update
+      description: Full CRUD for a tenant-owned resource.
+      summary: Edit a draft template
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this document template.
+        required: true
+      tags:
+      - document-templates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDocumentTemplateUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentTemplate'
+          description: ''
+    delete:
+      operationId: document_templates_destroy
+      description: Full CRUD for a tenant-owned resource.
+      summary: Deactivate a template
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this document template.
+        required: true
+      tags:
+      - document-templates
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/document-templates/{id}:activate:
+    post:
+      operationId: document_templates_:activate_create
+      description: Full CRUD for a tenant-owned resource.
+      summary: Put a draft template into use
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - document-templates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentTemplate'
+          description: ''
+  /api/v1/document-templates/{id}:new-version:
+    post:
+      operationId: document_templates_:new_version_create
+      description: Full CRUD for a tenant-owned resource.
+      summary: Copy a template into a new draft version
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - document-templates
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentTemplate'
+          description: ''
+  /api/v1/document-templates/{id}:preview:
+    post:
+      operationId: document_templates_:preview_create
+      description: Full CRUD for a tenant-owned resource.
+      summary: Render a template as a PDF with sample data
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - document-templates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/document-templates/approver-roles:
+    get:
+      operationId: document_templates_approver_roles_list
+      description: Every role the chain validator accepts, by name, paged like every
+        list.
+      summary: The roles a certificate approval chain may name
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - document-templates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCertificateApproverRoleList'
+          description: ''
+  /api/v1/document-templates:draft-with-ai:
+    post:
+      operationId: document_templates:draft_with_ai_create
+      description: 'Wording for the editor. Nothing is saved: a person reviews, saves
+        and activates it.'
+      summary: Draft template wording with AI
+      tags:
+      - document-templates:draft-with-ai
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateDraftRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateDraftResponse'
           description: ''
   /api/v1/drivers:
     get:
@@ -9854,6 +11004,534 @@ paths:
               schema:
                 $ref: '#/components/schemas/GatewayReconciliationIssue'
           description: ''
+  /api/v1/generated-documents:
+    get:
+      operationId: generated_documents_list
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+          enum:
+          - bonafide
+          - character_certificate
+          - custom
+          - staff_appointment_letter
+          - staff_experience_letter
+          - staff_noc
+          - transfer_certificate
+        description: |-
+          * `bonafide` - Bonafide certificate
+          * `transfer_certificate` - Transfer certificate
+          * `character_certificate` - Character certificate
+          * `staff_experience_letter` - Experience letter
+          * `staff_appointment_letter` - Appointment letter
+          * `staff_noc` - No objection certificate
+          * `custom` - Custom
+      - in: query
+        name: document_template_id
+        schema:
+          type: string
+          format: uuid
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: requested_in_portal
+        schema:
+          type: boolean
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: staff_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - approved
+          - cancelled
+          - draft
+          - issued
+          - pending_approval
+          - rejected
+        description: |-
+          * `draft` - Draft
+          * `pending_approval` - Pending approval
+          * `approved` - Approved
+          * `rejected` - Rejected
+          * `cancelled` - Cancelled
+          * `issued` - Issued
+      - in: query
+        name: student_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: subject_type
+        schema:
+          type: string
+          enum:
+          - other
+          - staff
+          - student
+        description: |-
+          * `student` - Student
+          * `staff` - Staff
+          * `other` - Other
+      tags:
+      - generated-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedGeneratedDocumentListList'
+          description: ''
+    post:
+      operationId: generated_documents_create
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      summary: Prepare a document from the live record
+      tags:
+      - generated-documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeneratedDocumentCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
+  /api/v1/generated-documents/{id}:
+    get:
+      operationId: generated_documents_retrieve
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this generated document.
+        required: true
+      tags:
+      - generated-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
+    patch:
+      operationId: generated_documents_partial_update
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      summary: Edit a draft and read its record again
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this generated document.
+        required: true
+      tags:
+      - generated-documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedGeneratedDocumentUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
+  /api/v1/generated-documents/{id}/eligible-approvers:
+    get:
+      operationId: generated_documents_eligible_approvers_list
+      description: |-
+        Empty when the document is not waiting for approval, or when nobody is left who could
+        decide it; such a document can still be cancelled.
+      summary: Who a document's current step may be given to
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - generated-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EligibleApprover'
+          description: ''
+  /api/v1/generated-documents/{id}:approve:
+    post:
+      operationId: generated_documents_:approve_create
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      summary: Approve a document's current step
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - generated-documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentApprove'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
+  /api/v1/generated-documents/{id}:cancel:
+    post:
+      operationId: generated_documents_:cancel_create
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      summary: Cancel a document that is not issued yet
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - generated-documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GeneratedDocumentCancel'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
+  /api/v1/generated-documents/{id}:issue:
+    post:
+      operationId: generated_documents_:issue_create
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      summary: Issue an approved document as a numbered certificate
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A repeat with the same key within 24 hours gets the first answer
+          again.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - generated-documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CertificateIssue'
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateRenderAccepted'
+          description: ''
+  /api/v1/generated-documents/{id}:preview:
+    get:
+      operationId: generated_documents_:preview_retrieve
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      summary: Render a document as a PDF marked as a draft
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - generated-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/generated-documents/{id}:reassign:
+    post:
+      operationId: generated_documents_:reassign_create
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      summary: Give a document's current step to one person
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - generated-documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentReassign'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
+  /api/v1/generated-documents/{id}:reject:
+    post:
+      operationId: generated_documents_:reject_create
+      description: Record scope comes from the document's student or staff member
+        (`SubjectScopedModel`).
+      summary: Reject a document for good
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - generated-documents
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentReject'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
+  /api/v1/generated-documents/{id}:submit-for-approval:
+    post:
+      operationId: generated_documents_:submit_for_approval_create
+      description: |-
+        Reads the record a last time and freezes the values. A bonafide certificate whose
+        template needs no approval is approved at once.
+      summary: Send a draft for approval
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - generated-documents
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneratedDocument'
+          description: ''
+  /api/v1/generated-documents:bulk-approve:
+    post:
+      operationId: generated_documents:bulk_approve_create
+      description: |-
+        Each item is decided on its own and reports its own outcome, in the order sent. An id the
+        caller cannot see is `not_found`, as an unknown one is; a stale level is `refused` with the
+        code `conflict`. A repeated id keeps its first level.
+      summary: Approve the current step of up to 100 documents
+      tags:
+      - generated-documents:bulk-approve
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentBulkApprove'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateBulkApproveResult'
+          description: ''
+  /api/v1/generated-documents:bulk-generate:
+    post:
+      operationId: generated_documents:bulk_generate_create
+      description: |-
+        Runs in the background with the caller's access at that time. A person who cannot have
+        the document is listed in the job's result and does not stop the others.
+      summary: Prepare one draft for each person of a section, class, department or
+        list
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A repeat with the same key within 24 hours gets the first answer
+          again.
+      tags:
+      - generated-documents:bulk-generate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentBulkGenerate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentBulkGenerateAccepted'
+          description: ''
+  /api/v1/generated-documents:bulk-issue:
+    post:
+      operationId: generated_documents:bulk_issue_create
+      description: |-
+        Each id reports its own outcome, in the order sent. A refused document uses no serial
+        number. One job makes the PDFs of everything issued.
+      summary: Issue up to 100 approved documents as numbered certificates
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A repeat with the same key within 24 hours gets the first answer
+          again.
+      tags:
+      - generated-documents:bulk-issue
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentBulkIds'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentBulkIssueResult'
+          description: ''
+  /api/v1/generated-documents:bulk-submit:
+    post:
+      operationId: generated_documents:bulk_submit_create
+      description: |-
+        Each id is submitted on its own and reports its own outcome, in the order sent. An id
+        the caller cannot see is `not_found`, as an unknown one is.
+      summary: Send up to 100 drafts for approval
+      tags:
+      - generated-documents:bulk-submit
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentBulkIds'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateBulkSubmitResult'
+          description: ''
   /api/v1/grading-scales:
     get:
       operationId: grading_scales_list
@@ -11343,6 +13021,238 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Interview'
+          description: ''
+  /api/v1/issued-certificates:
+    get:
+      operationId: issued_certificates_list
+      description: Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+      parameters:
+      - in: query
+        name: academic_session_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: certificate_type
+        schema:
+          type: string
+          enum:
+          - bonafide
+          - character_certificate
+          - custom
+          - staff_appointment_letter
+          - staff_experience_letter
+          - staff_noc
+          - transfer_certificate
+        description: |-
+          The template's category, copied at issue.
+
+          * `bonafide` - Bonafide certificate
+          * `transfer_certificate` - Transfer certificate
+          * `character_certificate` - Character certificate
+          * `staff_experience_letter` - Experience letter
+          * `staff_appointment_letter` - Appointment letter
+          * `staff_noc` - No objection certificate
+          * `custom` - Custom
+      - in: query
+        name: issued_at__gte
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: issued_at__lte
+        schema:
+          type: string
+          format: date-time
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: staff_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - issued
+          - revoked
+        description: |-
+          * `issued` - Issued
+          * `revoked` - Revoked
+      - in: query
+        name: student_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - issued-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedIssuedCertificateList'
+          description: ''
+  /api/v1/issued-certificates/{id}:
+    get:
+      operationId: issued_certificates_retrieve
+      description: Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this issued certificate.
+        required: true
+      tags:
+      - issued-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedCertificate'
+          description: ''
+  /api/v1/issued-certificates/{id}:download:
+    get:
+      operationId: issued_certificates_:download_retrieve
+      description: 'A revoked certificate stays downloadable: the office keeps the
+        record.'
+      summary: A signed link to a certificate's PDF
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - issued-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateDownload'
+          description: ''
+        '404':
+          description: The PDF is not made yet.
+  /api/v1/issued-certificates/{id}:issue-duplicate:
+    post:
+      operationId: issued_certificates_:issue_duplicate_create
+      description: Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+      summary: Issue a duplicate of a certificate
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A repeat with the same key within 24 hours gets the first answer
+          again.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - issued-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateRenderAccepted'
+          description: ''
+  /api/v1/issued-certificates/{id}:render:
+    post:
+      operationId: issued_certificates_:render_create
+      description: Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+      summary: Render the PDF of a certificate that has none
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - issued-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateRenderAccepted'
+          description: ''
+  /api/v1/issued-certificates/{id}:revoke:
+    post:
+      operationId: issued_certificates_:revoke_create
+      description: Record scope comes from the holder, a student or staff member (`SubjectScopedModel`).
+      summary: Revoke a certificate and its duplicates
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: A repeat with the same key within 24 hours gets the first answer
+          again.
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - issued-certificates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CertificateRevoke'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedCertificate'
           description: ''
   /api/v1/jobs/{id}:
     get:
@@ -14769,6 +16679,184 @@ paths:
               schema:
                 $ref: '#/components/schemas/ThreadRecipientListResponse'
           description: ''
+  /api/v1/my-certificates:
+    get:
+      operationId: my_certificates_list
+      description: Always the caller's own students, however wide the scope their
+        key was granted at.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: student
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - my-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMyCertificateList'
+          description: ''
+    post:
+      operationId: my_certificates_create
+      description: Always the caller's own students, however wide the scope their
+        key was granted at.
+      summary: Ask the school for a certificate
+      tags:
+      - my-certificates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MyCertificateCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyCertificate'
+          description: ''
+  /api/v1/my-certificates/{id}:
+    get:
+      operationId: my_certificates_retrieve
+      description: Always the caller's own students, however wide the scope their
+        key was granted at.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this generated document.
+        required: true
+      tags:
+      - my-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyCertificate'
+          description: ''
+  /api/v1/my-certificates/{id}:cancel:
+    post:
+      operationId: my_certificates_:cancel_create
+      description: Always the caller's own students, however wide the scope their
+        key was granted at.
+      summary: Cancel an own request the office has not sent for approval
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - my-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyCertificate'
+          description: ''
+  /api/v1/my-certificates/{id}:download:
+    get:
+      operationId: my_certificates_:download_retrieve
+      description: Always the caller's own students, however wide the scope their
+        key was granted at.
+      summary: A signed link to an issued certificate's PDF
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - my-certificates
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateDownload'
+          description: ''
+        '404':
+          description: No PDF yet, or the certificate was revoked.
+  /api/v1/my-certificates:options:
+    get:
+      operationId: my_certificates:options_list
+      description: Only for a student the caller may ask for, paged like every list.
+      summary: The certificates that can be asked for
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: student
+        schema:
+          type: string
+          format: uuid
+        description: The caller's own record, or their child's.
+        required: true
+      tags:
+      - my-certificates:options
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMyCertificateOptionList'
+          description: ''
   /api/v1/navigation-menus:
     get:
       operationId: navigation_menus_list
@@ -18008,6 +20096,27 @@ paths:
           description: The key was used with another body.
         '429':
           description: Too many submissions.
+  /api/v1/public/certificates:verify:
+    get:
+      operationId: public_certificates:verify_retrieve
+      summary: Check a certificate by the code printed on it
+      parameters:
+      - in: query
+        name: code
+        schema:
+          type: string
+        required: true
+      tags:
+      - public
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicCertificate'
+          description: ''
+        '404':
+          description: No certificate has this code, or it is malformed.
   /api/v1/public/classes:
     get:
       operationId: public_classes
@@ -30153,6 +32262,16 @@ components:
         * `staff` - Staff
         * `student` - Student
         * `both` - Both
+    ApprovalStepKindEnum:
+      enum:
+      - reports_to
+      - role
+      - any
+      type: string
+      description: |-
+        * `reports_to` - The subject's manager
+        * `role` - A holder of a role
+        * `any` - Any holder of the approve key
     ApproveDecision:
       type: object
       description: '`POST /admission-decisions/{id}:approve`.'
@@ -31647,11 +33766,414 @@ components:
       description: |-
         * `csv` - csv
         * `xlsx` - xlsx
+    CertificateApproval:
+      type: object
+      description: 'One step of the chain: who it waits for, and its decision.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        level:
+          type: integer
+          readOnly: true
+          description: 1-based step order.
+        step_kind:
+          allOf:
+          - $ref: '#/components/schemas/ApprovalStepKindEnum'
+          readOnly: true
+        assignee_role_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: roles(id) for a `role` step; copied from the chain.
+        assignee_user_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id); filled when the step becomes current.
+        assignee_name:
+          type: string
+          nullable: true
+          readOnly: true
+        approver_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id); set on decision, never a preparer.
+        approver_name:
+          type: string
+          nullable: true
+          readOnly: true
+        decision:
+          allOf:
+          - $ref: '#/components/schemas/LeaveApprovalDecisionEnum'
+          readOnly: true
+        decided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        note:
+          type: string
+          readOnly: true
+        is_closed:
+          type: boolean
+          readOnly: true
+          description: True when a rejection or a cancellation ended the step before
+            anybody decided it. False on a step skipped because nobody could decide
+            it.
+      required:
+      - approver_id
+      - approver_name
+      - assignee_name
+      - assignee_role_id
+      - assignee_user_id
+      - decided_at
+      - decision
+      - id
+      - is_closed
+      - level
+      - note
+      - step_kind
+    CertificateApprovalQueue:
+      type: object
+      description: A document waiting for the caller, and which of its steps is theirs.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        document_template_id:
+          type: string
+          format: uuid
+          readOnly: true
+        template_name:
+          type: string
+          readOnly: true
+        template_code:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CertificateCategoryEnum'
+          readOnly: true
+        subject_type:
+          allOf:
+          - $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+          readOnly: true
+        student_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        subject_name:
+          type: string
+          readOnly: true
+          description: Blank for a document about neither a student nor a staff member.
+        purpose:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/GeneratedDocumentStatusEnum'
+          readOnly: true
+        requested_in_portal:
+          type: boolean
+          readOnly: true
+          description: A student or guardian (`created_by`) asked for it through the
+            portal.
+        missing_fields:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: Keys of the required fields that are still blank, as on a new
+            portal request.
+        rejection_reason:
+          type: string
+          readOnly: true
+        cancel_reason:
+          type: string
+          readOnly: true
+          description: Required once the document was submitted.
+        approved_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id) of the final approver; never a preparer.
+        approved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        current_level:
+          type: integer
+          nullable: true
+          readOnly: true
+          description: 1-based level of the open step.
+        level_count:
+          type: integer
+          readOnly: true
+          description: How many steps the chain has.
+      required:
+      - approved_at
+      - approved_by
+      - cancel_reason
+      - category
+      - created_at
+      - current_level
+      - document_template_id
+      - id
+      - level_count
+      - missing_fields
+      - purpose
+      - rejection_reason
+      - requested_in_portal
+      - staff_id
+      - status
+      - student_id
+      - subject_name
+      - subject_type
+      - template_code
+      - template_name
+      - updated_at
+    CertificateApproverRole:
+      type: object
+      description: A role an approval chain step may name.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+      required:
+      - id
+      - name
+    CertificateBulkApproveResult:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentBulkOutcome'
+      required:
+      - results
+    CertificateBulkOutcomeEnum:
+      enum:
+      - approved
+      - pending_approval
+      - issued
+      - refused
+      - not_found
+      - failed
+      type: string
+      description: |-
+        * `approved` - approved
+        * `pending_approval` - waiting for its next step
+        * `issued` - issued
+        * `refused` - refused
+        * `not_found` - not found
+        * `failed` - failed
+    CertificateBulkSubmitResult:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentBulkOutcome'
+      required:
+      - results
+    CertificateCategoryEnum:
+      enum:
+      - bonafide
+      - transfer_certificate
+      - character_certificate
+      - staff_experience_letter
+      - staff_appointment_letter
+      - staff_noc
+      - custom
+      type: string
+      description: |-
+        * `bonafide` - Bonafide certificate
+        * `transfer_certificate` - Transfer certificate
+        * `character_certificate` - Character certificate
+        * `staff_experience_letter` - Experience letter
+        * `staff_appointment_letter` - Appointment letter
+        * `staff_noc` - No objection certificate
+        * `custom` - Custom
+    CertificateDownload:
+      type: object
+      properties:
+        download_url:
+          type: string
+          format: uri
+      required:
+      - download_url
+    CertificateHeaderAlignEnum:
+      enum:
+      - start
+      - center
+      - end
+      type: string
+      description: |-
+        * `start` - Start
+        * `center` - Centre
+        * `end` - End
+    CertificateIssue:
+      type: object
+      properties:
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+    CertificateMergeField:
+      type: object
+      properties:
+        key:
+          type: string
+          readOnly: true
+        label:
+          type: string
+          readOnly: true
+        subject_type:
+          allOf:
+          - $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+          readOnly: true
+          nullable: true
+          description: |-
+            Null: usable on every template.
+
+            * `student` - Student
+            * `staff` - Staff
+            * `other` - Other
+        sample:
+          type: string
+          readOnly: true
+      required:
+      - key
+      - label
+      - sample
+      - subject_type
+    CertificateMergeFieldSourceEnum:
+      enum:
+      - record
+      - manual
+      type: string
+      description: |-
+        * `record` - Record
+        * `manual` - Manual
+    CertificateNameSourceEnum:
+      enum:
+      - approver
+      - fixed
+      type: string
+      description: |-
+        * `approver` - The approver's name
+        * `fixed` - A fixed name
+    CertificateOrientationEnum:
+      enum:
+      - portrait
+      - landscape
+      type: string
+      description: |-
+        * `portrait` - Portrait
+        * `landscape` - Landscape
+    CertificatePaperSizeEnum:
+      enum:
+      - A4
+      - Letter
+      type: string
+      description: |-
+        * `A4` - A4
+        * `Letter` - Letter
+    CertificateRenderAccepted:
+      type: object
+      description: '202: the certificate exists, and `GET /jobs/{job_id}` follows
+        its PDF.'
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        certificate:
+          $ref: '#/components/schemas/IssuedCertificate'
+      required:
+      - certificate
+      - job_id
+      - status
+    CertificateRevoke:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+          description: Required. Shown only to holders of `certificates.revocation.view`.
+          maxLength: 1000
+    CertificateSettings:
+      type: object
+      description: '`GET /certificate-settings`: the effective values, defaults applied.'
+      properties:
+        default_approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          readOnly: true
+        tc_requires_clear_dues:
+          type: boolean
+          readOnly: true
+          description: 'True: a transfer certificate is refused while the student
+            owes fees.'
+      required:
+      - default_approval_chain
+      - tc_requires_clear_dues
+    CertificateSubjectTypeEnum:
+      enum:
+      - student
+      - staff
+      - other
+      type: string
+      description: |-
+        * `student` - Student
+        * `staff` - Staff
+        * `other` - Other
+    CertificateTemplateStatusEnum:
+      enum:
+      - draft
+      - active
+      - superseded
+      - deactivated
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `active` - Active
+        * `superseded` - Superseded
+        * `deactivated` - Deactivated
     ChainStep:
       type: object
       properties:
         kind:
-          $ref: '#/components/schemas/LeaveApprovalStepKindEnum'
+          $ref: '#/components/schemas/ApprovalStepKindEnum'
         role_id:
           type: string
           format: uuid
@@ -32935,6 +35457,155 @@ components:
       - name
       - type
       - value
+    DocumentApprove:
+      type: object
+      properties:
+        level:
+          type: integer
+          minimum: 1
+          description: The step the user saw. A document that has moved to another
+            step is a 409.
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - level
+    DocumentBulkApprove:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentBulkApproveItem'
+          maxItems: 100
+          minItems: 1
+        note:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - items
+    DocumentBulkApproveItem:
+      type: object
+      description: One document to approve, with the step the user saw.
+      properties:
+        id:
+          type: string
+          format: uuid
+        level:
+          type: integer
+          minimum: 1
+          description: The step the user saw. A document that has moved to another
+            step is a 409.
+      required:
+      - id
+      - level
+    DocumentBulkGenerate:
+      type: object
+      description: |-
+        `section_id`, `class_id` or `student_ids` for a student template, `department_id` or
+        `staff_ids` for a staff one. The typed values are the same for everybody.
+      properties:
+        purpose:
+          type: string
+          maxLength: 300
+        manual:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 500
+          description: Values of the template's manual fields, by key, such as manual.conduct.
+        document_template_id:
+          type: string
+          format: uuid
+        section_id:
+          type: string
+          format: uuid
+        class_id:
+          type: string
+          format: uuid
+        department_id:
+          type: string
+          format: uuid
+        student_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 500
+          minItems: 1
+        staff_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 500
+          minItems: 1
+      required:
+      - document_template_id
+    DocumentBulkGenerateAccepted:
+      type: object
+      description: |-
+        202: `GET /jobs/{job_id}` follows it. Its result counts the drafts made and lists each
+        person without one under `failures`, with `subject_id`, `code` and `message`. A job that stops
+        part-way fails, and its result then holds only `total` and `generated`.
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+      required:
+      - job_id
+      - status
+    DocumentBulkIds:
+      type: object
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          minItems: 1
+      required:
+      - ids
+    DocumentBulkIssueResult:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentBulkOutcome'
+        render_job_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: '`GET /jobs/{render_job_id}` follows the PDFs. Null when nothing
+            was issued.'
+      required:
+      - render_job_id
+      - results
+    DocumentBulkOutcome:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        outcome:
+          $ref: '#/components/schemas/CertificateBulkOutcomeEnum'
+        code:
+          type: string
+          nullable: true
+        message:
+          type: string
+          nullable: true
+      required:
+      - code
+      - id
+      - message
+      - outcome
     DocumentDetail:
       type: object
       properties:
@@ -32954,6 +35625,216 @@ components:
       - document_type
       - expires_at
       - title
+    DocumentReassign:
+      type: object
+      properties:
+        level:
+          type: integer
+          minimum: 1
+          description: The step the user saw. A document that has moved to another
+            step is a 409.
+        assignee_user_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - assignee_user_id
+      - level
+    DocumentReject:
+      type: object
+      properties:
+        level:
+          type: integer
+          minimum: 1
+          description: The step the user saw. A document that has moved to another
+            step is a 409.
+        reason:
+          type: string
+          description: Shown to whoever asked for the document. A rejection is final.
+          maxLength: 500
+      required:
+      - level
+      - reason
+    DocumentTemplate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        code:
+          type: string
+          pattern: ^[a-z0-9]+(?:[-_][a-z0-9]+)*$
+          maxLength: 60
+        category:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        subject_type:
+          $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+        body_html:
+          type: string
+          description: HTML with {{merge.field}} placeholders; disallowed markup is
+            removed.
+          maxLength: 100000
+        merge_fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateMergeField'
+        paper_size:
+          $ref: '#/components/schemas/CertificatePaperSizeEnum'
+        orientation:
+          $ref: '#/components/schemas/CertificateOrientationEnum'
+        header_config:
+          $ref: '#/components/schemas/TemplateHeader'
+        signatory_config:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateSignatory'
+        locale:
+          description: 'Blank: the school''s default language.'
+          oneOf:
+          - type: string
+            pattern: ^[a-z]{2,3}(?:-[A-Z]{2})?$
+            maxLength: 10
+          - type: string
+            maxLength: 0
+        version:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CertificateTemplateStatusEnum'
+          readOnly: true
+        requires_approval:
+          type: boolean
+          description: False is allowed for bonafide certificates only.
+        approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          nullable: true
+          description: 'Null: the school''s default chain.'
+        one_per_session:
+          type: boolean
+          description: 'Student templates: one active certificate per student and
+            session.'
+        requestable_in_portal:
+          type: boolean
+          description: Students and guardians may ask for it.
+        serial_format:
+          type: string
+          description: 'Blank: the default serial format.'
+          maxLength: 60
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - body_html
+      - category
+      - code
+      - created_at
+      - id
+      - name
+      - status
+      - subject_type
+      - updated_at
+      - version
+    DocumentTemplateList:
+      type: object
+      description: 'A list row: everything but the body, which can be 100 KB.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        code:
+          type: string
+          pattern: ^[a-z0-9]+(?:[-_][a-z0-9]+)*$
+          maxLength: 60
+        category:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        subject_type:
+          $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+        merge_fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateMergeField'
+        paper_size:
+          $ref: '#/components/schemas/CertificatePaperSizeEnum'
+        orientation:
+          $ref: '#/components/schemas/CertificateOrientationEnum'
+        header_config:
+          $ref: '#/components/schemas/TemplateHeader'
+        signatory_config:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateSignatory'
+        locale:
+          description: 'Blank: the school''s default language.'
+          oneOf:
+          - type: string
+            pattern: ^[a-z]{2,3}(?:-[A-Z]{2})?$
+            maxLength: 10
+          - type: string
+            maxLength: 0
+        version:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CertificateTemplateStatusEnum'
+          readOnly: true
+        requires_approval:
+          type: boolean
+          description: False is allowed for bonafide certificates only.
+        approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          nullable: true
+          description: 'Null: the school''s default chain.'
+        one_per_session:
+          type: boolean
+          description: 'Student templates: one active certificate per student and
+            session.'
+        requestable_in_portal:
+          type: boolean
+          description: Students and guardians may ask for it.
+        serial_format:
+          type: string
+          description: 'Blank: the default serial format.'
+          maxLength: 60
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - category
+      - code
+      - created_at
+      - id
+      - name
+      - status
+      - subject_type
+      - updated_at
+      - version
     DocumentTypeEnum:
       enum:
       - birth_certificate
@@ -33162,6 +36043,18 @@ components:
       - subject_id
       - subject_name
       - substitution
+    EligibleApprover:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+      required:
+      - id
+      - name
     EmergencyContact:
       type: object
       properties:
@@ -35372,6 +38265,294 @@ components:
           nullable: true
       required:
       - fee_structure
+    GeneratedDocument:
+      type: object
+      description: One document. The queryset joins its template, student and staff
+        member.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        document_template_id:
+          type: string
+          format: uuid
+          readOnly: true
+        template_name:
+          type: string
+          readOnly: true
+        template_code:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CertificateCategoryEnum'
+          readOnly: true
+        subject_type:
+          allOf:
+          - $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+          readOnly: true
+        student_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        subject_name:
+          type: string
+          readOnly: true
+          description: Blank for a document about neither a student nor a staff member.
+        purpose:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/GeneratedDocumentStatusEnum'
+          readOnly: true
+        requested_in_portal:
+          type: boolean
+          readOnly: true
+          description: A student or guardian (`created_by`) asked for it through the
+            portal.
+        missing_fields:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: Keys of the required fields that are still blank, as on a new
+            portal request.
+        rejection_reason:
+          type: string
+          readOnly: true
+        cancel_reason:
+          type: string
+          readOnly: true
+          description: Required once the document was submitted.
+        merge_data:
+          type: object
+          additionalProperties:
+            type: string
+          readOnly: true
+          description: The value of each merge field. The document's date is set when
+            it is issued.
+        preparer_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          readOnly: true
+          description: users(id) of everyone who created or edited it; append-only.
+        approvals:
+          type: array
+          items:
+            $ref: '#/components/schemas/CertificateApproval'
+          readOnly: true
+          description: The approval steps in order; none on a draft.
+        approved_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id) of the final approver; never a preparer.
+        approved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - approvals
+      - approved_at
+      - approved_by
+      - cancel_reason
+      - category
+      - created_at
+      - document_template_id
+      - id
+      - merge_data
+      - missing_fields
+      - preparer_ids
+      - purpose
+      - rejection_reason
+      - requested_in_portal
+      - staff_id
+      - status
+      - student_id
+      - subject_name
+      - subject_type
+      - template_code
+      - template_name
+      - updated_at
+    GeneratedDocumentCancel:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+          description: Required once the document was sent for approval, and for a
+            portal request that someone other than its requester cancels, whose family
+            sees it.
+          maxLength: 1000
+    GeneratedDocumentCreate:
+      type: object
+      description: '`student_id` for a student template, `staff_id` for a staff one,
+        neither for any other.'
+      properties:
+        purpose:
+          type: string
+          maxLength: 300
+        manual:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 500
+          description: Values of the template's manual fields, by key, such as manual.conduct.
+        document_template_id:
+          type: string
+          format: uuid
+        student_id:
+          type: string
+          format: uuid
+          nullable: true
+        staff_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - document_template_id
+    GeneratedDocumentList:
+      type: object
+      description: 'A list row: no printed values, which hold personal details, and
+        no approval steps.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        document_template_id:
+          type: string
+          format: uuid
+          readOnly: true
+        template_name:
+          type: string
+          readOnly: true
+        template_code:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CertificateCategoryEnum'
+          readOnly: true
+        subject_type:
+          allOf:
+          - $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+          readOnly: true
+        student_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        subject_name:
+          type: string
+          readOnly: true
+          description: Blank for a document about neither a student nor a staff member.
+        purpose:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/GeneratedDocumentStatusEnum'
+          readOnly: true
+        requested_in_portal:
+          type: boolean
+          readOnly: true
+          description: A student or guardian (`created_by`) asked for it through the
+            portal.
+        missing_fields:
+          type: array
+          items:
+            type: string
+          readOnly: true
+          description: Keys of the required fields that are still blank, as on a new
+            portal request.
+        rejection_reason:
+          type: string
+          readOnly: true
+        cancel_reason:
+          type: string
+          readOnly: true
+          description: Required once the document was submitted.
+        approved_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id) of the final approver; never a preparer.
+        approved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - approved_at
+      - approved_by
+      - cancel_reason
+      - category
+      - created_at
+      - document_template_id
+      - id
+      - missing_fields
+      - purpose
+      - rejection_reason
+      - requested_in_portal
+      - staff_id
+      - status
+      - student_id
+      - subject_name
+      - subject_type
+      - template_code
+      - template_name
+      - updated_at
+    GeneratedDocumentStatusEnum:
+      enum:
+      - draft
+      - pending_approval
+      - approved
+      - rejected
+      - cancelled
+      - issued
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `pending_approval` - Pending approval
+        * `approved` - Approved
+        * `rejected` - Rejected
+        * `cancelled` - Cancelled
+        * `issued` - Issued
     GradeBand:
       type: object
       description: |-
@@ -36608,6 +39789,66 @@ components:
           items:
             type: string
             format: uuid
+    IssuanceExport:
+      type: object
+      description: A report with no filters.
+      properties:
+        start_date:
+          type: string
+          format: date
+          description: First day, in the school's time zone.
+        end_date:
+          type: string
+          format: date
+          description: Last day, included.
+        certificate_type:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        class_id:
+          type: string
+          format: uuid
+          description: Holders in this class in the certificate's session.
+        section_id:
+          type: string
+          format: uuid
+          description: Holders in this section in the certificate's session.
+        issued_by:
+          type: string
+          format: uuid
+          description: The user who issued the certificate.
+        format:
+          allOf:
+          - $ref: '#/components/schemas/FormatEnum'
+          default: csv
+      required:
+      - end_date
+      - start_date
+    IssuanceReportRow:
+      type: object
+      properties:
+        serial_number:
+          type: string
+        certificate_type:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        holder_name:
+          type: string
+        issued_on:
+          type: string
+          format: date
+        issued_by:
+          type: string
+          nullable: true
+        is_duplicate:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/IssuedCertificateStatusEnum'
+      required:
+      - certificate_type
+      - holder_name
+      - is_duplicate
+      - issued_by
+      - issued_on
+      - serial_number
+      - status
     IssueCopy:
       type: object
       properties:
@@ -36637,6 +39878,145 @@ components:
           minimum: 1
       required:
       - provider
+    IssuedCertificate:
+      type: object
+      description: |-
+        One registry row, for staff. The queryset joins its document and academic session.
+
+        Who revoked it and why is left out: that needs `certificates.revocation.view`.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        document_id:
+          type: string
+          format: uuid
+          readOnly: true
+        certificate_type:
+          allOf:
+          - $ref: '#/components/schemas/CertificateCategoryEnum'
+          readOnly: true
+          description: |-
+            The template's category, copied at issue.
+
+            * `bonafide` - Bonafide certificate
+            * `transfer_certificate` - Transfer certificate
+            * `character_certificate` - Character certificate
+            * `staff_experience_letter` - Experience letter
+            * `staff_appointment_letter` - Appointment letter
+            * `staff_noc` - No objection certificate
+            * `custom` - Custom
+        template_code:
+          type: string
+          readOnly: true
+          description: The template's code, copied at issue.
+        student_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        holder_name:
+          type: string
+          readOnly: true
+          description: The name as printed.
+        academic_session_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        academic_session_name:
+          type: string
+          readOnly: true
+          nullable: true
+        one_per_session:
+          type: boolean
+          readOnly: true
+          description: Copied from the template at issue.
+        serial_number:
+          type: string
+          readOnly: true
+        verification_url:
+          type: string
+          readOnly: true
+        issued_at:
+          type: string
+          format: date-time
+          readOnly: true
+        approved_by_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        approved_by_name:
+          type: string
+          nullable: true
+          readOnly: true
+        auto_approved:
+          type: boolean
+          readOnly: true
+          description: Issued from a template that needs no approval.
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        is_duplicate:
+          type: boolean
+          readOnly: true
+        original_certificate_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/IssuedCertificateStatusEnum'
+          readOnly: true
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        has_pdf:
+          type: boolean
+          readOnly: true
+      required:
+      - academic_session_id
+      - academic_session_name
+      - approved_by_id
+      - approved_by_name
+      - auto_approved
+      - certificate_type
+      - document_id
+      - expires_at
+      - has_pdf
+      - holder_name
+      - id
+      - is_duplicate
+      - issued_at
+      - one_per_session
+      - original_certificate_id
+      - revoked_at
+      - serial_number
+      - staff_id
+      - status
+      - student_id
+      - template_code
+      - verification_url
+    IssuedCertificateStatusEnum:
+      enum:
+      - issued
+      - revoked
+      type: string
+      description: |-
+        * `issued` - Issued
+        * `revoked` - Revoked
     IssuedToken:
       type: object
       description: '`:reissue-token` → the raw token and the link that carries it,
@@ -36867,16 +40247,6 @@ components:
         * `approved` - Approved
         * `rejected` - Rejected
         * `skipped` - Skipped
-    LeaveApprovalStepKindEnum:
-      enum:
-      - reports_to
-      - role
-      - any
-      type: string
-      description: |-
-        * `reports_to` - The subject's manager
-        * `role` - A holder of a role
-        * `any` - Any holder of the approve key
     LeaveBalance:
       type: object
       properties:
@@ -39078,6 +42448,133 @@ components:
       description: |-
         * `in_person` - In person
         * `online` - Online
+    MyCertificate:
+      type: object
+      description: Leaves out the printed values, who prepared it and who approved
+        it.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        template_id:
+          type: string
+          format: uuid
+          readOnly: true
+        template_name:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CertificateCategoryEnum'
+          readOnly: true
+        student_id:
+          type: string
+          format: uuid
+          readOnly: true
+        student_name:
+          type: string
+          readOnly: true
+        purpose:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/GeneratedDocumentStatusEnum'
+          readOnly: true
+        rejection_reason:
+          type: string
+          readOnly: true
+        cancel_reason:
+          type: string
+          readOnly: true
+          description: What the office wrote when it cancelled the request.
+        can_download:
+          type: boolean
+          readOnly: true
+        is_revoked:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - can_download
+      - cancel_reason
+      - category
+      - created_at
+      - id
+      - is_revoked
+      - purpose
+      - rejection_reason
+      - status
+      - student_id
+      - student_name
+      - template_id
+      - template_name
+      - updated_at
+    MyCertificateCreate:
+      type: object
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        template_id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+          default: ''
+          maxLength: 300
+        manual:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 500
+          description: Values of the fields the option lists, by key, such as manual.address.
+      required:
+      - student_id
+      - template_id
+    MyCertificateOption:
+      type: object
+      description: One certificate that can be asked for, with the fields the requester
+        fills in.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CertificateCategoryEnum'
+          readOnly: true
+        locale:
+          type: string
+          readOnly: true
+          description: 'Blank: the school''s default language.'
+        fields_to_fill:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequesterField'
+          readOnly: true
+        purpose_required:
+          type: boolean
+          readOnly: true
+      required:
+      - category
+      - fields_to_fill
+      - id
+      - locale
+      - name
+      - purpose_required
     MyRegister:
       type: object
       description: One register the caller marks on a date. The period fields are
@@ -40261,6 +43758,48 @@ components:
                   type: integer
                 total_pages:
                   type: integer
+    PaginatedCertificateApprovalQueueList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CertificateApprovalQueue'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedCertificateApproverRoleList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CertificateApproverRole'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedClassList:
       type: object
       properties:
@@ -40428,6 +43967,27 @@ components:
                   type: string
                   nullable: true
                 page_size:
+                  type: integer
+    PaginatedDocumentTemplateListList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentTemplateList'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
                   type: integer
     PaginatedDriverList:
       type: object
@@ -40828,6 +44388,27 @@ components:
                   nullable: true
                 page_size:
                   type: integer
+    PaginatedGeneratedDocumentListList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/GeneratedDocumentList'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedGradingScaleList:
       type: object
       properties:
@@ -40898,6 +44479,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InterviewWithActions'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedIssuedCertificateList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/IssuedCertificate'
         meta:
           type: object
           properties:
@@ -41205,6 +44807,48 @@ components:
                   type: string
                   nullable: true
                 page_size:
+                  type: integer
+    PaginatedMyCertificateList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyCertificate'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedMyCertificateOptionList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyCertificateOption'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
                   type: integer
     PaginatedNewsPostListList:
       type: object
@@ -42791,6 +46435,21 @@ components:
           type: string
           format: date-time
           readOnly: true
+    PatchedCertificateSettingsUpdate:
+      type: object
+      description: |-
+        `PATCH /certificate-settings`: any subset of the keys.
+
+        A null chain returns to the default, one step that any approver may decide. The default
+        chain never has a `reports_to` step, because it also covers students.
+      properties:
+        default_approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          nullable: true
+        tc_requires_clear_dues:
+          type: boolean
     PatchedClass:
       type: object
       properties:
@@ -43033,6 +46692,89 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedDocumentTemplateUpdate:
+      type: object
+      description: |-
+        `PATCH`: any subset of the keys, each key complete.
+
+        Not DRF's `partial`, which would also drop the required keys and the defaults inside
+        `merge_fields`, `header_config` and `signatory_config`.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        code:
+          type: string
+          pattern: ^[a-z0-9]+(?:[-_][a-z0-9]+)*$
+          maxLength: 60
+        category:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        subject_type:
+          $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+        body_html:
+          type: string
+          maxLength: 100000
+        merge_fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateMergeField'
+        paper_size:
+          $ref: '#/components/schemas/CertificatePaperSizeEnum'
+        orientation:
+          $ref: '#/components/schemas/CertificateOrientationEnum'
+        header_config:
+          $ref: '#/components/schemas/TemplateHeader'
+        signatory_config:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateSignatory'
+        locale:
+          description: 'Blank: the school''s default language.'
+          oneOf:
+          - type: string
+            pattern: ^[a-z]{2,3}(?:-[A-Z]{2})?$
+            maxLength: 10
+          - type: string
+            maxLength: 0
+        version:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/CertificateTemplateStatusEnum'
+          readOnly: true
+        requires_approval:
+          type: boolean
+          description: False is allowed for bonafide certificates only.
+        approval_chain:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainStep'
+          nullable: true
+          description: 'Null: the school''s default chain.'
+        one_per_session:
+          type: boolean
+          description: 'Student templates: one active certificate per student and
+            session.'
+        requestable_in_portal:
+          type: boolean
+          description: Students and guardians may ask for it.
+        serial_format:
+          type: string
+          description: 'Blank: the default serial format.'
+          maxLength: 60
         created_at:
           type: string
           format: date-time
@@ -43784,6 +47526,20 @@ components:
         alt_text:
           type: string
           maxLength: 300
+    PatchedGeneratedDocumentUpdate:
+      type: object
+      description: '`manual` changes only the fields it names; a blank value clears
+        one.'
+      properties:
+        purpose:
+          type: string
+          maxLength: 300
+        manual:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 500
+          description: Values of the template's manual fields, by key, such as manual.conduct.
     PatchedGradeBand:
       type: object
       description: |-
@@ -46182,6 +49938,33 @@ components:
         * `confirmed` - Confirmed
         * `failed` - Failed
         * `reversed` - Reversed
+    PendingAgeingReportRow:
+      type: object
+      properties:
+        template_name:
+          type: string
+        certificate_type:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        holder_name:
+          type: string
+        current_level:
+          type: integer
+          nullable: true
+        level_count:
+          type: integer
+        submitted_on:
+          type: string
+          format: date
+        days_waiting:
+          type: integer
+      required:
+      - certificate_type
+      - current_level
+      - days_waiting
+      - holder_name
+      - level_count
+      - submitted_on
+      - template_name
     Period:
       type: object
       description: |-
@@ -47293,6 +51076,40 @@ components:
       required:
       - id
       - name
+    PublicCertificate:
+      type: object
+      description: 'No serial, reason, duplicate mark or id: each would tell more
+        than the check needs.'
+      properties:
+        certificate_type:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        holder_name:
+          type: string
+          description: Blank for a certificate about nobody.
+        issued_on:
+          type: string
+          format: date
+          description: The issue date in the school's time zone.
+        status:
+          $ref: '#/components/schemas/PublicCertificateStatusEnum'
+        school_name:
+          type: string
+      required:
+      - certificate_type
+      - holder_name
+      - issued_on
+      - school_name
+      - status
+    PublicCertificateStatusEnum:
+      enum:
+      - valid
+      - expired
+      - revoked
+      type: string
+      description: |-
+        * `valid` - Valid
+        * `expired` - Expired
+        * `revoked` - Revoked
     PublicClass:
       type: object
       properties:
@@ -48416,6 +52233,25 @@ components:
         * `long_answer` - Long answer
         * `fill_blank` - Fill in the blank
         * `numerical` - Numerical
+    RangeExport:
+      type: object
+      description: A report with no filters.
+      properties:
+        start_date:
+          type: string
+          format: date
+          description: First day, in the school's time zone.
+        end_date:
+          type: string
+          format: date
+          description: Last day, included.
+        format:
+          allOf:
+          - $ref: '#/components/schemas/FormatEnum'
+          default: csv
+      required:
+      - end_date
+      - start_date
     Reason:
       type: object
       description: '`:suspend` and `:restore`: a reason is required (§11), and audited.'
@@ -48865,6 +52701,14 @@ components:
       required:
       - published
       - published_ids
+    ReportExport:
+      type: object
+      description: A report with no filters.
+      properties:
+        format:
+          allOf:
+          - $ref: '#/components/schemas/FormatEnum'
+          default: csv
     RequestRefund:
       type: object
       description: ⚿ `POST /refunds` — §7.3 step one.
@@ -48883,6 +52727,19 @@ components:
       - amount
       - payment
       - reason
+    RequesterField:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        required:
+          type: boolean
+      required:
+      - key
+      - label
+      - required
     RescheduleInterview:
       type: object
       description: '`POST /interviews/{id}:reschedule`: a new time; anything left
@@ -49282,6 +53139,34 @@ components:
       properties:
         review_notes:
           type: string
+    RevocationReportRow:
+      type: object
+      properties:
+        serial_number:
+          type: string
+        certificate_type:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        holder_name:
+          type: string
+        issued_on:
+          type: string
+          format: date
+        revoked_on:
+          type: string
+          format: date
+        revoked_by:
+          type: string
+          nullable: true
+        reason:
+          type: string
+      required:
+      - certificate_type
+      - holder_name
+      - issued_on
+      - reason
+      - revoked_by
+      - revoked_on
+      - serial_number
     Room:
       type: object
       description: '`rooms` — physical rooms, labs and halls (§5.4).'
@@ -50720,7 +54605,7 @@ components:
           description: 1-based step order.
         step_kind:
           allOf:
-          - $ref: '#/components/schemas/LeaveApprovalStepKindEnum'
+          - $ref: '#/components/schemas/ApprovalStepKindEnum'
           readOnly: true
           nullable: true
         assignee_role_id:
@@ -53083,6 +56968,214 @@ components:
         * `declined` - Declined
         * `completed` - Completed
         * `cancelled` - Cancelled
+    TemplateDraft:
+      type: object
+      description: AI-drafted wording for the editor. `ai_generated` is always true,
+        and nothing is saved.
+      properties:
+        body_html:
+          type: string
+        merge_fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateMergeField'
+          description: The fields the wording uses, as a save must declare them.
+        model:
+          type: string
+        prompt_version:
+          type: string
+        ai_request_id:
+          type: string
+          format: uuid
+        ai_generated:
+          type: boolean
+      required:
+      - ai_generated
+      - ai_request_id
+      - body_html
+      - merge_fields
+      - model
+      - prompt_version
+    TemplateDraftMeta:
+      type: object
+      properties:
+        budget_warning:
+          type: boolean
+      required:
+      - budget_warning
+    TemplateDraftRequest:
+      type: object
+      properties:
+        category:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        subject_type:
+          $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+        locale:
+          description: 'Blank: the school''s default language.'
+          oneOf:
+          - type: string
+            default: ''
+            pattern: ^[a-z]{2,3}(?:-[A-Z]{2})?$
+            maxLength: 10
+          - type: string
+            maxLength: 0
+        instructions:
+          type: string
+          description: What the wording should say. Sent to the AI provider, so leave
+            out names.
+          maxLength: 1000
+      required:
+      - category
+      - instructions
+      - subject_type
+    TemplateDraftResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TemplateDraft'
+        meta:
+          $ref: '#/components/schemas/TemplateDraftMeta'
+      required:
+      - data
+      - meta
+    TemplateHeader:
+      type: object
+      properties:
+        show_logo:
+          type: boolean
+          default: true
+        show_school_name:
+          type: boolean
+          default: true
+        title:
+          type: string
+          default: ''
+          maxLength: 150
+        subtitle:
+          type: string
+          default: ''
+          maxLength: 200
+        align:
+          allOf:
+          - $ref: '#/components/schemas/CertificateHeaderAlignEnum'
+          default: center
+    TemplateMergeField:
+      type: object
+      properties:
+        key:
+          type: string
+          maxLength: 60
+        label:
+          type: string
+          default: ''
+          description: Needed for a manual field; a record field's label comes from
+            the catalogue.
+          maxLength: 100
+        source:
+          allOf:
+          - $ref: '#/components/schemas/CertificateMergeFieldSourceEnum'
+          readOnly: true
+        required:
+          type: boolean
+          default: true
+        requester_may_fill:
+          type: boolean
+          default: false
+          description: 'Manual fields: the student or guardian may enter it.'
+      required:
+      - key
+      - source
+    TemplateSignatory:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 100
+        name_source:
+          $ref: '#/components/schemas/CertificateNameSourceEnum'
+        name:
+          type: string
+          default: ''
+          maxLength: 150
+        signature_file_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: A certificates.signature upload; for a fixed name only.
+      required:
+      - name_source
+      - title
+    TemplateStarter:
+      type: object
+      properties:
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        category:
+          allOf:
+          - $ref: '#/components/schemas/CertificateCategoryEnum'
+          readOnly: true
+        subject_type:
+          allOf:
+          - $ref: '#/components/schemas/CertificateSubjectTypeEnum'
+          readOnly: true
+        body_html:
+          type: string
+          readOnly: true
+        merge_fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateMergeField'
+          readOnly: true
+        header_config:
+          allOf:
+          - $ref: '#/components/schemas/TemplateHeader'
+          readOnly: true
+        signatory_config:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateSignatory'
+          readOnly: true
+      required:
+      - body_html
+      - category
+      - code
+      - header_config
+      - merge_fields
+      - name
+      - signatory_config
+      - subject_type
+    TemplateUsageReportRow:
+      type: object
+      properties:
+        template_name:
+          type: string
+        template_code:
+          type: string
+        certificate_type:
+          $ref: '#/components/schemas/CertificateCategoryEnum'
+        locale:
+          type: string
+          description: 'Blank: the school''s default language.'
+        version:
+          type: integer
+        generated_count:
+          type: integer
+          description: Documents made, duplicates included.
+        issued_count:
+          type: integer
+          description: Those of them that were issued.
+      required:
+      - certificate_type
+      - generated_count
+      - issued_count
+      - locale
+      - template_code
+      - template_name
+      - version
     Tenant:
       type: object
       description: 'A school as the console shows it: identity, contact and lifecycle
