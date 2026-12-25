@@ -7215,7 +7215,7 @@
       "scan": {
         "title": "Scan copies",
         "label": "Barcode or accession number",
-        "hint": "Select the field, then scan a copy or type its number and press Enter. Scans are saved one at a time, and any that are waiting or weren't recorded are listed below.",
+        "hint": "Select the field, then scan a copy or type its number and press Enter. Scans are saved one at a time. Below are a count of those still waiting and a list of any that weren't recorded.",
         "ready": "Ready to scan",
         "notReady": "Not ready to scan",
         "waiting": "{count, plural, one {# scan is waiting to be saved. Keep this page open.} other {# scans are waiting to be saved. Keep this page open.}}",
@@ -7276,7 +7276,7 @@
         "confirmDescription": "A closed audit can't be opened again. For the missing copies:",
         "checking": "Reading the missing copies…",
         "checkFailed": "The missing copies couldn't be read, so the audit can't be closed yet.",
-        "outdated": "{count, plural, one {# choice was removed, because its copy is} other {# choices were removed, because their copies are}} no longer missing: {numbers}. Your other choices are kept, so there's no need to reload.",
+        "outdated": "{count, plural, one {# choice was removed, because its copy is} other {# choices were removed, because their copies are}} no longer missing: {numbers}. Your other choices are kept.",
         "counts": {
           "lost": "{count, plural, one {# copy is marked lost} other {# copies are marked lost}}",
           "withdrawn": "{count, plural, one {# copy is marked withdrawn} other {# copies are marked withdrawn}}",

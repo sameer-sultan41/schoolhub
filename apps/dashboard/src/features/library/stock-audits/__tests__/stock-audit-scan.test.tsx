@@ -51,6 +51,8 @@ jest.mock("@/services", () => {
 });
 
 const NOT_SENT = "The scan wasn't saved. Scan the copy again.";
+/** Longer than TanStack Query keeps an unused result by default (five minutes). */
+const LONG_AWAY_MS = 6 * 60_000;
 /** The scans that were not recorded. */
 const unrecorded = () => within(screen.getByRole("log", { name: "Not recorded" }));
 
@@ -216,19 +218,6 @@ describe("scanning a stock audit", () => {
       expect(codeField()).toHaveFocus();
     });
 
-    it("they are still listed after leaving the page and coming back", async () => {
-      mocked(audits.scanCopy).mockRejectedValue(new Error("dropped"));
-      const client = makeQueryClient();
-      const { user, view } = await renderAudit({ client });
-      await user.keyboard("LIB-1{Enter}");
-      await unrecorded().findByText("LIB-1");
-      view.unmount();
-
-      await renderAudit({ client });
-
-      expect(unrecorded().getByText("LIB-1")).toBeInTheDocument();
-    });
-
     it("a viewer who may not change a whole-school audit sees the server's reason", async () => {
       mocked(audits.scanCopy).mockRejectedValue(forbiddenError(WHOLE_SCHOOL_ONLY));
       const { user } = await renderAudit();
@@ -284,6 +273,53 @@ describe("scanning a stock audit", () => {
 
       expect(await screen.findByText("Recorded")).toBeInTheDocument();
       expect(mocked(audits.scanCopy)).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("after a long time on another page", () => {
+    beforeEach(() => {
+      jest.useFakeTimers({ advanceTimers: true });
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    /** Types `keys`, waits for `settled`, leaves for longer than results are kept, and returns. */
+    async function scanLeaveAndReturn(keys: string, settled: () => Promise<unknown>) {
+      const client = makeQueryClient();
+      const { user, view } = await renderAudit({ client });
+      await user.keyboard(keys);
+      await settled();
+      view.unmount();
+      act(() => {
+        jest.advanceTimersByTime(LONG_AWAY_MS);
+      });
+      await renderAudit({ client });
+    }
+
+    it("a failed scan is still listed", async () => {
+      mocked(audits.scanCopy).mockRejectedValue(new Error("dropped"));
+
+      await scanLeaveAndReturn("LIB-1{Enter}", () => unrecorded().findByText("LIB-1"));
+
+      expect(unrecorded().getByText("LIB-1")).toBeInTheDocument();
+    });
+
+    it("the scans still waiting are counted, and hold the close back", async () => {
+      const held = holdScans();
+      const waiting = "2 scans are waiting to be saved. Keep this page open.";
+
+      await scanLeaveAndReturn("LIB-1{Enter}LIB-2{Enter}", () => screen.findByText(waiting));
+
+      expect(screen.getByText(waiting)).toBeInTheDocument();
+      expect(closeButton()).toBeDisabled();
+
+      act(() => {
+        held[0]?.resolve(scanned());
+      });
+      expect(
+        await screen.findByText("1 scan is waiting to be saved. Keep this page open."),
+      ).toBeInTheDocument();
     });
   });
 

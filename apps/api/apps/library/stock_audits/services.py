@@ -254,7 +254,9 @@ def _assert_missing(
         named = ", ".join(copy.accession_no for copy in copies[:MAX_COPIES_NAMED])
         hidden = len(copies) - MAX_COPIES_NAMED
         more = f" and {hidden} more" if hidden > 0 else ""
-        errors[field] = f"No longer missing: {named}{more}. Reload the audit and try again."
+        errors[field] = (
+            f"No longer missing: {named}{more}. Leave them out and close the audit again."
+        )
     if errors:
         raise DomainRuleViolation(errors)
 

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
 import { stubOpenAudit } from "@/features/library/__tests__/library-operations-support";
-import type { StockAuditRecord } from "@/services";
+import type { StockAuditCopyRecord, StockAuditRecord } from "@/services";
 import {
   conflictError,
   COPY_ID,
@@ -23,7 +23,11 @@ import {
   UNKNOWN_CODE,
   WHOLE_SCHOOL_ONLY,
 } from "@/services/modules/library/__tests__/stock-audit-fixtures";
-import { STOCK_AUDIT_MARKS_MAX } from "@/services/modules/library/stock-audits/stock-audits-constant";
+import {
+  STOCK_AUDIT_CHECK_PAGE_SIZE,
+  STOCK_AUDIT_CHECK_TRIES_MAX,
+  STOCK_AUDIT_MARKS_MAX,
+} from "@/services/modules/library/stock-audits/stock-audits-constant";
 import { mocked, pick } from "@/test-fixtures/list-screen";
 import { renderWithProviders, setUrl } from "@/test-utils";
 
@@ -99,6 +103,20 @@ function LimitHarness() {
 function findFirstCopy() {
   mocked(audits.fetchDifferences).mockResolvedValue(differencesPage("missing", [secondCopy()]));
 }
+
+/** One of the two pages the check before a close reads, while `missing` copies are missing. */
+function checkedPage(page: number, copies: StockAuditCopyRecord[], missing: number) {
+  return {
+    ...differencesPage("missing", copies, { missing }),
+    pagination: { page, page_size: 100, total_count: missing, total_pages: 2 },
+  };
+}
+
+/** The pages that check has asked for, in order. */
+const pagesChecked = () =>
+  mocked(audits.fetchDifferences)
+    .mock.calls.filter(([, query]) => query.pageSize === STOCK_AUDIT_CHECK_PAGE_SIZE)
+    .map(([, query]) => query.page);
 
 describe("closing a stock audit", () => {
   beforeEach(() => {
@@ -313,18 +331,43 @@ describe("closing a stock audit", () => {
     it("a marked copy on a later page is still missing, and stays marked", async () => {
       const user = await renderMarked();
       mocked(audits.fetchDifferences).mockImplementation((_id, { page = 1 }) =>
-        Promise.resolve({
-          ...differencesPage("missing", page === 1 ? [secondCopy()] : [auditCopy()], {
-            missing: 101,
-          }),
-          pagination: { page, page_size: 100, total_count: 101, total_pages: 2 },
-        }),
+        Promise.resolve(checkedPage(page, page === 1 ? [secondCopy()] : [auditCopy()], 101)),
       );
       const { dialog } = await openConfirm(user);
 
       expect(await dialog.findByText("1 copy is marked lost")).toBeInTheDocument();
       expect(dialog.getByText("100 copies are left as they are")).toBeInTheDocument();
       expect(dialog.queryByText(/no longer missing/)).not.toBeInTheDocument();
+    });
+
+    it("a marked copy that moved to a page already read is found by a second read", async () => {
+      const user = await renderMarked();
+      // A scan elsewhere, between the two pages, moves the marked copy up to page 1.
+      mocked(audits.fetchDifferences)
+        .mockResolvedValueOnce(checkedPage(1, [secondCopy()], 102))
+        .mockResolvedValueOnce(checkedPage(2, [], 101))
+        .mockResolvedValueOnce(checkedPage(1, [auditCopy()], 101));
+      const { dialog } = await openConfirm(user);
+
+      expect(await dialog.findByText("1 copy is marked lost")).toBeInTheDocument();
+      expect(dialog.getByText("100 copies are left as they are")).toBeInTheDocument();
+      expect(dialog.queryByText(/no longer missing/)).not.toBeInTheDocument();
+      expect(pagesChecked()).toEqual([1, 2, 1]);
+    });
+
+    it("no choice is removed when the lists never stand still, and the reads stop", async () => {
+      const user = await renderMarked();
+      let missing = 150;
+      mocked(audits.fetchDifferences).mockImplementation((_id, { page = 1 }) => {
+        missing -= 1;
+        return Promise.resolve(checkedPage(page, [secondCopy()], missing));
+      });
+      const { dialog, confirm } = await openConfirm(user);
+
+      expect(await dialog.findByText("1 copy is marked lost")).toBeInTheDocument();
+      expect(confirm).toBeEnabled();
+      expect(dialog.queryByText(/no longer missing/)).not.toBeInTheDocument();
+      expect(pagesChecked()).toHaveLength(2 * STOCK_AUDIT_CHECK_TRIES_MAX);
     });
 
     it("a refused close shows the server's sentence, then removes only the outdated choice", async () => {

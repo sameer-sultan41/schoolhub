@@ -20,7 +20,8 @@ export const WHOLE_SCHOOL_ONLY =
   "Only someone with access to every campus can change a whole-school audit.";
 export const ALREADY_OPEN =
   "A stock audit of this campus and category is already open. Continue that one.";
-export const NO_LONGER_MISSING = "No longer missing: ACC-000001. Reload the audit and try again.";
+export const NO_LONGER_MISSING =
+  "No longer missing: ACC-000001. Leave them out and close the audit again.";
 
 /** An open audit: the API gives it no summary. */
 export function stockAuditRecord(overrides: Partial<StockAuditRecord> = {}): StockAuditRecord {

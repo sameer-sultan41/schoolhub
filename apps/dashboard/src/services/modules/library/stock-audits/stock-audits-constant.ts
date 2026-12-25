@@ -19,8 +19,10 @@ export const STOCK_AUDIT_SCAN_RESOURCE = "stock-audit-scan";
 export const STOCK_AUDIT_CODE_MAX = 100;
 /** The most copies one close may mark with each status (`CloseStockAuditSerializer`). */
 export const STOCK_AUDIT_MARKS_MAX = 200;
-/** The pages of missing copies read to find the marked ones before a close. */
+/** The most pages of missing copies one check before a close reads, repeats included. */
 export const STOCK_AUDIT_CHECK_PAGES_MAX = 20;
+/** The times that check starts, when the lists change while it reads them. */
+export const STOCK_AUDIT_CHECK_TRIES_MAX = 3;
 export const STOCK_AUDIT_CHECK_PAGE_SIZE = MAX_PAGE_SIZE;
 /** The scans of this visit that stay on screen. */
 export const STOCK_AUDIT_RECENT_SCANS = 8;
