@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 
 import { HrSettingsForm } from "@/features/hr/config/hr-settings/hr-settings-form";
+import { LEAVE_POLICIES_QUERY_MODULE } from "@/services/modules/leave-policies/leave-policies-constant";
 import {
   asUser,
   fetchSettings,
@@ -78,7 +79,7 @@ describe("HR settings", () => {
     expect(screen.queryByText(LOCKED)).not.toBeInTheDocument();
   });
 
-  it("patches the whole object, keeping the anomaly rules it doesn't edit", async () => {
+  it("patches the fields it edits, leaving out the anomaly rules", async () => {
     fetchSettings.mockResolvedValue(
       settings({ anomaly_rules: { sick_leave_type_ids: ["type-9"] } }),
     );
@@ -95,10 +96,24 @@ describe("HR settings", () => {
         default_leave_approval_chain: null,
         escalation_days: 5,
         coverage_min_ratio: 0.5,
-        anomaly_rules: { sick_leave_type_ids: ["type-9"] },
       });
     });
+    expect(updateSettings.mock.calls[0]?.[0]).not.toHaveProperty("anomaly_rules");
     expect(toast.success).toHaveBeenCalledWith("HR settings saved.");
+  });
+
+  it("refreshes the leave policies after a save, since they carry the default chain", async () => {
+    updateSettings.mockResolvedValue(settings({ escalation_days: 5 }));
+    const { user, queryClient } = await renderSettings();
+    const invalidate = jest.spyOn(queryClient, "invalidateQueries");
+
+    await user.clear(escalation());
+    await user.type(escalation(), "5");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: [LEAVE_POLICIES_QUERY_MODULE] });
+    });
   });
 
   it("is read-only for a viewer with neither settings key", async () => {

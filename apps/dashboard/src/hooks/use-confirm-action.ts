@@ -14,6 +14,8 @@ export interface ConfirmActionOptions<TResult> {
   /** The caller's own wording for a refusal whose meaning rides in `meta` (a flag, a list of
    * breaches); `undefined` falls back to the usual message. */
   describeError?: (error: unknown) => string | undefined;
+  /** Runs after a refusal, alongside the inline message (e.g. reload a list that is now stale). */
+  onError?: (error: unknown) => void;
 }
 
 /**
@@ -28,6 +30,7 @@ export function useConfirmAction<TResult>({
   onSuccess,
   fallbackMessage,
   describeError,
+  onError,
 }: ConfirmActionOptions<TResult>) {
   const tErrors = useTranslations("errors");
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +50,7 @@ export function useConfirmAction<TResult>({
             NON_FIELD,
           ),
       );
+      onError?.(mutationError);
     },
   });
 

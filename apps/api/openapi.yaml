@@ -21263,6 +21263,7 @@ paths:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/StaffLeaveDecision'
+        required: true
       security:
       - jwtAuth: []
       responses:
@@ -21454,8 +21455,9 @@ paths:
     post:
       operationId: staff_leave_requests:bulk_approve_create
       description: |-
-        Each id is decided on its own, in `staff_id` order, and reports its own outcome:
-        an id outside the visible set is `not_found`, a refusal is `refused` with its code.
+        Each item is decided on its own, in `staff_id` order, and reports its own outcome:
+        an id outside the visible set is `not_found`, a refusal (a stale level too) is
+        `refused` with its code. A repeated id keeps its first level.
       summary: Approve the current step of up to 50 staff leave requests
       tags:
       - staff-leave-requests:bulk-approve
@@ -46452,9 +46454,12 @@ components:
       description: '* `joined` - joined'
     StaffLeaveAdminDecision:
       type: object
-      description: 'The body of `:decide-as-admin`: the decision, and a note saying
-        why (required).'
+      description: 'The body of `:decide-as-admin`: the step level, the decision,
+        and a note saying why.'
       properties:
+        level:
+          type: integer
+          minimum: 1
         approve:
           type: boolean
         note:
@@ -46462,6 +46467,7 @@ components:
           maxLength: 500
       required:
       - approve
+      - level
       - note
     StaffLeaveApproval:
       type: object
@@ -46554,11 +46560,10 @@ components:
     StaffLeaveBulkApprove:
       type: object
       properties:
-        ids:
+        items:
           type: array
           items:
-            type: string
-            format: uuid
+            $ref: '#/components/schemas/StaffLeaveBulkApproveItem'
           maxItems: 50
           minItems: 1
         note:
@@ -46566,7 +46571,20 @@ components:
           nullable: true
           maxLength: 500
       required:
-      - ids
+      - items
+    StaffLeaveBulkApproveItem:
+      type: object
+      description: One request to approve, with the step level the user saw.
+      properties:
+        id:
+          type: string
+          format: uuid
+        level:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - level
     StaffLeaveBulkApproveResult:
       type: object
       properties:
@@ -46611,15 +46629,24 @@ components:
         * `failed` - failed
     StaffLeaveDecision:
       type: object
-      description: 'The body of `:approve`: an optional note.'
+      description: 'The body of `:approve`: the step level the user saw, and an optional
+        note.'
       properties:
+        level:
+          type: integer
+          minimum: 1
         note:
           type: string
           nullable: true
           maxLength: 500
+      required:
+      - level
     StaffLeaveReassign:
       type: object
       properties:
+        level:
+          type: integer
+          minimum: 1
         assignee_user_id:
           type: string
           format: uuid
@@ -46628,15 +46655,21 @@ components:
           maxLength: 500
       required:
       - assignee_user_id
+      - level
       - reason
     StaffLeaveReject:
       type: object
-      description: 'The body of `:reject`: a note saying why (required, never blank).'
+      description: 'The body of `:reject`: the step level, and a note saying why (required,
+        never blank).'
       properties:
+        level:
+          type: integer
+          minimum: 1
         note:
           type: string
           maxLength: 500
       required:
+      - level
       - note
     StaffLeaveRequest:
       type: object
