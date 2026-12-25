@@ -71,9 +71,11 @@ async function approvedDocument(admin: ApiClient): Promise<PreparedDocument> {
   const { data: submitted } = await admin.post<PreparedDocument>(`${path}:submit-for-approval`);
   expect(submitted.status).toBe("pending_approval");
 
-  await expect(admin.post(`${path}:approve`, {})).rejects.toMatchObject({ status: 422 });
+  await expect(admin.post(`${path}:approve`, { level: 1 })).rejects.toMatchObject({ status: 422 });
   const principal = await principalSession();
-  const { data: approved } = await principal.post<PreparedDocument>(`${path}:approve`, {});
+  const { data: approved } = await principal.post<PreparedDocument>(`${path}:approve`, {
+    level: 1,
+  });
   expect(approved.status).toBe("approved");
   return approved;
 }
