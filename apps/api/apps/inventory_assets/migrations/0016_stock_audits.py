@@ -48,7 +48,7 @@ class Migration(migrations.Migration):
                 ('closed_at', models.DateTimeField(blank=True, null=True)),
                 ('closed_by', models.UUIDField(blank=True, help_text='users(id).', null=True)),
                 ('asset_category', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='+', to='inventory_assets.assetcategory')),
-                ('campus', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='+', to='school_organization.campus')),
+                ('campus', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='stock_audits', to='school_organization.campus')),
                 ('tenant', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='+', to='tenancy.tenant')),
             ],
             options={

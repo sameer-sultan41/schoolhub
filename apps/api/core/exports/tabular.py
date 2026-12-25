@@ -127,6 +127,17 @@ def spreadsheet_safe(text: str) -> str:
     return text
 
 
+def spreadsheet_safe_row(values: Iterable[object]) -> list[str]:
+    """One roster-export CSV row: every value as text, each neutralised.
+
+    For the streaming roster exports (students, staff), which write cells straight
+    to a `csv.writer` row by row. They deliberately do not go through `render()`,
+    which buffers every row as a dict and writes a "no rows matched" body for an
+    empty export — that would change both their memory profile and their output.
+    """
+    return [spreadsheet_safe(str(value)) for value in values]
+
+
 def _spreadsheet_cell(value: object) -> str:
     """One cell as text: typed text is neutralised, a number is not.
 
@@ -153,17 +164,6 @@ def _decimal_format(value: Decimal) -> str:
     return f"0.{'0' * places}" if places > 0 else "0"
 
 
-def spreadsheet_safe_row(values: Iterable[object]) -> list[str]:
-    """One roster-export CSV row: every value as text, each neutralised.
-
-    For the streaming roster exports (students, staff), which write cells straight
-    to a `csv.writer` row by row. They deliberately do not go through `render()`,
-    which buffers every row as a dict and writes a "no rows matched" body for an
-    empty export — that would change both their memory profile and their output.
-    """
-    return [spreadsheet_safe(str(value)) for value in values]
-
-
 def _csv(rows: list[dict]) -> bytes:
     buffer = io.StringIO()
     if not rows:
@@ -180,22 +180,27 @@ def _csv(rows: list[dict]) -> bytes:
 
 def _xlsx(rows: list[dict], *, title: str) -> bytes:
     import openpyxl
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
     from openpyxl.styles import Font
     from openpyxl.utils import get_column_letter
+
+    def writable(text: str) -> str:
+        # openpyxl refuses the whole workbook over one control character in one cell.
+        return ILLEGAL_CHARACTERS_RE.sub("", text)
 
     workbook = openpyxl.Workbook()
     sheet = workbook.active
     # Excel refuses a sheet name over 31 characters or containing []:*?/\, and
     # fails the whole save rather than truncating — so the title is sanitised
     # here instead of being trusted.
-    sheet.title = _sheet_name(title)
+    sheet.title = _sheet_name(writable(title))
 
     headers = _headers(rows)
     if not headers:
         sheet["A1"] = "no rows matched this report"
         return _workbook_bytes(workbook)
 
-    sheet.append(headers)
+    sheet.append([writable(header) for header in headers])
     for cell in sheet[1]:
         cell.font = Font(bold=True)
     # Freeze the header so a scrolled register still says which column is which
@@ -204,10 +209,13 @@ def _xlsx(rows: list[dict], *, title: str) -> bytes:
 
     for row_index, row in enumerate(rows, start=2):
         for column_index, header in enumerate(headers, start=1):
+            value = row.get(header)
+            if not isinstance(value, int | Decimal):
+                value = writable(_cell(value))
             # openpyxl writes a string beginning `=` as a *formula*, so this is
             # not merely defence against the reader's spreadsheet — it is what
-            # stops us writing one ourselves.
-            value = _xlsx_value(row.get(header))
+            # stops us writing one ourselves. Removal comes first: it can expose a `=`.
+            value = _xlsx_value(value)
             cell = sheet.cell(row=row_index, column=column_index, value=value)
             if isinstance(value, Decimal):
                 cell.number_format = _decimal_format(value)

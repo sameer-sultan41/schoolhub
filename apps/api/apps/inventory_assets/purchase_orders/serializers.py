@@ -70,6 +70,7 @@ class PurchaseOrderListSerializer(serializers.ModelSerializer):
             "total_amount",
             "line_count",
             "created_at",
+            "updated_at",
         )
         read_only_fields = fields
 
@@ -158,7 +159,14 @@ class PurchaseOrderCreateSerializer(PurchaseOrderUpdateSerializer):
     campus_id = serializers.UUIDField()
 
 
-class PurchaseOrderRejectSerializer(serializers.Serializer):
+# The body of `:submit` and `:approve`, and part of `:reject` and `:receive` (ADR-0051).
+class PurchaseOrderVersionSerializer(serializers.Serializer):
+    updated_at = serializers.DateTimeField(
+        help_text="The order's `updated_at` as the user saw it; 409 when it changed since."
+    )
+
+
+class PurchaseOrderRejectSerializer(PurchaseOrderVersionSerializer):
     decision_note = serializers.CharField(max_length=500)
 
 
@@ -180,7 +188,7 @@ class PurchaseReceiveLineSerializer(serializers.Serializer):
     )
 
 
-class PurchaseReceiveSerializer(serializers.Serializer):
+class PurchaseReceiveSerializer(PurchaseOrderVersionSerializer):
     received_on = serializers.DateField(
         help_text="From the day the order was placed to the school's today."
     )

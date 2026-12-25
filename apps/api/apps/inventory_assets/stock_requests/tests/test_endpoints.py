@@ -299,7 +299,7 @@ class SubmitTests(StockRequestTestCase):
             row = StockRequest.objects.get()
             name = self.staff.full_name
         self.assertEqual(
-            {key: value for key, value in data.items() if key != "created_at"},
+            {key: value for key, value in data.items() if key not in ("created_at", "updated_at")},
             {
                 "id": str(row.pk),
                 "requested_by_staff_id": str(self.staff.pk),
@@ -511,6 +511,16 @@ class DecisionTests(StockRequestTestCase):
                 )
 
 
+class StockRequestCampusTests(StockRequestTestCase):
+    def test_a_campus_with_a_stock_request_cannot_be_deleted(self) -> None:
+        # The item and the requester belong to other campuses, so only the request is in the way.
+        for status in ("submitted", "issued", "canceled"):
+            with self.subTest(status):
+                place = campus(self.tenant)
+                self.make(campus=place, requested_by_staff=self.staff, status=status)
+                self.assert_campus_kept(place, by="stock requests")
+
+
 class IssueTests(StockRequestTestCase):
     keys = (VIEW, CREATE, FULFIL, APPROVE)
 
@@ -642,6 +652,46 @@ class IssueTests(StockRequestTestCase):
         self.assertEqual(first.json()["data"], second.json()["data"])
         self.assertEqual(self.balances(), (6, 3))
         self.audit_entry("issue", row)  # Raises if the retry was audited too.
+
+    def test_a_second_keeper_who_saw_the_old_request_is_refused(self) -> None:
+        # The two quantities fit the request together, so no other rule refuses the second.
+        row = self.make([(self.pens, 10)])
+        seen = self.assert_ok(self.retrieve(row), "submitted")["updated_at"]
+        first = self.issue(row, [(self.pens, 5)], key="keeper-a", seen=seen)
+        after = self.assert_ok(first, "partially_issued")["updated_at"]
+
+        refused = self.issue(row, [(self.pens, 5)], key="keeper-b", seen=seen)
+
+        self.assertEqual(refused.status_code, 409, refused.content)
+        self.assertEqual(refused.json()["error"]["code"], "conflict")
+        self.assertEqual(self.issued(row), {self.pens.pk: 5})
+        self.assertEqual(self.balances(), (5, 5))
+        self.audit_entry("issue", row)  # Raises if the refused issue was audited too.
+        # The version each answer returns is the one the next issue needs.
+        self.assert_ok(self.issue(row, [(self.pens, 5)], key="keeper-b", seen=after), "issued")
+
+    def test_a_retry_that_names_the_old_version_gets_its_first_answer(self) -> None:
+        row = self.make()
+        seen = self.version(row)
+        first = self.issue(row, [(self.pens, 2)], key="retry-1", seen=seen)
+
+        second = self.issue(row, [(self.pens, 2)], key="retry-1", seen=seen)
+
+        self.assert_ok(second, "partially_issued")
+        self.assertEqual(first.json()["data"], second.json()["data"])
+        self.assertEqual(self.issued(row), {self.pens.pk: 2})
+        self.assertEqual(self.balances(), (8, 5))
+
+    def test_an_issue_must_name_the_version_seen(self) -> None:
+        row = self.make()
+
+        response = self.send(
+            f"{STOCK_REQUESTS_URL}/{row.pk}:issue", {"items": self.line_bodies([(self.pens, 1)])}
+        )
+
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(self.field_errors(response), {"updated_at"})
+        self.assert_untouched(row)
 
     def test_a_key_used_for_another_issue_is_refused(self) -> None:
         row, other = self.make([(self.pens, 4), (self.chalk, 2)]), self.make([(self.chalk, 1)])

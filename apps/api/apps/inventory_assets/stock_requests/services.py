@@ -1,6 +1,7 @@
 """Staff stock requests: a staff member asks, the school may approve, the store issues.
 
-Lock order: the requester's staff row, the request, then its stock items by id.
+Lock order: the requester's staff row, the request, then its stock items by id. A new request is
+inserted under its items' locks; nobody else can wait for a row they cannot see.
 """
 
 from __future__ import annotations
@@ -20,7 +21,6 @@ from django.utils import timezone
 
 from apps.inventory_assets import notifications
 from apps.inventory_assets.models import (
-    StockItem,
     StockItemStatus,
     StockMovement,
     StockMovementType,
@@ -43,6 +43,7 @@ from apps.inventory_assets.stock_movements.services import (
     lock_items,
     record_posting,
 )
+from apps.inventory_assets.versions import assert_version
 from apps.school_organization.models import Campus
 from apps.staff_management.models import Staff
 from core.api.exceptions import DomainRuleViolation
@@ -185,17 +186,24 @@ def cancel_request(request: StockRequest, *, actor_id: uuid.UUID) -> StockReques
 
 @transaction.atomic
 def issue_request(
-    request: StockRequest, *, lines: Sequence[Line], actor_id: uuid.UUID, request_key: str
+    request: StockRequest,
+    *,
+    lines: Sequence[Line],
+    seen: datetime.datetime,
+    actor_id: uuid.UUID,
+    request_key: str,
 ) -> list[StockMovement]:
     """Hand over some or all of a request locked by `lock_request_to_issue`.
 
-    Every line is issued or none is. Returns the movements it posted: none when
+    ``seen`` is the request's ``updated_at`` as the user saw it; a request that changed since is
+    a conflict. Every line is issued or none is. Returns the movements it posted: none when
     ``request_key`` already issued these lines, and the request is then unchanged.
     """
     # First: a movement posting now with this key on one of these items must be seen below.
     lock_items(*(line.item_id for line in lines))
     if _was_issued(request, lines, request_key=request_key):
         return []
+    assert_version(seen, request)
     _assert_issuable(request)
     requested = {line.stock_item_id: line for line in request.items.all()}
     _assert_remaining(lines, requested)
@@ -231,17 +239,16 @@ def issue_request(
 
 
 def _assert_can_request(lines: Sequence[Line], *, campus_id: uuid.UUID) -> None:
+    """Refuse lines that cannot be requested; their items stay locked."""
     if not lines:
         raise DomainRuleViolation({"items": "List at least one item."})
-    known = set(
-        StockItem.objects.alive()
-        .filter(
-            campus_id=campus_id,
-            status=StockItemStatus.ACTIVE,
-            pk__in=[line.item_id for line in lines],
-        )
-        .values_list("pk", flat=True)
-    )
+    # Locked, so that no unit edit passes between this check and the insert.
+    items = lock_items(*(line.item_id for line in lines))
+    known = {
+        pk
+        for pk, item in items.items()
+        if item.campus_id == campus_id and item.status == StockItemStatus.ACTIVE
+    }
     seen: set[uuid.UUID] = set()
     for index, (item_id, quantity) in enumerate(lines):
         if item_id not in known:
