@@ -24,7 +24,8 @@ export interface AdminDecisionDialogProps {
 /**
  * HR decides the current step in place of its assignee (`:decide-as-admin`), with a required
  * reason the server audits. The server still refuses HR's own request, the subject's and a second
- * step by one person; those refusals show inline.
+ * step by one person; those refusals show inline. The step level the row showed goes along, so a
+ * request that moved on meanwhile is `DecisionDialog`'s 409, never a decision on the next step.
  *
  * Mounting contract: the caller mounts this only while it is open.
  */
@@ -62,6 +63,7 @@ export function AdminDecisionDialog({
       knownFields={STAFF_LEAVE_DECISION_ERROR_FIELDS}
       decide={(note) =>
         Services.staffLeaveRequests.decideStaffLeaveAsAdmin(request.id, {
+          level: request.current_approval_level,
           approve: action === "approve",
           note,
         })

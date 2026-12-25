@@ -125,7 +125,7 @@ test.describe("student leave (live API)", () => {
     expect(request.approvals).toHaveLength(1);
 
     const approver = await approverSession();
-    const approved = await approver.post(`/leave-requests/${request.id}:approve`, {});
+    const approved = await approver.post(`/leave-requests/${request.id}:approve`, { level: 1 });
 
     expect((approved.data as LeaveRequest).status).toBe("approved");
     expect(approved.meta).toMatchObject({ auto_marked_days: 3 });
@@ -153,7 +153,7 @@ test.describe("student leave (live API)", () => {
     });
     const request = created.data as LeaveRequest;
 
-    const error = await guardian.post(`/leave-requests/${request.id}:approve`, {}).then(
+    const error = await guardian.post(`/leave-requests/${request.id}:approve`, { level: 1 }).then(
       () => null,
       (caught: unknown) => caught,
     );

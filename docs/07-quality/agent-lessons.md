@@ -391,6 +391,7 @@
 - **Check.** When a record owns a login, list every route that ends the record (`:exit`,
   `:withdraw`, `DELETE`, imports) and route each through one access-ending service. Test the
   `DELETE` as well as the colon-action.
+
 ### L44. Granting a role an action key means checking the view's read key too
 
 - **Mistake.** Parent-portal PR B's backend gave guardians and students `platform.file.create` so they could upload, but `FileViewSet` declares `create` and `confirm` under that key while its read key `platform.file.view` stays staff-only. The tests hand-granted keys to a user, so every one passed; only CI's `DefaultRoleReadKeyTests` (ADR-0031 decision 3) caught it. The first fix exempted `confirm` alone because the CI log truncated the offender list (`[1393 chars]`), hiding `create`, so CI failed a second time.
@@ -776,6 +777,7 @@
 
 - **Mistake.** The admissions cross-tenant export-download test used an intruder who was not the job's requester, so the requester filter alone returned the 404 and the test would have passed with tenant scoping removed (fixed in `325c30dd`).
 - **Check.** In a cross-tenant test, make the intruder pass every other filter on the route (own the row, hold the permission, sit in the campus) so tenant scope is the only reason left for the 404. Assert the response's message or `code`, then name the change that fails it: dropping the tenant filter.
+
 ### L136. An `AnyOf` never lists a `.view` key
 
 - **Mistake.** The hr-leave plan keyed `/leave-types` reads on `AnyOf("attendance.leave-request.view", …)` and `/leave-balances` reads on `AnyOf("hr.leave-balance.view", "hr.leave-balance.update")`. `test_an_any_of_never_lists_a_read_key` (`apps/api/tests/test_endpoint_contracts.py:185`) failed the build both times (hr-leave PR A, Tasks A2 `f3537e8e` and A3 `276de2cf`).
@@ -926,30 +928,40 @@
 - **Mistake.** Siteverify's `idempotency_key` was derived from the client's `Idempotency-Key` alone, so one solved CAPTCHA passed for any number of bodies sent before the first stored its replay record (admissions, PRs #221 and #226).
 - **Check.** When a single-use credential is verified under a retry key, derive that key from the client key and the request fingerprint (and the target resource when the body is empty). Claim it in your own store when the provider's reuse detection is eventually consistent, and test with a provider stub that accepts both.
 
-### L162. Optional text is `NOT NULL DEFAULT ''`, and a unique index on it excludes `''`
+### L161. An action on a record that moves through steps sends the step the user saw
 
-- **Mistake.** `apps/library/models.py` declared nine optional text columns with `null=True`. A blank barcode saved as `""` then clashed with the next blank one, because the unique index skipped only NULL. Turning blanks into NULL hid that until ruff's `DJ001` refused the commit (library PR A).
-- **Check.** Declare optional text as `blank=True, default=""`, with no `null=True` and no `noqa`. A column added to an existing table also needs `db_default=""` and a row in `apps/api/tests/test_column_db_defaults.py`. A unique constraint on it carries `condition=~Q(<column>="")`, and an exact-match search skips an empty term. Test that two blank rows are accepted, two equal values are refused, and `""` on PATCH clears a stored value.
+- **Mistake.** HR PR F's approve, reject, reassign and decide-as-admin calls sent no step level. The request stays `pending` between steps, so an approver whose queue still showed step 1 decided step 2, including the final approval, and the "already decided" 409 never fired (review of PR #224).
+- **Check.** For each action on a record with a step, version or status pointer, send the value the user saw and refuse a mismatch with 409 under the row lock (ADR-0051). Test it with a different user who could act on the next step, not with the same user repeating, whom an earlier rule may already refuse.
 
-### L163. A new signed-URL field is added to the audit redaction list
+### L162. A form over a list of references shows a stored id whose record is gone
 
-- **Mistake.** `BookTitleSerializer.cover_url` is a signed link, and `TenantScopedViewSetMixin` records `serializer.data` in the audit row, so every edit of a title with a cover stored a working link to the file (library PR A review). Security-relevant.
-- **Check.** A serializer field that returns a signed URL is added to `_REDACTED_FIELDS` in `core/audit/services.py` in the same commit, with a test that the audit row's `before` and `after` hold `[redacted]` for it.
-
-### L164. A function taking `**fields` makes its record argument positional-only
-
-- **Mistake.** `update_title(title, **fields)` in `apps/library/titles/services.py` received the serializer's `title` field as well, so renaming a book raised `TypeError` and would have returned 500. The test helper `patch(self, title, **body)` had the same clash, so its own error came first (library PR A, caught by CI).
-- **Check.** When a service or test helper takes a record plus `**fields`, write `def update_x(x, /, **fields)`. Each update service has a test that edits every kind of field through the API, including one that shares the record's name.
-
-### L165. A colon action on another package's resource goes in that resource's `urls.py`
-
-- **Mistake.** `book-copies/<uuid:pk>:issue` was declared in `apps/library/circulation/urls.py`, which `apps/library/urls.py` includes after `copies/urls.py`. The `book-copies` router's detail pattern `[^/.]+` accepts a colon, so it matched first and every issue request would have returned 405. The path still appeared in `openapi.yaml` (library PR B review).
-- **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash.
+- **Mistake.** HR PR F's leave-policy applicability field drew a checkbox only for departments, campuses and designations that still exist. A deleted one stayed in the form value with nothing to untick, the server refused it, and no edit to that policy could be saved (review of PR #224).
+- **Check.** For each multi-select over references, render a selected id that has no option as a visible, removable entry, including when the option list is empty. Never drop it silently: removing the last value of an applicability list widens it to everyone. On the server, accept ids the record already stores; refuse only newly added unknown ones.
 
 ### L180. A skip-if-exists check with no unique index behind it needs a lock taken before the check
 
 - **Mistake.** The catalogue import looked for a title by name, authors and edition and created it when absent. No unique index covers those columns, so two imports running at once each found nothing and created the title twice (library PR D, review of the import task).
 - **Check.** For every "look it up, else create it", name the unique index that refuses the second insert. If there is none, lock a row both callers share before the lookup, as `import_title_row` does with the school's `tenants` row, and add a two-connection test in the module's `test_concurrency.py`.
+
+### L191. Optional text is `NOT NULL DEFAULT ''`, and a unique index on it excludes `''`
+
+- **Mistake.** `apps/library/models.py` declared nine optional text columns with `null=True`. A blank barcode saved as `""` then clashed with the next blank one, because the unique index skipped only NULL. Turning blanks into NULL hid that until ruff's `DJ001` refused the commit (library PR A).
+- **Check.** Declare optional text as `blank=True, default=""`, with no `null=True` and no `noqa`. A column added to an existing table also needs `db_default=""` and a row in `apps/api/tests/test_column_db_defaults.py`. A unique constraint on it carries `condition=~Q(<column>="")`, and an exact-match search skips an empty term. Test that two blank rows are accepted, two equal values are refused, and `""` on PATCH clears a stored value.
+
+### L192. A new signed-URL field is added to the audit redaction list
+
+- **Mistake.** `BookTitleSerializer.cover_url` is a signed link, and `TenantScopedViewSetMixin` records `serializer.data` in the audit row, so every edit of a title with a cover stored a working link to the file (library PR A review). Security-relevant.
+- **Check.** A serializer field that returns a signed URL is added to `_REDACTED_FIELDS` in `core/audit/services.py` in the same commit, with a test that the audit row's `before` and `after` hold `[redacted]` for it.
+
+### L193. A function taking `**fields` makes its record argument positional-only
+
+- **Mistake.** `update_title(title, **fields)` in `apps/library/titles/services.py` received the serializer's `title` field as well, so renaming a book raised `TypeError` and would have returned 500. The test helper `patch(self, title, **body)` had the same clash, so its own error came first (library PR A, caught by CI).
+- **Check.** When a service or test helper takes a record plus `**fields`, write `def update_x(x, /, **fields)`. Each update service has a test that edits every kind of field through the API, including one that shares the record's name.
+
+### L194. A colon action on another package's resource goes in that resource's `urls.py`
+
+- **Mistake.** `book-copies/<uuid:pk>:issue` was declared in `apps/library/circulation/urls.py`, which `apps/library/urls.py` includes after `copies/urls.py`. The `book-copies` router's detail pattern `[^/.]+` accepts a colon, so it matched first and every issue request would have returned 405. The path still appeared in `openapi.yaml` (library PR B review).
+- **Check.** Declare the path in the `urls.py` that registers the resource's router, before `*router.urls`, importing the other package's viewset (`apps/library/copies/urls.py`). Never rely on include order. Have one test send the request to the URL: a service test or the generated contract does not show the clash.
 
 ## 4. Adding a lesson
 

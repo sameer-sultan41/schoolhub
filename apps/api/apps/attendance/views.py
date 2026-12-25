@@ -768,7 +768,9 @@ class LeaveRequestViewSet(
         "dates auto-marked on_leave" can legitimately mark fewer days than the
         request covers: a date the teacher already marked is left alone, and a
         holiday inside the range was never a school day. An approver who is told
-        only "approved" has no way to notice the difference.
+        only "approved" has no way to notice the difference. The body's `level` is the
+        step the user saw; a stale one is a 409, checked under the row lock right after the
+        already-decided check (ADR-0051).
         """
         leave_request = get_object_or_404(self.get_queryset(), pk=pk)
         body = LeaveDecisionSerializer(data=request.data)
@@ -780,6 +782,7 @@ class LeaveRequestViewSet(
             approve=approve,
             approver_id=request.user.pk,
             note=body.validated_data.get("note"),
+            expected_level=body.validated_data["level"],
         )
         after = self.get_serializer(self._reread(decided)).data
         record_audit(

@@ -52,6 +52,15 @@ describe("approval-queue service", () => {
     expect(result).toEqual({ data: { id: "a" }, meta: { auto_marked_days: 2 } });
   });
 
+  it("adds the extra fields beside the note", async () => {
+    const { postApprovalDecision } = await import("../approval-queue");
+    mockPost.mockResolvedValue({ data: { id: "a" }, meta: undefined });
+
+    await postApprovalDecision("/queue/a:approve", "note", " Seen ", { level: 2 });
+
+    expect(mockPost).toHaveBeenCalledWith("/queue/a:approve", { level: 2, note: "Seen" });
+  });
+
   it("posts an empty body without a note", async () => {
     const { postApprovalDecision } = await import("../approval-queue");
     mockPost.mockResolvedValue({ data: { id: "a" }, meta: undefined });

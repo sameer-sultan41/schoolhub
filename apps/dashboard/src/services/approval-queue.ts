@@ -17,12 +17,14 @@ export async function fetchApprovalPage<Item>(
   return fetchPage<Item>(apiClient, path, { query });
 }
 
-/** Posts a decision with its optional note under `noteField`; answers with the call's result
- * (the record as `data`, and `meta`). */
+/** Posts a decision with its optional note under `noteField`, plus any domain fields in `extra`
+ * (student leave's step `level`); answers with the call's result (the record as `data`, and
+ * `meta`). */
 export function postApprovalDecision<Decided>(
   path: string,
   noteField: string,
   note?: string,
+  extra: Record<string, unknown> = {},
 ): Promise<ApiResult<Decided>> {
-  return apiClient.post<Decided>(path, toDecisionBody(noteField, note));
+  return apiClient.post<Decided>(path, { ...extra, ...toDecisionBody(noteField, note) });
 }
