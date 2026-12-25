@@ -1,6 +1,7 @@
 import type * as ApiClientModule from "@schoolhub/api-client";
 import type { ApiClientConfig } from "@schoolhub/api-client";
 
+import type { TransportReportKind } from "@/services";
 import { maintenanceRecord } from "@/test-fixtures/transport";
 
 import {
@@ -9,6 +10,10 @@ import {
   completeMaintenanceDefaults,
   maintenanceToFormValues,
 } from "../maintenance/maintenance-helper";
+import {
+  toTransportReportParams,
+  toTransportReportQuery,
+} from "../reports/transport-reports-helper";
 
 const mockGet = jest.fn();
 const mockPost = jest.fn();
@@ -119,5 +124,58 @@ describe("the maintenance service", () => {
       tax_amount: "5",
       payment_method: "cash",
     });
+  });
+});
+
+describe("the transport reports service", () => {
+  const values = {
+    from: "2026-09-01",
+    to: "2026-09-30",
+    day: "2026-09-15",
+    campus: "c1",
+    status: "retired",
+  };
+
+  it("sends each kind only the options it takes", () => {
+    const paramsOf = (kind: TransportReportKind) => {
+      const query = toTransportReportQuery(kind, values);
+      return query && toTransportReportParams(query);
+    };
+
+    expect(paramsOf("fleet-register")).toEqual({ campus: "c1", status: "retired" });
+    expect(paramsOf("route-utilization")).toEqual({ campus: "c1", on: "2026-09-15" });
+    for (const kind of ["maintenance-cost", "billing-reconciliation"] as const) {
+      expect(paramsOf(kind)).toEqual({
+        campus: "c1",
+        start_date: "2026-09-01",
+        end_date: "2026-09-30",
+      });
+    }
+  });
+
+  it("tells rows from a queued job, and exports through its own link", async () => {
+    const service = await import("../reports/transport-reports-service");
+    const query = { kind: "fleet-register" as const, campusId: "c1" };
+
+    await expect(service.runTransportReport(query)).resolves.toEqual({
+      kind: "fleet-register",
+      rows: [],
+    });
+    mockGet.mockResolvedValue({ data: { job_id: "j1" } });
+    await expect(service.runTransportReport(query)).resolves.toEqual({ jobId: "j1" });
+    mockPost.mockResolvedValue({ data: { job_id: "j2" } });
+    await expect(service.exportTransportReport(query, "pdf")).resolves.toEqual({ jobId: "j2" });
+    mockPost.mockResolvedValue({ data: { download_url: "https://files.test/x" } });
+    await expect(service.fetchTransportReportDownloadUrl("j2")).resolves.toBe(
+      "https://files.test/x",
+    );
+
+    expect(mockGet).toHaveBeenCalledWith("/transport-reports/fleet-register", {
+      query: { campus: "c1" },
+    });
+    expect(mockPost.mock.calls).toEqual([
+      ["/transport-reports/fleet-register:export", { campus: "c1", format: "pdf" }],
+      ["/transport-reports/exports/j2:download"],
+    ]);
   });
 });

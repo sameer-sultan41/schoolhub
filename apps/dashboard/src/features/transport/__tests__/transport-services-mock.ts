@@ -43,6 +43,12 @@ export function transportServicesMock() {
       "correctOdometer",
       "fetchMaintenanceExpenseCategories",
     ],
+    transportReports: [
+      "runTransportReport",
+      "exportTransportReport",
+      "fetchTransportReportDownloadUrl",
+    ],
+    jobs: ["fetchJob", "fetchFileDownloadUrl"],
     suppliers: ["fetchActiveSuppliers"],
     drivers: ["fetchDriverPage", "fetchActiveDrivers", "createDriver", "updateDriver"],
     transportRoutes: [

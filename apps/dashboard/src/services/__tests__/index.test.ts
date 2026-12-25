@@ -121,6 +121,7 @@ describe("Services", () => {
       "threadOversight",
       "timetableSlots",
       "transportAssignments",
+      "transportReports",
       "transportRoutes",
       "transportSettings",
       "vehicleMaintenance",

@@ -4,6 +4,7 @@ import type {
   MaintenanceRecord,
   RouteRecord,
   RouteStopRecord,
+  TransportReportRowOf,
   TransportSettings,
   VehicleRecord,
 } from "@/services";
@@ -177,6 +178,28 @@ export function maintenanceRecord(overrides: Partial<MaintenanceRecord> = {}): M
     next_due_on: null,
     status: "scheduled",
     ...STAMPS,
+    ...overrides,
+  };
+}
+
+/** One student's September, invoiced in full. */
+export function reconciliationRow(
+  overrides: Partial<TransportReportRowOf<"billing-reconciliation">> = {},
+): TransportReportRowOf<"billing-reconciliation"> {
+  return {
+    kind: "billing-reconciliation",
+    student_id: STUDENT_ID,
+    admission_number: "ADM-1042",
+    student_name: "Ayesha Khan",
+    session_name: "2026-27",
+    month: "2026-09-01",
+    routes: "Gulberg",
+    state: "billed",
+    expected_amount: "3500.00",
+    invoiced_amount: "3500.00",
+    waived_amount: "0.00",
+    unbilled_amount: "0.00",
+    over_billed_amount: "0.00",
     ...overrides,
   };
 }

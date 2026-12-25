@@ -42,7 +42,9 @@ function reportJob(status: JobStatus, overrides: Partial<BackgroundJobRecord> = 
   } satisfies BackgroundJobRecord;
 }
 
-function renderPanel(props: { onSucceeded?: jest.Mock; onRestart?: jest.Mock } = {}) {
+function renderPanel(
+  props: { onSucceeded?: jest.Mock; onRestart?: jest.Mock; fetchDownloadUrl?: jest.Mock } = {},
+) {
   renderWithProviders(
     <ReportJobPanel
       module={MODULE}
@@ -51,6 +53,7 @@ function renderPanel(props: { onSucceeded?: jest.Mock; onRestart?: jest.Mock } =
       rowLimit={ROW_LIMIT}
       onSucceeded={props.onSucceeded}
       onRestart={props.onRestart ?? jest.fn()}
+      fetchDownloadUrl={props.fetchDownloadUrl}
     />,
   );
   return userEvent.setup();
@@ -80,6 +83,25 @@ describe("ReportJobPanel", () => {
       expect(clickSpy).toHaveBeenCalled();
     });
     expect(onSucceeded).toHaveBeenCalledWith(reportJob("succeeded").result);
+    clickSpy.mockRestore();
+  });
+
+  it("asks the report's own route for the file's link when it has one", async () => {
+    fetchJob.mockResolvedValue(reportJob("succeeded"));
+    const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const fetchDownloadUrl = jest.fn().mockResolvedValue("https://storage.test/own-route.csv");
+    const user = renderPanel({ fetchDownloadUrl });
+
+    await user.click(await screen.findByRole("button", { name: "Download CSV" }));
+
+    await waitFor(() => {
+      expect(clickSpy).toHaveBeenCalled();
+    });
+    expect(fetchDownloadUrl).toHaveBeenCalledWith({
+      jobId: JOB_ID,
+      result: reportJob("succeeded").result,
+    });
+    expect(fetchFileDownloadUrl).not.toHaveBeenCalled();
     clickSpy.mockRestore();
   });
 
