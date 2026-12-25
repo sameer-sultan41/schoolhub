@@ -74,7 +74,9 @@ person by design. The timetable lane adds `module.timetable` (again on both tena
 §11's non-overlap rule, and a campus-bound one would be `period_wrong_campus` against a
 section on any other campus — three rooms, a published week for the baseline section
 with the teacher allocation that makes it publishable, a second teaching staff member,
-and one substitution left in `proposed` so an approval has something to act on. Set
+and one substitution left in `proposed` so an approval has something to act on. The
+certificates lane adds `module.certificates` on both tenants and the principal's approve key;
+its spec makes its own template and document in every run. Set
 `E2E_LIVE_ADMIN_PASSWORD` before running the script if you want a non-default password;
 it must then match what you export for `pnpm e2e:live` too.
 

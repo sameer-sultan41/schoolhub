@@ -1,8 +1,7 @@
 """Asset tags and purchase-order numbers, rendered from a school's pattern.
 
-The pattern mechanics are `fees_finance.numbering`'s: the counter's series is the pattern with
-the sequence token blanked, so numbers that differ only in sequence share a counter and a new
-year or prefix starts its own.
+The substitution and the counter keys are `core.tenancy.number_patterns`' (ADR-0047). This module
+adds the column's length limit, a message instead of an error, and allocation of several at once.
 """
 
 from __future__ import annotations
@@ -11,6 +10,7 @@ import datetime
 import re
 import uuid
 
+from core.tenancy import number_patterns
 from core.tenancy.sequences import allocate_numbers
 
 # `assets.asset_tag` and `purchase_orders.po_no` are varchar(50).
@@ -36,36 +36,28 @@ def pattern_error(pattern: str) -> str | None:
     # Widths first: rendering a huge one would build the whole string.
     too_wide = any(int(match.group(2) or 0) > MAX_NUMBER_LENGTH for match in tokens)
     if too_wide or (
-        len(_substitute(pattern, year="2000", sequence=LARGEST_CHECKED_SEQUENCE))
+        len(
+            number_patterns.render(
+                pattern, values={"year": "2000"}, sequence=LARGEST_CHECKED_SEQUENCE
+            )
+        )
         > MAX_NUMBER_LENGTH
     ):
         return f"Numbers from this pattern can exceed {MAX_NUMBER_LENGTH} characters."
     return None
 
 
-def _substitute(pattern: str, *, year: str, sequence: int | None) -> str:
-    def replace(match: re.Match) -> str:
-        name, width = match.group(1), match.group(2)
-        if name == "year":
-            return year
-        if sequence is None:
-            return ""
-        return str(sequence).zfill(int(width)) if width else str(sequence)
-
-    return _TOKEN.sub(replace, pattern)
-
-
-def series_for(pattern: str, *, year: str) -> str:
-    """The counter key: the pattern rendered with the sequence token blanked."""
-    return _substitute(pattern, year=year, sequence=None)
-
-
 def allocate_from_pattern(
     *, scope: str, pattern: str, tenant_id: uuid.UUID, on_date: datetime.date, count: int = 1
 ) -> list[str]:
     """The next ``count`` numbers of ``pattern``; the caller holds the transaction."""
-    year = str(on_date.year)
+    values = {"year": str(on_date.year)}
     sequences = allocate_numbers(
-        scope=scope, series=series_for(pattern, year=year), tenant_id=tenant_id, count=count
+        scope=scope,
+        series=number_patterns.series_for(pattern, values=values),
+        tenant_id=tenant_id,
+        count=count,
     )
-    return [_substitute(pattern, year=year, sequence=sequence) for sequence in sequences]
+    return [
+        number_patterns.render(pattern, values=values, sequence=sequence) for sequence in sequences
+    ]

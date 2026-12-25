@@ -6,7 +6,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Skeleton } from "@schoolhub/ui";
 import type { AuthenticatedUser } from "@schoolhub/types";
 
-import { decisionActionsColumn } from "@/features/attendance/decision-actions-column";
+import { decisionActionsColumn } from "@/components/decision-actions-column";
 import { useLeaveDates } from "@/features/attendance/leave/use-leave-dates";
 import { RequestStatusBadge } from "@/features/attendance/request-status-badge";
 import { EMPTY_VALUE } from "@/lib/constants";

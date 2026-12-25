@@ -245,6 +245,8 @@ describe("ReportCardsTab: Generate and Publish", () => {
     fetchJob.mockResolvedValue({
       id: "job-1",
       job_type: "exams.report-cards",
+      created_at: "2026-12-20T09:00:00Z",
+      started_at: "2026-12-20T09:00:01Z",
       status: "succeeded",
       progress: 100,
       result: { rendered: 1, failed: [], cards: 1 },
@@ -268,6 +270,8 @@ describe("ReportCardsTab: Generate and Publish", () => {
     fetchJob.mockResolvedValue({
       id: "job-1",
       job_type: "exams.report-cards",
+      created_at: "2026-12-20T09:00:00Z",
+      started_at: "2026-12-20T09:00:01Z",
       status: "succeeded",
       progress: 100,
       result: {

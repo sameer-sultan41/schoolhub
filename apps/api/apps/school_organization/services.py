@@ -20,8 +20,9 @@ that app), several functions here are imported directly by other apps:
 - `lock_settings_row` — re-exported (the `as` alias marks it explicit) from `tenant_settings.py` for
   `apps/attendance/services.py`, which merges its keys into the same
   `tenant_settings.academic` under the same row lock, and for
-  `apps/platform_admin/onboarding/services.py`, which merges `tenant_settings.onboarding`, and
-  for `apps/inventory_assets/settings/services.py`, which merges `tenant_settings.inventory`
+  `apps/platform_admin/onboarding/services.py`, which merges `tenant_settings.onboarding`,
+  `apps/library/settings/services.py`, which merges `tenant_settings.library`, and
+  `apps/inventory_assets/settings/services.py`, which merges `tenant_settings.inventory`
 - `term_coverage_errors` — re-exported from `academic_sessions/services/validate.py`, where it
   sits beside the activation check that calls it, for
   `apps/platform_admin/onboarding/services.py`: the wizard's session step uses the activation

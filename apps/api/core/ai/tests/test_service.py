@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+from dataclasses import replace
 from unittest import mock
 
 import anthropic
@@ -20,6 +21,7 @@ from core.ai.providers.anthropic import AnthropicProvider
 from core.ai.providers.base import ProviderUnavailable
 from core.ai.providers.fake import fake_provider, ok_result
 from core.ai.redaction import Pseudonymizer
+from core.ai.registry import registry
 from core.ai.service import output_ref, run_feature
 from core.ai.tests.base import (
     PROBE_FLAG,
@@ -292,6 +294,19 @@ class ProviderBehaviourTests(GatewayTestCase):
             (120, 40, 10, 5),
         )
         self.assertGreaterEqual(row.latency_ms, 0)
+
+    def test_the_feature_s_effort_reaches_the_provider(self) -> None:
+        for effort in ("low", None):
+            with (
+                self.subTest(effort=effort),
+                mock.patch.object(
+                    registry, "get", return_value=replace(self.feature, effort=effort)
+                ),
+            ):
+                fake_provider.script(ok_result("Collected {{fact:total}}."))
+                self.run_probe(grounding=GroundingContext(facts={"total": "1,000"}))
+
+                self.assertEqual(fake_provider.last_call.effort, effort)
 
     def test_empty_input_records_ok_with_zero_tokens_and_no_provider_call(self) -> None:
         run = self.run_probe(empty_input=True)

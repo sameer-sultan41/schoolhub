@@ -1,30 +1,19 @@
 import { z } from "zod";
 
+import { chainProblem, chainStepFormSchema } from "@/lib/approval-chain";
 import { Regex } from "@/lib/regex";
 import {
   ACCRUAL_FREQUENCIES,
-  CHAIN_STEP_KINDS,
   LEAVE_POLICY_NAME_MAX,
   POLICY_STAFF_TYPES,
 } from "./leave-policies-constant";
-import { chainProblem } from "./leave-policies-helper";
-import type { AccrualFrequency, ChainStepKind, PolicyStaffType } from "./leave-policies-type";
+import type { AccrualFrequency, PolicyStaffType } from "./leave-policies-type";
 
 /** The messages the policy form shows, by the form's own keys. */
 export type LeavePolicyFormMessages = Record<
   "required" | "halfDays" | "wholeNumber" | "endBeforeStart" | "chain",
   string
 >;
-
-/** One chain step as the form holds it. */
-export const chainStepFormSchema = z.object({
-  kind: z.enum(CHAIN_STEP_KINDS as [ChainStepKind, ...ChainStepKind[]]),
-  role_id: z.string(),
-});
-
-/** A chain the server would accept: 1-5 steps, `reports_to` only first, every role named. */
-export const chainFormSchema = (message: string) =>
-  z.array(chainStepFormSchema).refine((steps) => chainProblem(steps) === null, { message });
 
 /** The policy form, with the API's field names; applicability's dimensions are flat lists. */
 export function createLeavePolicyFormSchema(messages: LeavePolicyFormMessages) {
