@@ -7,13 +7,13 @@ forms use, so a file and a form accept the same thing.
 from __future__ import annotations
 
 import datetime
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any, NamedTuple
 from uuid import UUID
 
 from django.db import DataError, IntegrityError
-from django.db.models import Q
+from django.db.models import BooleanField, Func, Q, Value
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
@@ -107,6 +107,8 @@ class ImportContext:
     reachable_campus_ids: frozenset[UUID | None]
     #: By normalised name. Two branches of the tree may each hold the same name.
     categories: dict[str, list[BookCategory]]
+    #: Every accession number typed in the file, upper case: a generated number is none of these.
+    typed_numbers: frozenset[str]
 
 
 class RowOutcome(NamedTuple):
@@ -141,9 +143,11 @@ def assert_copies_within_limit(rows: Iterable[dict[str, str]]) -> None:
 
 
 def load_import_context(
-    rows: Iterable[dict[str, str]], *, tenant_id: UUID, actor_id: UUID
+    rows: Sequence[dict[str, str]], *, tenant_id: UUID, actor_id: UUID
 ) -> ImportContext:
     codes = {_text(row, "campus_code") for row in rows}
+    # Rows that will be refused count too: the number is on a book the school still has to add.
+    typed = {collapse_whitespace(_text(row, "accession_no")).upper() for row in rows}
     # An unprintable code matches no campus, and PostgreSQL refuses a NUL in the query itself.
     campuses = campuses_by_code(
         (code for code in codes if code and code.isprintable()), tenant_id=tenant_id
@@ -167,6 +171,7 @@ def load_import_context(
         campuses=campuses,
         reachable_campus_ids=reachable,
         categories=categories,
+        typed_numbers=frozenset(typed - {""}),
     )
 
 
@@ -180,12 +185,12 @@ def import_title_row(*, row: dict[str, str], context: ImportContext) -> RowOutco
 
     try:
         title_fields = _title_fields(row, context)
-        copy_fields = _copy_fields(row, context)
+        copy_fields = _copy_fields(row)
         with tenant_atomic(context.tenant.pk):
             # One row at a time per school, so a second import of the file finds this title.
             # The first lock taken: a plan change holds this row while it waits for others.
             Tenant.objects.select_for_update(no_key=True).get(pk=context.tenant.pk)
-            skipped = _add_row(title_fields, copy_fields, context)
+            skipped = _add_row(row, title_fields, copy_fields, context)
     except (ValidationError, DomainRuleViolation) as refusal:
         return RowOutcome(error=report(*_first_issue(refusal.detail)))
     except IntegrityError, DataError:
@@ -208,7 +213,7 @@ def _filled(row: dict[str, str], columns: Iterable[str]) -> dict[str, str]:
 def _title_fields(row: dict[str, str], context: ImportContext) -> dict[str, Any]:
     checked = _TitleColumns(data=_filled(row, TITLE_COLUMNS), context={"today": context.today})
     checked.is_valid(raise_exception=True)
-    return {**checked.validated_data, "book_category": _category(row, context)}
+    return dict(checked.validated_data)
 
 
 def _category(row: dict[str, str], context: ImportContext) -> BookCategory | None:
@@ -225,13 +230,13 @@ def _category(row: dict[str, str], context: ImportContext) -> BookCategory | Non
     return matches[0]
 
 
-def _copy_fields(row: dict[str, str], context: ImportContext) -> dict[str, Any]:
+def _copy_fields(row: dict[str, str]) -> dict[str, Any]:
     cells = _filled(row, (*COPY_COLUMNS, "copies"))
     if "condition" in cells:
         cells["condition"] = cells["condition"].lower()
     checked = _CopyColumns(data=cells)
     checked.is_valid(raise_exception=True)
-    return {**checked.validated_data, "campus": _campus(row, context)}
+    return dict(checked.validated_data)
 
 
 def _campus(row: dict[str, str], context: ImportContext) -> Campus | None:
@@ -245,7 +250,10 @@ def _campus(row: dict[str, str], context: ImportContext) -> Campus | None:
 
 
 def _add_row(
-    title_fields: dict[str, Any], copy_fields: dict[str, Any], context: ImportContext
+    row: dict[str, str],
+    title_fields: dict[str, Any],
+    copy_fields: dict[str, Any],
+    context: ImportContext,
 ) -> tuple[str, str] | None:
     """Add the row's copies, and its title when it is new; the column and reason if it is skipped.
 
@@ -260,17 +268,33 @@ def _add_row(
     if title is not None and not accession_no:
         return "title", TITLE_TAKEN
 
+    # Only now: an exported row may name a category two parents share, or a deleted campus.
+    category = _category(row, context)
+    campus = _campus(row, context)
     owner: dict[str, Any] = {
         "tenant": context.tenant,
         "created_by": context.actor_id,
         "updated_by": context.actor_id,
     }
     if title is None:
-        title = create_title(**title_fields, **owner)
+        title = create_title(**title_fields, book_category=category, **owner)
     copies = copy_fields.pop("copies")
     for _ in range(copies):
-        create_copy(book_title=title, **copy_fields, **owner)
+        create_copy(
+            book_title=title,
+            campus=campus,
+            reserved_numbers=context.typed_numbers,
+            **copy_fields,
+            **owner,
+        )
     return None
+
+
+class _TitleIs(Func):
+    """The title is this text, whatever its case. `title_upper` exists only in the database."""
+
+    template = '("book_titles"."title_upper" = UPPER(%(expressions)s))'
+    output_field = BooleanField()
 
 
 def _existing_title(fields: dict[str, Any]) -> BookTitle | None:
@@ -282,7 +306,7 @@ def _existing_title(fields: dict[str, Any]) -> BookTitle | None:
         named = Q(isbn=isbn)
     else:
         named = Q(
-            title__iexact=fields["title"],
+            _TitleIs(Value(fields["title"])),
             authors__iexact=fields["authors"],
             edition__iexact=fields.get("edition", ""),
         )
