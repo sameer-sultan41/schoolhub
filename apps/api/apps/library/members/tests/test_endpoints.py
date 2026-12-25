@@ -393,6 +393,17 @@ class ListMemberTests(LibraryMemberTestCase):
             with self.subTest(query=query):
                 self.assertEqual(self.listed(**query), {str(expected.pk)})
 
+    def test_member_no_is_exact_in_any_case(self) -> None:
+        member = make_member(self.tenant, member_no="LIB 1")
+        make_member(self.tenant, member_no="LIB 10")
+
+        for number in ("LIB 1", "lib 1", "  LIB   1 "):
+            with self.subTest(number=number):
+                self.assertEqual(self.listed(member_no=number), {str(member.pk)})
+        for number in ("LIB", "1", "LIB 100"):
+            with self.subTest(number=number):
+                self.assertEqual(self.listed(member_no=number), set())
+
     def test_query_count_does_not_grow_with_the_rows(self) -> None:
         def add_one_of_each() -> None:
             make_member(self.tenant)
@@ -473,6 +484,9 @@ class MemberAccessTests(LibraryMemberTestCase):
         listed = {row["id"] for row in self.client.get(MEMBERS).json()["data"]}
 
         self.assertEqual(listed, {str(own.pk), str(staff.pk)})
+        for member, found in ((own, [str(own.pk)]), (hidden, [])):
+            rows = self.client.get(MEMBERS, {"member_no": member.member_no}).json()["data"]
+            self.assertEqual([row["id"] for row in rows], found)
         self.assertEqual(self.client.get(detail(hidden)).status_code, 404)
         self.assertEqual(self.patch(hidden, max_books=9).status_code, 404)
         self.assertEqual(self.stored(hidden).max_books, 3)

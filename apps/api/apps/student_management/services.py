@@ -11,11 +11,12 @@ from __future__ import annotations
 
 import hashlib
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import date
+from typing import Any
 
 from django.db import DataError, IntegrityError, connection, transaction
-from django.db.models import F, Field, OrderBy
+from django.db.models import F, Field, OrderBy, OuterRef, QuerySet, Subquery
 from django.db.models.functions import Length
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
@@ -361,18 +362,27 @@ def update_guardian_link(
     return link
 
 
-def portal_guardian_user_ids(student_id: uuid.UUID) -> list[uuid.UUID]:
-    """The accounts of the guardians who may use the portal for this student."""
-    return list(
+def portal_guardian_user_ids_by_student(
+    student_ids: Iterable[uuid.UUID],
+) -> dict[uuid.UUID, list[uuid.UUID]]:
+    """The accounts of the guardians who may use the portal, by student, in one query.
+
+    A student with none is absent.
+    """
+    accounts: dict[uuid.UUID, list[uuid.UUID]] = {}
+    links = (
         StudentGuardian.objects.alive()
         .filter(
-            student_id=student_id,
+            student_id__in=student_ids,
             has_portal_access=True,
             guardian__deleted_at__isnull=True,
             guardian__user_id__isnull=False,
         )
-        .values_list("guardian__user_id", flat=True)
+        .values_list("student_id", "guardian__user_id")
     )
+    for student_id, user_id in links:
+        accounts.setdefault(student_id, []).append(user_id)
+    return accounts
 
 
 def add_emergency_contact(
@@ -528,6 +538,34 @@ def active_enrollment(student: Student) -> StudentEnrollment | None:
     )
 
 
+def with_active_class(queryset: QuerySet[Any], *, student_ref: str) -> QuerySet[Any]:
+    """Annotate `active_class_id` and `active_class_name`, the class each row's student is in now.
+
+    `student_ref` is the path to the student's id. Both are null for a row with no student, or
+    one with no active enrollment.
+    """
+    # The enrollment `active_enrollment` returns.
+    enrollments = (
+        StudentEnrollment.objects.alive()
+        .filter(student_id=OuterRef(student_ref), status=EnrollmentStatus.ACTIVE)
+        .order_by("-enrollment_date", "pk")
+    )
+    return queryset.annotate(
+        active_class_id=Subquery(enrollments.values("school_class_id")[:1]),
+        active_class_name=Subquery(enrollments.values("school_class__name")[:1]),
+    )
+
+
+def active_students() -> QuerySet[Any]:
+    """Students in a class now, with `with_active_class`'s annotations.
+
+    A graduate's own status stays `active`, so the status alone is not enough. The caller
+    applies record scope.
+    """
+    students = Student.objects.alive().filter(status=StudentStatus.ACTIVE)
+    return with_active_class(students, student_ref="pk").filter(active_class_id__isnull=False)
+
+
 def _assert_capacity(
     *,
     section: Section,
@@ -643,6 +681,10 @@ def change_section(
     return enrollment
 
 
+#: `error.meta.reason` of a withdrawal that `waive_clearance` could let through.
+CLEARANCE_BLOCKED = "clearance_blocked"
+
+
 def clearance_blockers(student: Student) -> list[str]:
     """What the student must settle before leaving (module doc §7.2), one phrase each.
 
@@ -686,7 +728,10 @@ def withdraw_student(
     blockers = clearance_blockers(student)
     if blockers:
         if not waive_clearance:
-            raise DomainRuleViolation({"non_field": f"Cannot withdraw: {'; '.join(blockers)}."})
+            raise DomainRuleViolation(
+                {"non_field": f"Cannot withdraw: {'; '.join(blockers)}."},
+                meta={"reason": CLEARANCE_BLOCKED},
+            )
         if not actor_has_withdrawal_approval:
             raise DomainRuleViolation(
                 {

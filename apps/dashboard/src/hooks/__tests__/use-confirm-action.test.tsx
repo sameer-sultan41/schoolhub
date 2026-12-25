@@ -1,6 +1,6 @@
 import { ApiError } from "@schoolhub/api-client";
 import { Button } from "@schoolhub/ui";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { renderWithProviders } from "@/test-utils";
@@ -71,6 +71,24 @@ describe("useConfirmAction", () => {
     });
     expect(mutationFn).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("runs the action once for a second click that lands before it shows as pending", async () => {
+    const request = deferred<string>();
+    const mutationFn = jest.fn(() => request.promise);
+    renderWithProviders(<Harness mutationFn={mutationFn} />);
+    const button = screen.getByRole("button", { name: "Confirm" });
+
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    expect(await screen.findByText("pending")).toBeInTheDocument();
+    expect(mutationFn).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      request.resolve("removed");
+      await request.promise;
+    });
+    expect(await screen.findByText("idle")).toBeInTheDocument();
   });
 
   it("reports pending while the action is in flight", async () => {

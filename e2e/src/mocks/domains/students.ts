@@ -85,6 +85,8 @@ export const ID_CARDS_JOB_ID = "job-id-cards";
 
 export interface StudentOptions {
   students?: Student[];
+  /** Why a withdrawal is refused until it is sent with `waive_clearance`. */
+  clearanceBlocker?: string;
   /** Called with the `student_ids` a mocked `POST /id-cards:generate` received. */
   onIdCardsRequested?: (ids: string[]) => void;
   /** Called after a mocked `:enroll`/`:change-section` succeeds. `enrollmentModule` owns
@@ -180,6 +182,14 @@ export function studentsModule(options: StudentOptions = {}): MockModule {
           return fail(422, `Student is ${match.status}, not active.`, {
             code: "domain_rule_violation",
             details: [{ field: "non_field", issue: `Student is ${match.status}, not active.` }],
+          });
+        }
+        const { waive_clearance: waived } = request.json() as { waive_clearance?: boolean };
+        if (options.clearanceBlocker && !waived) {
+          return fail(422, "Validation failed.", {
+            code: "domain_rule_violation",
+            details: [{ field: "non_field", issue: options.clearanceBlocker }],
+            meta: { reason: "clearance_blocked" },
           });
         }
         Object.assign(match, { status: "withdrawn", updated_at: "2026-09-02T00:00:00Z" });

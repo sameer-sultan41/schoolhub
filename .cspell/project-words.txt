@@ -64,6 +64,7 @@ CREATEROLE
 criticals
 cutover
 dataloaders
+datname
 dblink
 dbname
 deactivatable
@@ -98,6 +99,7 @@ gapless
 gatekeeping
 generatable
 Geodata
+Ghalib
 graphify
 graphify's
 greenvalley
@@ -129,7 +131,9 @@ Kashif
 Keyspace
 Laiba
 Laravel
+lastgroup
 launchable
+leakproof
 libgobject
 libharfbuzz
 libpango
@@ -218,6 +222,7 @@ refspecs
 regclass
 regenerable
 regionalized
+reimport
 relforcerowsecurity
 relkind
 relname
@@ -244,6 +249,7 @@ schedulable
 schemaname
 schoolhub
 schummar
+seqscan
 sess
 Sethi
 Shoulds
@@ -427,6 +433,8 @@ otpauth
 timecode
 unskip
 unskipped
+kiritimati
+unpriced
 prereqs
 remoteip
 siteverify
@@ -436,3 +444,10 @@ tstzrange
 recased
 tenantsettings
 uninvoiced
+extrasaction
+kahaniyan
+aangan
+khadija
+mastoor
+libfine
+austen

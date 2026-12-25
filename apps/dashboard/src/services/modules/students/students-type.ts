@@ -50,6 +50,8 @@ export type UpdateStudentInput = Partial<CreateStudentInput>;
 export interface WithdrawStudentInput {
   reason: string;
   effectiveDate: string;
+  /** Withdraw despite an uncleared item; needs `students.withdrawal.approve`. */
+  waiveClearance: boolean;
 }
 
 /** `enroll`'s response, and `change-section`'s — both return the enrollment record

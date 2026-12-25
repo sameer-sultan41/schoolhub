@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime
 import re
+from decimal import Decimal
 
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -16,9 +17,12 @@ from apps.academics.promotions import services as promotions
 from apps.academics.promotions.tests.test_promotion import PREPARE_KEYS, PromotionTestCase
 from apps.library.circulation.services import mark_lost
 from apps.library.clearance import MAX_BOOKS_NAMED
+from apps.library.fines.services import waive_fine
 from apps.library.models import (
     BookIssue,
     CopyStatus,
+    LibraryFine,
+    LibraryFineType,
     LibraryMember,
     LoanStatus,
     MemberStatus,
@@ -31,6 +35,7 @@ from apps.library.tests.factories import (
     enable_feature,
     make_campus,
     make_copy,
+    make_fine,
     make_loan,
     make_member,
     make_staff,
@@ -130,9 +135,32 @@ class StudentLeavingTests(LeavingTestCase):
             "Cannot withdraw: 2 library books not returned: Atlas (ACC-1), Botany (ACC-2).",
             response.content.decode(),
         )
+        self.assertEqual(response.json()["error"]["meta"], {"reason": "clearance_blocked"})
         with tenant_context(self.tenant.id):
             self.assertEqual(Student.objects.get(pk=self.student.pk).status, StudentStatus.ACTIVE)
         self.assert_member_status(self.member, MemberStatus.ACTIVE)
+
+    def test_other_withdrawal_refusals_are_not_marked_as_clearance(self) -> None:
+        self.assertEqual(self.withdraw().status_code, 200)
+
+        response = self.withdraw()
+
+        self.assertEqual(response.status_code, 422, response.json())
+        self.assertNotIn("meta", response.json()["error"])
+
+    def test_a_principal_can_waive_clearance_and_a_school_admin_cannot(self) -> None:
+        self.lend(self.member, "Atlas", "ACC-1")
+
+        self.client = self.client_as("school_admin")
+        refused = self.withdraw(waive=True)
+        self.assertEqual(refused.status_code, 422, refused.json())
+        self.assertEqual(self.field_errors(refused), {"waive_clearance"})
+        with tenant_context(self.tenant.id):
+            self.assertEqual(Student.objects.get(pk=self.student.pk).status, StudentStatus.ACTIVE)
+
+        self.client = self.client_as("principal")
+        self.assertEqual(self.withdraw().status_code, 422)
+        self.assertEqual(self.withdraw(waive=True).status_code, 200)
 
     def test_blocker_names_a_few_books_and_counts_the_rest(self) -> None:
         for number in range(1, MAX_BOOKS_NAMED + 3):
@@ -203,11 +231,37 @@ class StudentLeavingTests(LeavingTestCase):
             self.assertTrue(Student.objects.alive().filter(pk=self.student.pk).exists())
             mark_lost(issue_id=loan.pk, actor_id=self.user.pk)
 
+        # The lost book's own fine blocks until someone settles it.
+        unsettled = self.client.delete(url)
+        self.assertEqual(unsettled.status_code, 409, unsettled.content)
+        self.assertIn("1 library fine not settled", unsettled.content.decode())
+        with tenant_context(self.tenant.id):
+            fine = LibraryFine.objects.get(book_issue=loan)
+            waive_fine(fine_id=fine.pk, reason="Replaced by the family", actor_id=self.user.pk)
+
         self.assertEqual(self.client.delete(url).status_code, 204)
         self.assert_suspended_by_the_actor(self.member)
 
+    def test_unsettled_fine_blocks_withdrawal(self) -> None:
+        loan = self.lend(self.member, "Atlas", "ACC-1", status=LoanStatus.RETURNED)
+        priced = make_fine(loan, amount=Decimal("40.00"))
+        unpriced = make_fine(loan, fine_type=LibraryFineType.LOST, amount=Decimal("0"))
+
+        refused = self.withdraw()
+
+        self.assertEqual(refused.status_code, 422, refused.json())
+        self.assertIn(
+            "Cannot withdraw: 2 library fines not settled, 40.00 in total, 1 not priced yet.",
+            refused.content.decode(),
+        )
+        with tenant_context(self.tenant.id):
+            for fine in (priced, unpriced):
+                waive_fine(fine_id=fine.pk, reason="Goodwill", actor_id=self.user.pk)
+        self.assertEqual(self.withdraw().status_code, 200)
+
     def test_module_off_adds_no_blocker(self) -> None:
-        self.lend(self.member, "Atlas", "ACC-1")
+        loan = self.lend(self.member, "Atlas", "ACC-1")
+        make_fine(loan)
         disable_feature(self.tenant, "module.library")
 
         response = self.withdraw()

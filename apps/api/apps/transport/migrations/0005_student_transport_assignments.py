@@ -10,7 +10,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ('school_organization', '0003_show_on_website'),
         ('student_management', '0008_user_id_read_only_help_text'),
-        ('tenancy', '0013_merge_module_settings'),
+        ('tenancy', '0016_merge_module_settings'),
         ('transport', '0004_routes_rls'),
     ]
 
