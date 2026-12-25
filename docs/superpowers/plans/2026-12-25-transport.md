@@ -229,7 +229,7 @@ Add to `attendance/services.py`: `staff_on_leave_between(*, staff_ids: Collectio
   - Two partial unique indexes, one for `active` and one for `pending`. A plain new ride is still refused (409) while either exists.
   - `replaces` (nullable self FK) records the ride a request takes over from.
   - Both hold a seat; on one route the student counts once.
-  - `:approve` ends the old ride the day before the new one starts, or yesterday if that start has passed, and the new ride then starts today. `:reject` leaves the old ride alone. Approval works if the old ride was ended or deleted meanwhile.
+  - `:approve` ends the old ride the day before the new one starts. Any approval after the requested start moves that start to today. `:reject` leaves the old ride alone. Approval works if the old ride was ended or deleted meanwhile.
 - `:approve` checks the route, the campus and the enrollment again. `:reject` does not.
 - `route_rider_counts` is the route's busiest day, not its number of rides: this session's riders and the next one's never share the bus. Pending requests count.
 - A start date in the past is checked for seats only from today.

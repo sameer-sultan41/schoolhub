@@ -13,6 +13,7 @@ from apps.transport.tests.assignment_base import (
     APPROVE,
     DAY,
     MANAGER_KEYS,
+    RIDES,
     VIEW,
     AssignmentTestCase,
 )
@@ -91,6 +92,21 @@ class AssignmentNoticeTests(NoticeTestCase):
             )
 
         self.assertEqual(self.told(CONFIRMED), [self.parent.pk])
+
+    def test_a_ride_gone_before_the_worker_runs_is_not_confirmed(self) -> None:
+        other = self.student()
+        self.guardian_of(other)
+        # Outside `send`, the queued confirmations never run.
+        self.assertEqual(self.bulk(self.child, other).status_code, 200)
+        ended, deleted = self.rides_of(self.child)[0], self.rides_of(other)[0]
+        self.assertEqual(self.end(ended, self.today).status_code, 200)
+        self.assertEqual(self.client.delete(f"{RIDES}/{deleted.pk}").status_code, 204)
+
+        send_ride_confirmations.delay(
+            tenant_id=str(self.tenant.id), assignment_ids=[str(ended.pk), str(deleted.pk)]
+        )
+
+        self.assertEqual(self.told(CONFIRMED), [])
 
     def test_ending_a_ride_tells_the_family(self) -> None:
         ride = self.ride(self.child)

@@ -498,13 +498,7 @@ def _still_on(ride: StudentTransportAssignment, on: datetime.date) -> bool:
 def _take_over(
     ride: StudentTransportAssignment, replaced: StudentTransportAssignment, *, actor_id: uuid.UUID
 ) -> None:
-    """End ``replaced`` the day before ``ride`` starts.
-
-    ``ride`` starts today at the earliest: until now the student was on the old one.
-    """
-    ride.start_date = max(ride.start_date, local_date_for(ride.tenant_id))
-    if ride.start_date > ride.academic_session.end_date:
-        raise DomainRuleViolation({"start_date": OUTSIDE_SESSION})
+    """End ``replaced`` the day before ``ride`` starts."""
     if _still_on(replaced, ride.start_date):
         set_end(replaced, on=ride.start_date - DAY, actor_id=actor_id)
         audit_ride(replaced, "replace", actor_id=actor_id)
@@ -574,6 +568,10 @@ def decide_assignment(
         raise DomainRuleViolation({"route_id": ROUTE_INACTIVE})
     enrolled = ride.student_id in _enrolled([ride.student_id], session.pk)
     _assert_may_ride(ride.student, route, enrolled=enrolled)
+    # Nobody rides, or is billed, for days before the approval.
+    ride.start_date = max(ride.start_date, local_date_for(ride.tenant_id))
+    if ride.start_date > session.end_date:
+        raise DomainRuleViolation({"start_date": OUTSIDE_SESSION})
     if replaced is not None:
         _take_over(ride, replaced, actor_id=actor_id)
     now = timezone.now()

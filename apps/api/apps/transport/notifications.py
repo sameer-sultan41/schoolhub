@@ -26,6 +26,7 @@ from core.tenancy.dates import local_date_for
 ASSIGNMENT_CONFIRMED = "transport.assignment-confirmed"
 ASSIGNMENT_ENDED = "transport.assignment-ended"
 ROUTE_CHANGED = "transport.route-changed"
+RIDE_SOURCE = "student_transport_assignment"
 
 NO_TIME = "not set yet"
 
@@ -115,7 +116,7 @@ def notify_confirmed(*, tenant_id: uuid.UUID, assignment_ids: Sequence[uuid.UUID
     """One notice per active ride. A ride already announced is skipped, so a retry is safe."""
     with tenant_atomic(tenant_id):
         announced = Notification.objects.filter(
-            event_key=ASSIGNMENT_CONFIRMED, source_id__in=assignment_ids
+            event_key=ASSIGNMENT_CONFIRMED, source_type=RIDE_SOURCE, source_id__in=assignment_ids
         ).values("source_id")
         rides = list(
             StudentTransportAssignment.objects.alive()
@@ -139,7 +140,7 @@ def notify_confirmed(*, tenant_id: uuid.UUID, assignment_ids: Sequence[uuid.UUID
                     "drop.stop": drop.name,
                     "drop.time": _time(drop.drop_time),
                 },
-                source_type="student_transport_assignment",
+                source_type=RIDE_SOURCE,
                 source_id=ride.pk,
             )
 
@@ -160,7 +161,7 @@ def _notify_ended(*, tenant_id: uuid.UUID, assignment_id: uuid.UUID) -> None:
                 "route.name": ride.route.name,
                 "end_date": ride.end_date.isoformat(),
             },
-            source_type="student_transport_assignment",
+            source_type=RIDE_SOURCE,
             source_id=ride.pk,
         )
 

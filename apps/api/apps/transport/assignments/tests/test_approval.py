@@ -295,8 +295,7 @@ class ReplacementRequestTests(AssignmentTestCase):
 
         self.assertEqual(self.decide(ride).status_code, 200)
 
-        # Nothing was ridden meanwhile, so the requested start stands.
-        self.assertEqual(self.reload(ride).start_date, self.today - 5 * DAY)
+        self.assertEqual(self.reload(ride).start_date, self.today)
 
     def test_deleting_the_request_leaves_the_old_ride(self) -> None:
         ride = self.replacement()
