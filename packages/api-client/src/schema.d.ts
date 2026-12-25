@@ -22941,7 +22941,7 @@ export interface components {
             description?: string;
             /**
              * Format: uuid
-             * @description The workshop. Needs the inventory module.
+             * @description The workshop. Null while the inventory module is off, and then a null keeps it.
              */
             supplier_id?: string | null;
             readonly supplier_name?: string | null;
@@ -26780,7 +26780,7 @@ export interface components {
             description?: string;
             /**
              * Format: uuid
-             * @description The workshop. Needs the inventory module.
+             * @description The workshop. Null while the inventory module is off, and then a null keeps it.
              */
             supplier_id?: string | null;
             readonly supplier_name: string | null;

@@ -46935,7 +46935,8 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: The workshop. Needs the inventory module.
+          description: The workshop. Null while the inventory module is off, and then
+            a null keeps it.
         supplier_name:
           type: string
           readOnly: true
@@ -55359,7 +55360,8 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: The workshop. Needs the inventory module.
+          description: The workshop. Null while the inventory module is off, and then
+            a null keeps it.
         supplier_name:
           type: string
           readOnly: true

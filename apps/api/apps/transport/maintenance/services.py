@@ -67,12 +67,16 @@ def _lock(job: VehicleMaintenance, assert_reach: CampusCheck) -> VehicleMaintena
     return current
 
 
+def shows_suppliers(tenant_id: uuid.UUID) -> bool:
+    return is_feature_enabled(INVENTORY_FEATURE, tenant_id=tenant_id)
+
+
 def _assert_supplier(data: dict, *, tenant_id: uuid.UUID, current: uuid.UUID | None) -> None:
     """A newly named workshop must be an active supplier; the one already named stays."""
     supplier_id = data.get("supplier_id")
     if supplier_id is None or supplier_id == current:
         return
-    if not is_feature_enabled(INVENTORY_FEATURE, tenant_id=tenant_id):
+    if not shows_suppliers(tenant_id):
         raise DomainRuleViolation({"supplier_id": INVENTORY_OFF})
     resolve_supplier(tenant_id=tenant_id, supplier_id=supplier_id)
 
@@ -165,6 +169,9 @@ def update_maintenance(
     current = _lock(job, assert_reach)
     _assert_supplier(data, tenant_id=current.tenant_id, current=current.supplier_id)
     changed = {field: value for field, value in data.items() if field != "vehicle"}
+    if not shows_suppliers(current.tenant_id):
+        # The reader was shown null for a stored workshop, so a null sent back is not a choice.
+        changed.pop("supplier_id", None)
     for field, value in changed.items():
         setattr(current, field, value)
     current.updated_by = actor_id

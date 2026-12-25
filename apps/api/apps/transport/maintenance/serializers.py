@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from functools import cached_property
 
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.fees_finance.models import ExpenseCategory, PaymentMethod
 from apps.transport.fields import AliveRowField
+from apps.transport.maintenance.services import shows_suppliers
 from apps.transport.models import Vehicle, VehicleMaintenance
 from apps.transport.routes.serializers import ReachableVehicleField
 
@@ -33,7 +35,9 @@ class VehicleMaintenanceSerializer(serializers.ModelSerializer):
         source="vehicle.registration_no", read_only=True
     )
     supplier_id = serializers.UUIDField(
-        allow_null=True, required=False, help_text="The workshop. Needs the inventory module."
+        allow_null=True,
+        required=False,
+        help_text="The workshop. Null while the inventory module is off, and then a null keeps it.",
     )
     supplier_name = serializers.CharField(
         source="supplier.name", read_only=True, allow_null=True, default=None
@@ -84,6 +88,16 @@ class VehicleMaintenanceSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+
+    @cached_property
+    def _shows_suppliers(self) -> bool:
+        return shows_suppliers(self.context["request"].tenant.pk)
+
+    def to_representation(self, instance: VehicleMaintenance) -> dict:
+        body = super().to_representation(instance)
+        if not self._shows_suppliers:
+            body["supplier_id"] = body["supplier_name"] = None
+        return body
 
     @extend_schema_field(serializers.ChoiceField(choices=PaymentMethod.choices, allow_null=True))
     def get_payment_method(self, job: VehicleMaintenance) -> str | None:

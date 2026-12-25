@@ -316,7 +316,7 @@ Plan: [`2026-12-25-transport.md`](../superpowers/plans/2026-12-25-transport.md).
 - **The expense** ([ADR-0046](../decisions/0046-module-expenses.md)). A cost above zero is submitted to finance, never approved, with the job as its source. The category, payment method and tax are then required; the category defaults to `default_expense_category_id` in `/transport-settings`. `cost` is net of tax. A finance refusal is reported on this form's fields and leaves the job open.
   - While fees-finance is off the job keeps its cost, `expense_id` stays null and the response says the cost was not sent.
 - **`/vehicle-maintenance/expense-categories`** and **`/transport-settings/expense-categories`** list the same active categories under `transport.maintenance.view` and `transport.settings.view`, because `school_admin` edits the settings without the maintenance keys.
-- **The workshop** is a supplier from the inventory register. A new one needs `module.inventory` and must be active; the one already named survives an edit.
+- **The workshop** is a supplier from the inventory register. A new one needs `module.inventory` and must be active; the one already named survives an edit. While the module is off, `supplier_id` and `supplier_name` read as null, and an edit leaves the stored workshop as it was.
 
 ### Built (PR E: notices)
 
