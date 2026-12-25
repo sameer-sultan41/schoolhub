@@ -11,7 +11,7 @@ class Migration(migrations.Migration):
         ('jobs', '0002_rls_policies'),
         ('staff_management', '0005_show_on_website'),
         ('student_management', '0008_user_id_read_only_help_text'),
-        ('tenancy', '0012_tenantsettings_certificates'),
+        ('tenancy', '0013_tenantsettings_certificates'),
     ]
 
     operations = [
