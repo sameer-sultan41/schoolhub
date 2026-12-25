@@ -4,7 +4,7 @@ A catalog key always has a dot, so these never match the older `/reports/finance
 `/reports/admissions-*` routes. Actions come before the detail route.
 """
 
-from django.urls import path, register_converter
+from django.urls import path
 
 from apps.reporting_analytics.catalog.viewset import (
     ReportDetailView,
@@ -12,9 +12,6 @@ from apps.reporting_analytics.catalog.viewset import (
     ReportListView,
     ReportRunView,
 )
-from apps.reporting_analytics.converters import ReportKeyConverter
-
-register_converter(ReportKeyConverter, "report_key")
 
 urlpatterns = [
     path("reports", ReportListView.as_view(), name="report-list"),

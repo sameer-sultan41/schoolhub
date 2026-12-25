@@ -224,6 +224,23 @@ def _period_filters(
     return {"start_date": start, "end_date": end}
 
 
+def freeze_config(
+    definition: ReportDefinition, config: ReportConfig, *, on: datetime.date, tenant: Tenant
+) -> dict[str, Any]:
+    """``config`` as JSON that `parse_config` reads back, its period fixed to the dates it has now.
+
+    A comparison is left out: no file holds one.
+    """
+    dates = _period_filters(definition, config, on=on, tenant=tenant)
+    period: dict[str, str] | None = None
+    if "as_of" in dates:
+        period = {"name": CUSTOM, "date": str(dates["as_of"])}
+    elif dates:
+        period = {"name": CUSTOM} | {name: str(day) for name, day in dates.items()}
+    sent = {name: str(value) for name, value in config.filters.items() if value is not None}
+    return {"filters": sent, "period": period}
+
+
 def _compared_dates(
     definition: ReportDefinition,
     config: ReportConfig,

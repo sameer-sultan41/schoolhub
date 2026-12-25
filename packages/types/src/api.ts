@@ -237,6 +237,9 @@ export const API_ERROR_CODES = [
   // A report over "this term", "last term" or "this session" when the school calendar has none
   // (422; apps/api/apps/reporting_analytics/catalog/periods.py `NoMatchingTerm`).
   "no_matching_term",
+  // A report export asked for while the person or their school has the most unfinished ones
+  // allowed (429; apps/api/apps/reporting_analytics/exports/services.py `TooManyExports`).
+  "too_many_exports",
   // Synthesised by this client when the request never produced an envelope.
   "network_error",
   "server_error",

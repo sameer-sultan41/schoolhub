@@ -12161,6 +12161,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/report-exports/{job_id}:download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a download link for your finished report export
+         * @description Only for the person who asked, while they may still export the report.
+         */
+        post: operations["report_exports_download"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports": {
         parameters: {
             query?: never;
@@ -12215,6 +12235,26 @@ export interface paths {
         get: operations["reports_catalog_filter_options"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{key}:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export a report as CSV, Excel or PDF
+         * @description Queue a file of every row the caller may export, for the dates the period has today.
+         */
+        post: operations["reports_catalog_export"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17642,6 +17682,21 @@ export interface components {
         /** @description A short-lived signed link to a card's PDF. */
         CardDownload: {
             download_url: string;
+        };
+        CatalogExport: {
+            /** @description Values by filter name; null is the same as not sent. */
+            filters?: {
+                [key: string]: string | null;
+            };
+            period?: components["schemas"]["ReportPeriod"] | null;
+            /**
+             * @description One of the report's own `formats`.
+             *
+             *     * `csv` - csv
+             *     * `xlsx` - xlsx
+             *     * `pdf` - pdf
+             */
+            format: components["schemas"]["FormatEnum"];
         };
         /**
          * @description * `csv` - csv
@@ -27410,7 +27465,7 @@ export interface components {
             kind: components["schemas"]["ReportColumnKindEnum"];
         };
         /** @enum {string} */
-        ReportColumnKeyEnum: "accession_no" | "account_type" | "actual" | "admission_number" | "ageing_bucket" | "amount" | "approved_by" | "authors" | "balance" | "book_category_name" | "book_title" | "bucket_0_30" | "bucket_31_60" | "bucket_61_90" | "bucket_90_plus" | "budgeted" | "campus_name" | "category_code" | "category_name" | "class_name" | "closed_on" | "code" | "copies_held" | "count" | "day" | "days_late" | "description" | "due_on" | "expected" | "expense_date" | "expense_no" | "first_name" | "grant_type" | "granted_at" | "invoice_count" | "issued_on" | "issues" | "last_name" | "loss_rate" | "lost" | "marked_lost" | "marked_withdrawn" | "member_name" | "member_no" | "member_type" | "method" | "missing" | "month" | "name" | "net" | "not_yet_due" | "pending_fines" | "period_end" | "period_start" | "received_by" | "renewals_of_issued_loans" | "returns" | "scanned" | "status" | "tax_amount" | "title" | "total" | "total_credit" | "total_debit" | "total_outstanding" | "utilisation_percent" | "value" | "value_type" | "variance" | "vendor_name";
+        ReportColumnKeyEnum: "absent" | "absent_days" | "academic_session" | "accepted" | "accession_no" | "account_type" | "actual" | "adjustment_days" | "admission_number" | "ageing_bucket" | "amount" | "applicant_name" | "application_no" | "applications" | "approvals" | "approved" | "approved_by" | "attendance_rate" | "authors" | "available_days" | "average_late_minutes" | "average_marks" | "average_percentage" | "average_score" | "average_uses" | "balance" | "bank_name" | "book_category_name" | "book_title" | "bucket_0_30" | "bucket_31_60" | "bucket_61_90" | "bucket_90_plus" | "budgeted" | "campaign_name" | "campus" | "campus_name" | "canceled" | "carried_forward_days" | "category_code" | "category_name" | "certificate_type" | "check_in_time" | "check_out_time" | "class_name" | "closed_on" | "code" | "completed" | "conversion_rate" | "copies_held" | "count" | "counted_days" | "current_level" | "date" | "date_from" | "date_to" | "day" | "day_part" | "days_count" | "days_late" | "days_out" | "days_waiting" | "decided_at" | "decision" | "decision_status" | "department_name" | "description" | "designation_name" | "difficulty" | "documents_pending" | "documents_rejected" | "documents_verified" | "draft" | "due_on" | "employee_number" | "end_date" | "enquiries" | "enrolled" | "entered" | "entitled_days" | "exception" | "exempt" | "expected" | "expense_date" | "expense_no" | "failed" | "first_name" | "full_name" | "generated_count" | "gpa" | "grade" | "grant_type" | "granted_at" | "guardian_name" | "guardian_phone" | "highest_marks" | "highest_percentage" | "holder_name" | "interview_score" | "interview_status" | "interviewed" | "interviewer_name" | "invoice_count" | "is_duplicate" | "is_paid" | "is_passing" | "issued_by" | "issued_count" | "issued_on" | "issues" | "last_lapsed_offer_expired_at" | "last_name" | "late_count" | "late_days" | "late_minutes" | "leads" | "leave_days" | "leave_type_name" | "leave_types" | "level_count" | "locale" | "locked" | "locked_at" | "loss_rate" | "lost" | "lowest_marks" | "lowest_percentage" | "marked_lost" | "marked_withdrawn" | "max_marks" | "max_percent" | "member_name" | "member_no" | "member_type" | "method" | "min_percent" | "minutes" | "missing" | "month" | "name" | "net" | "no_show" | "not_yet_due" | "offer_expires_at" | "offers_lapsed_in_class" | "outcome" | "overall_rate" | "overdrawn" | "overdue_follow_ups" | "owner_name" | "pass_marks" | "pass_rate" | "passed" | "pending_days" | "pending_fines" | "percentage" | "period_end" | "period_name" | "period_start" | "present_days" | "questions" | "rank_in_class" | "rank_in_section" | "reason" | "received_by" | "recommended" | "remarks" | "renewals_of_issued_loans" | "returns" | "revoked_by" | "revoked_on" | "sat" | "scanned" | "scheduled" | "seat_fill_rate" | "seats_filled" | "seats_target" | "section_name" | "serial_number" | "staff_name" | "stage" | "start_date" | "status" | "students" | "subject_name" | "submitted" | "submitted_at" | "submitted_on" | "tax_amount" | "template_code" | "template_name" | "title" | "total" | "total_credit" | "total_debit" | "total_early_departure_minutes" | "total_late_minutes" | "total_max_marks" | "total_obtained_marks" | "total_outstanding" | "total_uses" | "unpaid_days" | "used_days" | "utilisation_percent" | "value" | "value_type" | "variance" | "vendor_name" | "version" | "waitlist_position" | "waitlisted_at" | "withheld" | "working_days";
         /**
          * @description * `text` - text
          *     * `date` - date
@@ -27419,11 +27474,12 @@ export interface components {
          *     * `decimal` - decimal
          *     * `money` - money
          *     * `percent` - percent
+         *     * `boolean` - boolean
          *     * `enum` - enum
          *     * `user` - user
          * @enum {string}
          */
-        ReportColumnKindEnum: "text" | "date" | "datetime" | "integer" | "decimal" | "money" | "percent" | "enum" | "user";
+        ReportColumnKindEnum: "text" | "date" | "datetime" | "integer" | "decimal" | "money" | "percent" | "boolean" | "enum" | "user";
         ReportComparison: {
             /** Format: date */
             start_date: string;
@@ -27489,7 +27545,7 @@ export interface components {
          */
         ReportFilterKindEnum: "reference" | "enum" | "date" | "decimal";
         /** @enum {string} */
-        ReportKeyEnum: "fees.budget-variance" | "fees.collection-by-cashier" | "fees.collection-by-day" | "fees.collection-by-method" | "fees.expense-register" | "fees.grant-register" | "fees.income-vs-expense" | "fees.outstanding-aging" | "fees.trial-balance" | "library.circulation" | "library.overdue" | "library.stock-audit" | "library.utilization";
+        ReportKeyEnum: "admissions.application-register" | "admissions.campaign-performance" | "admissions.funnel" | "admissions.interview-outcomes" | "admissions.lead-pipeline" | "admissions.waitlist" | "attendance.class-summary" | "attendance.daily-register" | "attendance.defaulters" | "attendance.leave" | "attendance.staff-punctuality" | "attendance.student-late-arrivals" | "attendance.student-summary" | "certificates.issuance" | "certificates.pending-ageing" | "certificates.revocations" | "certificates.template-usage" | "exams.grade-distribution" | "exams.marks-entry-status" | "exams.pass-fail-analysis" | "exams.question-bank-usage" | "exams.result-register" | "exams.subject-performance" | "fees.budget-variance" | "fees.collection-by-cashier" | "fees.collection-by-day" | "fees.collection-by-method" | "fees.expense-register" | "fees.grant-register" | "fees.income-vs-expense" | "fees.outstanding-aging" | "fees.trial-balance" | "hr.absence-by-week" | "hr.absence-calendar" | "hr.attendance-exceptions" | "hr.leave-balance" | "hr.leave-register" | "hr.lop" | "library.circulation" | "library.overdue" | "library.stock-audit" | "library.utilization";
         ReportOption: {
             id: string;
             label: string;
@@ -48129,6 +48185,41 @@ export interface operations {
             };
         };
     };
+    report_exports_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentDownload"];
+                };
+            };
+            /** @description Not an export of yours, or its file is gone. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description conflict: the job has not succeeded. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     reports_catalog_list: {
         parameters: {
             query?: never;
@@ -48190,6 +48281,40 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReportOption"][];
                 };
+            };
+        };
+    };
+    reports_catalog_export: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description A retry with the same key and body within 24 hours returns the first job. The same key with another report or body is refused with 422. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogExport"];
+            };
+        };
+        responses: {
+            /** @description A job resource; poll GET /jobs/{id}. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description too_many_exports: you or your school have too many being made. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

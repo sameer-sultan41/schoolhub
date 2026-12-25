@@ -745,6 +745,7 @@ CELERY_TASK_ROUTES = {
     "apps.certificates_documents.tasks.export_certificate_report_task": {"queue": "bulk"},
     # Opening and recomputing every staff member's leave balances: nobody is waiting on it.
     "apps.hr_leave.tasks.*": {"queue": "bulk"},
+    "apps.reporting_analytics.tasks.*": {"queue": "bulk"},
     "core.idempotency.tasks.*": {"queue": "bulk"},
     "core.jobs.tasks.*": {"queue": "bulk"},
     "core.files.tasks.*": {"queue": "bulk"},
@@ -1020,6 +1021,14 @@ PLATFORM_EXPORT_TIME_LIMIT_SECONDS = env.int("PLATFORM_EXPORT_TIME_LIMIT_SECONDS
 # Hard time limit of one job making certificate PDFs; its soft limit is a minute earlier. Sized
 # for the 100 certificates of one bulk issue.
 CERTIFICATE_RENDER_TIME_LIMIT_SECONDS = 1800
+# Hard time limit of one report export; its soft limit is a minute earlier.
+REPORT_EXPORT_TIME_LIMIT_SECONDS = 1800
+# Unfinished report exports one person, and one school, may have at a time.
+REPORT_EXPORTS_PER_PERSON = 3
+REPORT_EXPORTS_PER_SCHOOL = 10
+# An unfinished export older than this is taken as lost and no longer counted. Longer than the
+# time limit, so a running export always counts.
+REPORT_EXPORT_COUNTED_SECONDS = 3600
 # Shared secret of the billing provider's webhook. Empty = the webhook answers 503.
 PLATFORM_BILLING_WEBHOOK_SECRET = env("PLATFORM_BILLING_WEBHOOK_SECRET", default="")
 # Billing providers whose webhook is accepted (apps/platform_admin/billing). Empty by default,

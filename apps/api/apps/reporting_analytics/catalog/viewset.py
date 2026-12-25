@@ -33,7 +33,7 @@ from core.reports.registry import registry
 if TYPE_CHECKING:
     from rest_framework.request import Request
 
-    from core.reports.types import ReportDefinition
+    from core.reports.types import Mode, ReportDefinition
 
 #: The most choices one filter-options answer holds; a search narrows the rest.
 OPTION_LIMIT = 50
@@ -45,14 +45,14 @@ class ReportCatalogView(TenantScopedViewSetMixin, APIView):
     required_permission = RUN_KEY
     parser_classes = [JSONParser]
 
-    def viewable(self, request: Request, key: str) -> ReportDefinition:
-        """404 for a key no module registered; 403 for a report this person may not run."""
+    def report_for(self, request: Request, key: str, mode: Mode = "view") -> ReportDefinition:
+        """404 for a key no module registered; 403 for a report this person may not use so."""
         try:
             definition = registry.get(key)
         except LookupError:
             raise Http404 from None
         assert_can_run(
-            user=request.user, tenant_id=request.tenant.pk, definition=definition, mode="view"
+            user=request.user, tenant_id=request.tenant.pk, definition=definition, mode=mode
         )
         return definition
 
@@ -78,7 +78,7 @@ class ReportDetailView(ReportCatalogView):
     )
     def get(self, request: Request, key: str) -> Response:
         """The report's filters, columns, formats and periods."""
-        definition = self.viewable(request, key)
+        definition = self.report_for(request, key)
         context = {"held_keys": effective_permission_keys(request.user)}
         return Response(ReportDefinitionSerializer(definition, context=context).data)
 
@@ -92,7 +92,7 @@ class ReportFilterOptionsView(ReportCatalogView):
     )
     def get(self, request: Request, key: str) -> Response:
         """The first choices the caller reaches under the report's view key, by search."""
-        definition = self.viewable(request, key)
+        definition = self.report_for(request, key)
         query = FilterOptionsQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         name = query.validated_data["filter"]
@@ -118,7 +118,7 @@ class ReportRunView(ReportCatalogView):
     )
     def post(self, request: Request, key: str) -> Response:
         """The report's rows for the caller's own access, at most 1,000 of them."""
-        definition = self.viewable(request, key)
+        definition = self.report_for(request, key)
         body = ReportConfigSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         run = run_report(

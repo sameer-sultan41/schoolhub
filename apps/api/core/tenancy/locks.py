@@ -34,6 +34,9 @@ class AdvisoryLockNamespace(IntEnum):
     # Everything that touches one staff member's leave: submit, decide, cancel, adjust, accrue,
     # year close (hr_leave). The key is the staff member's id.
     HR_LEAVE = 6
+    # 7 is reserved for the transport module.
+    # A school's unfinished report exports, counted then added to (reporting_analytics).
+    REPORT_LIMITS = 8
 
 
 def advisory_lock_key(key: uuid.UUID) -> int:
