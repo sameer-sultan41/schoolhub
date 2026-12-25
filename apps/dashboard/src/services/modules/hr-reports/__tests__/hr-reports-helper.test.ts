@@ -111,6 +111,27 @@ describe("hr-reports-helper", () => {
     ).toBe("rangeIncomplete");
   });
 
+  it("leaves the hidden organisation filters out of a staff history", () => {
+    const values = form({
+      staffId: HR_STAFF_ID,
+      campusId: HR_CAMPUS_ID,
+      departmentId: "dept-1",
+      designationId: "designation-1",
+    });
+
+    expect(toHrReportQuery("staff-history", values, TODAY)).toMatchObject({
+      staffId: HR_STAFF_ID,
+      campusId: undefined,
+      departmentId: undefined,
+      designationId: undefined,
+    });
+    expect(toHrReportQuery("leave-register", values, TODAY)).toMatchObject({
+      campusId: HR_CAMPUS_ID,
+      departmentId: "dept-1",
+      designationId: "designation-1",
+    });
+  });
+
   it("falls back to the daily view for an unknown value", () => {
     expect(toHrReportView("weekly")).toBe("weekly");
     expect(toHrReportView("monthly")).toBe("daily");
