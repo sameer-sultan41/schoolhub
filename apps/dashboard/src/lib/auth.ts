@@ -24,8 +24,8 @@ import { getRuntimeConfig } from "./runtime-config";
  *   ends it. A refresh that is throttled, 5xx or unreachable means
  *   nothing of the sort — that error propagates and the session is left intact.
  *
- * The same endpoints serve future mobile clients with secure storage instead of a cookie —
- * no web-only shortcut is introduced here.
+ * The same endpoints serve mobile clients, which send and receive the refresh token in JSON
+ * (ADR-0065). This app never does: the API keeps the cookie's token out of every body.
  *
  * This file is transport/session INFRASTRUCTURE only — the `apiClient`/`authProxyClient`
  * instances, the in-memory token store, the 401 handler hook, and the session-cookie
@@ -192,6 +192,18 @@ function browserApiBaseUrl(): string {
   return getRuntimeConfig().apiBaseUrl;
 }
 
+/** Any session client's final 401: the session is over. */
+function handleUnauthorized(error: ApiError): void {
+  const impersonated = isImpersonating() || error.code === "impersonation_ended";
+  if (impersonated) {
+    endImpersonatedSession();
+  } else {
+    accessTokenStore.clear();
+    clearSessionCookie();
+  }
+  onUnauthorized(error, { impersonated });
+}
+
 export const apiClient: ApiClient = createApiClient({
   baseUrl: browserApiBaseUrl,
   getAccessToken: () => accessTokenStore.get(),
@@ -218,16 +230,7 @@ export const apiClient: ApiClient = createApiClient({
     accessTokenStore.set(refreshed.accessToken, refreshed.expiresIn);
     return refreshed.accessToken;
   },
-  onUnauthorized: (error) => {
-    const impersonated = isImpersonating() || error.code === "impersonation_ended";
-    if (impersonated) {
-      endImpersonatedSession();
-    } else {
-      accessTokenStore.clear();
-      clearSessionCookie();
-    }
-    onUnauthorized(error, { impersonated });
-  },
+  onUnauthorized: handleUnauthorized,
 });
 
 /** Only for the cookie-bearing auth endpoints — see AUTH_PROXY_BASE_URL. */
@@ -239,3 +242,14 @@ export const authProxyClient: ApiClient = createApiClient({
 /** For the API's public endpoints: no token, no refresh and no sign-out on a 401, whoever is signed
  * in. Send its requests with `credentials: "omit"`, so no session cookie goes either. */
 export const publicApiClient: ApiClient = createApiClient({ baseUrl: browserApiBaseUrl });
+
+/**
+ * For a signed-in call that must also carry the refresh cookie (change-password): through the
+ * auth proxy, but with `apiClient`'s refresh and its handling of a session that is over.
+ */
+export const sessionProxyClient: ApiClient = createApiClient({
+  baseUrl: AUTH_PROXY_BASE_URL,
+  getAccessToken: () => accessTokenStore.get(),
+  refreshAccessToken: () => apiClient.refresh(),
+  onUnauthorized: handleUnauthorized,
+});

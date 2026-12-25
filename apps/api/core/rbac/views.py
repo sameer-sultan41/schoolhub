@@ -20,6 +20,11 @@ Cookie contract (matches apps/dashboard/src/lib/auth.ts and packages/api-client)
     on a cookie be rejected outright (RFC 6265's public-suffix check, same as
     ``Domain=.com``) — a ``SameSite=Lax`` cookie set on one such "site" is never sent
     back on a fetch to the other.
+  - A client that is not a browser opts out of the cookie and gets JSON only (ADR-0065):
+    ``return_refresh_token`` at sign-in, then its own ``refresh_token`` in the body of
+    refresh, logout and change-password. The two never mix: a body holds a refresh token
+    only when the request sent credentials with the opt-in, or a refresh token of its own.
+    The cookie's token is never returned in a body.
   - The dashboard's own presence-only session marker (``sh_session``, read by its Next
     proxy for route protection) is deliberately **not** set here at all — it can't be,
     since it needs to exist even before any API call happens. The dashboard sets and
@@ -30,6 +35,7 @@ Cookie contract (matches apps/dashboard/src/lib/auth.ts and packages/api-client)
 from __future__ import annotations
 
 import contextlib
+from collections.abc import Mapping
 from datetime import timedelta
 from typing import cast
 
@@ -37,12 +43,11 @@ from django.conf import settings
 from django.http import HttpResponse
 from drf_spectacular.utils import PolymorphicProxySerializer, extend_schema
 from rest_framework import status
-from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
-from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.api.exceptions import refusal_response
@@ -62,10 +67,13 @@ from core.rbac.serializers import (
     MfaEnrollResponseSerializer,
     MfaVerifySerializer,
     RefreshResponseSerializer,
+    RefreshTokenInputSerializer,
     SignedInResponseSerializer,
+    TokenDeliverySerializer,
     UserSerializer,
     issue_token_pair,
 )
+from core.rbac.sessions import end_other_sessions, rotate_refresh_token
 
 REFRESH_COOKIE_NAME = "sh_refresh"
 # Matches the dashboard's own public proxy path (/api/auth/*, see its next.config.ts),
@@ -117,33 +125,52 @@ def _error_response(request, code: str, message: str, http_status: int) -> Respo
     )
 
 
-def _signed_in_response(
-    *, access: str, refresh: str, user: dict, extra: dict[str, object] | None = None
+def _token_response(
+    *, access: str, refresh: str, in_body: bool, extra: Mapping[str, object] | None = None
 ) -> Response:
-    """A completed sign-in: the access token in the body, the refresh token in the cookie."""
-    response = Response(
-        {
-            "data": {
-                "access_token": access,
-                "expires_in": _simple_jwt_lifetime_seconds("ACCESS_TOKEN_LIFETIME"),
-                "user": user,
-                **(extra or {}),
-            }
-        }
-    )
+    """The access token in the body; the refresh token in the cookie, or ``in_body`` instead."""
+    data: dict[str, object] = {
+        "access_token": access,
+        "expires_in": _simple_jwt_lifetime_seconds("ACCESS_TOKEN_LIFETIME"),
+        **(extra or {}),
+    }
+    if in_body:
+        # RFC 6749 §5.1: no cache may keep a response that holds a token.
+        return Response(
+            {"data": {**data, "refresh_token": refresh}}, headers={"Cache-Control": "no-store"}
+        )
+    response = Response({"data": data})
     _set_auth_cookies(response, refresh_token=refresh)
     return response
 
 
-def _second_factor_response(user: User, extra: dict[str, object] | None = None) -> Response:
+def _second_factor_response(
+    user: User, *, in_body: bool, extra: Mapping[str, object] | None = None
+) -> Response:
     """Tokens for a user who passed the password and a second factor."""
     refresh = issue_token_pair(user, amr=[FIRST_FACTOR_AMR, OTP_AMR])
-    return _signed_in_response(
+    return _token_response(
         access=str(refresh.access_token),
         refresh=str(refresh),
-        user=UserSerializer(user).data,
-        extra=extra,
+        in_body=in_body,
+        extra={"user": UserSerializer(user).data, **(extra or {})},
     )
+
+
+def _presented_refresh_token(request, validated: Mapping[str, str]) -> tuple[str | None, bool]:
+    """The caller's refresh token, and whether it came in the body (ADR-0065).
+
+    A body token wins outright: the cookie is then neither read, set nor cleared.
+    """
+    if "refresh_token" in validated:
+        return validated["refresh_token"], True
+    return request.COOKIES.get(REFRESH_COOKIE_NAME), False
+
+
+def _refresh_token_input(request) -> tuple[str | None, bool]:
+    serializer = RefreshTokenInputSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    return _presented_refresh_token(request, serializer.validated_data)
 
 
 class LoginView(APIView):
@@ -151,7 +178,8 @@ class LoginView(APIView):
 
     A user with ``mfa_enabled`` gets a challenge (``mfa_required``, ``mfa_token``) and no token
     or cookie; ``MfaVerifyView`` completes the sign-in. Everyone else gets the token pair with
-    ``amr=["pwd"]``.
+    ``amr=["pwd"]``: the refresh token in the cookie, or in the body with
+    ``return_refresh_token`` (ADR-0065).
     """
 
     permission_classes = [AllowAny]
@@ -169,6 +197,10 @@ class LoginView(APIView):
         },
     )
     def post(self, request):
+        # Checked apart from the credentials, whose every error is a 401 and a failed login.
+        delivery = TokenDeliverySerializer(data=request.data)
+        delivery.is_valid(raise_exception=True)
+
         serializer = LoginSerializer(data=request.data, context={"request": request})
         if not serializer.is_valid():
             record_security_event(
@@ -187,8 +219,11 @@ class LoginView(APIView):
             return Response({"data": {"mfa_required": True, "mfa_token": validated["mfa_token"]}})
 
         record_security_event(request, "auth.login.succeeded")
-        return _signed_in_response(
-            access=validated["access"], refresh=validated["refresh"], user=validated["user"]
+        return _token_response(
+            access=validated["access"],
+            refresh=validated["refresh"],
+            in_body=delivery.validated_data.get("return_refresh_token", False),
+            extra={"user": validated["user"]},
         )
 
 
@@ -235,7 +270,7 @@ class MfaVerifyView(APIView):
 
         mfa.close_challenge(challenge)
         record_security_event(request, "auth.login.succeeded", user_id=str(user.pk), method=method)
-        return _second_factor_response(user)
+        return _second_factor_response(user, in_body=data.get("return_refresh_token", False))
 
 
 class MfaEnrollView(APIView):
@@ -262,7 +297,9 @@ class MfaConfirmView(APIView):
     """``POST /auth/mfa:confirm``: a first code turns MFA on.
 
     Returns ten single-use recovery codes, shown this once, and a fresh token pair whose
-    ``amr`` carries ``"otp"``, so the console opens without signing in again.
+    ``amr`` carries ``"otp"``, so the console opens without signing in again. Its refresh token
+    only ever goes in the cookie: a script holding an access token can enrol and confirm by
+    itself, so a body answer would let it take a 30-day token (ADR-0065).
     """
 
     permission_classes = [IsAuthenticated, RefuseImpersonation, IsPlatformUser]
@@ -283,7 +320,9 @@ class MfaConfirmView(APIView):
             return refusal_response(request, mfa.InvalidMfaCode())
 
         record_security_event(request, "auth.mfa.enabled")
-        return _second_factor_response(request.user, {"recovery_codes": recovery_codes})
+        return _second_factor_response(
+            request.user, in_body=False, extra={"recovery_codes": recovery_codes}
+        )
 
 
 class MfaDisableView(APIView):
@@ -311,58 +350,56 @@ class MfaDisableView(APIView):
 
 
 class RefreshView(APIView):
-    """Rotating refresh. Reuse of a rotated token invalidates the family (theft detection).
+    """Rotating refresh. A token that was already rotated is refused (401).
 
-    The refresh token travels only in ``REFRESH_COOKIE_NAME`` — never in the request
-    body — so this cannot reuse ``TokenRefreshView`` (which reads the body) even though
-    it delegates the actual rotation logic to simplejwt's own serializer.
+    A browser sends no body: its token is read from the cookie and the new one goes back there.
+    Any other client sends ``refresh_token`` and gets the new one in the body; the cookie is
+    then ignored (ADR-0065).
     """
 
     permission_classes = [AllowAny]
     throttle_classes = [AuthEndpointThrottle]
 
-    @extend_schema(request=None, responses={200: RefreshResponseSerializer})
+    @extend_schema(request=RefreshTokenInputSerializer, responses={200: RefreshResponseSerializer})
     def post(self, request):
-        raw_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
+        raw_token, in_body = _refresh_token_input(request)
         if not raw_token:
             return Response(status=status.HTTP_401_UNAUTHORIZED)
 
-        serializer = TokenRefreshSerializer(data={"refresh": raw_token})
-        try:
-            serializer.is_valid(raise_exception=True)
-        # AuthenticationFailed: the token is valid but `USER_AUTHENTICATION_RULE` refuses
-        # the user (inactive, or a suspended school); clear the cookie so the client stops.
-        except InvalidToken, TokenError, AuthenticationFailed:
+        renewed = rotate_refresh_token(raw_token)
+        if renewed is None:
+            if in_body:
+                return _error_response(
+                    request,
+                    "unauthenticated",
+                    "This session has ended. Sign in again.",
+                    status.HTTP_401_UNAUTHORIZED,
+                )
+            # Clear the cookie so the browser stops trying.
             response = Response(status=status.HTTP_401_UNAUTHORIZED)
             _clear_auth_cookies(response)
             return response
 
-        response = Response(
-            {
-                "data": {
-                    "access_token": serializer.validated_data["access"],
-                    "expires_in": _simple_jwt_lifetime_seconds("ACCESS_TOKEN_LIFETIME"),
-                }
-            }
+        return _token_response(
+            access=renewed["access"], refresh=renewed["refresh"], in_body=in_body
         )
-        _set_auth_cookies(response, refresh_token=serializer.validated_data["refresh"])
-        return response
 
 
 class LogoutView(APIView):
-    """Ends the session: blacklists the refresh cookie's token, or, under impersonation,
-    releases the grant and leaves the cookie alone (the operator's tab holds none of its own).
+    """Ends the session: blacklists the refresh token (the cookie's, or the body's), or, under
+    impersonation, releases the grant and leaves the cookie alone (the operator's tab holds
+    none of its own).
     """
 
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request=None, responses={204: None})
+    @extend_schema(request=RefreshTokenInputSerializer, responses={204: None})
     def post(self, request):
         if is_impersonated(request):
             end_impersonation(request)
             return Response(status=status.HTTP_204_NO_CONTENT)
 
-        raw_token = request.COOKIES.get(REFRESH_COOKIE_NAME)
+        raw_token, in_body = _refresh_token_input(request)
         if raw_token:
             # An already-invalid token means the session is gone, which is the
             # outcome the caller wanted; surfacing an error helps nobody.
@@ -370,7 +407,8 @@ class LogoutView(APIView):
                 RefreshToken(raw_token).blacklist()
         record_security_event(request, "auth.logout")
         response = Response(status=status.HTTP_204_NO_CONTENT)
-        _clear_auth_cookies(response)
+        if not in_body:
+            _clear_auth_cookies(response)
         return response
 
 
@@ -386,15 +424,34 @@ class MeView(APIView):
 
 
 class ChangePasswordView(APIView):
-    """Refused 403 ``impersonation_forbidden`` under impersonation (ADR-0037)."""
+    """Sets the caller's new password and ends their other sessions (ADR-0065).
+
+    The refresh token the caller presents is replaced: a browser gets the new one in its cookie
+    (204), a client that sent ``refresh_token`` gets it in the body (200). Without a live token
+    of their own every session ends, and the answer is a plain 204: sign in again once the
+    access token expires. Refused 403 ``impersonation_forbidden`` under impersonation
+    (ADR-0037).
+    """
 
     permission_classes = [IsAuthenticated, RefuseImpersonation]
     throttle_classes = [AuthEndpointThrottle]
 
-    @extend_schema(request=ChangePasswordSerializer, responses={204: None})
+    @extend_schema(
+        request=ChangePasswordSerializer, responses={200: RefreshResponseSerializer, 204: None}
+    )
     def post(self, request):
         serializer = ChangePasswordSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        raw_token, in_body = _presented_refresh_token(request, serializer.validated_data)
+        renewed = end_other_sessions(request.user, raw_token)
         record_security_event(request, "auth.password.changed")
-        return Response(status=status.HTTP_204_NO_CONTENT)
+
+        if renewed is not None and in_body:
+            return _token_response(
+                access=renewed["access"], refresh=renewed["refresh"], in_body=True
+            )
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        if renewed is not None:
+            _set_auth_cookies(response, refresh_token=renewed["refresh"])
+        return response

@@ -23,7 +23,31 @@ from core.tenancy.access import operational_tenant
 from core.tenancy.models import Tenant
 
 
-class LoginSerializer(TokenObtainPairSerializer):
+class TokenDeliverySerializer(serializers.Serializer):
+    """How a completed sign-in hands over its refresh token (ADR-0065)."""
+
+    # No `default`: the generated client would then require the field.
+    return_refresh_token = serializers.BooleanField(
+        write_only=True,
+        required=False,
+        help_text="For clients that are not browsers: return the refresh token in the body as "
+        "`refresh_token` and set no cookie. A browser omits it.",
+    )
+
+
+class RefreshTokenInputSerializer(serializers.Serializer):
+    """The refresh token of a client that is not a browser; a browser sends its cookie."""
+
+    # A blank or null value is a 400, so it never falls back to the cookie.
+    refresh_token = serializers.CharField(
+        write_only=True,
+        required=False,
+        help_text="For clients that are not browsers. When sent, the refresh cookie is ignored, "
+        "and any new refresh token is returned in the body.",
+    )
+
+
+class LoginSerializer(TokenDeliverySerializer, TokenObtainPairSerializer):
     """Email/username + password login.
 
     Deliberately returns the same generic error for unknown accounts and wrong
@@ -200,6 +224,10 @@ class RefreshResponseSerializer(serializers.Serializer):
 
     access_token = serializers.CharField()
     expires_in = serializers.IntegerField()
+    refresh_token = serializers.CharField(
+        required=False,
+        help_text="Only for a client that asked for it or sent its own; never the cookie's.",
+    )
 
 
 class SignedInResponseSerializer(RefreshResponseSerializer):
@@ -221,7 +249,9 @@ class MfaChallengeResponseSerializer(serializers.Serializer):
 _TOTP_CODE = r"^\d{6}$"
 
 
-class MfaVerifySerializer(serializers.Serializer):
+class MfaVerifySerializer(TokenDeliverySerializer):
+    """The challenge and one factor: ``code`` or ``recovery_code``."""
+
     mfa_token = serializers.CharField()
     code = serializers.RegexField(_TOTP_CODE, required=False)
     recovery_code = serializers.CharField(required=False, max_length=64)
@@ -243,13 +273,18 @@ class MfaConfirmSerializer(serializers.Serializer):
     code = serializers.RegexField(_TOTP_CODE)
 
 
-class MfaConfirmResponseSerializer(SignedInResponseSerializer):
+class MfaConfirmResponseSerializer(serializers.Serializer):
     """Schema only: MFA is on; the recovery codes are shown this once."""
 
+    access_token = serializers.CharField()
+    expires_in = serializers.IntegerField()
+    user = UserSerializer()
     recovery_codes = serializers.ListField(child=serializers.CharField())
 
 
-class ChangePasswordSerializer(serializers.Serializer):
+class ChangePasswordSerializer(RefreshTokenInputSerializer):
+    """The caller's current and new password, and their refresh token if not a browser."""
+
     current_password = serializers.CharField(write_only=True)
     new_password = serializers.CharField(write_only=True, min_length=10)
 
