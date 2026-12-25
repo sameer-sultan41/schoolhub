@@ -157,6 +157,8 @@ Filters: campus, department, designation, leave type, period; exports CSV/XLSX/P
 5. **LOP / payroll input report** — per payroll period, reconciled against payslips.
 6. **Staff history extract** — per employee timeline for audits and references.
 
+**In the reporting catalog** ([reporting-analytics](reporting-analytics.md) §20) reports 1 to 5 hold the same rows, by the same keys and record scope, and need both `module.hr` and `module.attendance`. The absence calendar is there twice, by day (`hr.absence-calendar`) and by week (`hr.absence-by-week`). Loss of pay covers at most 62 days, the others 366. The staff history extract is left out, because it is one person's record.
+
 ## 14. AI Capabilities
 
 Cross-referenced to [`ai-features.md`](../04-ai/ai-features.md); advisory only — no AI output approves leave or alters pay without human action.

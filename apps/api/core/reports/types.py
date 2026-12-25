@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 type Mode = Literal["view", "export"]
 
 ColumnKind = Literal[
-    "text", "date", "datetime", "integer", "decimal", "money", "percent", "enum", "user"
+    "text", "date", "datetime", "integer", "decimal", "money", "percent", "boolean", "enum", "user"
 ]
 FilterKind = Literal["reference", "enum", "date", "decimal"]
 PeriodKind = Literal["range", "as_of", "none"]
