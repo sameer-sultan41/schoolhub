@@ -20,7 +20,7 @@ from apps.fees_finance.services import (
     invoiced_months,
     raise_student_charges,
 )
-from apps.transport.billing import Ride, month_amounts, new_charge
+from apps.transport.billing import Ride, month_amounts, new_charges
 from apps.transport.features import TRANSPORT_FEATURE
 from apps.transport.models import AssignmentStatus, StudentTransportAssignment
 from apps.transport.settings.services import (
@@ -74,15 +74,33 @@ class _Month:
     invoiced_at: datetime.datetime | None
 
 
-def _owed(month: _Month, settled: MonthCharges, part_month: PartMonth) -> dict[uuid.UUID, Decimal]:
+def _passed_over(ride: StudentTransportAssignment, month: _Month) -> bool:
+    """Whether an invoice newer than the ride had its chance to charge it, and did not.
+
+    A ride with a charge was not passed over: one released by a cancelled invoice is still due.
+    """
+    active_since = ride.activated_at or ride.created_at
+    return (
+        month.invoiced_at is not None
+        and month.invoiced_at >= active_since
+        and ride.pk not in month.charges
+    )
+
+
+def _owed(
+    rides: Sequence[StudentTransportAssignment],
+    window: tuple[datetime.date, datetime.date],
+    settled: MonthCharges,
+    part_month: PartMonth,
+) -> dict[uuid.UUID, Decimal]:
     """What each ride owes. One already charged counts at the price it was charged."""
     priced = []
-    for ride in month.rides:
+    for ride in rides:
         charge = settled.get(ride.pk)
         rate = charge.unit_amount if charge is not None else _price(ride)
         if rate is not None:
             priced.append(Ride(ride.pk, ride.start_date, ride.end_date, rate))
-    return month_amounts(priced, window=month.window, part_month=part_month)
+    return month_amounts(priced, window=window, part_month=part_month)
 
 
 def _new_amounts(
@@ -94,23 +112,16 @@ def _new_amounts(
         for ride_id, charge in month.charges.items()
         if charge.status != StudentChargeStatus.PENDING
     }
-    owed = _owed(month, settled, part_month)
-    charged = sum((charge.amount for charge in settled.values()), ZERO)
-    amounts = []
-    for ride in month.rides:
-        active_since = ride.activated_at or ride.created_at
-        # An invoice newer than the ride already had its chance to charge it.
-        passed_over = month.invoiced_at is not None and month.invoiced_at >= active_since
-        if ride.pk in settled or passed_over:
-            continue
-        amount = new_charge(
-            ride_amount=owed.get(ride.pk, ZERO),
-            month_owed=sum(owed.values(), ZERO),
-            month_charged=charged,
-        )
-        charged += amount
-        amounts.append((ride, amount))
-    return amounts
+    # A ride an earlier invoice passed over owes nothing, so no other ride is charged for it.
+    rides = [ride for ride in month.rides if not _passed_over(ride, month)]
+    owed = _owed(rides, month.window, settled, part_month)
+    open_rides = [ride for ride in rides if ride.pk not in settled]
+    amounts = new_charges(
+        owed=owed,
+        unsettled=[ride.pk for ride in open_rides if owed.get(ride.pk, ZERO) > ZERO],
+        charged=sum((charge.amount for charge in settled.values()), ZERO),
+    )
+    return [(ride, amounts.get(ride.pk, ZERO)) for ride in open_rides]
 
 
 def _draft(
@@ -136,12 +147,31 @@ def _draft(
     )
 
 
+def bills_riders(tenant_id: uuid.UUID) -> bool:
+    """Whether the school bills riders at all: the module is on and its fee head can be used."""
+    return (
+        is_feature_enabled(TRANSPORT_FEATURE, tenant_id=tenant_id)
+        and billing_fee_head_id(transport_settings()) is not None
+    )
+
+
+def _months_to_bill(
+    run_months: Sequence[datetime.date],
+    earlier: Collection[datetime.date],
+    starts_on: datetime.date | None,
+) -> list[datetime.date]:
+    """The run's months and the earlier ones it may catch up, none before ``starts_on``."""
+    if starts_on is None:
+        return list(run_months)
+    return [month for month in [*sorted(earlier), *run_months] if month >= starts_on]
+
+
 def raise_transport_charges(run: ChargeRun) -> list[uuid.UUID]:
     """Raise what the run's riders owe, and return the charges it may bill.
 
     It covers the run's months, and any earlier month the student was invoiced for before the
-    ride became active. No query depends on the number of riders. The run holds the students'
-    rows, so no ride changes until it commits.
+    ride became active, but never a month before `billing_starts_on`. No query depends on the
+    number of riders. The run holds the students' rows, so no ride changes until it commits.
     """
     if not is_feature_enabled(TRANSPORT_FEATURE, tenant_id=run.tenant_id):
         return []
@@ -164,19 +194,25 @@ def raise_transport_charges(run: ChargeRun) -> list[uuid.UUID]:
     for ride in sorted(assignments, key=lambda ride: ride.start_date):
         if ride.deleted_at is None and ride.status not in NOT_RIDING:
             rides_by_student[ride.student_id].append(ride)
+    billable = {ride.pk for rides in rides_by_student.values() for ride in rides}
+    starts_on = config.billing_starts_on
     charges: dict[tuple[uuid.UUID, datetime.date], MonthCharges] = defaultdict(dict)
+    no_longer_owed: list[uuid.UUID] = []
     for charge in _ride_charges([ride.pk for ride in assignments]):
         charges[charge.student_id, charge.period_start][charge.source_reference] = charge
+        too_early = starts_on is not None and charge.period_start < starts_on
+        removed = charge.source_reference not in billable
+        if charge.status == StudentChargeStatus.PENDING and (removed or too_early):
+            no_longer_owed.append(charge.pk)
     run_months = month_starts(*run.window)
     invoiced_before = invoiced_months(
         student_ids=rides_by_student.keys(), session_id=run.session_id, before=run_months[0]
     )
 
     drafts: list[ChargeDraft] = []
-    no_longer_owed: list[uuid.UUID] = []
     for student_id, rides in rides_by_student.items():
         earlier = invoiced_before.get(student_id, {})
-        for start in [*sorted(earlier), *run_months]:
+        for start in _months_to_bill(run_months, earlier, starts_on):
             month = _Month(
                 start=start,
                 window=(max(start, session.start_date), min(month_end(start), session.end_date)),

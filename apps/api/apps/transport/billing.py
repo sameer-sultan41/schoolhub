@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -53,6 +53,18 @@ def month_amounts(
     return amounts
 
 
-def new_charge(*, ride_amount: Decimal, month_owed: Decimal, month_charged: Decimal) -> Decimal:
-    """What to charge for one ride, so the month's charges never pass what its rides owe."""
-    return quantize_money(min(ride_amount, max(month_owed - month_charged, ZERO)))
+def new_charges(
+    *, owed: Mapping[UUID, Decimal], unsettled: Sequence[UUID], charged: Decimal
+) -> dict[UUID, Decimal]:
+    """What to charge each ``unsettled`` ride, given what the month has already ``charged``.
+
+    The month never passes what its rides owe. The last ride takes all that is left: a ride
+    charged earlier may hold less than it owes, because another ride's charge covered it then.
+    """
+    remaining = max(sum(owed.values(), ZERO) - charged, ZERO)
+    charges: dict[UUID, Decimal] = {}
+    for ride_id in unsettled:
+        last = ride_id == unsettled[-1]
+        charges[ride_id] = quantize_money(remaining if last else min(owed[ride_id], remaining))
+        remaining -= charges[ride_id]
+    return charges
