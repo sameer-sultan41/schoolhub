@@ -1,11 +1,11 @@
 import { z } from "zod";
+import { isWholeNumberInRange } from "@/lib/helpers";
 import {
   ATTENDANCE_MODES,
   ESCALATION_THRESHOLD_MIN_DAYS,
   LOCK_WINDOW_MAX_DAYS,
   LOCK_WINDOW_MIN_DAYS,
 } from "./attendance-settings-constant";
-import { isWholeNumberInRange } from "./attendance-settings-helper";
 import type { AttendanceMode } from "./attendance-settings-type";
 
 /** The settings form's schema, with the API's own field names. */

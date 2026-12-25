@@ -17,6 +17,7 @@ import {
 
 import { FormDialogLayout } from "@/components/form-dialog-layout";
 import { FormSelectField } from "@/components/form-select-field";
+import { FormStudentField } from "@/components/form-student-field";
 import { useFormDialogSubmit } from "@/hooks/use-form-dialog-submit";
 import { useInvalidateModule } from "@/hooks/use-invalidate-module";
 import { enumLabel } from "@/lib/enum-label";
@@ -44,7 +45,6 @@ import {
   SCHOLARSHIP_STATUS_LABEL_KEY,
   SCHOLARSHIP_TYPE_LABEL_KEY,
 } from "@/features/fees/shared/grant-labels";
-import { GrantStudentField } from "./grant-student-field";
 import { useGrantReferences } from "./use-grant-references";
 
 export interface ScholarshipFormDialogProps {
@@ -103,7 +103,7 @@ export function ScholarshipFormDialog({ open, onOpenChange }: ScholarshipFormDia
       isPending={isPending}
       submittingLabel={tCommon("saving")}
     >
-      <GrantStudentField form={form} name="student" />
+      <FormStudentField form={form} name="student" label={t("grants.form.student")} />
       <FormSelectField
         form={form}
         name="academic_session"

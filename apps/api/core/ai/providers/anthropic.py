@@ -20,7 +20,7 @@ from collections.abc import Mapping
 
 import anthropic
 
-from core.ai.providers.base import ProviderResult, ProviderUnavailable
+from core.ai.providers.base import Effort, ProviderResult, ProviderUnavailable
 
 logger = logging.getLogger(__name__)
 
@@ -79,9 +79,14 @@ class AnthropicProvider:
         user: str,
         max_output_tokens: int,
         deadline: float,
+        effort: Effort | None = None,
     ) -> ProviderResult:
         if not self.is_configured():
             raise ProviderUnavailable("no API key is configured")
+
+        output_config: anthropic.types.OutputConfigParam | anthropic.Omit = anthropic.omit
+        if effort is not None:
+            output_config = {"effort": effort}
 
         retries = 0
         while True:
@@ -94,6 +99,7 @@ class AnthropicProvider:
                     max_tokens=max_output_tokens,
                     system=system,
                     messages=[{"role": "user", "content": user}],
+                    output_config=output_config,
                     timeout=remaining,
                 )
             except anthropic.APIStatusError as exc:

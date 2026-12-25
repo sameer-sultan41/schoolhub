@@ -7,7 +7,7 @@ import { FilterSelect } from "@/components/filter-select";
 import { SearchInput } from "@/components/search-input";
 import { enumLabel } from "@/lib/enum-label";
 import { LEDGER_REFERENCE_TYPES } from "@/services/modules/ledger-entries/ledger-entries-constant";
-import { filterToPick, pickToFilter } from "@/features/fees/shared/filter-values";
+import { filterToPick, pickToFilter } from "@/lib/filter-values";
 import { LEDGER_REFERENCE_LABEL_KEY } from "@/features/fees/shared/ledger-labels";
 
 /** The URL filter keys this component writes (`LEDGER_ENTRIES_URL_FILTERS`). */

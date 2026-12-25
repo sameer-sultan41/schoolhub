@@ -50,6 +50,9 @@ export interface ImportJobResult {
   succeeded: number;
   failed: number;
   errors: ImportRowError[];
+  /** Rows that were already there, with their reasons: only the library's import reports them. */
+  skipped?: number;
+  skipped_rows?: ImportRowError[];
 }
 
 /** A finished export job's `result` — `{result_file_id}`, the same shape every
