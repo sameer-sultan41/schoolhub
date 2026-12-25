@@ -84,6 +84,7 @@
 - **Mistake (again, attendance dashboard PR A).** The register's on-leave test paired the generic banner "Some rows could not be marked; the register was not saved." with the on-leave issue, but the server sends that issue only in a later, separate refusal with its own sentence ("Some students are on approved leave; the register was not saved."). Other fixtures mixed a not-enrolled row and an on-leave row in one error, which the server cannot send. Each sentence was real; the pairing was not.
 - **Mistake (again, attendance dashboard PR C).** The attendance import job returned `{rows, succeeded, errors}` while the shared import dialog reads every importer's `{total, succeeded, failed, errors}`, so its "N failed" badge never showed. No fixture carried the attendance job's result, so nothing compared the consumer's shape with the producer's; the e2e stub written from `tasks.py` exposed it.
 - **Mistake (again, attendance dashboard PR C).** The e2e `it_admin` fixture (`ATTENDANCE_IMPORT_PERMISSIONS`) also granted `.view`, which the real role lacks, so the mocked import spec passed on a screen the real `it_admin` could not open.
+- **Mistake (again, inventory PR B).** Four new backend assertions read `details[0]["message"]`, but an entry of the error envelope holds only `field` and `issue` (`core/api/exceptions.py`). Tests are not run locally, so review had to catch it.
 - **Mistake (again, certificates PR G).** A fixture and the e2e mock left the later steps of a rejected document `pending`. The server closes them as `skipped`, so the test of "Not reached" passed on a state no user can meet, and the sheet said "Skipped".
 - **Check.** Copy messages, field names and status codes from the server source or its tests. A fixture named for a role holds that role's keys from the module's `permissions.py`, no more. A mocked-lane stub enforces the same rules as the endpoint it stands for. A refusal fixture pairs each issue with the sentence the server sends for that kind of issue, in the order the server checks them, and never combines issues one response cannot carry. A stubbed API proves nothing about the server.
 
@@ -1160,6 +1161,16 @@
 
 - **Mistake.** The inventory settings service built `po_approval_tiers[0].role_ids` by hand, while the serializer's own errors for the same list come out as `po_approval_tiers.0.role_ids`. A form would have had to map two spellings of one field (inventory PR A, caught by CI).
 - **Check.** An error path into a nested list uses dots: `field.0.sub`. Test one serializer refusal and one service refusal on the same row and expect the same path.
+
+### L203. After waiting for a lock, fetch through the caller's scoped queryset
+
+- **Mistake.** Inventory's asset actions checked the caller's campus scope, waited for the row lock, then read the row by its bare id. An asset moved to another campus during the wait was still changed by a user who could no longer reach it (inventory PR B, caught in review, fixed in `d7752c48`).
+- **Check.** Take the lock through the caller's scoped queryset, never through `Model.objects` with an id, and answer 404 when the row is gone. When a parent row is locked first, read the child again through the scoped queryset. Test it with a second connection whose campus move commits while the request waits.
+
+### L212. A foreign key to a record with a delete guard has a named reverse relation
+
+- **Mistake.** `Asset.campus` used `related_name="+"`. The campus delete guard (`_live_dependents` in `school_organization/services.py`) loops over `_meta.related_objects`, which leaves hidden relations out, and `PROTECT` never fires on a soft delete. A campus full of assets could be deleted (inventory PR B, caught in review).
+- **Check.** For each foreign key to a model whose viewset uses `BlockingDestroyMixin` (campus, department, class, section, subject, house, class subject), give it a real `related_name`, and test that deleting the parent answers 422 and names the dependents.
 
 ## 4. Adding a lesson
 

@@ -1,7 +1,7 @@
 # Module: Inventory & Asset Management
 
 > **Agent Context** — Load this block first.
-> **Summary:** Tracks everything the school owns and consumes: fixed **assets** (tagged equipment with assignment and maintenance history), consumable **stock** (quantities via an auditable movement ledger), **suppliers**, and **purchase orders** with approval and receiving. Assets can be assigned to staff or rooms; supplier invoices and maintenance costs go to finance as submitted expenses. **Built so far: settings, suppliers and asset categories (§20); everything else here is planned.** Business value: no untracked school property, no stock-outs, and procurement with a paper trail.
+> **Summary:** Tracks everything the school owns and consumes: fixed **assets** (tagged equipment with assignment and maintenance history), consumable **stock** (quantities via an auditable movement ledger), **suppliers**, and **purchase orders** with approval and receiving. Assets can be assigned to staff or rooms; supplier invoices and maintenance costs go to finance as submitted expenses. **Built so far: settings, suppliers, asset categories, and the asset register with custody and disposal (§20); everything else here is planned.** Business value: no untracked school property, no stock-outs, and procurement with a paper trail.
 > **Co-load with:** `../02-architecture/auth-and-rbac.md` · `../05-database/entities/library-transport-inventory.md` · `fees-finance.md`
 > **Owns entities:** suppliers, asset_categories, assets, asset_assignments, asset_maintenance, stock_items, stock_movements, purchase_orders, purchase_order_items (planned additions: stock_adjustments, stock_requests, stock_request_items, stock_audits, stock_audit_items, purchase_receipts, purchase_receipt_items, purchase_invoices)
 > **Depends on modules:** fees-finance, staff-management, school-organization, communication
@@ -60,9 +60,9 @@ Permissions follow the RBAC model in [`auth-and-rbac.md`](../02-architecture/aut
 `inventory.asset.view`, `inventory.stock-item.view` and `inventory.purchase-order.view` also go to
 every role that approves or disposes, so an approver can open what they decide on.
 
-**Registered today:** `inventory.setting.*`, `inventory.supplier.*` and
-`inventory.asset-category.*`. Each other key is registered in the pull request that adds its first
-endpoint.
+**Registered today:** `inventory.setting.*`, `inventory.supplier.*`, `inventory.asset-category.*`
+and `inventory.asset.view/create/update/assign/dispose`. Each other key is registered in the pull request that
+adds its first endpoint.
 
 ## 5. Main Features
 
@@ -131,8 +131,9 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 
 ## 11. Validations
 
-- `asset_tag` and `po_no` unique per tenant; `stock_items.sku` unique per campus where set (R3). Supplier names are unique per tenant, and asset category names unique under one parent; both ignore case and deleted rows.
+- `asset_tag` (ignoring case) and `po_no` unique per tenant; `stock_items.sku` unique per campus where set (R3). Supplier names are unique per tenant, and asset category names unique under one parent; both ignore case and deleted rows.
 - An asset has at most one **active** assignment; assignment must target exactly one of staff/room; disposed/lost assets cannot be assigned.
+- A campus that holds assets, disposed and lost ones included, cannot be deleted; it is deactivated instead.
 - Stock issue cannot drive balance negative (hard block); adjustments/write-offs require reason + approval; every movement row is immutable once posted (corrections are counter-movements).
 - PO approval tiers by amount are tenant-configured; receiving quantity per line ≤ ordered quantity; each supplier invoice has at most one live finance expense ([ADR-0046](../decisions/0046-module-expenses.md)).
 - Amounts are in the tenant's configured currency ([`multi-tenancy.md`](../02-architecture/multi-tenancy.md) §5); no currency assumed.
@@ -147,6 +148,10 @@ Actors: `store_keeper` (draft/receive), `school_admin`/`school_owner` (approval 
 | Asset assigned / return due / returned | Holder, `store_keeper` | in-app, push | `inventory.asset-assignment` |
 | Maintenance due / completed | `store_keeper` | in-app | `inventory.asset-maintenance-due` |
 | Warranty expiring (T-30) | `store_keeper`, `it_admin` | in-app, email | `inventory.asset-warranty-expiry` |
+
+**Built:** the notice to a staff member that assets were assigned to them. A bulk assignment sends
+one notice with a count; rooms and staff without an account get none. Push is recorded as skipped
+until it has an adapter.
 
 Channels and delivery behavior follow [`notifications.md`](../02-architecture/notifications.md).
 
@@ -187,7 +192,7 @@ Owned tables (tenant-scoped, RLS; column specs in [`entities/library-transport-i
 - `stock_requests` / `stock_request_items` — staff requests for consumables.
 - `stock_audits` / `stock_audit_items` — physical count sessions and counted quantities.
 
-Only `suppliers` and `asset_categories` exist today; the others arrive with their pull requests (§20).
+Only `suppliers`, `asset_categories`, `assets` and `asset_assignments` exist today; the others arrive with their pull requests (§20).
 
 Related but not owned: `expenses`, `expense_categories`, `budgets` ([`entities/finance.md`](../05-database/entities/finance.md)); `rooms` ([`entities/academics.md`](../05-database/entities/academics.md)); `staff` ([`entities/people.md`](../05-database/entities/people.md)).
 
@@ -200,10 +205,15 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 - `GET/PATCH /api/v1/inventory/settings`
 - `GET/POST/PATCH /api/v1/suppliers`
 - `GET/POST/PATCH /api/v1/asset-categories`
+- `GET/POST/PATCH /api/v1/assets` — filters: `status`, `asset_category_id`, `campus_id`, `supplier_id`, `holder_staff_id`, `room_id`, `needs_details`, `search`
+- `GET /api/v1/assets/{id}/photo` — a short-lived link to the photo
+- `POST /api/v1/assets/{id}:assign` · `POST /api/v1/assets:bulk-assign` — one staff member or one room; up to 100 assets, all or none
+- `GET /api/v1/asset-assignments` — filters: `asset_id`, `staff_id`, `room_id`, `assignee_type`, `status`, `overdue`, `search`
+- `POST /api/v1/asset-assignments/{id}:return` — date and condition
+- `POST /api/v1/assets/{id}:dispose` (outcome `disposed` or `lost`, with a reason) · `POST /api/v1/assets/{id}:recover` (with a reason)
 
 **Planned:**
 
-- `GET/POST/PATCH /api/v1/assets` · `POST /api/v1/assets/{id}:assign` · `POST /api/v1/asset-assignments/{id}:return` · `POST /api/v1/assets/{id}:dispose` — filters: `status`, `asset_category_id`, `campus_id`, `holder`
 - `GET/POST/PATCH /api/v1/asset-maintenance` · `POST /api/v1/asset-maintenance/{id}:complete` (`Idempotency-Key` for expense posting)
 - `GET/POST/PATCH /api/v1/stock-items` — filters: `below_reorder=true`, `asset_category_id`, `campus_id`
 - `GET/POST /api/v1/stock-movements` — immutable; filters: `stock_item_id`, `movement_type`, date range
@@ -238,7 +248,7 @@ Conventions per [`api-architecture.md`](../02-architecture/api-architecture.md).
 
 Plan: [`2026-12-22-inventory-assets.md`](../superpowers/plans/2026-12-22-inventory-assets.md).
 
-### Built (foundation)
+### Built
 
 The app is `apps/api/apps/inventory_assets`, with one package per resource
 ([ADR-0010](../decisions/0010-backend-module-layout.md)). Every route needs the
@@ -249,14 +259,18 @@ The app is `apps/api/apps/inventory_assets`, with one package per resource
 | Settings (`settings/`) | `GET/PATCH /inventory/settings` reads and writes `tenant_settings.inventory`: asset tag and PO number patterns, auto-approve limit, approval tiers, whether stock requests need approval, default expense category. A malformed stored value falls back to its default |
 | Suppliers (`suppliers/`) | Register with contact details, tags and an active/inactive status. No delete: a supplier is made inactive. `resolve_supplier` is how other modules accept a supplier id; a missing, foreign, deleted or inactive one gets the same 422. `supplier_summaries` names suppliers on existing rows, inactive ones included |
 | Asset categories (`asset_categories/`) | Tree with an optional yearly depreciation rate (0–100). A category cannot sit under itself or its own subcategories |
+| Assets (`assets/`) | Register of tagged items. A blank tag takes the next number of the school's pattern and skips tags already in use, so numbers can have gaps. Campus is required, must be active and within the caller's scope when chosen, and changes only while the asset is `in_store`; an asset at a campus that became inactive stays editable and can move out. Status and disposal fields are read-only; descriptive fields stay editable in every status, disposed and lost included. A supplier that became inactive stays on its assets but cannot be newly chosen. `needs_details=true` lists assets with no serial number that are neither disposed nor lost. `asset_summaries` names assets for other modules. No delete |
+| Asset photo (`uploads.py`) | Purpose `inventory.asset-photo` (JPEG, PNG or WebP, up to 10 MB). It is module-gated: only `GET /assets/{id}/photo` serves it, with `inventory.asset.view` |
+| Custody (`asset_assignments/`) | An `in_store` asset goes to one staff member who has not left, or to one active room on the asset's campus. Assignment and return dates are not in the future, by the school's local date. An assignment starts no earlier than the asset's latest return; the same day is allowed. A bulk assignment is all or none: a refusal over an asset's status, campus or latest return names its tag, and an asset that does not exist or is out of the caller's scope gets one message that names none. A return copies the condition to the asset and puts it back `in_store`, unless it is `under_maintenance`; the asset gets its own audit entry with the condition and status before and after. Assigning writes only the assignment's audit entry, because it can change the asset only from `in_store` to `assigned`. The asset list and detail show the holder. A staff exit that commits first refuses the assignment; the reverse is not prevented until the exit checks custody (planned) |
+| Disposal (`assets/disposal.py`) | An `in_store` asset becomes `disposed` or `lost`, and a lost one can be disposed. Both record the date, the user and the reason. An assigned asset, or one `under_maintenance`, is refused. `disposed` is final. `:recover` puts a lost asset back `in_store` and clears those details; the audit entry keeps both reasons |
 | Finance link | `record_module_expense` and `GET /expenses/{id}/receipt` in fees-finance. No inventory code calls them yet |
 
-Number allocation for asset tags and purchase orders is ready (`numbering.py`), but nothing uses it yet.
+`numbering.py` allocates asset tags; purchase orders will use it too.
 
 ### Amendments to the original specification
 
 These rulings were agreed with the plan. The sections above already reflect them. Apart from R8,
-which holds for `/suppliers` today, they describe planned behaviour.
+which holds for `/suppliers` today, and the filter in R9, they describe planned behaviour.
 
 | # | Ruling | Reason |
 | - | ------ | ------ |
@@ -283,7 +297,6 @@ which holds for `/suppliers` today, they describe planned behaviour.
   posted on approval.
 - **PO approval** uses the tier copied onto the order when it was submitted. Neither the creator nor
   the submitter can decide.
-- **A lost asset** that turns up returns to `in_store` through `:recover`.
 - **Notices** go to holders of the relevant key whose scope reaches the campus. The low-stock notice
   is sent only when a movement crosses the reorder level.
 
@@ -292,11 +305,14 @@ which holds for `/suppliers` today, they describe planned behaviour.
 | PR | Content | State |
 | -- | ------- | ----- |
 | A | App, settings, suppliers, asset categories, finance service | In progress |
-| B | Asset register, custody, disposal, staff exit check | Planned |
+| B | Asset register, custody, disposal | In progress |
 | C | Maintenance, my items, fault reports, import, labels | Planned |
 | D | Stock items, movements, adjustments, requests, audits | Planned |
 | E | Purchase orders, receipts, invoices | Planned |
 | F | Reports and insights | Planned |
 | G–I | Dashboard screens | Planned |
+
+The staff exit check ships in the first inventory PR opened after library's clearance registry
+(`apps/staff_management/exit_hooks.py`) is on `main`.
 
 What is left out on purpose is in [`deferred-work.md`](../deferred-work.md), "Inventory & assets".

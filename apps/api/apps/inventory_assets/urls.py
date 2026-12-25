@@ -6,4 +6,6 @@ urlpatterns = [
     path("", include("apps.inventory_assets.settings.urls")),
     path("", include("apps.inventory_assets.suppliers.urls")),
     path("", include("apps.inventory_assets.asset_categories.urls")),
+    path("", include("apps.inventory_assets.assets.urls")),
+    path("", include("apps.inventory_assets.asset_assignments.urls")),
 ]

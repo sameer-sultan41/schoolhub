@@ -3,22 +3,32 @@
 The caller holds every key in the module, so a denial can only come from tenant scoping.
 `/inventory/settings` names no record in its path, so there is no 404 to assert: the other
 school's settings must be neither read nor written, and its rows must be refused as references.
-`resolve_supplier` and `supplier_summaries` are covered in `test_services.py`.
+`resolve_supplier` and the `*_summaries` functions are covered in `test_services.py`.
 """
 
 from __future__ import annotations
 
+from apps.inventory_assets.models import AssetStatus
 from apps.inventory_assets.tests.base import (
+    ASSET_ASSIGNMENTS_URL,
     ASSET_CATEGORIES_URL,
+    ASSETS_URL,
     SETTINGS_URL,
     SUPPLIERS_URL,
+    AssetTestCase,
     InventoryAPITestCase,
 )
 from apps.inventory_assets.tests.factories import (
     TenantFactory,
+    asset,
     asset_category,
+    asset_photo,
+    assignment,
+    campus,
     configure_inventory,
     expense_category,
+    room,
+    staff_member,
     supplier,
 )
 from core.rbac.models import Role
@@ -72,7 +82,7 @@ class SettingsCrossTenantTests(InventoryAPITestCase):
 
 
 class RecordCrossTenantTests(InventoryAPITestCase):
-    """Suppliers and asset categories: another school's row is not listed, read or changed."""
+    """Another school's supplier, category or asset is not listed, read or changed."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -86,6 +96,10 @@ class RecordCrossTenantTests(InventoryAPITestCase):
             ASSET_CATEGORIES_URL: (
                 asset_category(self.tenant, name="Mine"),
                 asset_category(self.other, name="Theirs"),
+            ),
+            ASSETS_URL: (
+                asset(self.tenant, name="Mine"),
+                asset(self.other, name="Theirs"),
             ),
         }
 
@@ -131,3 +145,95 @@ class RecordCrossTenantTests(InventoryAPITestCase):
                 else:
                     self.assert_refused(created, "parent_id")
                     self.assert_refused(updated, "parent_id")
+
+    def test_an_asset_cannot_name_the_other_schools_records(self) -> None:
+        home = campus(self.tenant)
+        moved = asset(self.tenant, campus=home)
+        detail = f"{ASSETS_URL}/{moved.pk}"
+        factories = {
+            "asset_category_id": asset_category,
+            "campus_id": campus,
+            "supplier_id": supplier,
+            "photo_file_id": asset_photo,
+        }
+        for field, make in factories.items():
+            for tenant, accepted in ((self.other, False), (self.tenant, True)):
+                with self.subTest(field, accepted=accepted):
+                    change = {field: str(make(tenant).pk)}
+                    body = {"name": "New", "campus_id": str(home.pk)} | change
+                    created = self.client.post(ASSETS_URL, body, format="json")
+                    updated = self.client.patch(detail, change, format="json")
+                    if accepted:
+                        self.assertEqual(created.status_code, 201, created.content)
+                        self.assertEqual(updated.status_code, 200, updated.content)
+                    else:
+                        self.assert_refused(created, field)
+                        self.assert_refused(updated, field)
+
+    def test_the_other_schools_photo_answers_404(self) -> None:
+        for tenant, expected in ((self.tenant, 200), (self.other, 404)):
+            with self.subTest(expected):
+                row = asset(tenant, photo_file=asset_photo(tenant))
+                response = self.client.get(f"{ASSETS_URL}/{row.pk}/photo")
+                self.assertEqual(response.status_code, expected, response.content)
+
+
+class CustodyCrossTenantTests(AssetTestCase):
+    """Another school's assets and assignments are not listed, acted on or named."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.allow_everything()
+        self.other = TenantFactory()
+        self.today = str(self.tenant.local_date())
+
+    def test_the_list_and_return_do_not_reach_the_other_school(self) -> None:
+        mine, theirs = assignment(self.tenant), assignment(self.other)
+        body = {"returned_on": self.today, "condition": "good"}
+
+        listed = self.client.get(ASSET_ASSIGNMENTS_URL).json()["data"]
+        self.assertEqual([row["id"] for row in listed], [str(mine.pk)])
+        for row, expected in ((theirs, 404), (mine, 200)):
+            url = f"{ASSET_ASSIGNMENTS_URL}/{row.pk}:return"
+            self.assertEqual(self.client.post(url, body, format="json").status_code, expected)
+        with tenant_context(self.other.id):
+            theirs.refresh_from_db()
+        self.assertEqual(theirs.status, "active")
+
+    def test_each_asset_action_answers_404(self) -> None:
+        holder = str(staff_member(self.tenant).pk)
+        cases = (
+            ("assign", AssetStatus.IN_STORE, {"staff_id": holder, "assigned_on": self.today}, 201),
+            ("dispose", AssetStatus.IN_STORE, {"outcome": "lost", "reason": "Missing"}, 200),
+            ("recover", AssetStatus.LOST, {"reason": "Found"}, 200),
+        )
+        for action, status, body, accepted in cases:
+            with self.subTest(action):
+                mine, theirs = asset(self.tenant, status=status), asset(self.other, status=status)
+                self.assertEqual(self.act(theirs, action, **body).status_code, 404)
+                with tenant_context(self.other.id):
+                    theirs.refresh_from_db()
+                self.assertEqual(theirs.status, status)
+                self.assertEqual(self.act(mine, action, **body).status_code, accepted)
+
+    def test_the_other_schools_holder_or_asset_cannot_be_named(self) -> None:
+        for field, make in (("staff_id", staff_member), ("room_id", room)):
+            for school, accepted in ((self.other, False), (self.tenant, True)):
+                with self.subTest(field, accepted=accepted):
+                    row = asset(self.tenant, campus=self.campus)
+                    place = self.campus if accepted else campus(school)
+                    holder = {field: str(make(school, campus=place).pk)}
+                    response = self.act(row, "assign", assigned_on=self.today, **holder)
+                    if accepted:
+                        self.assertEqual(response.status_code, 201, response.content)
+                    else:
+                        self.assert_refused(response, field)
+
+        mine, theirs = asset(self.tenant), asset(self.other)
+        body = {"staff_id": str(staff_member(self.tenant).pk), "assigned_on": self.today}
+        for rows, expected in (([mine, theirs], 422), ([mine], 201)):
+            ids = [str(row.pk) for row in rows]
+            response = self.client.post(
+                f"{ASSETS_URL}:bulk-assign", body | {"asset_ids": ids}, format="json"
+            )
+            self.assertEqual(response.status_code, expected, response.content)

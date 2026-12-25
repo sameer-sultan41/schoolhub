@@ -8,10 +8,12 @@ from __future__ import annotations
 
 from rest_framework.test import APITestCase
 
+from apps.inventory_assets.models import Asset, AssetAssignment
 from apps.inventory_assets.tests.factories import (
     TenantFactory,
     UserFactory,
     authenticate,
+    campus,
     enable_feature,
     grant,
 )
@@ -23,6 +25,8 @@ from core.tenancy.models import TenantSettings
 SETTINGS_URL = "/api/v1/inventory/settings"
 SUPPLIERS_URL = "/api/v1/suppliers"
 ASSET_CATEGORIES_URL = "/api/v1/asset-categories"
+ASSETS_URL = "/api/v1/assets"
+ASSET_ASSIGNMENTS_URL = "/api/v1/asset-assignments"
 
 
 class InventoryAPITestCase(APITestCase):
@@ -69,3 +73,28 @@ class InventoryAPITestCase(APITestCase):
         """A rule refusal naming exactly ``fields``."""
         self.assertEqual(response.status_code, 422, response.content)
         self.assertEqual(self.field_errors(response), set(fields))
+
+
+class AssetTestCase(InventoryAPITestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.campus = campus(self.tenant)
+
+    def create(self, **body):
+        body = {"name": "Projector", "campus_id": str(self.campus.pk)} | body
+        return self.client.post(ASSETS_URL, body, format="json")
+
+    def patch(self, row: Asset, **body):
+        return self.client.patch(f"{ASSETS_URL}/{row.pk}", body, format="json")
+
+    def stored(self, row: Asset) -> Asset:
+        with tenant_context(self.tenant.id):
+            return Asset.objects.get(pk=row.pk)
+
+    def act(self, row: Asset, action: str, **body):
+        """`POST /assets/{id}:{action}`."""
+        return self.client.post(f"{ASSETS_URL}/{row.pk}:{action}", body, format="json")
+
+    def assignments_of(self, row: Asset) -> list[AssetAssignment]:
+        with tenant_context(self.tenant.id):
+            return list(AssetAssignment.objects.filter(asset=row))

@@ -7,7 +7,7 @@ Columns: docs/05-database/entities/library-transport-inventory.md. The module's 
 from __future__ import annotations
 
 from django.db import models
-from django.db.models.functions import Lower
+from django.db.models.functions import Lower, Upper
 
 from core.tenancy.models import TenantOwnedModel
 
@@ -92,3 +92,181 @@ class AssetCategory(TenantOwnedModel):
 
     def __str__(self) -> str:
         return self.name
+
+
+class AssetStatus(models.TextChoices):
+    IN_STORE = "in_store", "In store"
+    ASSIGNED = "assigned", "Assigned"
+    UNDER_MAINTENANCE = "under_maintenance", "Under maintenance"
+    DISPOSED = "disposed", "Disposed"
+    LOST = "lost", "Lost"
+
+
+class AssetCondition(models.TextChoices):
+    NEW = "new", "New"
+    GOOD = "good", "Good"
+    FAIR = "fair", "Fair"
+    POOR = "poor", "Poor"
+    BROKEN = "broken", "Broken"
+
+
+class Asset(TenantOwnedModel):
+    """One tagged item the school owns. `status` changes only through its own actions."""
+
+    asset_tag = models.CharField(max_length=50)
+    name = models.CharField(max_length=150)
+    asset_category = models.ForeignKey(
+        AssetCategory, on_delete=models.PROTECT, null=True, blank=True, related_name="assets"
+    )
+    serial_no = models.CharField(max_length=100, blank=True, default="")
+    campus = models.ForeignKey(
+        # Named, not "+": the campus delete guard never sees a hidden relation.
+        "school_organization.Campus",
+        on_delete=models.PROTECT,
+        related_name="assets",
+    )
+    supplier = models.ForeignKey(
+        Supplier, on_delete=models.PROTECT, null=True, blank=True, related_name="assets"
+    )
+    purchase_date = models.DateField(null=True, blank=True)
+    purchase_cost = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    warranty_expiry = models.DateField(null=True, blank=True)
+    photo_file = models.ForeignKey(
+        "files.File", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    condition = models.CharField(
+        max_length=10, choices=AssetCondition.choices, default=AssetCondition.GOOD
+    )
+    status = models.CharField(
+        max_length=20, choices=AssetStatus.choices, default=AssetStatus.IN_STORE
+    )
+    disposed_on = models.DateField(null=True, blank=True)
+    disposed_by = models.UUIDField(null=True, blank=True, help_text="users(id).")
+    disposal_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        db_table = "assets"
+        ordering = ["asset_tag", "id"]
+        constraints = [
+            # Deleted rows count too: the tag may still be stuck on the item.
+            models.UniqueConstraint("tenant", Upper("asset_tag"), name="assets_tag_unique"),
+            models.CheckConstraint(
+                condition=~models.Q(status=AssetStatus.DISPOSED)
+                | (
+                    models.Q(disposed_on__isnull=False)
+                    & models.Q(disposed_by__isnull=False)
+                    & ~models.Q(disposal_reason="")
+                ),
+                name="assets_disposed_has_details",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "status"], name="assets_tenant_status_idx"),
+            models.Index(fields=["tenant", "asset_category"], name="assets_tenant_category_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.asset_tag} {self.name}"
+
+
+class DisposalOutcome(models.TextChoices):
+    """How an asset leaves the register; the values are those of `AssetStatus`."""
+
+    DISPOSED = "disposed", "Disposed"
+    LOST = "lost", "Lost"
+
+
+class AssigneeType(models.TextChoices):
+    STAFF = "staff", "Staff"
+    ROOM = "room", "Room"
+
+
+class AssignmentStatus(models.TextChoices):
+    ACTIVE = "active", "Active"
+    RETURNED = "returned", "Returned"
+
+
+class ReturnCondition(models.TextChoices):
+    """`AssetCondition` without `new`: a returned item has been used."""
+
+    GOOD = "good", "Good"
+    FAIR = "fair", "Fair"
+    POOR = "poor", "Poor"
+    BROKEN = "broken", "Broken"
+
+
+class AssetAssignment(TenantOwnedModel):
+    """One period of custody: an asset held by a staff member or a room."""
+
+    asset = models.ForeignKey(Asset, on_delete=models.PROTECT, related_name="assignments")
+    assignee_type = models.CharField(max_length=10, choices=AssigneeType.choices)
+    staff = models.ForeignKey(
+        "staff_management.Staff",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    room = models.ForeignKey(
+        "timetable.Room", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    assigned_on = models.DateField()
+    due_back_on = models.DateField(null=True, blank=True)
+    returned_on = models.DateField(null=True, blank=True)
+    condition_on_return = models.CharField(
+        max_length=10, choices=ReturnCondition.choices, blank=True, default=""
+    )
+    status = models.CharField(
+        max_length=10, choices=AssignmentStatus.choices, default=AssignmentStatus.ACTIVE
+    )
+
+    class Meta:
+        db_table = "asset_assignments"
+        ordering = ["-assigned_on", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "asset"],
+                name="asset_assignments_active_unique",
+                condition=models.Q(status=AssignmentStatus.ACTIVE),
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    assignee_type=AssigneeType.STAFF, staff__isnull=False, room__isnull=True
+                )
+                | models.Q(assignee_type=AssigneeType.ROOM, staff__isnull=True, room__isnull=False),
+                name="asset_assignments_one_holder",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    status=AssignmentStatus.ACTIVE, returned_on__isnull=True, condition_on_return=""
+                )
+                | (
+                    models.Q(status=AssignmentStatus.RETURNED, returned_on__isnull=False)
+                    & ~models.Q(condition_on_return="")
+                ),
+                name="asset_assignments_return_matches_status",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(due_back_on__isnull=True)
+                | models.Q(due_back_on__gte=models.F("assigned_on")),
+                name="asset_assignments_due_after_assigned",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(returned_on__isnull=True)
+                | models.Q(returned_on__gte=models.F("assigned_on")),
+                name="asset_assignments_returned_after_assigned",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["tenant", "staff"], name="asset_assign_tenant_staff_idx"),
+            models.Index(fields=["tenant", "room"], name="asset_assign_tenant_room_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.asset_id} {self.assignee_type} {self.status}"
+
+    @property
+    def holder_name(self) -> str:
+        if self.staff is not None:
+            return self.staff.full_name
+        return self.room.name if self.room is not None else ""

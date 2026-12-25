@@ -3121,7 +3121,10 @@ Left out of PR B's final review fix wave, each named so it is not rediscovered.
 - **Turning a stock request into a purchase order.** The store keeper drafts the order by hand.
 - **Barcodes.** Asset labels will carry a QR code only.
 - **Printed handover and receipt slips.** The assignment and receipt records hold the same facts.
-- **More than one document per asset.** An asset will hold one photo.
+- **The staff exit check.** Nothing stops a staff member from leaving with assets still assigned to
+  them. It needs library's clearance registry (`apps/staff_management/exit_hooks.py`) on `main`, and
+  ships in the first inventory PR opened after that.
+- **More than one document per asset.** An asset holds one photo.
 - **Outgoing webhooks for inventory events.** `inventory.stock.low`, `inventory.po.approved` and
   `inventory.asset.assigned` will be sent as notifications only.
 - **The academic calendar in the reorder insight.** `AI-INV-01` will use movement history alone.

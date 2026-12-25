@@ -273,7 +273,7 @@ Relationships: N:1 `vehicles`, `suppliers`; 1:1 finance `expenses` once posted.
 
 ## Inventory & Assets
 
-**Built:** `suppliers` and `asset_categories`. Every other table in this section is **planned**, and
+**Built:** `suppliers`, `asset_categories`, `assets` and `asset_assignments`. Every other table in this section is **planned**, and
 its columns may still change in the pull request that creates it
 ([module doc §20](../../03-modules/inventory-assets.md)).
 
@@ -311,33 +311,33 @@ Relationships: self 1:N; 1:N `assets`; 1:N `stock_items`.
 
 ### assets
 
-**Planned.** Individually tagged fixed assets with lifecycle status and custody.
+Individually tagged fixed assets with lifecycle status and custody.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
-| asset_tag | varchar(50) | NO | — | UNIQUE `(tenant_id, asset_tag)`; auto-sequenced, printable QR/barcode |
+| asset_tag | varchar(50) | NO | — | Unique in the school, deleted rows included. Uniqueness ignores case, and the tag is kept as typed. Allocated from the school's pattern when left blank; printable QR/barcode |
 | name | varchar(150) | NO | — | |
 | asset_category_id | uuid | YES | — | FK → `asset_categories.id` |
-| serial_no | varchar(100) | YES | — | Manufacturer serial |
-| campus_id | uuid | YES | — | FK → `campuses.id` |
+| serial_no | varchar(100) | NO | `''` | Manufacturer serial; blank means the asset still needs details |
+| campus_id | uuid | NO | — | FK → `campuses.id`; changes only while `in_store` |
 | supplier_id | uuid | YES | — | FK → `suppliers.id` |
-| purchase_order_id | uuid | YES | — | FK → `purchase_orders.id`; set when spawned from receiving |
+| purchase_order_id | uuid | YES | — | FK → `purchase_orders.id`; set when spawned from receiving. **Planned:** added with `purchase_orders` |
 | purchase_date | date | YES | — | |
 | purchase_cost | numeric(12,2) | YES | — | |
 | warranty_expiry | date | YES | — | Alert-driving |
-| photo_file_id | uuid | YES | — | FK → `files.id`; one photo |
+| photo_file_id | uuid | YES | — | FK → `files.id`; one photo, purpose `inventory.asset-photo` |
 | condition | varchar(10) | NO | `'good'` | Enum: `new`, `good`, `fair`, `poor`, `broken` |
 | status | varchar(20) | NO | `'in_store'` | Enum: `in_store`, `assigned`, `under_maintenance`, `disposed`, `lost`. `:recover` returns a lost asset to `in_store` |
-| disposed_on | date | YES | — | Set with `disposal_reason` by `:dispose` |
-| disposed_by | uuid | YES | — | FK → `users.id` |
-| disposal_reason | text | YES | — | A disposed asset needs all three disposal fields (CHECK) |
+| disposed_on | date | YES | — | Set with `disposed_by` and `disposal_reason` by `:dispose`, for `disposed` and `lost`; cleared by `:recover` |
+| disposed_by | uuid | YES | — | `users.id` of the actor (no FK constraint) |
+| disposal_reason | text | NO | `''` | CHECK `assets_disposed_has_details`: a `disposed` asset has `disposed_on`, `disposed_by` and a non-empty reason |
 
-Indexes: UNIQUE `(tenant_id, asset_tag)`; `(tenant_id, status)`; `(tenant_id, asset_category_id)`.
+Indexes: UNIQUE `(tenant_id, UPPER(asset_tag))` (`assets_tag_unique`, not partial: a printed tag is never reused); `(tenant_id, status)`; `(tenant_id, asset_category_id)`.
 Relationships: N:1 `asset_categories`, `campuses`, `suppliers`, `purchase_orders`; 1:N `asset_assignments`, `asset_maintenance`.
 
 ### asset_assignments
 
-**Planned.** Dated custody records — an asset assigned to exactly one of a staff member or a room.
+Dated custody records — an asset assigned to exactly one of a staff member or a room.
 
 | Column | Type | Null | Default | Notes |
 | ------ | ---- | ---- | ------- | ----- |
@@ -346,12 +346,12 @@ Relationships: N:1 `asset_categories`, `campuses`, `suppliers`, `purchase_orders
 | staff_id | uuid | YES | — | FK → `staff.id`; CHECK: exactly one of staff_id/room_id set, matching assignee_type |
 | room_id | uuid | YES | — | FK → `rooms.id` ([`academics.md`](academics.md)) |
 | assigned_on | date | NO | — | |
-| due_back_on | date | YES | — | |
-| returned_on | date | YES | — | |
-| condition_on_return | varchar(10) | YES | — | Enum: `good`, `fair`, `poor`, `broken` |
-| status | varchar(10) | NO | `'active'` | Enum: `active`, `returned` |
+| due_back_on | date | YES | — | CHECK: not before `assigned_on` |
+| returned_on | date | YES | — | CHECK: not before `assigned_on` |
+| condition_on_return | varchar(10) | NO | `''` | Enum: `good`, `fair`, `poor`, `broken`; blank while active |
+| status | varchar(10) | NO | `'active'` | Enum: `active`, `returned`. CHECK `asset_assignments_return_matches_status`: a returned row has `returned_on` and a condition, an active row has neither |
 
-Indexes: partial UNIQUE `(tenant_id, asset_id) WHERE status = 'active'`; `(tenant_id, staff_id)`; `(tenant_id, room_id)`.
+Indexes: partial UNIQUE `(tenant_id, asset_id) WHERE status = 'active'` (`asset_assignments_active_unique`); `(tenant_id, staff_id)`; `(tenant_id, room_id)`.
 Relationships: N:1 `assets`, `staff`, `rooms`.
 
 ### asset_maintenance

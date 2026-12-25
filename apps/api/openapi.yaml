@@ -2238,6 +2238,125 @@ paths:
               schema:
                 $ref: '#/components/schemas/Application'
           description: ''
+  /api/v1/asset-assignments:
+    get:
+      operationId: asset_assignments_list
+      description: Who holds, and has held, each asset. `POST /assets/{id}:assign`
+        adds a row.
+      parameters:
+      - in: query
+        name: asset_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: assignee_type
+        schema:
+          type: string
+          enum:
+          - room
+          - staff
+        description: |-
+          * `staff` - Staff
+          * `room` - Room
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - in: query
+        name: overdue
+        schema:
+          type: boolean
+        description: Not returned, and due back before today.
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: room_id
+        schema:
+          type: string
+          format: uuid
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: staff_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - active
+          - returned
+        description: |-
+          * `active` - Active
+          * `returned` - Returned
+      tags:
+      - asset-assignments
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAssetAssignmentList'
+          description: ''
+  /api/v1/asset-assignments/{id}:return:
+    post:
+      operationId: asset_assignments_:return_create
+      description: '`POST /asset-assignments/{id}:return` — the item is back, in this
+        condition.'
+      summary: Return an asset
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - asset-assignments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetReturn'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssetReturn'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssetReturn'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetAssignment'
+          description: ''
+        '422':
+          description: Already returned, or a date that is not possible.
   /api/v1/asset-categories:
     get:
       operationId: asset_categories_list
@@ -2364,6 +2483,351 @@ paths:
               schema:
                 $ref: '#/components/schemas/AssetCategory'
           description: ''
+  /api/v1/assets:
+    get:
+      operationId: assets_list
+      description: The school's tagged assets. One leaves the register by disposal,
+        never by deletion.
+      parameters:
+      - in: query
+        name: asset_category_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: campus_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: holder_staff_id
+        schema:
+          type: string
+          format: uuid
+        description: Held now by this staff member.
+      - in: query
+        name: needs_details
+        schema:
+          type: boolean
+        description: No serial number yet, and neither disposed nor lost.
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: room_id
+        schema:
+          type: string
+          format: uuid
+        description: Held now by this room.
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+          enum:
+          - assigned
+          - disposed
+          - in_store
+          - lost
+          - under_maintenance
+        description: |-
+          * `in_store` - In store
+          * `assigned` - Assigned
+          * `under_maintenance` - Under maintenance
+          * `disposed` - Disposed
+          * `lost` - Lost
+      - in: query
+        name: supplier_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - assets
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAssetList'
+          description: ''
+    post:
+      operationId: assets_create
+      description: The school's tagged assets. One leaves the register by disposal,
+        never by deletion.
+      tags:
+      - assets
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Asset'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Asset'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Asset'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+          description: ''
+  /api/v1/assets/{id}:
+    get:
+      operationId: assets_retrieve
+      description: The school's tagged assets. One leaves the register by disposal,
+        never by deletion.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this asset.
+        required: true
+      tags:
+      - assets
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+          description: ''
+    patch:
+      operationId: assets_partial_update
+      description: The school's tagged assets. One leaves the register by disposal,
+        never by deletion.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this asset.
+        required: true
+      tags:
+      - assets
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAsset'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAsset'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAsset'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+          description: ''
+  /api/v1/assets/{id}/photo:
+    get:
+      operationId: assets_photo_retrieve
+      description: '`GET /assets/{id}/photo` — a short-lived link to the asset''s
+        photo.'
+      summary: Download an asset's photo
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - assets
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentDownload'
+          description: ''
+        '404':
+          description: No such asset, or it has no photo.
+  /api/v1/assets/{id}:assign:
+    post:
+      operationId: assets_:assign_create
+      description: '`POST /assets/{id}:assign` — the holder''s custody starts.'
+      summary: Assign an asset to a staff member or a room
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - assets
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetAssign'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssetAssign'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssetAssign'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetAssignment'
+          description: ''
+        '422':
+          description: Not in store, or a holder or date is refused.
+  /api/v1/assets/{id}:dispose:
+    post:
+      operationId: assets_:dispose_create
+      description: '`POST /assets/{id}:dispose` — disposal is final; a lost asset
+        can be recovered.'
+      summary: Dispose of an asset, or record it as lost
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - assets
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetDispose'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssetDispose'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssetDispose'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+          description: ''
+        '422':
+          description: Its status does not allow this outcome.
+  /api/v1/assets/{id}:recover:
+    post:
+      operationId: assets_:recover_create
+      description: '`POST /assets/{id}:recover` — the audit entry keeps the reason.'
+      summary: Put a lost asset back in store
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - assets
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetRecover'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssetRecover'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssetRecover'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+          description: ''
+        '422':
+          description: The asset is not lost.
+  /api/v1/assets:bulk-assign:
+    post:
+      operationId: assets:bulk_assign_create
+      description: '`POST /assets:bulk-assign` — every asset is assigned, or none
+        is.'
+      summary: Assign up to 100 assets to one staff member or room
+      tags:
+      - assets:bulk-assign
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetBulkAssign'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssetBulkAssign'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssetBulkAssign'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AssetAssignment'
+          description: ''
+        '422':
+          description: One asset is refused, so none was assigned.
   /api/v1/attendance-corrections:
     get:
       operationId: attendance_corrections_list
@@ -30997,6 +31461,264 @@ components:
       - amount
       - book_issue_id
       - fine_type
+    Asset:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        asset_tag:
+          type: string
+          description: Leave blank on create to take the next tag of the school's
+            pattern.
+          maxLength: 50
+        name:
+          type: string
+          maxLength: 150
+        asset_category_id:
+          type: string
+          format: uuid
+          nullable: true
+        serial_no:
+          type: string
+          maxLength: 100
+        campus_id:
+          type: string
+          format: uuid
+          description: Changes only while the asset is in store.
+        supplier_id:
+          type: string
+          format: uuid
+          nullable: true
+        purchase_date:
+          type: string
+          format: date
+          nullable: true
+        purchase_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        warranty_expiry:
+          type: string
+          format: date
+          nullable: true
+        photo_file_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: An `inventory.asset-photo` upload.
+        condition:
+          $ref: '#/components/schemas/AssetConditionEnum'
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AssetStatusEnum'
+          readOnly: true
+        holder_staff_id:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+        holder_room_id:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+        holder_name:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The staff member or room holding the asset now.
+        disposed_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        disposed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id).
+        disposal_reason:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - campus_id
+      - created_at
+      - disposal_reason
+      - disposed_by
+      - disposed_on
+      - holder_name
+      - holder_room_id
+      - holder_staff_id
+      - id
+      - name
+      - status
+      - updated_at
+    AssetAssign:
+      type: object
+      description: The holder and dates of a handover; `services` checks them.
+      properties:
+        staff_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Give either this or `room_id`.
+        room_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: A room on the asset's campus.
+        assigned_on:
+          type: string
+          format: date
+          description: Not in the future.
+        due_back_on:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - assigned_on
+    AssetAssigneeTypeEnum:
+      enum:
+      - staff
+      - room
+      type: string
+      description: |-
+        * `staff` - Staff
+        * `room` - Room
+    AssetAssignment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        asset_id:
+          type: string
+          format: uuid
+          readOnly: true
+        asset_tag:
+          type: string
+          readOnly: true
+        asset_name:
+          type: string
+          readOnly: true
+        assignee_type:
+          allOf:
+          - $ref: '#/components/schemas/AssetAssigneeTypeEnum'
+          readOnly: true
+        staff_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        room_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        holder_name:
+          type: string
+          readOnly: true
+          description: The staff member or room.
+        assigned_on:
+          type: string
+          format: date
+          readOnly: true
+        due_back_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        returned_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        condition_on_return:
+          allOf:
+          - $ref: '#/components/schemas/AssetReturnConditionEnum'
+          nullable: true
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AssetAssignmentStatusEnum'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - asset_id
+      - asset_name
+      - asset_tag
+      - assigned_on
+      - assignee_type
+      - condition_on_return
+      - created_at
+      - due_back_on
+      - holder_name
+      - id
+      - returned_on
+      - room_id
+      - staff_id
+      - status
+      - updated_at
+    AssetAssignmentStatusEnum:
+      enum:
+      - active
+      - returned
+      type: string
+      description: |-
+        * `active` - Active
+        * `returned` - Returned
+    AssetBulkAssign:
+      type: object
+      description: The holder and dates of a handover; `services` checks them.
+      properties:
+        staff_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Give either this or `room_id`.
+        room_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: A room on the asset's campus.
+        assigned_on:
+          type: string
+          format: date
+          description: Not in the future.
+        due_back_on:
+          type: string
+          format: date
+          nullable: true
+        asset_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 100
+          minItems: 1
+      required:
+      - asset_ids
+      - assigned_on
     AssetCategory:
       type: object
       properties:
@@ -31031,6 +31753,85 @@ components:
       - id
       - name
       - updated_at
+    AssetConditionEnum:
+      enum:
+      - new
+      - good
+      - fair
+      - poor
+      - broken
+      type: string
+      description: |-
+        * `new` - New
+        * `good` - Good
+        * `fair` - Fair
+        * `poor` - Poor
+        * `broken` - Broken
+    AssetDisposalOutcomeEnum:
+      enum:
+      - disposed
+      - lost
+      type: string
+      description: |-
+        * `disposed` - Disposed
+        * `lost` - Lost
+    AssetDispose:
+      type: object
+      properties:
+        outcome:
+          $ref: '#/components/schemas/AssetDisposalOutcomeEnum'
+        reason:
+          type: string
+          maxLength: 1000
+      required:
+      - outcome
+      - reason
+    AssetRecover:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 1000
+      required:
+      - reason
+    AssetReturn:
+      type: object
+      properties:
+        returned_on:
+          type: string
+          format: date
+          description: Not in the future.
+        condition:
+          $ref: '#/components/schemas/AssetReturnConditionEnum'
+      required:
+      - condition
+      - returned_on
+    AssetReturnConditionEnum:
+      enum:
+      - good
+      - fair
+      - poor
+      - broken
+      type: string
+      description: |-
+        * `good` - Good
+        * `fair` - Fair
+        * `poor` - Poor
+        * `broken` - Broken
+    AssetStatusEnum:
+      enum:
+      - in_store
+      - assigned
+      - under_maintenance
+      - disposed
+      - lost
+      type: string
+      description: |-
+        * `in_store` - In store
+        * `assigned` - Assigned
+        * `under_maintenance` - Under maintenance
+        * `disposed` - Disposed
+        * `lost` - Lost
     AttachDocument:
       type: object
       description: '`POST /application-documents`: a confirmed upload attached to
@@ -42319,6 +43120,27 @@ components:
                   type: integer
                 total_pages:
                   type: integer
+    PaginatedAssetAssignmentList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssetAssignment'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
     PaginatedAssetCategoryList:
       type: object
       properties:
@@ -42326,6 +43148,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AssetCategory'
+        meta:
+          type: object
+          properties:
+            pagination:
+              type: object
+              properties:
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+                total_count:
+                  type: integer
+                total_pages:
+                  type: integer
+    PaginatedAssetList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Asset'
         meta:
           type: object
           properties:
@@ -44848,6 +45691,97 @@ components:
           nullable: true
           description: users(id).
         review_notes:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+    PatchedAsset:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        asset_tag:
+          type: string
+          description: Leave blank on create to take the next tag of the school's
+            pattern.
+          maxLength: 50
+        name:
+          type: string
+          maxLength: 150
+        asset_category_id:
+          type: string
+          format: uuid
+          nullable: true
+        serial_no:
+          type: string
+          maxLength: 100
+        campus_id:
+          type: string
+          format: uuid
+          description: Changes only while the asset is in store.
+        supplier_id:
+          type: string
+          format: uuid
+          nullable: true
+        purchase_date:
+          type: string
+          format: date
+          nullable: true
+        purchase_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        warranty_expiry:
+          type: string
+          format: date
+          nullable: true
+        photo_file_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: An `inventory.asset-photo` upload.
+        condition:
+          $ref: '#/components/schemas/AssetConditionEnum'
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AssetStatusEnum'
+          readOnly: true
+        holder_staff_id:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+        holder_room_id:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+        holder_name:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The staff member or room holding the asset now.
+        disposed_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        disposed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+          description: users(id).
+        disposal_reason:
           type: string
           readOnly: true
         created_at:
