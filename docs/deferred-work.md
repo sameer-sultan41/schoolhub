@@ -528,6 +528,17 @@ either this file or `project-status.md`.
     a public logo from. The wizard's profile step uploads the logo, so a school that finishes
     setup still shows no logo publicly until that route lands.
 
+- **New-school defaults, what PR #287 leaves out**
+  ([ADR-0062](decisions/0062-explicit-timezone-and-currency.md), platform-admin §11, §16).
+  - **A job titles step on the setup checklist.** No dashboard screen creates a designation (the
+    staff form only picks one), so the step would have nothing to link to. It comes with that screen.
+  - **Correcting the currency of a school that already has recorded amounts.** The change is refused,
+    and nothing in the product gets round it. Needed before a school with real amounts can be fixed.
+  - **Currencies with three decimals** (KWD, BHD, OMR, JOD, TND, IQD, LYD). The code is accepted, but
+    amounts are `numeric(12,2)`. Needed before a school that charges in one of them.
+  - **A default grading scale for schools provisioned earlier.** Only `:provision` adds one; an older
+    school sees the open checklist step and creates its own.
+
 - **AI gateway and AI-FEE-02 follow-ups** (`feat/ai-gateway`, plan
   `docs/superpowers/plans/2026-11-07-ai-gateway.md`, [ADR-0035](decisions/0035-ai-gateway-shape.md)).
   The gateway and the on-demand finance report summary shipped backend only. Left out on purpose:
